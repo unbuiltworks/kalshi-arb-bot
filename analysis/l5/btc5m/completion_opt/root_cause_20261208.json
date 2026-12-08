@@ -1,0 +1,453 @@
+{
+ "label": "SETTLEMENT ARITHMETIC / COUNTERFACTUAL; aggregates only",
+ "summary": {
+  "NO_ORDER_RESTING": {
+   "n": 10,
+   "forgone_usd": -0.02012
+  },
+  "NEVER_EXECUTABLE_LE_096": {
+   "n": 5,
+   "forgone_usd": 0.0
+  },
+  "ORDER_RESTING_AT_CAP": {
+   "n": 1,
+   "forgone_usd": -0.00201
+  },
+  "NOT_EXECUTABLE_BEFORE_OUR_FILL": {
+   "n": 20,
+   "forgone_usd": 0.0
+  }
+ },
+ "per_fill": [
+  {
+   "window": "1630",
+   "q": 0.08,
+   "open_px": 0.41,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.95,
+   "t_exec_le096_s": 4.31,
+   "exec_pair": 0.96,
+   "steps_in_gap": 1,
+   "completion_why_in_gap": [
+    "-"
+   ],
+   "refused_in_gap": [],
+   "cause": "NO_ORDER_RESTING: step cadence, completion placed 4.4s after fill; opportunity VANISHED at placement",
+   "forgone_usd": -0.00268
+  },
+  {
+   "window": "1635",
+   "q": 0.09,
+   "open_px": 0.45,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "t_exec_le096_s": 0.01,
+   "exec_pair": 0.94,
+   "steps_in_gap": 0,
+   "completion_why_in_gap": [],
+   "refused_in_gap": [],
+   "cause": "NO_ORDER_RESTING: step cadence, completion placed 1.5s after fill; opportunity VANISHED at placement",
+   "forgone_usd": -0.00034
+  },
+  {
+   "window": "1640",
+   "q": 0.07,
+   "open_px": 0.35,
+   "completed": false,
+   "completed_by": null,
+   "actual_pair": null,
+   "cause": "NEVER_EXECUTABLE_LE_096 (strand; min ask pair 0.98)",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1645",
+   "q": 0.07,
+   "open_px": 0.69,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.95,
+   "t_exec_le096_s": 2.99,
+   "exec_pair": 0.96,
+   "steps_in_gap": 1,
+   "completion_why_in_gap": [
+    "-"
+   ],
+   "refused_in_gap": [],
+   "cause": "ORDER_RESTING_AT_CAP: touched, queue/latency until fill",
+   "forgone_usd": -0.00201
+  },
+  {
+   "window": "1650",
+   "q": 0.07,
+   "open_px": 0.28,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1655",
+   "q": 0.09,
+   "open_px": 0.45,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1700",
+   "q": 0.08,
+   "open_px": 0.37,
+   "completed": false,
+   "completed_by": null,
+   "actual_pair": null,
+   "cause": "NEVER_EXECUTABLE_LE_096 (strand; min ask pair 0.97)",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1705",
+   "q": 0.08,
+   "open_px": 0.61,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "t_exec_le096_s": 0.86,
+   "exec_pair": 0.96,
+   "steps_in_gap": 0,
+   "completion_why_in_gap": [],
+   "refused_in_gap": [],
+   "cause": "NO_ORDER_RESTING: step cadence, completion placed 9.8s after fill; opportunity VANISHED at placement",
+   "forgone_usd": -0.00173
+  },
+  {
+   "window": "1710",
+   "q": 0.09,
+   "open_px": 0.47,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.94,
+   "t_exec_le096_s": 2.99,
+   "exec_pair": 0.94,
+   "steps_in_gap": 1,
+   "completion_why_in_gap": [
+    "-"
+   ],
+   "refused_in_gap": [],
+   "cause": "NO_ORDER_RESTING: step cadence, completion placed 10.9s after fill; opportunity STILL_PRESENT at placement",
+   "forgone_usd": -0.00213
+  },
+  {
+   "window": "1715",
+   "q": 0.09,
+   "open_px": 0.51,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.95,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1720",
+   "q": 0.1,
+   "open_px": 0.49,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1725",
+   "q": 0.08,
+   "open_px": 0.35,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "t_exec_le096_s": 2.1,
+   "exec_pair": 0.96,
+   "steps_in_gap": 0,
+   "completion_why_in_gap": [],
+   "refused_in_gap": [],
+   "cause": "NO_ORDER_RESTING: step cadence, completion placed 4.0s after fill; opportunity VANISHED at placement",
+   "forgone_usd": -0.00181
+  },
+  {
+   "window": "1845",
+   "q": 0.07,
+   "open_px": 0.63,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.95,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1850",
+   "q": 0.07,
+   "open_px": 0.66,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1855",
+   "q": 0.09,
+   "open_px": 0.44,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1900",
+   "q": 0.08,
+   "open_px": 0.57,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.92,
+   "t_exec_le096_s": 1.94,
+   "exec_pair": 0.96,
+   "steps_in_gap": 1,
+   "completion_why_in_gap": [
+    "NOTHING_UNMATCHED"
+   ],
+   "refused_in_gap": [],
+   "cause": "NO_ORDER_RESTING: step cadence, completion placed 5.3s after fill; opportunity VANISHED at placement",
+   "forgone_usd": -0.00501
+  },
+  {
+   "window": "1905",
+   "q": 0.09,
+   "open_px": 0.53,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1910",
+   "q": 0.09,
+   "open_px": 0.48,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "t_exec_le096_s": 4.51,
+   "exec_pair": 0.94,
+   "steps_in_gap": 2,
+   "completion_why_in_gap": [
+    "NOTHING_UNMATCHED",
+    "UNIFIED_MAKER_VIA_LEG"
+   ],
+   "refused_in_gap": [],
+   "cause": "NO_ORDER_RESTING: step cadence, completion placed 5.1s after fill; opportunity STILL_PRESENT at placement",
+   "forgone_usd": -0.00032
+  },
+  {
+   "window": "1915",
+   "q": 0.08,
+   "open_px": 0.4,
+   "completed": false,
+   "completed_by": null,
+   "actual_pair": null,
+   "cause": "NEVER_EXECUTABLE_LE_096 (strand; min ask pair 1.00)",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1920",
+   "q": 0.06,
+   "open_px": 0.27,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.95,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1925",
+   "q": 0.07,
+   "open_px": 0.32,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1930",
+   "q": 0.08,
+   "open_px": 0.38,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1935",
+   "q": 0.09,
+   "open_px": 0.53,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "1940",
+   "q": 0.08,
+   "open_px": 0.38,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "2105",
+   "q": 0.07,
+   "open_px": 0.34,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "2110",
+   "q": 0.07,
+   "open_px": 0.34,
+   "completed": false,
+   "completed_by": null,
+   "actual_pair": null,
+   "cause": "NEVER_EXECUTABLE_LE_096 (strand; min ask pair 1.00)",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "2115",
+   "q": 0.07,
+   "open_px": 0.34,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "2120",
+   "q": 0.08,
+   "open_px": 0.57,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "2125",
+   "q": 0.09,
+   "open_px": 0.5,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "2130",
+   "q": 0.1,
+   "open_px": 0.49,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "t_exec_le096_s": 2.3,
+   "exec_pair": 0.96,
+   "steps_in_gap": 1,
+   "completion_why_in_gap": [
+    "NOTHING_UNMATCHED"
+   ],
+   "refused_in_gap": [],
+   "cause": "NO_ORDER_RESTING: step cadence, completion placed 5.5s after fill; opportunity VANISHED at placement",
+   "forgone_usd": -0.00237
+  },
+  {
+   "window": "2135",
+   "q": 0.09,
+   "open_px": 0.51,
+   "completed": true,
+   "completed_by": "OPENING",
+   "actual_pair": 0.95,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "2140",
+   "q": 0.08,
+   "open_px": 0.36,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "2145",
+   "q": 0.07,
+   "open_px": 0.28,
+   "completed": false,
+   "completed_by": null,
+   "actual_pair": null,
+   "cause": "NEVER_EXECUTABLE_LE_096 (strand; min ask pair 0.99)",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "2150",
+   "q": 0.09,
+   "open_px": 0.44,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "cause": "NOT_EXECUTABLE_BEFORE_OUR_FILL",
+   "forgone_usd": 0.0
+  },
+  {
+   "window": "2155",
+   "q": 0.08,
+   "open_px": 0.39,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "t_exec_le096_s": 1.18,
+   "exec_pair": 0.96,
+   "steps_in_gap": 1,
+   "completion_why_in_gap": [
+    "NOTHING_UNMATCHED"
+   ],
+   "refused_in_gap": [],
+   "cause": "NO_ORDER_RESTING: step cadence, completion placed 6.2s after fill; opportunity VANISHED at placement",
+   "forgone_usd": -0.00186
+  },
+  {
+   "window": "2200",
+   "q": 0.08,
+   "open_px": 0.4,
+   "completed": true,
+   "completed_by": "COMPLETION",
+   "actual_pair": 0.96,
+   "t_exec_le096_s": 1.63,
+   "exec_pair": 0.96,
+   "steps_in_gap": 0,
+   "completion_why_in_gap": [],
+   "refused_in_gap": [],
+   "cause": "NO_ORDER_RESTING: step cadence, completion placed 3.2s after fill; opportunity VANISHED at placement",
+   "forgone_usd": -0.00187
+  }
+ ]
+}
