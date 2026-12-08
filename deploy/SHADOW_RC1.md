@@ -92,3 +92,42 @@ with budgets 0.001, 0.5 and 25 ms.
 Full `tests/` suite (497 files, 4 shards, run to completion): **9117 passed,
 27 skipped, 1 xfailed, 0 failed, 0 errors**. The deploy/image tests were
 re-run after the Dockerfile edits: 1891 passed, 25 skipped, 1 xfailed.
+
+## SPORTS_WINWIN_SHADOW: bounded collection plan (added on `dev/l5-sports-shadow-hook`)
+
+Base: deployed Sports SHA `a6d32227b6818306e240a0ccc66da95614711d7c` (Railway
+deployment e883475f, SUCCESS) is an ancestor of RC1 `35ce335e`; this branch
+adds only tests and this section. Nothing here is approval: arming/deploy
+needs the owner's own words for an exact SHA.
+
+Hook: `src/pmus_sports_two_sided.py` calls `WWS.shadow_pass(slug, mk, bbo,
+log)` only under `if WWS.on():` (`SPORTS_WINWIN_SHADOW` must equal "1";
+default off). Its return value is never bound; it reads `mk` and never
+writes it; it swallows its own exceptions; `src/sports_winwin_shadow.py`
+and `src/sports_winwin_maker.py` import nothing but stdlib and each other
+(AST-tested), so no order, cancel or network path is reachable from them.
+
+Bounds: >= 3 distinct slates (calendar days with >= 10 PMUS sports markets
+observed), >= 30 markets SETTLED with >= 1 WINWIN_SHADOW line; stop at 5
+slates or 7 days, whichever first. Log-only; no limit changes.
+
+Metrics (all labelled SHADOW, never P&L):
+1. Queue fills, two bounds per config B..F: strict (later book ask on that
+   side strictly below the shadow bid) and touch (at or below), size capped
+   by displayed size; plus REAL engine fills on the same markets for
+   comparison (real queue evidence only exists for our own orders).
+2. Lone-leg markouts: for each shadow first leg (flat -> one side) and
+   extend, mid markout at +10 s, +60 s, +300 s and settlement value
+   (payout - px), split stranded vs completed.
+3. Pre-submission observables per first leg: 60 s / 300 s drift toward our
+   side, book imbalance, spread, displayed depth, trade flow; report the
+   stranded-vs-completed separation and the pre-registered filters
+   `imbalance < -0.3` and `drift300 < -1c` (avoided stranded value vs
+   sacrificed completed value), chosen on 21 Nov replay before collection.
+4. Floor vs expectation, separately: settled worst-case floor per market
+   vs settled expected/realized-equivalent value per contract, capital and
+   unpaired contract-hour.
+5. Rewards: 0 unless credited by the venue ledger.
+Success criterion for any further step: positive shadow settlement value
+per contract under the strict bound on >= 30 settled markets with the
+pre-registered filter; otherwise the two-tick line stays closed.

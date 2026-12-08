@@ -42,3 +42,40 @@ def test_engine_hook_is_log_only():
     mod = pathlib.Path("src/sports_winwin_shadow.py").read_text()
     for bad in ("place", "submit", "cancel_order", "post_order", "requests"):
         assert bad not in mod
+
+
+def test_env_must_be_exactly_1():
+    for v in ("", "0", "true", "YES", "on"):
+        assert not S.on({S.ENV: v})
+    assert S.on({S.ENV: "1"})
+
+
+def test_shadow_modules_import_no_order_or_network_path():
+    import ast
+    allowed = {"__future__", "os", "time", "decimal", "typing", "itertools",
+               "math", "dataclasses", "src", "src.sports_winwin_maker"}
+    for f in ("src/sports_winwin_shadow.py", "src/sports_winwin_maker.py"):
+        tree = ast.parse(pathlib.Path(f).read_text())
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Import):
+                assert {a.name for a in n.names} <= allowed, f
+            elif isinstance(n, ast.ImportFrom):
+                assert n.module in allowed, (f, n.module)
+                if n.module == "src":
+                    assert {a.name for a in n.names} == {"sports_winwin_maker"}
+
+
+
+
+def test_engine_hook_is_default_off_and_gated():
+    src = pathlib.Path("src/pmus_sports_two_sided.py").read_text()
+    assert src.count("WWS.shadow_pass(") == 1
+    i = src.index("WWS.shadow_pass(")
+    assert "if WWS.on():" in src[i - 120:i]
+
+
+def test_shipped_in_image_and_watch_list():
+    df = pathlib.Path("deploy/pmus_spring_l5/Dockerfile").read_text()
+    rj = pathlib.Path("deploy/pmus_spring_l5/railway.json").read_text()
+    for m in ("src/sports_winwin_maker.py", "src/sports_winwin_shadow.py"):
+        assert f"COPY {m} {m}" in df and f'"{m}"' in rj
