@@ -78,6 +78,7 @@
       "src/pmus_batch_orders.py",
       "src/pmus_private_ws.py",
       "src/pmus_sports_scale.py",
+      "src/l5_sports_winwin_controller.py",
       "src/pmus_reward_allocation_advisory.py",
       "src/pmus_reward_led.py",
       "src/pmus_reward_adjusted.py",

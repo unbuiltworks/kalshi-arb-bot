@@ -21201,6 +21201,48 @@ class Engine:
                 (time.thread_time() - c_in) * 1000, 3)
             rec["eval_inputs_ms"] = round((t0 - t_in) * 1000, 3)
             rec["eval_engine_ms"] = round((t1 - t0) * 1000, 3)
+            if os.environ.get("PMUS_SPORTS_WINWIN_CONTROLLER") == "1":
+                # SHADOW ONLY (default OFF): the Win-Win controller's
+                # decision is logged next to the hybrid record; nothing
+                # reads it back into an order decision.
+                try:
+                    from src import l5_sports_winwin_controller as WC
+                    pend = [{"side": o["side"], "px": o["px"],
+                             "qty": D(str(o["qty"])) - D(str(
+                                 o.get("filled") or 0))}
+                            for o in (mk.get("orders") or {}).values()
+                            if o.get("open") and str(o.get("action")
+                                                     or "BUY") == "BUY"]
+                    # reserved (uncertain) orders may fill too: worst case
+                    pend += [{"side": r_["side"], "px": r_["px"],
+                              "qty": r_["qty"], "uncertain": True}
+                             for r_ in Engine.reserved_orders(self, slug)]
+                    # conservative fair band (settled, not quarantined)
+                    fr_ = (getattr(self, "_rn1_fair", {}) or {}).get(
+                        slug) or {}
+                    fair_ = None
+                    if fr_.get("settled") and fr_.get("lo") is not None \
+                            and fr_.get("hi") is not None and not (
+                                FAIR_QUARANTINE
+                                and self.fair_quarantine_block(slug)):
+                        fair_ = (fr_["lo"], fr_["hi"])
+                    bk = None
+                    if bbo and bbo.get("bid") is not None \
+                            and bbo.get("ask") is not None:
+                        bk = HS.book_from_yes(
+                            [(bbo["bid"], dq.get("bid_qty") or 0)],
+                            [(bbo["ask"], dq.get("ask_qty") or 0)])
+                    rec["winwin_controller"] = WC.decide(
+                        mk["pos"], mk["cost"], outstanding=pend, book=bk,
+                        fair=fair_, semantics=(
+                            "unsupported_multi_market_group"
+                            if self.rn1_soccer_ok(slug) else
+                            "unsupported_line_market"
+                            if MH.is_non_moneyline(slug) else "binary"),
+                        clip=(sizing or {}).get("base_qty") or 1,
+                        cfg=WC.config(os.environ))
+                except Exception as exc:              # noqa: BLE001
+                    rec["winwin_controller"] = {"error": repr(exc)[:200]}
             rec.pop("kind", None)
             log(HS.KIND, **rec)
         except Exception as exc:                          # noqa: BLE001

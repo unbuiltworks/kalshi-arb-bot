@@ -178,6 +178,9 @@ COPY src/pmus_batch_orders.py src/pmus_batch_orders.py
 COPY src/pmus_state_lease.py src/pmus_state_lease.py
 COPY src/pmus_private_ws.py src/pmus_private_ws.py
 COPY src/pmus_sports_scale.py src/pmus_sports_scale.py
+# Sports Win-Win controller (PMUS_SPORTS_WINWIN_CONTROLLER, default OFF):
+# imported lazily by the L5_HYBRID_SHADOW hook; pure, no order path.
+COPY src/l5_sports_winwin_controller.py src/l5_sports_winwin_controller.py
 # reward allocation ADVISORY (PMUS_RN1_REWARD_ALLOC_ADVISORY, default OFF):
 # imported at module scope by pmus_sports_two_sided; pure, no order path.
 COPY src/pmus_reward_allocation_advisory.py src/pmus_reward_allocation_advisory.py
