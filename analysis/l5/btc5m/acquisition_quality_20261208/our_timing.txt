@@ -1,1 +1,4 @@
-windows 0 with placement 0 fill 0
+windows 22 with placement 22 fill 22
+first placement n 22 median 13.9 p10 10.6 p90 17.4
+first fill seen n 22 median 23.1 p10 19.3 p90 40.9
+first p_up available n 22 median 13.9 p10 10.6 p90 17.4
