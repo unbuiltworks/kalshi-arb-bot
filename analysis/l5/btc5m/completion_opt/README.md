@@ -39,3 +39,10 @@ Every opening fill where the opposite ask gave a pair ≤ 0.96 before our comple
 No gate, EV, cap or taker-margin refusal appeared in the gaps. The taker cross never fired because the offer was above the ceiling (`OFFER_ABOVE_CEILING`) or the cross was disabled (`CROSS_DISABLED`).
 
 **The economic loss is the 5 strands: −0.1295, which is more than the whole matched +0.1025.** Under the fill model, no completion policy reaches them at ≤ 0.96. Taker completion at a pair ≤ 1.00 (ADAPT_T3/T5, INV_AWARE) catches 2–5 of them only by paying up. That gives +0.0002 to +0.0006 per window strict, and it is zero or negative under optimistic fills. The bottleneck is opening adverse selection (exp40: opening fill value −0.18 per share), not completion mechanics.
+
+## Owner decision (2026-12-08)
+
+- The completion research conclusion is accepted. The existing completion logic (PAYOFF_AWARE_BOUNDED, maker at the 0.96 cap) is **frozen**.
+- `PATIENT_094_FLOOR60` (rest at 0.94 for 60 s, then at the 0.96 cap) is registered as a **prospective offline experiment only**. Its evaluation on new recorded windows is pre-registered with the same strict/optimistic fill bounds and a per-window Δ versus LIVE_SIM. It is not prioritized and not implemented.
+- Completion optimization reopens only if new evidence contradicts these findings.
+- Opening quality is now the primary BTC5m engineering objective.
