@@ -1775,9 +1775,22 @@ def accumulate_pairs_allowance(params):
 
 def _accumulate_pairs_active(inv, params):
     """The allowance when it applies to THIS state -- inventory held and
-    its worst settlement outcome >= 0 (a lock) -- else 0."""
+    its worst settlement outcome >= 0 (a lock) -- else 0.
+
+    ONE LEG PER CYCLE, ALSO ABOVE ZERO. While a leg is unmatched (the two
+    sides differ by a tradable quantity) the allowance is 0, so the floor
+    falls back to the caller's own (the lock itself under lock preserve)
+    and only completion is sized. Without this a lock larger than one
+    leg's cost let a SECOND leg be sized from the already-lowered worst
+    outcome: +0.06 -> +0.01 -> -0.04 with a $0.05 allowance, i.e. $0.10
+    below the lock that was held (found 2026-12-08, MARGINAL_ECONOMICS.md).
+    An unreadable minimum quantity reads as 'a leg is open'."""
     a = accumulate_pairs_allowance(params)
     if a <= ZERO or not (inv[UP][0] > ZERO or inv[DOWN][0] > ZERO):
+        return ZERO
+    _mq = _dec(getattr(params, "min_qty", None))
+    if _mq is None or not _mq.is_finite() or _mq <= ZERO \
+            or abs(inv[UP][0] - inv[DOWN][0]) >= _mq:
         return ZERO
     return a if min(_ww_outcomes(inv, [])) >= ZERO else ZERO
 

@@ -7,6 +7,12 @@ document does not change that. No fill, P&L or profit figure below is
 realized: counts of "opportunities" are inferences from best-bid/ask
 snapshots with no trade prints.
 
+**Follow-up (same day): `MARGINAL_ECONOMICS.md`** evaluates the flag on 421
+actual lock-breaking fills in 154 live windows. Its verdict is that a live
+comparison is not justified; it also found that the reach gate is only a
+spread test and fixed a defect in section 5, point 5 (a lock larger than one
+leg's cost allowed a second leg).
+
 - Release analysed: `5f547e46792ec7dcd156fd565f95512301be954e` (line numbers
   below are at that commit).
 - Window: `cpc-btc-updown-5m-2026-12-08-1410z`, live campaign, unchanged.

@@ -358,6 +358,65 @@ def test_a_resting_leg_already_spends_the_allowance():
         assert r["qty"] <= D("0.02")
 
 
+#: a lock LARGER than one leg's cost: +0.06 on both outcomes
+BIG = {C.UP: (D("0.30"), D("0.1200")), C.DOWN: (D("0.30"), D("0.1200"))}
+
+
+def _add(inv, side, qty, px):
+    out = dict(inv)
+    out[side] = (inv[side][0] + qty, inv[side][1] + qty * px)
+    return out
+
+
+def test_one_leg_per_cycle_even_when_the_lock_exceeds_the_leg_cost():
+    """DEFECT FIXED 2026-12-08. From a +0.06 lock one $0.05 leg leaves the
+    worst outcome at +0.01, still >= 0, and the allowance used to be
+    granted AGAIN from there: a second leg took it to -0.04, $0.10 below
+    the lock held, with a $0.05 allowance. An unmatched leg now switches
+    the allowance off until the pair is completed."""
+    p = PRM("0.05")
+    assert _w(BIG) == D("0.06")
+    kw = dict(fee_per_ct=D("0"), partner_price=D("0.49"), resting=[],
+              max_qty=D("0.5"), step=D("0.01"), params=p, **KW)
+    r1 = C.trajectory_quantity(BIG, C.UP, D("0.50"), **kw)
+    assert r1["why"] == "TRAJECTORY_ADD" and r1["qty"] == D("0.10")
+    one = _add(BIG, C.UP, r1["qty"], D("0.50"))
+    assert _w(one) == D("0.01")                 # still a lock, leg unmatched
+    assert C._accumulate_pairs_active(one, p) == D("0")
+    assert C.trajectory_floor(one, [], p) == _w(one)       # lock preserve
+    for side, px, partner in ((C.UP, D("0.50"), D("0.49")),
+                              (C.UP, D("0.30"), D("0.66")),
+                              (C.DOWN, D("0.80"), D("0.16"))):
+        r2 = C.trajectory_quantity(one, side, px, D("0"), partner, [],
+                                   D("0.5"), D("0.01"), p, **KW)
+        if r2["qty"] is not None:               # only a leg that holds it
+            assert _w(_add(one, side, r2["qty"], px)) >= _w(one)
+    #: so the worst outcome is never more than the allowance below the
+    #: lock the cycle started from
+    assert _w(BIG) - _w(one) <= C.accumulate_pairs_allowance(p)
+    #: completing the pair re-opens the next cycle from the new lock
+    done = _add(one, C.DOWN, D("0.10"), D("0.46"))
+    assert _w(done) == D("0.064") and done[C.UP][0] == done[C.DOWN][0]
+    assert C._accumulate_pairs_active(done, p) == D("0.05")
+    r3 = C.trajectory_quantity(done, C.UP, D("0.50"), **kw)
+    assert r3["why"] == "TRAJECTORY_ADD" and r3["qty"] > 0
+
+
+def test_an_unmatched_leg_or_unreadable_min_qty_switches_the_allowance_off():
+    p = PRM("0.05")
+    assert C._accumulate_pairs_active(BIG, p) == D("0.05")
+    assert C._accumulate_pairs_active(LIVE, p) == D("0.05")
+    for d in ("0.01", "0.02", "0.10"):
+        for side in (C.UP, C.DOWN):
+            assert C._accumulate_pairs_active(
+                _add(BIG, side, D(d), D("0.10")), p) == D("0")
+    for bad in (D("0"), D("-0.01"), D("NaN"), None, "x"):
+        assert C._accumulate_pairs_active(
+            BIG, PRM("0.05", min_qty=bad)) == D("0")
+    #: and with the flag off nothing here is consulted at all
+    assert C._accumulate_pairs_active(BIG, PRM("0")) == D("0")
+
+
 def test_taker_never_uses_the_allowance():
     r = C.payoff_quantity(C.UP, D("0.60"), LIVE, D("0.59"), D("0.60"),
                           PRM("0.06"), D("0.4"), taker=True,

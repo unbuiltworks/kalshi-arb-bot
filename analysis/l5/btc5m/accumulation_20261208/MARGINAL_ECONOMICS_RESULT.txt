@@ -1,0 +1,161 @@
+== DATA: 155 live windows (154 with fills), 1262 venue-confirmed fills, settled total -0.3688
+  AUDIT93  windows with fills  92 | lock-reducing fills from a held lock 245 | TRAJECTORY_ADD 204
+  FRESH    windows with fills  14 | lock-reducing fills from a held lock  64 | TRAJECTORY_ADD  57
+  AB       windows with fills  24 | lock-reducing fills from a held lock  69 | TRAJECTORY_ADD  60
+  NAVD     windows with fills  24 | lock-reducing fills from a held lock  43 | TRAJECTORY_ADD  43
+  total lock-reducing fills 421 in 119 windows
+
+== (1) COMPLETION of actual lock-breaking legs (FIFO against the later own fills)
+all                            n=421 | completed 344  81.7% | at pair<=0.96 146  34.7% (95% 30.3-39.3) | qty matched  71.8% | stranded legs  77 settled -0.7616 | value -0.3237 -1.82c/ct
+ split AUDIT93                 n=245 | completed 195  79.6% | at pair<=0.96  83  33.9% (95% 28.2-40.0) | qty matched  73.2% | stranded legs  50 settled -0.4650 | value -0.1502 -1.42c/ct
+ split FRESH                   n= 64 | completed  55  85.9% | at pair<=0.96  26  40.6% (95% 29.5-52.9) | qty matched  74.4% | stranded legs   9 settled -0.0917 | value -0.0118 -0.48c/ct
+ split AB                      n= 69 | completed  57  82.6% | at pair<=0.96  25  36.2% (95% 25.9-48.0) | qty matched  63.8% | stranded legs  12 settled -0.1304 | value -0.0977 -3.05c/ct
+ split NAVD                    n= 43 | completed  37  86.0% | at pair<=0.96  12  27.9% (95% 16.7-42.7) | qty matched  74.7% | stranded legs   6 settled -0.0745 | value -0.0640 -4.05c/ct
+ TRAJECTORY_ADD                n=364 | completed 306  84.1% | at pair<=0.96 135  37.1% (95% 32.3-42.2) | qty matched  72.9% | stranded legs  58 settled -0.6639 | value -0.2194 -1.39c/ct
+ other sizing paths            n= 57 | completed  38  66.7% | at pair<=0.96  11  19.3% (95% 11.1-31.3) | qty matched  63.5% | stranded legs  19 settled -0.0977 | value -0.1043 -5.01c/ct
+ first leg of a cycle          n=360 | completed 296  82.2% | at pair<=0.96 120  33.3% (95% 28.7-38.4) | qty matched  71.5% | stranded legs  64 settled -0.6787 | value -0.3294 -2.11c/ct
+ stacked on an open leg        n= 61 | completed  48  78.7% | at pair<=0.96  26  42.6% (95% 31.0-55.1) | qty matched  74.1% | stranded legs  13 settled -0.0829 | value +0.0057 +0.25c/ct
+ -- legs with a placement book: 417 of 421
+ -- by spread at placement
+ spread 1 tick                 n=325 | completed 275  84.6% | at pair<=0.96 113  34.8% (95% 29.8-40.1) | qty matched  74.3% | stranded legs  50 settled -0.4540 | value -0.0981 -0.72c/ct
+ spread 2 tick                 n= 86 | completed  64  74.4% | at pair<=0.96  30  34.9% (95% 25.7-45.4) | qty matched  67.3% | stranded legs  22 settled -0.2836 | value -0.2041 -5.65c/ct
+ spread >=3 tick               n=  6 | completed   5  83.3% | at pair<=0.96   3  50.0% (95% 18.8-81.2) | qty matched  96.0% | stranded legs   1 settled -0.0023 | value +0.0002 +0.08c/ct
+ -- by reach ticks = partner bid - completion price capped at pair 0.96
+ reach 0                       n=  0
+ reach 1                       n=  7 | completed   6  85.7% | at pair<=0.96   3  42.9% (95% 15.8-75.0) | qty matched  96.3% | stranded legs   1 settled -0.0023 | value +0.0008 +0.30c/ct
+ reach 2                       n= 86 | completed  64  74.4% | at pair<=0.96  30  34.9% (95% 25.7-45.4) | qty matched  67.3% | stranded legs  22 settled -0.2836 | value -0.2041 -5.65c/ct
+ reach 3                       n=324 | completed 274  84.6% | at pair<=0.96 113  34.9% (95% 29.9-40.2) | qty matched  74.3% | stranded legs  50 settled -0.4540 | value -0.0987 -0.73c/ct
+ reach >=4                     n=  0
+    reach == 4 - spread for 416 of 417 legs (the leg rests at its own bid)
+ -- by time left in the window at placement
+ 240-300 s left                n=124 | completed 112  90.3% | at pair<=0.96  44  35.5% (95% 27.6-44.2) | qty matched  90.5% | stranded legs  12 settled -0.1367 | value -0.0707 -1.32c/ct
+ 180-240 s left                n=135 | completed 118  87.4% | at pair<=0.96  44  32.6% (95% 25.3-40.9) | qty matched  85.3% | stranded legs  17 settled -0.2322 | value -0.1030 -1.92c/ct
+ 120-180 s left                n= 88 | completed  67  76.1% | at pair<=0.96  30  34.1% (95% 25.0-44.5) | qty matched  63.3% | stranded legs  21 settled -0.1989 | value -0.0754 -2.36c/ct
+  60-120 s left                n= 52 | completed  36  69.2% | at pair<=0.96  23  44.2% (95% 31.6-57.7) | qty matched  46.6% | stranded legs  16 settled -0.1168 | value -0.0013 -0.06c/ct
+   0- 60 s left                n= 18 | completed  11  61.1% | at pair<=0.96   5  27.8% (95% 12.5-50.9) | qty matched  21.6% | stranded legs   7 settled -0.0553 | value -0.0516 -4.13c/ct
+ -- by model minus price (p_side - leg price); the Win-Win step needs > +0.02
+ edge <= -0.05                 n=131 | completed 121  92.4% | at pair<=0.96  49  37.4% (95% 29.6-45.9) | qty matched  92.7% | stranded legs  10 settled -0.1092 | value -0.0252 -0.71c/ct
+ edge -0.05..0                 n= 77 | completed  68  88.3% | at pair<=0.96  28  36.4% (95% 26.5-47.5) | qty matched  81.7% | stranded legs   9 settled -0.1050 | value -0.0202 -0.68c/ct
+ edge 0..+0.02                 n= 36 | completed  28  77.8% | at pair<=0.96  11  30.6% (95% 18.0-46.9) | qty matched  75.7% | stranded legs   8 settled -0.0358 | value -0.0488 -3.49c/ct
+ edge +0.02..+0.05             n= 47 | completed  41  87.2% | at pair<=0.96  16  34.0% (95% 22.2-48.3) | qty matched  75.0% | stranded legs   6 settled -0.0519 | value -0.0186 -0.99c/ct
+ edge > +0.05                  n=125 | completed  85  68.0% | at pair<=0.96  41  32.8% (95% 25.2-41.4) | qty matched  59.8% | stranded legs  40 settled -0.4380 | value -0.1919 -2.51c/ct
+ -- by leg price and side
+ price 0.0-0.2                 n= 36 | completed  12  33.3% | at pair<=0.96   7  19.4% (95%  9.8-35.0) | qty matched  30.1% | stranded legs  24 settled -0.1414 | value -0.0407 -0.93c/ct
+ price 0.2-0.4                 n= 87 | completed  62  71.3% | at pair<=0.96  26  29.9% (95% 21.3-40.2) | qty matched  74.3% | stranded legs  25 settled -0.3584 | value -0.2674 -5.59c/ct
+ price 0.4-0.6                 n=141 | completed 122  86.5% | at pair<=0.96  59  41.8% (95% 34.0-50.1) | qty matched  89.3% | stranded legs  19 settled -0.2073 | value -0.0428 -0.83c/ct
+ price 0.6-0.8                 n=106 | completed  99  93.4% | at pair<=0.96  40  37.7% (95% 29.1-47.2) | qty matched  93.3% | stranded legs   7 settled -0.0583 | value +0.0180 +0.71c/ct
+ price 0.8-1.0                 n= 51 | completed  49  96.1% | at pair<=0.96  14  27.5% (95% 17.1-40.9) | qty matched  98.0% | stranded legs   2 settled +0.0038 | value +0.0092 +0.91c/ct
+ side UP                       n=270 | completed 228  84.4% | at pair<=0.96 105  38.9% (95% 33.3-44.8) | qty matched  79.3% | stranded legs  42 settled -0.4757 | value -0.1293 -1.14c/ct
+ side DOWN                     n=151 | completed 116  76.8% | at pair<=0.96  41  27.2% (95% 20.7-34.7) | qty matched  58.7% | stranded legs  35 settled -0.2859 | value -0.1944 -3.00c/ct
+ -- post-hoc cell "leg price >= 0.60", by chronological split (NOT a tested rule)
+ >=0.60 AUDIT93                n= 89 | completed  81  91.0% | at pair<=0.96  30  33.7% (95% 24.7-44.0) | qty matched  92.0% | stranded legs   8 settled -0.0347 | value +0.0070 +0.35c/ct
+ < 0.60 AUDIT93                n=156 | completed 114  73.1% | at pair<=0.96  53  34.0% (95% 27.0-41.7) | qty matched  68.8% | stranded legs  42 settled -0.4303 | value -0.1572 -1.83c/ct
+ >=0.60 FRESH                  n= 29 | completed  29 100.0% | at pair<=0.96  13  44.8% (95% 28.4-62.5) | qty matched 100.0% | stranded legs   0 settled +0.0000 | value +0.0169 +2.64c/ct
+ < 0.60 FRESH                  n= 35 | completed  26  74.3% | at pair<=0.96  13  37.1% (95% 23.2-53.7) | qty matched  65.4% | stranded legs   9 settled -0.0917 | value -0.0287 -1.58c/ct
+ >=0.60 AB                     n= 15 | completed  15 100.0% | at pair<=0.96   4  26.7% (95% 10.9-52.0) | qty matched 100.0% | stranded legs   0 settled +0.0000 | value +0.0126 +3.50c/ct
+ < 0.60 AB                     n= 54 | completed  42  77.8% | at pair<=0.96  21  38.9% (95% 27.0-52.2) | qty matched  59.2% | stranded legs  12 settled -0.1304 | value -0.1103 -3.88c/ct
+ >=0.60 NAVD                   n= 24 | completed  23  95.8% | at pair<=0.96   7  29.2% (95% 14.9-49.2) | qty matched  94.3% | stranded legs   1 settled -0.0198 | value -0.0093 -1.75c/ct
+ < 0.60 NAVD                   n= 19 | completed  14  73.7% | at pair<=0.96   5  26.3% (95% 11.8-48.8) | qty matched  64.8% | stranded legs   5 settled -0.0547 | value -0.0547 -5.21c/ct
+ -- seconds from leg fill to full completion: median 11  p75 21  p90 47  (n=344)
+ -- pair cost of the matched part: p25 0.930  median 0.970  p75 0.990 | <=0.96 45.4%  0.96-1.00 38.2%  >1.00 16.4%  (n=359)
+ -- worst outcome back to at least its pre-leg level later in the window: 304 of 421 (72.2%)
+
+== (2) STRANDED part of those legs (never matched), SETTLED
+  legs with a stranded part 77 of 421 (18.3%) | contracts 5.03 of 17.83 (28.2%) | settled -0.7616 | won 7 (9.1%)
+  per stranded leg ($): mean -0.0099 | min -0.0200 p10 -0.0192 p25 -0.0176 median -0.0126 p75 -0.0027 p90 -0.0010 max +0.0228
+  losers 70 sum -0.8078 mean -0.0115 | winners 7 sum +0.0462 mean +0.0066 | mean stranded price 0.177
+  stranded loss per stranded contract -0.151 ; matched margin per matched contract +0.0342
+   AUDIT93  stranded legs  50 | settled -0.4650 | won 14.0%
+   FRESH    stranded legs   9 | settled -0.0917 | won  0.0%
+   AB       stranded legs  12 | settled -0.1304 | won  0.0%
+   NAVD     stranded legs   6 | settled -0.0745 | won  0.0%
+
+== (3) FEES
+  venue fees recorded over all 155 windows: $0.0000 (fees-complete flag true in 155); taker fills 64; lock-breaking legs that were taker: 4
+  modelled taker fee 0.095*p*(1-p): at p=0.50 0.0238/contract = $0.00238 on a 0.10-contract clip (venue rounds a fill fee to the cent)
+
+== (4a) VALUE of the actual lock-breaking legs = matched margin + stranded settlement (window-cluster bootstrap)
+  all         legs 421 in 119 windows | matched +0.4379 stranded -0.7616 total -0.3237 | per leg -0.00077 | per window -0.00272 sd 0.0138 t -2.15 | 95% CI of total [-0.610, -0.024]
+  AUDIT93     legs 245 in  69 windows | matched +0.3148 stranded -0.4650 total -0.1502 | per leg -0.00061 | per window -0.00218 sd 0.0140 t -1.29 | 95% CI of total [-0.369, +0.082]
+  FRESH       legs  64 in  14 windows | matched +0.0799 stranded -0.0917 total -0.0118 | per leg -0.00018 | per window -0.00084 sd 0.0174 t -0.18 | 95% CI of total [-0.119, +0.125]
+  AB          legs  69 in  19 windows | matched +0.0327 stranded -0.1304 total -0.0977 | per leg -0.00142 | per window -0.00514 sd 0.0128 t -1.75 | 95% CI of total [-0.199, +0.015]
+  NAVD        legs  43 in  17 windows | matched +0.0105 stranded -0.0745 total -0.0640 | per leg -0.00149 | per window -0.00376 sd 0.0110 t -1.42 | 95% CI of total [-0.154, +0.017]
+  not AUDIT93 legs 176 in  50 windows | matched +0.1231 stranded -0.2966 total -0.1735 | per leg -0.00099 | per window -0.00347 sd 0.0135 t -1.81 | 95% CI of total [-0.351, +0.020]
+
+== (4b) HOW a0bda585 FILTERS the actual lock-breaking legs (allowance $0.05, reach 3, clip $0.05)
+ 93-window audit, Win-Win step OFF: admitted 242 of 245 {'ADMIT': 242, 'NO_PLACEMENT_BOOK': 3}
+  admitted                     n=242 | completed 195  80.6% | at pair<=0.96  83  34.3% (95% 28.6-40.5) | qty matched  74.7% | stranded legs  47 settled -0.4446 | value -0.1298 -1.25c/ct
+  refused                      n=  3 | completed   0   0.0% | at pair<=0.96   0   0.0% (95%  0.0-56.2) | qty matched   0.0% | stranded legs   3 settled -0.0204 | value -0.0204 -9.71c/ct
+  admitted legs above the clip bound (would be truncated, not refused): 23; drop below lock > allowance: 0
+ 93-window audit, Win-Win step ON: admitted 105 of 245 {'ADMIT': 105, 'WINWIN_EV_NOT_POSITIVE': 137, 'NO_PLACEMENT_BOOK': 3}
+  admitted                     n=105 | completed  76  72.4% | at pair<=0.96  37  35.2% (95% 26.8-44.7) | qty matched  68.0% | stranded legs  29 settled -0.3264 | value -0.0776 -1.37c/ct
+  refused                      n=140 | completed 119  85.0% | at pair<=0.96  46  32.9% (95% 25.6-41.0) | qty matched  79.2% | stranded legs  21 settled -0.1386 | value -0.0726 -1.48c/ct
+  admitted legs above the clip bound (would be truncated, not refused): 18; drop below lock > allowance: 0
+  of the 204 TRAJECTORY_ADD legs: admitted with Win-Win OFF 204, ON 87
+ all windows, Win-Win step OFF: admitted 417 of 421 {'ADMIT': 417, 'NO_PLACEMENT_BOOK': 4}
+  admitted                     n=417 | completed 344  82.5% | at pair<=0.96 146  35.0% (95% 30.6-39.7) | qty matched  73.2% | stranded legs  73 settled -0.7399 | value -0.3020 -1.73c/ct
+  refused                      n=  4 | completed   0   0.0% | at pair<=0.96   0   0.0% (95%  0.0-49.0) | qty matched   0.0% | stranded legs   4 settled -0.0217 | value -0.0217 -6.38c/ct
+  admitted legs above the clip bound (would be truncated, not refused): 43; drop below lock > allowance: 0
+ all windows, Win-Win step ON: admitted 172 of 421 {'ADMIT': 172, 'WINWIN_EV_NOT_POSITIVE': 244, 'NO_PLACEMENT_BOOK': 4, 'NO_MODEL': 1}
+  admitted                     n=172 | completed 126  73.3% | at pair<=0.96  57  33.1% (95% 26.5-40.5) | qty matched  62.8% | stranded legs  46 settled -0.4899 | value -0.2105 -2.21c/ct
+  refused                      n=249 | completed 218  87.6% | at pair<=0.96  89  35.7% (95% 30.0-41.9) | qty matched  82.1% | stranded legs  31 settled -0.2717 | value -0.1132 -1.37c/ct
+  admitted legs above the clip bound (would be truncated, not refused): 35; drop below lock > allowance: 0
+  of the 364 TRAJECTORY_ADD legs: admitted with Win-Win OFF 364, ON 143
+
+== (4c) SUBSET REPLAY per window vs the lock-preserving baseline (counterfactual, not realized)
+ all: 154 windows
+  actual                 settled  -0.3688 | losing windows  87 | loss sum  -1.4238 | worst window -0.0530 | per-window sd 0.0231
+  lockkeep               settled  -0.1091 | losing windows  23 | loss sum  -0.6750 | worst window -0.0509 | per-window sd 0.0146
+  acc                    settled  -0.4158 | losing windows  83 | loss sum  -1.2261 | worst window -0.0509 | per-window sd 0.0175
+      vs lockkeep: legs 397 in 119 windows | delta  -0.3067 | per window -0.00199 sd 0.0105 t -2.36 | 95% CI of delta [-0.553, -0.047] | better 44 worse 75 | per leg -0.00077 | worst window delta -0.0228
+  acc_one_dip            settled  -0.4064 | losing windows  83 | loss sum  -1.2261 | worst window -0.0509 | per-window sd 0.0175
+      vs lockkeep: legs 390 in 119 windows | delta  -0.2973 | per window -0.00193 sd 0.0105 t -2.28 | 95% CI of delta [-0.545, -0.036] | better 44 worse 75 | per leg -0.00076 | worst window delta -0.0228
+  acc+winwin             settled  -0.3123 | losing windows  83 | loss sum  -1.1287 | worst window -0.0509 | per-window sd 0.0179
+      vs lockkeep: legs 253 in 111 windows | delta  -0.2032 | per window -0.00132 sd 0.0111 t -1.48 | 95% CI of delta [-0.458, +0.078] | better 40 worse 70 | per leg -0.00080 | worst window delta -0.0195
+  acc+winwin_one_dip     settled  -0.2657 | losing windows  79 | loss sum  -1.1040 | worst window -0.0509 | per-window sd 0.0180
+      vs lockkeep: legs 242 in 111 windows | delta  -0.1566 | per window -0.00102 sd 0.0112 t -1.12 | 95% CI of delta [-0.414, +0.130] | better 42 worse 69 | per leg -0.00065 | worst window delta -0.0195
+  acc_one_dip_px>=0.60   settled  -0.0792 | losing windows  50 | loss sum  -0.9030 | worst window -0.0509 | per-window sd 0.0166
+      vs lockkeep: legs 166 in  93 windows | delta  +0.0299 | per window +0.00019 sd 0.0076 t +0.32 | 95% CI of delta [-0.152, +0.218] | better 54 worse 39 | per leg +0.00018 | worst window delta -0.0267
+ AUDIT93: 92 windows
+  actual                 settled  -0.2386 | losing windows  52 | loss sum  -0.9813 | worst window -0.0530 | per-window sd 0.0274
+  lockkeep               settled  -0.1773 | losing windows  15 | loss sum  -0.5228 | worst window -0.0509 | per-window sd 0.0172
+  acc                    settled  -0.3328 | losing windows  50 | loss sum  -0.8429 | worst window -0.0509 | per-window sd 0.0199
+      vs lockkeep: legs 229 in  69 windows | delta  -0.1555 | per window -0.00169 sd 0.0109 t -1.49 | 95% CI of delta [-0.352, +0.052] | better 23 worse 46 | per leg -0.00068 | worst window delta -0.0195
+  acc_one_dip            settled  -0.3234 | losing windows  50 | loss sum  -0.8429 | worst window -0.0509 | per-window sd 0.0199
+      vs lockkeep: legs 222 in  69 windows | delta  -0.1461 | per window -0.00159 sd 0.0109 t -1.40 | 95% CI of delta [-0.343, +0.062] | better 23 worse 46 | per leg -0.00066 | worst window delta -0.0195
+  acc+winwin             settled  -0.2740 | losing windows  51 | loss sum  -0.8174 | worst window -0.0509 | per-window sd 0.0206
+      vs lockkeep: legs 146 in  66 windows | delta  -0.0967 | per window -0.00105 sd 0.0120 t -0.84 | 95% CI of delta [-0.309, +0.145] | better 25 worse 40 | per leg -0.00066 | worst window delta -0.0195
+  acc+winwin_one_dip     settled  -0.2265 | losing windows  48 | loss sum  -0.7942 | worst window -0.0509 | per-window sd 0.0209
+      vs lockkeep: legs 141 in  66 windows | delta  -0.0492 | per window -0.00053 sd 0.0123 t -0.42 | 95% CI of delta [-0.266, +0.198] | better 27 worse 39 | per leg -0.00035 | worst window delta -0.0195
+  acc_one_dip_px>=0.60   settled  -0.1826 | losing windows  33 | loss sum  -0.6789 | worst window -0.0509 | per-window sd 0.0191
+      vs lockkeep: legs  90 in  53 windows | delta  -0.0053 | per window -0.00006 sd 0.0084 t -0.07 | 95% CI of delta [-0.158, +0.157] | better 28 worse 25 | per leg -0.00006 | worst window delta -0.0267
+ after the audit (FRESH+AB+NAVD): 62 windows
+  actual                 settled  -0.1302 | losing windows  35 | loss sum  -0.4425 | worst window -0.0464 | per-window sd 0.0149
+  lockkeep               settled  +0.0682 | losing windows   8 | loss sum  -0.1522 | worst window -0.0464 | per-window sd 0.0095
+  acc                    settled  -0.0830 | losing windows  33 | loss sum  -0.3832 | worst window -0.0464 | per-window sd 0.0133
+      vs lockkeep: legs 168 in  50 windows | delta  -0.1512 | per window -0.00244 sd 0.0099 t -1.94 | 95% CI of delta [-0.300, +0.002] | better 21 worse 29 | per leg -0.00090 | worst window delta -0.0228
+  acc_one_dip            settled  -0.0830 | losing windows  33 | loss sum  -0.3832 | worst window -0.0464 | per-window sd 0.0133
+      vs lockkeep: legs 168 in  50 windows | delta  -0.1512 | per window -0.00244 sd 0.0099 t -1.94 | 95% CI of delta [-0.300, +0.002] | better 21 worse 29 | per leg -0.00090 | worst window delta -0.0228
+  acc+winwin             settled  -0.0383 | losing windows  32 | loss sum  -0.3113 | worst window -0.0464 | per-window sd 0.0130
+      vs lockkeep: legs 107 in  45 windows | delta  -0.1065 | per window -0.00172 sd 0.0096 t -1.40 | 95% CI of delta [-0.248, +0.044] | better 15 worse 30 | per leg -0.00100 | worst window delta -0.0188
+  acc+winwin_one_dip     settled  -0.0392 | losing windows  31 | loss sum  -0.3098 | worst window -0.0464 | per-window sd 0.0129
+      vs lockkeep: legs 101 in  45 windows | delta  -0.1074 | per window -0.00173 sd 0.0095 t -1.44 | 95% CI of delta [-0.246, +0.041] | better 15 worse 30 | per leg -0.00106 | worst window delta -0.0188
+  acc_one_dip_px>=0.60   settled  +0.1034 | losing windows  17 | loss sum  -0.2241 | worst window -0.0464 | per-window sd 0.0115
+      vs lockkeep: legs  76 in  40 windows | delta  +0.0352 | per window +0.00057 sd 0.0062 t +0.72 | 95% CI of delta [-0.062, +0.128] | better 26 worse 14 | per leg +0.00046 | worst window delta -0.0181
+
+== (5) SELECTIVE TAKER COMPLETION, no forced hedge
+  ACTUAL: campaigns from 2026-12-04 14:05Z had taker fills (64 in 122 windows); their lock-breaking legs: 365, stranded 66 (18.1%), value -0.2635.  Earlier campaigns (no taker fills): 56 legs, stranded 11 (19.6%)
+  INFERRED (adds fills; ~5 s STEP books, no latency): cross the partner ask the FIRST time leg + ask + fee <= 0.99
+   all              legs 421 | value actual -0.3237 | with the inferred taker completion -0.1673 | taker used on  91 (67 of them ended worse than they actually did) | still stranded 57
+   AUDIT93          legs 245 | value actual -0.1502 | with the inferred taker completion -0.0427 | taker used on  57 (42 of them ended worse than they actually did) | still stranded 34
+   after the audit  legs 176 | value actual -0.1735 | with the inferred taker completion -0.1245 | taker used on  34 (25 of them ended worse than they actually did) | still stranded 23
+
+== (6) SAMPLE SIZE for a live alternating-window comparison (two-sided 5%, power 80%)
+  per-window settled sd: lock-preserving replay 0.0146 | accumulate replay 0.0175 | actual live windows 0.0230
+  to detect a true difference of $0.0010 per window:  4083 windows per arm ( 8166 in total, 28.4 days at 288 windows/day)
+  to detect a true difference of $0.0018 per window:  1260 windows per arm ( 2520 in total, 8.8 days at 288 windows/day)
+  to detect a true difference of $0.0036 per window:   315 windows per arm (  630 in total, 2.2 days at 288 windows/day)
+  with  12 windows per arm the 95% half-width on the per-window difference is $0.0129 (campaign total +/- $0.155)
+  with  24 windows per arm the 95% half-width on the per-window difference is $0.0091 (campaign total +/- $0.219)
+  with  48 windows per arm the 95% half-width on the per-window difference is $0.0065 (campaign total +/- $0.310)
+  with 144 windows per arm the 95% half-width on the per-window difference is $0.0037 (campaign total +/- $0.537)
