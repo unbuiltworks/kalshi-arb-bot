@@ -2457,6 +2457,15 @@ def discover_universe() -> list[dict]:
         return [{"slug": s, "league": None, "why": "explicit_env",
                  "event_state": None, "prop": False, "market_meta": {}}
                 for s in explicit]
+    # Sports alignment (src/pmus_sports_candidates.py): when
+    # PMUS_WS_CANDIDATES_URL (Sports service, private network) or the
+    # fallback PMUS_WS_CANDIDATES_FILE yields a FRESH candidate document,
+    # record exactly the Sports candidate set (tracked first).
+    # Off / missing / stale -> the discovery below, unchanged.
+    from src import pmus_sports_candidates as _SC
+    _cands = _SC.recorder_targets()
+    if _cands is not None:
+        return _cands
     series = [s.strip() for s in os.getenv(SERIES_ENV, "").split(",")
               if s.strip()]
     if series:
@@ -3487,6 +3496,11 @@ async def run(minutes: Optional[float]) -> int:
         cap = int(os.getenv(MAX_MARKETS_ENV, "24"))
         protected_now = [x.strip() for x in
                          os.getenv(PROTECTED_ENV, "").split(",") if x.strip()]
+        # Sports-tracked markets never lose a seat; seats cover the whole
+        # candidate set (no-op unless PMUS_WS_CANDIDATES_FILE is fresh)
+        from src import pmus_sports_candidates as _SC
+        protected_now += [x for x in _SC.protected() if x not in protected_now]
+        cap = _SC.recorder_cap(cap)
         # the live window and the one about to open never lose their seat
         for _slug in rolling_window_slugs():
             if _slug not in protected_now:
@@ -3681,7 +3695,10 @@ async def run(minutes: Optional[float]) -> int:
                     max_size=8 * 1024 * 1024, **_conn_kw) as ws:
                 backoff = 1.0
                 chunk = int(os.getenv(SUB_CHUNK_ENV, str(DEFAULT_SUB_CHUNK)))
-                if persist and slugs and \
+                # the venue's per-connection subscribe-frame limit applies
+                # in both modes (a frame carries a market_slugs list, so
+                # batching more slugs per frame keeps the count <= limit)
+                if slugs and \
                         sub_frames_for(len(slugs), chunk) > eff_max_subs():
                     # more frames than the venue accepts on one connection
                     # are CERTAIN to be refused; larger frames are the only
