@@ -4786,6 +4786,15 @@ class Session:
                         rep.get("open_offset_arm"))}
                        if isinstance(rep.get("open_offset_arm"), Mapping)
                        else {}),
+                    #: STRUCTURED GUARD REFUSALS and OPENING-LEG
+                    #: CLASSIFICATION. Reporting only; absent when empty,
+                    #: so a step without them logs byte-identically.
+                    **({"refused_detail": _sle_plain(
+                        rep.get("refused_detail"))}
+                       if rep.get("refused_detail") else {}),
+                    **({"opening_legs": _sle_plain(
+                        rep.get("opening_legs"))}
+                       if rep.get("opening_legs") else {}),
                     **step_log_eval_fields(rep),
                     **wake_log_fields(self, _wk)})
             _wk = wake_wait(self, stop_at, _wk, g)

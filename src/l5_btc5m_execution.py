@@ -1158,6 +1158,70 @@ def open_after_reject_block(order: Any, rows: Any, inventory: Any,
         return None                         # a guard that fails is off
 
 
+def open_after_reject_detail(order: Any, blk: Any) -> Dict[str, Any]:
+    """The structured refusal detail the STEP log carries beside the bare
+    OPEN_AFTER_REJECT_GUARD reason. Pure; reporting only."""
+    o = order if isinstance(order, Mapping) else {}
+    b = blk if isinstance(blk, Mapping) else {}
+    px = _dec(o.get("price"))
+    return {"reason": OPEN_AFTER_REJECT_REASON,
+            "side": o.get("side", b.get("side")),
+            "our_price": _s(px) if px is not None else b.get("price"),
+            "rejected_price": b.get("rejected_price"),
+            "rejected_age_s": b.get("age_s"),
+            "guard_s": b.get("guard_s")}
+
+
+def opening_leg_classification(order: Any, inventory: Any, book: Any
+                               ) -> Optional[Dict[str, Any]]:
+    """FAVOURITE / UNDERDOG / TIE for an opening leg. Pure; reporting only.
+
+    Applies to a STRADDLE_LEG PLACE in a window flat on BOTH sides. The
+    book is UP's (bid, ask); DOWN's bid is 1 - UP's ask. The side's bid is
+    compared with the other side's bid; where either bid is unreadable the
+    mids are compared instead. None when not an opening leg or nothing
+    readable: never raises.
+    """
+    try:
+        if not isinstance(order, Mapping) or order.get("op") != "PLACE" \
+                or str(order.get("reason")) != "STRADDLE_LEG":
+            return None
+        side = order.get("side")
+        if side not in (C.UP, C.DOWN) or not isinstance(inventory, Mapping):
+            return None
+        for s_ in (C.UP, C.DOWN):
+            q = _dec((inventory.get(s_) or {}).get("qty"))
+            if q is None or q != ZERO:
+                return None
+        bk = book if isinstance(book, Mapping) else {}
+        ub, ua = _dec(bk.get("bid")), _dec(bk.get("ask"))
+        bids = {C.UP: ub, C.DOWN: (D(1) - ua) if ua is not None else None}
+        mids = {C.UP: None, C.DOWN: None}
+        if ub is not None and ua is not None:
+            mids[C.UP] = (ub + ua) / 2
+            mids[C.DOWN] = D(1) - mids[C.UP]
+        other = C.DOWN if side == C.UP else C.UP
+        basis, src = "bid", bids
+        if bids[side] is None or bids[other] is None:
+            basis, src = "mid", mids
+        mine, theirs = src[side], src[other]
+        if mine is None or theirs is None:
+            cls = None
+        elif mine > theirs:
+            cls = "FAVOURITE"
+        elif mine < theirs:
+            cls = "UNDERDOG"
+        else:
+            cls = "TIE"
+        px = _dec(order.get("price"))
+        return {"side": side, "price": _s(px) if px is not None else None,
+                "class": cls, "basis": basis,
+                "side_px": _s(mine) if mine is not None else None,
+                "other_px": _s(theirs) if theirs is not None else None}
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
 STRADDLE_TRAJECTORY_DIP_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_DIP_USD"
 TRAJECTORY_DIP_MAX = D("0.10")
 
@@ -2702,6 +2766,13 @@ class Btc5mExecutor:
             for side, fee in self.fees_paid(market).items():
                 out[side]["cost"] += fee
         return out
+
+    def _safe_inventory(self, market: str) -> Optional[Dict[str, Any]]:
+        """`inventory` for reporting: None instead of raising."""
+        try:
+            return self.inventory(market)
+        except Exception:                                      # noqa: BLE001
+            return None
 
     def last_fill_px(self, market: str) -> Dict[str, Decimal]:
         """{side: our last fill price} for one market, from the ledger's
@@ -4607,6 +4678,13 @@ class Btc5mExecutor:
                     "order": dict(op),
                     "reason": "DECISION_STALE_FILL_DURING_CANCEL"})
                 continue
+            #: OPENING-LEG CLASSIFICATION. Reporting only: computed from
+            #: the step's own book, appended to the report, never read.
+            _ol = opening_leg_classification(
+                op, self._safe_inventory(market),
+                getattr(self, "_step_book", None))
+            if _ol is not None:
+                report.setdefault("opening_legs", []).append(_ol)
             #: OPENING GUARD (default off; see OPEN_AFTER_REJECT_GUARD_ENV)
             _gs = open_after_reject_guard_s()
             if _gs > 0:
@@ -4619,6 +4697,9 @@ class Btc5mExecutor:
                         "order": dict(op),
                         "reason": OPEN_AFTER_REJECT_REASON,
                         "detail": _blk})
+                    #: structured twin of the bare reason (reporting only)
+                    report.setdefault("refused_detail", []).append(
+                        open_after_reject_detail(op, _blk))
                     continue
             self._place(market, op, now, report)
         return done()
