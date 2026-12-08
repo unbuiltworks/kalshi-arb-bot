@@ -1,0 +1,90 @@
+lat=0.05 TRAIN windows=29 fills/w=58.8 pairable=86% base val/w=-0.66
+  T1a: avoided 423 (25%), pairs lost 368, pair$ lost 14.720, stranded$ avoided +18.250, gain/w (per share) (0.1217, -0.1459, 0.3979), placebo p=0.678, mo5 avoided +0.0004
+  T1b: avoided 174 (10%), pairs lost 151, pair$ lost 6.040, stranded$ avoided +7.380, gain/w (per share) (0.0462, -0.0824, 0.1848), placebo p=0.619, mo5 avoided +0.0009
+  T2a: avoided 586 (34%), pairs lost 494, pair$ lost 19.760, stranded$ avoided +30.760, gain/w (per share) (0.3793, -0.0241, 0.8303), placebo p=0.068, mo5 avoided -0.0083
+  T2b: avoided 523 (31%), pairs lost 440, pair$ lost 17.600, stranded$ avoided +28.500, gain/w (per share) (0.3759, 0.0024, 0.7834), placebo p=0.046, mo5 avoided -0.0093
+  T4a: avoided 223 (13%), pairs lost 191, pair$ lost 7.640, stranded$ avoided +9.900, gain/w (per share) (0.0779, -0.1017, 0.2869), placebo p=0.544, mo5 avoided -0.0054
+  T4b: avoided 94 (6%), pairs lost 81, pair$ lost 3.240, stranded$ avoided +4.590, gain/w (per share) (0.0466, -0.0559, 0.1762), placebo p=0.398, mo5 avoided +0.0047
+  T5a: avoided 299 (18%), pairs lost 247, pair$ lost 9.880, stranded$ avoided +17.190, gain/w (per share) (0.2521, -0.019, 0.5614), placebo p=0.054, mo5 avoided -0.0100
+  T5b: avoided 152 (9%), pairs lost 127, pair$ lost 5.080, stranded$ avoided +8.150, gain/w (per share) (0.1059, -0.0148, 0.2248), placebo p=0.225, mo5 avoided -0.0274
+lat=0.05 TEST windows=14 fills/w=64.9 pairable=91% base val/w=0.4571
+  T1a: avoided 232 (26%), pairs lost 209, pair$ lost 8.360, stranded$ avoided +8.900, gain/w (per share) (0.0386, -0.2857, 0.3693), placebo p=0.091, mo5 avoided +0.0012
+  T1b: avoided 86 (9%), pairs lost 79, pair$ lost 3.160, stranded$ avoided +2.440, gain/w (per share) (-0.0514, -0.18, 0.0993), placebo p=0.521, mo5 avoided +0.0055
+  T2a: avoided 265 (29%), pairs lost 237, pair$ lost 9.480, stranded$ avoided +10.880, gain/w (per share) (0.1, -0.2793, 0.4314), placebo p=0.029, mo5 avoided -0.0044
+  T2b: avoided 228 (25%), pairs lost 203, pair$ lost 8.120, stranded$ avoided +9.340, gain/w (per share) (0.0871, -0.2179, 0.3643), placebo p=0.043, mo5 avoided -0.0042
+  T4a: avoided 124 (14%), pairs lost 110, pair$ lost 4.400, stranded$ avoided +5.240, gain/w (per share) (0.06, -0.1414, 0.2779), placebo p=0.096, mo5 avoided -0.0048
+  T4b: avoided 44 (5%), pairs lost 40, pair$ lost 1.600, stranded$ avoided +1.080, gain/w (per share) (-0.0371, -0.1343, 0.0857), placebo p=0.579, mo5 avoided -0.0002
+  T5a: avoided 127 (14%), pairs lost 111, pair$ lost 4.440, stranded$ avoided +6.810, gain/w (per share) (0.1693, -0.0643, 0.4371), placebo p=0.013, mo5 avoided -0.0163
+  T5b: avoided 64 (7%), pairs lost 55, pair$ lost 2.200, stranded$ avoided +4.330, gain/w (per share) (0.1521, -0.0307, 0.3621), placebo p=0.005, mo5 avoided -0.0282
+lat=0.19 TRAIN windows=29 fills/w=58.8 pairable=86% base val/w=-0.66
+  T1a: avoided 358 (21%), pairs lost 315, pair$ lost 12.600, stranded$ avoided +14.480, gain/w (per share) (0.0648, -0.1869, 0.3445), placebo p=0.790, mo5 avoided +0.0016
+  T1b: avoided 156 (9%), pairs lost 138, pair$ lost 5.520, stranded$ avoided +5.130, gain/w (per share) (-0.0134, -0.1166, 0.0966), placebo p=0.894, mo5 avoided +0.0020
+  T2a: avoided 430 (25%), pairs lost 358, pair$ lost 14.320, stranded$ avoided +24.610, gain/w (per share) (0.3548, 0.0407, 0.7086), placebo p=0.025, mo5 avoided -0.0071
+  T2b: avoided 379 (22%), pairs lost 318, pair$ lost 12.720, stranded$ avoided +21.340, gain/w (per share) (0.2972, 0.0293, 0.5872), placebo p=0.052, mo5 avoided -0.0069
+  T4a: avoided 185 (11%), pairs lost 162, pair$ lost 6.480, stranded$ avoided +6.730, gain/w (per share) (0.0086, -0.1341, 0.1817), placebo p=0.818, mo5 avoided -0.0039
+  T4b: avoided 76 (4%), pairs lost 67, pair$ lost 2.680, stranded$ avoided +2.710, gain/w (per share) (0.001, -0.0679, 0.0831), placebo p=0.737, mo5 avoided +0.0009
+  T5a: avoided 207 (12%), pairs lost 172, pair$ lost 6.880, stranded$ avoided +12.480, gain/w (per share) (0.1931, 0.0066, 0.38), placebo p=0.059, mo5 avoided -0.0085
+  T5b: avoided 97 (6%), pairs lost 77, pair$ lost 3.080, stranded$ avoided +6.870, gain/w (per share) (0.1307, 0.0283, 0.2352), placebo p=0.036, mo5 avoided -0.0286
+lat=0.19 TEST windows=14 fills/w=64.9 pairable=91% base val/w=0.4571
+  T1a: avoided 182 (20%), pairs lost 160, pair$ lost 6.400, stranded$ avoided +8.620, gain/w (per share) (0.1586, -0.17, 0.4921), placebo p=0.014, mo5 avoided +0.0010
+  T1b: avoided 72 (8%), pairs lost 65, pair$ lost 2.600, stranded$ avoided +2.440, gain/w (per share) (-0.0114, -0.1471, 0.1486), placebo p=0.348, mo5 avoided +0.0049
+  T2a: avoided 192 (21%), pairs lost 175, pair$ lost 7.000, stranded$ avoided +5.560, gain/w (per share) (-0.1029, -0.3379, 0.1079), placebo p=0.526, mo5 avoided +0.0035
+  T2b: avoided 165 (18%), pairs lost 150, pair$ lost 6.000, stranded$ avoided +4.870, gain/w (per share) (-0.0807, -0.2786, 0.095), placebo p=0.474, mo5 avoided +0.0029
+  T4a: avoided 87 (10%), pairs lost 76, pair$ lost 3.040, stranded$ avoided +4.470, gain/w (per share) (0.1021, -0.0829, 0.3093), placebo p=0.045, mo5 avoided -0.0041
+  T4b: avoided 29 (3%), pairs lost 25, pair$ lost 1.000, stranded$ avoided +1.080, gain/w (per share) (0.0057, -0.0857, 0.1286), placebo p=0.300, mo5 avoided -0.0007
+  T5a: avoided 78 (9%), pairs lost 72, pair$ lost 2.880, stranded$ avoided +2.070, gain/w (per share) (-0.0579, -0.1579, 0.0564), placebo p=0.586, mo5 avoided -0.0031
+  T5b: avoided 37 (4%), pairs lost 33, pair$ lost 1.320, stranded$ avoided +1.610, gain/w (per share) (0.0207, -0.0693, 0.1329), placebo p=0.217, mo5 avoided -0.0216
+lat=0.20 TRAIN windows=29 fills/w=58.8 pairable=86% base val/w=-0.66
+  T1a: avoided 353 (21%), pairs lost 311, pair$ lost 12.440, stranded$ avoided +14.050, gain/w (per share) (0.0555, -0.1914, 0.3245), placebo p=0.808, mo5 avoided +0.0019
+  T1b: avoided 152 (9%), pairs lost 135, pair$ lost 5.400, stranded$ avoided +4.700, gain/w (per share) (-0.0241, -0.1245, 0.0852), placebo p=0.911, mo5 avoided +0.0028
+  T2a: avoided 419 (25%), pairs lost 348, pair$ lost 13.920, stranded$ avoided +24.030, gain/w (per share) (0.3486, 0.0483, 0.6666), placebo p=0.026, mo5 avoided -0.0074
+  T2b: avoided 369 (22%), pairs lost 309, pair$ lost 12.360, stranded$ avoided +20.760, gain/w (per share) (0.2897, 0.0369, 0.5462), placebo p=0.051, mo5 avoided -0.0071
+  T4a: avoided 181 (11%), pairs lost 158, pair$ lost 6.320, stranded$ avoided +6.730, gain/w (per share) (0.0141, -0.1283, 0.1876), placebo p=0.796, mo5 avoided -0.0027
+  T4b: avoided 75 (4%), pairs lost 66, pair$ lost 2.640, stranded$ avoided +2.710, gain/w (per share) (0.0024, -0.0666, 0.0845), placebo p=0.721, mo5 avoided +0.0007
+  T5a: avoided 201 (12%), pairs lost 167, pair$ lost 6.680, stranded$ avoided +11.900, gain/w (per share) (0.18, 0.0069, 0.3517), placebo p=0.085, mo5 avoided -0.0084
+  T5b: avoided 94 (6%), pairs lost 74, pair$ lost 2.960, stranded$ avoided +6.870, gain/w (per share) (0.1348, 0.0321, 0.239), placebo p=0.035, mo5 avoided -0.0279
+lat=0.20 TEST windows=14 fills/w=64.9 pairable=91% base val/w=0.4571
+  T1a: avoided 178 (20%), pairs lost 157, pair$ lost 6.280, stranded$ avoided +8.220, gain/w (per share) (0.1386, -0.1936, 0.4771), placebo p=0.025, mo5 avoided +0.0018
+  T1b: avoided 72 (8%), pairs lost 65, pair$ lost 2.600, stranded$ avoided +2.440, gain/w (per share) (-0.0114, -0.1471, 0.1486), placebo p=0.348, mo5 avoided +0.0049
+  T2a: avoided 191 (21%), pairs lost 174, pair$ lost 6.960, stranded$ avoided +5.560, gain/w (per share) (-0.1, -0.3293, 0.1079), placebo p=0.497, mo5 avoided +0.0037
+  T2b: avoided 164 (18%), pairs lost 149, pair$ lost 5.960, stranded$ avoided +4.870, gain/w (per share) (-0.0779, -0.27, 0.095), placebo p=0.463, mo5 avoided +0.0032
+  T4a: avoided 85 (9%), pairs lost 75, pair$ lost 3.000, stranded$ avoided +4.070, gain/w (per share) (0.0764, -0.1014, 0.2864), placebo p=0.071, mo5 avoided -0.0040
+  T4b: avoided 27 (3%), pairs lost 24, pair$ lost 0.960, stranded$ avoided +0.680, gain/w (per share) (-0.02, -0.0857, 0.0657), placebo p=0.505, mo5 avoided -0.0000
+  T5a: avoided 77 (8%), pairs lost 71, pair$ lost 2.840, stranded$ avoided +2.070, gain/w (per share) (-0.055, -0.1521, 0.0586), placebo p=0.580, mo5 avoided -0.0027
+  T5b: avoided 37 (4%), pairs lost 33, pair$ lost 1.320, stranded$ avoided +1.610, gain/w (per share) (0.0207, -0.0693, 0.1329), placebo p=0.217, mo5 avoided -0.0216
+lat=0.50 TRAIN windows=29 fills/w=58.8 pairable=86% base val/w=-0.66
+  T1a: avoided 263 (15%), pairs lost 233, pair$ lost 9.320, stranded$ avoided +8.860, gain/w (per share) (-0.0159, -0.1907, 0.1741), placebo p=0.943, mo5 avoided +0.0036
+  T1b: avoided 114 (7%), pairs lost 100, pair$ lost 4.000, stranded$ avoided +3.700, gain/w (per share) (-0.0103, -0.0914, 0.0834), placebo p=0.836, mo5 avoided -0.0008
+  T2a: avoided 280 (16%), pairs lost 239, pair$ lost 9.560, stranded$ avoided +14.340, gain/w (per share) (0.1648, -0.0452, 0.3817), placebo p=0.245, mo5 avoided -0.0092
+  T2b: avoided 241 (14%), pairs lost 209, pair$ lost 8.360, stranded$ avoided +11.440, gain/w (per share) (0.1062, -0.0662, 0.2731), placebo p=0.436, mo5 avoided -0.0095
+  T4a: avoided 132 (8%), pairs lost 116, pair$ lost 4.640, stranded$ avoided +4.400, gain/w (per share) (-0.0083, -0.1059, 0.1028), placebo p=0.857, mo5 avoided +0.0005
+  T4b: avoided 51 (3%), pairs lost 44, pair$ lost 1.760, stranded$ avoided +2.030, gain/w (per share) (0.0093, -0.05, 0.0838), placebo p=0.591, mo5 avoided +0.0004
+  T5a: avoided 115 (7%), pairs lost 98, pair$ lost 3.920, stranded$ avoided +5.590, gain/w (per share) (0.0576, -0.0455, 0.1624), placebo p=0.405, mo5 avoided -0.0121
+  T5b: avoided 59 (3%), pairs lost 49, pair$ lost 1.960, stranded$ avoided +2.980, gain/w (per share) (0.0352, -0.0314, 0.1072), placebo p=0.344, mo5 avoided -0.0223
+lat=0.50 TEST windows=14 fills/w=64.9 pairable=91% base val/w=0.4571
+  T1a: avoided 118 (13%), pairs lost 104, pair$ lost 4.160, stranded$ avoided +5.990, gain/w (per share) (0.1307, -0.145, 0.4157), placebo p=0.027, mo5 avoided +0.0024
+  T1b: avoided 48 (5%), pairs lost 42, pair$ lost 1.680, stranded$ avoided +2.270, gain/w (per share) (0.0421, -0.0893, 0.2), placebo p=0.146, mo5 avoided +0.0071
+  T2a: avoided 111 (12%), pairs lost 98, pair$ lost 3.920, stranded$ avoided +4.170, gain/w (per share) (0.0179, -0.1371, 0.1821), placebo p=0.199, mo5 avoided +0.0031
+  T2b: avoided 95 (10%), pairs lost 86, pair$ lost 3.440, stranded$ avoided +2.950, gain/w (per share) (-0.035, -0.145, 0.0779), placebo p=0.417, mo5 avoided +0.0068
+  T4a: avoided 54 (6%), pairs lost 49, pair$ lost 1.960, stranded$ avoided +2.210, gain/w (per share) (0.0179, -0.1171, 0.1714), placebo p=0.214, mo5 avoided -0.0006
+  T4b: avoided 16 (2%), pairs lost 14, pair$ lost 0.560, stranded$ avoided +0.550, gain/w (per share) (-0.0007, -0.0514, 0.0586), placebo p=0.383, mo5 avoided -0.0300
+  T5a: avoided 32 (4%), pairs lost 29, pair$ lost 1.160, stranded$ avoided +1.240, gain/w (per share) (0.0057, -0.08, 0.1157), placebo p=0.301, mo5 avoided -0.0170
+  T5b: avoided 14 (2%), pairs lost 12, pair$ lost 0.480, stranded$ avoided +0.860, gain/w (per share) (0.0271, -0.0343, 0.1271), placebo p=0.154, mo5 avoided -0.0300
+lat=1.00 TRAIN windows=29 fills/w=58.8 pairable=86% base val/w=-0.66
+  T1a: avoided 175 (10%), pairs lost 156, pair$ lost 6.240, stranded$ avoided +5.490, gain/w (per share) (-0.0259, -0.1503, 0.0972), placebo p=0.927, mo5 avoided +0.0034
+  T1b: avoided 79 (5%), pairs lost 68, pair$ lost 2.720, stranded$ avoided +2.860, gain/w (per share) (0.0048, -0.0607, 0.0828), placebo p=0.700, mo5 avoided -0.0023
+  T2a: avoided 181 (11%), pairs lost 163, pair$ lost 6.520, stranded$ avoided +6.050, gain/w (per share) (-0.0162, -0.1503, 0.1303), placebo p=0.911, mo5 avoided -0.0023
+  T2b: avoided 157 (9%), pairs lost 140, pair$ lost 5.600, stranded$ avoided +5.870, gain/w (per share) (0.0093, -0.11, 0.1417), placebo p=0.788, mo5 avoided -0.0013
+  T4a: avoided 82 (5%), pairs lost 72, pair$ lost 2.880, stranded$ avoided +2.670, gain/w (per share) (-0.0072, -0.0728, 0.0648), placebo p=0.801, mo5 avoided +0.0006
+  T4b: avoided 32 (2%), pairs lost 28, pair$ lost 1.120, stranded$ avoided +1.290, gain/w (per share) (0.0059, -0.0386, 0.0724), placebo p=0.532, mo5 avoided -0.0023
+  T5a: avoided 68 (4%), pairs lost 59, pair$ lost 2.360, stranded$ avoided +3.000, gain/w (per share) (0.0221, -0.0507, 0.1045), placebo p=0.511, mo5 avoided -0.0089
+  T5b: avoided 26 (2%), pairs lost 24, pair$ lost 0.960, stranded$ avoided +0.520, gain/w (per share) (-0.0152, -0.0386, 0.0138), placebo p=0.833, mo5 avoided -0.0198
+lat=1.00 TEST windows=14 fills/w=64.9 pairable=91% base val/w=0.4571
+  T1a: avoided 79 (9%), pairs lost 72, pair$ lost 2.880, stranded$ avoided +2.780, gain/w (per share) (-0.0071, -0.1536, 0.1586), placebo p=0.320, mo5 avoided +0.0090
+  T1b: avoided 33 (4%), pairs lost 30, pair$ lost 1.200, stranded$ avoided +1.230, gain/w (per share) (0.0021, -0.0721, 0.1171), placebo p=0.321, mo5 avoided +0.0006
+  T2a: avoided 75 (8%), pairs lost 67, pair$ lost 2.680, stranded$ avoided +2.450, gain/w (per share) (-0.0164, -0.1457, 0.1257), placebo p=0.371, mo5 avoided -0.0058
+  T2b: avoided 62 (7%), pairs lost 58, pair$ lost 2.320, stranded$ avoided +1.020, gain/w (per share) (-0.0929, -0.1636, -0.0214), placebo p=0.832, mo5 avoided +0.0022
+  T4a: avoided 34 (4%), pairs lost 31, pair$ lost 1.240, stranded$ avoided +0.780, gain/w (per share) (-0.0329, -0.0843, 0.0229), placebo p=0.601, mo5 avoided -0.0070
+  T4b: avoided 12 (1%), pairs lost 10, pair$ lost 0.400, stranded$ avoided +0.550, gain/w (per share) (0.0107, -0.0371, 0.0664), placebo p=0.263, mo5 avoided -0.0417
+  T5a: avoided 18 (2%), pairs lost 17, pair$ lost 0.680, stranded$ avoided +0.240, gain/w (per share) (-0.0314, -0.06, 0.0029), placebo p=0.709, mo5 avoided -0.0111
+  T5b: avoided 8 (1%), pairs lost 7, pair$ lost 0.280, stranded$ avoided +0.240, gain/w (per share) (-0.0029, -0.0257, 0.0257), placebo p=0.424, mo5 avoided -0.0100

@@ -1,0 +1,72 @@
+lat=0.050 TRAIN n_fills=1704 windows=29 base mo5=-0.0073 mo60=-0.0086 settle=-0.0048
+   T1a: avoided 423 (25%) mo5 av=0.0004 kept=-0.0098 | mo60 av=-0.0143 kept=-0.0067 | settle av=-0.0286 kept=0.003
+   T1b: avoided 174 (10%) mo5 av=0.0009 kept=-0.0082 | mo60 av=0.0103 kept=-0.0107 | settle av=0.0449 kept=-0.0105
+   T2a: avoided 586 (34%) mo5 av=-0.0083 kept=-0.0067 | mo60 av=-0.0177 kept=-0.0036 | settle av=-0.0304 kept=0.0086
+   T2b: avoided 523 (31%) mo5 av=-0.0093 kept=-0.0064 | mo60 av=-0.023 kept=-0.002 | settle av=-0.031 kept=0.0067
+   T4a: avoided 223 (13%) mo5 av=-0.0054 kept=-0.0075 | mo60 av=0.0119 kept=-0.0116 | settle av=-0.0093 kept=-0.0042
+   T4b: avoided 94 (6%) mo5 av=0.0047 kept=-0.008 | mo60 av=-0.0164 kept=-0.0081 | settle av=-0.0039 kept=-0.0049
+   T5a: avoided 299 (18%) mo5 av=-0.01 kept=-0.0067 | mo60 av=-0.0124 kept=-0.0078 | settle av=-0.0419 kept=0.003
+   T5b: avoided 152 (9%) mo5 av=-0.0274 kept=-0.0053 | mo60 av=-0.0325 kept=-0.0062 | settle av=-0.0721 kept=0.0018
+lat=0.050 TEST n_fills=909 windows=14 base mo5=0.0003 mo60=-0.0012 settle=0.0041
+   T1a: avoided 232 (26%) mo5 av=0.0012 kept=-0.0 | mo60 av=-0.016 kept=0.0035 | settle av=-0.0227 kept=0.0133
+   T1b: avoided 86 (9%) mo5 av=0.0055 kept=-0.0002 | mo60 av=-0.0094 kept=-0.0004 | settle av=-0.0035 kept=0.0049
+   T2a: avoided 265 (29%) mo5 av=-0.0044 kept=0.0022 | mo60 av=-0.0228 kept=0.0072 | settle av=-0.0287 kept=0.0176
+   T2b: avoided 228 (25%) mo5 av=-0.0042 kept=0.0018 | mo60 av=-0.0239 kept=0.0058 | settle av=-0.0277 kept=0.0147
+   T4a: avoided 124 (14%) mo5 av=-0.0048 kept=0.0011 | mo60 av=-0.0007 kept=-0.0013 | settle av=-0.0488 kept=0.0124
+   T4b: avoided 44 (5%) mo5 av=-0.0002 kept=0.0003 | mo60 av=-0.001 kept=-0.0013 | settle av=0.0343 kept=0.0026
+   T5a: avoided 127 (14%) mo5 av=-0.0163 kept=0.003 | mo60 av=-0.035 kept=0.0039 | settle av=-0.0563 kept=0.0139
+   T5b: avoided 64 (7%) mo5 av=-0.0282 kept=0.0025 | mo60 av=-0.0368 kept=0.0013 | settle av=-0.1298 kept=0.0142
+lat=0.190 TRAIN n_fills=1704 windows=29 base mo5=-0.0073 mo60=-0.0086 settle=-0.0048
+   T1a: avoided 358 (21%) mo5 av=0.0016 kept=-0.0096 | mo60 av=-0.0042 kept=-0.0098 | settle av=-0.023 kept=0.0
+   T1b: avoided 156 (9%) mo5 av=0.002 kept=-0.0082 | mo60 av=0.0291 kept=-0.0123 | settle av=0.0789 kept=-0.0133
+   T2a: avoided 430 (25%) mo5 av=-0.0071 kept=-0.0073 | mo60 av=-0.0279 kept=-0.0018 | settle av=-0.0583 kept=0.0132
+   T2b: avoided 379 (22%) mo5 av=-0.0069 kept=-0.0074 | mo60 av=-0.0312 kept=-0.0018 | settle av=-0.0543 kept=0.0093
+   T4a: avoided 185 (11%) mo5 av=-0.0039 kept=-0.0077 | mo60 av=0.0233 kept=-0.0126 | settle av=0.0165 kept=-0.0074
+   T4b: avoided 76 (4%) mo5 av=0.0009 kept=-0.0076 | mo60 av=-0.0104 kept=-0.0085 | settle av=-0.0075 kept=-0.0047
+   T5a: avoided 207 (12%) mo5 av=-0.0085 kept=-0.0071 | mo60 av=-0.0255 kept=-0.0062 | settle av=-0.0658 kept=0.0036
+   T5b: avoided 97 (6%) mo5 av=-0.0286 kept=-0.006 | mo60 av=-0.0596 kept=-0.0053 | settle av=-0.0971 kept=0.0007
+lat=0.190 TEST n_fills=909 windows=14 base mo5=0.0003 mo60=-0.0012 settle=0.0041
+   T1a: avoided 182 (20%) mo5 av=0.001 kept=0.0001 | mo60 av=-0.0319 kept=0.006 | settle av=-0.0513 kept=0.018
+   T1b: avoided 72 (8%) mo5 av=0.0049 kept=-0.0001 | mo60 av=-0.0327 kept=0.0014 | settle av=-0.0418 kept=0.008
+   T2a: avoided 192 (21%) mo5 av=0.0035 kept=-0.0006 | mo60 av=-0.0045 kept=-0.0004 | settle av=0.002 kept=0.0047
+   T2b: avoided 165 (18%) mo5 av=0.0029 kept=-0.0003 | mo60 av=-0.0141 kept=0.0014 | settle av=-0.011 kept=0.0074
+   T4a: avoided 87 (10%) mo5 av=-0.0041 kept=0.0008 | mo60 av=-0.0476 kept=0.0032 | settle av=-0.0947 kept=0.0145
+   T4b: avoided 29 (3%) mo5 av=-0.0007 kept=0.0003 | mo60 av=-0.1024 kept=0.0016 | settle av=-0.0252 kept=0.0051
+   T5a: avoided 78 (9%) mo5 av=-0.0031 kept=0.0006 | mo60 av=-0.0169 kept=0.0001 | settle av=-0.0363 kept=0.0079
+   T5b: avoided 37 (4%) mo5 av=-0.0216 kept=0.0012 | mo60 av=0.0161 kept=-0.0019 | settle av=-0.0622 kept=0.0069
+lat=0.500 TRAIN n_fills=1704 windows=29 base mo5=-0.0073 mo60=-0.0086 settle=-0.0048
+   T1a: avoided 263 (15%) mo5 av=0.0036 kept=-0.0092 | mo60 av=0.0055 kept=-0.0113 | settle av=0.0083 kept=-0.0072
+   T1b: avoided 114 (7%) mo5 av=-0.0008 kept=-0.0077 | mo60 av=0.0222 kept=-0.0107 | settle av=0.0845 kept=-0.0112
+   T2a: avoided 280 (16%) mo5 av=-0.0092 kept=-0.0069 | mo60 av=-0.0235 kept=-0.0054 | settle av=-0.0684 kept=0.0077
+   T2b: avoided 241 (14%) mo5 av=-0.0095 kept=-0.0069 | mo60 av=-0.0219 kept=-0.0062 | settle av=-0.0553 kept=0.0035
+   T4a: avoided 132 (8%) mo5 av=0.0005 kept=-0.0079 | mo60 av=0.035 kept=-0.0123 | settle av=0.0312 kept=-0.0079
+   T4b: avoided 51 (3%) mo5 av=0.0004 kept=-0.0075 | mo60 av=0.0017 kept=-0.0089 | settle av=-0.0065 kept=-0.0048
+   T5a: avoided 115 (7%) mo5 av=-0.0121 kept=-0.0069 | mo60 av=-0.0142 kept=-0.0082 | settle av=-0.0703 kept=-0.0001
+   T5b: avoided 59 (3%) mo5 av=-0.0223 kept=-0.0067 | mo60 av=-0.048 kept=-0.0071 | settle av=-0.058 kept=-0.0029
+lat=0.500 TEST n_fills=909 windows=14 base mo5=0.0003 mo60=-0.0012 settle=0.0041
+   T1a: avoided 118 (13%) mo5 av=0.0024 kept=-0.0 | mo60 av=-0.0407 kept=0.004 | settle av=-0.0309 kept=0.0093
+   T1b: avoided 48 (5%) mo5 av=0.0071 kept=-0.0001 | mo60 av=-0.0332 kept=0.0003 | settle av=-0.0123 kept=0.005
+   T2a: avoided 111 (12%) mo5 av=0.0031 kept=-0.0001 | mo60 av=0.0024 kept=-0.0017 | settle av=-0.0156 kept=0.0068
+   T2b: avoided 95 (10%) mo5 av=0.0068 kept=-0.0005 | mo60 av=-0.0025 kept=-0.0011 | settle av=-0.0042 kept=0.0051
+   T4a: avoided 54 (6%) mo5 av=-0.0006 kept=0.0004 | mo60 av=-0.0217 kept=-0.0 | settle av=-0.0015 kept=0.0044
+   T4b: avoided 16 (2%) mo5 av=-0.03 kept=0.0008 | mo60 av=-0.1269 kept=0.0009 | settle av=0.0287 kept=0.0037
+   T5a: avoided 32 (4%) mo5 av=-0.017 kept=0.0009 | mo60 av=-0.0093 kept=-0.001 | settle av=-0.1166 kept=0.0085
+   T5b: avoided 14 (2%) mo5 av=-0.03 kept=0.0008 | mo60 av=0.032 kept=-0.0017 | settle av=-0.2243 kept=0.0077
+lat=1.000 TRAIN n_fills=1704 windows=29 base mo5=-0.0073 mo60=-0.0086 settle=-0.0048
+   T1a: avoided 175 (10%) mo5 av=0.0034 kept=-0.0085 | mo60 av=0.0037 kept=-0.0101 | settle av=0.0259 kept=-0.0084
+   T1b: avoided 79 (5%) mo5 av=-0.0023 kept=-0.0075 | mo60 av=0.0384 kept=-0.0108 | settle av=0.0904 kept=-0.0095
+   T2a: avoided 181 (11%) mo5 av=-0.0023 kept=-0.0078 | mo60 av=-0.0089 kept=-0.0086 | settle av=-0.0344 kept=-0.0013
+   T2b: avoided 157 (9%) mo5 av=-0.0013 kept=-0.0079 | mo60 av=-0.0108 kept=-0.0084 | settle av=-0.0414 kept=-0.0011
+   T4a: avoided 82 (5%) mo5 av=0.0006 kept=-0.0077 | mo60 av=0.0472 kept=-0.0114 | settle av=0.0515 kept=-0.0077
+   T4b: avoided 32 (2%) mo5 av=-0.0023 kept=-0.0074 | mo60 av=0.051 kept=-0.0096 | settle av=0.06 kept=-0.0061
+   T5a: avoided 68 (4%) mo5 av=-0.0089 kept=-0.0072 | mo60 av=-0.0178 kept=-0.0082 | settle av=-0.1081 kept=-0.0005
+   T5b: avoided 26 (2%) mo5 av=-0.0198 kept=-0.0071 | mo60 av=-0.0707 kept=-0.0076 | settle av=-0.1042 kept=-0.0033
+lat=1.000 TEST n_fills=909 windows=14 base mo5=0.0003 mo60=-0.0012 settle=0.0041
+   T1a: avoided 79 (9%) mo5 av=0.009 kept=-0.0005 | mo60 av=-0.0026 kept=-0.0011 | settle av=0.0387 kept=0.0008
+   T1b: avoided 33 (4%) mo5 av=0.0006 kept=0.0003 | mo60 av=0.0108 kept=-0.0016 | settle av=0.0479 kept=0.0024
+   T2a: avoided 75 (8%) mo5 av=-0.0058 kept=0.0008 | mo60 av=0.0028 kept=-0.0016 | settle av=-0.0085 kept=0.0052
+   T2b: avoided 62 (7%) mo5 av=0.0022 kept=0.0002 | mo60 av=0.0186 kept=-0.0026 | settle av=0.0242 kept=0.0026
+   T4a: avoided 34 (4%) mo5 av=-0.007 kept=0.0006 | mo60 av=0.0195 kept=-0.002 | settle av=0.1229 kept=-0.0005
+   T4b: avoided 12 (1%) mo5 av=-0.0417 kept=0.0009 | mo60 av=-0.0985 kept=0.0 | settle av=0.1183 kept=0.0026
+   T5a: avoided 18 (2%) mo5 av=-0.0111 kept=0.0005 | mo60 av=0.032 kept=-0.0019 | settle av=-0.025 kept=0.0047
+   T5b: avoided 8 (1%) mo5 av=-0.01 kept=0.0004 | mo60 av=0.0479 kept=-0.0017 | settle av=-0.1925 kept=0.0058
