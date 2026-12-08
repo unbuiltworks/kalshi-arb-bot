@@ -4424,6 +4424,75 @@ FAIR_QUARANTINE_CFG = {
     "bbo_max_age_s": _fq_env("PMUS_FAIR_QUARANTINE_BBO_MAX_AGE_S", 30.0)}
 
 
+# SPREAD-AWARE FAIR (8 Dec, dev/sports-candidate-breadth; default 0 = off:
+# nothing read, logged or changed). LIVE funnel 2026-12-07: 65% of intl
+# fair snapshots were refused as wide_spread and only 28% were usable, so
+# almost every candidate had "no_independent_fair". The refusal is right:
+# the MID of a wide book is not a fair (aec-setkamecz-mezond-hajmir). The
+# book's EXECUTABLE bounds still are information: an intl bid b and ask a
+# bound the intl market's fair to [b, a]. With PMUS_FAIR_SPREAD_AWARE=1 the
+# reward-led band (rl_band -> RL.side_ev, which values YES at band LOW and
+# NO at 1 - band HIGH) becomes
+#   lo = min(bid, settled_lo) - BAND_HALF, hi = max(ask, settled_hi) + BAND_HALF
+# i.e. never NARROWER than before; for a wide book it is the whole book: a
+# YES bid must sit below the intl BID and a NO bid below 1 - ASK, plus the
+# maker fee. A wide book LOWERS bids instead of supplying a mid. It is
+# admitted only up to PMUS_FAIR_SPREAD_AWARE_MAX_WIDTH, whose default
+# (0.10) equals the existing snapshot bound -- raising it is an owner
+# decision. With the flag on, intl_fair() (every mid user) also refuses a
+# ws top wider than PMUS_FAIR_MID_MAX_SPREAD (0.10), which it never checked
+# before (tightening only).
+FAIR_SPREAD_AWARE = os.getenv("PMUS_FAIR_SPREAD_AWARE", "0") == "1"
+
+
+def _sa_env(name: str, default: float) -> float:
+    try:
+        x = float(os.getenv(name, "") or default)
+    except ValueError:
+        return default
+    return x if 0 < x < 1 else default
+
+
+FAIR_SPREAD_AWARE_MAX_WIDTH = _sa_env("PMUS_FAIR_SPREAD_AWARE_MAX_WIDTH", 0.10)
+#: widest ws top whose MID may still serve as a point fair (flag on only)
+FAIR_MID_MAX_SPREAD = _sa_env("PMUS_FAIR_MID_MAX_SPREAD", 0.10)
+# 0 = a book-bounded band gets no wide-book exception (flag off: unchanged)
+FAIR_QUARANTINE_CFG["book_max_width"] = \
+    FAIR_SPREAD_AWARE_MAX_WIDTH if FAIR_SPREAD_AWARE else 0.0
+
+
+def spread_aware_band(settled: Optional[Mapping[str, Any]],
+                      book: Optional[Mapping[str, Any]], half: Any,
+                      max_width: float) -> Optional[Dict[str, Any]]:
+    """Book-bounded conservative fair band, or None (= no fair). Pure.
+      settled  intl_fair_band() row (used only when `settled` with a mid)
+      book     the fresh executable intl {"bid", "ask"} (required)
+    The band always contains [bid - half, ask + half] and, when settled,
+    the settled range widened by `half` too: never narrower than the
+    settled band alone, so no bid it admits is higher than before."""
+    try:
+        if not book or book.get("bid") is None or book.get("ask") is None:
+            return None
+        b, a, h = D(str(book["bid"])), D(str(book["ask"])), D(str(half))
+        if not (D(0) < b < a < D(1)) or h < 0:
+            return None
+        width = a - b
+        if width > D(str(max_width)) + D("1e-9"):
+            return None
+        lo, hi = b - h, a + h
+        if settled and settled.get("settled") and \
+                settled.get("mid") is not None:
+            lo = min(lo, D(str(settled["lo"])) - h)
+            hi = max(hi, D(str(settled["hi"])) + h)
+        if lo <= 0 or hi >= 1:
+            return None               # no informative edge on either side
+        return {"p": (b + a) / 2, "lo": lo, "hi": hi,
+                "source": "intl_book", "book_bounded": True,
+                "book_bid": b, "book_ask": a, "book_width": width}
+    except Exception:                                    # noqa: BLE001
+        return None
+
+
 def fair_quarantine_why(prob: Any, src: Any, pmus: Any,
                         cfg: Mapping[str, float]) -> Optional[str]:
     """Why this fair may not feed a decision, or None. Pure.
@@ -4447,10 +4516,19 @@ def fair_quarantine_why(prob: Any, src: Any, pmus: Any,
                 return "fq_source_book_not_two_sided"
             if not age <= cfg["max_age_s"]:
                 return "fq_source_stale:age_s=%.1f" % age
-            if a - b > cfg["max_spread"] + 1e-9:
+            # a book-bounded band (spread_aware_band) is a fair FROM the
+            # wide book's bounds, not its mid: wide is allowed up to
+            # book_max_width only while the band still contains the book
+            # now (a book that moved outside it withholds the fair)
+            bounded = bool(prob.get("book_bounded")) and \
+                a - b <= float(cfg.get("book_max_width") or 0.0) + 1e-9 \
+                and float(prob["lo"]) <= b + 1e-9 and \
+                float(prob["hi"]) >= a - 1e-9
+            if a - b > cfg["max_spread"] + 1e-9 and not bounded:
                 return "fq_source_wide_spread:%.4f" % (a - b)
             rj = src.get("reject")
-            if rj is not None and not float(rj[0]) >= cfg["reject_hold_s"]:
+            if rj is not None and not float(rj[0]) >= cfg["reject_hold_s"] \
+                    and not (bounded and rj[1] == "wide_spread"):
                 return "fq_snapshot_rejected:%s" % rj[1]
         if pmus is not None:
             pb, pa = float(pmus[0]), float(pmus[1])
@@ -4462,6 +4540,41 @@ def fair_quarantine_why(prob: Any, src: Any, pmus: Any,
     except Exception:                                    # noqa: BLE001
         return "fq_unreadable"
     return None
+
+
+#: slug family -> funnel kind (PMUS listing prefixes; combos are RFQ
+#: instruments and are never listed under an event, so never appear here)
+_FUNNEL_KIND = (("aec-", "moneyline"), ("asc-", "spread_or_line"),
+                ("tsc-", "total"), ("astatc-", "prop"),
+                ("atc-", "soccer_outcome"))
+
+
+def funnel_kind_breakdown(slugs: Iterable[str], fair_of: Callable[[str], Any],
+                          market_types_on: bool) -> Dict[str, Any]:
+    """L5_REWARD_FUNNEL "by_kind": per market family, how many were
+    discovered, how many have an independent fair now, and why the rest do
+    not. Pure given `fair_of` (slug -> band or None). A line / prop market
+    can only be priced through the market-types verifier
+    (PMUS_RN1_MARKET_TYPES); with it off its reason is named, not hidden in
+    no_independent_fair."""
+    out: Dict[str, Any] = {}
+    for s_ in slugs or ():
+        kind = next((k for pfx, k in _FUNNEL_KIND
+                     if str(s_).startswith(pfx)), "other")
+        row = out.setdefault(kind, {"discovered": 0, "fair": 0, "why": {}})
+        row["discovered"] += 1
+        try:
+            ok = fair_of(s_) is not None
+        except Exception:                                # noqa: BLE001
+            ok = False
+        if ok:
+            row["fair"] += 1
+            continue
+        why = "market_types_off" if kind in ("spread_or_line", "total",
+                                             "prop") and \
+            not market_types_on else "no_independent_fair"
+        row["why"][why] = row["why"].get(why, 0) + 1
+    return out
 
 
 def spec_tick_known(spec: Optional[Mapping[str, Any]]) -> bool:
@@ -6553,6 +6666,10 @@ class Engine:
                 if b:
                     return b
             ib = self.intl_fair_band(slug)
+            if FAIR_SPREAD_AWARE:
+                return spread_aware_band(ib, self.intl_exec_book(slug),
+                                         RL.BAND_HALF,
+                                         FAIR_SPREAD_AWARE_MAX_WIDTH)
             if ib.get("settled") and ib.get("mid") is not None:
                 h = D(str(RL.BAND_HALF))
                 return {"p": ib["mid"], "lo": D(str(ib["lo"])) - h,
@@ -6560,6 +6677,31 @@ class Engine:
         except Exception:                                 # noqa: BLE001
             return None
         return None
+
+    def intl_exec_book(self, slug: str) -> Optional[Dict[str, Any]]:
+        """The fresh executable intl {"bid", "ask", "t"} for the market's
+        token: the ws top or (if newer) a wide REST snapshot the validator
+        refused but kept the bounds of (IntlGuard.wide_top). None when
+        neither is within the guard's max age. Memory only."""
+        g = self.guard
+        if g is None:
+            return None
+        try:
+            tok = g.token(slug)
+            if not tok:
+                return None
+            now = g.intl.clock()
+            best = None
+            for t_ in ((g.intl.top or {}).get(tok),
+                       (getattr(g, "wide_top", None) or {}).get(tok)):
+                if t_ and t_.get("bid") is not None and \
+                        t_.get("ask") is not None and \
+                        now - float(t_["t"]) <= float(g.max_age) and \
+                        (best is None or float(t_["t"]) > float(best["t"])):
+                    best = t_
+            return dict(best) if best else None
+        except Exception:                                 # noqa: BLE001
+            return None
 
     def rl_is(self, slug: str) -> bool:
         mk = (self.b.d.get("markets") or {}).get(slug) or {}
@@ -12194,6 +12336,8 @@ class Engine:
             if g is not None and "intl" in str(prob.get("source") or ""):
                 tok = g.token(slug)
                 top = g.intl.top.get(tok) if tok else None
+                if prob.get("book_bounded"):
+                    top = self.intl_exec_book(slug) or top
                 if top:
                     now = g.intl.clock()
                     rj = (getattr(g, "_snap_rej_last", None) or {}).get(tok)
@@ -13354,6 +13498,9 @@ class Engine:
             if not it or it.get("bid") is None or it.get("ask") is None \
                     or it["ask"] <= it["bid"]:
                 return None
+            if FAIR_SPREAD_AWARE and float(it["ask"]) - float(it["bid"]) > \
+                    FAIR_MID_MAX_SPREAD + 1e-9:
+                return None    # the mid of a wide book is not a fair
             return (D(str(it["bid"])) + D(str(it["ask"]))) / 2
         except Exception:                                 # noqa: BLE001
             return None            # unreadable fair value = no fair value
@@ -21759,6 +21906,10 @@ class Engine:
                    "actionable": rr.get("actionable"),
                    "blockers": dict(blk, qualified=rr.get("rejected")),
                    "tiers": d.get("_rc4_tiers"),
+                   "by_kind": funnel_kind_breakdown(
+                       sorted(uni),
+                       lambda s_: Engine._rl_band_raw(self, s_),
+                       getattr(self, "mkt", None) is not None),
                    "refills": d.get("_rc4_refills", 0),
                    "resnapshots": d.get("_rc4_resnaps", 0),
                    "spec_reads": d.get("_rc4_specs", 0),
@@ -26708,6 +26859,11 @@ def start_intl_guard(venue: "Venue") -> Optional[Any]:
         g.snap_cfg = dict(g.snap_cfg, per_cycle=int(os.getenv(
             "PMUS_INTL_SNAPSHOT_PER_CYCLE", "3")), every_s=float(os.getenv(
                 "PMUS_INTL_SNAPSHOT_EVERY_S", "2")))
+        if FAIR_SPREAD_AWARE:
+            # keep the bounds of refused wide snapshots for the
+            # book-bounded band only (the refusal itself is unchanged)
+            g.snap_cfg = dict(g.snap_cfg,
+                              wide_book_max_spread=FAIR_SPREAD_AWARE_MAX_WIDTH)
     try:
         g.start()
         log("intl_guard_enabled", margin_ticks=g.margin_ticks,
