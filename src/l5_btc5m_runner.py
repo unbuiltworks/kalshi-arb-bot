@@ -5382,6 +5382,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             "p_lone_win_set": _ep.straddle_p_lone_win is not None,
             "inventory_ranking": X.inventory_ranking_enabled(),
             "taker_completion": X.taker_completion_allowed(),
+            **winwin_taker_effective_config(),
             "labels": ("what the executor WOULD resolve this window, "
                        "emitted before the arming gate so it is on the "
                        "record even when the lane exits at boot. "
@@ -5787,6 +5788,24 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                                "planned": len(plan["markets"]),
                                "utc": dt.datetime.now(UTC).isoformat()})
         time.sleep(60.0)
+
+
+def winwin_taker_effective_config() -> Dict[str, Any]:
+    """The Win-Win / taker values the code ACTUALLY uses, for
+    L5_BTC5M_EFFECTIVE_CONFIG. Parsed results only, through the same
+    readers the controller and executor call; never a raw env string.
+    Reporting only."""
+    floor = X.taker_fee_coef_floor()
+    return {
+        #: C.winwin_on(): exact, untrimmed, case-sensitive "ON" only
+        "winwin_decide": C.winwin_on(),
+        "taker_slippage_ticks": X.taker_slippage_ticks(),
+        "taker_completion_max_usd": str(X.taker_completion_max_usd()),
+        "taker_min_margin": str(X.taker_min_margin()),
+        #: exact "YES" only (after strip)
+        "recovery_taker_enabled": X.recovery_taker_allowed(),
+        "taker_fee_coef_floor": None if floor is None else str(floor),
+    }
 
 
 if __name__ == "__main__":    # pragma: no cover
