@@ -16,7 +16,7 @@ Account figures are kept out of this public file and are in the private session 
 - VA cash-freshness fix (2c972ab4): VA was REFUSED ~19% of the time (CASH_STALE / CASH_NOT_READ) because cash was paired with a long pass. Balance reads were fine. Bounds and ceiling unchanged.
 - Fast restart resume (L5_ACCOUNT_JOURNAL_RESUME=1) + shared allocation (0b5d3734; gate stays off unless L5_LANE_ALLOCATION_PATH is set).
 - Full test_l5_* suite: RC 19 fail / c63f051e 20 fail; no new failures.
-- The BTC5m 5f547e46 image reads the RC's VA block unchanged (same schema). The BTC5m-side lane gate needs a separate port later.
+- The BTC5m 5f547e46 image reads the RC's VA block unchanged (same schema). The BTC5m-side lane gate is ported to dev/l5-btc5m-lane-gate cbe18af9 (3131 pass, 0 fail; off unless the allocation path is set). Not needed for the next campaign.
 - Proposed: deploy 3a78890a to l5-pmus-live with L5_ACCOUNT_JOURNAL_RESUME=1, no allocation path, lane shares unchanged (BTC5M=1).
 
 ## 3. Accounting corrections (not required for BTC5m)
