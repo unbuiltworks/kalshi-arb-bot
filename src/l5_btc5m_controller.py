@@ -795,6 +795,31 @@ class Params:
     #: fall, so it is the peak guarantee -- no per-window state needed.
     #: 0 (default) = protect every lock (strict lock-preserve).
     straddle_trajectory_lock_min_usd: Decimal = D("0")
+    #: ACCUMULATE PAIRS (2026-12-08, analysis of ONE live window; NOT a
+    #: proven accumulation rule). DEFAULT OFF: 0 leaves every decision
+    #: byte-identical. Above 0, while we HOLD a win-win lock (worst
+    #: settlement outcome >= 0), ONE maker leg of a prospective second
+    #: pair may take the worst outcome at most this many dollars below
+    #: that lock -- even under lock preserve, which otherwise makes the
+    #: lock the floor and so makes the first pair the last one (from a
+    #: balanced lock EVERY single buy lowers the other outcome). Bounds,
+    #: all of them tighter than or equal to what already applies:
+    #:   * the allowance is clamped to the existing unmatched and
+    #:     window-loss caps, and is off unless both are set;
+    #:   * the leg is never sized above the base clip (clip_usd on the
+    #:     dearer of the two legs), whatever the allowance would allow;
+    #:   * the completing leg at <= `straddle_trajectory_pair_cost` must be
+    #:     within `straddle_accumulate_pairs_reach_ticks` of the partner
+    #:     side's LIVE bid (priced from the current book, never assumed);
+    #:   * one dip per cycle: below the lock only completion is sized, so
+    #:     the worst outcome is never below -allowance by this path;
+    #:   * every fill state of every order that can still fill is judged,
+    #:     and every side, unmatched, window-loss, exposure, pair-cost and
+    #:     account limit downstream still applies unchanged.
+    #: THE COMPLETING FILL IS NOT GUARANTEED. A leg that never completes
+    #: is a directional residual of up to the allowance.
+    straddle_accumulate_pairs_dip_usd: Decimal = D("0")
+    straddle_accumulate_pairs_reach_ticks: int = 3
     #: NO AVERAGING DOWN INTO A FALLING SIDE (2026-12-05). DEFAULT OFF:
     #: None leaves every decision byte-identical. A Decimal tolerance T
     #: turns it on: no BUY on a side may EXTEND the position (buy beyond
@@ -1725,6 +1750,47 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
     return out
 
 
+#: hard ceiling on the accumulate-pairs allowance, whatever params say
+ACCUMULATE_PAIRS_MAX_USD = D("0.10")
+
+
+def accumulate_pairs_allowance(params):
+    """The accumulate-pairs interim allowance in dollars, 0 when off.
+
+    Off (0) unless `straddle_accumulate_pairs_dip_usd` is a finite value in
+    (0, ACCUMULATE_PAIRS_MAX_USD] AND both the unmatched and the
+    window-loss caps are set; then the smallest of the three, so the
+    allowance can never exceed a limit that already exists."""
+    a = _dec(getattr(params, "straddle_accumulate_pairs_dip_usd", ZERO))
+    if a is None or not a.is_finite() or a <= ZERO \
+            or a > ACCUMULATE_PAIRS_MAX_USD:
+        return ZERO
+    for name in ("straddle_max_unmatched_usd", "straddle_max_window_loss_usd"):
+        c = _dec(getattr(params, name, ZERO))
+        if c is None or not c.is_finite() or c <= ZERO:
+            return ZERO
+        a = min(a, c)
+    return a
+
+
+def _accumulate_pairs_active(inv, params):
+    """The allowance when it applies to THIS state -- inventory held and
+    its worst settlement outcome >= 0 (a lock) -- else 0."""
+    a = accumulate_pairs_allowance(params)
+    if a <= ZERO or not (inv[UP][0] > ZERO or inv[DOWN][0] > ZERO):
+        return ZERO
+    return a if min(_ww_outcomes(inv, [])) >= ZERO else ZERO
+
+
+def _lock_preserved(w, params):
+    """Whether lock preserve pins the floor at a held lock `w` (the same
+    test `trajectory_floor` applies; the caller has checked inventory)."""
+    _m = _dec(getattr(params, "straddle_trajectory_lock_min_usd", ZERO))
+    _m = _m if (_m is not None and _m.is_finite() and _m > ZERO) else ZERO
+    return bool(w >= _m and getattr(
+        params, "straddle_trajectory_lock_preserve", False) is True)
+
+
 def trajectory_floor(inv, resting, params):
     """The lowest worst-case settlement payoff trajectory sizing may reach,
     or None when trajectory accumulation is off.
@@ -1736,6 +1802,16 @@ def trajectory_floor(inv, resting, params):
     re-spent to ratchet locked profit away. Hence the worst outcome is
     never below min(current lock, 0) - dip."""
     dip = _dec(getattr(params, "straddle_trajectory_dip_usd", ZERO)) or ZERO
+    #: ACCUMULATE PAIRS (default off -> _acc is 0 and nothing below this
+    #: line differs): from a HELD lock the floor is at most the allowance
+    #: below it, lock preserve or not. Flat and below-zero states keep
+    #: their existing floors, so it is still one dip per cycle.
+    _acc = _accumulate_pairs_active(inv, params)
+    if _acc > ZERO:
+        _w0 = min(_ww_outcomes(inv, []))
+        if dip > ZERO and not _lock_preserved(_w0, params):
+            _acc = max(_acc, dip)       # never tighter than the live dip
+        return _w0 - _acc
     if dip <= ZERO:
         return None
     up, dn = _ww_outcomes(inv, [])
@@ -1775,6 +1851,32 @@ def trajectory_quantity(inv, side, price, fee_per_ct, partner_price, resting,
     if plan < PRICE_MIN:
         return {"qty": None, "why": "TRAJECTORY_PAIR_COST_ABOVE_CAP",
                 "pair_cost": str(k + PRICE_MIN)}
+    _acc = _accumulate_pairs_active(inv, params)
+    _acc_rep = None
+    if _acc > ZERO:
+        #: ACCUMULATE PAIRS: the completion must be REACHABLE FROM THE
+        #: CURRENT BOOK -- the capped partner price within a few ticks of
+        #: the partner's live bid -- and the leg is never above the base
+        #: clip. Both only ever shrink or refuse.
+        if partner_price is None or partner_price <= ZERO:
+            return {"qty": None, "why": "ACCUMULATE_PARTNER_UNPRICED"}
+        _rt = getattr(params, "straddle_accumulate_pairs_reach_ticks", 3)
+        if isinstance(_rt, bool) or not isinstance(_rt, int) \
+                or not 0 <= _rt <= 5:
+            _rt = 0                       # unreadable: the strictest
+        _tick = _dec(getattr(params, "tick", None)) or D("0.01")
+        if partner_price - plan > _rt * _tick:
+            return {"qty": None,
+                    "why": "ACCUMULATE_COMPLETION_NOT_REACHABLE",
+                    "partner_bid": str(partner_price),
+                    "completion_px": str(plan), "reach_ticks": _rt}
+        _clip = _dec(getattr(params, "clip_usd", None)) or ZERO
+        max_qty = min(max_qty, _clip / max(k, partner_price))
+        _acc_rep = {"allowance_usd": str(_acc),
+                    "partner_bid": str(partner_price),
+                    "completion_px": str(plan), "reach_ticks": _rt,
+                    "label": "prospective pair; the completing fill is "
+                             "NOT guaranteed"}
     partner_price = plan
     rest = [(o["side"], o["price"], o["qty"]) for o in resting
             if o["side"] in SIDES]
@@ -1812,10 +1914,13 @@ def trajectory_quantity(inv, side, price, fee_per_ct, partner_price, resting,
         return {"qty": None, "why": "TRAJECTORY_NO_ROOM_ABOVE_FLOOR"}
     x = step * lo
     pu, pd = _ww_outcomes(inv, [(side, k, x), (_other(side), partner_price, x)])
-    return {"qty": x, "why": "TRAJECTORY_ADD", "floor": str(floor),
+    _out = {"qty": x, "why": "TRAJECTORY_ADD", "floor": str(floor),
             "worst_after": str(worst(x)), "pair_cost": str(k + partner_price),
             "if_paired": [str(pu), str(pd)], "before": [str(up0), str(dn0)],
             "vertices": len(subsets)}
+    if _acc_rep is not None:
+        _out["accumulate_pairs"] = _acc_rep
+    return _out
 
 
 def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False,

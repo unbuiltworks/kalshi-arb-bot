@@ -1031,6 +1031,37 @@ def straddle_trajectory_dip_usd() -> Decimal:
     return v
 
 
+#: ACCUMULATE PAIRS (default OFF; see Params.straddle_accumulate_pairs_dip_usd)
+ACCUMULATE_PAIRS_ENV = "L5_BTC5M_ACCUMULATE_PAIRS"
+ACCUMULATE_PAIRS_DIP_ENV = "L5_BTC5M_ACCUMULATE_PAIRS_DIP_USD"
+ACCUMULATE_PAIRS_REACH_ENV = "L5_BTC5M_ACCUMULATE_PAIRS_REACH_TICKS"
+ACCUMULATE_PAIRS_MAX = D("0.10")
+
+
+def accumulate_pairs_dip_usd() -> Decimal:
+    """`Params.straddle_accumulate_pairs_dip_usd`. Non-zero only when
+    L5_BTC5M_ACCUMULATE_PAIRS is exactly "ON" AND the allowance is a
+    finite value in (0, 0.10]; anything else is 0 (off)."""
+    if os.environ.get(ACCUMULATE_PAIRS_ENV) != "ON":
+        return D("0")
+    try:
+        v = D((os.environ.get(ACCUMULATE_PAIRS_DIP_ENV) or "").strip())
+    except Exception:                                  # noqa: BLE001
+        return D("0")
+    if not v.is_finite() or v <= 0 or v > ACCUMULATE_PAIRS_MAX:
+        return D("0")
+    return v
+
+
+def accumulate_pairs_reach_ticks() -> int:
+    """`Params.straddle_accumulate_pairs_reach_ticks`: an integer 0..5,
+    else the default 3."""
+    raw = (os.environ.get(ACCUMULATE_PAIRS_REACH_ENV) or "").strip()
+    if not raw.isdigit() or not 0 <= int(raw) <= 5:
+        return 3
+    return int(raw)
+
+
 STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE"
 
 
@@ -4004,6 +4035,11 @@ class Btc5mExecutor:
                             straddle_trajectory_lock_preserve()),
                         straddle_trajectory_lock_min_usd=(
                             straddle_trajectory_lock_min_usd()),
+                        straddle_accumulate_pairs_dip_usd=(
+                            accumulate_pairs_dip_usd()
+                            if straddle_unified_sizing() else D("0")),
+                        straddle_accumulate_pairs_reach_ticks=(
+                            accumulate_pairs_reach_ticks()),
                         straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
                         straddle_extend_cutoff_s=(
                             straddle_extend_cutoff_s()),
