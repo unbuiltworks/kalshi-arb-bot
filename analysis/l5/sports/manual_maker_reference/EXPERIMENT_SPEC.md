@@ -110,3 +110,34 @@ Shadow hook: `src/sports_winwin_shadow.py` is called from the best-bid
 pass of `src/pmus_sports_two_sided.py`, only when `SPORTS_WINWIN_SHADOW=1`
 (default OFF). It is log-only (WINWIN_SHADOW lines); its return value is
 unused, and tests assert that it never mutates state and has no order path.
+
+## Iteration 3: two-tick passive maker, strict vs optimistic fills (REPLAY / THEORETICAL)
+`replay_two_tick.py` -> `replay_two_tick_result.json`. "Two-tick passive
+maker" = config B (both sides two ticks behind the touch, qty 5, replenish).
+B_noadmit = B without Win-Win admission (no floor or pair cap). Optimistic =
+fill when the opposite ask touches our bid (full queue credit, displayed-size
+cap); strict = trade-through only. Rewards credited: $0 on every market.
+Holdout: 21 Nov in-sample, 28 Nov out-of-sample (one slate each = per day).
+
+| OOS 28 Nov | net $ | traded | net/mkt $ | completion | 60 s markout c | residual c/lone ct | worst mkt $ |
+|---|---|---|---|---|---|---|---|
+| A strict / queue | -2.01 / -0.08 | 5 / 13 | | | | | -1.59 |
+| B_noadmit strict | -4.68 | 74 | -0.063 | 0.56 | -2.8 | -3.6 | -11.85 |
+| B_noadmit optimistic | -5.24 | 76 | -0.069 | 0.64 | -1.7 | -6.4 | -6.92 |
+| B strict | -37.91 | 74 | -0.512 | 0.68 | -2.8 | -9.8 | -4.88 |
+| B optimistic | -58.53 | 76 | -0.770 | 0.67 | -1.9 | -12.6 | -4.95 |
+| C strict | -23.52 | 74 | -0.318 | 0.76 | -3.0 | -11.0 | -4.38 |
+| C optimistic | -34.33 | 76 | -0.452 | 0.73 | -1.8 | -11.5 | -4.97 |
+
+In-sample 21 Nov: B -0.45 / +0.16, C +5.91 / +4.52, B_noadmit +20.73 / +16.59.
+
+Verdict: NOT SUPPORTED. Every two-tick arm is negative out of sample under
+both fill bounds and worse than the existing controller; the optimistic bound
+is worse than strict for B/C (more lone legs filled). Fills carry -1.7 to
+-3.0 c adverse markout at 60 s. Admission keeps the worst market inside -$5
+but converts a near-zero noadmit loss into a large residual loss, because the
+0.96 pair cap refuses fresh opposite quotes once one leg is filled cheaply in
+a drifting market. Blocker: no fill-conditional signal separates drift fills
+from benign fills (see iteration 2). Smallest next step: the existing
+log-only SPORTS_WINWIN_SHADOW hook on live books for >= 3 slates, to measure
+real at-price queue fills (neither bound is calibrated for PMUS sports).

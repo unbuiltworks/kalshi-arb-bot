@@ -32,7 +32,8 @@ LAT, GAP = 3.0, 60.0
 OUT = "analysis/l5/sports/manual_maker_reference/replay_abcd_result.json"
 
 
-def sim(frames, outcome, cfg, venue=W.PMUS, start_t=None, feats=None):
+def sim(frames, outcome, cfg, venue=W.PMUS, start_t=None, feats=None,
+        fill_mode="strict", marks=None):
     inv = W.Inventory()
     orders = []
     pend_taker = None
@@ -47,6 +48,8 @@ def sim(frames, outcome, cfg, venue=W.PMUS, start_t=None, feats=None):
     def fill(t, side, px, q, taker=False):
         if feats is not None:
             feats.append(dict(ctx, t=t, side=side, px=px, qty=q, taker=taker))
+        if marks is not None:
+            marks.append((t, side, px, q))
         fee = venue.taker_fee(px, q) if taker else venue.maker_fee(px, q)
         inv.add(side, px, q, fee)
         cnt["fills"] += 1
@@ -80,7 +83,8 @@ def sim(frames, outcome, cfg, venue=W.PMUS, start_t=None, feats=None):
             if o["left"] <= 0 or t < o["active_t"] or \
                     (o["dead_t"] is not None and t > o["dead_t"]):
                 continue
-            if ask[o["side"]] < o["px"]:
+            if ask[o["side"]] < o["px"] or (fill_mode == "optimistic" and
+                                            ask[o["side"]] <= o["px"]):
                 q = o["left"]
                 if size[o["side"]] is not None:
                     q = min(q, D(int(size[o["side"]])))
