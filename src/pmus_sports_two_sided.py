@@ -24731,7 +24731,8 @@ class Engine:
         # the full-book recorder (PMUS_SPORTS_CANDIDATES_FILE; off = no-op)
         try:
             from src import pmus_sports_candidates as _SC
-            if os.getenv(_SC.WRITE_ENV, "").strip():
+            if os.getenv(_SC.WRITE_ENV, "").strip() or \
+                    os.getenv(_SC.PORT_ENV, "").strip():
                 _SC.write([t_["slug"] for t_ in targets],
                           [s_ for s_, m_ in (self.b.d.get("markets") or {})
                            .items() if not m_.get("done")])
@@ -26352,6 +26353,14 @@ def main() -> int:
     except Exception as exc:                             # noqa: BLE001
         log("registry_error", err=f"{type(exc).__name__}:{str(exc)[:160]}")
     venue = Venue()
+    # recorder alignment: read-only candidate list on the private network
+    # (PMUS_SPORTS_CANDIDATES_PORT unset = no-op, never raises)
+    try:
+        from src import pmus_sports_candidates as _SC
+        if _SC.serve() is not None:
+            log("candidates_served", port=os.getenv(_SC.PORT_ENV))
+    except Exception:                                     # noqa: BLE001
+        pass
     global TAPE
     if os.getenv("PMUS_TWO_SIDED_TAPE", "1").strip() != "0":
         try:
