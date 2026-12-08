@@ -73,8 +73,8 @@ mandate gate.
 5. Exact field set: an unknown field is refused, so a document cannot set
    any other variable.
 6. Schema, nonce of at least 16 characters, `deployment` ==
-   `L5_DEPLOYMENT_ID`, issued no more than 6 h ago and not in the future,
-   span of at most 12 h, NOT_AFTER still in the future.
+   `L5_DEPLOYMENT_ID`, issued no more than 60 min ago and not in the future,
+   span of at most 60 min (owner defaults, #251 2026-12-08), NOT_AFTER still in the future.
 7. Stored state is exactly MONITOR (a latch or ARMED refuses).
 8. Watchdog halt is readable and clear.
 9. Spent ledger `resident_campaign_spent.jsonl`, next to the state file: the
@@ -104,7 +104,104 @@ restarts the process, and a lock refuses here and downstream. The
 watchdog/halt URL is read every window and turns into a durable HALTED
 latch; this module never clears a latch.
 
-## Open questions for the owner
+## Owner direction 2026-12-08 (#251 comment 7532138943) and what was done
+
+**Defaults.** `MAX_DOC_AGE_S` is 60 min and `MAX_CAMPAIGN_S` is 60 min. No
+trading limit was raised; a document can only set the four variables named
+above.
+
+**Key `owner-2026-11`: verified compatible, not registered.**
+- Where it is defined: `tools/owner_setup.sh` (default `KEY_ID`) creates
+  `~/.l5/mandate_ed25519.key` on the owner's machine. The key is a raw
+  32-byte Ed25519 seed generated with `os.urandom`. Only the comment in
+  `src/l5_mandate_signature.py` mentions it.
+- Its public half is not in the repo: `MANDATE_PUBKEYS` is empty.
+- Format: `tools/owner_sign_mandate.py` signs `MS.canonical_bytes(payload)`
+  into `{payload, sig, key_id}` with `cryptography`'s Ed25519. That is
+  exactly what `RA.verify` checks, so the format is compatible.
+- Domain separation: resident documents carry `schema:
+  l5.btc5m.resident_campaign.v1`, and the mandate verifier refuses any
+  other schema, so one signature cannot be used as the other.
+- Signing workflow: it is documented (`docs/OWNER_MANDATE_SIGNING.md`,
+  `tools/owner_setup.sh`, `tools/owner_sign_mandate.py`). I added
+  `tools/owner_sign_resident_campaign.py`, which uses the same key file,
+  self-verifies with the executor's verifier, writes atomically, and never
+  prints the key.
+- **Not added** to `RESIDENT_PUBKEYS`. The public hex is not available in
+  the repo, and I cannot verify that the owner holds the key. The owner
+  registers it in a reviewed one-line commit, using the value the signing
+  tool prints.
+
+**Atomic delivery.** The executor reader tolerates partial files: bytes
+that do not parse are reported (`FILE_INCOMPLETE_OR_UNPARSEABLE`), not
+remembered, not spent, and re-read on the next poll. The owner writes a
+temp file in the same directory, then renames it. Railway docs
+(docs.railway.com/cli/ssh, "Copy files with scp and sftp";
+volumes/reference "Caveats": "Volume files can be managed ... over sftp or
+scp through a service the volume is attached to") support this. None of it
+has been run against the service:
+
+    scp resident_campaign.json <service-instance-id>@ssh.railway.com:<VOLUME_DIR>/resident_campaign.json.tmp
+    ssh <service-instance-id>@ssh.railway.com mv <VOLUME_DIR>/resident_campaign.json.tmp <VOLUME_DIR>/resident_campaign.json
+
+`mv` within one directory is a rename(2), so the reader sees either the old
+file or the whole new one. Set `L5_BTC5M_RESIDENT_CAMPAIGN_FILE` to the
+final path, on the same volume as `L5_PERSISTENT_STATE`.
+
+**The watchdog halt durably invalidates an authorization.** The halt
+check runs every window (persistent loop) and every pass
+(`resident_after_campaign`), and runs before the re-arm hook. A halt:
+- writes the durable HALTED latch;
+- runs `ex.stop`, the exact-owned-ID unwind;
+- exits the process.
+
+After that:
+- A restart finds HALTED, and resident arming refuses
+  (`STATE_NOT_MONITOR:HALTED`).
+- The armed document's nonce is already spent, so even after an owner
+  latch reset it is a REPLAY.
+- A crash while resident-ARMED restarts without the injected documents, and
+  `demote_stale_armed` writes MONITOR, so nothing resumes.
+
+Tests cover halt to latch and exact unwind, restart, replay and crash
+demotion.
+
+**Boot without a prior envelope.** `persistent_loop_wanted()`: with both
+`L5_BTC5M_RESIDENT_ARMING=ON` and `L5_BTC5M_RESIDENT_WHEN_DISARMED=YES`, a
+boot with no envelope enters the persistent loop. `persistent_gate`
+refuses `ENVELOPE_ABSENT` (a benign, resident reason), the state is or
+stays MONITOR, and the lane waits for a signed document. With either flag
+off, behaviour is exactly as before.
+
+**Locks and redeploys (latency risk for emergency stop).** Railway docs
+say: "Adding, updating, or removing variables, results in a set of staged
+changes that you must review and deploy, in order to apply them" (docs
+"Using Variables"). `railway variable set --skip-deploys` and the API's
+`skipDeploys: true` change the value without a deploy. A running process
+reads its environment only at start, though, so a lock set that way takes
+effect only at the next deploy.
+
+So setting or clearing `L5_SUBMIT_PAUSE` / `L5_SHADOW_ONLY` takes effect
+only through a redeploy. Today's observation was `set-variables
+staged:false` leading to a redeploy that took up to ~11 min. **Re-locking
+is therefore as slow as arming.** This design does not weaken the locks:
+they still refuse resident arming and every downstream gate, and a document
+cannot set them.
+
+Fast stops that do not depend on a redeploy:
+1. **The watchdog halt URL** (`L5_HALT_URL`). It is read every window and
+   on every resident pass, and turns into the durable HALTED latch plus
+   `ex.stop` (exact-owned-ID cancel).
+2. **The watchdog's own exact-ID cancel** of resting orders it reads from
+   this lane's registry.
+3. **The time bound itself**: at most 60 min per document, with no
+   extension.
+
+The env locks remain the slower, redeploy-bound backstop. Open item: a
+signed resident *stop* document on the same channel would be another fast
+path, but it would only add to the watchdog, so I have not built it.
+
+## Open questions for the owner (original list, still open where marked)
 
 1. **Authentication choice.** I implemented an Ed25519 signature with the
    private key held offline. This is the same model as the existing
@@ -119,11 +216,10 @@ latch; this module never clears a latch.
    available for you, or do you prefer a pull from a URL you control (for
    example the watchdog store)? A pull is safe because of the signature,
    but it adds a network dependency.
-3. **Bounds.** Are a 6 h maximum document age and a 12 h maximum campaign
-   span right?
+3. **Bounds.** Resolved: 60 min / 60 min.
 4. **Watchdog-asserted revocation.** Should a revocation list (like
    `HttpRevocationStore`) also be checked? The halt latch already stops
    everything immediately.
-5. **Startup requirement.** The resident loop only exists when the lane
+5. **Startup requirement.** Resolved: see "Boot without a prior envelope". Original note: The resident loop only exists when the lane
    booted with an envelope configured (possibly expired). A lane that
    booted with no envelope runs the bounded path and is not covered.

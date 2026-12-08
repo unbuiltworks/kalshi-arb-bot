@@ -219,3 +219,143 @@ def test_poller_is_inert_when_flag_off(monkeypatch):
     seen = []
     assert R.resident_arming_poller(lambda k, d: seen.append(k))(NOW) is False
     assert seen == []
+
+
+# ---------------------------------------------- owner direction 2026-12-08
+
+def test_owner_defaults_are_60_minutes():
+    assert RA.MAX_DOC_AGE_S == 3600.0 and RA.MAX_CAMPAIGN_S == 3600.0
+
+
+@pytest.mark.parametrize("over,why", [
+    ({"issued_utc": (NOW - dt.timedelta(minutes=61)).isoformat()},
+     "DOC_TOO_OLD"),
+    ({"first_window_utc": NOW.isoformat(),
+      "not_after_utc": (NOW + dt.timedelta(minutes=61)).isoformat()},
+     "CAMPAIGN_SPAN_INVALID"),
+])
+def test_sixty_minute_bounds(setup, over, why):
+    sk, keys, *_ = setup
+    assert RA.verify(_doc(sk, _payload(**over)), now=NOW, deployment=DEP,
+                     keys=keys)["reason"] == why
+
+
+def test_partial_file_is_retried_not_spent(setup):
+    sk, _, env, ra, calls, tmp = setup
+    full = _doc(sk, _payload())
+    _write(env, full[: len(full) // 2])
+    r = ra.poll(now=NOW, halt=OK)
+    assert r["reason"] == "FILE_INCOMPLETE_OR_UNPARSEABLE" and r["retry"]
+    assert not calls and not (tmp / RA.SPENT_NAME).exists()
+    _write(env, full)
+    assert ra.poll(now=NOW, halt=OK)["armed"] is True
+
+
+def test_boot_without_envelope_enters_resident_loop_only_when_both_on():
+    base = {RA.FLAG_ENV: "ON", R.RESIDENT_WHEN_DISARMED_ENV: "YES"}
+    assert R.persistent_loop_wanted(base) is True
+    assert R.persistent_loop_wanted({RA.FLAG_ENV: "ON"}) is False
+    assert R.persistent_loop_wanted(
+        {R.RESIDENT_WHEN_DISARMED_ENV: "YES"}) is False
+    assert R.persistent_loop_wanted({PMODE.ENVELOPE_ENV: "x"}) is True
+    assert "ENVELOPE_ABSENT" in R.UNAUTHORISED_REASONS
+
+
+def test_boot_without_envelope_gate_is_monitor_and_resident(monkeypatch,
+                                                            tmp_path):
+    monkeypatch.setenv(PMODE.STATE_PATH_ENV, str(tmp_path / "s.json"))
+    monkeypatch.delenv(PMODE.ENVELOPE_ENV, raising=False)
+    monkeypatch.setenv(R.RESIDENT_WHEN_DISARMED_ENV, "YES")
+    g = R.persistent_gate(now=NOW)
+    assert g["ok"] is False and g["reason"] == "ENVELOPE_ABSENT"
+    assert R.stay_resident(g) is True
+    assert PMODE.read_state()["state"] == PMODE.MONITOR
+
+
+class _Ex:
+    transport = None
+
+    def __init__(self):
+        self.stops = []
+
+    def stop(self, *, reason, now):
+        self.stops.append(reason)
+        return {"cancelled": ["exact-id-1"]}
+
+    def sync_reservation(self):
+        return {"ok": True}
+
+
+def test_watchdog_halt_latches_cancels_and_survives_restart(setup,
+                                                            monkeypatch):
+    sk, keys, env, ra, calls, tmp = setup
+    st = str(tmp / "state.json")
+    monkeypatch.setenv(PMODE.STATE_PATH_ENV, st)
+    _write(env, _doc(sk, _payload()))
+    assert ra.poll(now=NOW, halt=OK)["armed"] is True
+    PMODE.write_state(PMODE.MONITOR, why="after campaign", now=NOW)
+    ex = _Ex()
+    rc = R.resident_after_campaign(
+        ex, lambda *a: None, sleep=lambda s: 0, now=lambda: NOW,
+        halt=lambda: {"ok": False, "reason": "HALT:asserted"},
+        max_passes=3, rearm=lambda n: True)
+    assert rc == 0                                # never REARMED over a halt
+    assert ex.stops == ["WATCHDOG:HALT:asserted"]  # exact-owned unwind ran
+    assert PMODE.read_state()["state"] == PMODE.HALTED
+    # "restart": a fresh poller, a NEW document -- the latch still refuses
+    ra2 = RA.ResidentArming(env=env, keys=keys, state_path=st,
+                            enter_armed=lambda **k: {"ok": True})
+    _write(env, _doc(sk, _payload(nonce="z" * 20,
+                                  campaign_approval={"approved": True,
+                                                     "v": 2})))
+    assert ra2.poll(now=NOW, halt=OK)["reason"] == "STATE_NOT_MONITOR:HALTED"
+    # and the old one is still a replay once the latch is owner-cleared
+    PMODE.write_state(PMODE.MONITOR, why="owner reset", now=NOW)
+    _write(env, _doc(sk, _payload()))
+    assert ra2.poll(now=NOW, halt=OK)["reason"] == "REPLAY"
+
+
+def test_restart_demotes_a_resident_armed_that_env_does_not_carry(
+        monkeypatch, tmp_path):
+    """Crash while resident-ARMED: the restarted process has no injected
+    documents, so the stored ARMED is demoted and nothing resumes."""
+    monkeypatch.setenv(PMODE.STATE_PATH_ENV, str(tmp_path / "s.json"))
+    for k in RA.PAYLOAD_TO_ENV.values():
+        monkeypatch.delenv(k, raising=False)
+    PMODE.write_state(PMODE.ARMED, why="resident", now=NOW,
+                      latch_digest="abc")
+    out = R.demote_stale_armed(None, NOW)
+    assert out["demoted"] is True
+    assert PMODE.read_state()["state"] == PMODE.MONITOR
+
+
+def test_owner_signing_tool_roundtrip(tmp_path, monkeypatch):
+    import os
+    import subprocess
+    import sys
+    seed = os.urandom(32)
+    kp = tmp_path / "k.key"
+    kp.write_bytes(seed)
+    kp.chmod(0o600)
+    p = _payload(issued_utc=dt.datetime.now(UTC).isoformat(),
+                 first_window_utc=(dt.datetime.now(UTC)
+                                   + dt.timedelta(minutes=5)).isoformat(),
+                 not_after_utc=(dt.datetime.now(UTC)
+                                + dt.timedelta(minutes=50)).isoformat())
+    (tmp_path / "p.json").write_text(json.dumps(p))
+    out = tmp_path / "signed.json"
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    r = subprocess.run([sys.executable,
+                        os.path.join(root, "tools",
+                                     "owner_sign_resident_campaign.py"),
+                        "--key", str(kp), "--key-id", "k1",
+                        "--payload", str(tmp_path / "p.json"),
+                        "--out", str(out)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert not (tmp_path / "signed.json.tmp").exists()
+    pub = ed25519.Ed25519PrivateKey.from_private_bytes(seed).public_key() \
+        .public_bytes(serialization.Encoding.Raw,
+                      serialization.PublicFormat.Raw).hex()
+    assert RA.verify(out.read_text(), now=dt.datetime.now(UTC),
+                     deployment=DEP, keys={"k1": pub})["ok"] is True
+    assert seed.hex() not in r.stdout

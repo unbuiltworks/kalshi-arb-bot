@@ -2676,6 +2676,23 @@ def resident_after_campaign(ex: Any, emit: Callable[[str, Any], None], *,
         sleep(RESIDENT_POLL_S)
 
 
+def persistent_loop_wanted(env: Optional[Mapping[str, str]] = None) -> bool:
+    """Run the persistent (resident) loop?
+
+    As before when an envelope is configured. NEW, and only with BOTH
+    `L5_BTC5M_RESIDENT_ARMING=ON` and `L5_BTC5M_RESIDENT_WHEN_DISARMED=YES`:
+    a boot with NO envelope also enters it. `persistent_gate` then refuses
+    ENVELOPE_ABSENT (a benign, resident reason), the stored state is
+    written/kept at MONITOR, and the lane waits for a signed campaign. It
+    cannot trade until one arms it.
+    """
+    e = os.environ if env is None else env
+    if str(e.get(PMODE.ENVELOPE_ENV) or "").strip():
+        return True
+    return RARM.enabled(e) and \
+        str(e.get(RESIDENT_WHEN_DISARMED_ENV, "")).strip() == "YES"
+
+
 #: returned by `resident_after_campaign` when resident arming accepted a
 #: new signed campaign; never a process exit code the fleet sees.
 RESIDENT_REARMED = -75
@@ -5525,7 +5542,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     #: finished, so an uncertain order or unsettled inventory still
     #: occupies the shared account cap when the next window asks for
     #: room. Rolling forward never frees money that is still at risk.
-    if str(os.environ.get(PMODE.ENVELOPE_ENV) or "").strip():
+    if persistent_loop_wanted():
         row = REG.BY_STRATEGY[X.STRATEGY]
         emit("L5_BTC5M_PERSISTENT_START",
              {"strategy": X.STRATEGY, "series": row.prefix,
