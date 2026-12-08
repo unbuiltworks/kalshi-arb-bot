@@ -19,7 +19,7 @@ Not mid-campaign.
 - Correction list sha c9e068ba (verified dry run).
 - Nov-16 11:45Z market: unreadable fills.
 
-## 4. Sports (shadow/log-only), to be consolidated into one RC: dev/sports-shadow-rc1 (in progress)
+## 4. Sports shadow RC: dev/sports-shadow-rc1 35ce335e (full suite 9117 pass, 0 fail). Proposed log-only flags: PMUS_L5_HYBRID_SHADOW=1, PMUS_SPORTS_WINWIN_CONTROLLER=1, SPORTS_WINWIN_SHADOW=1. Order-affecting flags (PMUS_FAIR_SPREAD_AWARE*, PMUS_RACKET_LINES) and recorder/tape settings excluded. Contains:
 - 26f76795: unified Win-Win + pre-existing test fixes.
 - 7031e298 + recorder ba8a18b2: recording coverage.
 - 3fb96694: candidate breadth.
