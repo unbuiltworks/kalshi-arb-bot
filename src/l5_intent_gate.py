@@ -211,6 +211,9 @@ EXECUTOR_GATES_NOT_EVALUATED_HERE: Tuple[str, ...] = (
     "SAFETY_OVERLAY:UNRESOLVED_COST_BASIS",
     "SAFETY_OVERLAY:SAFETY_LIMITS_REFUSE",
     "SAFETY_OVERLAY:RESIDUAL_ABOVE_CAP",
+    # shared lane allocation (refuse-only; off unless
+    # L5_LANE_ALLOCATION_PATH): lane share and aggregate headroom
+    "SAFETY_OVERLAY:LANE_ALLOCATION",
     # THE SAME CAP AGAIN, restated immediately before the wire, from the
     # 1415z incident of 2026-10-31: the gate above passed an UP order that
     # took realized UP inventory from 2.17 to 4.25 against a 3-contract

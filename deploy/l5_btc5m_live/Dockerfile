@@ -32,6 +32,8 @@ COPY src/__init__.py src/__init__.py
 COPY src/l5_btc5m_controller.py src/l5_btc5m_controller.py
 COPY src/l5_btc5m_execution.py src/l5_btc5m_execution.py
 COPY src/l5_btc5m_runner.py src/l5_btc5m_runner.py
+COPY src/l5_lane_allocation.py src/l5_lane_allocation.py
+COPY src/l5_venue_authoritative.py src/l5_venue_authoritative.py
 COPY src/l5_btc_reference.py src/l5_btc_reference.py
 COPY src/l5_campaign_approval.py src/l5_campaign_approval.py
 COPY src/l5_defensive_completion.py src/l5_defensive_completion.py

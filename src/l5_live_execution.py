@@ -8219,6 +8219,11 @@ REDEMPTION_PAIR = D("1.00")
 class FaithfulExecutor:
     """Drives one L5 action through the whole path. Cannot transmit alone."""
 
+    #: shared lane allocation hooks, installed by the runner (off: unused)
+    lane_name = "pmus-sports-two-sided"
+    lane_block_fn = None
+    lane_open_fn = None
+
     def __init__(self, store: InventoryStore, limits: SafetyLimits, *,
                  transport: Optional[Any] = None,
                  lam: D = D("1"), now_fn=None,
