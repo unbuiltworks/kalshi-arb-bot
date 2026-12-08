@@ -710,16 +710,17 @@ def racket_lines_on() -> bool:
     return os.getenv("PMUS_RACKET_LINES", "0").strip() == "1"
 
 
-#: intl sportsMarketType values accepted per racket kind. The intl names
-#: for these families are NOT recorded in this repository; the defaults
-#: are candidates only and a market typed otherwise is refused. Override
-#: with PMUS_RACKET_INTL_TYPES="total_sets:a|b,set_winner:c" once a real
-#: intl event has been read.
+#: intl sportsMarketType values accepted per racket kind. READ 2026-12-08
+#: (public gamma events, keyless; Next Gen ATP Finals atp-cina-blanc-,
+#: atp-landalu-schwaer-2026-12-09): tennis_set_totals (line 2.5, outcomes
+#: "Over 2.5"/"Under 2.5"), tennis_first_set_winner (line null),
+#: tennis_set_winner (line = set number, 2..), plus tennis_match_totals,
+#: tennis_set_handicap, tennis_game_handicap (no PMUS twin recorded).
+#: Table tennis (setkameua-ostrovs-shniaha-2026-12-08, wtt-*) lists ONLY a
+#: moneyline intl: PMUS table-tennis line markets resolve to nothing.
 _RACKET_INTL_DEFAULT = {
-    "total_sets": ("total_sets", "tennis_total_sets",
-                   "table_tennis_total_sets"),
-    "set_winner": ("first_set_winner", "tennis_first_set_winner",
-                   "table_tennis_first_set_winner")}
+    "total_sets": ("tennis_set_totals",),
+    "set_winner": ("tennis_first_set_winner", "tennis_set_winner")}
 
 
 def racket_intl_types() -> Dict[str, Tuple[str, ...]]:
@@ -753,8 +754,10 @@ def resolve_racket_line(gamma_get: Callable[[str], Any],
     open intl market of that event must have an accepted type and:
       total_sets  the same line; outcomes Over/Under; PMUS outcome[0] is
                   Over (-> Over token) or Under (-> Under token)
-      set_winner  set 1 only (intl lists no later-set family we know of);
-                  PMUS outcome[0] is one participant, matched by name."""
+      set_winner  set 1: tennis_first_set_winner; set N: tennis_set_winner
+                  with line N; PMUS outcome[0] matched by name.
+    ATP/WTA singles find the intl event by the exact slug (aec- removed),
+    other leagues by participants."""
     from src import pmus_market_types as MT
     if not racket_lines_on() or not isinstance(pm_market, Mapping) or \
             pm_market.get("closed"):
@@ -763,7 +766,8 @@ def resolve_racket_line(gamma_get: Callable[[str], Any],
         spec = MT.racket_spec(slug)
     except MT.Refusal:
         return None
-    if spec["league"] not in participant_leagues():
+    exact = spec["league"] in ("atp", "wta")     # intl slug = aec- removed
+    if not exact and spec["league"] not in participant_leagues():
         return None
     po = _json_list(pm_market.get("outcomes"))
     if not po or len(po) != 2:
@@ -777,13 +781,19 @@ def resolve_racket_line(gamma_get: Callable[[str], Any],
                 str(po[1]).strip().lower() != \
                 {"over": "under", "under": "over"}[want]:
             return None
-    elif spec["set"] != 1:
-        return None
-    sd = pm_get(f"/v1/market/slug/{spec['sibling']}") or {}
-    sib = sd.get("market") if isinstance(sd, Mapping) and "market" in sd \
-        else sd
-    hits = participant_hits(gamma_get, spec["sibling"], sib)
-    evs = {str(ev.get("slug")): ev for ev, _x, _t, _f in hits}
+    if exact:
+        es0 = spec["sibling"][len("aec-"):]
+        got0 = gamma_get("/events?slug=%s" % es0) or []
+        evs = {str(e.get("slug")): e for e in (
+            got0 if isinstance(got0, list) else [got0])
+            if isinstance(e, Mapping) and e.get("slug") == es0 and
+            not e.get("closed")}
+    else:
+        sd = pm_get(f"/v1/market/slug/{spec['sibling']}") or {}
+        sib = sd.get("market") if isinstance(sd, Mapping) and \
+            "market" in sd else sd
+        hits = participant_hits(gamma_get, spec["sibling"], sib)
+        evs = {str(ev.get("slug")): ev for ev, _x, _t, _f in hits}
     if len(evs) != 1:
         return None
     es, ev = next(iter(evs.items()))
@@ -810,11 +820,22 @@ def resolve_racket_line(gamma_get: Callable[[str], Any],
         if spec["kind"] == "total_sets":
             if not _dec_eq(x.get("line"), spec["line"]):
                 continue
-            lo = [str(o).strip().lower() for o in io]
+            # intl writes "Over 2.5" / "Under 2.5": the point must match
+            lo = []
+            for o in io:
+                w_ = str(o).strip().lower().split()
+                if len(w_) == 2 and not _dec_eq(w_[1], spec["line"]):
+                    w_ = []
+                lo.append(w_[0] if w_ and len(w_) <= 2 else "")
             if sorted(lo) != ["over", "under"]:
                 continue
             got.add(str(toks[lo.index(want)]))
         else:
+            t_ = str(x.get("sportsMarketType") or "")
+            if (spec["set"] == 1) != (t_ == "tennis_first_set_winner") or \
+                    (spec["set"] > 1 and
+                     not _dec_eq(x.get("line"), spec["set"])):
+                continue
             w = key(po[0])
             o = key(po[1])
             if w is None or o is None:

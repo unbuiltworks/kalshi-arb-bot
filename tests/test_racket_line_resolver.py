@@ -45,7 +45,7 @@ def pm_sibling():
                             {"long": False, "description": "Rodin Oleh"}]}
 
 
-def intl_event(ts_type="table_tennis_total_sets", line="3.5",
+def intl_event(ts_type="tennis_set_totals", line="3.5",
                swap_set=False):
     es = "setkameua-bohd-oleh-2026-11-28"
     names = ["Oleh Rodin", "Bohdan Chabanov"] if swap_set else \
@@ -56,12 +56,17 @@ def intl_event(ts_type="table_tennis_total_sets", line="3.5",
          "outcomes": json.dumps(["Bohdan Chabanov", "Oleh Rodin"]),
          "clobTokenIds": json.dumps(["ml-a", "ml-b"])},
         {"slug": es + "-total", "sportsMarketType": ts_type, "line": line,
-         "closed": False, "outcomes": json.dumps(["Over", "Under"]),
+         "closed": False,
+         "outcomes": json.dumps(["Over %s" % line, "Under %s" % line]),
          "clobTokenIds": json.dumps(["over-tok", "under-tok"])},
         {"slug": es + "-set1", "closed": False,
-         "sportsMarketType": "table_tennis_first_set_winner",
+         "sportsMarketType": "tennis_first_set_winner",
          "outcomes": json.dumps(names),
-         "clobTokenIds": json.dumps(["s1-x", "s1-y"])}]}
+         "clobTokenIds": json.dumps(["s1-x", "s1-y"])},
+        {"slug": es + "-set2", "closed": False, "line": 2,
+         "sportsMarketType": "tennis_set_winner",
+         "outcomes": json.dumps(names),
+         "clobTokenIds": json.dumps(["s2-x", "s2-y"])}]}
 
 
 @pytest.fixture
@@ -111,8 +116,9 @@ def test_set_winner_by_names_either_order(on):
           "outcomes": json.dumps(["Chabanov Bohdan", "Rodin Oleh"])}
     assert run(SW1, pm, intl_event()) == "s1-x"
     assert run(SW1, pm, intl_event(swap_set=True)) == "s1-y"
-    # set 2: no known intl family -> refused
-    assert run(SW1.replace("sw1", "sw2"), pm, intl_event()) is None
+    # set 2: tennis_set_winner with line 2 (never the set-1 market)
+    assert run(SW1.replace("sw1", "sw2"), pm, intl_event()) == "s2-x"
+    assert run(SW1.replace("sw1", "sw3"), pm, intl_event()) is None
 
 
 def test_moneyline_need_not_be_a_target(on):
@@ -131,3 +137,33 @@ def test_guard_uses_racket_resolver(on):
                      max_age_s=20.0)
     g._resolve_one(TS)
     assert g.token(TS) == "over-tok"
+
+
+def test_atp_singles_exact_slug_real_intl_shape(on):
+    """Intl market as read 2026-12-08 (public gamma, keyless):
+    atp-cina-blanc-2026-12-09-set-totals-2pt5, tennis_set_totals, line 2.5,
+    outcomes "Over 2.5"/"Under 2.5". The PMUS slug follows the recorded
+    tsc-...-st-NptN shape."""
+    es = "atp-cina-blanc-2026-12-09"
+    ev = {"slug": es, "closed": False, "markets": [
+        {"slug": es + "-set-totals-2pt5", "sportsMarketType":
+         "tennis_set_totals", "line": 2.5, "closed": False,
+         "outcomes": json.dumps(["Over 2.5", "Under 2.5"]),
+         "clobTokenIds": json.dumps(["o25", "u25"])},
+        {"slug": es + "-match-total-21pt5", "sportsMarketType":
+         "tennis_match_totals", "line": 21.5, "closed": False,
+         "outcomes": json.dumps(["Over", "Under"]),
+         "clobTokenIds": json.dumps(["g-o", "g-u"])}]}
+
+    def gamma(path):
+        assert path == "/events?slug=" + es
+        return [ev]
+    pm = {"closed": False, "line": "2.5",
+          "outcomes": json.dumps(["Under", "Over"])}
+    assert XV.resolve_racket_line(
+        gamma, lambda p: None, "tsc-atp-cina-blanc-2026-12-09-st-2pt5",
+        pm) == "u25"
+    # a 3.5 PMUS line finds no intl twin
+    assert XV.resolve_racket_line(
+        gamma, lambda p: None, "tsc-atp-cina-blanc-2026-12-09-st-3pt5",
+        dict(pm, line="3.5")) is None
