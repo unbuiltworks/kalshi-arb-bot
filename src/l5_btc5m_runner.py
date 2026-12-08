@@ -1530,7 +1530,10 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     out["loss_room_usd"] = str(room)
     if _recon is not None:
         out["campaign_reconciliation"] = _recon
-    return dict(out, ok=True, reason=None)
+    #: the raw published venue-authoritative block, for the shared lane
+    #: allocation gate (read only when L5_LANE_ALLOCATION_PATH is set)
+    return dict(out, ok=True, reason=None,
+                lane_block=risk.get("venue_authoritative"))
 
 
 def submission_budget() -> Dict[str, Any]:
@@ -4371,6 +4374,8 @@ class Session:
                         "reason": "CAMPAIGN_PREVIOUS_WINDOW_NOT_SETTLED",
                         "pending": _pend}
         r = self.risk_fn(self._now(), own)
+        #: the shared lane allocation reads the same published block
+        self.ex.lane_block = r.get("lane_block")
         if not r.get("ok"):
             if r.get("reason") == "CAMPAIGN_LEDGER_NOT_RECONCILED" \
                     and PROBE.campaign_configured():
