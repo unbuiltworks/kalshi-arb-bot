@@ -21201,6 +21201,30 @@ class Engine:
                 (time.thread_time() - c_in) * 1000, 3)
             rec["eval_inputs_ms"] = round((t0 - t_in) * 1000, 3)
             rec["eval_engine_ms"] = round((t1 - t0) * 1000, 3)
+            if os.environ.get("PMUS_SPORTS_WINWIN_CONTROLLER") == "1":
+                # SHADOW ONLY (default OFF): the Win-Win controller's
+                # decision is logged next to the hybrid record; nothing
+                # reads it back into an order decision.
+                try:
+                    from src import l5_sports_winwin_controller as WC
+                    pend = [{"side": o["side"], "px": o["px"],
+                             "qty": D(str(o["qty"])) - D(str(
+                                 o.get("filled") or 0))}
+                            for o in (mk.get("orders") or {}).values()
+                            if o.get("open") and str(o.get("action")
+                                                     or "BUY") == "BUY"]
+                    bk = None
+                    if bbo and bbo.get("bid") is not None \
+                            and bbo.get("ask") is not None:
+                        bk = HS.book_from_yes(
+                            [(bbo["bid"], dq.get("bid_qty") or 0)],
+                            [(bbo["ask"], dq.get("ask_qty") or 0)])
+                    rec["winwin_controller"] = WC.decide(
+                        mk["pos"], mk["cost"], outstanding=pend, book=bk,
+                        clip=(sizing or {}).get("base_qty") or 1,
+                        cfg=WC.config(os.environ))
+                except Exception as exc:              # noqa: BLE001
+                    rec["winwin_controller"] = {"error": repr(exc)[:200]}
             rec.pop("kind", None)
             log(HS.KIND, **rec)
         except Exception as exc:                          # noqa: BLE001
