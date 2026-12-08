@@ -102,3 +102,61 @@ d against baseline by chronological half:
 - **Shortfall.** The edge depends entirely on how often a resting bid fills when prints touch its price without trading through it, and whether that fill is adverse. That probability rests on n = 11 (10 filled), from one day.
 - **Data needed.** About 40 or more resting at-bid, non-reject orders with an at-price print and no trade-through, plus their settlement outcomes. That gives about ±0.15 on the fill probability and a first read on post-fill drift.
 - **How to collect it.** Only live, at-bid, maker-only orders can produce it, within today's caps. That would be a test of the d candidate itself, not a baseline campaign. It needs owner approval, and is not proposed as established.
+
+## Held-out test of the frozen flexible completion (frozen in b4f603e9, before testing)
+**Rule under test.** 1/3 of the completion at the cap, 2/3 at the cap minus 2 ticks.
+
+**Pre-registered pass condition.** Incremental net above 0 under BOTH fill bounds; no window worse than baseline by more than one clip's pair margin; no new strand.
+
+| Held-out set | Bound | Baseline | Flexible | Incremental | Better / worse windows | Worst incremental | Worst window (base → flex) |
+|---|---|---|---|---|---|---|---|
+| A. 2026-12-08 tape windows outside the 22 used to choose k (35; replay opening) | strict | +0.1024 | +0.0949 | **-0.0075** | 31 / 1 | -0.0405 | 0.000 → -0.037 |
+| A | optimistic | +0.1024 | +0.1365 | +0.0341 | 32 / 0 | 0 | 0 → 0 |
+| B. 2026-12-04, live first leg, completion judged on STEP books (no tape) | both | -0.0936 | -0.0755 | +0.0181 | 17 / 0 | 0 | -0.051 → -0.051 |
+
+**Result: FAIL under the pre-registered rule.**
+- Set A is negative under the strict bound.
+- One window turns a paired +0.003 into -0.037. Only the cap piece filled, so the cheaper 2/3 stayed as a new partial strand.
+- Strands are unchanged in every set: 7 of 24 on 12-04.
+
+**Not covered.**
+- The 21:05Z campaign: no tape or STEP JSON was kept, and it was not re-fetched.
+- Fees: 0 on every maker fill observed.
+
+## Why the EV gate refuses nearly every post-pair add (`markout.py`, `fvcal.py`)
+**The edge formula.** The gate is `edge = book mid - price - straddle_payoff_as (0.05)` (controller `_payoff_quantity`, about lines 1868–1880). An add that is not a hedge must have edge > 0.
+
+**Consequence.** A bid at the touch has mid - price of about half the spread (about 0.005), so the edge is about -0.045 and the add is refused by construction. The model fair value (`p_up`) is not an input.
+
+**Measured value of at-bid maker fills:**
+
+| Sample | n | Settlement value - price | 5 s markout | 60 s markout |
+|---|---|---|---|---|
+| Live fills, 12-08 | 43 | -0.005 ± 0.074 | -0.000 ± 0.007 | +0.000 ± 0.029 |
+| Every calibrated-model fill at the bid (58 windows) | 4896 | -0.0008 ± 0.0059 | -0.0027 ± 0.0011 | -0.0028 ± 0.0034 |
+| same, minute 0 | 1070 | +0.004 ± 0.015 | -0.002 | -0.002 |
+| same, 120–200 s | 1492 | -0.006 ± 0.011 | -0.003 | -0.006 |
+
+**Reading.**
+- A fill at the bid is worth about 0 after adverse selection: the half spread is given back.
+- The 0.05 allowance overstates the measured adverse selection (about 0.003). But because the true edge is about 0, not positive, relaxing the allowance would add volume with zero expected value and more residual variance. The gate is not the cause of missing profit.
+- The early-minute value (+0.004 ± 0.015) is not distinguishable from 0. So the wallet agent's finding that Bosona's edge is cheap early OPEN and EXTEND is not reproduced by at-bid fills here.
+
+**Fair-value calibration** (904 STEP observations, 22 windows):
+
+| Window time | Brier, fair value | Brier, book mid |
+|---|---|---|
+| Overall | 0.2007 | 0.1871 |
+| 0–60 s | 0.2435 | 0.2325 |
+| 60–150 s | 0.2094 | 0.1950 |
+| 150–300 s | 0.1654 | 0.1512 |
+
+The fair value is worse than the mid in every time bucket, so it cannot supply an edge the mid does not. The gate already uses the mid.
+
+## Overall
+No default-off correction is supported:
+- Flexible completion fails held-out validation.
+- The payoff-vector selection rule loses to an equal-volume naive control.
+- The EV gate correctly refuses adds with zero expected value.
+
+Live stays on c4565cbc.
