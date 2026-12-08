@@ -1,0 +1,877 @@
+{
+ "IS_21nov": {
+  "A_queue": {
+   "fill_model": "queue",
+   "fills": 26,
+   "label": "REPLAY/THEORETICAL",
+   "matched_pnl": 1.915,
+   "net": 3.27,
+   "residual_pnl": 1.355,
+   "rewards_credited": 0.0,
+   "spend": 24.73,
+   "traded": 8,
+   "worst_market": 0.06
+  },
+  "A_through": {
+   "fill_model": "through",
+   "fills": 2,
+   "label": "REPLAY/THEORETICAL",
+   "matched_pnl": 0.06,
+   "net": 0.06,
+   "residual_pnl": 0.0,
+   "rewards_credited": 0.0,
+   "spend": 1.94,
+   "traded": 1,
+   "worst_market": 0.06
+  },
+  "B": {
+   "diag": {
+    "lone_by_depth": {
+     "<500": {
+      "lone_fills": 15,
+      "pnl": -1.07
+     },
+     "<5000": {
+      "lone_fills": 3,
+      "pnl": -4.03
+     },
+     ">=5000": {
+      "lone_fills": 5,
+      "pnl": 2.05
+     },
+     "na": {
+      "lone_fills": 9,
+      "pnl": 3.58
+     }
+    },
+    "lone_by_jump30s": {
+     "False": {
+      "lone_fills": 24,
+      "pnl": -7.87
+     },
+     "True": {
+      "lone_fills": 8,
+      "pnl": 8.39
+     }
+    },
+    "lone_by_phase": {
+     "inplay": {
+      "lone_fills": 32,
+      "pnl": 0.53
+     }
+    },
+    "lone_by_spread_ticks": {
+     "0": {
+      "lone_fills": 17,
+      "pnl": -1.86
+     },
+     "1": {
+      "lone_fills": 5,
+      "pnl": -1.32
+     },
+     "2": {
+      "lone_fills": 3,
+      "pnl": -0.98
+     },
+     "3": {
+      "lone_fills": 3,
+      "pnl": 6.53
+     },
+     "4": {
+      "lone_fills": 4,
+      "pnl": -1.84
+     }
+    },
+    "lone_by_taker": {
+     "False": {
+      "lone_fills": 32,
+      "pnl": 0.53
+     }
+    },
+    "lone_by_velocity10s_ticks": {
+     "0": {
+      "lone_fills": 31,
+      "pnl": 0.66
+     },
+     "3": {
+      "lone_fills": 1,
+      "pnl": -0.13
+     }
+    },
+    "paired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.056,
+     "med_spread": 0.444,
+     "n": 9,
+     "residual": 0.0
+    },
+    "unpaired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.127,
+     "med_spread": 1.042,
+     "n": 24,
+     "residual": -6.23
+    }
+   },
+   "fees": 0.0,
+   "fills": 128,
+   "markets": 65,
+   "matched_contracts": 236.0,
+   "matched_gross": 5.78,
+   "median_time_to_pair_s": 443,
+   "net": -0.45,
+   "residual_contracts": 143.0,
+   "residual_pnl": -6.23,
+   "rewards_credited": 0.0,
+   "taker_fills": 0,
+   "traded": 33,
+   "worst_market": -4.55
+  },
+  "C": {
+   "diag": {
+    "lone_by_depth": {
+     "<500": {
+      "lone_fills": 27,
+      "pnl": 2.33
+     },
+     "<5000": {
+      "lone_fills": 5,
+      "pnl": -4.09
+     },
+     ">=5000": {
+      "lone_fills": 6,
+      "pnl": -0.66
+     },
+     "na": {
+      "lone_fills": 13,
+      "pnl": 2.37
+     }
+    },
+    "lone_by_jump30s": {
+     "False": {
+      "lone_fills": 41,
+      "pnl": -10.97
+     },
+     "True": {
+      "lone_fills": 10,
+      "pnl": 10.91
+     }
+    },
+    "lone_by_phase": {
+     "inplay": {
+      "lone_fills": 51,
+      "pnl": -0.06
+     }
+    },
+    "lone_by_spread_ticks": {
+     "0": {
+      "lone_fills": 33,
+      "pnl": -8.42
+     },
+     "1": {
+      "lone_fills": 6,
+      "pnl": 1.85
+     },
+     "2": {
+      "lone_fills": 3,
+      "pnl": 2.82
+     },
+     "3": {
+      "lone_fills": 3,
+      "pnl": 3.49
+     },
+     "4": {
+      "lone_fills": 6,
+      "pnl": 0.19
+     }
+    },
+    "lone_by_taker": {
+     "False": {
+      "lone_fills": 51,
+      "pnl": -0.06
+     }
+    },
+    "lone_by_velocity10s_ticks": {
+     "0": {
+      "lone_fills": 50,
+      "pnl": -0.66
+     },
+     "3": {
+      "lone_fills": 1,
+      "pnl": 0.6
+     }
+    },
+    "paired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.076,
+     "med_spread": 1.167,
+     "n": 9,
+     "residual": 0.0
+    },
+    "unpaired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.113,
+     "med_spread": 0.708,
+     "n": 24,
+     "residual": -7.33
+    }
+   },
+   "fees": 0.0,
+   "fills": 145,
+   "markets": 65,
+   "matched_contracts": 226.0,
+   "matched_gross": 13.24,
+   "median_time_to_pair_s": 443,
+   "net": 5.91,
+   "residual_contracts": 172.0,
+   "residual_pnl": -7.33,
+   "rewards_credited": 0.0,
+   "taker_fills": 0,
+   "traded": 33,
+   "worst_market": -4.99
+  },
+  "D": {
+   "diag": {
+    "lone_by_depth": {
+     "<500": {
+      "lone_fills": 18,
+      "pnl": -0.14
+     },
+     "<5000": {
+      "lone_fills": 5,
+      "pnl": -6.43
+     },
+     ">=5000": {
+      "lone_fills": 3,
+      "pnl": -1.19
+     },
+     "na": {
+      "lone_fills": 13,
+      "pnl": 1.09
+     }
+    },
+    "lone_by_jump30s": {
+     "False": {
+      "lone_fills": 30,
+      "pnl": -11.18
+     },
+     "True": {
+      "lone_fills": 9,
+      "pnl": 4.51
+     }
+    },
+    "lone_by_phase": {
+     "inplay": {
+      "lone_fills": 39,
+      "pnl": -6.67
+     }
+    },
+    "lone_by_spread_ticks": {
+     "0": {
+      "lone_fills": 21,
+      "pnl": -6.88
+     },
+     "1": {
+      "lone_fills": 4,
+      "pnl": -4.15
+     },
+     "2": {
+      "lone_fills": 4,
+      "pnl": 2.75
+     },
+     "3": {
+      "lone_fills": 3,
+      "pnl": 2.19
+     },
+     "4": {
+      "lone_fills": 7,
+      "pnl": -0.58
+     }
+    },
+    "lone_by_taker": {
+     "False": {
+      "lone_fills": 39,
+      "pnl": -6.67
+     }
+    },
+    "lone_by_velocity10s_ticks": {
+     "0": {
+      "lone_fills": 36,
+      "pnl": -4.56
+     },
+     "3": {
+      "lone_fills": 3,
+      "pnl": -2.1
+     }
+    },
+    "paired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.224,
+     "med_spread": 0.75,
+     "n": 12,
+     "residual": 0.0
+    },
+    "unpaired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.135,
+     "med_spread": 0.929,
+     "n": 21,
+     "residual": -12.55
+    }
+   },
+   "fees": 0.9,
+   "fills": 152,
+   "markets": 65,
+   "matched_contracts": 263.0,
+   "matched_gross": 25.68,
+   "median_time_to_pair_s": 245,
+   "net": 12.23,
+   "residual_contracts": 146.0,
+   "residual_pnl": -12.55,
+   "rewards_credited": 0.0,
+   "taker_fills": 19,
+   "traded": 33,
+   "worst_market": -3.78
+  },
+  "E": {
+   "markets": 65,
+   "median_time_to_pair_s": null,
+   "rewards_credited": 0.0,
+   "worst_market": null
+  },
+  "E_tuned": {
+   "fees": 0.0,
+   "fills": 134,
+   "markets": 65,
+   "matched_contracts": 222.0,
+   "matched_gross": 10.09,
+   "median_time_to_pair_s": 396,
+   "net": 3.71,
+   "residual_contracts": 151.0,
+   "residual_pnl": -6.38,
+   "rewards_credited": 0.0,
+   "taker_fills": 0,
+   "traded": 33,
+   "worst_market": -4.99
+  },
+  "F": {
+   "markets": 65,
+   "median_time_to_pair_s": null,
+   "rewards_credited": 0.0,
+   "worst_market": null
+  },
+  "F_tuned": {
+   "fees": 0.88,
+   "fills": 145,
+   "markets": 65,
+   "matched_contracts": 254.0,
+   "matched_gross": 19.02,
+   "median_time_to_pair_s": 214,
+   "net": 9.35,
+   "residual_contracts": 147.0,
+   "residual_pnl": -8.8,
+   "rewards_credited": 0.0,
+   "taker_fills": 19,
+   "traded": 33,
+   "worst_market": -3.78
+  }
+ },
+ "OOS_28nov": {
+  "A_queue": {
+   "fill_model": "queue",
+   "fills": 22,
+   "label": "REPLAY/THEORETICAL",
+   "matched_pnl": 1.47,
+   "net": -0.08,
+   "residual_pnl": -1.55,
+   "rewards_credited": 0.0,
+   "spend": 22.08,
+   "traded": 13,
+   "worst_market": -1.59
+  },
+  "A_through": {
+   "fill_model": "through",
+   "fills": 7,
+   "label": "REPLAY/THEORETICAL",
+   "matched_pnl": 0.28,
+   "net": -2.005,
+   "residual_pnl": -2.285,
+   "rewards_credited": 0.0,
+   "spend": 7.0,
+   "traded": 5,
+   "worst_market": -1.59
+  },
+  "B": {
+   "diag": {
+    "lone_by_depth": {
+     "<500": {
+      "lone_fills": 57,
+      "pnl": -25.01
+     },
+     "<5000": {
+      "lone_fills": 35,
+      "pnl": -6.54
+     },
+     ">=5000": {
+      "lone_fills": 31,
+      "pnl": 3.06
+     }
+    },
+    "lone_by_jump30s": {
+     "False": {
+      "lone_fills": 100,
+      "pnl": -28.11
+     },
+     "True": {
+      "lone_fills": 23,
+      "pnl": -0.39
+     }
+    },
+    "lone_by_phase": {
+     "inplay": {
+      "lone_fills": 123,
+      "pnl": -28.5
+     }
+    },
+    "lone_by_spread_ticks": {
+     "0": {
+      "lone_fills": 44,
+      "pnl": -17.5
+     },
+     "1": {
+      "lone_fills": 58,
+      "pnl": 7.99
+     },
+     "2": {
+      "lone_fills": 7,
+      "pnl": -6.94
+     },
+     "3": {
+      "lone_fills": 4,
+      "pnl": -4.6
+     },
+     "4": {
+      "lone_fills": 10,
+      "pnl": -7.45
+     }
+    },
+    "lone_by_taker": {
+     "False": {
+      "lone_fills": 123,
+      "pnl": -28.5
+     }
+    },
+    "lone_by_velocity10s_ticks": {
+     "0": {
+      "lone_fills": 118,
+      "pnl": -27.53
+     },
+     "3": {
+      "lone_fills": 5,
+      "pnl": -0.96
+     }
+    },
+    "paired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.167,
+     "med_spread": 0.5,
+     "n": 3,
+     "residual": 0.0
+    },
+    "unpaired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.187,
+     "med_spread": 0.634,
+     "n": 71,
+     "residual": -53.92
+    }
+   },
+   "fees": 0.0,
+   "fills": 364,
+   "markets": 84,
+   "matched_contracts": 573.0,
+   "matched_gross": 16.02,
+   "median_time_to_pair_s": 603,
+   "net": -37.91,
+   "residual_contracts": 549.0,
+   "residual_pnl": -53.92,
+   "rewards_credited": 0.0,
+   "taker_fills": 0,
+   "traded": 74,
+   "worst_market": -4.88
+  },
+  "C": {
+   "diag": {
+    "lone_by_depth": {
+     "<500": {
+      "lone_fills": 67,
+      "pnl": -11.96
+     },
+     "<5000": {
+      "lone_fills": 22,
+      "pnl": -17.75
+     },
+     ">=5000": {
+      "lone_fills": 29,
+      "pnl": 2.32
+     }
+    },
+    "lone_by_jump30s": {
+     "False": {
+      "lone_fills": 91,
+      "pnl": -38.28
+     },
+     "True": {
+      "lone_fills": 27,
+      "pnl": 10.89
+     }
+    },
+    "lone_by_phase": {
+     "inplay": {
+      "lone_fills": 118,
+      "pnl": -27.39
+     }
+    },
+    "lone_by_spread_ticks": {
+     "0": {
+      "lone_fills": 48,
+      "pnl": -11.04
+     },
+     "1": {
+      "lone_fills": 49,
+      "pnl": -8.72
+     },
+     "2": {
+      "lone_fills": 8,
+      "pnl": -2.01
+     },
+     "3": {
+      "lone_fills": 4,
+      "pnl": -3.09
+     },
+     "4": {
+      "lone_fills": 9,
+      "pnl": -2.53
+     }
+    },
+    "lone_by_taker": {
+     "False": {
+      "lone_fills": 118,
+      "pnl": -27.39
+     }
+    },
+    "lone_by_velocity10s_ticks": {
+     "0": {
+      "lone_fills": 114,
+      "pnl": -26.64
+     },
+     "3": {
+      "lone_fills": 4,
+      "pnl": -0.74
+     }
+    },
+    "paired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.134,
+     "med_spread": 0.588,
+     "n": 17,
+     "residual": 0.0
+    },
+    "unpaired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.182,
+     "med_spread": 0.693,
+     "n": 57,
+     "residual": -41.87
+    }
+   },
+   "fees": 0.0,
+   "fills": 391,
+   "markets": 84,
+   "matched_contracts": 613.0,
+   "matched_gross": 18.35,
+   "median_time_to_pair_s": 633,
+   "net": -23.52,
+   "residual_contracts": 382.0,
+   "residual_pnl": -41.87,
+   "rewards_credited": 0.0,
+   "taker_fills": 0,
+   "traded": 74,
+   "worst_market": -4.38
+  },
+  "D": {
+   "diag": {
+    "lone_by_depth": {
+     "<500": {
+      "lone_fills": 65,
+      "pnl": -15.6
+     },
+     "<5000": {
+      "lone_fills": 33,
+      "pnl": -16.54
+     },
+     ">=5000": {
+      "lone_fills": 24,
+      "pnl": -11.42
+     }
+    },
+    "lone_by_jump30s": {
+     "False": {
+      "lone_fills": 96,
+      "pnl": -47.27
+     },
+     "True": {
+      "lone_fills": 26,
+      "pnl": 3.72
+     }
+    },
+    "lone_by_phase": {
+     "inplay": {
+      "lone_fills": 122,
+      "pnl": -43.55
+     }
+    },
+    "lone_by_spread_ticks": {
+     "0": {
+      "lone_fills": 46,
+      "pnl": -25.68
+     },
+     "1": {
+      "lone_fills": 54,
+      "pnl": -2.87
+     },
+     "2": {
+      "lone_fills": 8,
+      "pnl": -6.56
+     },
+     "3": {
+      "lone_fills": 7,
+      "pnl": -6.48
+     },
+     "4": {
+      "lone_fills": 7,
+      "pnl": -1.95
+     }
+    },
+    "lone_by_taker": {
+     "False": {
+      "lone_fills": 122,
+      "pnl": -43.55
+     }
+    },
+    "lone_by_velocity10s_ticks": {
+     "0": {
+      "lone_fills": 113,
+      "pnl": -49.13
+     },
+     "3": {
+      "lone_fills": 9,
+      "pnl": 5.59
+     }
+    },
+    "paired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.242,
+     "med_spread": 0.632,
+     "n": 19,
+     "residual": 0.0
+    },
+    "unpaired_markets": {
+     "inplay_share": 1.0,
+     "jump_share": 0.196,
+     "med_spread": 0.618,
+     "n": 55,
+     "residual": -58.04
+    }
+   },
+   "fees": 2.47,
+   "fills": 388,
+   "markets": 84,
+   "matched_contracts": 619.0,
+   "matched_gross": 29.99,
+   "median_time_to_pair_s": 450,
+   "net": -30.52,
+   "residual_contracts": 391.0,
+   "residual_pnl": -58.04,
+   "rewards_credited": 0.0,
+   "taker_fills": 35,
+   "traded": 74,
+   "worst_market": -5.25
+  },
+  "E": {
+   "markets": 84,
+   "median_time_to_pair_s": null,
+   "rewards_credited": 0.0,
+   "worst_market": null
+  },
+  "E_tuned": {
+   "fees": 0.0,
+   "fills": 365,
+   "markets": 84,
+   "matched_contracts": 620.0,
+   "matched_gross": 14.73,
+   "median_time_to_pair_s": 666,
+   "net": -33.77,
+   "residual_contracts": 344.0,
+   "residual_pnl": -48.5,
+   "rewards_credited": 0.0,
+   "taker_fills": 0,
+   "traded": 74,
+   "worst_market": -4.47
+  },
+  "F": {
+   "markets": 84,
+   "median_time_to_pair_s": null,
+   "rewards_credited": 0.0,
+   "worst_market": null
+  },
+  "F_tuned": {
+   "fees": 2.18,
+   "fills": 364,
+   "markets": 84,
+   "matched_contracts": 609.0,
+   "matched_gross": 24.69,
+   "median_time_to_pair_s": 448,
+   "net": -46.4,
+   "residual_contracts": 374.0,
+   "residual_pnl": -68.91,
+   "rewards_credited": 0.0,
+   "taker_fills": 32,
+   "traded": 74,
+   "worst_market": -5.25
+  }
+ },
+ "chosen": {
+  "C": {
+   "lone_max_age_s": "900.0",
+   "max_lone_qty": "10",
+   "max_spread_ticks": "None",
+   "prematch_only": "False",
+   "pull_on_jump": "False"
+  },
+  "D": {
+   "lone_max_age_s": "900.0",
+   "max_lone_qty": "10",
+   "max_spread_ticks": "None",
+   "prematch_only": "False",
+   "pull_on_jump": "False"
+  }
+ },
+ "grid_IS_top5": {
+  "C": [
+   {
+    "net": 3.71,
+    "params": {
+     "lone_max_age_s": "900.0",
+     "max_lone_qty": "10",
+     "max_spread_ticks": "None",
+     "prematch_only": "False",
+     "pull_on_jump": "False"
+    },
+    "worst": -4.99
+   },
+   {
+    "net": 2.73,
+    "params": {
+     "lone_max_age_s": "900.0",
+     "max_lone_qty": "5",
+     "max_spread_ticks": "3",
+     "prematch_only": "False",
+     "pull_on_jump": "False"
+    },
+    "worst": -2.7
+   },
+   {
+    "net": 0.81,
+    "params": {
+     "lone_max_age_s": "300.0",
+     "max_lone_qty": "5",
+     "max_spread_ticks": "3",
+     "prematch_only": "False",
+     "pull_on_jump": "True"
+    },
+    "worst": -2.7
+   },
+   {
+    "net": 0.12,
+    "params": {
+     "lone_max_age_s": "900.0",
+     "max_lone_qty": "5",
+     "max_spread_ticks": "None",
+     "prematch_only": "False",
+     "pull_on_jump": "False"
+    },
+    "worst": -2.7
+   },
+   {
+    "net": 0.0,
+    "params": {
+     "lone_max_age_s": "300.0",
+     "max_lone_qty": "5",
+     "max_spread_ticks": "2",
+     "prematch_only": "True",
+     "pull_on_jump": "True"
+    },
+    "worst": null
+   }
+  ],
+  "D": [
+   {
+    "net": 9.35,
+    "params": {
+     "lone_max_age_s": "900.0",
+     "max_lone_qty": "10",
+     "max_spread_ticks": "None",
+     "prematch_only": "False",
+     "pull_on_jump": "False"
+    },
+    "worst": -3.78
+   },
+   {
+    "net": 6.96,
+    "params": {
+     "lone_max_age_s": "900.0",
+     "max_lone_qty": "5",
+     "max_spread_ticks": "3",
+     "prematch_only": "False",
+     "pull_on_jump": "False"
+    },
+    "worst": -4.17
+   },
+   {
+    "net": 5.39,
+    "params": {
+     "lone_max_age_s": "900.0",
+     "max_lone_qty": "5",
+     "max_spread_ticks": "None",
+     "prematch_only": "False",
+     "pull_on_jump": "False"
+    },
+    "worst": -3.77
+   },
+   {
+    "net": 4.42,
+    "params": {
+     "lone_max_age_s": "300.0",
+     "max_lone_qty": "5",
+     "max_spread_ticks": "3",
+     "prematch_only": "False",
+     "pull_on_jump": "True"
+    },
+    "worst": -2.7
+   },
+   {
+    "net": 4.38,
+    "params": {
+     "lone_max_age_s": "900.0",
+     "max_lone_qty": "10",
+     "max_spread_ticks": "3",
+     "prematch_only": "False",
+     "pull_on_jump": "False"
+    },
+    "worst": -4.17
+   }
+  ]
+ },
+ "note": "REPLAY/THEORETICAL; tuned on IS_21nov only; rewards 0"
+}

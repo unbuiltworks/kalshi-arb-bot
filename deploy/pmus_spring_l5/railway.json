@@ -85,6 +85,8 @@
       "src/pmus_reward_campaign.py",
       "src/pmus_fees.py",
       "src/pmus_taker_shadow.py",
+      "src/sports_winwin_shadow.py",
+      "src/sports_winwin_maker.py",
       "src/pmus_market_fair.py",
       "src/l5_reward_allocation_frontier.py",
       "src/pmus_pilot_pnl.py",
