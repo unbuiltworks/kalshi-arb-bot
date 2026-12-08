@@ -47,3 +47,58 @@ On the 58 tape windows the baseline replay strands 1 window in 56, against 5 in 
 
 ## Blocker
 **There is no live-parity fill model for maker orders joining the bid.** Replay fills about 60% of the orders that did not fill live. Every continuous-accumulation candidate depends on those fills, and its sign flips between the strict and optimistic bounds. The smallest correction is a queue-aware, reject-aware fill model calibrated on the lane's own placed-versus-filled orders. `oparity.py` is the harness for that check: an accumulation arm counts as evidence only once that model reproduces the live fill and non-fill split.
+
+## Follow-up: a calibrated at-bid fill model, and selection against a naive arm
+
+### Calibration
+**Data.** 66 venue-recorded orders from the 16:30Z and 18:45Z campaigns, taken from the lane's own session reports with their exact venue create and last-transact times (`orders.py`, `qmodel.py`, `calib.py`, `calib2.py`). Of these, 62 are on tape: 43 filled, 13 cancelled, 10 rejected. The 21:05Z campaign has no recorder tape, so it is not used.
+
+**Split.** Chronological. Train: 16:35–17:25Z, 29 orders. Holdout: 18:45–19:40Z, 33 orders.
+
+**Why the first parity check failed.** Its 13–14 false fills came from approximate order lifetimes and from rejects counted as resting non-fills. They did not come from the fill rule.
+
+**Model, chosen on train.**
+- An order priced above the step's best bid is rejected (post-only against a moved book).
+- Otherwise it fills if any print at or through its price occurs during its venue lifetime.
+- A queue-share threshold did not help: every alpha > 0 lost fills.
+- Clock skew did not help.
+
+**Holdout results.**
+
+| Model | Holdout correct | False fills | Missed fills |
+|---|---|---|---|
+| Calibrated (above) | 31/33 | 0 | 2 (both priced above the step bid, and filled) |
+| Strict (trade-through only) | 26/33 | 0 | 7 |
+
+The calibrated model passes oparity on the holdout.
+
+**Weakness.** The holdout has only 3 resting orders that were not filled and not rejected. Across both halves, 11 orders saw a print at their price with no trade-through, and 10 of them filled. The at-price fill rate is estimated on n = 11.
+
+### Selection rule against naive, under the calibrated model (58 tape windows, `select.py`)
+
+| Arm | Fills | Net | Matched | Residual | Worst window |
+|---|---|---|---|---|---|
+| S: payoff-vector floor-raising (buy only when it raises the worst-case payoff; open when balanced) | 734 | +0.009 | +0.742 | -0.733 | -0.054 |
+| Naive, same number of buys, random side and step (20 seeds) | 763 | +0.359 ± 0.325 | +1.6 to +2.0 | -0.97 to -1.41 | -0.12 |
+| d: both bids at every step (more volume) | ~860 | +0.764 | | | -0.118 |
+| baseline | | +0.137 | | | -0.040 |
+
+d against baseline by chronological half:
+- Calibrated model: +0.503 before 18:00Z, +0.124 after.
+- Strict model: -0.066 and -0.062.
+
+### Verdict
+**The selection rule does not beat naive.** The floor-raising rule underperforms naive buying with the same number of buys.
+
+**Under the calibrated model, net rises with volume, not with selection.** Each maker fill at the bid earns roughly half the spread.
+
+**This contradicts binding prior evidence.** On 2559 windows, the same kind of print-touch fill model gave about -0.048 per window for the base controller (`INVENTORY_CONTROLLER_REPLAY_RESULT.txt`).
+
+**The residual stays large and negative in every arm.**
+
+**Nothing is implemented.**
+
+### Shortfall and the data needed
+- **Shortfall.** The edge depends entirely on how often a resting bid fills when prints touch its price without trading through it, and whether that fill is adverse. That probability rests on n = 11 (10 filled), from one day.
+- **Data needed.** About 40 or more resting at-bid, non-reject orders with an at-price print and no trade-through, plus their settlement outcomes. That gives about ±0.15 on the fill probability and a first read on post-fill drift.
+- **How to collect it.** Only live, at-bid, maker-only orders can produce it, within today's caps. That would be a test of the d candidate itself, not a baseline campaign. It needs owner approval, and is not proposed as established.
