@@ -12,8 +12,12 @@ Account figures are kept out of this public file and are in the private session 
 - Owner-only: PMUS_Q1_LIVE=YES, PMUS_Q1_ARM = existing PMUS_Q1_SESSION_ID.
 - Optional instead of the dashboard read: disarmed deploy of logging-only attestation release 746e0345.
 
-## 2. Publisher fast restart + shared capital allocation — dev/l5-shared-capital-allocator 0b5d3734
-Not mid-campaign.
+## 2. Publisher RC1 — dev/l5-publisher-rc1 3a78890a (do this BEFORE BTC5m arming)
+- VA cash-freshness fix (2c972ab4): VA was REFUSED ~19% of the time (CASH_STALE / CASH_NOT_READ) because cash was paired with a long pass. Balance reads were fine. Bounds and ceiling unchanged.
+- Fast restart resume (L5_ACCOUNT_JOURNAL_RESUME=1) + shared allocation (0b5d3734; gate stays off unless L5_LANE_ALLOCATION_PATH is set).
+- Full test_l5_* suite: RC 19 fail / c63f051e 20 fail; no new failures.
+- The BTC5m 5f547e46 image reads the RC's VA block unchanged (same schema). The BTC5m-side lane gate needs a separate port later.
+- Proposed: deploy 3a78890a to l5-pmus-live with L5_ACCOUNT_JOURNAL_RESUME=1, no allocation path, lane shares unchanged (BTC5M=1).
 
 ## 3. Accounting corrections (not required for BTC5m)
 - Correction list sha c9e068ba (verified dry run).
