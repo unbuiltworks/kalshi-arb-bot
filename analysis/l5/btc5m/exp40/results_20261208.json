@@ -1,0 +1,950 @@
+{
+ "labels": "Aggregates only. Values are settlement arithmetic on venue-confirmed fills (filled) or COUNTERFACTUAL (non-fills, shadow). Queue figures are ESTIMATES. Not realized P&L unless the venue credited redemption.",
+ "source": "offline join of lane logs (09271601) and recorder tape (71b6ea99) for 2026-12-08 campaigns 16:30Z, 18:45Z, 21:05Z; analyze.py; campaign-level aggregates only (no order ids, no per-window account rows)",
+ "campaigns": {
+  "C1630": {
+   "windows": 12,
+   "orders": 37,
+   "windows_with_tape": 12,
+   "ladder_truncation": "622/680",
+   "trade_truncation": "22/651",
+   "settlement_check": {
+    "agree": 2,
+    "unchecked": 10
+   },
+   "matched_pnl": 0.0378,
+   "residual_pnl": -0.0541,
+   "fees": 0.0,
+   "OPENING": {
+    "placed": 21,
+    "rejected": 4,
+    "reject_rate": 0.19,
+    "acked": 17,
+    "acked_at_or_below_bid": 15,
+    "coverage_gap_excluded": 0,
+    "qualifying": 15,
+    "filled": 11,
+    "p_fill": 0.733,
+    "p_fill_wilson95": [
+     0.48,
+     0.891
+    ],
+    "p_fill_given_at_price_print_no_through": "7/7",
+    "value_at_settlement_filled": {
+     "n": 11,
+     "clusters": 11,
+     "mean": -0.0927,
+     "median": -0.35,
+     "ci95": [
+      -0.3482,
+      0.1818
+     ]
+    },
+    "value_at_settlement_nonfilled_COUNTERFACTUAL": {
+     "n": 4,
+     "clusters": 3,
+     "mean": 0.105,
+     "median": 0.055,
+     "ci95": [
+      -0.36,
+      0.67
+     ]
+    },
+    "markout_fill_5s": {
+     "n": 11,
+     "clusters": 11,
+     "mean": -0.0077,
+     "median": -0.025,
+     "ci95": [
+      -0.0286,
+      0.0141
+     ]
+    },
+    "markout_fill_60s": {
+     "n": 11,
+     "clusters": 11,
+     "mean": -0.1009,
+     "median": -0.075,
+     "ci95": [
+      -0.1627,
+      -0.0418
+     ]
+    },
+    "markout_place_5s_nonfilled": {
+     "n": 4,
+     "clusters": 3,
+     "mean": 0.0775,
+     "median": 0.07,
+     "ci95": [
+      0.065,
+      0.085
+     ]
+    },
+    "time_to_fill_s_median": 1.416,
+    "lane_quote_age_s_median": 0.021,
+    "step_log_minus_create_s_median": 0.052,
+    "completion_opportunity": {
+     "share_le_0.96": "9/11",
+     "share_le_0.98": "11/11",
+     "share_le_1.00": "11/11",
+     "median_first_le_0.96_s": 2.99
+    },
+    "flow_strata": {
+     "R1_adverse_flow_15s": {
+      "adverse": {
+       "n": 6,
+       "mo_60s_mean": -0.0508,
+       "value_mean": 0.1467
+      },
+      "neutral_or_favourable": {
+       "n": 5,
+       "mo_60s_mean": -0.161,
+       "value_mean": -0.38
+      },
+      "missing": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      }
+     },
+     "R2_bid_imbalance_lt_-0.5": {
+      "adverse": {
+       "n": 4,
+       "mo_60s_mean": -0.0925,
+       "value_mean": 0.03
+      },
+      "neutral_or_favourable": {
+       "n": 7,
+       "mo_60s_mean": -0.1057,
+       "value_mean": -0.1629
+      },
+      "missing": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      }
+     },
+     "R3_quote_age_gt_1s": {
+      "adverse": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      },
+      "neutral_or_favourable": {
+       "n": 10,
+       "mo_60s_mean": -0.1005,
+       "value_mean": -0.067
+      },
+      "missing": {
+       "n": 1,
+       "mo_60s_mean": -0.105,
+       "value_mean": -0.35
+      }
+     }
+    }
+   },
+   "COMPLETION": {
+    "placed": 16,
+    "rejected": 1,
+    "reject_rate": 0.062,
+    "acked": 15,
+    "acked_at_or_below_bid": 15,
+    "coverage_gap_excluded": 0,
+    "qualifying": 15,
+    "filled": 10,
+    "p_fill": 0.667,
+    "p_fill_wilson95": [
+     0.417,
+     0.848
+    ],
+    "p_fill_given_at_price_print_no_through": "8/8",
+    "value_at_settlement_filled": {
+     "n": 10,
+     "clusters": 10,
+     "mean": 0.116,
+     "median": 0.39,
+     "ci95": [
+      -0.186,
+      0.398
+     ]
+    },
+    "value_at_settlement_nonfilled_COUNTERFACTUAL": {
+     "n": 5,
+     "clusters": 2,
+     "mean": 0.402,
+     "median": 0.41,
+     "ci95": [
+      0.39,
+      0.41
+     ]
+    },
+    "markout_fill_5s": {
+     "n": 9,
+     "clusters": 9,
+     "mean": 0.01,
+     "median": 0.01,
+     "ci95": [
+      -0.0161,
+      0.0378
+     ]
+    },
+    "markout_fill_60s": {
+     "n": 10,
+     "clusters": 10,
+     "mean": 0.1565,
+     "median": 0.205,
+     "ci95": [
+      0.0415,
+      0.2455
+     ]
+    },
+    "markout_place_5s_nonfilled": {
+     "n": 3,
+     "clusters": 2,
+     "mean": 0.18,
+     "median": 0.08,
+     "ci95": [
+      0.075,
+      0.2325
+     ]
+    },
+    "time_to_fill_s_median": 5.832,
+    "lane_quote_age_s_median": 0.015,
+    "step_log_minus_create_s_median": 0.051
+   },
+   "SHADOW_OTHER_SIDE_AT_BID": {
+    "n": 17,
+    "label": "COUNTERFACTUAL",
+    "would_fill_ESTIMATE": 9,
+    "value_if_filled": {
+     "n": 9,
+     "clusters": 5,
+     "mean": 0.0244,
+     "median": 0.29,
+     "ci95": [
+      -0.2186,
+      0.256
+     ]
+    },
+    "markout_place_5s": {
+     "n": 16,
+     "clusters": 11,
+     "mean": 0.0087,
+     "median": -0.005,
+     "ci95": [
+      -0.0234,
+      0.0525
+     ]
+    }
+   }
+  },
+  "C1845": {
+   "windows": 12,
+   "orders": 33,
+   "windows_with_tape": 12,
+   "ladder_truncation": "640/684",
+   "trade_truncation": "14/665",
+   "settlement_check": {
+    "agree": 11,
+    "unchecked": 1
+   },
+   "matched_pnl": 0.0393,
+   "residual_pnl": -0.032,
+   "fees": 0.0,
+   "OPENING": {
+    "placed": 21,
+    "rejected": 6,
+    "reject_rate": 0.286,
+    "acked": 15,
+    "acked_at_or_below_bid": 15,
+    "coverage_gap_excluded": 0,
+    "qualifying": 15,
+    "filled": 12,
+    "p_fill": 0.8,
+    "p_fill_wilson95": [
+     0.548,
+     0.93
+    ],
+    "p_fill_given_at_price_print_no_through": "7/7",
+    "value_at_settlement_filled": {
+     "n": 12,
+     "clusters": 12,
+     "mean": -0.2158,
+     "median": -0.39,
+     "ci95": [
+      -0.4442,
+      0.0442
+     ]
+    },
+    "value_at_settlement_nonfilled_COUNTERFACTUAL": {
+     "n": 3,
+     "clusters": 2,
+     "mean": -0.16,
+     "median": -0.52,
+     "ci95": [
+      -0.59,
+      0.7
+     ]
+    },
+    "markout_fill_5s": {
+     "n": 12,
+     "clusters": 12,
+     "mean": -0.0092,
+     "median": -0.005,
+     "ci95": [
+      -0.0375,
+      0.0175
+     ]
+    },
+    "markout_fill_60s": {
+     "n": 12,
+     "clusters": 12,
+     "mean": -0.1171,
+     "median": -0.0775,
+     "ci95": [
+      -0.2029,
+      -0.0325
+     ]
+    },
+    "markout_place_5s_nonfilled": {
+     "n": 3,
+     "clusters": 2,
+     "mean": 0.0667,
+     "median": 0.045,
+     "ci95": [
+      0.045,
+      0.0775
+     ]
+    },
+    "time_to_fill_s_median": 0.655,
+    "lane_quote_age_s_median": 0.018,
+    "step_log_minus_create_s_median": 0.052,
+    "completion_opportunity": {
+     "share_le_0.96": "11/12",
+     "share_le_0.98": "11/12",
+     "share_le_1.00": "12/12",
+     "median_first_le_0.96_s": 7.3
+    },
+    "flow_strata": {
+     "R1_adverse_flow_15s": {
+      "adverse": {
+       "n": 6,
+       "mo_60s_mean": -0.05,
+       "value_mean": -0.1483
+      },
+      "neutral_or_favourable": {
+       "n": 6,
+       "mo_60s_mean": -0.1842,
+       "value_mean": -0.2833
+      },
+      "missing": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      }
+     },
+     "R2_bid_imbalance_lt_-0.5": {
+      "adverse": {
+       "n": 7,
+       "mo_60s_mean": -0.1379,
+       "value_mean": -0.2029
+      },
+      "neutral_or_favourable": {
+       "n": 5,
+       "mo_60s_mean": -0.088,
+       "value_mean": -0.234
+      },
+      "missing": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      }
+     },
+     "R3_quote_age_gt_1s": {
+      "adverse": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      },
+      "neutral_or_favourable": {
+       "n": 12,
+       "mo_60s_mean": -0.1171,
+       "value_mean": -0.2158
+      },
+      "missing": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      }
+     }
+    }
+   },
+   "COMPLETION": {
+    "placed": 12,
+    "rejected": 0,
+    "reject_rate": 0.0,
+    "acked": 12,
+    "acked_at_or_below_bid": 11,
+    "coverage_gap_excluded": 0,
+    "qualifying": 11,
+    "filled": 10,
+    "p_fill": 0.909,
+    "p_fill_wilson95": [
+     0.623,
+     0.984
+    ],
+    "p_fill_given_at_price_print_no_through": "8/8",
+    "value_at_settlement_filled": {
+     "n": 10,
+     "clusters": 10,
+     "mean": 0.217,
+     "median": 0.39,
+     "ci95": [
+      -0.085,
+      0.483
+     ]
+    },
+    "value_at_settlement_nonfilled_COUNTERFACTUAL": {
+     "n": 1,
+     "clusters": 1,
+     "mean": 0.44,
+     "median": 0.44,
+     "ci95": [
+      0.44,
+      0.44
+     ]
+    },
+    "markout_fill_5s": {
+     "n": 10,
+     "clusters": 10,
+     "mean": -0.0015,
+     "median": -0.005,
+     "ci95": [
+      -0.02,
+      0.015
+     ]
+    },
+    "markout_fill_60s": {
+     "n": 10,
+     "clusters": 10,
+     "mean": 0.0935,
+     "median": 0.0475,
+     "ci95": [
+      0.0145,
+      0.176
+     ]
+    },
+    "markout_place_5s_nonfilled": {
+     "n": 1,
+     "clusters": 1,
+     "mean": 0.135,
+     "median": 0.135,
+     "ci95": [
+      0.135,
+      0.135
+     ]
+    },
+    "time_to_fill_s_median": 3.025,
+    "lane_quote_age_s_median": 0.021,
+    "step_log_minus_create_s_median": 0.049
+   },
+   "SHADOW_OTHER_SIDE_AT_BID": {
+    "n": 15,
+    "label": "COUNTERFACTUAL",
+    "would_fill_ESTIMATE": 6,
+    "value_if_filled": {
+     "n": 6,
+     "clusters": 5,
+     "mean": 0.2133,
+     "median": 0.53,
+     "ci95": [
+      -0.1167,
+      0.598
+     ]
+    },
+    "markout_place_5s": {
+     "n": 15,
+     "clusters": 12,
+     "mean": 0.0167,
+     "median": 0.005,
+     "ci95": [
+      -0.0067,
+      0.0477
+     ]
+    }
+   }
+  },
+  "C2105": {
+   "windows": 12,
+   "orders": 36,
+   "windows_with_tape": 12,
+   "ladder_truncation": "600/699",
+   "trade_truncation": "36/686",
+   "settlement_check": {
+    "agree": 11,
+    "unchecked": 1
+   },
+   "matched_pnl": 0.0341,
+   "residual_pnl": -0.0434,
+   "fees": 0.0,
+   "OPENING": {
+    "placed": 25,
+    "rejected": 6,
+    "reject_rate": 0.24,
+    "acked": 19,
+    "acked_at_or_below_bid": 17,
+    "coverage_gap_excluded": 0,
+    "qualifying": 17,
+    "filled": 11,
+    "p_fill": 0.647,
+    "p_fill_wilson95": [
+     0.413,
+     0.827
+    ],
+    "p_fill_given_at_price_print_no_through": "9/9",
+    "value_at_settlement_filled": {
+     "n": 11,
+     "clusters": 11,
+     "mean": -0.2318,
+     "median": -0.36,
+     "ci95": [
+      -0.4318,
+      0.0282
+     ]
+    },
+    "value_at_settlement_nonfilled_COUNTERFACTUAL": {
+     "n": 6,
+     "clusters": 5,
+     "mean": 0.2117,
+     "median": 0.465,
+     "ci95": [
+      -0.0483,
+      0.512
+     ]
+    },
+    "markout_fill_5s": {
+     "n": 11,
+     "clusters": 11,
+     "mean": -0.025,
+     "median": -0.005,
+     "ci95": [
+      -0.0564,
+      0.0023
+     ]
+    },
+    "markout_fill_60s": {
+     "n": 11,
+     "clusters": 11,
+     "mean": 0.0805,
+     "median": 0.09,
+     "ci95": [
+      -0.0486,
+      0.2191
+     ]
+    },
+    "markout_place_5s_nonfilled": {
+     "n": 6,
+     "clusters": 5,
+     "mean": 0.1092,
+     "median": 0.095,
+     "ci95": [
+      0.069,
+      0.1542
+     ]
+    },
+    "time_to_fill_s_median": 1.284,
+    "lane_quote_age_s_median": 0.014,
+    "step_log_minus_create_s_median": 0.055,
+    "completion_opportunity": {
+     "share_le_0.96": "8/11",
+     "share_le_0.98": "9/11",
+     "share_le_1.00": "11/11",
+     "median_first_le_0.96_s": 11.72
+    },
+    "flow_strata": {
+     "R1_adverse_flow_15s": {
+      "adverse": {
+       "n": 3,
+       "mo_60s_mean": 0.2483,
+       "value_mean": -0.06
+      },
+      "neutral_or_favourable": {
+       "n": 8,
+       "mo_60s_mean": 0.0175,
+       "value_mean": -0.2963
+      },
+      "missing": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      }
+     },
+     "R2_bid_imbalance_lt_-0.5": {
+      "adverse": {
+       "n": 4,
+       "mo_60s_mean": 0.065,
+       "value_mean": -0.2175
+      },
+      "neutral_or_favourable": {
+       "n": 7,
+       "mo_60s_mean": 0.0893,
+       "value_mean": -0.24
+      },
+      "missing": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      }
+     },
+     "R3_quote_age_gt_1s": {
+      "adverse": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      },
+      "neutral_or_favourable": {
+       "n": 11,
+       "mo_60s_mean": 0.0805,
+       "value_mean": -0.2318
+      },
+      "missing": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      }
+     }
+    }
+   },
+   "COMPLETION": {
+    "placed": 11,
+    "rejected": 0,
+    "reject_rate": 0.0,
+    "acked": 11,
+    "acked_at_or_below_bid": 11,
+    "coverage_gap_excluded": 0,
+    "qualifying": 11,
+    "filled": 9,
+    "p_fill": 0.818,
+    "p_fill_wilson95": [
+     0.523,
+     0.949
+    ],
+    "p_fill_given_at_price_print_no_through": "7/7",
+    "value_at_settlement_filled": {
+     "n": 9,
+     "clusters": 9,
+     "mean": 0.2433,
+     "median": 0.4,
+     "ci95": [
+      -0.0722,
+      0.4878
+     ]
+    },
+    "value_at_settlement_nonfilled_COUNTERFACTUAL": {
+     "n": 2,
+     "clusters": 2,
+     "mean": 0.35,
+     "median": 0.35,
+     "ci95": [
+      0.32,
+      0.38
+     ]
+    },
+    "markout_fill_5s": {
+     "n": 9,
+     "clusters": 9,
+     "mean": -0.0289,
+     "median": -0.045,
+     "ci95": [
+      -0.1072,
+      0.0439
+     ]
+    },
+    "markout_fill_60s": {
+     "n": 8,
+     "clusters": 8,
+     "mean": -0.0619,
+     "median": -0.055,
+     "ci95": [
+      -0.2456,
+      0.1194
+     ]
+    },
+    "markout_place_5s_nonfilled": {
+     "n": 2,
+     "clusters": 2,
+     "mean": 0.115,
+     "median": 0.115,
+     "ci95": [
+      0.075,
+      0.155
+     ]
+    },
+    "time_to_fill_s_median": 3.999,
+    "lane_quote_age_s_median": 0.045,
+    "step_log_minus_create_s_median": 0.053
+   },
+   "SHADOW_OTHER_SIDE_AT_BID": {
+    "n": 19,
+    "label": "COUNTERFACTUAL",
+    "would_fill_ESTIMATE": 13,
+    "value_if_filled": {
+     "n": 13,
+     "clusters": 9,
+     "mean": -0.0269,
+     "median": 0.3,
+     "ci95": [
+      -0.2283,
+      0.1462
+     ]
+    },
+    "markout_place_5s": {
+     "n": 19,
+     "clusters": 12,
+     "mean": -0.0097,
+     "median": -0.005,
+     "ci95": [
+      -0.0359,
+      0.0203
+     ]
+    }
+   }
+  },
+  "ALL": {
+   "windows": 36,
+   "orders": 106,
+   "windows_with_tape": 36,
+   "ladder_truncation": "1862/2063",
+   "trade_truncation": "72/2002",
+   "settlement_check": {
+    "agree": 24,
+    "unchecked": 12
+   },
+   "matched_pnl": 0.1112,
+   "residual_pnl": -0.1295,
+   "fees": 0.0,
+   "OPENING": {
+    "placed": 67,
+    "rejected": 16,
+    "reject_rate": 0.239,
+    "acked": 51,
+    "acked_at_or_below_bid": 47,
+    "coverage_gap_excluded": 0,
+    "qualifying": 47,
+    "filled": 34,
+    "p_fill": 0.723,
+    "p_fill_wilson95": [
+     0.582,
+     0.831
+    ],
+    "p_fill_given_at_price_print_no_through": "23/23",
+    "value_at_settlement_filled": {
+     "n": 34,
+     "clusters": 34,
+     "mean": -0.1812,
+     "median": -0.365,
+     "ci95": [
+      -0.3176,
+      -0.0341
+     ]
+    },
+    "value_at_settlement_nonfilled_COUNTERFACTUAL": {
+     "n": 13,
+     "clusters": 10,
+     "mean": 0.0931,
+     "median": 0.39,
+     "ci95": [
+      -0.1721,
+      0.395
+     ]
+    },
+    "markout_fill_5s": {
+     "n": 34,
+     "clusters": 34,
+     "mean": -0.0138,
+     "median": -0.015,
+     "ci95": [
+      -0.0297,
+      0.001
+     ]
+    },
+    "markout_fill_60s": {
+     "n": 34,
+     "clusters": 34,
+     "mean": -0.0479,
+     "median": -0.0625,
+     "ci95": [
+      -0.1106,
+      0.019
+     ]
+    },
+    "markout_place_5s_nonfilled": {
+     "n": 13,
+     "clusters": 10,
+     "mean": 0.0896,
+     "median": 0.075,
+     "ci95": [
+      0.0679,
+      0.115
+     ]
+    },
+    "time_to_fill_s_median": 1.056,
+    "lane_quote_age_s_median": 0.017,
+    "step_log_minus_create_s_median": 0.052,
+    "completion_opportunity": {
+     "share_le_0.96": "28/34",
+     "share_le_0.98": "31/34",
+     "share_le_1.00": "34/34",
+     "median_first_le_0.96_s": 6.795
+    },
+    "flow_strata": {
+     "R1_adverse_flow_15s": {
+      "adverse": {
+       "n": 15,
+       "mo_60s_mean": 0.0093,
+       "value_mean": -0.0127
+      },
+      "neutral_or_favourable": {
+       "n": 19,
+       "mo_60s_mean": -0.0932,
+       "value_mean": -0.3142
+      },
+      "missing": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      }
+     },
+     "R2_bid_imbalance_lt_-0.5": {
+      "adverse": {
+       "n": 15,
+       "mo_60s_mean": -0.0717,
+       "value_mean": -0.1447
+      },
+      "neutral_or_favourable": {
+       "n": 19,
+       "mo_60s_mean": -0.0292,
+       "value_mean": -0.21
+      },
+      "missing": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      }
+     },
+     "R3_quote_age_gt_1s": {
+      "adverse": {
+       "n": 0,
+       "mo_60s_mean": null,
+       "value_mean": null
+      },
+      "neutral_or_favourable": {
+       "n": 33,
+       "mo_60s_mean": -0.0462,
+       "value_mean": -0.1761
+      },
+      "missing": {
+       "n": 1,
+       "mo_60s_mean": -0.105,
+       "value_mean": -0.35
+      }
+     }
+    }
+   },
+   "COMPLETION": {
+    "placed": 39,
+    "rejected": 1,
+    "reject_rate": 0.026,
+    "acked": 38,
+    "acked_at_or_below_bid": 37,
+    "coverage_gap_excluded": 0,
+    "qualifying": 37,
+    "filled": 29,
+    "p_fill": 0.784,
+    "p_fill_wilson95": [
+     0.628,
+     0.886
+    ],
+    "p_fill_given_at_price_print_no_through": "23/23",
+    "value_at_settlement_filled": {
+     "n": 29,
+     "clusters": 29,
+     "mean": 0.1903,
+     "median": 0.4,
+     "ci95": [
+      0.0231,
+      0.3538
+     ]
+    },
+    "value_at_settlement_nonfilled_COUNTERFACTUAL": {
+     "n": 8,
+     "clusters": 5,
+     "mean": 0.3937,
+     "median": 0.4,
+     "ci95": [
+      0.3586,
+      0.4155
+     ]
+    },
+    "markout_fill_5s": {
+     "n": 28,
+     "clusters": 28,
+     "mean": -0.0066,
+     "median": 0.0,
+     "ci95": [
+      -0.0363,
+      0.0195
+     ]
+    },
+    "markout_fill_60s": {
+     "n": 28,
+     "clusters": 28,
+     "mean": 0.0716,
+     "median": 0.1125,
+     "ci95": [
+      -0.0082,
+      0.1454
+     ]
+    },
+    "markout_place_5s_nonfilled": {
+     "n": 6,
+     "clusters": 5,
+     "mean": 0.1508,
+     "median": 0.1075,
+     "ci95": [
+      0.087,
+      0.2031
+     ]
+    },
+    "time_to_fill_s_median": 3.999,
+    "lane_quote_age_s_median": 0.024,
+    "step_log_minus_create_s_median": 0.052
+   },
+   "SHADOW_OTHER_SIDE_AT_BID": {
+    "n": 51,
+    "label": "COUNTERFACTUAL",
+    "would_fill_ESTIMATE": 28,
+    "value_if_filled": {
+     "n": 28,
+     "clusters": 19,
+     "mean": 0.0411,
+     "median": 0.31,
+     "ci95": [
+      -0.0923,
+      0.1776
+     ]
+    },
+    "markout_place_5s": {
+     "n": 50,
+     "clusters": 35,
+     "mean": 0.0041,
+     "median": -0.005,
+     "ci95": [
+      -0.0126,
+      0.024
+     ]
+    }
+   }
+  }
+ }
+}
