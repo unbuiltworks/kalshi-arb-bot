@@ -1,22 +1,30 @@
-# Owner approval queue (consolidated) — updated 2026-12-08 05:45Z
+# Owner approval queue (consolidated) — updated 2026-12-08 06:45Z
 
-Nothing below has been applied. Each item needs explicit owner approval in your own words.
+Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
+Account figures are kept out of this public file and are in the private session package.
 
-## 1. BTC5m capital share (Publisher l5-pmus-live)
-- Change: `L5_ACCOUNT_LANE_SHARES=BTC5M=1` (currently `pmus-sports-two-sided=1`).
-- Precondition met: Sports locked 05:35:02Z, 0 open orders, $0 resting, $0 inventory, no fills 04:30–05:37Z.
-- Effect: the first full publisher check takes about 26 min. After that, BTC5m's venue state reads OK.
+## Done (owner-approved)
+- Publisher lane share Sports -> BTC5M=1 (05:45Z). VA OK since 06:16Z.
 
-## 2. BTC5m dashboard attestation (owner action)
-Variables on l5-btc5m-live: WINWIN_DECIDE=`ON`, TAKER_SLIPPAGE_TICKS=`0`,
-TAKER_COMPLETION_MAX_USD=`0.20`, TAKER_MIN_MARGIN=`0.01`, RECOVERY_TAKER not `YES`.
-(In progress, dev/l5-btc5m-attest: a logging-only release that prints these at boot. It would need approval for a disarmed deploy, plus a new SHA in the live approval.)
+## 1. BTC5m live arming — release 5f547e46, config B, 12 windows
+- Needs: owner dashboard read of the five values (TAKER_SLIPPAGE_TICKS must be set explicitly to 0; the release defaults to 1), a fresh preflight (VA OK, gate mode ENFORCE, disarmed, no open orders) and arming at least 10 min before T0.
+- Documents generated and parser-validated by scripts/l5_btc5m_arming_package.py (dev/l5-btc5m-attest 746e0345).
+- Owner-only: PMUS_Q1_LIVE=YES, PMUS_Q1_ARM = existing PMUS_Q1_SESSION_ID.
+- Optional instead of the dashboard read: disarmed deploy of logging-only attestation release 746e0345.
 
-## 3. BTC5m live arming — release 5f547e46, config B, 12 windows
-Exact documents are generated and parser-validated by `scripts/l5_btc5m_arming_package.py`
-(branch dev/l5-btc5m-attest) once T0 is chosen; they are attached when ready.
-Requires: items 1–2 done, fresh preflight, arm at least 10 min before T0.
+## 2. Publisher fast restart + shared capital allocation — dev/l5-shared-capital-allocator 0b5d3734
+Not mid-campaign.
 
-## 4. Sports (development; approval only to deploy)
-Branches: dev/sports-recorder-coverage, dev/sports-candidate-breadth, dev/sports-winwin-controller.
-Results and deploy proposals are added here as they complete.
+## 3. Accounting corrections (not required for BTC5m)
+- Correction list sha c9e068ba (verified dry run).
+- Nov-16 11:45Z market: unreadable fills.
+
+## 4. Sports (shadow/log-only), to be consolidated into one RC: dev/sports-shadow-rc1 (in progress)
+- 26f76795: unified Win-Win + pre-existing test fixes.
+- 7031e298 + recorder ba8a18b2: recording coverage.
+- 3fb96694: candidate breadth.
+- 3c23d5de: two-tick maker shadow.
+- Replay does not yet support a live Sports probe.
+
+## 5. Owner inputs
+- Kalshi export: fills, orders incl. cancelled, settlements, credited rewards.
