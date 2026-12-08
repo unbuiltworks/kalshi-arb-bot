@@ -556,3 +556,75 @@ def accumulator_config(env: Optional[Mapping[str, str]] = None) -> Config:
             reward_max_target=_env_num(env, "SPORTS_ACC_REWARD_MAX_TARGET", D, None),
             reward_min_share=_env_num(env, "SPORTS_ACC_REWARD_MIN_SHARE", D, None))
     return Config(**kw)
+
+
+# ------------------------------------ order-path opening gate (default OFF)
+# SPORTS LIVE VALIDATION 1 (deploy/SPORTS_LIVE_VALIDATION_1.md). The engine
+# (src/pmus_sports_two_sided.py) asks open_refusal() about every NEW-EXPOSURE
+# bid when BOTH SPORTS_ACC_ENABLED=YES and SPORTS_ACC_ORDER_GATE=1. The gate
+# is REFUSE-ONLY: it can withhold or withdraw an opening bid, never place,
+# raise, resize or cross one, and never touches a risk-reducing bid on the
+# side the market holds less of. Wired: correction 5 (reward eligibility)
+# and correction 1's fair-edge check. NOT wired, and refused as a
+# configuration error so nothing new is sent: skew, execution and TAKER
+# completion (a taker needs its own order path and separate authorization).
+ACC_ORDER_GATE_ENV = "SPORTS_ACC_ORDER_GATE"   # must equal "1"
+ACC_GATE_UNWIRED = ("SPORTS_ACC_SKEW", "SPORTS_ACC_EXEC", "SPORTS_ACC_TAKER")
+_GATE_UNSUPPORTED = ("open_min_depth", "open_min_spread_ticks",
+                     "max_spread_ticks", "open_min_to_start_s", "open_sports",
+                     "reward_min_share")
+
+
+def acc_order_gate_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return acc_enabled(env) and env.get(ACC_ORDER_GATE_ENV, "") == "1"
+
+
+def order_gate_config(env: Optional[Mapping[str, str]] = None) -> Config:
+    """The gate's config. Raises ValueError for anything the order path does
+    not implement or cannot check (the engine then refuses new exposure)."""
+    env = os.environ if env is None else env
+    for k in ACC_GATE_UNWIRED:
+        if (env.get(k) or "").strip() not in ("", "0"):
+            raise ValueError("unwired_flag:" + k)
+    cfg = accumulator_config(env)
+    for k in _GATE_UNSUPPORTED:
+        if getattr(cfg, k) is not None:
+            raise ValueError("unsupported_check:" + k)
+    if cfg.open_min_edge_ticks is None and not cfg.reward_select:
+        raise ValueError("no_check_configured")
+    if cfg.reward_select and (cfg.reward_max_target is None or
+                              cfg.reward_max_target <= 0):
+        raise ValueError("reward_max_target_required")
+    return cfg
+
+
+def order_gate_boot(env: Optional[Mapping[str, str]] = None) -> Dict[str, object]:
+    """The gate as this process runs it, for the engine's boot log (a
+    deployment is verified from its own output). Never raises."""
+    try:
+        cfg = order_gate_config(env)
+    except Exception as exc:                              # noqa: BLE001
+        return {"on": True, "config_error": str(exc)[:80],
+                "effect": "all new exposure refused"}
+    return {"on": True, "refuse_only": True, "taker": False,
+            "reward_select": cfg.reward_select,
+            "reward_max_target": None if cfg.reward_max_target is None
+            else str(cfg.reward_max_target),
+            "open_min_edge_ticks": cfg.open_min_edge_ticks,
+            "open_max_fair_age_s": cfg.open_max_fair_age_s}
+
+
+def open_refusal(cfg: Config, venue: Venue, side: str, px: D, qty: D,
+                 deficit: D, fair_yes: Optional[D] = None,
+                 fair_age_s: Optional[float] = None,
+                 reward_target: Optional[D] = None) -> Optional[str]:
+    """Why a NEW-EXPOSURE bid (`deficit` = other side held - this side held
+    <= 0) is refused, or None. Same checks, same order and same fail-closed
+    reasons as the replayed controller (_open_select): no fresh fair, no
+    programme or an unknown target size are refusals."""
+    if deficit > 0:
+        return None                    # completes held inventory: not gated
+    book = Book(ZERO, ONE, fair_yes=fair_yes, fair_age_s=fair_age_s,
+                reward_target=reward_target)
+    return _open_select(cfg, venue, book, side, px, qty)

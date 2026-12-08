@@ -59,6 +59,7 @@ from src import pmus_reward_adjusted as RWA  # noqa: E402  (default OFF)
 from src import pmus_reward_campaign as RC  # noqa: E402  (default OFF)
 from src import pmus_taker_shadow as TS  # noqa: E402  (default OFF, log only)
 from src import sports_winwin_shadow as WWS  # noqa: E402  (default OFF, log only)
+from src import sports_winwin_maker as WWM  # noqa: E402  (opening gate, default OFF)
 from src import pmus_evidence_capture as EVC  # noqa: E402  (logging only)
 from src import l5_account_canonical as CANON  # noqa: E402  (default OFF)
 from src import l5_venue_authoritative as VAUTH  # noqa: E402  (default OFF)
@@ -4994,6 +4995,9 @@ def safeguards_cfg() -> Dict[str, Any]:
             **({"economics_report": {"min_interval_s": ECONOMICS_MIN_S}}
                if ECONOMICS_REPORT else {}),
             "rn1_reward_only": RN1_REWARD_ONLY,
+            # accumulator opening gate (absent = off; read-back at boot)
+            **({"acc_order_gate": WWM.order_gate_boot()}
+               if WWM.acc_order_gate_on() else {}),
             **({"reward_led": RL.cfg()} if RL.ON else {}),
             "rn1_edge_gate": {"on": RN1.EDGE_GATE,
                               "adverse_ticks": RN1.ADVERSE_TICKS,
@@ -10276,6 +10280,22 @@ class Engine:
                 stage=stage, reason=self.scope_block(slug),
                 allow_sports=sorted(OPEN_GATE_ALLOW_SPORTS))
             return
+        if not is_completion_stage(stage) and not sell and \
+                WWM.acc_order_gate_on() and stage not in CR.STAGES and \
+                not CR.is_crypto_market(slug,
+                                        self.b.d["markets"].get(slug)):
+            # SPORTS LIVE VALIDATION 1 (default OFF): universal backstop of
+            # the accumulator's opening-leg gate for every sports opening
+            # path (the best-bid pass withholds the side earlier)
+            why = Engine.acc_open_gate(self, slug,
+                                       self.b.d["markets"].get(slug), side,
+                                       px, qty)
+            if why:
+                log("place_refused_acc_open", slug=slug, side=side, px=px,
+                    qty=qty, stage=stage, reason=why,
+                    label="accumulator opening gate: new exposure refused; "
+                          "nothing was sent")
+                return
         if self.shared_halt() == "HALT":
             log("place_refused_shared_halt", slug=slug, side=side, px=px,
                 qty=qty, stage=stage)
@@ -20374,6 +20394,12 @@ class Engine:
                 elif not gv["ok"]:
                     self.guard.stats["blocked"] += 1
                     w = "intl_guard:" + str(gv.get("why"))
+            if not w and WWM.acc_order_gate_on():
+                # SPORTS LIVE VALIDATION 1 (default OFF, refuse-only): the
+                # accumulator's opening-leg gate. A side that completes
+                # held inventory is never gated.
+                w = Engine.acc_open_gate(self, slug, mk, side, px, None,
+                                         prob)
             _jn = self._bb_admit(slug, prob, side, px)
             if late_pair:
                 if w is None or w == "bb_no_fair" or \
@@ -21445,6 +21471,62 @@ class Engine:
         """Back-compat: depth only (see _hybrid_depth_probe)."""
         d, why = Engine._hybrid_depth_probe(self, slug)
         return d if why is None else None
+
+    def acc_open_gate(self, slug: str, mk: Any, side: str, px: Any,
+                      qty: Any = None, prob: Any = False) -> Optional[str]:
+        """SPORTS_ACC_ENABLED=YES + SPORTS_ACC_ORDER_GATE=1 (default OFF;
+        deploy/SPORTS_LIVE_VALIDATION_1.md): "acc_open:<why>" when a
+        NEW-EXPOSURE bid on `side` is refused by the accumulator's
+        opening-leg gate, else None. REFUSE-ONLY and memory-only: it never
+        places, sizes, prices or cancels, makes no request, and never gates
+        the side that completes held inventory. Checks (the replayed
+        controller's own, src/sports_winwin_maker.open_refusal):
+          reward eligibility  a liquidity programme is applied to the market
+                              record, or discovered and paying now, and
+                              its target size is <= the bound;
+          fair edge           (only if configured) price <= fresh fair.
+        Anything unknown, unparsable, unwired (skew / execution / TAKER) or
+        raising is a refusal. Every existing limit, lock, latch, halt and
+        final_gate still applies to a bid this gate lets through."""
+        if not WWM.acc_order_gate_on():
+            return None
+        why = None
+        try:
+            cfg = WWM.order_gate_config()
+            other = "NO" if side == "YES" else "YES"
+            deficit = D(str(mk["pos"][other])) - D(str(mk["pos"][side]))
+            fair = age = rt = None
+            if deficit <= 0 and cfg.open_min_edge_ticks is not None:
+                if prob is False:
+                    prob = self.rn1_directional_prob(slug)
+                if prob is not None:
+                    fair = D(str(prob["p"]))
+                    age = prob.get("age_s")
+                    age = None if age in (None, "") else float(age)
+            if deficit <= 0 and cfg.reward_select:
+                state, rw, _src = Engine._hybrid_reward(self, slug, mk)
+                tgt = rw.get("targetSize") if state in (
+                    "programme", "programme_discovered_not_applied") else None
+                rt = None if tgt in (None, "") else D(str(tgt))
+                if rt is not None and not (rt.is_finite() and rt > 0):
+                    rt = None
+            why = WWM.open_refusal(
+                cfg, WWM.PMUS, side, D(str(px)),
+                cfg.qty if qty is None else D(str(qty)), deficit,
+                fair_yes=fair, fair_age_s=age, reward_target=rt)
+        except Exception as exc:                          # noqa: BLE001
+            why = "error:%s:%s" % (type(exc).__name__, str(exc)[:60])
+        if why is None:
+            return None
+        seen = self.__dict__.setdefault("_acc_gate_logged", {})
+        if seen.get((slug, side)) != why:
+            if len(seen) > 512:
+                seen.clear()
+            seen[(slug, side)] = why
+            log("ACC_OPEN_GATE", slug=slug, side=side, px=str(px),
+                reason=why, label="accumulator opening gate: new exposure "
+                                  "withheld; refuse-only, nothing was sent")
+        return "acc_open:" + why
 
     @staticmethod
     def _hybrid_reward_state(mk: Mapping[str, Any]) -> str:

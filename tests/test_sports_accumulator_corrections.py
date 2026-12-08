@@ -226,10 +226,17 @@ def test_shadow_logs_acc_only_when_enabled_and_never_mutates():
     assert len(calls) == 2
 
 
-def test_no_order_path_and_engine_does_not_read_acc_flags():
+def test_no_order_path_and_engine_reads_only_the_opening_gate():
     mod = pathlib.Path("src/sports_winwin_maker.py").read_text()
     for bad in ("import requests", "submit", "post_order", "cancel_order",
                 "transport", "aiohttp"):
         assert bad not in mod
+    # the engine reads the accumulator only through the refuse-only opening
+    # gate (tests/test_sports_acc_order_gate.py): never decide(), never a
+    # quote or a taker from the controller
+    import re
     eng = pathlib.Path("src/pmus_sports_two_sided.py").read_text()
-    assert "SPORTS_ACC_" not in eng and "accumulator_config" not in eng
+    assert "accumulator_config" not in eng and "taker_completion" not in eng
+    assert set(re.findall(r"WWM\.(\w+)", eng)) == {
+        "acc_order_gate_on", "order_gate_config", "order_gate_boot",
+        "open_refusal", "PMUS"}

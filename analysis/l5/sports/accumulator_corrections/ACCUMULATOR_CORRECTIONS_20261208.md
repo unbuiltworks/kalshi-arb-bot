@@ -164,6 +164,12 @@ two buckets.
 Code SHA: **`d20edc9ac9ad097e9daac0705663624e8b0418cb`** (this file is added by the following commit and
 changes no code).
 
+**Update, same day.** A later commit wires one correction, the
+reward-eligible opening gate, into the order path behind
+`SPORTS_ACC_ORDER_GATE` (default off). See
+`DECOMPOSITION_AND_VALIDATION_20261208.md` and
+`deploy/SPORTS_LIVE_VALIDATION_1.md`. The paragraph below describes d20edc9ac.
+
 **Limit of this SHA.** The `SPORTS_ACC_*` flags drive the pure controller and
 the log-only shadow (`SPORTS_WINWIN_SHADOW=1`). The engine's order path
 (`src/pmus_sports_two_sided.py`) does not read them; a test asserts that.
