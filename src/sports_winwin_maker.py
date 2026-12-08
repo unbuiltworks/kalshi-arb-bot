@@ -147,11 +147,26 @@ class Config:
     adaptive: bool = False             # D
     taker_completion: bool = False     # D
     taker_min_gain_usd: D = D("0.01")  # D: floor must rise by at least this
+    # residual controls (E/F; all off by default = B/C/D unchanged)
+    max_spread_ticks: Optional[int] = None   # open only when spread <= N
+    pull_on_jump: bool = False         # no opening quotes after a fast move
+    velocity_ticks: Optional[int] = None     # pull ALL quotes on >= N ticks/10s
+    prematch_only: bool = False        # no opening quotes in-play
+    max_lone_qty: Optional[D] = None   # unmatched contracts cap (openers)
+    lone_max_age_s: Optional[float] = None   # older lone leg -> complete only
+    breakeven_after_age: bool = False  # aged deficit may bid up to break-even
 
 
 CONFIG_B = Config("B")
 CONFIG_C = replace(CONFIG_B, name="C", inventory_aware=True, completion=True)
 CONFIG_D = replace(CONFIG_C, name="D", adaptive=True, taker_completion=True)
+# residual-controlled variants; parameters tuned on 21 Nov only (see
+# analysis/l5/sports/manual_maker_reference/replay_residual.py)
+# (= the IS-chosen grid point; it did NOT improve OOS 28 Nov -- research only)
+RESIDUAL_CONTROLS = dict(velocity_ticks=3, max_lone_qty=D(10),
+                         lone_max_age_s=900.0, breakeven_after_age=True)
+CONFIG_E = replace(CONFIG_C, name="E", **RESIDUAL_CONTROLS)
+CONFIG_F = replace(CONFIG_D, name="F", **RESIDUAL_CONTROLS)
 
 
 @dataclass(frozen=True)
@@ -161,6 +176,9 @@ class Book:
     yes_ask_qty: Optional[D] = None    # for taker sizing (YES)
     yes_bid_qty: Optional[D] = None    # NO ask size = YES bid size
     jump: bool = False                 # recent >= 2-tick touch move
+    inplay: bool = False               # event has started
+    velocity_ticks: int = 0            # |mid move| over the last 10 s, ticks
+    lone_age_s: float = 0.0            # age of the oldest unmatched contract
 
 
 @dataclass
@@ -209,6 +227,23 @@ def decide(cfg: Config, venue: Venue, book: Book, inv: Inventory,
             inv = x
 
     imb = inv.qty["YES"] - inv.qty["NO"]
+    if cfg.velocity_ticks is not None and book.velocity_ticks >= cfg.velocity_ticks:
+        out.why = {s: "velocity_pull" for s in SIDES}
+        return out
+    spread_ticks = int((book.yes_ask - book.yes_bid) / venue.tick)
+    aged = cfg.lone_max_age_s is not None and imb != 0 and \
+        book.lone_age_s >= cfg.lone_max_age_s
+    open_block = None
+    if cfg.max_spread_ticks is not None and spread_ticks > cfg.max_spread_ticks:
+        open_block = "spread_regime"
+    elif cfg.pull_on_jump and book.jump:
+        open_block = "jump"
+    elif cfg.prematch_only and book.inplay:
+        open_block = "inplay"
+    elif aged:
+        open_block = "lone_aged"
+    elif cfg.max_lone_qty is not None and abs(imb) >= cfg.max_lone_qty:
+        open_block = "lone_cap"
     for s in SIDES:
         px = base[s]
         deficit = (inv.qty[other[s]] - inv.qty[s])
@@ -218,10 +253,14 @@ def decide(cfg: Config, venue: Venue, book: Book, inv: Inventory,
                 qty = min(cfg.max_qty, max(cfg.qty, deficit))
             elif deficit < 0:
                 qty = max(ZERO, cfg.qty - (-deficit) // 2)
+        if open_block and not deficit > 0:
+            out.why[s] = open_block
+            continue
         if cfg.completion and deficit > 0:
             oa = inv.avg(other[s])
             if oa is not None:
-                cap_px = cfg.pair_cap - oa - venue.maker_fee(ONE / 2, ONE)
+                cap = ONE if (aged and cfg.breakeven_after_age) else cfg.pair_cap
+                cap_px = cap - oa - venue.maker_fee(ONE / 2, ONE)
                 # step up toward the touch, never cross, never above cap
                 tgt = min(side_bid(book, s), _floor_tick(cap_px, venue))
                 px = max(px, tgt)

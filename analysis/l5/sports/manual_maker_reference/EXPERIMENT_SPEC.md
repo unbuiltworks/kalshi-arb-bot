@@ -79,3 +79,34 @@ only when price runs through it, so the lone leg is adversely selected and
 residual losses dominate out of sample. Not ready for a live probe on
 replay evidence; the strict model is a worst case (no at-price queue
 fills), so realtime shadow is the next discriminating step.
+
+## Iteration 2: residual diagnosis and controls (REPLAY / THEORETICAL)
+`replay_residual.py` -> `replay_residual_result.json`. Controls were tuned
+on 21 Nov only (96-point grid), then evaluated once on 28 Nov. B..F run on
+A's market universe with A's strict "through" fill rule.
+
+| net $ | A thr | A queue | B | C | D | E (C+ctl) | F (D+ctl) |
+|---|---|---|---|---|---|---|---|
+| IS 21 Nov | +0.06 | +3.27 | -0.45 | +5.91 | +12.23 | +3.71 | +9.35 |
+| OOS 28 Nov | -2.01 | -0.08 | -37.91 | -23.52 | -30.52 | -33.77 | -46.40 |
+
+Diagnosis (C, 28 Nov): 57 of 74 traded markets ended unpaired and carry
+all of the residual (-$41.87). All recorded fills are in-play (the tapes
+start after kick-off, so the pre-match control could not be tested). The
+lone legs did not follow detectable jumps: no-jump lone fills -$38.28,
+fills within 30 s of a jump +$10.89; 10 s velocity was 0 ticks on 114 of 118.
+Spread 0-1 ticks carries -$19.8, and thinner books (<5,000 displayed) carry
+-$29.7 while deep books are +$2.3. Reading: a bid two ticks deep is filled
+by slow in-play drift (trend), not by jumps. Velocity and jump pulls at
+3 s sampling cannot see it, and age/size caps only trim the loss.
+Out of sample, none of the residual controls helped: E and F are worse
+than C and D.
+
+Like-for-like caveat: the fill rule, latency, gap guard and universe are
+identical, but A's order lifecycle runs in its own engine. A trades
+rarely (7 fills) because its fair-value gate admits few quotes.
+
+Shadow hook: `src/sports_winwin_shadow.py` is called from the best-bid
+pass of `src/pmus_sports_two_sided.py`, only when `SPORTS_WINWIN_SHADOW=1`
+(default OFF). It is log-only (WINWIN_SHADOW lines); its return value is
+unused, and tests assert that it never mutates state and has no order path.

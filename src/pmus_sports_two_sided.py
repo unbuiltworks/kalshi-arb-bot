@@ -58,6 +58,7 @@ from src import pmus_reward_led as RL  # noqa: E402  (default OFF)
 from src import pmus_reward_adjusted as RWA  # noqa: E402  (default OFF)
 from src import pmus_reward_campaign as RC  # noqa: E402  (default OFF)
 from src import pmus_taker_shadow as TS  # noqa: E402  (default OFF, log only)
+from src import sports_winwin_shadow as WWS  # noqa: E402  (default OFF, log only)
 from src import pmus_evidence_capture as EVC  # noqa: E402  (logging only)
 from src import l5_account_canonical as CANON  # noqa: E402  (default OFF)
 from src import l5_venue_authoritative as VAUTH  # noqa: E402  (default OFF)
@@ -20490,6 +20491,8 @@ class Engine:
         if TS.ON and _bb_simple():       # LOG ONLY (src/pmus_taker_shadow)
             TS.shadow_pass(self, slug, mk, spec, bbo, prob, join, touch,
                            now, log)
+        if WWS.on():                     # LOG ONLY (src/sports_winwin_shadow)
+            WWS.shadow_pass(slug, mk, bbo, log)
         flat = y == 0 and n == 0
         if flat and not keep and not any(want.values()) and \
                 not account_block and not (lad and lad["add"]):

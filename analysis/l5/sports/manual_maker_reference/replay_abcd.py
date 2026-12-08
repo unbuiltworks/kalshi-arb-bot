@@ -32,7 +32,7 @@ LAT, GAP = 3.0, 60.0
 OUT = "analysis/l5/sports/manual_maker_reference/replay_abcd_result.json"
 
 
-def sim(frames, outcome, cfg, venue=W.PMUS):
+def sim(frames, outcome, cfg, venue=W.PMUS, start_t=None, feats=None):
     inv = W.Inventory()
     orders = []
     pend_taker = None
@@ -42,7 +42,11 @@ def sim(frames, outcome, cfg, venue=W.PMUS):
     hist = []
     prev_t = None
 
+    ctx = {}
+
     def fill(t, side, px, q, taker=False):
+        if feats is not None:
+            feats.append(dict(ctx, t=t, side=side, px=px, qty=q, taker=taker))
         fee = venue.taker_fee(px, q) if taker else venue.maker_fee(px, q)
         inv.add(side, px, q, fee)
         cnt["fills"] += 1
@@ -98,10 +102,18 @@ def sim(frames, outcome, cfg, venue=W.PMUS):
         mid = (yb + ya) / 2
         hist = [(tt, m) for tt, m in hist if t - tt <= 30] + [(t, mid)]
         jump = max(m for _, m in hist) - min(m for _, m in hist) >= 2 * venue.tick
+        h10 = [m for tt, m in hist if t - tt <= 10]
+        vel = int((max(h10) - min(h10)) / venue.tick)
+        inplay = start_t is not None and t >= start_t
+        lone = fifo["YES"] or fifo["NO"]
+        age = (t - lone[0][0]) if lone else 0.0
+        ctx.update(spread=int((ya - yb) / venue.tick), jump=jump, vel=vel,
+                   inplay=inplay, to_start_min=None if start_t is None
+                   else round((start_t - t) / 60), depth=f.get("bid_q"))
         book = W.Book(yb, ya,
                       None if f.get("ask_q") is None else D(str(f["ask_q"])),
                       None if f.get("bid_q") is None else D(str(f["bid_q"])),
-                      jump)
+                      jump, inplay, vel, age)
         live = {s: None for s in W.SIDES}
         for o in orders:
             if o["dead_t"] is None:
@@ -120,7 +132,9 @@ def sim(frames, outcome, cfg, venue=W.PMUS):
             if q is not None:
                 orders.append({"side": s, "px": q[0], "left": q[1],
                                "active_t": t + LAT, "dead_t": None})
-    return W.economics(inv, outcome), cnt, pair_dt, first_fill_dt
+    e = W.economics(inv, outcome)
+    e["lone_units"] = [(sd, t0, k) for sd in W.SIDES for t0, k in fifo[sd]]
+    return e, cnt, pair_dt, first_fill_dt
 
 
 def f2(x):

@@ -188,6 +188,8 @@ COPY src/pmus_reward_adjusted.py src/pmus_reward_adjusted.py
 COPY src/pmus_reward_campaign.py src/pmus_reward_campaign.py
 COPY src/pmus_fees.py src/pmus_fees.py
 COPY src/pmus_taker_shadow.py src/pmus_taker_shadow.py
+COPY src/sports_winwin_shadow.py src/sports_winwin_shadow.py
+COPY src/sports_winwin_maker.py src/sports_winwin_maker.py
 # market-derived fair band / hybrid (PMUS_MARKET_FAIR, _HYBRID, default OFF):
 # imported lazily by rn1_directional_prob; pure, memory only, no order path.
 COPY src/pmus_market_fair.py src/pmus_market_fair.py
