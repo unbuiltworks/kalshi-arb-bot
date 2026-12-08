@@ -413,3 +413,23 @@ def test_disjoint_shares_both_lanes_same_snapshot_cannot_overcommit():
         "LANE_SHARES_NOT_PUBLISHED")
     assert build(lane_shares="a=0.6,b=0.5")["reason"] == \
         "LANE_SHARES_SUM_OVER_ONE"
+
+
+def test_cash_ring_keeps_one_entry_per_reading_across_ticks():
+    """Regression: the per-tick wall jitter must not flood the ring and
+    evict the reading taken before the journal pass started."""
+    from src import l5_venue_authoritative_publish as VAP
+    st = VAP.State.__new__(VAP.State)
+    st.cash = []
+    base = VA.when("2026-12-08T01:00:00Z")
+    #: one reading (mono key 100.0), seen on 500 ticks with jittered wall
+    for i in range(500):
+        st.note_cash(base + dt.timedelta(microseconds=i), "293.4641",
+                     key=100.0)
+    assert len(st.cash) == 1
+    #: a pass that started after that reading still finds it
+    v, t = st.cash_before(base + dt.timedelta(seconds=90))
+    assert v == "293.4641" and t == base
+    #: a new reading is a new entry
+    st.note_cash(base + dt.timedelta(seconds=60), "293.50", key=160.0)
+    assert len(st.cash) == 2

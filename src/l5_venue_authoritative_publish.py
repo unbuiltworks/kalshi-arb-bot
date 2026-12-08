@@ -76,9 +76,21 @@ class State:
         self.built_at = -1e18
         self.register = load_register()
 
-    def note_cash(self, wall: dt.datetime, value: Any) -> None:
-        if value is None or (self.cash and self.cash[-1][0] == wall):
+    def note_cash(self, wall: dt.datetime, value: Any,
+                  key: Any = None) -> None:
+        """Record one cash READING. `key` identifies the reading (the
+        runner's monotonic read time): the same reading seen again on a
+        later tick is not a new entry. Without that, the wall time derived
+        on each tick jitters, every tick appended a copy, and the ring of
+        RING entries covered only seconds -- so no reading older than the
+        last journal pass survived and the block refused CASH_NOT_READ."""
+        if value is None:
             return
+        if key is not None and getattr(self, "_cash_key", None) == key:
+            return
+        if self.cash and self.cash[-1][0] == wall:
+            return
+        self._cash_key = key
         self.cash = (self.cash + [(wall, value)])[-RING:]
 
     def cash_before(self, t: Optional[dt.datetime]
@@ -117,7 +129,8 @@ def step(runner: Any, now: float, wall: Optional[dt.datetime] = None,
     cash_t = getattr(runner, "available_cash_t", None)
     if cash_t is not None:
         st.note_cash(wall - dt.timedelta(seconds=float(now) - float(cash_t)),
-                     getattr(runner, "available_cash_usd", None))
+                     getattr(runner, "available_cash_usd", None),
+                     key=float(cash_t))
     if now - st.built_at < REBUILD_S:
         return
     st.built_at = now
