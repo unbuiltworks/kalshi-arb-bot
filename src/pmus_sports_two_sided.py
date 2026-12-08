@@ -9565,7 +9565,8 @@ class Engine:
                 "utc_day_realized_usd", "daily_halt_usd",
                 "lifetime_realized_usd", "cumulative_loss_ceiling_usd",
                 "own_losses_not_yet_in_account_ledger_usd", "loss_room_usd",
-                "lane_cap_usd", "own_exposure_usd", "age_s", "drawdown")},
+                "lane_cap_usd", "own_exposure_usd", "age_s", "drawdown",
+                "venue_authoritative")},
                 label="shared account-wide limits; refusals block NEW "
                       "openings/extensions only, completions continue")
         self._acct_risk = (now, v)
