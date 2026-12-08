@@ -1401,7 +1401,8 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     _va_mode, _va = VAUTH.lane_mode(), None
     if _va_mode != VAUTH.OFF:
         _va = VAUTH.from_risk(risk, now=now,
-                              last_sequence=_VA_SEQ.get("seq"))
+                              last_sequence=_VA_SEQ.get("seq"),
+                              lane=str(X.STRATEGY))
         if _va.get("sequence") is not None:
             _VA_SEQ["seq"] = _va["sequence"]
     if _va_mode == VAUTH.ENFORCE:

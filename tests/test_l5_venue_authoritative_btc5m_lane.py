@@ -7,7 +7,7 @@ import pytest
 from src import l5_account_canonical as CAN
 from src import l5_btc5m_runner as RUN
 from src import l5_venue_authoritative as VA
-from tests.l5_venue_auth_fixture import block
+from tests.l5_venue_auth_fixture import ALONE, block
 from tests.test_l5_btc5m_lifetime_own_losses import (
     PRIOR, TODAY, basis, hist, own)
 import datetime as dt
@@ -32,7 +32,7 @@ def off(monkeypatch):
     RUN._PUBLISHED_LOSSES.update(losses=None, at=None)
 
 
-def read(blk="dec7", ceiling="85", life="-79.4351", **over):
+def read(blk="dec7", ceiling="85", life="-79.4351", shares=None, **over):
     kw = dict(utc_day=DAY, utc_day_realized_usd="0", daily_halt_usd="50",
               lifetime_realized_usd=life,
               cumulative_loss_ceiling_usd=ceiling, lifetime_basis=basis({}),
@@ -43,7 +43,8 @@ def read(blk="dec7", ceiling="85", life="-79.4351", **over):
     doc = risk_doc(**kw)
     doc["as_of_utc"] = (NOW - dt.timedelta(seconds=3)).isoformat()
     if blk == "dec7":
-        blk = block(now=NOW, ceiling=ceiling)
+        blk = block(now=NOW, ceiling=ceiling,
+                    **({} if shares is None else {"lane_shares": shares}))
     if blk is not None:
         doc["account_risk"][VA.BLOCK_KEY] = blk
     return RUN.account_risk(url=URL, now=NOW, own_unaccounted=own(
@@ -62,11 +63,12 @@ def test_shadow_reports_only(monkeypatch):
     r = read()
     assert r["reason"] == "ACCOUNT_CUMULATIVE_LOSS_CEILING"
     assert r["venue_authoritative"]["headroom_usd"] == "10.7485"
+    assert r["venue_authoritative"]["lane_headroom_usd"] == "5.3742"
 
 
 def test_enforce_dec7_headroom_identical_to_sports(monkeypatch):
     monkeypatch.setenv(VA.LANE_MODE_ENV, "ENFORCE")
-    r = read()
+    r = read(shares=ALONE["btc5m"])
     assert r["ok"], r
     assert D(r["lifetime_realized_usd"]) == D("-74.2515")
     assert D(r["loss_room_usd"]) == D("10.7485")
@@ -98,3 +100,40 @@ def test_enforce_daily_halt_still_binds(monkeypatch):
     monkeypatch.setenv(VA.LANE_MODE_ENV, "ENFORCE")
     r = read(utc_day_realized_usd="-50")
     assert r["reason"] == "ACCOUNT_DAILY_LOSS_HALT"
+
+
+def test_enforce_shared_room_is_this_lanes_half(monkeypatch):
+    monkeypatch.setenv(VA.LANE_MODE_ENV, "ENFORCE")
+    r = read()
+    assert r["ok"] and D(r["loss_room_usd"]) == D("5.3742")
+    assert r["venue_authoritative"]["account_lifetime_usd"] == "-74.2515"
+
+
+def _resealed(**over):
+    return VA.seal(dict(block(now=NOW), **over))
+
+
+@pytest.mark.parametrize("blk,now_shift,code", [
+    (None, 0, "NOT_PUBLISHED"),
+    ("dec7", 31, "STALE"),
+    (lambda: block(now=NOW, journal={"corrupt": None, "full_pass_utc": None,
+                                     "last_pass_utc": None}), 0,
+     "JOURNAL_NO_COMPLETE_PASS"),
+    (lambda: _resealed(trading_only_usd="-60"), 0, "IDENTITY_FAILED"),
+    (lambda: _resealed(anchor={"utc": "2026-12-07T21:26:00Z",
+                               "cash_usd": "293.4641"}), 0,
+     "ANCHOR_NOT_PINNED"),
+    (lambda: _resealed(schema="l5-venue-authoritative/0"), 0, "SCHEMA"),
+    (lambda: block(now=NOW, register=[{"id": "x", "status": "OPEN"}]), 0,
+     "REGISTER_OPEN:x"),
+    (lambda: block(now=NOW, lane_shares="pmus-sports-two-sided=1"), 0,
+     "NO_SHARE_FOR_LANE"),
+])
+def test_enforce_matrix_distinct_reasons(monkeypatch, blk, now_shift, code):
+    monkeypatch.setenv(VA.LANE_MODE_ENV, "ENFORCE")
+    if callable(blk):
+        blk = blk()
+    if now_shift:
+        blk = block(now=NOW - dt.timedelta(seconds=now_shift))
+    r = read(blk=blk)
+    assert r["ok"] is False and r["reason"] == "VENUE_AUTHORITATIVE:" + code

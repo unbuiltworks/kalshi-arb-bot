@@ -174,12 +174,34 @@ def positions_floor(positions: Any) -> Optional[Decimal]:
     return tot
 
 
+def parse_shares(raw: Any) -> Any:
+    """"a=0.5,b=0.5" or a mapping -> {lane: share}; None when unset; a
+    reason string when unusable (each share >= 0, sum <= 1)."""
+    if raw in (None, ""):
+        return None
+    items = list(raw.items()) if isinstance(raw, Mapping) else [
+        tuple(p.split("=", 1)) if "=" in p else ("", "")
+        for p in str(raw).split(",")]
+    out: Dict[str, Decimal] = {}
+    for k, v in items:
+        k, sh = str(k).strip(), dec(str(v).strip())
+        if not k or k in out or sh is None or sh < 0:
+            return "LANE_SHARES_UNREADABLE"
+        out[k] = sh
+    if not out:
+        return "LANE_SHARES_UNREADABLE"
+    if sum(out.values(), ZERO) > 1:
+        return "LANE_SHARES_SUM_OVER_ONE"
+    return out
+
+
 def compute(*, now: dt.datetime, sequence: int, ceiling: Any,
             cash_usd: Any, cash_read_utc: Any,
             flows: Iterable[Mapping[str, Any]], unreadable_keys: Any,
             paid_earnings_usd: Any, journal: Mapping[str, Any],
             register: Any, positions: Any = None,
-            positions_read_utc: Any = None) -> Dict[str, Any]:
+            positions_read_utc: Any = None,
+            lane_shares: Any = None) -> Dict[str, Any]:
     """The sealed block. `status` is OK only when every input is present,
     fresh and reconciled; otherwise it names the first failure and states
     no headroom."""
@@ -224,6 +246,9 @@ def compute(*, now: dt.datetime, sequence: int, ceiling: Any,
     reg = check_register(register)
     if not reg["ok"]:
         return no(reg["reason"])
+    shares = parse_shares(lane_shares)
+    if isinstance(shares, str):
+        return no(shares)
     seen: Dict[str, Any] = {}
     by = {EXTERNAL_CAPITAL: ZERO, INTERNAL_TRANSFER: ZERO,
           PROMOTIONAL_BONUS: ZERO, STRATEGY_INCENTIVE: ZERO}
@@ -293,6 +318,8 @@ def compute(*, now: dt.datetime, sequence: int, ceiling: Any,
         promotional_bonus_excluded_usd=str(by[PROMOTIONAL_BONUS]),
         lifetime_for_ceiling_usd=str(life),
         headroom_usd=str(headroom),
+        lane_shares=(None if shares is None
+                     else {k: str(v) for k, v in sorted(shares.items())}),
         labels=("headroom = ceiling + min(0, trading only). Incentives, "
                 "bonus and capital never raise it. REPORT of venue cash; "
                 "authorizes nothing by itself.")))
@@ -300,7 +327,8 @@ def compute(*, now: dt.datetime, sequence: int, ceiling: Any,
 
 def evaluate(block: Any, *, now: dt.datetime,
              last_sequence: Optional[int] = None,
-             ceiling: Any = None) -> Dict[str, Any]:
+             ceiling: Any = None, lane: Optional[str] = None
+             ) -> Dict[str, Any]:
     """What a lane acts on: {ok, reason, lifetime_usd, ceiling_usd,
     headroom_usd}. Re-checks seal, freshness, sequence and every identity."""
     def no(reason: str) -> Dict[str, Any]:
@@ -355,27 +383,51 @@ def evaluate(block: Any, *, now: dt.datetime,
                                                     f["trading_only_usd"])
             or f["headroom_usd"] != ceil + f["lifetime_for_ceiling_usd"]):
         return no("IDENTITY_FAILED")
-    return {"ok": f["headroom_usd"] > 0,
-            "reason": None if f["headroom_usd"] > 0
+    #: DISJOINT LANE SHARES. Two lanes reading the same block each get
+    #: share x headroom, rounded down, so together they can never commit
+    #: more than the account's headroom, even when both act on one block.
+    #: A lane that names itself is REQUIRED to have a share.
+    share, room = None, f["headroom_usd"]
+    if lane is not None:
+        shares = parse_shares(block.get("lane_shares"))
+        if shares is None:
+            return no("LANE_SHARES_NOT_PUBLISHED")
+        if isinstance(shares, str):
+            return no(shares)
+        if lane not in shares:
+            return no("NO_SHARE_FOR_LANE")
+        share = shares[lane]
+        room = (max(ZERO, room) * share).quantize(
+            D("0.0001"), rounding="ROUND_DOWN")
+    lane_life = room - ceil if lane is not None \
+        else f["lifetime_for_ceiling_usd"]
+    return {"ok": room > 0,
+            "reason": None if room > 0
             else "ACCOUNT_CUMULATIVE_LOSS_CEILING",
-            "sequence": seq, "lifetime_usd": str(f["lifetime_for_ceiling_usd"]),
+            "lane": lane, "share": None if share is None else str(share),
+            "lane_headroom_usd": str(room),
+            "account_lifetime_usd": str(f["lifetime_for_ceiling_usd"]),
+            "sequence": seq, "lifetime_usd": str(lane_life),
             "trading_only_usd": str(f["trading_only_usd"]),
             "ceiling_usd": str(ceil), "headroom_usd": str(f["headroom_usd"]),
             "age_s": round(age, 1)}
 
 
 def from_risk(risk: Any, *, now: dt.datetime,
-              last_sequence: Optional[int] = None) -> Dict[str, Any]:
+              last_sequence: Optional[int] = None,
+              lane: Optional[str] = None) -> Dict[str, Any]:
     """The lane entry point: the block inside the published account-risk
     record, checked against that record's own ceiling."""
     if not isinstance(risk, Mapping):
         return {"ok": False, "reason": "VENUE_AUTHORITATIVE:NO_ACCOUNT_RISK"}
     return evaluate(risk.get(BLOCK_KEY), now=now, last_sequence=last_sequence,
-                    ceiling=risk.get("cumulative_loss_ceiling_usd"))
+                    ceiling=risk.get("cumulative_loss_ceiling_usd"),
+                    lane=lane)
 
 
 def lane_document(doc: Any, *, now: dt.datetime, own_add: Any = 0,
-                  last_sequence: Optional[int] = None) -> Dict[str, Any]:
+                  last_sequence: Optional[int] = None,
+                  lane: Optional[str] = None) -> Dict[str, Any]:
     """For a lane in ENFORCE: {"doc": a copy of the published document whose
     `account_risk.lifetime_realized_usd` is the venue-authoritative figure,
     pre-offset by `own_add` (<= 0) so that a reader that adds the lane's own
@@ -385,7 +437,7 @@ def lane_document(doc: Any, *, now: dt.datetime, own_add: Any = 0,
     then refuses new exposure with verdict["reason"]. Nothing else in the
     document is changed: the daily halt, drawdown and caps read as before."""
     risk = doc.get("account_risk") if isinstance(doc, Mapping) else None
-    v = from_risk(risk, now=now, last_sequence=last_sequence)
+    v = from_risk(risk, now=now, last_sequence=last_sequence, lane=lane)
     life, add = dec(v.get("lifetime_usd")), dec(own_add)
     if life is None or add is None:
         return {"doc": None, "verdict": v if not v.get("ok") else dict(
