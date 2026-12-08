@@ -56,6 +56,7 @@ COPY src/l5_btc5m_lifecycle.py src/l5_btc5m_lifecycle.py
 COPY src/l5_asset_spec.py src/l5_asset_spec.py
 COPY src/l5_5m_fleet.py src/l5_5m_fleet.py
 COPY src/l5_btc5m_runner.py src/l5_btc5m_runner.py
+COPY src/l5_runtime_attest.py src/l5_runtime_attest.py
 COPY src/l5_btc_reference.py src/l5_btc_reference.py
 COPY src/l5_campaign_approval.py src/l5_campaign_approval.py
 COPY src/l5_defensive_completion.py src/l5_defensive_completion.py

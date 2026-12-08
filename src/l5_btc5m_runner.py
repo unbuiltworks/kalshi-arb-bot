@@ -5113,6 +5113,13 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     #: anyway. Unset (the default): the transport's door is untouched.
     if OSTREAM.mode()["mode"] == OSTREAM.MODE_SHADOW:
         T.REQUEST_OBSERVER = REQUEST_RTT.note
+    #: allowlisted runtime-config attestation (reporting only; see
+    #: src/l5_runtime_attest.py). Boot line, then periodic + SIGUSR1.
+    try:
+        from src import l5_runtime_attest as RATTEST
+        RATTEST.start()
+    except Exception:
+        pass
     market = (os.getenv(X.MARKET_ENV) or "").strip()
     root = (os.getenv(AUTH.LEDGER_ENV) or "/state/btc5m/auth.jsonl")
     root = os.path.dirname(root)
