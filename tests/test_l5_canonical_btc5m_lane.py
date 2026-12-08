@@ -42,9 +42,12 @@ def peer(now, losses=None, cap="10.00", lanes="2", **fig):
 
 
 def vb(down, up="0", **more):
-    return {"state": "REPORT", "summary": dict(
+    # a complete, fresh pass: the legacy venue-basis gate (fail-closed
+    # 2026-12-08) stays in force while L5_VENUE_AUTHORITATIVE is not ENFORCE
+    return {"state": "REPORT", "passes_completed": 1, "summary": dict(
         more, downward_adjustment_usd=down,
-        upward_difference_pending_usd=up)}
+        upward_difference_pending_usd=up, feed_complete=True,
+        as_of=(NOW - dt.timedelta(seconds=60)).isoformat())}
 
 
 def read(o, peer_doc=None, life="-40", **over):
@@ -123,9 +126,9 @@ def test_on_a_market_the_venue_report_also_names_is_counted_once(
     (None, {}, "CANONICAL_LIFETIME:OTHER_LANE:PEER_UNREADABLE"),
     ("stale", {}, "CANONICAL_LIFETIME:OTHER_LANE:PEER_STALE"),
     ("ok", {"venue_basis": None},
-     "CANONICAL_LIFETIME:VENUE_BASIS_NOT_PUBLISHED"),
+     "VENUE_BASIS_NOT_PUBLISHED"),  # legacy gate refuses first (not ENFORCE)
     ("ok", {"venue_basis": {"state": "REPORT", "summary": None}},
-     "CANONICAL_LIFETIME:VENUE_BASIS_NO_COMPLETED_PASS"),
+     "VENUE_BASIS_NO_COMPLETED_PASS"),  # legacy gate refuses first
 ])
 def test_on_anything_unreadable_refuses(monkeypatch, peer_doc, kw, why):
     monkeypatch.setenv(CAN.LIFETIME_ENV, "1")

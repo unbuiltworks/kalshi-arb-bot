@@ -36,7 +36,10 @@ def read(blk="dec7", ceiling="85", life="-79.4351", shares=None, **over):
     kw = dict(utc_day=DAY, utc_day_realized_usd="0", daily_halt_usd="50",
               lifetime_realized_usd=life,
               cumulative_loss_ceiling_usd=ceiling, lifetime_basis=basis({}),
-              venue_basis={"state": "REPORT", "summary": {
+              venue_basis={"state": "REPORT", "passes_completed": 1,
+                           "summary": {
+                  "feed_complete": True,
+                  "as_of": (NOW - dt.timedelta(seconds=60)).isoformat(),
                   "downward_adjustment_usd": "-8.0656",
                   "upward_difference_pending_usd": "0"}})
     kw.update(over)
@@ -137,3 +140,60 @@ def test_enforce_matrix_distinct_reasons(monkeypatch, blk, now_shift, code):
         blk = block(now=NOW - dt.timedelta(seconds=now_shift))
     r = read(blk=blk)
     assert r["ok"] is False and r["reason"] == "VENUE_AUTHORITATIVE:" + code
+
+
+# ---------------------------------------------- OPTION 1 (owner 2026-12-08)
+# Under ENFORCE the venue-authoritative reader REPLACES the legacy
+# venue-basis gate; OFF and SHADOW keep the legacy gate exactly.
+
+NO_PASS = {"state": "REPORT", "summary": None, "passes_completed": 0}
+
+
+@pytest.mark.parametrize("vb", [None, NO_PASS,
+                                {"state": "STARTING", "summary": None}])
+def test_option1_enforce_ok_passes_without_a_venue_basis_pass(monkeypatch,
+                                                              vb):
+    monkeypatch.setenv(VA.LANE_MODE_ENV, "ENFORCE")
+    r = read(venue_basis=vb)
+    assert r["ok"] is True, r
+    assert D(r["loss_room_usd"]) == D("5.3742")
+    assert r["venue_basis_state"] == "REPLACED_BY_VENUE_AUTHORITATIVE"
+    assert D(r["venue_basis_losses_added_usd"]) == 0
+
+
+@pytest.mark.parametrize("blk", [
+    None, {"schema": "x"},
+    lambda: block(now=NOW - dt.timedelta(seconds=31)),
+    lambda: block(now=NOW, cash_usd=None),
+    lambda: block(now=NOW, journal={"corrupt": None, "full_pass_utc": None,
+                                    "last_pass_utc": None}),
+    lambda: _resealed(trading_only_usd="-60"),
+    lambda: _resealed(anchor={"utc": "2026-12-07T21:26:00Z",
+                              "cash_usd": "293.4641"}),
+    lambda: _resealed(schema="l5-venue-authoritative/0"),
+    lambda: block(now=NOW, register=[{"id": "x", "status": "OPEN"}]),
+    lambda: block(now=NOW, lane_shares="pmus-sports-two-sided=1"),
+])
+def test_option1_enforce_any_refusal_blocks_without_legacy_gate(monkeypatch,
+                                                                blk):
+    monkeypatch.setenv(VA.LANE_MODE_ENV, "ENFORCE")
+    if callable(blk):
+        blk = blk()
+    r = read(blk=blk, venue_basis=NO_PASS)
+    assert r["ok"] is False
+    assert r["reason"].startswith("VENUE_AUTHORITATIVE:"), r["reason"]
+
+
+@pytest.mark.parametrize("mode", [None, "OFF", "SHADOW"])
+@pytest.mark.parametrize("vb,code", [
+    (None, "VENUE_BASIS_NOT_PUBLISHED"),
+    (NO_PASS, "VENUE_BASIS_NO_COMPLETED_PASS"),
+    ({"state": "STARTING", "summary": None}, "VENUE_BASIS_STATE_STARTING"),
+])
+def test_option1_off_and_shadow_still_require_legacy_gate(monkeypatch, mode,
+                                                          vb, code):
+    if mode is not None:
+        monkeypatch.setenv(VA.LANE_MODE_ENV, mode)
+    # a VA block that would pass under ENFORCE changes nothing here
+    r = read(shares=ALONE["btc5m"], venue_basis=vb)
+    assert r["ok"] is False and r["reason"] == code

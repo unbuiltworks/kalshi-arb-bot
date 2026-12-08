@@ -1375,36 +1375,44 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     #: and the gate then read -82.48 (room +2.52) instead of -90.54: open.
     #: Every case without a complete, fresh, readable figure now refuses,
     #: as the canonical module (`l5_account_canonical`) does.
+    #: OPTION 1 (owner 2026-12-08): under L5_VENUE_AUTHORITATIVE=ENFORCE the
+    #: venue-authoritative reader below REPLACES this legacy venue-basis gate
+    #: as the account-loss gate (as the sports lane does), and refuses on
+    #: every one of its reason codes. OFF and SHADOW keep this gate exactly.
+    _va_mode = VAUTH.lane_mode()
     _vb = risk.get("venue_basis")
     vb_add, vb_state = D(0), "NOT_PUBLISHED"
-    if not isinstance(_vb, Mapping):
+    if _va_mode == VAUTH.ENFORCE:
+        vb_state = "REPLACED_BY_VENUE_AUTHORITATIVE"
+    elif not isinstance(_vb, Mapping):
         return no("VENUE_BASIS_NOT_PUBLISHED", venue_basis_state=vb_state)
-    vb_state = str(_vb.get("state"))[:24]
-    if vb_state != "REPORT":
-        return no("VENUE_BASIS_STATE_%s" % vb_state,
-                  venue_basis_state=vb_state)
-    _sm = _vb.get("summary")
-    _passes = _vb.get("passes_completed")
-    if not isinstance(_sm, Mapping) or isinstance(_passes, bool) \
-            or not isinstance(_passes, int) or _passes < 1:
-        return no("VENUE_BASIS_NO_COMPLETED_PASS", venue_basis_state=vb_state,
-                  venue_basis_passes_completed=_passes)
-    if _sm.get("feed_complete") is not True:
-        return no("VENUE_BASIS_PASS_INCOMPLETE", venue_basis_state=vb_state,
-                  venue_basis_feed_complete=_sm.get("feed_complete"))
-    try:
-        _vb_at = dt.datetime.fromisoformat(
-            str(_sm.get("as_of")).replace("Z", "+00:00"))
-        _vb_age = (now - _vb_at).total_seconds()
-    except (TypeError, ValueError):
-        return no("VENUE_BASIS_UNDATED", venue_basis_state=vb_state)
-    if _vb_age > VENUE_BASIS_MAX_AGE_S or _vb_age < -5:
-        return no("VENUE_BASIS_STALE", venue_basis_state=vb_state,
-                  venue_basis_age_s=round(_vb_age, 1))
-    _adj = _dec(_sm.get("downward_adjustment_usd"))
-    if _adj is None or _adj > 0:
-        return no("VENUE_BASIS_FIGURE_UNREADABLE", venue_basis_state=vb_state)
-    vb_add = _adj
+    else:
+        vb_state = str(_vb.get("state"))[:24]
+        if vb_state != "REPORT":
+            return no("VENUE_BASIS_STATE_%s" % vb_state,
+                      venue_basis_state=vb_state)
+        _sm = _vb.get("summary")
+        _passes = _vb.get("passes_completed")
+        if not isinstance(_sm, Mapping) or isinstance(_passes, bool) \
+                or not isinstance(_passes, int) or _passes < 1:
+            return no("VENUE_BASIS_NO_COMPLETED_PASS", venue_basis_state=vb_state,
+                      venue_basis_passes_completed=_passes)
+        if _sm.get("feed_complete") is not True:
+            return no("VENUE_BASIS_PASS_INCOMPLETE", venue_basis_state=vb_state,
+                      venue_basis_feed_complete=_sm.get("feed_complete"))
+        try:
+            _vb_at = dt.datetime.fromisoformat(
+                str(_sm.get("as_of")).replace("Z", "+00:00"))
+            _vb_age = (now - _vb_at).total_seconds()
+        except (TypeError, ValueError):
+            return no("VENUE_BASIS_UNDATED", venue_basis_state=vb_state)
+        if _vb_age > VENUE_BASIS_MAX_AGE_S or _vb_age < -5:
+            return no("VENUE_BASIS_STALE", venue_basis_state=vb_state,
+                      venue_basis_age_s=round(_vb_age, 1))
+        _adj = _dec(_sm.get("downward_adjustment_usd"))
+        if _adj is None or _adj > 0:
+            return no("VENUE_BASIS_FIGURE_UNREADABLE", venue_basis_state=vb_state)
+        vb_add = _adj
     day_all, life_all = day + add, life + life_add + vb_add
     #: THE CANONICAL ACCOUNT FIGURE (owner direction 2026-12-07), OFF unless
     #: L5_CANONICAL_LIFETIME=1. With it on, the lifetime figure judged
@@ -1424,7 +1432,7 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     #: figure: this lane's own unbooked losses and the venue-basis
     #: downward figure are already spent in venue cash and are not added
     #: again. The canonical lifetime is then not consulted.
-    _va_mode, _va = VAUTH.lane_mode(), None
+    _va = None
     if _va_mode != VAUTH.OFF:
         _va = VAUTH.from_risk(risk, now=now,
                               last_sequence=_VA_SEQ.get("seq"),
