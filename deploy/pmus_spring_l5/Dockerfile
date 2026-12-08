@@ -113,6 +113,8 @@ COPY src/pmus_sports_pnl.py src/pmus_sports_pnl.py
 COPY src/pmus_sports_recovery.py src/pmus_sports_recovery.py
 COPY src/pmus_sports_open_gate.py src/pmus_sports_open_gate.py
 COPY src/pmus_sports_tape.py src/pmus_sports_tape.py
+# candidate publisher (PMUS_SPORTS_CANDIDATES_FILE/_PORT unset = no-op)
+COPY src/pmus_sports_candidates.py src/pmus_sports_candidates.py
 COPY src/pmus_sports_inventory.py src/pmus_sports_inventory.py
 COPY src/pmus_sports_xv.py src/pmus_sports_xv.py
 COPY src/pmus_sports_kalshi.py src/pmus_sports_kalshi.py

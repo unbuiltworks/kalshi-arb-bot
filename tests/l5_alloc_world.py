@@ -23,6 +23,20 @@ class Clock:
     def monotonic(self):
         return self.t - 1_700_000_000.0
 
+    # The engine's wall-clock BUDGETS (L5_BRAIN_BUDGET_MS = 25 ms in
+    # _l5_brain_resolve and the plan reward, REWARD_LEDGER_BUDGET_MS) read
+    # perf_counter(). Left on the real clock, a slow or loaded machine
+    # crossed them, the brain resolved fewer decisions in that pass, and
+    # the scenario's outcome depended on CPU load (flaky
+    # test_live_event_counts_one_observation_and_is_inventory_aware).
+    # Frozen here: a pass takes 0 ms of test time, so every budget is met
+    # deterministically. The budgets themselves are unchanged.
+    def perf_counter(self):
+        return self.t - 1_700_000_000.0
+
+    def thread_time(self):
+        return 0.0
+
     def sleep(self, s):
         self.t += s
 

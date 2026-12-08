@@ -18,6 +18,9 @@ FROM python:3.11-slim
 WORKDIR /app
 RUN pip install --no-cache-dir "websockets>=12" "cryptography>=42"
 COPY src/pmus_ws_evidence_recorder.py src/pmus_ws_evidence_recorder.py
+# imported unconditionally by discover_universe(); no-op unless
+# PMUS_WS_CANDIDATES_FILE / _URL is set (dev/sports-recorder-coverage)
+COPY src/pmus_sports_candidates.py src/pmus_sports_candidates.py
 COPY src/pmus_ws_evidence_recorder_enriched.py src/pmus_ws_evidence_recorder_enriched.py
 COPY src/pmus_spring_shadow_replay.py src/pmus_spring_shadow_replay.py
 COPY src/pmus_l5_compute_allocator.py src/pmus_l5_compute_allocator.py
