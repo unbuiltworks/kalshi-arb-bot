@@ -1,0 +1,1071 @@
+{
+ "approved": {
+  "IS_21nov": {
+   "decomposition": {
+    "REWARD_GATE": {
+     "arm_net": -1.18,
+     "base_net": -9.62,
+     "base_net_per_contract": -0.0465,
+     "base_same_markets_contracts": 11.0,
+     "base_same_markets_net_per_contract": -0.1073,
+     "improvement": 8.44,
+     "market_mix_effect": -0.67,
+     "per_contract_effect": -0.67,
+     "volume_effect": 9.11,
+     "volume_only_net": -0.51,
+     "within_market_effect": 0.0
+    },
+    "REWARD_GATE+TAKER_COMPLETE": {
+     "arm_net": -1.18,
+     "base_net": -9.62,
+     "base_net_per_contract": -0.0465,
+     "base_same_markets_contracts": 11.0,
+     "base_same_markets_net_per_contract": -0.1073,
+     "improvement": 8.44,
+     "market_mix_effect": -0.67,
+     "per_contract_effect": -0.67,
+     "volume_effect": 9.11,
+     "volume_only_net": -0.51,
+     "within_market_effect": 0.0
+    },
+    "TAKER_COMPLETE": {
+     "arm_net": -7.53,
+     "base_net": -9.62,
+     "base_net_per_contract": -0.0465,
+     "base_same_markets_contracts": 207.0,
+     "base_same_markets_net_per_contract": -0.0465,
+     "improvement": 2.09,
+     "market_mix_effect": 0.0,
+     "per_contract_effect": 2.23,
+     "volume_effect": -0.14,
+     "volume_only_net": -9.76,
+     "within_market_effect": 2.23
+    },
+    "TAKER_WITHIN_REWARD_GATE": {
+     "arm_net": -1.18,
+     "base_net": -1.18,
+     "base_net_per_contract": -0.1073,
+     "base_same_markets_contracts": 11.0,
+     "base_same_markets_net_per_contract": -0.1073,
+     "improvement": 0.0,
+     "market_mix_effect": 0.0,
+     "per_contract_effect": 0.0,
+     "volume_effect": 0.0,
+     "volume_only_net": -1.18,
+     "within_market_effect": 0.0
+    }
+   },
+   "table": {
+    "BASE": {
+     "capital_peak_usd": 4.99,
+     "capital_total_usd": 98.62,
+     "contracts": 207.0,
+     "fills": 207,
+     "floor_per_market": {
+      "best": 0.1,
+      "markets": 33,
+      "markets_floor_ge_0": 9,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.17,
+      "sum": -11.62,
+      "worst": -0.99
+     },
+     "markets_traded": 33,
+     "matched_pairs": 87.0,
+     "matched_usd": 0.62,
+     "net": -9.62,
+     "net_per_contract": -0.0465,
+     "net_per_usd": -0.0975,
+     "pair_cost": 0.9929,
+     "per_market": null,
+     "residual_contracts": 33.0,
+     "residual_per_residual_contract": -0.3102,
+     "residual_usd": -10.24,
+     "reward_programme_contracts": 207.0,
+     "reward_programme_markets": 33,
+     "reward_small_target_contracts": 11.0,
+     "reward_small_target_markets": 3,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 0,
+     "taker_fees_usd": 0.0,
+     "unpaired_peak_usd": 1.29
+    },
+    "REWARD_GATE": {
+     "capital_peak_usd": 3.16,
+     "capital_total_usd": 5.18,
+     "contracts": 11.0,
+     "fills": 11,
+     "floor_per_market": {
+      "best": -0.11,
+      "markets": 3,
+      "markets_floor_ge_0": 0,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.16,
+      "sum": -1.18,
+      "worst": -0.91
+     },
+     "markets_traded": 3,
+     "matched_pairs": 4.0,
+     "matched_usd": -0.16,
+     "net": -1.18,
+     "net_per_contract": -0.1073,
+     "net_per_usd": -0.2278,
+     "pair_cost": 1.0408,
+     "per_market": {
+      "aec-nhl-buf-fla-2026-11-21": {
+       "contracts": 6.0,
+       "cost": 3.16,
+       "floor": -0.16,
+       "net": -0.16,
+       "reward_target": 8000.0,
+       "taker": 0
+      },
+      "aec-nhl-edm-car-2026-11-21": {
+       "contracts": 1.0,
+       "cost": 0.11,
+       "floor": -0.11,
+       "net": -0.11,
+       "reward_target": 8000.0,
+       "taker": 0
+      },
+      "aec-nhl-nj-stl-2026-11-21": {
+       "contracts": 4.0,
+       "cost": 1.91,
+       "floor": -0.91,
+       "net": -0.91,
+       "reward_target": 8000.0,
+       "taker": 0
+      }
+     },
+     "residual_contracts": 3.0,
+     "residual_per_residual_contract": -0.3389,
+     "residual_usd": -1.02,
+     "reward_programme_contracts": 11.0,
+     "reward_programme_markets": 3,
+     "reward_small_target_contracts": 11.0,
+     "reward_small_target_markets": 3,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 0,
+     "taker_fees_usd": 0.0,
+     "unpaired_peak_usd": 0.91
+    },
+    "REWARD_GATE+TAKER_COMPLETE": {
+     "capital_peak_usd": 3.16,
+     "capital_total_usd": 5.18,
+     "contracts": 11.0,
+     "fills": 11,
+     "floor_per_market": {
+      "best": -0.11,
+      "markets": 3,
+      "markets_floor_ge_0": 0,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.16,
+      "sum": -1.18,
+      "worst": -0.91
+     },
+     "markets_traded": 3,
+     "matched_pairs": 4.0,
+     "matched_usd": -0.16,
+     "net": -1.18,
+     "net_per_contract": -0.1073,
+     "net_per_usd": -0.2278,
+     "pair_cost": 1.0408,
+     "per_market": {
+      "aec-nhl-buf-fla-2026-11-21": {
+       "contracts": 6.0,
+       "cost": 3.16,
+       "floor": -0.16,
+       "net": -0.16,
+       "reward_target": 8000.0,
+       "taker": 0
+      },
+      "aec-nhl-edm-car-2026-11-21": {
+       "contracts": 1.0,
+       "cost": 0.11,
+       "floor": -0.11,
+       "net": -0.11,
+       "reward_target": 8000.0,
+       "taker": 0
+      },
+      "aec-nhl-nj-stl-2026-11-21": {
+       "contracts": 4.0,
+       "cost": 1.91,
+       "floor": -0.91,
+       "net": -0.91,
+       "reward_target": 8000.0,
+       "taker": 0
+      }
+     },
+     "residual_contracts": 3.0,
+     "residual_per_residual_contract": -0.3389,
+     "residual_usd": -1.02,
+     "reward_programme_contracts": 11.0,
+     "reward_programme_markets": 3,
+     "reward_small_target_contracts": 11.0,
+     "reward_small_target_markets": 3,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 0,
+     "taker_fees_usd": 0.0,
+     "unpaired_peak_usd": 0.91
+    },
+    "TAKER_COMPLETE": {
+     "capital_peak_usd": 5.0,
+     "capital_total_usd": 98.53,
+     "contracts": 210.0,
+     "fills": 210,
+     "floor_per_market": {
+      "best": 1.0,
+      "markets": 33,
+      "markets_floor_ge_0": 11,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.14,
+      "sum": -8.53,
+      "worst": -0.99
+     },
+     "markets_traded": 33,
+     "matched_pairs": 90.0,
+     "matched_usd": 1.87,
+     "net": -7.53,
+     "net_per_contract": -0.0358,
+     "net_per_usd": -0.0764,
+     "pair_cost": 0.9792,
+     "per_market": null,
+     "residual_contracts": 30.0,
+     "residual_per_residual_contract": -0.3095,
+     "residual_usd": -9.28,
+     "reward_programme_contracts": 210.0,
+     "reward_programme_markets": 33,
+     "reward_small_target_contracts": 11.0,
+     "reward_small_target_markets": 3,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 11,
+     "taker_fees_usd": 0.11,
+     "unpaired_peak_usd": 1.29
+    }
+   }
+  },
+  "OOS_28nov": {
+   "decomposition": {
+    "REWARD_GATE": {
+     "arm_net": -0.82,
+     "base_net": -14.54,
+     "base_net_per_contract": -0.0246,
+     "base_same_markets_contracts": 49.0,
+     "base_same_markets_net_per_contract": -0.0167,
+     "improvement": 13.72,
+     "market_mix_effect": 0.38,
+     "per_contract_effect": 0.38,
+     "volume_effect": 13.34,
+     "volume_only_net": -1.2,
+     "within_market_effect": 0.0
+    },
+    "REWARD_GATE+TAKER_COMPLETE": {
+     "arm_net": -0.82,
+     "base_net": -14.54,
+     "base_net_per_contract": -0.0246,
+     "base_same_markets_contracts": 49.0,
+     "base_same_markets_net_per_contract": -0.0167,
+     "improvement": 13.72,
+     "market_mix_effect": 0.38,
+     "per_contract_effect": 0.38,
+     "volume_effect": 13.34,
+     "volume_only_net": -1.2,
+     "within_market_effect": 0.0
+    },
+    "TAKER_COMPLETE": {
+     "arm_net": -13.88,
+     "base_net": -14.54,
+     "base_net_per_contract": -0.0246,
+     "base_same_markets_contracts": 592.0,
+     "base_same_markets_net_per_contract": -0.0246,
+     "improvement": 0.66,
+     "market_mix_effect": 0.0,
+     "per_contract_effect": 0.73,
+     "volume_effect": -0.07,
+     "volume_only_net": -14.61,
+     "within_market_effect": 0.73
+    },
+    "TAKER_WITHIN_REWARD_GATE": {
+     "arm_net": -0.82,
+     "base_net": -0.82,
+     "base_net_per_contract": -0.0167,
+     "base_same_markets_contracts": 49.0,
+     "base_same_markets_net_per_contract": -0.0167,
+     "improvement": 0.0,
+     "market_mix_effect": 0.0,
+     "per_contract_effect": 0.0,
+     "volume_effect": 0.0,
+     "volume_only_net": -0.82,
+     "within_market_effect": 0.0
+    }
+   },
+   "table": {
+    "BASE": {
+     "capital_peak_usd": 5.0,
+     "capital_total_usd": 282.54,
+     "contracts": 592.0,
+     "fills": 592,
+     "floor_per_market": {
+      "best": 0.06,
+      "markets": 74,
+      "markets_floor_ge_0": 20,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.55,
+      "sum": -34.53,
+      "worst": -1.0
+     },
+     "markets_traded": 74,
+     "matched_pairs": 248.0,
+     "matched_usd": -1.33,
+     "net": -14.54,
+     "net_per_contract": -0.0246,
+     "net_per_usd": -0.0514,
+     "pair_cost": 1.0054,
+     "per_market": null,
+     "residual_contracts": 96.0,
+     "residual_per_residual_contract": -0.1375,
+     "residual_usd": -13.2,
+     "reward_programme_contracts": 318.0,
+     "reward_programme_markets": 39,
+     "reward_small_target_contracts": 49.0,
+     "reward_small_target_markets": 5,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 0,
+     "taker_fees_usd": 0.0,
+     "unpaired_peak_usd": 1.07
+    },
+    "REWARD_GATE": {
+     "capital_peak_usd": 5.0,
+     "capital_total_usd": 23.82,
+     "contracts": 49.0,
+     "fills": 49,
+     "floor_per_market": {
+      "best": 0.0,
+      "markets": 5,
+      "markets_floor_ge_0": 1,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.55,
+      "sum": -2.82,
+      "worst": -0.99
+     },
+     "markets_traded": 5,
+     "matched_pairs": 21.0,
+     "matched_usd": -0.2,
+     "net": -0.82,
+     "net_per_contract": -0.0167,
+     "net_per_usd": -0.0344,
+     "pair_cost": 1.0094,
+     "per_market": {
+      "aec-cfb-albny-lehi-2026-11-28": {
+       "contracts": 9.0,
+       "cost": 4.99,
+       "floor": -0.99,
+       "net": -0.99,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-grmbst-south-2026-11-28": {
+       "contracts": 10.0,
+       "cost": 4.54,
+       "floor": -0.55,
+       "net": -0.55,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-harv-monm-2026-11-28": {
+       "contracts": 11.0,
+       "cost": 5.0,
+       "floor": 0.0,
+       "net": 1.0,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-idhst-ndak-2026-11-28": {
+       "contracts": 10.0,
+       "cost": 4.74,
+       "floor": -0.74,
+       "net": -0.74,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-illst-ausp-2026-11-28": {
+       "contracts": 9.0,
+       "cost": 4.54,
+       "floor": -0.55,
+       "net": 0.46,
+       "reward_target": 4500.0,
+       "taker": 0
+      }
+     },
+     "residual_contracts": 7.0,
+     "residual_per_residual_contract": -0.089,
+     "residual_usd": -0.62,
+     "reward_programme_contracts": 49.0,
+     "reward_programme_markets": 5,
+     "reward_small_target_contracts": 49.0,
+     "reward_small_target_markets": 5,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 0,
+     "taker_fees_usd": 0.0,
+     "unpaired_peak_usd": 0.66
+    },
+    "REWARD_GATE+TAKER_COMPLETE": {
+     "capital_peak_usd": 5.0,
+     "capital_total_usd": 23.82,
+     "contracts": 49.0,
+     "fills": 49,
+     "floor_per_market": {
+      "best": 0.0,
+      "markets": 5,
+      "markets_floor_ge_0": 1,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.55,
+      "sum": -2.83,
+      "worst": -0.99
+     },
+     "markets_traded": 5,
+     "matched_pairs": 21.0,
+     "matched_usd": -0.18,
+     "net": -0.82,
+     "net_per_contract": -0.0168,
+     "net_per_usd": -0.0346,
+     "pair_cost": 1.0087,
+     "per_market": {
+      "aec-cfb-albny-lehi-2026-11-28": {
+       "contracts": 9.0,
+       "cost": 4.99,
+       "floor": -0.99,
+       "net": -0.99,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-grmbst-south-2026-11-28": {
+       "contracts": 10.0,
+       "cost": 4.54,
+       "floor": -0.55,
+       "net": -0.55,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-harv-monm-2026-11-28": {
+       "contracts": 11.0,
+       "cost": 5.0,
+       "floor": 0.0,
+       "net": 1.0,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-idhst-ndak-2026-11-28": {
+       "contracts": 10.0,
+       "cost": 4.74,
+       "floor": -0.74,
+       "net": -0.74,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-illst-ausp-2026-11-28": {
+       "contracts": 9.0,
+       "cost": 4.55,
+       "floor": -0.55,
+       "net": 0.45,
+       "reward_target": 4500.0,
+       "taker": 1
+      }
+     },
+     "residual_contracts": 7.0,
+     "residual_per_residual_contract": -0.089,
+     "residual_usd": -0.62,
+     "reward_programme_contracts": 49.0,
+     "reward_programme_markets": 5,
+     "reward_small_target_contracts": 49.0,
+     "reward_small_target_markets": 5,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 1,
+     "taker_fees_usd": 0.02,
+     "unpaired_peak_usd": 0.66
+    },
+    "TAKER_COMPLETE": {
+     "capital_peak_usd": 5.0,
+     "capital_total_usd": 283.88,
+     "contracts": 595.0,
+     "fills": 595,
+     "floor_per_market": {
+      "best": 1.0,
+      "markets": 74,
+      "markets_floor_ge_0": 22,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.54,
+      "sum": -29.88,
+      "worst": -1.0
+     },
+     "markets_traded": 74,
+     "matched_pairs": 254.0,
+     "matched_usd": 0.19,
+     "net": -13.88,
+     "net_per_contract": -0.0233,
+     "net_per_usd": -0.0489,
+     "pair_cost": 0.9992,
+     "per_market": null,
+     "residual_contracts": 87.0,
+     "residual_per_residual_contract": -0.1571,
+     "residual_usd": -13.66,
+     "reward_programme_contracts": 319.0,
+     "reward_programme_markets": 39,
+     "reward_small_target_contracts": 49.0,
+     "reward_small_target_markets": 5,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 29,
+     "taker_fees_usd": 0.41,
+     "unpaired_peak_usd": 1.07
+    }
+   }
+  }
+ },
+ "envelopes": {
+  "approved": {
+   "max_qty": "1",
+   "max_unpaired_usd": "1",
+   "pair_cap": "0.97",
+   "per_market_usd": "5",
+   "qty": "1"
+  },
+  "request": {
+   "max_qty": "4",
+   "max_unpaired_usd": "1",
+   "pair_cap": "0.96",
+   "per_market_usd": "6",
+   "qty": "2"
+  }
+ },
+ "note": "REPLAY/THEORETICAL; nothing realized; no tuning (all values fixed a priori); strict through fills; rewards credited 0; 21 Nov programme data is a sport-median PROXY; slate sums, not a campaign P&L",
+ "request": {
+  "IS_21nov": {
+   "decomposition": {
+    "REWARD_GATE": {
+     "arm_net": -1.92,
+     "base_net": -6.81,
+     "base_net_per_contract": -0.025,
+     "base_same_markets_contracts": 19.0,
+     "base_same_markets_net_per_contract": -0.1011,
+     "improvement": 4.89,
+     "market_mix_effect": -1.44,
+     "per_contract_effect": -1.44,
+     "volume_effect": 6.33,
+     "volume_only_net": -0.48,
+     "within_market_effect": 0.0
+    },
+    "REWARD_GATE+TAKER_COMPLETE": {
+     "arm_net": -1.92,
+     "base_net": -6.81,
+     "base_net_per_contract": -0.025,
+     "base_same_markets_contracts": 19.0,
+     "base_same_markets_net_per_contract": -0.1011,
+     "improvement": 4.89,
+     "market_mix_effect": -1.44,
+     "per_contract_effect": -1.44,
+     "volume_effect": 6.33,
+     "volume_only_net": -0.48,
+     "within_market_effect": 0.0
+    },
+    "TAKER_COMPLETE": {
+     "arm_net": -8.05,
+     "base_net": -6.81,
+     "base_net_per_contract": -0.025,
+     "base_same_markets_contracts": 272.0,
+     "base_same_markets_net_per_contract": -0.025,
+     "improvement": -1.24,
+     "market_mix_effect": 0.0,
+     "per_contract_effect": -1.16,
+     "volume_effect": -0.08,
+     "volume_only_net": -6.89,
+     "within_market_effect": -1.16
+    },
+    "TAKER_WITHIN_REWARD_GATE": {
+     "arm_net": -1.92,
+     "base_net": -1.92,
+     "base_net_per_contract": -0.1011,
+     "base_same_markets_contracts": 19.0,
+     "base_same_markets_net_per_contract": -0.1011,
+     "improvement": 0.0,
+     "market_mix_effect": 0.0,
+     "per_contract_effect": 0.0,
+     "volume_effect": 0.0,
+     "volume_only_net": -1.92,
+     "within_market_effect": 0.0
+    }
+   },
+   "table": {
+    "BASE": {
+     "capital_peak_usd": 6.0,
+     "capital_total_usd": 121.8,
+     "contracts": 272.0,
+     "fills": 157,
+     "floor_per_market": {
+      "best": 1.09,
+      "markets": 33,
+      "markets_floor_ge_0": 7,
+      "markets_floor_lt_minus_1": 1,
+      "median": -0.48,
+      "sum": -14.8,
+      "worst": -1.1
+     },
+     "markets_traded": 33,
+     "matched_pairs": 107.0,
+     "matched_usd": 2.78,
+     "net": -6.81,
+     "net_per_contract": -0.025,
+     "net_per_usd": -0.0559,
+     "pair_cost": 0.974,
+     "per_market": null,
+     "residual_contracts": 58.0,
+     "residual_per_residual_contract": -0.1653,
+     "residual_usd": -9.59,
+     "reward_programme_contracts": 272.0,
+     "reward_programme_markets": 33,
+     "reward_small_target_contracts": 19.0,
+     "reward_small_target_markets": 3,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 0,
+     "taker_fees_usd": 0.0,
+     "unpaired_peak_usd": 1.21
+    },
+    "REWARD_GATE": {
+     "capital_peak_usd": 5.8,
+     "capital_total_usd": 8.92,
+     "contracts": 19.0,
+     "fills": 11,
+     "floor_per_market": {
+      "best": -0.22,
+      "markets": 3,
+      "markets_floor_ge_0": 0,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.8,
+      "sum": -1.92,
+      "worst": -0.9
+     },
+     "markets_traded": 3,
+     "matched_pairs": 7.0,
+     "matched_usd": -0.31,
+     "net": -1.92,
+     "net_per_contract": -0.1011,
+     "net_per_usd": -0.2152,
+     "pair_cost": 1.0438,
+     "per_market": {
+      "aec-nhl-buf-fla-2026-11-21": {
+       "contracts": 11.0,
+       "cost": 5.8,
+       "floor": -0.8,
+       "net": -0.8,
+       "reward_target": 8000.0,
+       "taker": 0
+      },
+      "aec-nhl-edm-car-2026-11-21": {
+       "contracts": 2.0,
+       "cost": 0.22,
+       "floor": -0.22,
+       "net": -0.22,
+       "reward_target": 8000.0,
+       "taker": 0
+      },
+      "aec-nhl-nj-stl-2026-11-21": {
+       "contracts": 6.0,
+       "cost": 2.9,
+       "floor": -0.9,
+       "net": -0.9,
+       "reward_target": 8000.0,
+       "taker": 0
+      }
+     },
+     "residual_contracts": 5.0,
+     "residual_per_residual_contract": -0.3227,
+     "residual_usd": -1.61,
+     "reward_programme_contracts": 19.0,
+     "reward_programme_markets": 3,
+     "reward_small_target_contracts": 19.0,
+     "reward_small_target_markets": 3,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 0,
+     "taker_fees_usd": 0.0,
+     "unpaired_peak_usd": 0.9
+    },
+    "REWARD_GATE+TAKER_COMPLETE": {
+     "capital_peak_usd": 5.8,
+     "capital_total_usd": 8.92,
+     "contracts": 19.0,
+     "fills": 11,
+     "floor_per_market": {
+      "best": -0.22,
+      "markets": 3,
+      "markets_floor_ge_0": 0,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.8,
+      "sum": -1.92,
+      "worst": -0.9
+     },
+     "markets_traded": 3,
+     "matched_pairs": 7.0,
+     "matched_usd": -0.31,
+     "net": -1.92,
+     "net_per_contract": -0.1011,
+     "net_per_usd": -0.2152,
+     "pair_cost": 1.0438,
+     "per_market": {
+      "aec-nhl-buf-fla-2026-11-21": {
+       "contracts": 11.0,
+       "cost": 5.8,
+       "floor": -0.8,
+       "net": -0.8,
+       "reward_target": 8000.0,
+       "taker": 0
+      },
+      "aec-nhl-edm-car-2026-11-21": {
+       "contracts": 2.0,
+       "cost": 0.22,
+       "floor": -0.22,
+       "net": -0.22,
+       "reward_target": 8000.0,
+       "taker": 0
+      },
+      "aec-nhl-nj-stl-2026-11-21": {
+       "contracts": 6.0,
+       "cost": 2.9,
+       "floor": -0.9,
+       "net": -0.9,
+       "reward_target": 8000.0,
+       "taker": 0
+      }
+     },
+     "residual_contracts": 5.0,
+     "residual_per_residual_contract": -0.3227,
+     "residual_usd": -1.61,
+     "reward_programme_contracts": 19.0,
+     "reward_programme_markets": 3,
+     "reward_small_target_contracts": 19.0,
+     "reward_small_target_markets": 3,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 0,
+     "taker_fees_usd": 0.0,
+     "unpaired_peak_usd": 0.9
+    },
+    "TAKER_COMPLETE": {
+     "capital_peak_usd": 6.0,
+     "capital_total_usd": 124.05,
+     "contracts": 275.0,
+     "fills": 163,
+     "floor_per_market": {
+      "best": 1.09,
+      "markets": 33,
+      "markets_floor_ge_0": 8,
+      "markets_floor_lt_minus_1": 0,
+      "median": -0.4,
+      "sum": -14.05,
+      "worst": -0.99
+     },
+     "markets_traded": 33,
+     "matched_pairs": 110.0,
+     "matched_usd": 2.13,
+     "net": -8.05,
+     "net_per_contract": -0.0293,
+     "net_per_usd": -0.0649,
+     "pair_cost": 0.9806,
+     "per_market": null,
+     "residual_contracts": 55.0,
+     "residual_per_residual_contract": -0.182,
+     "residual_usd": -10.01,
+     "reward_programme_contracts": 275.0,
+     "reward_programme_markets": 33,
+     "reward_small_target_contracts": 19.0,
+     "reward_small_target_markets": 3,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 11,
+     "taker_fees_usd": 0.18,
+     "unpaired_peak_usd": 1.1
+    }
+   }
+  },
+  "OOS_28nov": {
+   "decomposition": {
+    "REWARD_GATE": {
+     "arm_net": -3.46,
+     "base_net": -22.71,
+     "base_net_per_contract": -0.0303,
+     "base_same_markets_contracts": 59.0,
+     "base_same_markets_net_per_contract": -0.0586,
+     "improvement": 19.25,
+     "market_mix_effect": -1.67,
+     "per_contract_effect": -1.67,
+     "volume_effect": 20.92,
+     "volume_only_net": -1.79,
+     "within_market_effect": 0.0
+    },
+    "REWARD_GATE+TAKER_COMPLETE": {
+     "arm_net": -1.61,
+     "base_net": -22.71,
+     "base_net_per_contract": -0.0303,
+     "base_same_markets_contracts": 59.0,
+     "base_same_markets_net_per_contract": -0.0586,
+     "improvement": 21.1,
+     "market_mix_effect": -1.61,
+     "per_contract_effect": 0.12,
+     "volume_effect": 20.98,
+     "volume_only_net": -1.73,
+     "within_market_effect": 1.73
+    },
+    "TAKER_COMPLETE": {
+     "arm_net": -17.7,
+     "base_net": -22.71,
+     "base_net_per_contract": -0.0303,
+     "base_same_markets_contracts": 749.0,
+     "base_same_markets_net_per_contract": -0.0303,
+     "improvement": 5.01,
+     "market_mix_effect": 0.0,
+     "per_contract_effect": 4.95,
+     "volume_effect": 0.06,
+     "volume_only_net": -22.65,
+     "within_market_effect": 4.95
+    },
+    "TAKER_WITHIN_REWARD_GATE": {
+     "arm_net": -1.61,
+     "base_net": -3.46,
+     "base_net_per_contract": -0.0586,
+     "base_same_markets_contracts": 59.0,
+     "base_same_markets_net_per_contract": -0.0586,
+     "improvement": 1.85,
+     "market_mix_effect": 0.0,
+     "per_contract_effect": 1.73,
+     "volume_effect": 0.12,
+     "volume_only_net": -3.34,
+     "within_market_effect": 1.73
+    }
+   },
+   "table": {
+    "BASE": {
+     "capital_peak_usd": 6.0,
+     "capital_total_usd": 342.72,
+     "contracts": 749.0,
+     "fills": 443,
+     "floor_per_market": {
+      "best": 0.08,
+      "markets": 74,
+      "markets_floor_ge_0": 12,
+      "markets_floor_lt_minus_1": 5,
+      "median": -0.88,
+      "sum": -50.71,
+      "worst": -1.83
+     },
+     "markets_traded": 74,
+     "matched_pairs": 292.0,
+     "matched_usd": 0.56,
+     "net": -22.71,
+     "net_per_contract": -0.0303,
+     "net_per_usd": -0.0663,
+     "pair_cost": 0.9981,
+     "per_market": null,
+     "residual_contracts": 165.0,
+     "residual_per_residual_contract": -0.141,
+     "residual_usd": -23.27,
+     "reward_programme_contracts": 390.0,
+     "reward_programme_markets": 39,
+     "reward_small_target_contracts": 59.0,
+     "reward_small_target_markets": 5,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 0,
+     "taker_fees_usd": 0.0,
+     "unpaired_peak_usd": 1.22
+    },
+    "REWARD_GATE": {
+     "capital_peak_usd": 6.0,
+     "capital_total_usd": 28.46,
+     "contracts": 59.0,
+     "fills": 39,
+     "floor_per_market": {
+      "best": 0.01,
+      "markets": 5,
+      "markets_floor_ge_0": 1,
+      "markets_floor_lt_minus_1": 1,
+      "median": -0.92,
+      "sum": -3.46,
+      "worst": -1.2
+     },
+     "markets_traded": 5,
+     "matched_pairs": 25.0,
+     "matched_usd": 0.22,
+     "net": -3.46,
+     "net_per_contract": -0.0586,
+     "net_per_usd": -0.1216,
+     "pair_cost": 0.9911,
+     "per_market": {
+      "aec-cfb-albny-lehi-2026-11-28": {
+       "contracts": 10.0,
+       "cost": 5.2,
+       "floor": -1.2,
+       "net": -1.2,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-grmbst-south-2026-11-28": {
+       "contracts": 13.0,
+       "cost": 5.37,
+       "floor": -0.36,
+       "net": -0.36,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-harv-monm-2026-11-28": {
+       "contracts": 11.0,
+       "cost": 5.92,
+       "floor": -0.92,
+       "net": -0.92,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-idhst-ndak-2026-11-28": {
+       "contracts": 13.0,
+       "cost": 5.99,
+       "floor": -0.98,
+       "net": -0.98,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-illst-ausp-2026-11-28": {
+       "contracts": 12.0,
+       "cost": 6.0,
+       "floor": 0.01,
+       "net": 0.01,
+       "reward_target": 4500.0,
+       "taker": 0
+      }
+     },
+     "residual_contracts": 9.0,
+     "residual_per_residual_contract": -0.4093,
+     "residual_usd": -3.68,
+     "reward_programme_contracts": 59.0,
+     "reward_programme_markets": 5,
+     "reward_small_target_contracts": 59.0,
+     "reward_small_target_markets": 5,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 0,
+     "taker_fees_usd": 0.0,
+     "unpaired_peak_usd": 1.15
+    },
+    "REWARD_GATE+TAKER_COMPLETE": {
+     "capital_peak_usd": 6.0,
+     "capital_total_usd": 27.62,
+     "contracts": 57.0,
+     "fills": 36,
+     "floor_per_market": {
+      "best": 0.05,
+      "markets": 5,
+      "markets_floor_ge_0": 3,
+      "markets_floor_lt_minus_1": 1,
+      "median": 0.01,
+      "sum": -1.61,
+      "worst": -1.2
+     },
+     "markets_traded": 5,
+     "matched_pairs": 26.0,
+     "matched_usd": 0.57,
+     "net": -1.61,
+     "net_per_contract": -0.0283,
+     "net_per_usd": -0.0585,
+     "pair_cost": 0.9782,
+     "per_market": {
+      "aec-cfb-albny-lehi-2026-11-28": {
+       "contracts": 10.0,
+       "cost": 5.2,
+       "floor": -1.2,
+       "net": -1.2,
+       "reward_target": 4500.0,
+       "taker": 0
+      },
+      "aec-cfb-grmbst-south-2026-11-28": {
+       "contracts": 11.0,
+       "cost": 4.49,
+       "floor": -0.48,
+       "net": -0.48,
+       "reward_target": 4500.0,
+       "taker": 1
+      },
+      "aec-cfb-harv-monm-2026-11-28": {
+       "contracts": 12.0,
+       "cost": 5.99,
+       "floor": 0.01,
+       "net": 0.01,
+       "reward_target": 4500.0,
+       "taker": 2
+      },
+      "aec-cfb-idhst-ndak-2026-11-28": {
+       "contracts": 12.0,
+       "cost": 5.95,
+       "floor": 0.05,
+       "net": 0.05,
+       "reward_target": 4500.0,
+       "taker": 1
+      },
+      "aec-cfb-illst-ausp-2026-11-28": {
+       "contracts": 12.0,
+       "cost": 6.0,
+       "floor": 0.01,
+       "net": 0.01,
+       "reward_target": 4500.0,
+       "taker": 0
+      }
+     },
+     "residual_contracts": 5.0,
+     "residual_per_residual_contract": -0.4185,
+     "residual_usd": -2.09,
+     "reward_programme_contracts": 57.0,
+     "reward_programme_markets": 5,
+     "reward_small_target_contracts": 57.0,
+     "reward_small_target_markets": 5,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 4,
+     "taker_fees_usd": 0.09,
+     "unpaired_peak_usd": 1.15
+    },
+    "TAKER_COMPLETE": {
+     "capital_peak_usd": 6.0,
+     "capital_total_usd": 346.69,
+     "contracts": 747.0,
+     "fills": 462,
+     "floor_per_market": {
+      "best": 2.0,
+      "markets": 74,
+      "markets_floor_ge_0": 24,
+      "markets_floor_lt_minus_1": 4,
+      "median": -0.72,
+      "sum": -36.7,
+      "worst": -1.35
+     },
+     "markets_traded": 74,
+     "matched_pairs": 310.0,
+     "matched_usd": 0.49,
+     "net": -17.7,
+     "net_per_contract": -0.0237,
+     "net_per_usd": -0.051,
+     "pair_cost": 0.9984,
+     "per_market": null,
+     "residual_contracts": 127.0,
+     "residual_per_residual_contract": -0.137,
+     "residual_usd": -17.39,
+     "reward_programme_contracts": 391.0,
+     "reward_programme_markets": 39,
+     "reward_small_target_contracts": 57.0,
+     "reward_small_target_markets": 5,
+     "rewards_credited_usd": 0.0,
+     "taker_completions": 50,
+     "taker_fees_usd": 0.79,
+     "unpaired_peak_usd": 1.22
+    }
+   }
+  }
+ },
+ "taker": {
+  "taker_completion": "True",
+  "taker_max_usd": "1.00",
+  "taker_min_gain_usd": "0.01",
+  "taker_min_margin": "0.01",
+  "taker_pair_cap": "1.00",
+  "taker_slippage_ticks": "0"
+ }
+}

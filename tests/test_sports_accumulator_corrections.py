@@ -232,11 +232,17 @@ def test_no_order_path_and_engine_reads_only_the_opening_gate():
                 "transport", "aiohttp"):
         assert bad not in mod
     # the engine reads the accumulator only through the refuse-only opening
-    # gate (tests/test_sports_acc_order_gate.py): never decide(), never a
-    # quote or a taker from the controller
+    # gate (tests/test_sports_acc_order_gate.py) and, since
+    # dev/sports-taker-completion, the pure selective taker-completion
+    # decision (tests/test_sports_acc_taker_completion.py; default OFF and
+    # inert without the engine's own taker authorization): never decide(),
+    # never a maker quote from the controller
     import re
     eng = pathlib.Path("src/pmus_sports_two_sided.py").read_text()
-    assert "accumulator_config" not in eng and "taker_completion" not in eng
+    assert "accumulator_config" not in eng and "WWM.decide" not in eng
+    assert "WWM._taker" not in eng
     assert set(re.findall(r"WWM\.(\w+)", eng)) == {
         "acc_order_gate_on", "order_gate_config", "order_gate_boot",
-        "open_refusal", "PMUS"}
+        "open_refusal", "PMUS",
+        "acc_taker_complete_on", "taker_complete_config", "taker_completion",
+        "TAKER_STAGE", "Inventory", "Venue"}

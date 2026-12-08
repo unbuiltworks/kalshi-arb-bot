@@ -4972,6 +4972,22 @@ ESPORTS_LEAGUES = frozenset(
         "kog,hok,apex,pubg,ff,esports").split(",") if x.strip())
 
 
+def acc_taker_boot() -> Dict[str, Any]:
+    """SPORTS_ACC_TAKER_COMPLETE as this process runs it (boot read-back).
+    `armed` is False unless the EXISTING taker authorization is on too."""
+    try:
+        WWM.taker_complete_config()
+        err = None
+    except Exception as exc:                              # noqa: BLE001
+        err = str(exc)[:80]
+    return {"flag": True, "allow_taker": ALLOW_TAKER, "config_error": err,
+            "armed": bool(ALLOW_TAKER and err is None),
+            "stage": WWM.TAKER_STAGE,
+            "label": "selective price-capped taker completion; inert "
+                     "unless PMUS_TWO_SIDED_ALLOW_TAKER=1 and the config "
+                     "is valid; every existing gate still applies"}
+
+
 def safeguards_cfg() -> Dict[str, Any]:
     """The opening safeguards as this process actually runs them (boot log,
     so a deployment can be verified from its own output)."""
@@ -4998,6 +5014,8 @@ def safeguards_cfg() -> Dict[str, Any]:
             # accumulator opening gate (absent = off; read-back at boot)
             **({"acc_order_gate": WWM.order_gate_boot()}
                if WWM.acc_order_gate_on() else {}),
+            **({"acc_taker_complete": acc_taker_boot()}
+               if WWM.acc_taker_complete_on() else {}),
             **({"reward_led": RL.cfg()} if RL.ON else {}),
             "rn1_edge_gate": {"on": RN1.EDGE_GATE,
                               "adverse_ticks": RN1.ADVERSE_TICKS,
@@ -10347,6 +10365,18 @@ class Engine:
                 qty=qty, stage=stage, post_only=post_only, reason=why,
                 label="refused immediately before submission; nothing "
                       "was sent")
+            return
+        if stage == WWM.TAKER_STAGE and not (
+                ALLOW_TAKER and WWM.acc_taker_complete_on() and not sell):
+            # SPORTS LIVE VALIDATION 2 (default OFF): the taker completion
+            # stage is sent only with its own flag AND the existing taker
+            # authorization (the final gate checks the latter on the RN1
+            # path only; this holds on every path). Nothing else uses the
+            # stage. After every earlier refusal, so those are unchanged.
+            log("place_refused_acc_taker", slug=slug, side=side, px=px,
+                qty=qty, stage=stage, allow_taker=ALLOW_TAKER,
+                flag=WWM.acc_taker_complete_on(),
+                label="taker completion not authorized; nothing was sent")
             return
         if SUBMIT_SPEC_CHECK:
             # the last check before the order is reserved and handed on
@@ -20295,6 +20325,9 @@ class Engine:
                 slug, mk, spec, bid, ask, prob, new_block, account_block,
                 pause, now):
             return          # the market's taker position owns this pass
+        if WWM.acc_taker_complete_on() and Engine._acc_taker_pass(
+                self, slug, mk, spec, bid, ask, tick, pause, now):
+            return          # a taker completion owns this pass
         if EDGE_TAKER and EDGE_TAKER_ONLY:
             # taker-only test: no maker quoting at all; any resting
             # non-taker order is cancelled, nothing else is placed
@@ -21471,6 +21504,189 @@ class Engine:
         """Back-compat: depth only (see _hybrid_depth_probe)."""
         d, why = Engine._hybrid_depth_probe(self, slug)
         return d if why is None else None
+
+    def _acc_taker_pass(self, slug: str, mk: Dict[str, Any],
+                        spec: Mapping, bid: D, ask: D, tick: D,
+                        pause: Optional[str], now: float) -> bool:
+        """SPORTS LIVE VALIDATION 2 (default OFF; deploy/
+        SPORTS_LIVE_VALIDATION_2.md): one pass of the selective,
+        price-capped TAKER COMPLETION. True = it owns this pass (it sent,
+        cancelled or is waiting on its own order); False = nothing done and
+        the maker pass runs exactly as without it.
+
+        Runs only with SPORTS_ACC_ENABLED=YES + SPORTS_ACC_ORDER_GATE=1 +
+        SPORTS_ACC_TAKER_COMPLETE=1, and SENDS only with the existing taker
+        authorization PMUS_TWO_SIDED_ALLOW_TAKER=1. The decision is the pure
+        src/sports_winwin_maker.taker_completion: only the side holding
+        LESS, at most the unpaired quantity, completed pair cost + taker
+        fee <= cap - margin, the whole inventory's worst-case floor (every
+        resting order assumed filled) must rise, marginal locked payoff
+        > 0, gross fee, nothing uncredited counted. It adds no authority:
+        the order is a normal Engine.place(stage two_sided_complete_taker,
+        post_only=False), so the lease, latch, halt, submission lock,
+        completion sizing, final_gate (taker authorization, clip, pair
+        cap), spec check, reservation and write-ahead all apply and any of
+        them refusing means nothing is sent. Its own resting remainder is
+        cancelled by exact id on the next pass (IOC emulation). Not forcing
+        a pair: a refusal leaves the maker completion as it is."""
+        stg = WWM.TAKER_STAGE
+        st = mk.get("acc_taker") or {}
+        acting = [False]      # a cancel / save error is never swallowed
+
+        def note(decision: str, why: str, **kw: Any) -> None:
+            seen = self.__dict__.setdefault("_acc_taker_logged", {})
+            key = (decision, why)
+            if decision == "declined" and seen.get(slug) == key:
+                return
+            if len(seen) > 512:
+                seen.clear()
+            seen[slug] = key
+            log("ACC_TAKER_COMPLETE", slug=slug, decision=decision,
+                reason=why, bid=str(bid), ask=str(ask), pos=mk.get("pos"),
+                **kw, label="selective taker completion; fee is the gross "
+                            "published estimate; no reward or rebate is "
+                            "counted; not realized until settlement")
+        try:
+            left = [(oid, o) for oid, o in mk["orders"].items()
+                    if o.get("open") and o.get("stage") == stg]
+            if left:
+                # IOC emulation: our own crossing order is never left
+                # resting; exact-id cancel, fills read back by the cancel
+                acting[0] = True
+                self._cancel_legs(slug, left)
+                self.b.save()
+                return True
+            pos = {k: D(str(mk["pos"][k])) for k in ("YES", "NO")}
+            if st.get("pending"):
+                got = pos[st["side"]] - D(str(st["pos0"]))
+                st["pending"] = False
+                if got <= 0:
+                    st["nofill_sig"] = st.get("sig")
+                mk["acc_taker"] = st
+                self.b.save()
+                note("filled" if got > 0 else "no_fill", "ioc_result",
+                     side=st["side"], px=st.get("px"), qty=st.get("qty"),
+                     filled_qty=str(got), fee_est_usd=st.get("fee"))
+            if not ALLOW_TAKER:
+                note("declined", "taker_not_authorized")
+                return False
+            if pos["YES"] == pos["NO"]:
+                return False
+            tc = WWM.taker_complete_config()
+            tot = self.b.d.get("acc_taker") or {}
+            if tot.get("since") != getattr(self, "since", None):
+                # the count belongs to one campaign (its marker)
+                tot = {"since": getattr(self, "since", None), "n": 0}
+            why = None
+            if pause:
+                why = "pause:%s" % pause
+            elif int(tot.get("n", 0)) >= int(tc.max_count or 0):
+                why = "max_count"
+            elif now < float(st.get("cool_until") or 0):
+                why = "cooldown_after_refusal"
+            elif self.b.d.get("safety_latch") or \
+                    self.shared_halt() == "HALT" or \
+                    submission_locked(stg, post_only=False):
+                why = "locked_or_halted"
+            if why:
+                note("declined", why)
+                return False
+            sd = "NO" if pos["YES"] > pos["NO"] else "YES"
+            d_ = self.v.top_depth(slug)
+            if not d_ or D(str(d_["bid"])) != bid or \
+                    D(str(d_["ask"])) != ask:
+                note("declined", "depth_unknown_or_other_touch")
+                return False
+            inv = WWM.Inventory(
+                dict(pos), {k: D(str(mk["cost"][k])) for k in ("YES", "NO")})
+            rest = tuple(
+                (o["side"], D(str(o["px"])),
+                 D(str(o["qty"])) - D(str(o.get("filled") or "0")))
+                for o in mk["orders"].values()
+                if o.get("open") and o["side"] != sd)
+            import dataclasses as _dc
+            tcap = _dc.replace(
+                tc, clip=self.order_clip(slug, stg),
+                per_market_usd=D(str(RN1.PER_MARKET_USD)),
+                gate_pair_cap=D(str(RN1.PAIR_CAP)),
+                # whole contracts; a fraction only when the whole unpaired
+                # quantity is itself below one contract
+                qty_step=ONE if abs(pos["YES"] - pos["NO"]) >= 1
+                else D("0.01"))
+            venue = WWM.Venue("pmus", D(str(tick)), lambda p_, q_: D(0),
+                              lambda p_, q_: taker_fee(p_, q_))
+            dec, why = WWM.taker_completion(
+                tcap, venue, inv,
+                {sd: ask if sd == "YES" else ONE - bid},
+                {sd: D(str(d_["ask_qty" if sd == "YES" else "bid_qty"]))},
+                rest)
+            if dec is None:
+                note("declined", why)
+                return False
+            if dec["qty"] < max(D("0.01"),
+                                D(str(spec.get("min_qty") or "0.01"))):
+                note("declined", "below_min_qty")
+                return False
+            sig = [sd, str(bid), str(ask), str(dec["qty"])]
+            if st.get("nofill_sig") is not None and \
+                    list(st["nofill_sig"]) == sig:
+                note("declined", "same_unfilled_opportunity")
+                return False
+            same = [(oid, o) for oid, o in mk["orders"].items()
+                    if o.get("open") and o["side"] == sd]
+            if same:
+                # the resting maker completion would be counted against the
+                # completion room: exact-id cancel first, decide again on
+                # the reconciled book next pass
+                acting[0] = True
+                self._cancel_legs(slug, same)
+                self.b.save()
+                return True
+            acting[0] = True
+            n0 = set(mk["orders"])
+            st = {"pending": True, "side": sd, "sig": sig,
+                  "pos0": str(pos[sd]), "px": str(dec["px"]),
+                  "qty": str(dec["qty"]), "fee": str(dec["fee"]),
+                  "sent_t": now}
+            mk["acc_taker"] = st
+            tot["n"] = int(tot.get("n", 0)) + 1
+            self.b.d["acc_taker"] = tot
+            note("submit", "taker_complete", side=sd, px=str(dec["px"]),
+                 qty=str(dec["qty"]), fee_est_usd=str(dec["fee"]),
+                 other_avg=str(dec["other_avg"]),
+                 pair_cost_all_in=str(dec["pair_cost_all_in"]),
+                 locked_margin_usd=str(dec["locked_margin_usd"]),
+                 floor_before=str(dec["floor_before"]),
+                 floor_after=str(dec["floor_after"]),
+                 payoff_before={k: str(v) for k, v in
+                                dec["payoff_before"].items()},
+                 payoff_after={k: str(v) for k, v in
+                               dec["payoff_after"].items()},
+                 attempt=tot["n"], max_count=tc.max_count)
+            try:
+                self.place(slug, sd, dec["px"], dec["qty"], stg,
+                           post_only=False)
+            except Exception as exc:                      # noqa: BLE001
+                # refused by the venue or uncertain: the attempt counts and
+                # the next pass reads any fill back from the position
+                note("refused", "%s:%s" % (type(exc).__name__,
+                                           str(exc)[:120]), side=sd)
+                self.b.save()
+                return True
+            if not (set(mk["orders"]) - n0):
+                # an engine gate refused it: nothing was sent. The attempt
+                # is not counted; no retry for a minute
+                tot["n"] = max(0, int(tot.get("n", 0)) - 1)
+                st.update(pending=False, cool_until=now + 60.0)
+                note("refused", "engine_gate", side=sd)
+            self.b.save()
+            return True
+        except Exception as exc:                          # noqa: BLE001
+            if acting[0]:
+                raise          # fail closed on the market_error path
+            note("declined", "error:%s:%s" % (type(exc).__name__,
+                                              str(exc)[:80]))
+            return False
 
     def acc_open_gate(self, slug: str, mk: Any, side: str, px: Any,
                       qty: Any = None, prob: Any = False) -> Optional[str]:

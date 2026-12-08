@@ -181,6 +181,15 @@ class Config:
     requote_min_s: float = 0.0         # engine: min dwell before repricing
     # 4. selective taker completion
     taker_floor_min: D = ZERO          # floor after the taker must be >= this
+    # 4b. PRICE-CAPPED selective taker completion (dev/sports-taker-
+    # completion). taker_pair_cap set = the taker is decided by
+    # taker_completion() below instead of the floor-only rule above.
+    taker_pair_cap: Optional[D] = None       # all-in pair cost incl. fee cap
+    taker_min_margin: D = ZERO               # ... less this margin
+    taker_max_usd: Optional[D] = None        # one taker order, fee included
+    taker_slippage_ticks: int = 0            # limit = ask + N ticks
+    taker_clip: Optional[D] = None           # contracts per taker order
+    taker_gate_pair_cap: Optional[D] = None  # engine final gate (ex fee)
     # 5. reward selection (openers only; modelled share is never money)
     reward_select: bool = False
     reward_max_target: Optional[D] = None    # programme target size <= this
@@ -255,7 +264,7 @@ def decide(cfg: Config, venue: Venue, book: Book, inv: Inventory,
 
     # D: selective taker completion of the deficit side
     if cfg.taker_completion:
-        tk = _taker(cfg, venue, book, inv)
+        tk = _taker(cfg, venue, book, inv, resting)
         if tk is not None:
             out.taker = tk
             x = inv.copy()
@@ -433,8 +442,24 @@ def _floor_tick(px: D, venue: Venue) -> D:
     return (px / venue.tick).to_integral_value(rounding="ROUND_FLOOR") * venue.tick
 
 
-def _taker(cfg: Config, venue: Venue, book: Book,
-           inv: Inventory) -> Optional[Tuple[str, D, D]]:
+def _taker(cfg: Config, venue: Venue, book: Book, inv: Inventory,
+           resting: Optional[Mapping[str, Optional[Tuple[D, D]]]] = None
+           ) -> Optional[Tuple[str, D, D]]:
+    if cfg.taker_pair_cap is not None:
+        # price-capped mode: the same pure decision the engine asks
+        tc = TakerCap(
+            pair_cap=cfg.taker_pair_cap, min_margin=cfg.taker_min_margin,
+            max_usd=cfg.taker_max_usd, min_gain_usd=cfg.taker_min_gain_usd,
+            slippage_ticks=cfg.taker_slippage_ticks, clip=cfg.taker_clip,
+            per_market_usd=cfg.per_market_usd,
+            gate_pair_cap=cfg.taker_gate_pair_cap)
+        dec, _why = taker_completion(
+            tc, venue, inv,
+            {s: side_ask(book, s) for s in SIDES},
+            {"YES": book.yes_ask_qty, "NO": book.yes_bid_qty},
+            tuple((s, o[0], o[1]) for s, o in (resting or {}).items()
+                  if o is not None))
+        return None if dec is None else (dec["side"], dec["px"], dec["qty"])
     for s, o in (("YES", "NO"), ("NO", "YES")):
         d = inv.qty[o] - inv.qty[s]
         if d <= 0:
@@ -451,6 +476,109 @@ def _taker(cfg: Config, venue: Venue, book: Book,
                 x.total_cost() <= cfg.per_market_usd:
             return (s, ask, q)
     return None
+
+
+# ---------------------------- price-capped selective taker completion
+@dataclass(frozen=True)
+class TakerCap:
+    """Bounds of ONE selective taker completion. Every field is a refusal
+    bound: none of them can make an order larger, dearer or more frequent
+    than the caller's own limits allow."""
+    pair_cap: D                        # all-in completed pair cost cap
+    min_margin: D                      # locked per pair, net of the fee
+    max_usd: Optional[D]               # px * qty + fee of one taker order
+    min_gain_usd: D = D("0.01")        # worst-case floor must rise by this
+    slippage_ticks: int = 0            # limit = ask + N ticks (judged there)
+    clip: Optional[D] = None           # contracts per order
+    per_market_usd: Optional[D] = None  # all-in cost of the market after
+    gate_pair_cap: Optional[D] = None  # limit + other avg <= this (ex fee)
+    qty_step: D = ONE                  # quantity granularity
+    max_count: Optional[int] = None    # taker orders per campaign (engine)
+
+
+def taker_completion(tc: TakerCap, venue: Venue, inv: Inventory,
+                     ask: Mapping[str, Optional[D]],
+                     ask_qty: Mapping[str, Optional[D]],
+                     resting: Tuple[Tuple[str, D, D], ...] = ()
+                     ) -> Tuple[Optional[Dict[str, object]], str]:
+    """(decision, why). A decision is a limit BUY that CROSSES the spread on
+    the side the inventory holds LESS of, or None with the refusal reason.
+
+    WIN-WIN, whole inventory: the order is taken only when, at its LIMIT
+    price (the worst fill) and net of the taker fee,
+      * it buys no more than the unpaired quantity (never new exposure);
+      * the completed pair is price-capped:
+          other side's average cost + limit + fee per contract
+            <= pair_cap - min_margin        (pair_cap <= 1: never locks a
+                                             loss);
+      * the worst-case settlement floor of the WHOLE inventory, with every
+        outstanding maker order assumed filled in every combination, rises
+        by at least min_gain_usd;
+      * its marginal locked payoff qty * (1 - other avg - limit) - fee is
+        strictly positive.
+    The fee is the gross published fee: no credit of any kind is counted
+    that the venue has not paid. Not forcing a pair: when any check fails
+    the answer is "no taker" and the maker completion keeps resting.
+    Unknown displayed size, price or cost is a refusal."""
+    y, n = inv.qty["YES"], inv.qty["NO"]
+    if y == n:
+        return None, "no_unpaired_inventory"
+    s, o = ("NO", "YES") if y > n else ("YES", "NO")
+    deficit = inv.qty[o] - inv.qty[s]
+    if not (tc.pair_cap.is_finite() and ZERO < tc.pair_cap <= ONE) or \
+            not (tc.min_margin.is_finite() and tc.min_margin >= 0) or \
+            tc.max_usd is None or not (tc.max_usd.is_finite() and
+                                       tc.max_usd > 0) or \
+            tc.slippage_ticks < 0 or tc.qty_step <= 0:
+        return None, "config"
+    a = ask.get(s)
+    if a is None or not (a.is_finite() and ZERO < a < ONE):
+        return None, "ask_unknown"
+    px = a + tc.slippage_ticks * venue.tick
+    if px > venue.px_max or px >= ONE:
+        return None, "px_bounds"
+    avail = ask_qty.get(s)
+    if avail is None or not avail.is_finite():
+        return None, "depth_unknown"
+    q = min(deficit, avail)
+    if tc.clip is not None:
+        q = min(q, tc.clip)
+    step = tc.qty_step
+
+    def down(x: D) -> D:
+        return (x / step).to_integral_value(rounding="ROUND_FLOOR") * step
+    # one order's notional (fee included) inside max_usd
+    q = down(min(q, tc.max_usd / px))
+    while q > 0 and px * q + venue.taker_fee(px, q) > tc.max_usd:
+        q -= step
+    if q <= 0:
+        return None, "no_size"
+    fee = venue.taker_fee(px, q)
+    other_avg = inv.avg(o)
+    if other_avg is None or not other_avg.is_finite():
+        return None, "cost_unknown"
+    all_in = other_avg + px + fee / q
+    if tc.gate_pair_cap is not None and other_avg + px > tc.gate_pair_cap:
+        return None, "gate_pair_cap"
+    if all_in > tc.pair_cap - tc.min_margin:
+        return None, "pair_cost_above_cap"
+    margin = q * (ONE - other_avg - px) - fee
+    if not margin > 0:
+        return None, "marginal_payoff_not_positive"
+    x = inv.copy()
+    x.add(s, px, q, fee)
+    if tc.per_market_usd is not None and x.total_cost() > tc.per_market_usd:
+        return None, "market_cap"
+    orders = list(resting)
+    before = worst_floor(inv, orders, venue)
+    after = worst_floor(x, orders, venue)
+    if after < before + tc.min_gain_usd:
+        return None, "floor_gain_below_min"
+    return {"side": s, "px": px, "qty": q, "fee": fee,
+            "other_avg": other_avg, "pair_cost_all_in": all_in,
+            "locked_margin_usd": margin, "floor_before": before,
+            "floor_after": after, "payoff_before": inv.payoff_vector(),
+            "payoff_after": x.payoff_vector()}, "taker_complete"
 
 
 # ------------------------------------------------------------ economics
@@ -580,6 +708,64 @@ def acc_order_gate_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return acc_enabled(env) and env.get(ACC_ORDER_GATE_ENV, "") == "1"
 
 
+# SPORTS LIVE VALIDATION 2 (deploy/SPORTS_LIVE_VALIDATION_2.md, PROPOSAL):
+# the price-capped selective TAKER COMPLETION above, in the order path.
+# Needs SPORTS_ACC_ENABLED=YES + SPORTS_ACC_ORDER_GATE=1 +
+# SPORTS_ACC_TAKER_COMPLETE=1, and the engine additionally requires its own
+# existing taker authorization (PMUS_TWO_SIDED_ALLOW_TAKER=1): without that
+# switch nothing non-post-only can leave the process. The required values
+# have NO default: a missing, unparsable or out-of-range one is a
+# configuration error (no taker AND no new exposure).
+ACC_TAKER_COMPLETE_ENV = "SPORTS_ACC_TAKER_COMPLETE"   # must equal "1"
+TAKER_STAGE = "two_sided_complete_taker"       # an existing completion stage
+TAKER_MAX_USD_CEILING = D("1.00")              # one taker order, hard ceiling
+TAKER_MIN_MARGIN_CEILING = D("0.20")
+TAKER_SLIPPAGE_TICKS_CEILING = 2
+TAKER_MAX_COUNT_CEILING = 20
+
+
+def acc_taker_complete_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return acc_order_gate_on(env) and \
+        env.get(ACC_TAKER_COMPLETE_ENV, "") == "1"
+
+
+def taker_complete_config(env: Optional[Mapping[str, str]] = None
+                          ) -> TakerCap:
+    """The taker completion's bounds from SPORTS_ACC_TAKER_* variables.
+    Raises ValueError unless every value is present where required, parses
+    and lies inside its hard ceiling."""
+    env = os.environ if env is None else env
+
+    def need(key, cast):
+        v = _env_num(env, key, cast, None)
+        if v is None:
+            raise ValueError("required:" + key)
+        return v
+    cap = need("SPORTS_ACC_TAKER_PAIR_CAP", D)
+    margin = _env_num(env, "SPORTS_ACC_TAKER_MIN_MARGIN", D, D("0.01"))
+    max_usd = need("SPORTS_ACC_TAKER_MAX_USD", D)
+    count = need("SPORTS_ACC_TAKER_MAX_COUNT", int)
+    gain = _env_num(env, "SPORTS_ACC_TAKER_MIN_GAIN_USD", D, D("0.01"))
+    slip = _env_num(env, "SPORTS_ACC_TAKER_SLIPPAGE_TICKS", int, 0)
+    if margin is None or gain is None or slip is None:
+        raise ValueError("taker_value_none")
+    if not (ZERO < cap <= ONE):
+        raise ValueError("range:SPORTS_ACC_TAKER_PAIR_CAP")
+    if not (ZERO < margin <= TAKER_MIN_MARGIN_CEILING):
+        raise ValueError("range:SPORTS_ACC_TAKER_MIN_MARGIN")
+    if not (ZERO < max_usd <= TAKER_MAX_USD_CEILING):
+        raise ValueError("range:SPORTS_ACC_TAKER_MAX_USD")
+    if not (0 < count <= TAKER_MAX_COUNT_CEILING):
+        raise ValueError("range:SPORTS_ACC_TAKER_MAX_COUNT")
+    if not gain > 0:
+        raise ValueError("range:SPORTS_ACC_TAKER_MIN_GAIN_USD")
+    if not (0 <= slip <= TAKER_SLIPPAGE_TICKS_CEILING):
+        raise ValueError("range:SPORTS_ACC_TAKER_SLIPPAGE_TICKS")
+    return TakerCap(pair_cap=cap, min_margin=margin, max_usd=max_usd,
+                    min_gain_usd=gain, slippage_ticks=slip, max_count=count)
+
+
 def order_gate_config(env: Optional[Mapping[str, str]] = None) -> Config:
     """The gate's config. Raises ValueError for anything the order path does
     not implement or cannot check (the engine then refuses new exposure)."""
@@ -591,7 +777,13 @@ def order_gate_config(env: Optional[Mapping[str, str]] = None) -> Config:
     for k in _GATE_UNSUPPORTED:
         if getattr(cfg, k) is not None:
             raise ValueError("unsupported_check:" + k)
-    if cfg.open_min_edge_ticks is None and not cfg.reward_select:
+    taker = env.get(ACC_TAKER_COMPLETE_ENV, "") == "1"
+    if taker:
+        taker_complete_config(env)     # a bad taker value refuses everything
+    elif (env.get(ACC_TAKER_COMPLETE_ENV) or "").strip() not in ("", "0"):
+        raise ValueError("bad_value:" + ACC_TAKER_COMPLETE_ENV)
+    if cfg.open_min_edge_ticks is None and not cfg.reward_select \
+            and not taker:
         raise ValueError("no_check_configured")
     if cfg.reward_select and (cfg.reward_max_target is None or
                               cfg.reward_max_target <= 0):
@@ -607,12 +799,23 @@ def order_gate_boot(env: Optional[Mapping[str, str]] = None) -> Dict[str, object
     except Exception as exc:                              # noqa: BLE001
         return {"on": True, "config_error": str(exc)[:80],
                 "effect": "all new exposure refused"}
-    return {"on": True, "refuse_only": True, "taker": False,
-            "reward_select": cfg.reward_select,
-            "reward_max_target": None if cfg.reward_max_target is None
-            else str(cfg.reward_max_target),
-            "open_min_edge_ticks": cfg.open_min_edge_ticks,
-            "open_max_fair_age_s": cfg.open_max_fair_age_s}
+    out: Dict[str, object] = {
+        "on": True, "refuse_only": True, "taker": False,
+        "reward_select": cfg.reward_select,
+        "reward_max_target": None if cfg.reward_max_target is None
+        else str(cfg.reward_max_target),
+        "open_min_edge_ticks": cfg.open_min_edge_ticks,
+        "open_max_fair_age_s": cfg.open_max_fair_age_s}
+    if acc_taker_complete_on(env):
+        tc = taker_complete_config(env)      # validated just above
+        out["taker"] = "completion_only"
+        out["taker_complete"] = {
+            "pair_cap": str(tc.pair_cap), "min_margin": str(tc.min_margin),
+            "max_usd": str(tc.max_usd), "max_count": tc.max_count,
+            "min_gain_usd": str(tc.min_gain_usd),
+            "slippage_ticks": tc.slippage_ticks, "stage": TAKER_STAGE,
+            "needs": "PMUS_TWO_SIDED_ALLOW_TAKER=1 (separate authorization)"}
+    return out
 
 
 def open_refusal(cfg: Config, venue: Venue, side: str, px: D, qty: D,
