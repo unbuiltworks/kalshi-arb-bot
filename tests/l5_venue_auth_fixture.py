@@ -9,6 +9,11 @@ P = os.path.join(os.path.dirname(__file__), "fixtures",
                  "l5_venue_authoritative_dec7.json")
 
 
+#: the two lanes' disjoint shares (L5_ACCOUNT_LANE_SHARES on the publisher)
+SHARES = "pmus-sports-two-sided=0.5,BTC5M=0.5"
+ALONE = {"sports": "pmus-sports-two-sided=1", "btc5m": "BTC5M=1"}
+
+
 def block(now=None, ceiling="85", **over):
     """The Dec 7 figures, re-stamped at `now` (cash and pass shifted by the
     same amount, so freshness holds and the arithmetic is the Dec 7 one)."""
@@ -24,6 +29,7 @@ def block(now=None, ceiling="85", **over):
               journal={"corrupt": None, "full_pass_utc": VA.iso(pass_t),
                        "last_pass_utc": VA.iso(pass_t)},
               register=[{"id": "fixture", "status": VA.SUBSUMED,
-                         "effect_usd": "0"}])
+                         "effect_usd": "0"}],
+              lane_shares=SHARES)
     kw.update(over)
     return VA.compute(**kw)

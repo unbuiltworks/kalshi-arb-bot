@@ -9516,7 +9516,8 @@ class Engine:
                     # unless L5_VENUE_AUTHORITATIVE is SHADOW or ENFORCE.
                     _va = VAUTH.lane_document(
                         doc, now=datetime.now(timezone.utc), own_add=own,
-                        last_sequence=getattr(self, "_va_seq", None))
+                        last_sequence=getattr(self, "_va_seq", None),
+                        lane=LANE)
                     if _va["verdict"].get("sequence") is not None:
                         self._va_seq = _va["verdict"]["sequence"]
                 if _va_mode == VAUTH.ENFORCE:
