@@ -1,0 +1,19 @@
+windows train 2264 holdout 1721
+top 10 on TRAIN (consensus price, no fee), per available window:
+(20, 10, 0.04, 'MOM') {'per_window': 0.0211, 'se': 0.007, 't': 2.9995, 'trades': 1154, 'take': 0.5097, 'per_trade': 0.0414}
+(120, 10, 0.1, 'REV') {'per_window': 0.0083, 'se': 0.0037, 't': 2.2698, 'trades': 310, 'take': 0.1369, 'per_trade': 0.0608}
+(30, 60, 0.1, 'MOM') {'per_window': 0.0148, 'se': 0.0067, 't': 2.1931, 'trades': 1177, 'take': 0.5199, 'per_trade': 0.0285}
+(60, 30, 0.1, 'REV') {'per_window': 0.0124, 'se': 0.0059, 't': 2.1027, 'trades': 811, 'take': 0.3582, 'per_trade': 0.0346}
+(30, 30, 0.02, 'MOM') {'per_window': 0.0183, 'se': 0.0091, 't': 2.0151, 'trades': 1937, 'take': 0.8556, 'per_trade': 0.0213}
+(20, 10, 0.02, 'MOM') {'per_window': 0.0169, 'se': 0.0085, 't': 1.9812, 'trades': 1670, 'take': 0.7376, 'per_trade': 0.0229}
+(180, 10, 0.06, 'MOM') {'per_window': 0.0084, 'se': 0.0045, 't': 1.8543, 'trades': 514, 'take': 0.227, 'per_trade': 0.0368}
+(30, 10, 0.02, 'MOM') {'per_window': 0.0139, 'se': 0.0083, 't': 1.6707, 'trades': 1617, 'take': 0.7142, 'per_trade': 0.0194}
+(90, 30, 0.06, 'REV') {'per_window': 0.0117, 'se': 0.007, 't': 1.6676, 'trades': 1195, 'take': 0.5278, 'per_trade': 0.0221}
+(180, 10, 0.1, 'MOM') {'per_window': 0.0056, 'se': 0.0034, 't': 1.6556, 'trades': 288, 'take': 0.1272, 'per_trade': 0.0439}
+bottom 3:
+(30, 60, 0.1, 'REV') {'per_window': -0.0148, 'se': 0.0067, 't': -2.1931, 'trades': 1177, 'take': 0.5199, 'per_trade': -0.0285}
+(120, 10, 0.1, 'MOM') {'per_window': -0.0083, 'se': 0.0037, 't': -2.2698, 'trades': 310, 'take': 0.1369, 'per_trade': -0.0608}
+(20, 10, 0.04, 'REV') {'per_window': -0.0211, 'se': 0.007, 't': -2.9995, 'trades': 1154, 'take': 0.5097, 'per_trade': -0.0414}
+arms 192 share t>2: 0.026  share t<-2: 0.026
+FROZEN (20, 10, 0.04, 'MOM') consensus train {'per_window': 0.0211, 'se': 0.007, 't': 2.9995, 'trades': 1154, 'take': 0.5097, 'per_trade': 0.0414} HOLDOUT {'per_window': 0.0172, 'se': 0.0081, 't': 2.1193, 'trades': 885, 'take': 0.5142, 'per_trade': 0.0335}
+FROZEN (20, 10, 0.04, 'MOM') taker train {'per_window': 0.0174, 'se': 0.007, 't': 2.474, 'trades': 1154, 'take': 0.5097, 'per_trade': 0.0341} HOLDOUT {'per_window': 0.0135, 'se': 0.0081, 't': 1.6594, 'trades': 885, 'take': 0.5142, 'per_trade': 0.0262}

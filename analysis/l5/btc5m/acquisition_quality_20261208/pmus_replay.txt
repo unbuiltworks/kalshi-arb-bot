@@ -1,0 +1,5 @@
+PMUS windows settled 58 triggered 30
+maker per window +0.0388 ± 0.0449 fills 29
+taker per window +0.0369 ± 0.0451 fills 30
+naive_maker per window -0.0145 ± 0.0454 fills 30
+naive_taker per window -0.0220 ± 0.0455 fills 30
