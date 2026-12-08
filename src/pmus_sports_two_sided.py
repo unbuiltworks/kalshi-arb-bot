@@ -24727,6 +24727,16 @@ class Engine:
         except Exception as exc:                      # noqa: BLE001
             log("discovery_error", err=str(exc)[:160])
             return
+        # recorder alignment: publish the screened slate + held markets for
+        # the full-book recorder (PMUS_SPORTS_CANDIDATES_FILE; off = no-op)
+        try:
+            from src import pmus_sports_candidates as _SC
+            if os.getenv(_SC.WRITE_ENV, "").strip():
+                _SC.write([t_["slug"] for t_ in targets],
+                          [s_ for s_, m_ in (self.b.d.get("markets") or {})
+                           .items() if not m_.get("done")])
+        except Exception:                             # noqa: BLE001
+            pass
         if slate() != "live":
             self._game_start.update({t["slug"]: t["game_start"]
                                      for t in targets if "game_start" in t})

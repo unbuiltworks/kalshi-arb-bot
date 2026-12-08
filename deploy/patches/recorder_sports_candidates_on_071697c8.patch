@@ -1,0 +1,29 @@
+--- a/src/pmus_ws_evidence_recorder.py
++++ b/src/pmus_ws_evidence_recorder.py
+@@ -2457,6 +2457,14 @@
+         return [{"slug": s, "league": None, "why": "explicit_env",
+                  "event_state": None, "prop": False, "market_meta": {}}
+                 for s in explicit]
++    # Sports alignment (src/pmus_sports_candidates.py): when
++    # PMUS_WS_CANDIDATES_FILE names a FRESH candidate file written by the
++    # sports lane, record exactly the Sports candidate set (tracked first).
++    # Off / missing / stale -> the discovery below, unchanged.
++    from src import pmus_sports_candidates as _SC
++    _cands = _SC.recorder_targets()
++    if _cands is not None:
++        return _cands
+     series = [s.strip() for s in os.getenv(SERIES_ENV, "").split(",")
+               if s.strip()]
+     if series:
+@@ -3487,6 +3495,11 @@
+         cap = int(os.getenv(MAX_MARKETS_ENV, "24"))
+         protected_now = [x.strip() for x in
+                          os.getenv(PROTECTED_ENV, "").split(",") if x.strip()]
++        # Sports-tracked markets never lose a seat; seats cover the whole
++        # candidate set (no-op unless PMUS_WS_CANDIDATES_FILE is fresh)
++        from src import pmus_sports_candidates as _SC
++        protected_now += [x for x in _SC.protected() if x not in protected_now]
++        cap = _SC.recorder_cap(cap)
+         # the live window and the one about to open never lose their seat
+         for _slug in rolling_window_slugs():
+             if _slug not in protected_now:
