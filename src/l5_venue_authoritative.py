@@ -372,3 +372,23 @@ def from_risk(risk: Any, *, now: dt.datetime,
         return {"ok": False, "reason": "VENUE_AUTHORITATIVE:NO_ACCOUNT_RISK"}
     return evaluate(risk.get(BLOCK_KEY), now=now, last_sequence=last_sequence,
                     ceiling=risk.get("cumulative_loss_ceiling_usd"))
+
+
+def lane_document(doc: Any, *, now: dt.datetime, own_add: Any = 0,
+                  last_sequence: Optional[int] = None) -> Dict[str, Any]:
+    """For a lane in ENFORCE: {"doc": a copy of the published document whose
+    `account_risk.lifetime_realized_usd` is the venue-authoritative figure,
+    pre-offset by `own_add` (<= 0) so that a reader that adds the lane's own
+    unbooked losses arrives at exactly the venue figure -- those losses are
+    already spent in venue cash and must not count twice -- , "verdict": the
+    evaluation}. "doc" is None when the block cannot be used; the caller
+    then refuses new exposure with verdict["reason"]. Nothing else in the
+    document is changed: the daily halt, drawdown and caps read as before."""
+    risk = doc.get("account_risk") if isinstance(doc, Mapping) else None
+    v = from_risk(risk, now=now, last_sequence=last_sequence)
+    life, add = dec(v.get("lifetime_usd")), dec(own_add)
+    if life is None or add is None:
+        return {"doc": None, "verdict": v if not v.get("ok") else dict(
+            v, ok=False, reason="VENUE_AUTHORITATIVE:OWN_ADD_UNREADABLE")}
+    new_risk = dict(risk, lifetime_realized_usd=str(life - min(ZERO, add)))
+    return {"doc": dict(doc, account_risk=new_risk), "verdict": v}
