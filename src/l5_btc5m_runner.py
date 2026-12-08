@@ -408,6 +408,11 @@ SETTLE_WAIT_S = 1800.0
 SETTLE_POLL_S = 15.0
 #: the account-wide risk document must be at most this old
 RISK_MAX_AGE_S = 30.0
+#: The oldest venue-basis pass the cumulative gate will read. The publisher
+#: starts a pass no more often than hourly (`REFRESH_S` 3600) and a pass
+#: takes about 25 minutes, so a healthy report's `as_of` (pass start) is
+#: under ~1.5 h old. Older than this the figure is refused, not used.
+VENUE_BASIS_MAX_AGE_S = 3 * 3600.0
 GATEWAY = "https://gateway.polymarket.us"
 
 LEDGER_ENV = "L5_BTC5M_LEDGER"
@@ -1302,26 +1307,47 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     #: LOSSES THE VENUE'S EXECUTION HISTORY SHOWS AND THE ACCOUNT LEDGER
     #: LACKS. The account service builds its ledger from net-position
     #: snapshots and can miss trades entirely (2026-11-16: ten matched
-    #: pairs, one booked wrongly and nine not at all). When it publishes a
-    #: venue-basis report, the total by which the venue's fills are WORSE
-    #: than the booked results is added to the lifetime figure here, so the
-    #: cumulative ceiling binds on it. Only a negative figure is read: an
-    #: upward difference is never applied by anyone without the owner, and
-    #: an absent or unreadable report adds nothing and is said so -- the
-    #: venue-equity drawdown below, measured on the venue's own balance,
-    #: is the control that does not depend on any ledger.
-    vb_add, vb_state = D(0), "NOT_PUBLISHED"
+    #: pairs, one booked wrongly and nine not at all). Its venue-basis
+    #: report's downward figure is added to the lifetime figure here, so
+    #: the cumulative ceiling binds on it. An upward difference is never
+    #: applied by anyone without the owner.
+    #:
+    #: FAIL CLOSED (2026-12-08). This used to add 0 when the report was
+    #: absent, not REPORT, or had no readable figure. After a publisher
+    #: restart `summary` is null until its first pass completes (~25 min),
+    #: and the gate then read -82.48 (room +2.52) instead of -90.54: open.
+    #: Every case without a complete, fresh, readable figure now refuses,
+    #: as the canonical module (`l5_account_canonical`) does.
     _vb = risk.get("venue_basis")
-    if isinstance(_vb, Mapping):
-        vb_state = str(_vb.get("state"))[:24]
-        _sm = _vb.get("summary")
-        if vb_state == "REPORT":
-            _adj = _dec(_sm.get("downward_adjustment_usd")) \
-                if isinstance(_sm, Mapping) else None
-            if _adj is None:
-                vb_state = "REPORT_NO_READABLE_FIGURE"
-            else:
-                vb_add = min(D(0), _adj)
+    vb_add, vb_state = D(0), "NOT_PUBLISHED"
+    if not isinstance(_vb, Mapping):
+        return no("VENUE_BASIS_NOT_PUBLISHED", venue_basis_state=vb_state)
+    vb_state = str(_vb.get("state"))[:24]
+    if vb_state != "REPORT":
+        return no("VENUE_BASIS_STATE_%s" % vb_state,
+                  venue_basis_state=vb_state)
+    _sm = _vb.get("summary")
+    _passes = _vb.get("passes_completed")
+    if not isinstance(_sm, Mapping) or isinstance(_passes, bool) \
+            or not isinstance(_passes, int) or _passes < 1:
+        return no("VENUE_BASIS_NO_COMPLETED_PASS", venue_basis_state=vb_state,
+                  venue_basis_passes_completed=_passes)
+    if _sm.get("feed_complete") is not True:
+        return no("VENUE_BASIS_PASS_INCOMPLETE", venue_basis_state=vb_state,
+                  venue_basis_feed_complete=_sm.get("feed_complete"))
+    try:
+        _vb_at = dt.datetime.fromisoformat(
+            str(_sm.get("as_of")).replace("Z", "+00:00"))
+        _vb_age = (now - _vb_at).total_seconds()
+    except (TypeError, ValueError):
+        return no("VENUE_BASIS_UNDATED", venue_basis_state=vb_state)
+    if _vb_age > VENUE_BASIS_MAX_AGE_S or _vb_age < -5:
+        return no("VENUE_BASIS_STALE", venue_basis_state=vb_state,
+                  venue_basis_age_s=round(_vb_age, 1))
+    _adj = _dec(_sm.get("downward_adjustment_usd"))
+    if _adj is None or _adj > 0:
+        return no("VENUE_BASIS_FIGURE_UNREADABLE", venue_basis_state=vb_state)
+    vb_add = _adj
     day_all, life_all = day + add, life + life_add + vb_add
     room = min(halt + day_all, cum + life_all)
     out = {"utc_day_realized_usd": str(day_all), "daily_halt_usd": str(halt),

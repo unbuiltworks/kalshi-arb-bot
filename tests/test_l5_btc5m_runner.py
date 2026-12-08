@@ -317,6 +317,15 @@ def test_a_market_outside_the_series_never_starts(tmp_path, monkeypatch):
 NOW = dt.datetime(2026, 11, 12, 15, 0, 30, tzinfo=UTC)
 
 
+def venue_basis_block(adj="0", passes=1, age_s=600, **summary):
+    """A healthy venue-basis report, as the account service publishes it."""
+    s = {"downward_adjustment_usd": adj, "feed_complete": True,
+         "as_of": (NOW - dt.timedelta(seconds=age_s)).isoformat()}
+    s.update(summary)
+    return {"state": "REPORT", "applied": False, "passes_completed": passes,
+            "summary": s}
+
+
 def risk_doc(**over):
     r = {"readable": True, "reason": None, "utc_day": "2026-11-12",
          "utc_day_realized_usd": "-1.00", "daily_halt_usd": "5",
@@ -325,7 +334,9 @@ def risk_doc(**over):
          # the venue-equity blocks are REQUIRED in the record since
          # 2026-11-20; OFF is "the owner configured no such limit"
          "portfolio_drawdown": {"state": "OFF", "refusal": None},
-         "equity_baseline": {"state": "OFF", "refusal": None}}
+         "equity_baseline": {"state": "OFF", "refusal": None},
+         # REQUIRED since 2026-12-08: a complete, fresh venue-basis pass
+         "venue_basis": venue_basis_block()}
     r.update(over)
     return {"as_of_utc": (NOW - dt.timedelta(seconds=3)).isoformat(),
             "account_risk": r}
