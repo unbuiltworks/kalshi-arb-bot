@@ -524,9 +524,15 @@ class Journal:
         `full_pass_utc`; an interrupted pass records nothing, so a restart
         mid-pass can never claim a completeness it did not reach."""
         c = self.cursor
-        c["last_pass_utc"] = _iso(started_at)
-        c["last_pass_ended"] = ended
-        c["last_pass_pages"] = int(pages)
+        #: a complete pass that started BEFORE a short pass already recorded
+        #: (the two interleave, see Ingest.step) must not move the recorded
+        #: pass start backwards: the journal is read at least as far as the
+        #: later start, and the cash paired with a pass is aged from it
+        prev = VCA.parse_time(c.get("last_pass_utc"))
+        if prev is None or prev.tzinfo is None or started_at >= prev:
+            c["last_pass_utc"] = _iso(started_at)
+            c["last_pass_ended"] = ended
+            c["last_pass_pages"] = int(pages)
         c["passes"] = int(c.get("passes") or 0) + 1
         if complete:
             c["full_pass_utc"] = _iso(started_at)
@@ -601,6 +607,8 @@ class Ingest:
 
     def __init__(self) -> None:
         self._walk: Optional[Dict[str, Any]] = None
+        #: a short pass running beside a complete REFRESH (see step)
+        self._head: Optional[Dict[str, Any]] = None
         self.last_step = 0.0
         self.next_allowed = 0.0
         self.last_error: Optional[str] = None
@@ -639,6 +647,21 @@ class Ingest:
                        else round(age, 1)}
         return self.resume
 
+    def _begin(self, now: float, full: bool) -> Dict[str, Any]:
+        if self.on_pass_start is not None:
+            try:
+                self.on_pass_start(now)
+            except Exception:                                  # noqa: BLE001
+                pass
+        return {"started_mono": now, "cursor": None, "pages": 0,
+                "full": bool(full), "quiet": 0, "new": 0,
+                "started_at": self.wall()}
+
+    def _since(self) -> Optional[float]:
+        return (self.last_pass_start_mono
+                if self.last_pass_start_mono is not None
+                else self.last_pass_mono)
+
     def step(self, journal: Journal, transport: Any, now: float
              ) -> Dict[str, Any]:
         if transport is None:
@@ -649,57 +672,86 @@ class Ingest:
                 or now - self.last_step < VCA.STEP_INTERVAL_S:
             return {"idle": "PACED"}
         if self._walk is None:
+            self._head = None
             self.resume_from(journal, now)
             need_full = (not journal.cursor.get("full_pass_utc")
                          or self.last_full_mono is None
                          or now - self.last_full_mono >= FULL_REFRESH_S)
-            since = (self.last_pass_start_mono
-                     if self.last_pass_start_mono is not None
-                     else self.last_pass_mono)
+            since = self._since()
             if not need_full and since is not None \
                     and now - since < INCREMENTAL_REFRESH_S:
                 return {"idle": "FRESH"}
-            if self.on_pass_start is not None:
-                try:
-                    self.on_pass_start(now)
-                except Exception:                              # noqa: BLE001
-                    pass
-            self._walk = {"started_mono": now, "cursor": None, "pages": 0, "full": bool(need_full),
-                          "quiet": 0, "new": 0, "started_at": self.wall()}
+            self._walk = self._begin(now, need_full)
+            #: A complete REFRESH (this process already holds a complete
+            #: pass) takes hundreds of pages -- many minutes. Until it ends
+            #: no pass is recorded, so the cash paired with the last pass
+            #: start ages past the reader's bound and every lane refuses
+            #: CASH_STALE for the whole walk (2026-12-08 14:10Z). The short
+            #: passes therefore keep running BESIDE it; the first shares
+            #: this start and its cash reading.
+            if need_full and self.last_full_mono is not None:
+                self._head = dict(self._walk, full=False)
+        elif self._walk["full"] and self._head is None \
+                and self.last_full_mono is not None:
+            since = self._since()
+            if since is None or now - since >= INCREMENTAL_REFRESH_S:
+                self._head = self._begin(now, False)
         self.last_step = now
-        w = self._walk
+        head = self._head is not None
+        w = self._head if head else self._walk
         for _ in range(VCA.PAGES_PER_STEP):
             got = CBA.walk_activities(transport, max_pages=w["pages"] + 1,
                                       cursor=w["cursor"], rows=[],
                                       pages_done=w["pages"])
             ended = str(got.get("ended") or "")
             if ended.startswith("error"):
-                self.last_error = ended
-                self._walk = None
-                self.next_allowed = now + VCA.ERROR_BACKOFF_S
-                return {"walk_failed": ended}
+                return self._fail(now, ended, head)
+            try:
+                res = journal.ingest(got.get("rows") or (), now=self.wall())
+            except Exception as exc:                           # noqa: BLE001
+                #: Unhandled, this left the walk in place with its cursor
+                #: not advanced: the same page was read and failed on every
+                #: step for ever, and nothing was logged. The walk is
+                #: dropped and reported instead; no pass is recorded, so
+                #: every reader keeps refusing.
+                return self._fail(now, "ingest:%s" % type(exc).__name__,
+                                  head)
             w["pages"] = int(got.get("pages") or w["pages"] + 1)
-            res = journal.ingest(got.get("rows") or (), now=self.wall())
             fresh = res["appended"] + res["revisions"]
             w["new"] += fresh
             w["quiet"] = 0 if fresh else w["quiet"] + 1
             if ended == "eof":
-                return self._finish(journal, transport, now, True, ended)
+                #: the venue ended it: complete, whichever walk got there
+                return self._finish(journal, transport, now, True, ended,
+                                    head)
             nxt = got.get("next_cursor")
             if ended == "no_cursor" or not nxt or w["pages"] >= MAX_PAGES:
                 return self._finish(journal, transport, now, False,
-                                    ended or "no_cursor")
+                                    ended or "no_cursor", head)
             if not w["full"] and w["quiet"] >= OVERLAP_PAGES:
                 return self._finish(journal, transport, now, False,
-                                    "overlap_reached")
+                                    "overlap_reached", head)
             w["cursor"] = str(nxt)
         return {"walking": {"pages": w["pages"], "new": w["new"],
                             "full": w["full"]}}
 
+    def _fail(self, now: float, why: str, head: bool) -> Dict[str, Any]:
+        """A failed read. A failed short pass leaves the complete walk
+        beside it where it was; a failed complete walk drops both."""
+        self.last_error = why
+        self._head = None
+        if not head:
+            self._walk = None
+        self.next_allowed = now + VCA.ERROR_BACKOFF_S
+        return {"walk_failed": why}
+
     def _finish(self, journal: Journal, transport: Any, now: float,
-                eof: bool, ended: str) -> Dict[str, Any]:
-        w = self._walk or {}
-        self._walk = None
+                eof: bool, ended: str, head: bool = False
+                ) -> Dict[str, Any]:
+        w = (self._head if head else self._walk) or {}
+        self._head = None
+        if eof or not head:
+            self._walk = None
         earn = None
         if eof:
             earn = self._earnings(journal, transport)
@@ -714,7 +766,12 @@ class Ingest:
         self.last_error = None
         self.last_pass_mono = now
         if w.get("started_mono") is not None:
-            self.last_pass_start_mono = float(w["started_mono"])
+            #: never backwards: a complete walk ends after short passes
+            #: that started later than it did
+            self.last_pass_start_mono = max(
+                float(w["started_mono"]),
+                self.last_pass_start_mono
+                if self.last_pass_start_mono is not None else -1e18)
         if eof:
             self.last_full_mono = now
         return {"pass": {"complete": eof, "ended": ended,
