@@ -60,6 +60,7 @@ from src import pmus_reward_campaign as RC  # noqa: E402  (default OFF)
 from src import pmus_taker_shadow as TS  # noqa: E402  (default OFF, log only)
 from src import pmus_evidence_capture as EVC  # noqa: E402  (logging only)
 from src import l5_account_canonical as CANON  # noqa: E402  (default OFF)
+from src import l5_venue_authoritative as VAUTH  # noqa: E402  (default OFF)
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -9508,11 +9509,39 @@ class Engine:
                          % type(exc).__name__}
             if v is None:
                 own = self.own_unaccounted_losses(AR.retired_markets(doc))
-                v = AR.evaluate(doc, now=datetime.now(timezone.utc),
-                                own_unaccounted=own, own_at_risk=expo,
-                                own_added_since=added, own_resting=rest)
-                if CANON.lifetime_on():
-                    v = self._canonical_lifetime(doc, v)
+                _va_mode = VAUTH.lane_mode()
+                _va = None
+                if _va_mode != VAUTH.OFF:
+                    # VENUE-AUTHORITATIVE FIGURE (owner 2026-12-08), OFF
+                    # unless L5_VENUE_AUTHORITATIVE is SHADOW or ENFORCE.
+                    _va = VAUTH.lane_document(
+                        doc, now=datetime.now(timezone.utc), own_add=own,
+                        last_sequence=getattr(self, "_va_seq", None))
+                    if _va["verdict"].get("sequence") is not None:
+                        self._va_seq = _va["verdict"]["sequence"]
+                if _va_mode == VAUTH.ENFORCE:
+                    if _va["doc"] is None:
+                        v = {"ok": False,
+                             "reason": _va["verdict"].get("reason")}
+                    else:
+                        # replaces ONLY the lifetime figure; every other
+                        # check in AR.evaluate runs as before. The canonical
+                        # lifetime is not consulted: it re-adds ledger rows.
+                        v = AR.evaluate(_va["doc"],
+                                        now=datetime.now(timezone.utc),
+                                        own_unaccounted=own,
+                                        own_at_risk=expo,
+                                        own_added_since=added,
+                                        own_resting=rest)
+                else:
+                    v = AR.evaluate(doc, now=datetime.now(timezone.utc),
+                                    own_unaccounted=own, own_at_risk=expo,
+                                    own_added_since=added, own_resting=rest)
+                    if CANON.lifetime_on():
+                        v = self._canonical_lifetime(doc, v)
+                if _va is not None:
+                    v = dict(v, venue_authoritative={
+                        "mode": _va_mode, **_va["verdict"]})
             lane = AR.lane_cap()
             v = dict(v, lane_cap_usd=None if lane is None else str(lane),
                      own_exposure_usd=str(expo))
