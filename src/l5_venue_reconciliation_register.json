@@ -1,0 +1,21 @@
+[
+  {"id": "ledger-upper-bound-rows-57", "status": "SUBSUMED_BY_VENUE_CASH", "effect_usd": "0",
+   "what": "57 ledger rows booked at the $1/share upper bound; ledger -79.4351 vs venue trading-only -74.2515 (gap 5.1836 within the ~9.69 cash-vs-ledger gap)",
+   "why_no_effect": "the figure is measured on venue cash between the pinned anchor and now; no ledger row is read", "evidence": "cash_rows_audit_2026-12-07.json; release 5d60993d audit"},
+  {"id": "owner-accepted-bound-rows-3", "status": "OWNER_ACCEPTED", "effect_usd": "0",
+   "what": "3 bound rows the owner accepted", "why_no_effect": "inside venue cash", "evidence": "issue #251"},
+  {"id": "round-trip-corrections-5", "status": "SUBSUMED_BY_VENUE_CASH", "effect_usd": "0",
+   "what": "5 VENUE_ATTESTED_ROUND_TRIP corrections reversed by 8b13e56f (figure -531.28)",
+   "why_no_effect": "round trips settled in cash before the 2026-12-07 flat read; no correction is read by this figure", "evidence": "ab9e9e82 commit; 8b13e56f rollback"},
+  {"id": "attestation-corrections-445.21", "status": "SUBSUMED_BY_VENUE_CASH", "effect_usd": "0",
+   "what": "~445.21 of attestation corrections (INFERRED dropped by 8b13e56f)", "why_no_effect": "ledger-only; venue cash is the measure", "evidence": "issue #251"},
+  {"id": "venue-basis-downward-8.0656", "status": "SUBSUMED_BY_VENUE_CASH", "effect_usd": "0",
+   "what": "venue-basis report downward diff -8.0656 and BTC5m lane add -3.04 used by the conservative basis -90.5407",
+   "why_no_effect": "both are fills already paid in cash; counting them again would double count", "evidence": "BTC5m 9c91501b conservative basis"},
+  {"id": "phantom-leg-aec-testcr-afg-zim-2026-11-13", "status": "SUBSUMED_BY_VENUE_CASH", "effect_usd": "0",
+   "what": "ledger exposure book counts 1.0000 the venue says the account does not hold",
+   "why_no_effect": "figure uses venue positions/cash only", "evidence": "residual-zeroing-20261116 anchor note"},
+  {"id": "pre-anchor-losses-22.10", "status": "OWNER_ACCEPTED", "effect_usd": "0",
+   "what": "venue-confirmed ~-22.10 pre-anchor losses removed from the ceiling by owner 2026-11-16",
+   "why_no_effect": "owner decision before the pinned anchor; unchanged here", "evidence": "residual-zeroing-20261116"}
+]

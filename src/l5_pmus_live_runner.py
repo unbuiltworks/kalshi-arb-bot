@@ -7421,6 +7421,9 @@ class Runner:
         # returns {} and this record is exactly what it was. No figure above
         # reads it.
         out.update(account_journal_lines(self))
+        # VENUE-AUTHORITATIVE FIGURE (owner 2026-12-08): one added key, only
+        # when L5_VENUE_AUTHORITATIVE_PUBLISH=1. No figure above reads it.
+        out.update(venue_authoritative_lines(self))
         return out
 
     def _publication_summary(self) -> Dict[str, Any]:
@@ -12427,6 +12430,7 @@ class Runner:
         self.maybe_correct_venue_supersets(now)
         self.maybe_report_venue_basis(now)
         account_journal_step(self, now)
+        venue_authoritative_step(self, now)
         self.maybe_measure_manual_orders(now)
         # a book that has gone uncertain gets another authoritative read,
         # rather than latching the session shut until a redeploy
@@ -13668,6 +13672,31 @@ def account_journal_step(runner: Any, now: float) -> None:
             runner.stats["account_journal_error:%s"
                          % type(exc).__name__] += 1
         except BaseException:                                  # noqa: BLE001
+            pass
+
+
+def venue_authoritative_lines(runner: Any) -> Dict[str, Any]:
+    """{} unless L5_VENUE_AUTHORITATIVE_PUBLISH=1. Never raises."""
+    try:
+        from src import l5_venue_authoritative_publish as VAP
+        return VAP.lines(runner)
+    except Exception:                                          # noqa: BLE001
+        return {}
+
+
+def venue_authoritative_step(runner: Any, now: float) -> None:
+    """Rebuild the venue-authoritative block from the journal and the cash
+    the service already reads. No venue request; failures are swallowed
+    (the block then goes stale and every reader refuses)."""
+    try:
+        from src import l5_venue_authoritative_publish as VAP
+        if VAP.publish_on():
+            VAP.step(runner, float(now), emit=emit)
+    except Exception as exc:                                   # noqa: BLE001
+        try:
+            runner.stats["venue_authoritative_error:%s"
+                         % type(exc).__name__] += 1
+        except Exception:                                      # noqa: BLE001
             pass
 
 
