@@ -110,6 +110,14 @@ def account_doc(now, booked, day_booked):
                 "operator_halt": False,
                 "portfolio_drawdown": {"state": "OFF", "refusal": None},
                 "equity_baseline": {"state": "OFF", "refusal": None},
+                #: a complete, fresh venue-basis pass with nothing to add
+                "venue_basis": {
+                    "state": "REPORT", "applied": False,
+                    "passes_completed": 1,
+                    "summary": {"downward_adjustment_usd": "0",
+                                "feed_complete": True,
+                                "as_of": (now - dt.timedelta(minutes=10)
+                                          ).isoformat()}},
                 "retired_results_utc_day": {
                     "utc_day": now.date().isoformat(),
                     "results": {m: str(v) for m, v in booked.items()}}}}

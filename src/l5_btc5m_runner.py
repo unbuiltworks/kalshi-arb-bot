@@ -50,6 +50,8 @@ from src import l5_behaviour_probe as PROBE
 from src import l5_btc5m_execution as X
 from src import l5_persistent_mode as PMODE
 from src import l5_shared_reservation as RESV
+from src import l5_account_canonical as CANON
+from src import l5_venue_authoritative as VAUTH
 from src import l5_live_safety as SAFE
 from src import l5_order_registry_server as REG
 from src import l5_live_authorization as AUTH
@@ -408,6 +410,11 @@ SETTLE_WAIT_S = 1800.0
 SETTLE_POLL_S = 15.0
 #: the account-wide risk document must be at most this old
 RISK_MAX_AGE_S = 30.0
+#: The oldest venue-basis pass the cumulative gate will read. The publisher
+#: starts a pass no more often than hourly (`REFRESH_S` 3600) and a pass
+#: takes about 25 minutes, so a healthy report's `as_of` (pass start) is
+#: under ~1.5 h old. Older than this the figure is refused, not used.
+VENUE_BASIS_MAX_AGE_S = 3 * 3600.0
 GATEWAY = "https://gateway.polymarket.us"
 
 LEDGER_ENV = "L5_BTC5M_LEDGER"
@@ -1096,6 +1103,10 @@ def _own_not_in_lifetime(own: Any, risk: Mapping[str, Any],
             booked = basis["results_since_rebase"]
     add = D(0)
     n = {"inside_cash_anchor": 0, "gap_to_booked": 0, "in_full": 0}
+    #: the same additions, by market, for the canonical account figure
+    #: (`l5_account_canonical`). Their sum IS `add`; nothing reads this
+    #: unless that switch is on.
+    by_market: Dict[str, str] = {}
     for m in sorted(hist):
         o, at = hist[m]["pnl"], hist[m]["at"]
         if why is None and cash_read is not None and at <= cash_read:
@@ -1103,11 +1114,14 @@ def _own_not_in_lifetime(own: Any, risk: Mapping[str, Any],
             continue
         b = _dec(booked.get(m)) if (why is None and m in booked) else None
         if b is None:
-            add += min(D(0), o)
+            one = min(D(0), o)
             n["in_full"] += 1
         else:
-            add += min(D(0), o - b)
+            one = min(D(0), o - b)
             n["gap_to_booked"] += 1
+        add += one
+        if one < 0:
+            by_market[str(m)] = str(one)
     #: IS THIS LANE'S OWN LEDGER WHOLE? The daily and cumulative figures
     #: above, and the executor's own daily-loss room, all start from the
     #: lane's durable ledger. A ledger that is unreadable refuses; one that
@@ -1155,7 +1169,8 @@ def _own_not_in_lifetime(own: Any, risk: Mapping[str, Any],
     pend = getattr(own, "pending", None)
     awaiting = [m for m in missing if pend is not None and m in pend]
     missing = [m for m in missing if m not in awaiting]
-    return {"add": add, "basis_used": why is None, "basis_refusal": why,
+    return {"add": add, "by_market": by_market,
+            "basis_used": why is None, "basis_refusal": why,
             "basis_complete": (None if why is not None
                                else basis.get("complete") is True),
             "markets": n, "own_series_markets_not_in_own_history": missing,
@@ -1234,6 +1249,53 @@ def ceiling_allowance(life_all: Decimal, now: dt.datetime,
     return dict(out, ok=True, why=None)
 
 
+#: this lane's per-market losses the account ledger does not hold, as last
+#: computed by `account_risk`, for the `account_lane` record other lanes
+#: read. None until computed: a reader then refuses rather than assume none.
+_PUBLISHED_LOSSES: Dict[str, Any] = {"losses": None, "at": None}
+
+
+def account_lane_block(ex: Any, now: dt.datetime) -> Dict[str, Any]:
+    """{} unless one of the two `l5_account_canonical` switches is on
+    (the registry document is then exactly as before); else this lane's
+    record for the other lanes on the account: its cap, its split, and its
+    held dollars from its OWN durable ledger -- resting orders, orders
+    whose outcome is unknown (NEW and UNCERTAIN), and unsettled filled
+    cost. Unreadable is published as unreadable, never as zero."""
+    if not (CANON.lifetime_on() or CANON.aggregate_on()):
+        return {}
+    try:
+        own = ex._own_exposure_by_state()
+        rest, unc, filled = own["resting"], own["uncertain"], own["filled"]
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        rest = unc = filled = None
+    return {CANON.BLOCK_KEY: CANON.lane_block(
+        lane=str(X.STRATEGY), now=now, resting_usd=rest, uncertain_usd=unc,
+        inventory_usd=filled, unbooked_losses=_PUBLISHED_LOSSES["losses"])}
+
+
+def account_aggregate(own: Mapping[str, Any], notional: Any,
+                      now: dt.datetime) -> Dict[str, Any]:
+    """The account-level aggregate verdict for one new order, handed to
+    the executor as `ex.account_aggregate` (the executor reads nothing
+    over the network itself). `own` is the executor's own resting /
+    uncertain / filled dollars. Every other lane's record is read here,
+    now; anything unreadable refuses."""
+    return CANON.aggregate_gate(
+        own=CANON.lane_block(
+            lane=str(X.STRATEGY), now=now, resting_usd=own.get("resting"),
+            uncertain_usd=own.get("uncertain"),
+            inventory_usd=own.get("filled")),
+        peers=CANON.fetch_peers(CANON.peer_urls()),
+        need_usd=notional, now=now)
+
+
+#: the last venue-authoritative sequence seen (never goes backwards)
+_VA_SEQ: Dict[str, Any] = {}
+
+
 def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                  fetch: Optional[Callable[[str], Any]] = None
                  ) -> Dict[str, Any]:
@@ -1302,27 +1364,94 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     #: LOSSES THE VENUE'S EXECUTION HISTORY SHOWS AND THE ACCOUNT LEDGER
     #: LACKS. The account service builds its ledger from net-position
     #: snapshots and can miss trades entirely (2026-11-16: ten matched
-    #: pairs, one booked wrongly and nine not at all). When it publishes a
-    #: venue-basis report, the total by which the venue's fills are WORSE
-    #: than the booked results is added to the lifetime figure here, so the
-    #: cumulative ceiling binds on it. Only a negative figure is read: an
-    #: upward difference is never applied by anyone without the owner, and
-    #: an absent or unreadable report adds nothing and is said so -- the
-    #: venue-equity drawdown below, measured on the venue's own balance,
-    #: is the control that does not depend on any ledger.
-    vb_add, vb_state = D(0), "NOT_PUBLISHED"
+    #: pairs, one booked wrongly and nine not at all). Its venue-basis
+    #: report's downward figure is added to the lifetime figure here, so
+    #: the cumulative ceiling binds on it. An upward difference is never
+    #: applied by anyone without the owner.
+    #:
+    #: FAIL CLOSED (2026-12-08). This used to add 0 when the report was
+    #: absent, not REPORT, or had no readable figure. After a publisher
+    #: restart `summary` is null until its first pass completes (~25 min),
+    #: and the gate then read -82.48 (room +2.52) instead of -90.54: open.
+    #: Every case without a complete, fresh, readable figure now refuses,
+    #: as the canonical module (`l5_account_canonical`) does.
     _vb = risk.get("venue_basis")
-    if isinstance(_vb, Mapping):
-        vb_state = str(_vb.get("state"))[:24]
-        _sm = _vb.get("summary")
-        if vb_state == "REPORT":
-            _adj = _dec(_sm.get("downward_adjustment_usd")) \
-                if isinstance(_sm, Mapping) else None
-            if _adj is None:
-                vb_state = "REPORT_NO_READABLE_FIGURE"
-            else:
-                vb_add = min(D(0), _adj)
+    vb_add, vb_state = D(0), "NOT_PUBLISHED"
+    if not isinstance(_vb, Mapping):
+        return no("VENUE_BASIS_NOT_PUBLISHED", venue_basis_state=vb_state)
+    vb_state = str(_vb.get("state"))[:24]
+    if vb_state != "REPORT":
+        return no("VENUE_BASIS_STATE_%s" % vb_state,
+                  venue_basis_state=vb_state)
+    _sm = _vb.get("summary")
+    _passes = _vb.get("passes_completed")
+    if not isinstance(_sm, Mapping) or isinstance(_passes, bool) \
+            or not isinstance(_passes, int) or _passes < 1:
+        return no("VENUE_BASIS_NO_COMPLETED_PASS", venue_basis_state=vb_state,
+                  venue_basis_passes_completed=_passes)
+    if _sm.get("feed_complete") is not True:
+        return no("VENUE_BASIS_PASS_INCOMPLETE", venue_basis_state=vb_state,
+                  venue_basis_feed_complete=_sm.get("feed_complete"))
+    try:
+        _vb_at = dt.datetime.fromisoformat(
+            str(_sm.get("as_of")).replace("Z", "+00:00"))
+        _vb_age = (now - _vb_at).total_seconds()
+    except (TypeError, ValueError):
+        return no("VENUE_BASIS_UNDATED", venue_basis_state=vb_state)
+    if _vb_age > VENUE_BASIS_MAX_AGE_S or _vb_age < -5:
+        return no("VENUE_BASIS_STALE", venue_basis_state=vb_state,
+                  venue_basis_age_s=round(_vb_age, 1))
+    _adj = _dec(_sm.get("downward_adjustment_usd"))
+    if _adj is None or _adj > 0:
+        return no("VENUE_BASIS_FIGURE_UNREADABLE", venue_basis_state=vb_state)
+    vb_add = _adj
     day_all, life_all = day + add, life + life_add + vb_add
+    #: THE CANONICAL ACCOUNT FIGURE (owner direction 2026-12-07), OFF unless
+    #: L5_CANONICAL_LIFETIME=1. With it on, the lifetime figure judged
+    #: against the ceiling is the one every lane computes from the same
+    #: inputs: the booked ledger, each lane's per-market losses the ledger
+    #: does not hold, and the venue report's downward figure, with a market
+    #: named twice counted once. It replaces `life_all` and nothing else;
+    #: every check below runs as before, and anything it cannot read
+    #: refuses.
+    _lane_losses = (None if _lt is None else
+                    {"basis": CANON.BASIS_SETTLED,
+                     "by_market": dict(_lt["by_market"])})
+    _PUBLISHED_LOSSES.update(losses=_lane_losses, at=now)
+    #: THE VENUE-AUTHORITATIVE FIGURE (owner 2026-12-08), OFF unless
+    #: L5_VENUE_AUTHORITATIVE is SHADOW (reported) or ENFORCE. ENFORCE
+    #: replaces `life_all` -- and nothing else -- with the published
+    #: figure: this lane's own unbooked losses and the venue-basis
+    #: downward figure are already spent in venue cash and are not added
+    #: again. The canonical lifetime is then not consulted.
+    _va_mode, _va = VAUTH.lane_mode(), None
+    if _va_mode != VAUTH.OFF:
+        _va = VAUTH.from_risk(risk, now=now,
+                              last_sequence=_VA_SEQ.get("seq"),
+                              lane=str(X.STRATEGY))
+        if _va.get("sequence") is not None:
+            _VA_SEQ["seq"] = _va["sequence"]
+    if _va_mode == VAUTH.ENFORCE:
+        if _va.get("lifetime_usd") is None:
+            return no(str(_va.get("reason")), venue_authoritative=_va)
+        life_all = D(_va["lifetime_usd"])
+    _canon = None
+    if _va_mode != VAUTH.ENFORCE and CANON.lifetime_on():
+        if _lane_losses is None:
+            return no("CANONICAL_LIFETIME:OWN_HISTORY_NOT_SUPPLIED")
+        _pc = CANON.peer_components(
+            CANON.fetch_peers(CANON.peer_urls(), fetch), now=now,
+            own_lane=str(X.STRATEGY))
+        if not _pc.get("ok"):
+            return no("CANONICAL_LIFETIME:OTHER_LANE:%s" % _pc.get("reason"),
+                      other_lane=_pc.get("lane"))
+        _canon = CANON.canonical_lifetime(
+            risk, lanes=dict(_pc["lanes"], **{str(X.STRATEGY): _lane_losses}),
+            expected_anchor_utc=os.environ.get(CANON.ANCHOR_PIN_ENV))
+        if not _canon.get("ok"):
+            return no("CANONICAL_LIFETIME:%s" % _canon.get("reason"),
+                      canonical_lifetime=_canon)
+        life_all = D(_canon["lifetime_usd"])
     room = min(halt + day_all, cum + life_all)
     out = {"utc_day_realized_usd": str(day_all), "daily_halt_usd": str(halt),
            "lifetime_realized_usd": str(life_all),
@@ -1333,13 +1462,19 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
            "venue_basis_losses_added_usd": str(vb_add),
            "btc5m_lifetime_basis": (None if _lt is None else
                                     {k: v for k, v in _lt.items()
-                                     if k != "add"}),
+                                     if k not in ("add", "by_market")}),
            "btc5m_markets_added_in_full": _added,
            "btc5m_shortfall_added_by_market": _gaps,
            # what may still be LOST before either account-wide limit binds
            "loss_room_usd": str(room),
            "btc15m_operator_halt": other_halt,
            "age_s": round(age, 1)}
+    if _va is not None:
+        out["venue_authoritative"] = dict(_va, mode=_va_mode)
+    if _canon is not None:
+        out["canonical_lifetime"] = {
+            k: v for k, v in _canon.items()
+            if k not in ("labels", "duplicates_removed_by_market")}
     if _lt is not None and _lt.get("own_series_markets_not_in_own_history"):
         return no("OWN_LEDGER_MISSING_SETTLED_MARKETS", **out)
     if day_all <= -halt:
@@ -1537,8 +1672,13 @@ def serve_fills(ex: "X.Btc5mExecutor", port: int):
             #: never exempted from the watchdog's overdue/age latch. The
             #: aim is coverage, and that flag would remove it.
             if self.path.split("?", 1)[0].lstrip("/") == REG.REGISTRY_KEY:
-                body, code = json.dumps(REG.registry(ex),
-                                        default=str).encode(), 200
+                #: `account_lane` is added ONLY when an
+                #: `l5_account_canonical` switch is on; off, the document
+                #: is `REG.registry(ex)` and nothing else.
+                body, code = json.dumps(
+                    dict(REG.registry(ex), **account_lane_block(
+                        ex, dt.datetime.now(dt.timezone.utc))),
+                    default=str).encode(), 200
                 self.send_response(code)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
@@ -4969,6 +5109,10 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     ex = X.Btc5mExecutor(None, ledger,
                          max_live_orders=X.live_order_bound(),
                          ev_waiver_fn=PROBE.evaluate)
+    #: the account-level aggregate verdict (other lanes' records, read
+    #: here). Consulted by the executor only when
+    #: L5_ACCOUNT_AGGREGATE_RESERVATION=1; off, it is never called.
+    ex.account_aggregate = account_aggregate
     port = (os.getenv(FILLS_PORT_ENV) or "").strip()
     if port:
         serve_fills(ex, int(port))
