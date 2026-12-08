@@ -1,4 +1,32 @@
-# Owner approval queue (consolidated) — updated 2026-12-08 06:45Z
+# Owner approval queue (consolidated) — updated 2026-12-08 23:50Z
+
+Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
+Account figures are kept out of this public file.
+
+## Current state (23:50Z)
+- BTC5m lane is locked (L5_SUBMIT_PAUSE=1, L5_SHADOW_ONLY=1), disarmed, on c4565cbc, with no open orders.
+- Completion logic is FROZEN (owner, 2026-12-08). PATIENT_094_FLOOR60 is registered as prospective offline only (dev/l5-btc5m-completion-opt 66909a52).
+- Primary BTC5m objective: opening quality (analysis in progress).
+
+## A. BTC5m 40-order experiment, package A: 7c53618e (logging only), 12 windows
+- Package: dev/l5-btc5m-exp40 e0f8d6b1, analysis/l5/btc5m/exp40/CAMPAIGN_PACKAGES.md. Limits and completion are unchanged.
+- Arming must be issued at least 25 min before T0. Fresh preflight plus the recorder check (analyze.py --check-recorder).
+## B. BTC5m experiment, package B: same SHA. Separate approval, only after A ends cleanly with full tape.
+
+## C. Recorder book-cap: dev/l5-recorder-book-cap 8e34412e (based on deployed 071697c8)
+- After deploy, set PMUS_WS_LADDER_LOG_CAP=80, PMUS_WS_TRADES_LOG=500, PMUS_WS_TRADES_LOG_MARKETS_PER_DOC=2. Unset variables keep output identical to today.
+- Ladder rows lost fall from 12.8% to 0.18%. About +50 MB/day of logs; no disk impact.
+- Precondition: owner confirms PMUS_WS_LADDER_HISTORY >= 80. Rollback: unset the variables or redeploy 071697c8. 124 focused tests pass; full suite pending.
+
+## D. Resident arming: dev/l5-btc5m-resident-arming df7f0a83. Full suite shows no new failures vs baseline. Approval package in preparation.
+## E. Runtime configuration attestation: in preparation (dev/l5-btc5m-runtime-attest).
+
+## Not proposed (research concluded)
+- Sports fixed two-tick maker (dev/l5-sports-two-tick 0920484f): loses on holdout. Do not advance.
+- BTC5m completion variants (4345c4b5): no robust candidate.
+
+---
+## Earlier queue (06:45Z; items may be superseded)
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 Account figures are kept out of this public file and are in the private session package.
