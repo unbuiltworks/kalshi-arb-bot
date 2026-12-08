@@ -26351,7 +26351,13 @@ def main() -> int:
                 # owner 2026-11-21: keep the 14-18 Nov book tapes for the RN1
                 # replica replay; 0 = never prune. Default unchanged (7).
                 keep_days=int(os.getenv("PMUS_TWO_SIDED_TAPE_KEEP_DAYS",
-                                        "7")))
+                                        "7")),
+                # storage options, all OFF by default (= unchanged files):
+                # gzip | "" ; delta | full ; rolling total bytes, 0 = off
+                compress=os.getenv("PMUS_TWO_SIDED_TAPE_COMPRESS", ""),
+                encoding=os.getenv("PMUS_TWO_SIDED_TAPE_ENCODING", "full"),
+                max_total_bytes=int(os.getenv(
+                    "PMUS_TWO_SIDED_TAPE_MAX_TOTAL_BYTES", "0") or 0))
             EVC.bind_tape(TAPE)
             log("tape_enabled", dir=str(STATE_DIR / "tape"),
                 evidence={k: v for k, v in EVC.stats().items()
@@ -26460,11 +26466,11 @@ def start_completion_replay(venue: "Venue") -> Optional[Any]:
     def run() -> None:
         try:
             from src import pmus_sports_completion_replay as RP
-            files = sorted((STATE_DIR / "tape").glob("tape_*.jsonl"))
-            lines = []
-            for f in files:
-                with open(f, encoding="utf-8") as fh:
-                    lines.extend(fh)
+            from src import pmus_sports_tape as _TP
+            files = _TP.tape_files(STATE_DIR / "tape")
+            # iter_rows: plain or gzip files, delta rows expanded
+            lines = [json.dumps(r, separators=(",", ":"))
+                     for r in _TP.iter_rows(STATE_DIR / "tape")]
             books, events = RP.load(lines)
             st = RP.strands(events)
             slugs = sorted({s["slug"] for s in st})

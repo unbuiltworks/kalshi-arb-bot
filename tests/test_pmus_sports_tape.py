@@ -92,3 +92,100 @@ def test_events_have_a_hard_ceiling(tmp_path):
     size = sum(p.stat().st_size for p in tmp_path.glob("tape_*"))
     assert size <= 500 * Tape.EVENT_HARD_X
     assert tape.dropped_events > 0
+
+
+# ---- storage options (dev/sports-recorder-coverage); default OFF ----------
+def _pm(slug, bid, ask, n=3, q="10"):
+    return {"marketSlug": slug,
+            "bids": [{"px": {"value": "%.2f" % (bid - i / 100), "currency": "USD"},
+                      "qty": q} for i in range(n)],
+            "offers": [{"px": {"value": "%.2f" % (ask + i / 100), "currency": "USD"},
+                        "qty": q} for i in range(n)]}
+
+
+def _drive(tape, t, frames):
+    for f in frames:
+        t["now"] += 1
+        tape.book(f)
+
+
+def test_default_files_unchanged_names(tmp_path):
+    tape = TP.Tape(tmp_path)
+    assert tape.compress == "" and tape.encoding == "full"
+    tape.event("ORDER", {})
+    assert [p.name.endswith(".jsonl") for p in tmp_path.iterdir()] == [True]
+
+
+def test_delta_encoding_roundtrips_to_full_rows(tmp_path):
+    t = {"now": 1_800_000_000.0}
+    frames = [_pm("aec-a", 0.40, 0.45), _pm("aec-a", 0.41, 0.45),
+              _pm("aec-a", 0.41, 0.46), _pm("aec-b", 0.30, 0.35)]
+    full = TP.Tape(tmp_path / "f", clock=lambda: t["now"], book_min_gap_s=0)
+    _drive(full, t, frames)
+    t["now"] = 1_800_000_000.0
+    d = TP.Tape(tmp_path / "d", clock=lambda: t["now"], book_min_gap_s=0,
+                encoding="delta")
+    _drive(d, t, frames)
+    raw = [json.loads(l) for l in open(next((tmp_path / "d").glob("tape_*")))]
+    assert [r["k"] for r in raw] == ["book", "bd", "bd", "book"]
+    assert "a" not in raw[1] and "b" in raw[1] and "b" not in raw[2]
+    got = list(TP.iter_rows(tmp_path / "d"))
+    ref = list(TP.iter_rows(tmp_path / "f"))
+    assert [(r["slug"], r["bids"]) for r in got] == [
+        (r["slug"], TP._compact_levels(r["bids"])) for r in ref]
+    assert got[2]["asks"] == [["0.46", "10"], ["0.47", "10"], ["0.48", "10"]]
+    assert (tmp_path / "d" / next((tmp_path / "d").glob("tape_*")).name
+            ).stat().st_size < next((tmp_path / "f").glob("tape_*")).stat().st_size
+
+
+def test_gzip_tape_readable_and_cap_on_compressed_bytes(tmp_path):
+    t = {"now": 1_800_000_000.0}
+    tape = TP.Tape(tmp_path, clock=lambda: t["now"], book_min_gap_s=0,
+                   compress="gzip", max_bytes_per_day=4000)
+    for i in range(400):
+        t["now"] += 1
+        tape.book(_pm("aec-a", 0.30 + (i % 40) / 100, 0.75))
+    tape.event("FILL", {"slug": "aec-a"})
+    tape.close()
+    (p,) = list(tmp_path.glob("tape_*.jsonl.gz"))
+    rows = list(TP.iter_rows(tmp_path))
+    assert rows[-1]["kind"] == "FILL" and len(rows) == tape.written
+    raw_bytes = sum(len(json.dumps(r)) for r in rows)
+    assert p.stat().st_size <= 4000 * 2 and raw_bytes > p.stat().st_size * 3
+
+
+def test_gzip_truncated_tail_is_tolerated(tmp_path):
+    t = {"now": 1_800_000_000.0}
+    tape = TP.Tape(tmp_path, clock=lambda: t["now"], book_min_gap_s=0,
+                   compress="gzip")
+    tape.event("ORDER", {"i": 1})
+    tape.flush()
+    (p,) = list(tmp_path.glob("tape_*.gz"))
+    data = p.read_bytes()                      # no trailer: crash mid-stream
+    p.write_bytes(data)
+    assert [r["i"] for r in TP.iter_rows(tmp_path)] == [1]
+
+
+def test_rolling_total_retention_keeps_current_day(tmp_path):
+    for d in ("20261101", "20261102", "20261103"):
+        (tmp_path / f"tape_{d}.jsonl").write_text("x" * 1000)
+    tape = TP.Tape(tmp_path, keep_days=0, max_total_bytes=1500)
+    tape.event("ORDER", {})
+    names = sorted(p.name for p in tmp_path.iterdir())
+    assert "tape_20261101.jsonl" not in names and "tape_20261102.jsonl" not in names
+    assert len(names) == 2
+
+
+def test_delta_chain_survives_dropped_row(tmp_path):
+    t = {"now": 1_800_000_000.0}
+    tape = TP.Tape(tmp_path, clock=lambda: t["now"], book_min_gap_s=0,
+                   encoding="delta", max_bytes_per_day=100_000)
+    tape.book(_pm("aec-a", 0.40, 0.45))
+    tape.max_bytes = 1                          # every book row now dropped
+    t["now"] += 1
+    tape.book(_pm("aec-a", 0.41, 0.45))
+    tape.max_bytes = 100_000
+    t["now"] += 1
+    tape.book(_pm("aec-a", 0.41, 0.46))
+    rows = list(TP.iter_rows(tmp_path))
+    assert rows[-1]["bids"][0] == ["0.41", "10"]   # bids re-sent after the drop
