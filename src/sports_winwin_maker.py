@@ -155,6 +155,11 @@ class Config:
     max_lone_qty: Optional[D] = None   # unmatched contracts cap (openers)
     lone_max_age_s: Optional[float] = None   # older lone leg -> complete only
     breakeven_after_age: bool = False  # aged deficit may bid up to break-even
+    # audit fix (research, default off): an order that ALONE raises the
+    # current settlement floor (a completion) is exempt from the all-in
+    # market cap and is judged on the MARGINAL worst floor (not worse than
+    # now) instead of the absolute -max_loss_usd bound.
+    risk_reducing_exempt: bool = False
 
 
 CONFIG_B = Config("B")
@@ -279,14 +284,25 @@ def decide(cfg: Config, venue: Venue, book: Book, inv: Inventory,
         if base[s] + base[other[s]] > cfg.pair_cap and not (cfg.completion and deficit > 0):
             out.why[s] = "pair_cap"
             continue
-        if inv.total_cost() + px * qty + venue.maker_fee(px, qty) > cfg.per_market_usd:
+        reduces = False
+        if cfg.risk_reducing_exempt and deficit > 0:
+            x = inv.copy()
+            x.add(s, px, qty, venue.maker_fee(px, qty))
+            reduces = x.floor() > inv.floor()
+        if not reduces and inv.total_cost() + px * qty + \
+                venue.maker_fee(px, qty) > cfg.per_market_usd:
             out.why[s] = "market_cap"
             continue
         orders = [(s, px, qty)]
         o = resting.get(other[s])
         if o is not None:
             orders.append((other[s], o[0], o[1]))
-        if worst_floor(inv, orders, venue) < -cfg.max_loss_usd:
+        wf = worst_floor(inv, orders, venue)
+        if reduces:
+            if wf < min(-cfg.max_loss_usd, worst_floor(inv, orders[1:], venue)):
+                out.why[s] = "floor"
+                continue
+        elif wf < -cfg.max_loss_usd:
             out.why[s] = "floor"
             continue
         out.quotes[s] = (px, qty)

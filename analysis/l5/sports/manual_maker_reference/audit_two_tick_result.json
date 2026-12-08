@@ -1,0 +1,417 @@
+{
+ "IS_21nov/B_noadmit": {
+  "net": 20.73,
+  "traded": 33,
+  "contracts": 621,
+  "capital": 270.3,
+  "net_c_per_contract": 3.34,
+  "net_pct_capital": 7.67,
+  "unpaired_contract_hours": 238.5,
+  "net_c_per_unpaired_hr": 8.69,
+  "mean_settled_floor": -1.83,
+  "worst_floor": -6.9,
+  "mkts_floor_ge0": 5,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 5,
+    "markout60_c": -7.0,
+    "settle_value_c": -57.5
+   },
+   "complete|floor_up": {
+    "contracts": 210,
+    "markout60_c": -5.64,
+    "settle_value_c": -5.08
+   },
+   "extend|floor_down": {
+    "contracts": 126,
+    "markout60_c": -3.43,
+    "settle_value_c": 17.09
+   },
+   "open|floor_down": {
+    "contracts": 280,
+    "markout60_c": -2.71,
+    "settle_value_c": 4.55
+   }
+  }
+ },
+ "IS_21nov/B": {
+  "net": -0.45,
+  "traded": 33,
+  "contracts": 615,
+  "capital": 269.4,
+  "net_c_per_contract": -0.07,
+  "net_pct_capital": -0.17,
+  "unpaired_contract_hours": 167.8,
+  "net_c_per_unpaired_hr": -0.27,
+  "mean_settled_floor": -1.01,
+  "worst_floor": -4.55,
+  "mkts_floor_ge0": 5,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 5,
+    "markout60_c": -7.0,
+    "settle_value_c": -57.5
+   },
+   "complete|floor_up": {
+    "contracts": 235,
+    "markout60_c": -5.82,
+    "settle_value_c": -9.15
+   },
+   "extend|floor_down": {
+    "contracts": 63,
+    "markout60_c": -1.39,
+    "settle_value_c": 14.52
+   },
+   "open|floor_down": {
+    "contracts": 312,
+    "markout60_c": -3.07,
+    "settle_value_c": 4.74
+   }
+  }
+ },
+ "IS_21nov/B_fix": {
+  "net": -31.1,
+  "traded": 33,
+  "contracts": 655,
+  "capital": 315.1,
+  "net_c_per_contract": -4.75,
+  "net_pct_capital": -9.87,
+  "unpaired_contract_hours": 82.6,
+  "net_c_per_unpaired_hr": -37.65,
+  "mean_settled_floor": -0.97,
+  "worst_floor": -4.55,
+  "mkts_floor_ge0": 5,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 5,
+    "markout60_c": -7.0,
+    "settle_value_c": -57.5
+   },
+   "complete|floor_up": {
+    "contracts": 285,
+    "markout60_c": -5.09,
+    "settle_value_c": -17.15
+   },
+   "extend|floor_down": {
+    "contracts": 53,
+    "markout60_c": -2.24,
+    "settle_value_c": 11.08
+   },
+   "open|floor_down": {
+    "contracts": 312,
+    "markout60_c": -3.07,
+    "settle_value_c": 4.74
+   }
+  }
+ },
+ "IS_21nov/C": {
+  "net": 5.9,
+  "traded": 33,
+  "contracts": 624,
+  "capital": 266.1,
+  "net_c_per_contract": 0.95,
+  "net_pct_capital": 2.22,
+  "unpaired_contract_hours": 226.4,
+  "net_c_per_unpaired_hr": 2.61,
+  "mean_settled_floor": -1.21,
+  "worst_floor": -4.99,
+  "mkts_floor_ge0": 7,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 5,
+    "markout60_c": -5.0,
+    "settle_value_c": -65.5
+   },
+   "complete|floor_up": {
+    "contracts": 225,
+    "markout60_c": -6.34,
+    "settle_value_c": -7.58
+   },
+   "extend|floor_down": {
+    "contracts": 88,
+    "markout60_c": -3.83,
+    "settle_value_c": 15.08
+   },
+   "open|floor_down": {
+    "contracts": 306,
+    "markout60_c": -2.73,
+    "settle_value_c": 4.23
+   }
+  }
+ },
+ "IS_21nov/C_fix": {
+  "net": -32.59,
+  "traded": 33,
+  "contracts": 676,
+  "capital": 327.6,
+  "net_c_per_contract": -4.82,
+  "net_pct_capital": -9.95,
+  "unpaired_contract_hours": 81.7,
+  "net_c_per_unpaired_hr": -39.88,
+  "mean_settled_floor": -0.99,
+  "worst_floor": -4.17,
+  "mkts_floor_ge0": 6,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 5,
+    "markout60_c": -5.0,
+    "settle_value_c": -65.5
+   },
+   "complete|floor_up": {
+    "contracts": 298,
+    "markout60_c": -5.62,
+    "settle_value_c": -17.18
+   },
+   "extend|floor_down": {
+    "contracts": 72,
+    "markout60_c": -4.13,
+    "settle_value_c": 11.47
+   },
+   "open|floor_down": {
+    "contracts": 301,
+    "markout60_c": -2.79,
+    "settle_value_c": 4.53
+   }
+  }
+ },
+ "IS_21nov/C_pair1.00": {
+  "net": 7.1,
+  "traded": 33,
+  "contracts": 620,
+  "capital": 267.9,
+  "net_c_per_contract": 1.14,
+  "net_pct_capital": 2.65,
+  "unpaired_contract_hours": 206.0,
+  "net_c_per_unpaired_hr": 3.44,
+  "mean_settled_floor": -1.24,
+  "worst_floor": -4.99,
+  "mkts_floor_ge0": 6,
+  "fills": {
+   "complete|floor_up": {
+    "contracts": 229,
+    "markout60_c": -5.45,
+    "settle_value_c": -7.04
+   },
+   "extend|floor_down": {
+    "contracts": 73,
+    "markout60_c": -4.32,
+    "settle_value_c": 15.86
+   },
+   "open|floor_down": {
+    "contracts": 318,
+    "markout60_c": -2.93,
+    "settle_value_c": 3.66
+   }
+  }
+ },
+ "OOS_28nov/B_noadmit": {
+  "net": -4.69,
+  "traded": 74,
+  "contracts": 1660,
+  "capital": 743.7,
+  "net_c_per_contract": -0.28,
+  "net_pct_capital": -0.63,
+  "unpaired_contract_hours": 1184.6,
+  "net_c_per_unpaired_hr": -0.4,
+  "mean_settled_floor": -3.74,
+  "worst_floor": -11.97,
+  "mkts_floor_ge0": 4,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 25,
+    "markout60_c": -4.3,
+    "settle_value_c": 27.8
+   },
+   "complete|floor_up": {
+    "contracts": 471,
+    "markout60_c": -2.94,
+    "settle_value_c": -2.18
+   },
+   "extend|floor_down": {
+    "contracts": 631,
+    "markout60_c": -2.96,
+    "settle_value_c": 3.71
+   },
+   "open|floor_down": {
+    "contracts": 533,
+    "markout60_c": -2.36,
+    "settle_value_c": -4.65
+   }
+  }
+ },
+ "OOS_28nov/B": {
+  "net": -37.91,
+  "traded": 74,
+  "contracts": 1695,
+  "capital": 726.9,
+  "net_c_per_contract": -2.24,
+  "net_pct_capital": -5.21,
+  "unpaired_contract_hours": 786.3,
+  "net_c_per_unpaired_hr": -4.82,
+  "mean_settled_floor": -2.08,
+  "worst_floor": -5.0,
+  "mkts_floor_ge0": 3,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 40,
+    "markout60_c": -3.59,
+    "settle_value_c": 37.94
+   },
+   "complete|floor_up": {
+    "contracts": 581,
+    "markout60_c": -2.93,
+    "settle_value_c": -3.34
+   },
+   "extend|floor_down": {
+    "contracts": 412,
+    "markout60_c": -3.0,
+    "settle_value_c": -0.77
+   },
+   "open|floor_down": {
+    "contracts": 662,
+    "markout60_c": -2.58,
+    "settle_value_c": -4.6
+   }
+  }
+ },
+ "OOS_28nov/B_fix": {
+  "net": -64.52,
+  "traded": 74,
+  "contracts": 1971,
+  "capital": 945.5,
+  "net_c_per_contract": -3.27,
+  "net_pct_capital": -6.82,
+  "unpaired_contract_hours": 423.1,
+  "net_c_per_unpaired_hr": -15.25,
+  "mean_settled_floor": -1.06,
+  "worst_floor": -4.6,
+  "mkts_floor_ge0": 12,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 40,
+    "markout60_c": -3.59,
+    "settle_value_c": 37.94
+   },
+   "complete|floor_up": {
+    "contracts": 917,
+    "markout60_c": -3.5,
+    "settle_value_c": -5.05
+   },
+   "extend|floor_down": {
+    "contracts": 352,
+    "markout60_c": -2.73,
+    "settle_value_c": -0.82
+   },
+   "open|floor_down": {
+    "contracts": 662,
+    "markout60_c": -2.58,
+    "settle_value_c": -4.6
+   }
+  }
+ },
+ "OOS_28nov/C": {
+  "net": -23.52,
+  "traded": 74,
+  "contracts": 1608,
+  "capital": 721.5,
+  "net_c_per_contract": -1.46,
+  "net_pct_capital": -3.26,
+  "unpaired_contract_hours": 607.5,
+  "net_c_per_unpaired_hr": -3.87,
+  "mean_settled_floor": -1.47,
+  "worst_floor": -4.97,
+  "mkts_floor_ge0": 14,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 30,
+    "markout60_c": -1.08,
+    "settle_value_c": 23.08
+   },
+   "complete|floor_up": {
+    "contracts": 619,
+    "markout60_c": -3.51,
+    "settle_value_c": -1.7
+   },
+   "extend|floor_down": {
+    "contracts": 258,
+    "markout60_c": -3.01,
+    "settle_value_c": 5.15
+   },
+   "open|floor_down": {
+    "contracts": 701,
+    "markout60_c": -2.63,
+    "settle_value_c": -4.74
+   }
+  }
+ },
+ "OOS_28nov/C_fix": {
+  "net": -59.71,
+  "traded": 74,
+  "contracts": 1777,
+  "capital": 881.7,
+  "net_c_per_contract": -3.36,
+  "net_pct_capital": -6.77,
+  "unpaired_contract_hours": 265.3,
+  "net_c_per_unpaired_hr": -22.51,
+  "mean_settled_floor": -0.93,
+  "worst_floor": -4.6,
+  "mkts_floor_ge0": 14,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 30,
+    "markout60_c": -1.08,
+    "settle_value_c": 23.08
+   },
+   "complete|floor_up": {
+    "contracts": 837,
+    "markout60_c": -3.42,
+    "settle_value_c": -5.48
+   },
+   "extend|floor_down": {
+    "contracts": 209,
+    "markout60_c": -2.74,
+    "settle_value_c": 5.96
+   },
+   "open|floor_down": {
+    "contracts": 701,
+    "markout60_c": -2.63,
+    "settle_value_c": -4.74
+   }
+  }
+ },
+ "OOS_28nov/C_pair1.00": {
+  "net": -11.59,
+  "traded": 74,
+  "contracts": 1679,
+  "capital": 744.6,
+  "net_c_per_contract": -0.69,
+  "net_pct_capital": -1.56,
+  "unpaired_contract_hours": 569.2,
+  "net_c_per_unpaired_hr": -2.04,
+  "mean_settled_floor": -1.36,
+  "worst_floor": -4.97,
+  "mkts_floor_ge0": 15,
+  "fills": {
+   "complete|floor_down": {
+    "contracts": 35,
+    "markout60_c": -1.86,
+    "settle_value_c": 15.21
+   },
+   "complete|floor_up": {
+    "contracts": 643,
+    "markout60_c": -3.16,
+    "settle_value_c": 1.25
+   },
+   "extend|floor_down": {
+    "contracts": 250,
+    "markout60_c": -3.23,
+    "settle_value_c": 9.13
+   },
+   "open|floor_down": {
+    "contracts": 751,
+    "markout60_c": -2.69,
+    "settle_value_c": -6.36
+   }
+  }
+ }
+}

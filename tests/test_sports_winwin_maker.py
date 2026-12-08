@@ -105,3 +105,9 @@ def test_worst_floor_counts_outstanding_orders():
     f = W.worst_floor(inv, [("YES", D("0.5"), D(4)), ("NO", D("0.45"), D(4))],
                       W.PMUS)
     assert f == D("-2.0")
+
+
+def test_risk_reducing_exempt_default_off_and_rejected_research_flag():
+    from src import sports_winwin_maker as WM
+    for c in (WM.CONFIG_B, WM.CONFIG_C, WM.CONFIG_D, WM.CONFIG_E, WM.CONFIG_F):
+        assert c.risk_reducing_exempt is False
