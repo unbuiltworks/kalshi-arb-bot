@@ -7927,7 +7927,8 @@ class Engine:
         if L5_HYBRID_SHADOW and new > 0:
             self._hybrid_shadow(slug, mk, forced="fill")
 
-    def _evidence_fields(self, slug: str) -> Dict[str, Any]:
+    def _evidence_fields(self, slug: str, side: Any = None,
+                         px: Any = None) -> Dict[str, Any]:
         """EVIDENCE (src/pmus_evidence_capture.py; PMUS_EVIDENCE_ORDER=0
         off): {'ev': fair snapshot + per-source ages + book touch with
         sizes} from memory only, or {} when nothing is known. Logging
@@ -7935,7 +7936,9 @@ class Engine:
         try:
             return EVC.order_fields(
                 slug, self.__dict__.get("_live_fair"),
-                self.__dict__.get("guard"), self.__dict__.get("ws"))
+                self.__dict__.get("guard"), self.__dict__.get("ws"),
+                side=side, px=px, event_state=(getattr(
+                    self.__dict__.get("v"), "states", None) or {}).get(slug))
         except Exception:                                 # noqa: BLE001
             return {}
 
@@ -10302,7 +10305,7 @@ class Engine:
             **({"action": "SELL", "post_only": False} if sell else {}),
             **self.rl_order_meta(slug, side, px),
             **self.rn1_size_meta(mk, side, px, qty, stage),
-            **self._evidence_fields(slug))
+            **self._evidence_fields(slug, side, px))
 
     def submit_spec_block(self, slug: str, px: Any, qty: Any) -> tuple:
         """PMUS_SUBMIT_SPEC_CHECK: (why this order is refused or None, age
@@ -24766,6 +24769,17 @@ class Engine:
         except Exception as exc:                      # noqa: BLE001
             log("discovery_error", err=str(exc)[:160])
             return
+        # recorder alignment: publish the screened slate + held markets for
+        # the full-book recorder (PMUS_SPORTS_CANDIDATES_FILE; off = no-op)
+        try:
+            from src import pmus_sports_candidates as _SC
+            if os.getenv(_SC.WRITE_ENV, "").strip() or \
+                    os.getenv(_SC.PORT_ENV, "").strip():
+                _SC.write([t_["slug"] for t_ in targets],
+                          [s_ for s_, m_ in (self.b.d.get("markets") or {})
+                           .items() if not m_.get("done")])
+        except Exception:                             # noqa: BLE001
+            pass
         if slate() != "live":
             self._game_start.update({t["slug"]: t["game_start"]
                                      for t in targets if "game_start" in t})
@@ -26381,6 +26395,14 @@ def main() -> int:
     except Exception as exc:                             # noqa: BLE001
         log("registry_error", err=f"{type(exc).__name__}:{str(exc)[:160]}")
     venue = Venue()
+    # recorder alignment: read-only candidate list on the private network
+    # (PMUS_SPORTS_CANDIDATES_PORT unset = no-op, never raises)
+    try:
+        from src import pmus_sports_candidates as _SC
+        if _SC.serve() is not None:
+            log("candidates_served", port=os.getenv(_SC.PORT_ENV))
+    except Exception:                                     # noqa: BLE001
+        pass
     global TAPE
     if os.getenv("PMUS_TWO_SIDED_TAPE", "1").strip() != "0":
         try:
@@ -26390,7 +26412,13 @@ def main() -> int:
                 # owner 2026-11-21: keep the 14-18 Nov book tapes for the RN1
                 # replica replay; 0 = never prune. Default unchanged (7).
                 keep_days=int(os.getenv("PMUS_TWO_SIDED_TAPE_KEEP_DAYS",
-                                        "7")))
+                                        "7")),
+                # storage options, all OFF by default (= unchanged files):
+                # gzip | "" ; delta | full ; rolling total bytes, 0 = off
+                compress=os.getenv("PMUS_TWO_SIDED_TAPE_COMPRESS", ""),
+                encoding=os.getenv("PMUS_TWO_SIDED_TAPE_ENCODING", "full"),
+                max_total_bytes=int(os.getenv(
+                    "PMUS_TWO_SIDED_TAPE_MAX_TOTAL_BYTES", "0") or 0))
             EVC.bind_tape(TAPE)
             log("tape_enabled", dir=str(STATE_DIR / "tape"),
                 evidence={k: v for k, v in EVC.stats().items()
@@ -26499,11 +26527,11 @@ def start_completion_replay(venue: "Venue") -> Optional[Any]:
     def run() -> None:
         try:
             from src import pmus_sports_completion_replay as RP
-            files = sorted((STATE_DIR / "tape").glob("tape_*.jsonl"))
-            lines = []
-            for f in files:
-                with open(f, encoding="utf-8") as fh:
-                    lines.extend(fh)
+            from src import pmus_sports_tape as _TP
+            files = _TP.tape_files(STATE_DIR / "tape")
+            # iter_rows: plain or gzip files, delta rows expanded
+            lines = [json.dumps(r, separators=(",", ":"))
+                     for r in _TP.iter_rows(STATE_DIR / "tape")]
             books, events = RP.load(lines)
             st = RP.strands(events)
             slugs = sorted({s["slug"] for s in st})

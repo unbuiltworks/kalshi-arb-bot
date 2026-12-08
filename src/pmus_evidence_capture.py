@@ -334,8 +334,75 @@ def _book_now(slug: str, ws: Any, now: float) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _dec(x: Any):
+    from decimal import Decimal
+    try:
+        return None if x is None else Decimal(str(x))
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+def queue_fields(side: Any, px: Any, bids: Any, asks: Any
+                 ) -> Optional[Dict[str, Any]]:
+    """Depth ahead of a resting BUY at `px` and its estimated queue position.
+
+    The book is the YES book (bids/asks). A YES buy at px rests on the bid
+    side: ahead = displayed bid size at prices > px; a NO buy at px is the
+    YES ask at 1-px: ahead = displayed ask size at prices < 1-px. `at_px`
+    is the size already displayed at our price; joining the back of that
+    level the estimated queue position (contracts in front of us) is
+    ahead + at_px. `complete` is False when our price lies beyond the
+    levels kept (the true depth ahead may be larger). ESTIMATE only:
+    hidden size, our own displayed size and cancels are not modelled."""
+    p = _dec(px)
+    sd = str(side or "").upper()
+    if p is None or sd not in ("YES", "NO"):
+        return None
+    if sd == "YES":
+        rows, ref, better = levels(bids, 50), p, (lambda q: q > p)
+    else:
+        from decimal import Decimal
+        ref = Decimal(1) - p
+        rows, better = levels(asks, 50), (lambda q: q < ref)
+    seen_worse = False
+    from decimal import Decimal
+    ahead_d, at_d = Decimal(0), Decimal(0)
+    for lp, lq in rows:
+        lp_, lq_ = _dec(lp), _dec(lq)
+        if lp_ is None or lq_ is None:
+            continue
+        if better(lp_):
+            ahead_d += lq_
+        elif lp_ == ref:
+            at_d += lq_
+        else:
+            seen_worse = True
+    return {"book_side": "bid" if sd == "YES" else "ask",
+            "ref_px": str(ref), "depth_ahead": str(ahead_d),
+            "at_px": str(at_d), "queue_pos_est": str(ahead_d + at_d),
+            "levels": len(rows), "complete": bool(seen_worse)}
+
+
+EVENT_STATE_KEYS = ("type", "live", "ended", "period", "clock", "elapsed",
+                    "score", "homeScore", "awayScore", "inning", "quarter",
+                    "half", "status", "gameStatus")
+
+
+def event_state_compact(st: Any) -> Optional[Dict[str, Any]]:
+    """Scalar subset of the venue eventState (bounded); None if unknown."""
+    if not isinstance(st, Mapping) or not st:
+        return None
+    out = {k: st.get(k) for k in EVENT_STATE_KEYS
+           if k in st and not isinstance(st.get(k), (Mapping, list))}
+    if not out:
+        out = {k: v for k, v in list(st.items())[:8]
+               if isinstance(v, (str, int, float, bool)) or v is None}
+    return out or None
+
+
 def order_fields(slug: str, live_fair: Any = None, guard: Any = None,
-                 ws: Any = None) -> Dict[str, Any]:
+                 ws: Any = None, side: Any = None, px: Any = None,
+                 event_state: Any = None) -> Dict[str, Any]:
     """{'ev': {...}} for an ORDER / FILL line, or {} when off or nothing is
     known. Memory reads only. Never raises."""
     if not ORDER_ON:
@@ -351,6 +418,15 @@ def order_fields(slug: str, live_fair: Any = None, guard: Any = None,
                 f = fair_compact(got)
                 lt = (getattr(live_fair, "last_t", None) or {}).get(slug)
                 f["ago_s"] = None if lt is None else _r(now - lt)
+                # fair-value age at decision: seconds since compute plus
+                # the chosen source's own age at compute (None if unknown)
+                try:
+                    sa = (f.get("age") or {}).get(f.get("src"))
+                    f["age_s"] = None if f["ago_s"] is None else _r(
+                        float(f["ago_s"]) + (float(sa) if sa is not None
+                                             else 0.0))
+                except (TypeError, ValueError):
+                    f["age_s"] = f["ago_s"]
                 ev["fair"] = f
             kr = getattr(live_fair, "kalshi", None)
             rd = getattr(kr, "reading", None)
@@ -375,6 +451,17 @@ def order_fields(slug: str, live_fair: Any = None, guard: Any = None,
         bk = _book_now(slug, ws, now)
         if bk:
             ev["book"] = bk
+        if px is not None and side is not None:
+            d = (getattr(_tape, "depth", None) or {}).get(slug) \
+                if _tape is not None else None
+            if d:
+                q = queue_fields(side, px, d.get("bids"), d.get("asks"))
+                if q:
+                    q["age_s"] = _r(now - float(d["rt"]))
+                    ev["queue"] = q
+        es = event_state_compact(event_state)
+        if es:
+            ev["event_state"] = es
         return {"ev": ev} if ev else {}
     except Exception:                                     # noqa: BLE001
         return {}

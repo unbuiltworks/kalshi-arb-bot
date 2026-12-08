@@ -55,14 +55,17 @@ def stream(tape_dir: Path, lim: Mapping[str, float], stop: Dict[str, Any]
     """Records of the newest `max_files` tape files, oldest first, file by
     file (each file is append-ordered in time). Stops at the first cap and
     records which one in `stop`."""
-    files = sorted(Path(tape_dir).glob("tape_*.jsonl"))[-lim["max_files"]:] \
+    from src import pmus_sports_tape as _TP   # file listing + gzip reader
+    tape_files, iter_lines = _TP.tape_files, _TP.iter_lines
+    files = tape_files(Path(tape_dir))[-lim["max_files"]:] \
         if lim["max_files"] > 0 else []
     stop.update(files=[f.name for f in files], bytes=0, records=0,
                 stopped=None)
     deadline = time.monotonic() + lim["max_s"]
     for f in files:
-        with open(f, "r", encoding="utf-8") as fh:
-            for line in fh:
+        last: Dict[str, Any] = {}        # delta-encoded tapes ("bd" rows)
+        for line in iter_lines(f):
+            if line:
                 stop["bytes"] += len(line)
                 if stop["bytes"] > lim["max_bytes"]:
                     stop["stopped"] = "max_bytes"
@@ -79,6 +82,13 @@ def stream(tape_dir: Path, lim: Mapping[str, float], stop: Dict[str, Any]
                     continue
                 if not isinstance(r, dict) or r.get("t") is None:
                     continue
+                if r.get("k") == "book":
+                    last[r.get("slug")] = (r.get("bids"), r.get("asks"))
+                elif r.get("k") == "bd":
+                    pb, pa = last.get(r.get("slug"), ([], []))
+                    b, a = r.pop("b", pb), r.pop("a", pa)
+                    last[r.get("slug")] = (b, a)
+                    r.update(k="book", bids=b, asks=a)
                 stop["records"] += 1
                 if stop["records"] % 500 == 0:
                     time.sleep(0.001)          # yield the GIL to the loop
