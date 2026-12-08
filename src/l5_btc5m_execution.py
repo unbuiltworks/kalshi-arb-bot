@@ -868,6 +868,22 @@ class Btc5mExecutor:
         if acct["total_usd"] + notional > cap:
             return refuse("ACCOUNT_EXPOSURE_CAP", total_usd=acct["total_usd"],
                           other_usd=acct["other_usd"], cap_usd=cap)
+        # SHARED LANE ALLOCATION (refuse-only; off unless
+        # L5_LANE_ALLOCATION_PATH is set). The block is the publisher's
+        # venue-authoritative block, handed in by the runner each tick.
+        from src import l5_lane_allocation as LA
+        if LA.path_on() is not None:
+            _, reducing = self._order_class(market, side, qty)
+            g = LA.lane_gate(
+                lane=LA.BTC5M_LANE, add_usd=notional,
+                block=getattr(self, "lane_block", None),
+                open_by_lane={LA.BTC5M_LANE: acct["own_usd"],
+                              "_OTHER": acct["other_usd"]},
+                now=now or dt.datetime.now(dt.timezone.utc),
+                reducing=reducing)
+            report["exposure"]["lane_allocation"] = g
+            if not g.get("ok"):
+                return refuse(str(g.get("reason")))
         # THE AUTHORIZATION CLAIM. The owner's approval for THIS 5-minute
         # window, the strategy's own exposure and day-result limits from
         # that approval, the shared submission budgets, and this order's

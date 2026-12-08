@@ -196,7 +196,8 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
         return no("ACCOUNT_DAILY_LOSS_HALT", **out)
     if -life_all >= cum:
         return no("ACCOUNT_CUMULATIVE_LOSS_CEILING", **out)
-    return dict(out, ok=True, reason=None)
+    return dict(out, ok=True, reason=None,
+                venue_authoritative=risk.get("venue_authoritative"))
 
 
 def shared_halt(url: str) -> Dict[str, Any]:
@@ -463,6 +464,8 @@ class Session:
         except ValueError:
             return {"ok": False, "reason": "OWN_SETTLED_RESULT_UNREADABLE"}
         r = self.risk_fn(self._now(), own)
+        #: the shared lane allocation reads the same published block
+        self.ex.lane_block = r.get("venue_authoritative")
         if not r.get("ok"):
             return {"ok": False, "reason": "ACCOUNT_RISK:%s" % r.get("reason"),
                     "risk": dict(r)}

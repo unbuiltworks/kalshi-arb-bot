@@ -2290,6 +2290,24 @@ class Runner:
         # recorder (`getattr(..., None)` at the call site) rather than a
         # different constructor.
         self.executor.fill_calibration = self.fill_calibration
+        # SHARED LANE ALLOCATION (refuse-only, off unless
+        # L5_LANE_ALLOCATION_PATH is set): the executor reads the block this
+        # process publishes and this lane's own open exposure (filled
+        # committed cost + resting holds). Unreadable -> refuses.
+        self.executor.lane_name = os.environ.get(
+            "L5_LANE_ALLOCATION_LANE") or "pmus-sports-two-sided"
+        self.executor.lane_block_fn = lambda: getattr(
+            getattr(self, "_venue_auth", None), "last", None)
+
+        def _lane_open() -> Dict[str, Any]:
+            from src import l5_account_journal as _AJ
+            holds = _AJ.order_holds(self.store.state)
+            if holds is None:
+                raise ValueError("order holds unreadable")
+            filled = sum((D(str(v)) for v in
+                          (self.store.committed() or {}).values()), D(0))
+            return {self.executor.lane_name: filled + holds}
+        self.executor.lane_open_fn = _lane_open
         # AND THE STORE, because `apply_order_progress` is where a venue fill
         # is actually booked and is reached by four call sites -- this
         # reconcile, the executor's terminal self-call, and the deadman

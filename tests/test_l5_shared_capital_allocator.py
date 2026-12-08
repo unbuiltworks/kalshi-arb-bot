@@ -327,3 +327,171 @@ class TestAggregateCap:
                       confirm=bool(i % 2))
             a.reload(10 * (i + 1))
             assert sum(a.effective.values()) <= 1
+
+
+# ------------------------------------------------- lane pre-submission gates
+from tests import test_l5_venue_authoritative as TVA  # noqa: E402
+
+
+def va_block(shares, at=None):
+    b = TVA.build(lane_shares=shares)
+    assert b["status"] == VA.OK, b
+    if at is not None:
+        b = VA.seal(dict(b, as_of_utc=VA.iso(at)))
+    return b
+
+
+@pytest.fixture()
+def alloc_on(monkeypatch, tmp_path):
+    monkeypatch.setenv(LA.PATH_ENV, str(tmp_path / "alloc.json"))
+
+
+class TestLaneGate:
+
+    def test_off_reads_nothing(self, monkeypatch):
+        monkeypatch.delenv(LA.PATH_ENV, raising=False)
+        g = LA.lane_gate(lane=BT, add_usd="1000", block=None,
+                         open_by_lane={}, now=TVA.NOW)
+        assert g["ok"] and g["off"]
+
+    def test_on_admits_within_share(self, alloc_on):
+        b = va_block("BTC5M=0.5,%s=0.5" % SP)
+        room = D(b["headroom_usd"]) * D("0.5")
+        g = LA.lane_gate(lane=BT, add_usd=room - 1, block=b,
+                         open_by_lane={BT: 0}, now=TVA.NOW)
+        assert g["ok"], g
+        g = LA.lane_gate(lane=BT, add_usd=room + 1, block=b,
+                         open_by_lane={BT: 0}, now=TVA.NOW)
+        assert g["reason"] == "LANE_ALLOCATION:LANE_SHARE_EXCEEDED"
+
+    def test_aggregate_includes_other_lanes(self, alloc_on):
+        b = va_block("BTC5M=0.5,%s=0.5" % SP)
+        h = D(b["headroom_usd"])
+        g = LA.lane_gate(lane=BT, add_usd="1", block=b,
+                         open_by_lane={BT: 0, "_OTHER": h}, now=TVA.NOW)
+        assert g["reason"] == "LANE_ALLOCATION:AGGREGATE_HEADROOM_EXCEEDED"
+
+    @pytest.mark.parametrize("block,why", [
+        (None, "NOT_PUBLISHED"), ("stale", "STALE"),
+        ("noshare", "NO_SHARE_FOR_LANE"), ("zero", "ACCOUNT_CUMULATIVE")])
+    def test_fail_closed(self, alloc_on, block, why):
+        if block == "stale":
+            block = va_block("BTC5M=1",
+                             at=TVA.NOW - dt.timedelta(seconds=60))
+        elif block == "noshare":
+            block = va_block("%s=1" % SP)
+        elif block == "zero":
+            block = va_block("BTC5M=0,%s=1" % SP)
+        g = LA.lane_gate(lane=BT, add_usd="0.10", block=block,
+                         open_by_lane={BT: 0}, now=TVA.NOW)
+        assert not g["ok"] and why in g["reason"], g
+
+    def test_reducing_passes_even_with_zero_share(self, alloc_on):
+        g = LA.lane_gate(lane=BT, add_usd="5", block=None,
+                         open_by_lane={}, now=TVA.NOW, reducing=True)
+        assert g["ok"]
+
+
+class TestBtc5mGateWiring:
+    """The BTC5m executor's pre-submission path, with the real rig."""
+
+    def _rig(self, tmp_path, monkeypatch):
+        from tests import test_l5_btc5m_execution as TB
+        for k in TB.ENV:
+            monkeypatch.delenv(k, raising=False)
+        TB.authorize_5m(monkeypatch, tmp_path, now_fn=lambda: TB.T0,
+                        starts=(TB.W_1200, TB.W_1205))
+        for k, v in TB.ARMED.items():
+            monkeypatch.setenv(k, v)
+        return TB, TB.Rig(tmp_path)
+
+    def test_off_places_as_before(self, tmp_path, monkeypatch):
+        monkeypatch.delenv(LA.PATH_ENV, raising=False)
+        TB, rig = self._rig(tmp_path, monkeypatch)
+        rep = rig.step()
+        assert rig.sent() == [TB.FIRST], rep
+
+    def test_on_without_block_refuses(self, tmp_path, monkeypatch):
+        TB, rig = self._rig(tmp_path, monkeypatch)
+        monkeypatch.setenv(LA.PATH_ENV, str(tmp_path / "a.json"))
+        rep = rig.step()
+        assert rig.venue.sent == []
+        assert TB.reasons(rep) == [
+            "LANE_ALLOCATION:VENUE_AUTHORITATIVE:NOT_PUBLISHED"]
+
+    def test_on_with_share_places_then_switch_refuses(
+            self, tmp_path, monkeypatch):
+        TB, rig = self._rig(tmp_path, monkeypatch)
+        monkeypatch.setenv(LA.PATH_ENV, str(tmp_path / "a.json"))
+        rig.ex.lane_block = va_block("BTC5M=1", at=TB.T0)
+        rep = rig.step()
+        assert rig.sent() == [TB.FIRST], rep
+        assert rep["exposure"]["lane_allocation"]["ok"]
+        # the owner moves the whole share to sports: the next add refuses
+        rig.tick(1)
+        rig.ex.lane_block = va_block("BTC5M=0,%s=1" % SP, at=rig.now)
+        TB.scripted(monkeypatch, TB.place(side="DOWN", price="0.30", qty="0.20"))
+        rep = rig.step()
+        assert any("LANE_ALLOCATION" in r for r in TB.reasons(rep)), (
+            TB.reasons(rep), rep.get("would_submit"), rep.get("action"))
+        assert len(rig.venue.sent) == 1
+
+
+class TestSportsGateWiring:
+    """FaithfulExecutor.lane_allocation_check with a minimal store."""
+
+    class Store:
+        def __init__(self, resid="0", out="0"):
+            self.r, self.o = D(resid), D(out)
+
+        def residual(self, m):
+            return self.r
+
+        def outstanding_residual(self, m):
+            return self.o
+
+    def _ex(self, store, block, open_usd):
+        from src import l5_live_execution as LX
+        ex = LX.FaithfulExecutor.__new__(LX.FaithfulExecutor)
+        ex.store = store
+        ex.lane_name = SP
+        ex.lane_block_fn = lambda: block
+        ex.lane_open_fn = lambda: {SP: D(open_usd)}
+        return ex
+
+    def _now_block(self, shares):
+        return va_block(shares, at=dt.datetime.now(dt.timezone.utc))
+
+    def test_off(self, monkeypatch):
+        monkeypatch.delenv(LA.PATH_ENV, raising=False)
+        from src import l5_live_execution as LX
+        ex = LX.FaithfulExecutor.__new__(LX.FaithfulExecutor)
+        assert ex.lane_allocation_check({})["off"]
+
+    def test_add_admitted_and_refused(self, alloc_on):
+        intent = {"market": "m", "side": "UP", "price": "0.40", "qty": "5"}
+        ok = self._ex(self.Store(out="5"), self._now_block("%s=1" % SP), "2")
+        assert ok.lane_allocation_check(intent)["ok"]
+        no = self._ex(self.Store(out="5"),
+                      self._now_block("BTC5M=1,%s=0" % SP), "2")
+        assert not no.lane_allocation_check(intent)["ok"]
+
+    def test_completion_passes_with_zero_share(self, alloc_on):
+        intent = {"market": "m", "side": "DOWN", "price": "0.50", "qty": "5"}
+        ex = self._ex(self.Store(resid="5", out="-5"),
+                      self._now_block("BTC5M=1,%s=0" % SP), "2")
+        assert ex.lane_allocation_check(intent)["ok"]
+
+    def test_not_wired_or_unreadable_refuses(self, alloc_on):
+        from src import l5_live_execution as LX
+        intent = {"market": "m", "side": "UP", "price": "0.40", "qty": "5"}
+        ex = LX.FaithfulExecutor.__new__(LX.FaithfulExecutor)
+        ex.store = self.Store(out="5")
+        assert ex.lane_allocation_check(intent)["reason"] == \
+            "LANE_ALLOCATION:NOT_WIRED"
+        ex = self._ex(self.Store(out="5"), self._now_block("%s=1" % SP), "2")
+
+        def boom():
+            raise ValueError("x")
+        ex.lane_open_fn = boom
+        assert "ERROR" in ex.lane_allocation_check(intent)["reason"]

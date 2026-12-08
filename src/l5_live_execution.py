@@ -11698,6 +11698,46 @@ class FaithfulExecutor:
     # and REFUSES rather than assumes. It is deliberately redundant: if the
     # first gate is right, this one never fires.
 
+    def lane_allocation_check(self, intent: Mapping[str, Any]
+                              ) -> Dict[str, Any]:
+        """Shared lane allocation, REFUSE-ONLY, off unless
+        L5_LANE_ALLOCATION_PATH is set. `lane_block_fn` (installed by the
+        runner) returns the published venue-authoritative block;
+        `lane_open_fn` returns {lane: open usd}, this order included.
+        Missing either while on refuses. Called after record_submit, so
+        this order is already in `outstanding_residual`: an order that
+        leaves |net| strictly smaller is risk-reducing and passes."""
+        from src import l5_lane_allocation as LA
+        if LA.path_on() is None:
+            return {"ok": True, "reason": None, "off": True}
+        try:
+            market = str(intent.get("market"))
+            side = str(intent.get("_side") or intent.get("side")).upper()
+            q = D(str(intent.get("qty")))
+            add = D(str(intent.get("price"))) * q
+            after = (D(str(self.store.residual(market)))
+                     + D(str(self.store.outstanding_residual(market))))
+            before = after - (q if side == UP else -q)
+            reducing = abs(after) < abs(before)
+            block_fn = getattr(self, "lane_block_fn", None)
+            open_fn = getattr(self, "lane_open_fn", None)
+            if block_fn is None or open_fn is None:
+                return {"ok": False, "reason": "LANE_ALLOCATION:NOT_WIRED"}
+            lane = getattr(self, "lane_name", LA.SPORTS_LANE)
+            open_by = dict(open_fn())
+            #: this order is already recorded; do not count it twice
+            own = D(str(open_by.get(lane, 0)))
+            open_by[lane] = max(D(0), own - add)
+            return LA.lane_gate(
+                lane=lane, add_usd=add, block=block_fn(),
+                open_by_lane=open_by,
+                now=dt.datetime.now(dt.timezone.utc), reducing=reducing)
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            return {"ok": False,
+                    "reason": "LANE_ALLOCATION:ERROR:%s" % type(exc).__name__}
+
     def final_residual_guard(self, market: str, side: str, qty: Any,
                              *, coid: Optional[str] = None,
                              ) -> Dict[str, Any]:
@@ -13890,6 +13930,13 @@ class FaithfulExecutor:
             # so a refusal here terminates it rather than leaving it pending:
             # the claim is spent either way, which is the conservative
             # direction and is what the claim is for.
+            _lag = self.lane_allocation_check(intent)
+            prov.note("LANE_ALLOCATION", _lag)
+            if not _lag.get("ok"):
+                self.store.terminate_order(
+                    coid, reason=str(_lag.get("reason")))
+                return prov.refuse("SAFETY_OVERLAY",
+                                   str(_lag.get("reason")))
             _frg = self.final_residual_guard(
                 market, dec["side"], tr["qty"], coid=coid)
             prov.note("FINAL_RESIDUAL_GUARD", _frg)

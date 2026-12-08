@@ -248,3 +248,44 @@ def current_shares(holder: Any, now: float,
     s = alloc.shares_string()
     #: no lanes known at all: publish an explicit refusal, not "unset"
     return s if s is not None else "NONE=0"
+
+
+# ------------------------------------------------- lane pre-submission gate
+SPORTS_LANE = "pmus-sports-two-sided"
+BTC5M_LANE = "BTC5M"
+
+
+def lane_gate(*, lane: str, add_usd: Any, block: Any,
+              open_by_lane: Mapping[str, Any], now: Any,
+              reducing: bool = False,
+              env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
+    """REFUSE-ONLY check a lane runs before submitting an add. OFF (always
+    ok, nothing read) unless L5_LANE_ALLOCATION_PATH is set in the lane's
+    own environment. On: the published venue-authoritative block must be OK
+    and fresh (VA.evaluate), name a share for this lane, and the add must fit
+    both the lane's share of headroom and the account headroom after all
+    lanes' open exposure (`admit`). A risk-reducing order (it can only lower
+    the unmatched quantity) is never refused here. Any fault refuses."""
+    if path_on(env) is None:
+        return {"ok": True, "reason": None, "off": True}
+    if reducing:
+        return {"ok": True, "reason": None, "reducing": True}
+    try:
+        from src import l5_venue_authoritative as VA
+        v = VA.evaluate(block, now=now, lane=lane)
+        if not v.get("ok"):
+            return {"ok": False,
+                    "reason": "LANE_ALLOCATION:%s" % v.get("reason")}
+        shares = VA.parse_shares(block.get("lane_shares"))
+        if not isinstance(shares, dict):
+            return {"ok": False, "reason": "LANE_ALLOCATION:SHARES"}
+        r = admit(lane=lane, add_usd=add_usd,
+                  headroom_usd=block.get("headroom_usd"), shares=shares,
+                  open_by_lane=open_by_lane,
+                  ceiling_usd=block.get("ceiling_usd"))
+    except Exception as exc:                                   # noqa: BLE001
+        return {"ok": False,
+                "reason": "LANE_ALLOCATION:ERROR:%s" % type(exc).__name__}
+    if not r.get("ok"):
+        return dict(r, reason="LANE_ALLOCATION:%s" % r.get("reason"))
+    return r
