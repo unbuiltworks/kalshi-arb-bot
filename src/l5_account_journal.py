@@ -76,6 +76,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from src import l5_account_snapshot as SNAP
 from src import l5_cost_basis_audit as CBA
+from src import l5_lane_allocation as LA
 from src import l5_venue_basis as VB
 from src import l5_venue_basis_report as VBR
 from src import l5_venue_cost_attestation as VCA
@@ -132,6 +133,45 @@ INCENTIVE = (REBATE,)
 EQUITY_NET_OF_FLOWS_ENV = "L5_ACCOUNT_EQUITY_NET_OF_FLOWS"
 #: "lane=share,lane=share"; unset, no lane budget is published
 LANE_SHARES_ENV = "L5_ACCOUNT_LANE_SHARES"
+#: PROPOSAL, OFF unless exactly "1": resume from the durable checkpoint at
+#: boot instead of forcing a complete venue pass (see Ingest.resume_from)
+RESUME_ENV = "L5_ACCOUNT_JOURNAL_RESUME"
+
+
+def resume_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    return str((os.environ if env is None else env).get(RESUME_ENV, "")
+               or "") == "1"
+
+
+def checkpoint_age_s(journal: "Journal", wall: dt.datetime
+                     ) -> Tuple[Optional[float], str]:
+    """(age of the persisted complete pass, reason). The age is None -- and
+    the boot must make a complete pass -- unless the on-disk checkpoint is
+    exactly the chain that was replayed: not corrupt, no torn tail, and the
+    cursor's recorded head and event count equal the verified chain's. A
+    process killed between an append and note_pass fails this check and
+    falls back to a complete pass (never to a weaker claim)."""
+    c = journal.cursor
+    if journal.corrupt is not None:
+        return None, "JOURNAL_CORRUPT"
+    if journal.torn_tail:
+        return None, "TORN_TAIL"
+    raw = c.get("full_pass_utc")
+    if not raw:
+        return None, "NO_COMPLETE_PASS"
+    try:
+        t = dt.datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return None, "FULL_PASS_UNREADABLE"
+    if t.tzinfo is None:
+        return None, "FULL_PASS_UNREADABLE"
+    if c.get("head") != journal.head or \
+            int(c.get("events") or -1) != len(journal.events):
+        return None, "CHECKPOINT_NOT_AT_HEAD"
+    age = (wall - t).total_seconds()
+    if age < 0 or age >= FULL_REFRESH_S:
+        return None, "CHECKPOINT_TOO_OLD"
+    return age, "RESUMED"
 
 #: venue activity type (lower case) -> (category, sign rule)
 #:   "+": +|amount|   "-": -|amount|   "=": as the venue states it
@@ -567,6 +607,28 @@ class Ingest:
         self.last_full_mono: Optional[float] = None
         self.last_pass_mono: Optional[float] = None
         self.wall = lambda: dt.datetime.now(dt.timezone.utc)
+        self.resume: Optional[Dict[str, Any]] = None
+
+    def resume_from(self, journal: Journal, now: float) -> Dict[str, Any]:
+        """Once per process. Without this, `last_full_mono` is None at every
+        boot, so the first pass is ALWAYS complete (cursor=None to the
+        venue's eof) however recent the persisted complete pass is -- the
+        restart delay. With RESUME_ENV on and a verified checkpoint, the
+        persisted pass is credited at its true age: the first pass is a
+        short overlap pass and the next complete one falls due on the
+        ordinary FULL_REFRESH_S clock."""
+        if self.resume is not None:
+            return self.resume
+        age, why = (None, "OFF")
+        if resume_on():
+            age, why = checkpoint_age_s(journal, self.wall())
+        if age is not None:
+            self.last_full_mono = float(now) - age
+            self.last_pass_mono = None          # a short pass runs at once
+        self.resume = {"resumed": age is not None, "reason": why,
+                       "full_pass_age_s": None if age is None
+                       else round(age, 1)}
+        return self.resume
 
     def step(self, journal: Journal, transport: Any, now: float
              ) -> Dict[str, Any]:
@@ -578,6 +640,7 @@ class Ingest:
                 or now - self.last_step < VCA.STEP_INTERVAL_S:
             return {"idle": "PACED"}
         if self._walk is None:
+            self.resume_from(journal, now)
             need_full = (not journal.cursor.get("full_pass_utc")
                          or self.last_full_mono is None
                          or now - self.last_full_mono >= FULL_REFRESH_S)
@@ -1750,7 +1813,7 @@ class Publisher:
         return _sha(SNAP.canonical_json([
             journal.head, journal.corrections_head, journal.corrupt,
             bool(journal.cursor.get("full_pass_utc")),
-            os.environ.get(APPROVED_ENV),
+            os.environ.get(APPROVED_ENV), kw.get("lane_shares"),
             len(st.get("retired_markets") or {}),
             len(st.get("accounting_rebase_log") or []),
             st.get("cash_anchor"), sorted((st.get("positions") or {}).items()),
@@ -1798,8 +1861,8 @@ class Publisher:
             last_cash_verdict=last,
             equity_net_of_flows=str(os.environ.get(
                 EQUITY_NET_OF_FLOWS_ENV, "") or "") == "1",
-            lane_shares=os.environ.get(LANE_SHARES_ENV),
-            approved_hash=os.environ.get(APPROVED_ENV), **kw)
+            approved_hash=os.environ.get(APPROVED_ENV),
+            **dict({"lane_shares": os.environ.get(LANE_SHARES_ENV)}, **kw))
         rec = snap["reconciliation"]
         if rec["positions"].get("mismatch_count"):
             if self._mismatch_since is None:
@@ -1934,6 +1997,7 @@ def step(runner: Any, now: float, *, emit: Any = None,
             cash_age_s=(None if cash_t is None
                         else round(float(now) - cash_t, 1)),
             order_holds=order_holds(st), venue_positions=positions,
+            lane_shares=LA.current_shares(runner, float(now)),
             ledger_unresolved=(None if not isinstance(unres, Mapping)
                                else unres.get("count")))
         pub.last_error = None

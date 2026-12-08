@@ -206,6 +206,7 @@ COPY src/l5_account_snapshot.py src/l5_account_snapshot.py
 COPY src/l5_account_journal.py src/l5_account_journal.py
 COPY src/l5_venue_authoritative.py src/l5_venue_authoritative.py
 COPY src/l5_venue_authoritative_publish.py src/l5_venue_authoritative_publish.py
+COPY src/l5_lane_allocation.py src/l5_lane_allocation.py
 COPY src/l5_venue_reconciliation_register.json src/l5_venue_reconciliation_register.json
 COPY config/venue_superset_manifest_20261120.json config/venue_superset_manifest_20261120.json
 # The blocked-arm switch gate, called from the HEARTBEAT when

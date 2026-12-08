@@ -14,6 +14,7 @@ import json
 import os
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from src import l5_lane_allocation as LA
 from src import l5_venue_authoritative as VA
 
 PUBLISH_ENV = "L5_VENUE_AUTHORITATIVE_PUBLISH"
@@ -105,7 +106,8 @@ class State:
 
 
 def build(st: State, *, journal: Any, ceiling: Any, now: dt.datetime,
-          boots: int = 0) -> Dict[str, Any]:
+          boots: int = 0, lane_shares: Any = None,
+          shares_given: bool = False) -> Dict[str, Any]:
     ji = journal_inputs(journal)
     cash, cash_t = st.cash_before(VA.when(ji["journal"]["last_pass_utc"]))
     st.n += 1
@@ -115,7 +117,8 @@ def build(st: State, *, journal: Any, ceiling: Any, now: dt.datetime,
         unreadable_keys=ji["unreadable_keys"],
         paid_earnings_usd=ji["paid_earnings_usd"], journal=ji["journal"],
         register=st.register,
-        lane_shares=os.environ.get(SHARES_ENV))
+        lane_shares=(lane_shares if shares_given
+                     else os.environ.get(SHARES_ENV)))
 
 
 def step(runner: Any, now: float, wall: Optional[dt.datetime] = None,
@@ -141,7 +144,9 @@ def step(runner: Any, now: float, wall: Optional[dt.datetime] = None,
         blk = build(st, journal=pub.journal, now=wall,
                     ceiling=runner.account_risk_line().get(
                         "cumulative_loss_ceiling_usd"),
-                    boots=int(pub.journal.cursor.get("boots") or 0))
+                    boots=int(pub.journal.cursor.get("boots") or 0),
+                    lane_shares=LA.current_shares(runner, float(now)),
+                    shares_given=True)
     except BaseException as exc:                               # noqa: BLE001
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
