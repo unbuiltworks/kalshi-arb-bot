@@ -125,8 +125,15 @@ class TestCheckpointResume:
         out, t = run_until_pass(ing, j, Feed(pages))
         assert out["pass"]["complete"] is False
         # one hour later (6 h after the persisted pass) a complete one is due
-        out, _ = run_until_pass(ing, j, Feed(pages), t + 3600)
+        feed = Feed(pages)
+        out, t = run_until_pass(ing, j, feed, t + 3600)
+        if not out["pass"]["complete"]:
+            #: the short pass that keeps running beside the complete walk
+            #: is recorded first; the complete walk is under way and ends
+            assert ing._walk is not None and ing._walk["full"] is True
+            out, _ = run_until_pass(ing, j, feed, t)
         assert out["pass"]["complete"] is True
+        assert out["pass"]["pages"] == len(pages)
 
 
 # ------------------------------------------------- allocation document
