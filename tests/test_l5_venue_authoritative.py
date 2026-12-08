@@ -284,3 +284,132 @@ def test_lane_mode_default_off():
     assert VA.lane_mode({VA.LANE_MODE_ENV: "enforce"}) == VA.ENFORCE
     assert VA.lane_mode({VA.LANE_MODE_ENV: "1"}) == VA.OFF
     assert VAP.publish_on({}) is False
+
+
+# ------------------------------------- owner matrix 2026-12-08 (items 2-4)
+
+from tests.test_l5_account_journal import fill  # noqa: E402
+
+
+def _journal_figure(tmp_path, extra=(), earnings=(), cash="293.4641"):
+    j = AJ.Journal(str(tmp_path))
+    j.ingest([_raw(*r) for r in audit_rows()] + list(extra))
+    if earnings:
+        j.ingest(list(earnings), source="earnings")
+    st = VAP.State()
+    st.note_cash(VA.when(CASH_T), cash)
+    j.cursor["full_pass_utc"] = j.cursor["last_pass_utc"] = PASS_T
+    return VAP.build(st, journal=j, ceiling="85", now=NOW)
+
+
+def test_exactly_once_each_flow_class(tmp_path):
+    b = _journal_figure(tmp_path)
+    by = b["non_trade_flows_by_class"]
+    # the 300 of deposits predate the anchor: inside the opening balance
+    assert by["EXTERNAL_CAPITAL"] == "0"
+    assert by["PROMOTIONAL_BONUS"] == "10"
+    assert by["INTERNAL_TRANSFER"] == "18.06"      # six reward transfers
+    assert by["STRATEGY_INCENTIVE"] == "1.31"      # the one taker rebate
+    assert b["inputs"]["cash_rows_since_anchor"] == 9
+    # a deposit after the anchor counts once, as capital, not as trading
+    dep = _raw("ACTIVITY_TYPE_ACCOUNT_DEPOSIT", "DEP-X",
+               "2026-12-01T00:00:00Z", "50")
+    b2 = _journal_figure(tmp_path / "d", extra=[dep, copy.deepcopy(dep)],
+                         cash="343.4641")
+    assert b2["non_trade_flows_by_class"]["EXTERNAL_CAPITAL"] == "50"
+    assert b2["headroom_usd"] == "10.7485"
+
+
+def test_fees_inside_fills_are_not_a_flow(tmp_path):
+    """A fill (with its fee) is trade cash, already in the balance: adding
+    one to the journal does not change the figure."""
+    f = fill("aec-x", "UP", "2", "0.40", "T-1", "V-1",
+             t="2026-12-01T00:00:00Z")
+    b = _journal_figure(tmp_path, extra=[f])
+    assert b["headroom_usd"] == "10.7485"
+    assert b["non_trade_flows_usd"] == "29.37"
+
+
+def test_reward_as_transfer_and_earning_counts_once(tmp_path):
+    e = {"id": "e1", "marketSlug": "m", "date": "2026-11-19",
+         "status": "PAID", "reward": "8.66"}
+    b = _journal_figure(tmp_path, earnings=[e, dict(e)])
+    assert b["non_trade_flows_by_class"]["INTERNAL_TRANSFER"] == "18.06"
+    assert b["incentives"]["transfers_matched_to_paid_earnings_usd"] == "8.66"
+    assert b["headroom_usd"] == "10.7485"
+
+
+def test_replay_twice_changes_nothing(tmp_path):
+    a1 = _journal_figure(tmp_path)
+    j = AJ.Journal(str(tmp_path))
+    n = len(j.events)
+    j.ingest([_raw(*r) for r in audit_rows()])
+    assert len(j.events) == n
+    a2 = _journal_figure(tmp_path)
+    for k in ("trading_only_usd", "headroom_usd", "non_trade_flows_by_class",
+              "incentives"):
+        assert a1[k] == a2[k]
+
+
+def test_historical_losses_carried_not_reset():
+    """The whole result since the pinned anchor stays against the ceiling;
+    the figure equals the owner's -74.2515 and no input can move the anchor."""
+    b = build()
+    assert D(b["lifetime_for_ceiling_usd"]) == D("-74.2515")
+    assert b["anchor"] == {"utc": "2026-11-16T00:11:52Z",
+                           "cash_usd": "338.3456"}
+
+
+def _resealed(**over):
+    b = dict(build())
+    b.update(over)
+    return VA.seal(b)
+
+
+@pytest.mark.parametrize("blk,code", [
+    (None, "NOT_PUBLISHED"),
+    ("stale", "STALE"),
+    (lambda: build(journal=journal(full_pass_utc=None)),
+     "JOURNAL_NO_COMPLETE_PASS"),
+    (lambda: _resealed(trading_only_usd="-60"), "IDENTITY_FAILED"),
+    (lambda: _resealed(anchor={"utc": "2026-12-07T21:26:00Z",
+                               "cash_usd": "293.4641"}),
+     "ANCHOR_NOT_PINNED"),
+    (lambda: _resealed(schema="l5-venue-authoritative/0"), "SCHEMA"),
+    (lambda: build(register=[{"id": "x", "status": "OPEN"}]),
+     "REGISTER_OPEN:x"),
+])
+def test_enforce_matrix_distinct_reason_codes(blk, code):
+    now = NOW
+    if blk == "stale":
+        blk, now = build(), NOW + dt.timedelta(seconds=31)
+    elif callable(blk):
+        blk = blk()
+    v = VA.evaluate(blk, now=now, ceiling="85")
+    assert v["ok"] is False and v["reason"] == "VENUE_AUTHORITATIVE:" + code
+
+
+def test_disjoint_shares_both_lanes_same_snapshot_cannot_overcommit():
+    """The race: both lanes read the SAME block at the same instant and each
+    commits its whole room. Together they stay inside 10.7485."""
+    b = build(lane_shares="pmus-sports-two-sided=0.5,L5_BTC5M=0.5")
+    s = VA.evaluate(b, now=NOW, lane="pmus-sports-two-sided")
+    c = VA.evaluate(b, now=NOW, lane="L5_BTC5M")
+    assert s["lane_headroom_usd"] == c["lane_headroom_usd"] == "5.3742"
+    assert D(s["lane_headroom_usd"]) + D(c["lane_headroom_usd"]) \
+        <= D(b["headroom_usd"])
+    # the next block after both committed (holds out of buying power)
+    nxt = build(cash_usd=str(D("293.4641") - D("10.7484")),
+                lane_shares="pmus-sports-two-sided=0.5,L5_BTC5M=0.5")
+    assert D(nxt["headroom_usd"]) == D("0.0001")
+    # uneven shares, a lane without a share, unset shares, over-allocation
+    u = build(lane_shares="pmus-sports-two-sided=0.7,L5_BTC5M=0.3")
+    assert D(VA.evaluate(u, now=NOW, lane="pmus-sports-two-sided")[
+        "lane_headroom_usd"]) + D(VA.evaluate(u, now=NOW, lane="L5_BTC5M")[
+            "lane_headroom_usd"]) <= D("10.7485")
+    assert VA.evaluate(u, now=NOW, lane="other")["reason"].endswith(
+        "NO_SHARE_FOR_LANE")
+    assert VA.evaluate(build(), now=NOW, lane="L5_BTC5M")["reason"].endswith(
+        "LANE_SHARES_NOT_PUBLISHED")
+    assert build(lane_shares="a=0.6,b=0.5")["reason"] == \
+        "LANE_SHARES_SUM_OVER_ONE"

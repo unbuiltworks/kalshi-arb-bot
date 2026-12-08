@@ -20,6 +20,10 @@ PUBLISH_ENV = "L5_VENUE_AUTHORITATIVE_PUBLISH"
 REGISTER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              "l5_venue_reconciliation_register.json")
 REBUILD_S = 5.0
+#: the existing journal variable: "lane=share,..."; required by lanes in
+#: ENFORCE (each reader names itself), so two lanes cannot both spend the
+#: same headroom
+SHARES_ENV = "L5_ACCOUNT_LANE_SHARES"
 RING = 16
 
 
@@ -98,7 +102,8 @@ def build(st: State, *, journal: Any, ceiling: Any, now: dt.datetime,
         cash_usd=cash, cash_read_utc=cash_t, flows=ji["flows"],
         unreadable_keys=ji["unreadable_keys"],
         paid_earnings_usd=ji["paid_earnings_usd"], journal=ji["journal"],
-        register=st.register)
+        register=st.register,
+        lane_shares=os.environ.get(SHARES_ENV))
 
 
 def step(runner: Any, now: float, wall: Optional[dt.datetime] = None,
