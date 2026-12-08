@@ -7927,7 +7927,8 @@ class Engine:
         if L5_HYBRID_SHADOW and new > 0:
             self._hybrid_shadow(slug, mk, forced="fill")
 
-    def _evidence_fields(self, slug: str) -> Dict[str, Any]:
+    def _evidence_fields(self, slug: str, side: Any = None,
+                         px: Any = None) -> Dict[str, Any]:
         """EVIDENCE (src/pmus_evidence_capture.py; PMUS_EVIDENCE_ORDER=0
         off): {'ev': fair snapshot + per-source ages + book touch with
         sizes} from memory only, or {} when nothing is known. Logging
@@ -7935,7 +7936,9 @@ class Engine:
         try:
             return EVC.order_fields(
                 slug, self.__dict__.get("_live_fair"),
-                self.__dict__.get("guard"), self.__dict__.get("ws"))
+                self.__dict__.get("guard"), self.__dict__.get("ws"),
+                side=side, px=px, event_state=(getattr(
+                    self.__dict__.get("v"), "states", None) or {}).get(slug))
         except Exception:                                 # noqa: BLE001
             return {}
 
@@ -10302,7 +10305,7 @@ class Engine:
             **({"action": "SELL", "post_only": False} if sell else {}),
             **self.rl_order_meta(slug, side, px),
             **self.rn1_size_meta(mk, side, px, qty, stage),
-            **self._evidence_fields(slug))
+            **self._evidence_fields(slug, side, px))
 
     def submit_spec_block(self, slug: str, px: Any, qty: Any) -> tuple:
         """PMUS_SUBMIT_SPEC_CHECK: (why this order is refused or None, age

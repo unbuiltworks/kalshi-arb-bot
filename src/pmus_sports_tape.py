@@ -31,7 +31,9 @@ EVENT_KINDS = frozenset({
     "shared_halt", "INVENTORY_RECONCILE", "XV_PAPER_ENTRY",
     "XV_PAPER_RESULT", "XV_PAPER_SUMMARY", "XV_PAPER_MARKETS",
     "intl_guard_pull", "intl_guard_block",
-    "EXTEND", "extend_pulled"})
+    "EXTEND", "extend_pulled",
+    # decision-record join key: the later settlement outcome per slug
+    "SETTLEMENT_RECORDED"})
 
 
 def book_levels(msg: Any, out: Optional[list] = None, slug_hint: str = ""

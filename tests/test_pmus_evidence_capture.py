@@ -225,3 +225,58 @@ def test_engine_order_line_carries_evidence(tmp_path, capsys, clean, no_network)
     line = [ln for ln in capsys.readouterr().out.splitlines() if '"kind":"ORDER"' in ln][-1]
     ev = json.loads(line.split(" ", 1)[1])["ev"]
     assert ev["intl_now"]["bid"] == 0.40 and ev["intl_now"]["ask"] == 0.41
+
+
+# ---- decision-time completeness (dev/sports-recorder-coverage) -------------
+def test_queue_fields_yes_bid_side():
+    bids = [["0.42", "5"], ["0.41", "7"], ["0.40", "10"], ["0.39", "3"]]
+    q = EVC.queue_fields("YES", "0.40", bids, [])
+    assert q["book_side"] == "bid" and q["depth_ahead"] == "12"
+    assert q["at_px"] == "10" and q["queue_pos_est"] == "22" and q["complete"]
+
+
+def test_queue_fields_no_maps_to_yes_ask_and_flags_incomplete():
+    asks = [["0.55", "4"], ["0.56", "6"]]
+    q = EVC.queue_fields("NO", "0.43", [], asks)      # YES ask 0.57
+    assert q["ref_px"] == "0.57" and q["depth_ahead"] == "10"
+    assert q["at_px"] == "0" and q["complete"] is False
+    assert EVC.queue_fields("X", "0.4", [], []) is None
+    assert EVC.queue_fields("YES", None, [], []) is None
+
+
+def test_event_state_compact():
+    assert EVC.event_state_compact(None) is None
+    es = EVC.event_state_compact({"type": "nba", "live": True, "score": "10-8",
+                                  "nested": {"a": 1}})
+    assert es == {"type": "nba", "live": True, "score": "10-8"}
+
+
+def test_order_fields_carry_queue_event_state_and_fair_age(tmp_path, clean, monkeypatch):
+    monkeypatch.setattr(EVC, "ORDER_ON", True)
+    t = Tape(tmp_path)
+    t.active = frozenset({SLUG})
+    t.book(_frame())                       # bids 0.40(10),0.39(11)...
+    EVC.bind_tape(t)
+    ev = EVC.order_fields(SLUG, None, None, None, side="YES", px="0.39",
+                          event_state={"type": "nba", "period": 3})["ev"]
+    assert ev["queue"]["depth_ahead"] == "10" and ev["queue"]["at_px"] == "11"
+    assert ev["queue"]["queue_pos_est"] == "21"
+    assert ev["event_state"] == {"type": "nba", "period": 3}
+
+
+def test_fair_age_is_compute_age_plus_source_age(tmp_path, clean, monkeypatch):
+    monkeypatch.setattr(EVC, "ORDER_ON", True)
+
+    class LFk:
+        last = {SLUG: {"ok": True, "source": "intl", "p": 0.5,
+                       "by_source": {"intl": {"age_s": 1.5, "mid": 0.5}}}}
+        last_t = {SLUG: time.time() - 2.0}
+    f = EVC.order_fields(SLUG, LFk(), None, None)["ev"]["fair"]
+    assert 3.4 <= f["age_s"] <= 3.7
+
+
+def test_settlement_outcome_reaches_the_tape(tmp_path):
+    t = Tape(tmp_path)
+    t.event("SETTLEMENT_RECORDED", {"slug": SLUG, "px": "1"})
+    rows = [json.loads(l) for p in tmp_path.glob("tape_*") for l in open(p)]
+    assert rows[0]["kind"] == "SETTLEMENT_RECORDED" and rows[0]["px"] == "1"
