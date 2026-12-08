@@ -2505,13 +2505,73 @@ def winwin_on() -> bool:
     return os.environ.get(WINWIN_ENV) == "ON"
 
 
+#: FAIR-VALUE SOURCE (offline study dev/l5-btc5m-fv-mid, 2026-12-08).
+#: Unset or "MODEL" (default) = today's behaviour: the caller's index-model
+#: p_up feeds every gate. Exactly "MID" substitutes the current book mid
+#: (bid + ask) / 2 for p_up wherever p_up feeds a gate or a size: the
+#: favourite/edge gate, the one-sided lone-edge test, the late favourite,
+#: the Win-Win fair band and the action evaluation. Source is labelled
+#: BOOK_MID (an explicit choice, so it is not the "BOOK" fallback that
+#: one-sided control refuses) and its age is 0 (it is this step's book).
+#: An unreadable or crossed book gives p_up None: the existing no-p paths
+#: decide, so MID can never invent a probability. Any other spelling is
+#: MODEL. Microprice is not offered: the recorder tapes the benchmark uses
+#: carry no top-of-book size, so it cannot be validated offline.
+FV_SOURCE_ENV = "L5_BTC5M_FV_SOURCE"
+
+
+def fv_source() -> str:
+    return "MID" if os.environ.get(FV_SOURCE_ENV) == "MID" else "MODEL"
+
+
+def book_mid_p(book) -> Optional[Decimal]:
+    """(bid + ask) / 2 of the UP book, or None when unreadable/crossed."""
+    try:
+        bid = _dec((book or {}).get("bid"))
+        ask = _dec((book or {}).get("ask"))
+    except Exception:                                    # noqa: BLE001
+        return None
+    if bid is None or ask is None or not (ZERO < bid < ask < ONE):
+        return None
+    return (bid + ask) / 2
+
+
 def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
            p_up=None, p_source=None, p_age_s=None,
            loss_room_usd=None, recovery_history=None,
            last_fill_px=None) -> Dict[str, Any]:
     """One decision: `_decide_core` (every existing gate, unchanged), then,
     only with L5_BTC5M_WINWIN_DECIDE=ON, the shared Win-Win step, which can
-    only drop, shrink or lower the price of the PLACE orders it admitted."""
+    only drop, shrink or lower the price of the PLACE orders it admitted.
+    With L5_BTC5M_FV_SOURCE=MID the book mid replaces p_up first."""
+    fv_trace = None
+    if fv_source() == "MID":
+        fv_trace = {"fv_source": "MID", "p_model": None if p_up is None
+                    else str(p_up), "p_model_source": p_source}
+        p_up = book_mid_p(book)
+        p_source = "BOOK_MID" if p_up is not None else None
+        p_age_s = 0.0 if p_up is not None else None
+        fv_trace["p_mid"] = None if p_up is None else str(p_up)
+    res = _fv_tag(_decide_one(
+        book=book, t_in_window_s=t_in_window_s, inventory=inventory,
+        resting=resting, params=params, p_up=p_up, p_source=p_source,
+        p_age_s=p_age_s, loss_room_usd=loss_room_usd,
+        recovery_history=recovery_history, last_fill_px=last_fill_px),
+        fv_trace)
+    return res
+
+
+def _fv_tag(res, fv_trace):
+    if fv_trace is None:
+        return res
+    ev = dict(res.get("evaluation") or {})
+    ev["fv"] = fv_trace
+    return dict(res, evaluation=ev)
+
+
+def _decide_one(*, book, t_in_window_s, inventory, resting, params,
+                p_up, p_source, p_age_s, loss_room_usd, recovery_history,
+                last_fill_px) -> Dict[str, Any]:
     res = _decide_core(book=book, t_in_window_s=t_in_window_s,
                        inventory=inventory, resting=resting, params=params,
                        p_up=p_up, p_source=p_source, p_age_s=p_age_s,

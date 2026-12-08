@@ -1,0 +1,89 @@
+## (d) execution type
+Bosona fills 38454 taker (own wallet on taker tape) 1293 = 3.4% of fills, 7.8% of $
+| B maker | 37161 | at prior bid 0.36 | at prior ask 0.05 | inside 0.03 | below bid 0.43 | above ask 0.15 | spread 0.0141 |
+| B taker | 1293 | at prior bid 0.05 | at prior ask 0.12 | inside 0.04 | below bid 0.15 | above ask 0.64 | spread 0.0208 |
+| pop maker | 745762 | at prior bid 0.26 | at prior ask 0.11 | inside 0.04 | below bid 0.46 | above ask 0.18 | spread 0.0149 |
+| pop taker | 247143 | at prior bid 0.11 | at prior ask 0.25 | inside 0.04 | below bid 0.18 | above ask 0.46 | spread 0.0148 |
+
+## Markout definitions: trade-median (aq README) vs reconstructed mid
+| set | half | tm5 (median trade 1-5 s) | mm5 (mid at +5 s) | mm30 | mm60 | settle |
+|---|---|---|---|---|---|---|
+| B maker | train | +0.0024 ± 0.0009 (n 19701) | +0.0031 ± 0.0011 (n 17223) | +0.0086 ± 0.0036 (n 16397) | +0.0146 ± 0.0056 (n 13342) | +0.0084 ± 0.0078 (n 19738) |
+| B maker | hold | +0.0017 ± 0.0010 (n 17405) | +0.0022 ± 0.0011 (n 15245) | -0.0004 ± 0.0034 (n 14848) | -0.0015 ± 0.0054 (n 12105) | -0.0019 ± 0.0085 (n 17423) |
+| B taker | train | +0.0147 ± 0.0053 (n 758) | +0.0141 ± 0.0071 (n 629) | +0.0163 ± 0.0177 (n 615) | +0.0241 ± 0.0212 (n 566) | -0.0251 ± 0.0313 (n 758) |
+| B taker | hold | +0.0119 ± 0.0086 (n 535) | +0.0196 ± 0.0095 (n 433) | +0.0287 ± 0.0211 (n 421) | +0.0202 ± 0.0245 (n 374) | +0.0488 ± 0.0325 (n 535) |
+| pop maker | train | -0.0017 ± 0.0001 (n 420368) | -0.0014 ± 0.0002 (n 359855) | -0.0017 ± 0.0005 (n 350971) | -0.0022 ± 0.0008 (n 294806) | -0.0030 ± 0.0012 (n 421190) |
+| pop maker | hold | -0.0016 ± 0.0002 (n 323907) | -0.0012 ± 0.0002 (n 280564) | -0.0026 ± 0.0005 (n 274077) | -0.0031 ± 0.0009 (n 232209) | -0.0045 ± 0.0016 (n 324572) |
+| pop taker | train | +0.0017 ± 0.0002 (n 139402) | +0.0014 ± 0.0003 (n 119050) | +0.0017 ± 0.0006 (n 116339) | +0.0007 ± 0.0010 (n 97707) | +0.0026 ± 0.0015 (n 139661) |
+| pop taker | hold | +0.0020 ± 0.0002 (n 107276) | +0.0016 ± 0.0003 (n 92866) | +0.0021 ± 0.0007 (n 90858) | +0.0022 ± 0.0011 (n 76717) | +0.0037 ± 0.0018 (n 107482) |
+
+## Attribution, maker fills: Bosona coefficient on mm5 vs population makers (window-clustered SE)
+| conditioning | train coef | holdout coef |
+|---|---|---|
+| raw | +0.0050 ± 0.0012 | +0.0031 ± 0.0013 |
+| +(e) conditions | +0.0041 ± 0.0013 | +0.0025 ± 0.0013 |
+| +(b) quote position | +0.0040 ± 0.0013 | +0.0022 ± 0.0013 |
+/tmp/claude-0/s/528723647497/scratchpad/fvmid/t1an.py:53: RuntimeWarning: invalid value encountered in sqrt
+  V=XtX@meat@XtX; return dict(zip(nm,zip(b,np.sqrt(np.diag(V))))),len(R),b,nm
+| +(a) prior tape | +0.0043 ± 0.0013 | +0.0025 ± 0.0013 |
+| +size | +0.0042 ± 0.0013 | +0.0024 ± 0.0013 |
+
+## Attribution, maker fills: Bosona coefficient on mm30 vs population makers (window-clustered SE)
+| conditioning | train coef | holdout coef |
+|---|---|---|
+| raw | +0.0083 ± 0.0040 | +0.0028 ± 0.0036 |
+| +(e) conditions | +0.0078 ± 0.0040 | +0.0018 ± 0.0037 |
+| +(b) quote position | +0.0079 ± 0.0040 | +0.0020 ± 0.0036 |
+| +(a) prior tape | +0.0085 ± 0.0040 | +0.0022 ± 0.0036 |
+| +size | +0.0085 ± 0.0040 | +0.0020 ± 0.0037 |
+
+## Attribution, maker fills: Bosona coefficient on set vs population makers (window-clustered SE)
+| conditioning | train coef | holdout coef |
+|---|---|---|
+| raw | +0.0099 ± 0.0082 | +0.0100 ± 0.0096 |
+| +(e) conditions | +0.0108 ± 0.0082 | +0.0092 ± 0.0096 |
+| +(b) quote position | +0.0111 ± 0.0082 | +0.0091 ± 0.0096 |
+| +(a) prior tape | +0.0119 ± 0.0081 | +0.0089 ± 0.0096 |
+| +size | +0.0115 ± 0.0081 | +0.0091 ± 0.0097 |
+
+## Full model coefficients (maker fills, mm5, train / holdout)
+train 142583 const=+0.0003±0.0024 Bosona=+0.0042±0.0013 t0-30=+0.0036±0.0019 t30-60=+0.0037±0.0017 t60-150=+0.0012±0.0015 t150-240=+0.0010±0.0014 p=-0.0346±0.0051 p2=+0.0288±0.0047 spread=+0.0263±0.0198 sig60=+0.0058±0.0128 sig_na=-0.0000±nan pos_vs_bid=+0.0270±0.0125 mv10=-0.0087±0.0076 mv30=+0.0002±0.0047 flow10=+0.0029±0.0010 logvol10=+0.0006±0.0003 log_usd=-0.0002±0.0001
+holdout 115239 const=-0.0049±0.0026 Bosona=+0.0024±0.0013 t0-30=+0.0029±0.0021 t30-60=+0.0024±0.0019 t60-150=+0.0016±0.0017 t150-240=+0.0010±0.0016 p=-0.0326±0.0052 p2=+0.0265±0.0048 spread=-0.0433±0.0242 sig60=+0.0109±0.0111 sig_na=-0.0000±nan pos_vs_bid=+0.0390±0.0142 mv10=-0.0060±0.0078 mv30=+0.0023±0.0047 flow10=+0.0026±0.0010 logvol10=+0.0015±0.0003 log_usd=-0.0003±0.0001
+OOS B maker hold: actual +0.0019 predicted-from-population -0.0009 residual +0.0028 ± 0.0012 (n 11436)
+OOS B taker hold: actual +0.0126 predicted-from-population -0.0001 residual +0.0128 ± 0.0129 (n 304)
+OOS pop maker hold: actual -0.0014 predicted-from-population -0.0014 residual +0.0000 ± 0.0004 (n 34685)
+
+## Size: Bosona maker mm5 / settle by fill $ bucket, raw and residual vs population model
+| train | $0-5 | 8063 | mm5 +0.0046 ± 0.0014 (n 8063) | resid +0.0045 ± 0.0014 (n 8063) | settle +0.0081 ± 0.0101 (n 8063) | settle resid +0.0150 ± 0.0100 (n 8063) | spread 0.012 | pos -0.0086 |
+| train | $5-25 | 2767 | mm5 +0.0018 ± 0.0020 (n 2767) | resid +0.0037 ± 0.0020 (n 2767) | settle -0.0021 ± 0.0132 (n 2767) | settle resid +0.0015 ± 0.0132 (n 2767) | spread 0.014 | pos +0.0019 |
+| train | $25-100 | 1131 | mm5 +0.0007 ± 0.0026 (n 1131) | resid +0.0032 ± 0.0026 (n 1131) | settle +0.0145 ± 0.0152 (n 1131) | settle resid +0.0158 ± 0.0152 (n 1131) | spread 0.014 | pos +0.0030 |
+| train | $100-1000000000.0 | 617 | mm5 +0.0017 ± 0.0036 (n 617) | resid +0.0043 ± 0.0036 (n 617) | settle +0.0387 ± 0.0175 (n 617) | settle resid +0.0377 ± 0.0176 (n 617) | spread 0.013 | pos +0.0043 |
+| hold | $0-5 | 7046 | mm5 +0.0035 ± 0.0013 (n 7046) | resid +0.0036 ± 0.0013 (n 7046) | settle -0.0018 ± 0.0118 (n 7046) | settle resid +0.0049 ± 0.0118 (n 7046) | spread 0.013 | pos -0.0055 |
+| hold | $5-25 | 2626 | mm5 -0.0004 ± 0.0025 (n 2626) | resid +0.0016 ± 0.0025 (n 2626) | settle +0.0116 ± 0.0140 (n 2626) | settle resid +0.0149 ± 0.0140 (n 2626) | spread 0.016 | pos +0.0086 |
+| hold | $25-100 | 1139 | mm5 +0.0007 ± 0.0030 (n 1139) | resid +0.0030 ± 0.0030 (n 1139) | settle +0.0184 ± 0.0149 (n 1139) | settle resid +0.0186 ± 0.0149 (n 1139) | spread 0.015 | pos +0.0112 |
+| hold | $100-1000000000.0 | 625 | mm5 -0.0033 ± 0.0027 (n 625) | resid -0.0005 ± 0.0027 (n 625) | settle +0.0202 ± 0.0158 (n 625) | settle resid +0.0187 ± 0.0158 (n 625) | spread 0.014 | pos -0.0015 |
+
+## (c) cancellation proxy: Bosona share of maker $ by the move over the next 5 s (bought-token mid)
+train <-3c: share 0.77% | -3..-1c: share 0.74% | flat: share 0.94% | +1..+3c: share 1.32% | >+3c: share 1.41%
+holdout <-3c: share 1.06% | -3..-1c: share 0.79% | flat: share 1.03% | +1..+3c: share 1.71% | >+3c: share 1.75%
+prior 10 s move of the bought token before maker fills (fills after favourable = rising)
+| B maker | mean -0.0031 | share rose>1c 0.353 | share fell>1c 0.502 |
+| pop maker | mean -0.0076 | share rose>1c 0.391 | share fell>1c 0.479 |
+| B taker | mean +0.0219 | share rose>1c 0.527 | share fell>1c 0.376 |
+| pop taker | mean +0.0081 | share rose>1c 0.480 | share fell>1c 0.392 |
+
+## (b) maker position vs prior touch and spread at fill: Bosona vs population, mm5 by position
+| B maker | improved inside spread | share 0.174 | mm5 +0.0016 ± 0.0021 (n 6479) |
+| B maker | at prior bid | share 0.320 | mm5 +0.0024 ± 0.0008 (n 11883) |
+| B maker | swept below prior bid | share 0.380 | mm5 +0.0035 ± 0.0012 (n 14106) |
+| pop maker | improved inside spread | share 0.242 | mm5 +0.0022 ± 0.0003 (n 180428) |
+| pop maker | at prior bid | share 0.226 | mm5 -0.0008 ± 0.0002 (n 168617) |
+| pop maker | swept below prior bid | share 0.391 | mm5 -0.0038 ± 0.0003 (n 291374) |
+| B maker | spread [0,0.0101) | share 0.686 | mm5 +0.0029 ± 0.0008 (n 25477) |
+| B maker | spread [0.0101,0.0201) | share 0.094 | mm5 +0.0013 ± 0.0022 (n 3477) |
+| B maker | spread [0.0201,0.05) | share 0.065 | mm5 +0.0025 ± 0.0030 (n 2434) |
+| B maker | spread [0.05,1) | share 0.029 | mm5 +0.0021 ± 0.0062 (n 1080) |
+| pop maker | spread [0,0.0101) | share 0.652 | mm5 -0.0015 ± 0.0001 (n 485881) |
+| pop maker | spread [0.0101,0.0201) | share 0.097 | mm5 -0.0007 ± 0.0004 (n 72385) |
+| pop maker | spread [0.0201,0.05) | share 0.076 | mm5 -0.0012 ± 0.0005 (n 56489) |
+| pop maker | spread [0.05,1) | share 0.034 | mm5 -0.0008 ± 0.0008 (n 25664) |

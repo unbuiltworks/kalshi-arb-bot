@@ -1,0 +1,21 @@
+| set | half | mm5 | mm30 | mm60 | settle | spread | pos vs prior bid | prior mv10 |
+|---|---|---|---|---|---|---|---|---|
+| ours: calibrated at-bid model | train | -0.0027 ± 0.0009 (n 2234) | -0.0014 ± 0.0014 (n 2234) | -0.0016 ± 0.0013 (n 2234) | +0.0002 ± 0.0024 (n 2234) | 0.0109 | -0.0033 | +0.0048 |
+| ours: calibrated at-bid model | hold | -0.0026 ± 0.0007 (n 2662) | -0.0026 ± 0.0008 (n 2662) | -0.0038 ± 0.0011 (n 2662) | -0.0017 ± 0.0022 (n 2662) | 0.0107 | -0.0024 | +0.0045 |
+| ours: live fills | train | +0.0122 ± 0.0162 (n 9) | +0.0256 ± 0.0213 (n 9) | +0.0244 ± 0.0312 (n 9) | -0.0200 ± 0.0410 (n 9) | 0.0100 | -0.0067 | -0.0119 |
+| ours: live fills | hold | -0.0037 ± 0.0082 (n 34) | +0.0126 ± 0.0159 (n 34) | -0.0062 ± 0.0200 (n 34) | -0.0012 ± 0.0170 (n 34) | 0.0135 | -0.0012 | -0.0135 |
+| our venue: all makers | train | +0.0042 ± 0.0009 (n 75238) | +0.0070 ± 0.0032 (n 75238) | +0.0125 ± 0.0062 (n 75238) | +0.0247 ± 0.0099 (n 75238) | 0.0124 | -0.0024 | +0.0050 |
+| our venue: all makers | hold | +0.0047 ± 0.0009 (n 95136) | +0.0069 ± 0.0037 (n 95136) | +0.0005 ± 0.0048 (n 95136) | +0.0030 ± 0.0109 (n 95136) | 0.0122 | -0.0034 | +0.0082 |
+
+(c) share of our-venue maker fills by next-5s move: ours(model) vs all makers
+ours model {'<-1c': 0.46, 'flat': 0.212, '>+1c': 0.328}
+ours live {'<-1c': 0.465, 'flat': 0.186, '>+1c': 0.349}
+all makers {'<-1c': 0.456, 'flat': 0.158, '>+1c': 0.386}
+
+position buckets (ours model vs all makers), mm5
+ours model improved share 0.021 -0.0008 ± 0.0099 (n 103)
+ours model at bid share 0.795 -0.0035 ± 0.0009 (n 3894)
+ours model below bid share 0.184 +0.0008 ± 0.0029 (n 899)
+all makers improved share 0.136 +0.0046 ± 0.0013 (n 23087)
+all makers at bid share 0.604 +0.0023 ± 0.0008 (n 102894)
+all makers below bid share 0.261 +0.0093 ± 0.0014 (n 44393)
