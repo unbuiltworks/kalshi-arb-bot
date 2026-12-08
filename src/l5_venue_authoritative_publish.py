@@ -25,7 +25,12 @@ REBUILD_S = 5.0
 #: ENFORCE (each reader names itself), so two lanes cannot both spend the
 #: same headroom
 SHARES_ENV = "L5_ACCOUNT_LANE_SHARES"
-RING = 16
+#: readings kept. 64 at the 60 s cadence spans ~64 min, longer than the
+#: 30 min journal-pass bound: with 16 (~16 min) a pass whose walk was long
+#: lost its paired reading and refused CASH_NOT_READ (07:43:17Z 2026-12-08)
+#: although the reading had been taken. Staleness is still judged by
+#: CASH_MAX_AGE_S in compute(); retention changes no bound.
+RING = 64
 
 
 def publish_on(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -131,8 +136,10 @@ def step(runner: Any, now: float, wall: Optional[dt.datetime] = None,
         st = runner._venue_auth = State()
     cash_t = getattr(runner, "available_cash_t", None)
     if cash_t is not None:
-        st.note_cash(wall - dt.timedelta(seconds=float(now) - float(cash_t)),
-                     getattr(runner, "available_cash_usd", None),
+        cw = getattr(runner, "available_cash_wall", None)
+        if not isinstance(cw, dt.datetime):
+            cw = wall - dt.timedelta(seconds=float(now) - float(cash_t))
+        st.note_cash(cw, getattr(runner, "available_cash_usd", None),
                      key=float(cash_t))
     if now - st.built_at < REBUILD_S:
         return

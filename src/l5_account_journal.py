@@ -606,6 +606,15 @@ class Ingest:
         self.last_error: Optional[str] = None
         self.last_full_mono: Optional[float] = None
         self.last_pass_mono: Optional[float] = None
+        #: monotonic START of the last finished pass; the incremental
+        #: cadence is measured from it, so a long walk is not followed by a
+        #: further full idle period (the cash paired with a pass is aged
+        #: from the pass START, l5_venue_authoritative.compute)
+        self.last_pass_start_mono: Optional[float] = None
+        #: called once, immediately before a walk records `started_at`, so
+        #: the caller can take a cash reading that pairs with this pass
+        #: (read-only; failures are swallowed and the gate fails closed)
+        self.on_pass_start: Any = None
         self.wall = lambda: dt.datetime.now(dt.timezone.utc)
         self.resume: Optional[Dict[str, Any]] = None
 
@@ -644,10 +653,18 @@ class Ingest:
             need_full = (not journal.cursor.get("full_pass_utc")
                          or self.last_full_mono is None
                          or now - self.last_full_mono >= FULL_REFRESH_S)
-            if not need_full and self.last_pass_mono is not None \
-                    and now - self.last_pass_mono < INCREMENTAL_REFRESH_S:
+            since = (self.last_pass_start_mono
+                     if self.last_pass_start_mono is not None
+                     else self.last_pass_mono)
+            if not need_full and since is not None \
+                    and now - since < INCREMENTAL_REFRESH_S:
                 return {"idle": "FRESH"}
-            self._walk = {"cursor": None, "pages": 0, "full": bool(need_full),
+            if self.on_pass_start is not None:
+                try:
+                    self.on_pass_start(now)
+                except Exception:                              # noqa: BLE001
+                    pass
+            self._walk = {"started_mono": now, "cursor": None, "pages": 0, "full": bool(need_full),
                           "quiet": 0, "new": 0, "started_at": self.wall()}
         self.last_step = now
         w = self._walk
@@ -696,6 +713,8 @@ class Ingest:
                           ended=ended, pages=int(w.get("pages") or 0))
         self.last_error = None
         self.last_pass_mono = now
+        if w.get("started_mono") is not None:
+            self.last_pass_start_mono = float(w["started_mono"])
         if eof:
             self.last_full_mono = now
         return {"pass": {"complete": eof, "ended": ended,
@@ -1946,6 +1965,12 @@ def step(runner: Any, now: float, *, emit: Any = None,
             return
         pub = Publisher(d)
         runner._account_journal = pub
+    if pub.ingest.on_pass_start is None and \
+            callable(getattr(runner, "refresh_available_cash", None)):
+        def _cash_for_pass(m: float, _r: Any = runner) -> None:
+            _r.refresh_available_cash(getattr(_r, "transport", None), m,
+                                      force=True)
+        pub.ingest.on_pass_start = _cash_for_pass
     out = pub.ingest.step(pub.journal, getattr(runner, "transport", None),
                           float(now))
     if emit is not None and ("pass" in out or "walk_failed" in out):

@@ -5011,7 +5011,8 @@ class Runner:
             emit("L5_MODEL_ERROR", {"where": "close", "error": T.redact(
                 "%s: %s" % (type(exc).__name__, exc))})
 
-    def refresh_available_cash(self, t, now: float) -> None:
+    def refresh_available_cash(self, t, now: float,
+                               force: bool = False) -> None:
         """Feed the cash gate the venue's own buying power.
 
         The pieces already existed and were simply never connected:
@@ -5034,12 +5035,18 @@ class Runner:
 
         Read-only throughout. No order path, no credential handling here.
         """
-        if (self.available_cash_t is not None
+        if t is None:
+            return
+        if (not force and self.available_cash_t is not None
                 and now - self.available_cash_t < CASH_REFRESH_S
                 and not self.recycle_wants_fresh_cash(now)):
             return                     # the reading in hand is still fresh
         value = None
         err = None
+        #: wall time taken BEFORE the request: the venue figure reflects
+        #: every flow up to at least this instant, so pairing it with a
+        #: journal pass that starts later can never overstate the cash
+        wall_before = dt.datetime.now(dt.timezone.utc)
         try:
             bal = t.account() or {}
             value = T.PmusTransport.buying_power(bal)
@@ -5050,6 +5057,7 @@ class Runner:
                               T.redact("%s" % exc)[:120])
         self.available_cash_usd = value
         self.available_cash_t = now if value is not None else None
+        self.available_cash_wall = wall_before if value is not None else None
         if self.executor is not None:
             # None means "no authoritative reading", never "unlimited"
             self.executor.available_cash_usd = value
