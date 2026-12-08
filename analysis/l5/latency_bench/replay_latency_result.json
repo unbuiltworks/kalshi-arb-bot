@@ -1,0 +1,71 @@
+{
+ "friday_live_from_fills_usd": "0.0312",
+ "friday_venue_settlement_usd": "0.0312",
+ "label": "REPLAY DIAGNOSTIC; modeled fills; not settled evidence; not for promotion",
+ "n_fills": 194,
+ "treatment_by_inventory_latency_s": {
+  "0": {
+   "dropped": 125,
+   "fill_equivalents_kept": "119.00",
+   "kept": 238,
+   "places": 379,
+   "replay_settled_usd": "0.1014",
+   "repriced": 16,
+   "shrunk": 0
+  },
+  "0.05": {
+   "dropped": 125,
+   "fill_equivalents_kept": "119.00",
+   "kept": 238,
+   "places": 379,
+   "replay_settled_usd": "0.1014",
+   "repriced": 16,
+   "shrunk": 0
+  },
+  "0.5": {
+   "dropped": 125,
+   "fill_equivalents_kept": "119.00",
+   "kept": 238,
+   "places": 379,
+   "replay_settled_usd": "0.1014",
+   "repriced": 16,
+   "shrunk": 0
+  },
+  "10.4": {
+   "dropped": 137,
+   "fill_equivalents_kept": "115.00",
+   "kept": 222,
+   "places": 379,
+   "replay_settled_usd": "0.0367",
+   "repriced": 20,
+   "shrunk": 0
+  },
+  "2.0": {
+   "dropped": 126,
+   "fill_equivalents_kept": "119.00",
+   "kept": 237,
+   "places": 379,
+   "replay_settled_usd": "0.1005",
+   "repriced": 16,
+   "shrunk": 0
+  },
+  "5.2": {
+   "dropped": 136,
+   "fill_equivalents_kept": "116.00",
+   "kept": 225,
+   "places": 379,
+   "replay_settled_usd": "0.0821",
+   "repriced": 18,
+   "shrunk": 0
+  },
+  "live_step_seen": {
+   "dropped": 127,
+   "fill_equivalents_kept": "116.00",
+   "kept": 235,
+   "places": 379,
+   "replay_settled_usd": "0.1412",
+   "repriced": 17,
+   "shrunk": 0
+  }
+ }
+}

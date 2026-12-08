@@ -1,0 +1,34 @@
+{
+ "btc5m_winwin_off": {
+  "max_us": 7758.4,
+  "mean_us": 132.0,
+  "n": 3475,
+  "p50_us": 93.0,
+  "p95_us": 151.9,
+  "p99_us": 197.8
+ },
+ "btc5m_winwin_on": {
+  "max_us": 34025.4,
+  "mean_us": 365.9,
+  "n": 3475,
+  "p50_us": 93.1,
+  "p95_us": 279.5,
+  "p99_us": 6829.4
+ },
+ "sports_winwin_0to4_outstanding": {
+  "max_us": 20420.2,
+  "mean_us": 731.4,
+  "n": 1165,
+  "p50_us": 522.1,
+  "p95_us": 1591.2,
+  "p99_us": 4788.8
+ },
+ "sports_winwin_0to8_outstanding": {
+  "max_us": 9523.1,
+  "mean_us": 958.4,
+  "n": 1165,
+  "p50_us": 895.5,
+  "p95_us": 1762.3,
+  "p99_us": 5365.7
+ }
+}

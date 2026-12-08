@@ -265,13 +265,22 @@ def scenarios(legs, orders, fee_fn=no_fee, increment=1, max_scenarios=4096):
     exhaustive = size <= max_scenarios
     if not exhaustive:
         grids = [[g[0], g[-1]] if len(g) > 1 else g for g in grids]
+    # PURE PERFORMANCE (dev/l5-latency-bench): fill() is pure, so each (order, grid qty) is filled once
+    # instead of once per combination. Same legs in the same order -> identical vectors and floors.
+    memo = []
+    for o, g in zip(orders, grids):
+        m = {}
+        for q in g:
+            got, cost, _ = fill(o, q, fee_fn)
+            m[q] = Leg(o.contract, got, cost) if got > 0 else None
+        memo.append(m)
     out = []
     for combo in product(*grids):
         ls = list(legs)
-        for o, q in zip(orders, combo):
-            got, cost, _ = fill(o, q, fee_fn)
-            if got > 0:
-                ls.append(Leg(o.contract, got, cost))
+        for m, q in zip(memo, combo):
+            leg = m[q]
+            if leg is not None:
+                ls.append(leg)
         vec = payoff_vector(ls, n)
         out.append(dict(fills=combo, vector=vec, floor=floor(vec)))
     fl = [s['floor'] for s in out]
