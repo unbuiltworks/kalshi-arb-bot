@@ -1,0 +1,305 @@
+"""Sports Win-Win passive maker accumulation controller (PURE, DEFAULT OFF).
+
+Owner reference (Kalshi, manual, 2026-12): rest maker bids two ticks below
+the market on BOTH outcomes, accumulate, and judge the WHOLE position by its
+settlement payoff vector. Example "jeong_lee": 40 YES for $26.90 + 40 NO for
+$11.10 = $38.00 cost, $40.00 paid on either outcome, +$2.00 gross (5.26%).
+
+This module is venue-agnostic: a `Venue` carries tick, maker/taker fee
+functions and price bounds. Kalshi and PMUS have DIFFERENT economics (fees,
+queue, rewards, depth); nothing here assumes one transfers to the other.
+
+It has NO order path. `decide()` maps (book, inventory, outstanding orders)
+to desired quotes and an optional taker completion; an engine owns I/O.
+`ENABLE_ENV` must equal "YES" for any engine to act on it (default OFF).
+
+Configs (see analysis/l5/sports/manual_maker_reference/):
+  B  two-tick passive: both sides at best bid - depth ticks, fixed qty,
+     replenish after fills, caps.
+  C  B + Win-Win inventory-aware sizing (deficit side larger, surplus side
+     paused when imbalance hits its cap) and patient completion pricing
+     (deficit side may step up toward the touch only while the whole
+     position's average pair cost stays <= pair_cap).
+  D  C + adaptive depth (1 tick on wide spreads, wider after jumps) and a
+     selective taker completion only when it raises the whole position's
+     worst-case payoff net of the taker fee.
+
+Every add is checked against the payoff vector with ALL outstanding orders
+assumed filled in every combination (worst case), never against a reward
+or rebate that is not credited.
+"""
+from __future__ import annotations
+
+import itertools
+import math
+import os
+from dataclasses import dataclass, field, replace
+from decimal import ROUND_HALF_EVEN, Decimal as D
+from typing import Callable, Dict, List, Mapping, Optional, Tuple
+
+ENABLE_ENV = "SPORTS_WINWIN_MAKER_ENABLED"
+SIDES = ("YES", "NO")
+ZERO, ONE, CENT = D(0), D(1), D("0.01")
+
+
+def enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    return (os.environ if env is None else env).get(ENABLE_ENV, "") == "YES"
+
+
+def _cent(x: D) -> D:
+    return x.quantize(CENT, rounding=ROUND_HALF_EVEN)
+
+
+# ------------------------------------------------------------------ venues
+@dataclass(frozen=True)
+class Venue:
+    name: str
+    tick: D
+    maker_fee: Callable[[D, D], D]
+    taker_fee: Callable[[D, D], D]
+    px_min: D = D("0.01")
+    px_max: D = D("0.99")
+
+
+def kalshi_fee(rate: D) -> Callable[[D, D], D]:
+    """Kalshi published schedule: ceil-to-cent(rate * C * P * (1-P)) per
+    order fill. Sports maker rate per series must be source-confirmed."""
+    def f(px: D, qty: D) -> D:
+        raw = rate * qty * px * (ONE - px)
+        return D(math.ceil(raw * 100 - D("1e-9"))) / 100 if raw > 0 else ZERO
+    return f
+
+
+def pmus_fee(theta: D) -> Callable[[D, D], D]:
+    """PMUS schedule estimate theta * C * P * (1-P), banker's cent."""
+    return lambda px, qty: _cent(theta * qty * px * (ONE - px))
+
+
+KALSHI = Venue("kalshi", CENT, kalshi_fee(D("0.0175")), kalshi_fee(D("0.07")))
+# PMUS: maker fee 0 in the sports replay convention; taker 0.0695 (src/pmus_fees)
+PMUS = Venue("pmus", CENT, lambda p, q: ZERO, pmus_fee(D("0.0695")))
+
+
+# --------------------------------------------------------------- inventory
+@dataclass
+class Inventory:
+    qty: Dict[str, D] = field(default_factory=lambda: {"YES": ZERO, "NO": ZERO})
+    cost: Dict[str, D] = field(default_factory=lambda: {"YES": ZERO, "NO": ZERO})
+    fees: D = ZERO
+
+    def add(self, side: str, px: D, qty: D, fee: D = ZERO) -> None:
+        self.qty[side] += qty
+        self.cost[side] += px * qty
+        self.fees += fee
+
+    def total_cost(self) -> D:
+        return self.cost["YES"] + self.cost["NO"] + self.fees
+
+    def payoff_vector(self) -> Dict[str, D]:
+        """Net settlement payoff per outcome: payout of that outcome minus
+        the all-in acquisition cost of the whole inventory."""
+        c = self.total_cost()
+        return {"YES": self.qty["YES"] - c, "NO": self.qty["NO"] - c}
+
+    def floor(self) -> D:
+        return min(self.payoff_vector().values())
+
+    def matched(self) -> D:
+        return min(self.qty["YES"], self.qty["NO"])
+
+    def avg(self, side: str) -> Optional[D]:
+        q = self.qty[side]
+        return self.cost[side] / q if q else None
+
+    def copy(self) -> "Inventory":
+        return Inventory(dict(self.qty), dict(self.cost), self.fees)
+
+
+def worst_floor(inv: Inventory, orders: List[Tuple[str, D, D]],
+                venue: Venue) -> D:
+    """Worst settlement floor over every subset of outstanding maker orders
+    (side, px, qty) filling in full."""
+    worst = inv.floor()
+    for k in range(1, len(orders) + 1):
+        for sub in itertools.combinations(orders, k):
+            x = inv.copy()
+            for s, p, q in sub:
+                x.add(s, p, q, venue.maker_fee(p, q))
+            worst = min(worst, x.floor())
+    return worst
+
+
+# ------------------------------------------------------------------ config
+@dataclass(frozen=True)
+class Config:
+    name: str = "B"
+    depth_ticks: int = 2
+    qty: D = D(5)
+    max_qty: D = D(15)
+    per_market_usd: D = D(12)          # all-in cost cap per market
+    max_loss_usd: D = D(5)             # worst-case floor >= -max_loss_usd
+    max_imbalance: D = D(15)           # |YES - NO| contracts
+    pair_cap: D = D("0.96")            # quoted pair / completion avg cap
+    px_min: D = D("0.05")
+    px_max: D = D("0.95")
+    inventory_aware: bool = False      # C
+    completion: bool = False           # C
+    adaptive: bool = False             # D
+    taker_completion: bool = False     # D
+    taker_min_gain_usd: D = D("0.01")  # D: floor must rise by at least this
+
+
+CONFIG_B = Config("B")
+CONFIG_C = replace(CONFIG_B, name="C", inventory_aware=True, completion=True)
+CONFIG_D = replace(CONFIG_C, name="D", adaptive=True, taker_completion=True)
+
+
+@dataclass(frozen=True)
+class Book:
+    yes_bid: D
+    yes_ask: D
+    yes_ask_qty: Optional[D] = None    # for taker sizing (YES)
+    yes_bid_qty: Optional[D] = None    # NO ask size = YES bid size
+    jump: bool = False                 # recent >= 2-tick touch move
+
+
+@dataclass
+class Decision:
+    quotes: Dict[str, Optional[Tuple[D, D]]]   # side -> (px, qty) or None
+    taker: Optional[Tuple[str, D, D]] = None   # (side, px, qty)
+    why: Dict[str, str] = field(default_factory=dict)
+
+
+def side_bid(book: Book, side: str) -> D:
+    return book.yes_bid if side == "YES" else ONE - book.yes_ask
+
+
+def side_ask(book: Book, side: str) -> D:
+    return book.yes_ask if side == "YES" else ONE - book.yes_bid
+
+
+def _depth(cfg: Config, book: Book, venue: Venue) -> int:
+    if not cfg.adaptive:
+        return cfg.depth_ticks
+    spread_ticks = int((book.yes_ask - book.yes_bid) / venue.tick)
+    if book.jump:
+        return cfg.depth_ticks + 1
+    if spread_ticks >= 3:
+        return max(1, cfg.depth_ticks - 1)
+    return cfg.depth_ticks
+
+
+def decide(cfg: Config, venue: Venue, book: Book, inv: Inventory,
+           resting: Mapping[str, Optional[Tuple[D, D]]]) -> Decision:
+    """Desired maker quote per side (replaces any resting quote) and an
+    optional taker completion. `resting` is used only for the worst-case
+    check of the OTHER side's outstanding order."""
+    other = {"YES": "NO", "NO": "YES"}
+    dep = _depth(cfg, book, venue)
+    base = {s: side_bid(book, s) - dep * venue.tick for s in SIDES}
+    out = Decision({"YES": None, "NO": None})
+
+    # D: selective taker completion of the deficit side
+    if cfg.taker_completion:
+        tk = _taker(cfg, venue, book, inv)
+        if tk is not None:
+            out.taker = tk
+            x = inv.copy()
+            x.add(tk[0], tk[1], tk[2], venue.taker_fee(tk[1], tk[2]))
+            inv = x
+
+    imb = inv.qty["YES"] - inv.qty["NO"]
+    for s in SIDES:
+        px = base[s]
+        deficit = (inv.qty[other[s]] - inv.qty[s])
+        qty = cfg.qty
+        if cfg.inventory_aware:
+            if deficit > 0:
+                qty = min(cfg.max_qty, max(cfg.qty, deficit))
+            elif deficit < 0:
+                qty = max(ZERO, cfg.qty - (-deficit) // 2)
+        if cfg.completion and deficit > 0:
+            oa = inv.avg(other[s])
+            if oa is not None:
+                cap_px = cfg.pair_cap - oa - venue.maker_fee(ONE / 2, ONE)
+                # step up toward the touch, never cross, never above cap
+                tgt = min(side_bid(book, s), _floor_tick(cap_px, venue))
+                px = max(px, tgt)
+        if (s == "YES" and imb >= cfg.max_imbalance) or \
+                (s == "NO" and -imb >= cfg.max_imbalance):
+            out.why[s] = "imbalance_cap"
+            continue
+        if qty <= 0:
+            out.why[s] = "surplus_side"
+            continue
+        if px < max(cfg.px_min, venue.px_min) or px > min(cfg.px_max, venue.px_max) \
+                or px >= side_ask(book, s):
+            out.why[s] = "px_bounds"
+            continue
+        # quoted pair must be fee-safe below pair_cap (fresh pair economics)
+        if base[s] + base[other[s]] > cfg.pair_cap and not (cfg.completion and deficit > 0):
+            out.why[s] = "pair_cap"
+            continue
+        if inv.total_cost() + px * qty + venue.maker_fee(px, qty) > cfg.per_market_usd:
+            out.why[s] = "market_cap"
+            continue
+        orders = [(s, px, qty)]
+        o = resting.get(other[s])
+        if o is not None:
+            orders.append((other[s], o[0], o[1]))
+        if worst_floor(inv, orders, venue) < -cfg.max_loss_usd:
+            out.why[s] = "floor"
+            continue
+        out.quotes[s] = (px, qty)
+        out.why[s] = "quote"
+    return out
+
+
+def _floor_tick(px: D, venue: Venue) -> D:
+    return (px / venue.tick).to_integral_value(rounding="ROUND_FLOOR") * venue.tick
+
+
+def _taker(cfg: Config, venue: Venue, book: Book,
+           inv: Inventory) -> Optional[Tuple[str, D, D]]:
+    for s, o in (("YES", "NO"), ("NO", "YES")):
+        d = inv.qty[o] - inv.qty[s]
+        if d <= 0:
+            continue
+        ask = side_ask(book, s)
+        avail = book.yes_ask_qty if s == "YES" else book.yes_bid_qty
+        q = d if avail is None else min(d, D(int(avail)))
+        if q <= 0:
+            continue
+        x = inv.copy()
+        x.add(s, ask, q, venue.taker_fee(ask, q))
+        if x.floor() >= inv.floor() + cfg.taker_min_gain_usd and \
+                x.floor() >= ZERO and x.total_cost() <= cfg.per_market_usd:
+            return (s, ask, q)
+    return None
+
+
+# ------------------------------------------------------------ economics
+def economics(inv: Inventory, outcome_yes: Optional[int]) -> Dict[str, object]:
+    """Split settled P&L into matched and residual. Fees counted once,
+    allocated to matched/residual by contract share. Rewards are NOT here:
+    they are reported separately and only when credited."""
+    m = inv.matched()
+    ay, an = inv.avg("YES") or ZERO, inv.avg("NO") or ZERO
+    gross_matched = m * (ONE - ay - an)
+    res_side = "YES" if inv.qty["YES"] > inv.qty["NO"] else "NO"
+    rq = abs(inv.qty["YES"] - inv.qty["NO"])
+    ravg = ay if res_side == "YES" else an
+    out: Dict[str, object] = {
+        "matched_contracts": m, "residual_contracts": rq,
+        "residual_side": res_side if rq else None,
+        "pair_cost": (ay + an) if m else None,
+        "matched_gross": gross_matched, "fees": inv.fees,
+        "payoff_vector": inv.payoff_vector(), "cost": inv.total_cost(),
+        "label": "unsettled"}
+    if outcome_yes is not None:
+        won = (outcome_yes == 1) == (res_side == "YES")
+        res = rq * ((ONE if won else ZERO) - ravg)
+        out.update(residual_pnl=res,
+                   net=gross_matched + res - inv.fees,
+                   label="settled")
+    return out
