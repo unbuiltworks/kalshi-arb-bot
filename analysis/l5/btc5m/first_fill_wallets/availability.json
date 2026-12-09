@@ -1,0 +1,288 @@
+{
+ "0x1f0e": {
+  "rows_pulled": 15000,
+  "trades": 14541,
+  "oldest": "2026-03-24T14:52Z",
+  "newest": "2026-03-24T22:41Z",
+  "btc5m_trades": 1054,
+  "btc5m_buys": 1054,
+  "btc5m_sells": 0,
+  "btc5m_windows": 30,
+  "btc5m_windows_complete": 29,
+  "btc5m_trade_share": 0.072,
+  "top_market_families": [
+   [
+    "eth-updown-5m",
+    2573
+   ],
+   [
+    "eth-updown-15m",
+    2183
+   ],
+   [
+    "btc-updown-15m",
+    2127
+   ],
+   [
+    "sol-updown-5m",
+    1429
+   ]
+  ]
+ },
+ "0x8dxd": {
+  "rows_pulled": 15000,
+  "trades": 13916,
+  "oldest": "2026-03-24T08:49Z",
+  "newest": "2026-08-24T23:31Z",
+  "btc5m_trades": 8926,
+  "btc5m_buys": 8043,
+  "btc5m_sells": 883,
+  "btc5m_windows": 898,
+  "btc5m_windows_complete": 897,
+  "btc5m_trade_share": 0.641,
+  "top_market_families": [
+   [
+    "btc-updown-5m",
+    8926
+   ],
+   [
+    "eth-updown-5m",
+    2476
+   ],
+   [
+    "btc-updown-15m",
+    1015
+   ],
+   [
+    "bitcoin-up-or-down-march-24-2026-7am",
+    168
+   ]
+  ]
+ },
+ "BTC5MScour": {
+  "rows_pulled": 15000,
+  "trades": 11842,
+  "oldest": "2026-08-21T05:18Z",
+  "newest": "2026-12-09T20:21Z",
+  "btc5m_trades": 11842,
+  "btc5m_buys": 11842,
+  "btc5m_sells": 0,
+  "btc5m_windows": 3153,
+  "btc5m_windows_complete": 3150,
+  "btc5m_trade_share": 1.0,
+  "top_market_families": [
+   [
+    "btc-updown-5m",
+    11842
+   ]
+  ]
+ },
+ "Bonereaper": {
+  "rows_pulled": 15000,
+  "trades": 14779,
+  "oldest": "2026-12-09T02:25Z",
+  "newest": "2026-12-09T21:11Z",
+  "btc5m_trades": 14763,
+  "btc5m_buys": 14763,
+  "btc5m_sells": 0,
+  "btc5m_windows": 213,
+  "btc5m_windows_complete": 210,
+  "btc5m_trade_share": 0.999,
+  "top_market_families": [
+   [
+    "btc-updown-5m",
+    14763
+   ],
+   [
+    "btc-updown-15m",
+    14
+   ],
+   [
+    "eth-updown-5m",
+    2
+   ]
+  ]
+ },
+ "Doggystyie": {
+  "rows_pulled": 15000,
+  "trades": 12737,
+  "oldest": "2026-09-11T13:21Z",
+  "newest": "2026-10-21T12:22Z",
+  "btc5m_trades": 12715,
+  "btc5m_buys": 12715,
+  "btc5m_sells": 0,
+  "btc5m_windows": 1145,
+  "btc5m_windows_complete": 1144,
+  "btc5m_trade_share": 0.998,
+  "top_market_families": [
+   [
+    "btc-updown-5m",
+    12715
+   ],
+   [
+    "will-the-pitt-win-emmys-2026-outstanding-drama-series",
+    4
+   ],
+   [
+    "will-jimmy-kimmel-live-win-emmys-2026-outstanding-variety-series",
+    4
+   ],
+   [
+    "will-last-week-tonight-with-john-oliver-win-emmys-2026-outstanding-variety-series",
+    3
+   ]
+  ]
+ },
+ "FlippingSharks": {
+  "rows_pulled": 15000,
+  "trades": 11958,
+  "oldest": "2026-11-22T20:43Z",
+  "newest": "2026-11-30T13:45Z",
+  "btc5m_trades": 6507,
+  "btc5m_buys": 6506,
+  "btc5m_sells": 1,
+  "btc5m_windows": 1394,
+  "btc5m_windows_complete": 1394,
+  "btc5m_trade_share": 0.544,
+  "top_market_families": [
+   [
+    "btc-updown-5m",
+    6507
+   ],
+   [
+    "eth-updown-5m",
+    3821
+   ],
+   [
+    "btc-updown-15m",
+    1630
+   ]
+  ]
+ },
+ "SLIP-ME": {
+  "rows_pulled": 15000,
+  "trades": 14145,
+  "oldest": "2026-07-06T22:57Z",
+  "newest": "2026-07-08T12:09Z",
+  "btc5m_trades": 14145,
+  "btc5m_buys": 14145,
+  "btc5m_sells": 0,
+  "btc5m_windows": 434,
+  "btc5m_windows_complete": 432,
+  "btc5m_trade_share": 1.0,
+  "top_market_families": [
+   [
+    "btc-updown-5m",
+    14145
+   ]
+  ]
+ },
+ "Tokor": {
+  "rows_pulled": 15000,
+  "trades": 13147,
+  "oldest": "2026-10-19T16:30Z",
+  "newest": "2026-12-09T21:03Z",
+  "btc5m_trades": 0,
+  "btc5m_buys": 0,
+  "btc5m_sells": 0,
+  "btc5m_windows": 0,
+  "btc5m_windows_complete": 0,
+  "btc5m_trade_share": 0.0,
+  "top_market_families": [
+   [
+    "will-anthropics-market-cap-be-less-than-1pt25t-at-market-close-on-ipo",
+    270
+   ],
+   [
+    "will-anthropics-market-cap-be-between-1pt25t-and-1pt5t-at-market-close-on-ipo",
+    191
+   ],
+   [
+    "will-wti-reach-105-in-october",
+    187
+   ],
+   [
+    "will-bitcoin-dip-to-45000-by-december-31-2026-674-923-755-971-998-525-926-245-316-517-544-589-965-923-986-841-815-224-586-231-289-533",
+    169
+   ]
+  ]
+ },
+ "goodfallen": {
+  "rows_pulled": 15000,
+  "trades": 14680,
+  "oldest": "2026-12-08T18:13Z",
+  "newest": "2026-12-09T21:11Z",
+  "btc5m_trades": 14680,
+  "btc5m_buys": 14680,
+  "btc5m_sells": 0,
+  "btc5m_windows": 322,
+  "btc5m_windows_complete": 319,
+  "btc5m_trade_share": 1.0,
+  "top_market_families": [
+   [
+    "btc-updown-5m",
+    14680
+   ]
+  ]
+ },
+ "justdance": {
+  "rows_pulled": 15000,
+  "trades": 14304,
+  "oldest": "2026-10-02T13:39Z",
+  "newest": "2026-12-09T21:05Z",
+  "btc5m_trades": 0,
+  "btc5m_buys": 0,
+  "btc5m_sells": 0,
+  "btc5m_windows": 0,
+  "btc5m_windows_complete": 0,
+  "btc5m_trade_share": 0.0,
+  "top_market_families": [
+   [
+    "btc-updown-4h",
+    1543
+   ],
+   [
+    "eth-updown-4h",
+    834
+   ],
+   [
+    "will-bitcoin-dip-to-35000-by-december-31-2026-744-877-748-219-467-465-646-211-122-947-537-552-555-361-972-954-635-887-657-996",
+    649
+   ],
+   [
+    "will-bitcoin-dip-to-35k-in-december",
+    308
+   ]
+  ]
+ },
+ "k9Q2": {
+  "rows_pulled": 15000,
+  "trades": 14595,
+  "oldest": "2026-03-24T09:00Z",
+  "newest": "2026-04-06T12:37Z",
+  "btc5m_trades": 4928,
+  "btc5m_buys": 3973,
+  "btc5m_sells": 955,
+  "btc5m_windows": 39,
+  "btc5m_windows_complete": 38,
+  "btc5m_trade_share": 0.338,
+  "top_market_families": [
+   [
+    "btc-updown-5m",
+    4928
+   ],
+   [
+    "btc-updown-15m",
+    2398
+   ],
+   [
+    "eth-updown-15m",
+    1821
+   ],
+   [
+    "sol-updown-5m",
+    1397
+   ]
+  ]
+ }
+}
