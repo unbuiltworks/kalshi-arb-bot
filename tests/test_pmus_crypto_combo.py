@@ -150,3 +150,15 @@ def test_rank_actions_with_inventory_prefers_completion():
     single = [e for e in ranked if e.label == "single:k2:NO"][0]
     assert single.guaranteed and single.delta_guaranteed > 0    # 1 - 0.55 - 0.38 - fee > 0
     assert all(not e.guaranteed for e in ranked if e.label.startswith("single:k1"))
+
+
+def test_maker_bid_cover_and_near_money():
+    lo, hi = strike("k1", 100), strike("k2", 110)
+    books = {"k1": book(bid="0.50", ask="0.60"), "k2": book(bid="0.55", ask="0.70")}
+    cov = cc.maker_bid_cover([lo, hi], books)
+    # YES k1 @0.50 + NO k2 @ (1-0.70)=0.30 -> 0.80; same-market YES+NO k2 = 0.55+0.30 = 0.85
+    assert cov[0] == F(80, 100)
+    ms = [{"slug": "a", "bestBidQuote": {"value": "0.95"}, "bestAskQuote": {"value": "0.97"}},
+          {"slug": "b", "bestBidQuote": {"value": "0.48"}, "bestAskQuote": {"value": "0.52"}},
+          {"slug": "c", "bestBidQuote": {"value": "0.20"}, "bestAskQuote": {"value": "0.25"}}]
+    assert cc.near_money(ms, 2) == ["b", "c"]

@@ -144,3 +144,29 @@ Combo arbitrage across PMUS crypto families cannot contribute to $480/day on thi
 - **Capacity:** at 5 contracts per window and these completion rates, even a hypothetical break-even would be tens of cents per window. 288 5m windows per day at a +$0.15 mean would be about $43/day. The observed mean is negative.
 
 **Verdict:** no sequential variant is profitable on this sample. Cross-contract completion adds nothing measurable. Nothing here supports progression. The sample is small (one afternoon, n = 17 to 51 windows), so the confidence intervals are wide. B/C straddle zero and are not distinguishable from break-even; A and D are significantly negative under this policy.
+
+## 8. Audit of ee981d35 (owner #251 17:48Z)
+
+| item | finding |
+|---|---|
+| completion denominator | **first legs filled** (windows with any first-leg fill), not windows and not contracts. Completed = the first-leg quantity fully matched. No window was partially matched (0 partials), so contract-weighted completion equals leg-weighted: A 184.5/239.5 contracts = 77.0%, B 75/85 = 88.2% |
+| quantity-weighted residual | A: 55.0 residual contracts of 239.53 filled (23.0%). Residual P&L −$20.10 = −$0.365 per residual contract, which is the full first-leg price (mean 0.367). **All 11 unmatched first legs settled at 0**: legs that do not complete are exactly the ones the market moved against. B: 10 of 85 (11.8%), −$3.65, also all at 0 |
+| CI method | nonparametric bootstrap of the per-window mean over windows (unfilled windows count as $0), 5,000 resamples, percentile 2.5/97.5, seed 7. Windows are treated as independent; adjacent BTC windows share a price path, so the true interval is likely wider |
+| break-even residual reduction | **confirmed**: A 12.70 / 20.10 = **63.2%**, B 0.39 / 3.65 = **10.7%** (taker cap 0.98 run). With the taker off: A 62.0%, B 12.3%. Caveat: this assumes residual can be cut without losing matched P&L, but in this sample every residual was a full loss on a leg the market moved against. The cheapest lever is not opening those legs, and the replay has no signal that identifies them in advance |
+| fill parity (live campaign, l5-btc5m-live, 12 windows 14:15Z to 15:10Z, 118 venue orders, all post-only maker) | trade-through rule as used in the replay: **0 false fills** among 59 cancelled orders. It catches 4/59, 49/59 and 54/59 real fills with 0 s, 2 s and 5 s clock slack; median lag 0.6 s behind the venue fill time. An at-price rule catches 57/59 (2 s) with 1 false fill. **The replay's fill rule is conservative with no false positives**; it can undercount and delay fills. Live orders were 0.01 to 0.17 contracts against 5 in the replay, so size parity is not shown |
+
+**Effect on the verdict.** A rule that undercounts fills mostly delays completion. In A, a laxer rule cannot rescue legs the market moved through, because those had no print at a completing price before expiry. The sign of A and D0/D is not attributable to the fill rule. B/C remain inconclusive.
+
+## 9. Multi-leg sequential and continuous multi-timeframe inventory
+
+- **Data constraint.** The recorder captures no hourly, daily or range books (see RECORDER_COVERAGE_PLAN.md §0), and the public API serves no historical trades or prices. Sequential fill-based economics for these contracts **cannot be measured offline today**.
+- **Snapshot** (`maker_cover_snapshot.py`, `data/maker_cover_snapshot_20261209.json`, 12 groups, ~18:00Z): cheapest guaranteed cover by exact leg count.
+- **Taker covers:** always above $1. The cost rises with leg count: BTC hourly costs 1.05 for 2 legs, 1.10 for 3 and 1.18 for 6; daily and weekly cost 1.013 to 1.058. Every extra leg adds fee and spread.
+- **Maker-at-bid covers ("$0.02 to $0.13" for BTC/ETH): artefacts.** The cheapest legs are 0.01 "bids" on near-certain outcomes. These are the mirror of resting 0.99 YES offers, for example NO above-60000 on the weekly. A maker bid of 0.01 on an outcome that is about 99% certain does not fill unless the market moves against it, and that move is exactly when the cover would be needed. These figures are **COUNTERFACTUAL and not evidence of opportunity**.
+
+**UNTESTED:**
+1. Sequential maker-first completion through nested strikes, ranges vs thresholds, 3+ leg range/threshold covers, and nested one-touch (R2 to R5, R7) on hourly/daily/weekly contracts. Needs recorded books and prints; see the coverage plan.
+2. Continuous multi-timeframe inventory: 5m/15m positions netted against hourly and daily strike inventory at the same T. Same data gap.
+3. Capital lockup cost of daily and weekly covers: 4 h and 52 h to settlement at the scan. Lockup is computable per unit cost, but it only matters once a cover is profitable, and none is.
+4. Rewards on crypto markets: not verified for this account; none counted.
+5. Void and cancellation handling: CPC.pdf is unreadable here (host refused by the network policy).

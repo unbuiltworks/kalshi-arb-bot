@@ -1,0 +1,587 @@
+{
+ "observed_at_utc": "2026-12-09T18:05:07.761948+00:00",
+ "groups": [
+  {
+   "group": [
+    "BRTI",
+    "simple_avg_60s",
+    "2",
+    "X",
+    "2026-12-09T19:00:00Z"
+   ],
+   "families": [
+    "btc-range-hourly",
+    "btc-strike-hourly",
+    "btc-updown-1h"
+   ],
+   "n": 208,
+   "read_span_s": 36.1,
+   "hours_to_settle": 1.0,
+   "taker_cover_by_legs": {
+    "2": 1.0523,
+    "3": 1.0951,
+    "4": 1.1282,
+    "5": 1.1636,
+    "6": 1.1807
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.08,
+    "3": 0.13,
+    "4": 0.22,
+    "5": 0.37,
+    "6": 0.6
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpc-btc-above-hr-2026-12-09-1900z-50300",
+      "NO"
+     ],
+     [
+      "cpc-btc-above-hr-2026-12-09-1900z-52400",
+      "NO"
+     ],
+     [
+      "cpc-btc-above-hr-2026-12-09-1900z-51400",
+      "YES"
+     ]
+    ],
+    "cost": 0.13,
+    "max_single_leg_residual_loss": 0.05
+   }
+  },
+  {
+   "group": [
+    "BRTI",
+    "simple_avg_60s",
+    "2",
+    "X",
+    "2026-12-09T22:00:00Z"
+   ],
+   "families": [
+    "btc-range-daily",
+    "btc-strike-daily",
+    "btc-updown-1d"
+   ],
+   "n": 168,
+   "read_span_s": 30.6,
+   "hours_to_settle": 4.0,
+   "taker_cover_by_legs": {
+    "2": 1.0132,
+    "3": 1.0243,
+    "4": 1.0354,
+    "5": 1.0465,
+    "6": 1.0576
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.03,
+    "3": 0.04,
+    "4": 0.05,
+    "5": 0.06,
+    "6": 0.07
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpc-btc-updown-1d-2026-12-08-2200z",
+      "NO"
+     ],
+     [
+      "cpc-btc-above-day-2026-12-09-55500",
+      "NO"
+     ],
+     [
+      "cpc-btc-above-day-2026-12-09-53000",
+      "YES"
+     ]
+    ],
+    "cost": 0.04,
+    "max_single_leg_residual_loss": 0.02
+   }
+  },
+  {
+   "group": [
+    "BRTI",
+    "simple_avg_60s",
+    "2",
+    "X",
+    "2026-12-11T22:00:00Z"
+   ],
+   "families": [
+    "btc-range-weekly",
+    "btc-strike-weekly"
+   ],
+   "n": 201,
+   "read_span_s": 34.5,
+   "hours_to_settle": 52.0,
+   "taker_cover_by_legs": {
+    "2": 1.0132,
+    "3": 1.0243,
+    "4": 1.0354,
+    "5": 1.0465,
+    "6": 1.0618
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.02,
+    "3": 0.03,
+    "4": 0.04,
+    "5": 0.05,
+    "6": 0.07
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpc-btc-above-wk-2026-12-11-37500",
+      "NO"
+     ],
+     [
+      "cpc-btc-above-wk-2026-12-11-60000",
+      "NO"
+     ],
+     [
+      "cpc-btc-above-wk-2026-12-11-58000",
+      "YES"
+     ]
+    ],
+    "cost": 0.03,
+    "max_single_leg_residual_loss": 0.01
+   }
+  },
+  {
+   "group": [
+    "ETHUSD_RTI",
+    "simple_avg_60s",
+    "2",
+    "X",
+    "2026-12-09T19:00:00Z"
+   ],
+   "families": [
+    "eth-range-hourly",
+    "eth-strike-hourly",
+    "eth-updown-1h"
+   ],
+   "n": 128,
+   "read_span_s": 23.7,
+   "hours_to_settle": 1.0,
+   "taker_cover_by_legs": {
+    "2": 1.0713,
+    "3": 1.1297,
+    "4": 1.1753,
+    "5": 1.2332,
+    "6": 1.2782
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.04,
+    "3": 0.07,
+    "4": 0.1,
+    "5": 0.17,
+    "6": 0.24
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpceth-eth-above-hr-2026-12-09-1900z-1540",
+      "NO"
+     ],
+     [
+      "cpceth-eth-above-hr-2026-12-09-1900z-1545",
+      "NO"
+     ],
+     [
+      "cpceth-eth-range-hr-2026-12-09-1900z-below-1370",
+      "NO"
+     ]
+    ],
+    "cost": 0.07,
+    "max_single_leg_residual_loss": 0.03
+   }
+  },
+  {
+   "group": [
+    "ETHUSD_RTI",
+    "simple_avg_60s",
+    "2",
+    "X",
+    "2026-12-09T22:00:00Z"
+   ],
+   "families": [
+    "eth-range-daily",
+    "eth-strike-daily",
+    "eth-updown-1d"
+   ],
+   "n": 68,
+   "read_span_s": 12.2,
+   "hours_to_settle": 4.0,
+   "taker_cover_by_legs": {
+    "2": 1.0132,
+    "3": 1.0243,
+    "4": 1.0465,
+    "5": 1.0686,
+    "6": 1.0908
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.02,
+    "3": 0.03,
+    "4": 0.04,
+    "5": 0.05,
+    "6": 0.06
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpceth-eth-above-day-2026-12-09-1400",
+      "NO"
+     ],
+     [
+      "cpceth-eth-range-day-2026-12-09-above-1760",
+      "NO"
+     ],
+     [
+      "cpceth-eth-above-day-2026-12-09-1640",
+      "YES"
+     ]
+    ],
+    "cost": 0.03,
+    "max_single_leg_residual_loss": 0.01
+   }
+  },
+  {
+   "group": [
+    "ETHUSD_RTI",
+    "simple_avg_60s",
+    "2",
+    "X",
+    "2026-12-11T22:00:00Z"
+   ],
+   "families": [
+    "eth-range-weekly",
+    "eth-strike-weekly"
+   ],
+   "n": 201,
+   "read_span_s": 36.4,
+   "hours_to_settle": 52.0,
+   "taker_cover_by_legs": {
+    "2": 1.0132,
+    "3": 1.0243,
+    "4": 1.0354,
+    "5": 1.0686,
+    "6": 1.0788
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.03,
+    "3": 0.05,
+    "4": 0.08,
+    "5": 0.12,
+    "6": 0.16
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpceth-eth-above-wk-2026-12-11-1300",
+      "NO"
+     ],
+     [
+      "cpceth-eth-range-wk-2026-12-11-above-2360",
+      "NO"
+     ],
+     [
+      "cpceth-eth-above-wk-2026-12-11-1960",
+      "YES"
+     ]
+    ],
+    "cost": 0.05,
+    "max_single_leg_residual_loss": 0.02
+   }
+  },
+  {
+   "group": [
+    "SOLUSD_RTI",
+    "simple_avg_60s",
+    "2",
+    "X",
+    "2026-12-09T19:00:00Z"
+   ],
+   "families": [
+    "sol-range-hourly",
+    "sol-strike-hourly"
+   ],
+   "n": 31,
+   "read_span_s": 6.0,
+   "hours_to_settle": 1.0,
+   "taker_cover_by_legs": {
+    "2": 1.1836,
+    "3": 1.2389,
+    "4": 1.3051,
+    "5": 1.3822,
+    "6": 1.4594
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.46,
+    "3": 1.37,
+    "4": 2.3,
+    "5": 3.23,
+    "6": 4.16
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpcsol-sol-above-hr-2026-12-09-1900z-62",
+      "NO"
+     ],
+     [
+      "cpcsol-sol-above-hr-2026-12-09-1900z-69",
+      "NO"
+     ],
+     [
+      "cpcsol-sol-range-hr-2026-12-09-1900z-below-56",
+      "NO"
+     ]
+    ],
+    "cost": 1.37,
+    "max_single_leg_residual_loss": 0.91
+   }
+  },
+  {
+   "group": [
+    "SOLUSD_RTI",
+    "simple_avg_60s",
+    "2",
+    "X",
+    "2026-12-09T22:00:00Z"
+   ],
+   "families": [
+    "sol-range-daily",
+    "sol-strike-daily"
+   ],
+   "n": 63,
+   "read_span_s": 11.5,
+   "hours_to_settle": 4.0,
+   "taker_cover_by_legs": {
+    "2": 1.0154,
+    "3": 1.0375,
+    "4": 1.0597,
+    "5": 1.0818,
+    "6": 1.104
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.72,
+    "3": 0.74,
+    "4": 0.79,
+    "5": 0.96,
+    "6": 1.41
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpcsol-sol-above-day-2026-12-09-59",
+      "NO"
+     ],
+     [
+      "cpcsol-sol-range-day-2026-12-09-above-75",
+      "NO"
+     ],
+     [
+      "cpcsol-sol-above-day-2026-12-09-65",
+      "YES"
+     ]
+    ],
+    "cost": 0.74,
+    "max_single_leg_residual_loss": 0.7
+   }
+  },
+  {
+   "group": [
+    "SOLUSD_RTI",
+    "simple_avg_60s",
+    "2",
+    "X",
+    "2026-12-11T22:00:00Z"
+   ],
+   "families": [
+    "sol-range-weekly",
+    "sol-strike-weekly"
+   ],
+   "n": 155,
+   "read_span_s": 28.3,
+   "hours_to_settle": 52.0,
+   "taker_cover_by_legs": {
+    "2": 1.0132,
+    "3": 1.0464,
+    "4": 1.0796,
+    "5": 1.1239,
+    "6": 1.1681
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.02,
+    "3": 0.03,
+    "4": 0.04,
+    "5": 0.05,
+    "6": 0.06
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpcsol-sol-above-wk-2026-12-11-31",
+      "NO"
+     ],
+     [
+      "cpcsol-sol-above-wk-2026-12-11-32",
+      "NO"
+     ],
+     [
+      "cpcsol-sol-range-wk-2026-12-11-below-15",
+      "NO"
+     ]
+    ],
+    "cost": 0.03,
+    "max_single_leg_residual_loss": 0.01
+   }
+  },
+  {
+   "group": [
+    "XRPUSD_RTI",
+    "simple_avg_60s",
+    "5",
+    "X",
+    "2026-12-09T19:00:00Z"
+   ],
+   "families": [
+    "xrp-range-hourly",
+    "xrp-strike-hourly",
+    "xrp-updown-1h"
+   ],
+   "n": 24,
+   "read_span_s": 4.3,
+   "hours_to_settle": 1.0,
+   "taker_cover_by_legs": {
+    "2": 1.0651,
+    "3": 1.1423,
+    "4": 1.2304,
+    "5": 1.3185,
+    "6": 1.4066
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.92,
+    "3": 0.85,
+    "4": 1.77,
+    "5": 2.69,
+    "6": 3.61
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpcxrp-xrp-updown-1h-2026-12-09-1800z",
+      "NO"
+     ],
+     [
+      "cpcxrp-xrp-range-hr-2026-12-09-1900z-0p8",
+      "YES"
+     ],
+     [
+      "cpcxrp-xrp-above-hr-2026-12-09-1900z-0p82",
+      "YES"
+     ]
+    ],
+    "cost": 0.85,
+    "max_single_leg_residual_loss": 0.58
+   }
+  },
+  {
+   "group": [
+    "XRPUSD_RTI",
+    "simple_avg_60s",
+    "5",
+    "X",
+    "2026-12-09T22:00:00Z"
+   ],
+   "families": [
+    "xrp-range-daily",
+    "xrp-strike-daily",
+    "xrp-updown-1d"
+   ],
+   "n": 20,
+   "read_span_s": 3.5,
+   "hours_to_settle": 4.0,
+   "taker_cover_by_legs": {
+    "2": 1.0415,
+    "3": 1.0526,
+    "4": 1.0858,
+    "5": 1.3013,
+    "6": 1.6763
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.66,
+    "3": 0.76,
+    "4": 0.92,
+    "5": 1.18,
+    "6": 2.15
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpcxrp-xrp-updown-1d-2026-12-08-2200z",
+      "NO"
+     ],
+     [
+      "cpcxrp-xrp-above-day-2026-12-09-1",
+      "NO"
+     ],
+     [
+      "cpcxrp-xrp-above-day-2026-12-09-0p7",
+      "YES"
+     ]
+    ],
+    "cost": 0.76,
+    "max_single_leg_residual_loss": 0.65
+   }
+  },
+  {
+   "group": [
+    "XRPUSD_RTI",
+    "simple_avg_60s",
+    "5",
+    "X",
+    "2026-12-11T22:00:00Z"
+   ],
+   "families": [
+    "xrp-range-weekly",
+    "xrp-strike-weekly"
+   ],
+   "n": 43,
+   "read_span_s": 7.7,
+   "hours_to_settle": 52.0,
+   "taker_cover_by_legs": {
+    "2": 1.0132,
+    "3": 1.0243,
+    "4": 1.0354,
+    "5": 1.0465,
+    "6": 1.0576
+   },
+   "maker_bid_cover_by_legs_COUNTERFACTUAL": {
+    "2": 0.79,
+    "3": 0.71,
+    "4": 0.72,
+    "5": 0.98,
+    "6": 1.06
+   },
+   "maker_best_3plus": {
+    "legs": [
+     [
+      "cpcxrp-xrp-above-wk-2026-12-11-0p75",
+      "NO"
+     ],
+     [
+      "cpcxrp-xrp-range-wk-2026-12-11-0p75",
+      "YES"
+     ],
+     [
+      "cpcxrp-xrp-above-wk-2026-12-11-0p8",
+      "YES"
+     ]
+    ],
+    "cost": 0.71,
+    "max_single_leg_residual_loss": 0.48
+   }
+  }
+ ]
+}

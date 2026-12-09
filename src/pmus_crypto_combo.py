@@ -710,3 +710,36 @@ if __name__ == "__main__":  # pragma: no cover
         f.write(json.dumps(res, default=str) + "\n")
     print(json.dumps({"markets": res["markets"], "groups": res["groups"],
                       "opportunities": len(res["opportunities"])}))
+
+
+# ------------------------------------------------- maker-side counterfactual
+def maker_bid_cover(group: Sequence[Contract], books: Dict[str, Book]
+                    ) -> Optional[Tuple[F, List[Tuple[str, str]]]]:
+    """Cheapest guaranteed unit cover if EVERY leg were bought as a maker at
+    the current best bid (maker fee 0, no rebate).  COUNTERFACTUAL: it needs
+    every leg to fill, and nothing here says they would."""
+    price = {}
+    for c in group:
+        b = books.get(c.slug)
+        if b is None:
+            continue
+        for side in ("YES", "NO"):
+            p = b.bid_for(side)
+            if p is not None and p > 0:
+                price[(c.slug, side)] = p
+    return cheapest_unit_cover(group, price)
+
+
+def near_money(markets: Sequence[Dict[str, Any]], n: int) -> List[str]:
+    """Recorder-coverage helper (proposal only): the n slugs of one event whose
+    displayed YES mid is closest to 0.5, read from the event payload's own
+    bestBidQuote/bestAskQuote, so selection needs no extra GET."""
+    scored = []
+    for m in markets:
+        b, a = _fr(m.get("bestBidQuote")), _fr(m.get("bestAskQuote"))
+        if b is None and a is None:
+            continue
+        mid = ((b or ZERO) + (a if a is not None else ONE)) / 2
+        scored.append((abs(mid - F(1, 2)), m.get("slug")))
+    scored.sort(key=lambda x: (x[0], str(x[1])))
+    return [s for _, s in scored[:max(0, n)] if s]
