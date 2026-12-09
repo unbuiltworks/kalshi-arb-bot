@@ -36,7 +36,7 @@ def test_never_raises_on_bad_input():
 def test_engine_hook_is_log_only():
     src = pathlib.Path("src/pmus_sports_two_sided.py").read_text()
     uses = re.findall(r"WWS\.\w+", src)
-    assert set(uses) == {"WWS.on", "WWS.shadow_pass"}
+    assert set(uses) == {"WWS.on", "WWS.shadow_pass", "WWS.accum_on"}
     # its return value is never bound or read
     assert re.search(r"=\s*WWS\.", src) is None
     mod = pathlib.Path("src/sports_winwin_shadow.py").read_text()

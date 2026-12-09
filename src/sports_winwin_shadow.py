@@ -23,6 +23,12 @@ def on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (os.environ if env is None else env).get(ENV, "") == "1"
 
 
+def accum_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    """Both flags exactly on: SPORTS_WINWIN_SHADOW=1 and
+    SPORTS_WINWIN_ACCUMULATION=1 (default OFF)."""
+    return on(env) and W.accumulation_on(env)
+
+
 def _inv(mk: Mapping[str, Any]) -> W.Inventory:
     inv = W.Inventory()
     for s in W.SIDES:

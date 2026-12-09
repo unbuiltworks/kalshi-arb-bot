@@ -32,20 +32,24 @@ approval, in their own words, for an exact commit SHA.
   `SPORTS_WINWIN_ACCUMULATION=1`. With the flag off the outputs equal the
   golden file generated at 78a8e346 (`tests/test_sports_winwin_accumulation.py`).
 
-## Not yet integrated (blocker for a useful shadow)
+## Engine wiring (read-only)
 
-The engine call site (`src/pmus_sports_two_sided.py`, `WWS.shadow_pass`) does
-not pass `accum_inputs` (fair band and its age, book age, time to expiry, loss
-state). With the flag on, the shadow therefore records
-`STOP loss_state_unknown` everywhere (fail closed). Wiring those inputs is a
-small engine change that needs its own review; it is deliberately not in this
-commit.
+`src/pmus_sports_two_sided.py` passes `accum_inputs` to `WWS.shadow_pass`
+only when `SPORTS_WINWIN_SHADOW=1` and `SPORTS_WINWIN_ACCUMULATION=1`
+(`WWS.accum_on()`). `Engine._ww_accum_inputs` reads, without writing:
+the pass's own `rn1_directional_prob` band (already quarantine-checked;
+age = its `age_s` or 0), book age 0 (the BBO given to this pass), time to
+expiry from the venue `endDate`, and loss state from the day's halt record
+plus the pass's existing loss blocks. Missing inputs fail closed. With
+either flag off the engine path is identical to 39d2a822
+(`tests/test_sports_winwin_engine_parity.py`, golden generated at 39d2a822).
+
+Caveat: `endDate` is the venue's market end, not the game's final whistle;
+time-to-expiry decay is therefore approximate for sports.
 
 ## Step 1 — shadow (proposed)
 
-1. Wire `accum_inputs` from the engine: settled, non-quarantined fair band
-   with its timestamp, BBO age, event start/expiry, the account daily-loss
-   halt state.
+1. Review the read-only input wiring above.
 2. Run with `SPORTS_WINWIN_SHADOW=1 SPORTS_WINWIN_ACCUMULATION=1` on the
    existing observe-only shadow service, log only.
 3. Collect per slate: action counts by reason, would-be quotes vs later

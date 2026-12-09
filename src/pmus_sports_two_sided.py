@@ -20260,6 +20260,39 @@ class Engine:
             qty -= 1
         return D(0)
 
+    def _ww_accum_inputs(self, slug: str, prob: Optional[Mapping[str, Any]],
+                         new_block: Optional[str],
+                         account_block: Optional[str]) -> Dict[str, Any]:
+        """READ-ONLY inputs of the Win-Win accumulation shadow (only called
+        when SPORTS_WINWIN_SHADOW=1 and SPORTS_WINWIN_ACCUMULATION=1).
+        fair: this pass's rn1_directional_prob band (already quarantine
+        checked), age = its own age_s or 0 (computed this pass); book: the
+        BBO this pass was given; expiry: the venue endDate; loss: the
+        day's halt record and the pass's existing loss blocks. Nothing here
+        writes engine state, saves the book or logs; a missing input is
+        None and the shadow fails closed on it."""
+        out: Dict[str, Any] = {"book_age_s": 0.0}   # BBO read this pass
+        try:
+            if prob and prob.get("lo") is not None and \
+                    prob.get("hi") is not None:
+                out["fair"] = (prob["lo"], prob["hi"])
+                out["fair_age_s"] = float(prob.get("age_s") or 0.0)
+            end = ((getattr(self.v, "states", {}) or {}).get(slug)
+                   or {}).get("endDate")
+            if end:
+                e = datetime.fromisoformat(str(end).replace("Z", "+00:00"))
+                if e.tzinfo is None:
+                    e = e.replace(tzinfo=timezone.utc)
+                out["tte_s"] = e.timestamp() - time.time()
+            day = (self.b.d.get("day") or {})
+            day_stop = day.get("date") == self._today() and \
+                bool(day.get("stopped"))
+            blocks = " ".join(str(b) for b in (new_block, account_block) if b)
+            out["loss_stopped"] = day_stop or "loss" in blocks
+        except Exception:                                 # noqa: BLE001
+            out["loss_stopped"] = None                    # unknown: STOP
+        return out
+
     def _rn1_best_bid(self, slug: str, mk: Dict[str, Any], spec: Mapping,
                       bbo: Mapping, tick: Any, new_block: Optional[str],
                       account_block: Optional[str], pin: Any,
@@ -20642,7 +20675,10 @@ class Engine:
             TS.shadow_pass(self, slug, mk, spec, bbo, prob, join, touch,
                            now, log)
         if WWS.on():                     # LOG ONLY (src/sports_winwin_shadow)
-            WWS.shadow_pass(slug, mk, bbo, log)
+            WWS.shadow_pass(slug, mk, bbo, log, **(
+                {"accum_inputs": self._ww_accum_inputs(
+                    slug, prob, new_block, account_block)}
+                if WWS.accum_on() else {}))
         flat = y == 0 and n == 0
         if flat and not keep and not any(want.values()) and \
                 not account_block and not (lad and lad["add"]):
