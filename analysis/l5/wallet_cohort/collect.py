@@ -1,6 +1,7 @@
+import os
 import json, time, random, os, sys, urllib.request, urllib.parse
 D="https://data-api.polymarket.com/v2"; G="https://gamma-api.polymarket.com"
-OUT="/tmp/claude-0/s/528723647497/scratchpad/cohort/raw"
+OUT=os.environ.get("COHORT_RAW","./raw")
 T0=int(time.mktime((2026,11,9,0,0,0,0,0,0))); T1=int(time.mktime((2026,12,9,0,0,0,0,0,0)))
 def get(url, tries=4):
     for i in range(tries):

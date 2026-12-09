@@ -1,0 +1,45 @@
+Usable wallets (>=5 resolved conditions): 141 of 170
+Source: {'lb_top': 33, 'tape_t1': 37, 'tape_t2': 35, 'tape_t3': 36}
+Reconciled P&L >0: 75, <=0: 66
+Sign agreement reconciled vs platform MONTH leaderboard: 0.83 (n=131; windows differ, cross-check only)
+Truncated (heavy) wallets: 17
+
+## Class table (sums over wallets, USD, reconciled, resolved conditions in window)
+| class | n | profitable | P&L | matched | residual | exits/other | in cross-mkt events | markout5m (n fills) | verified incentives | median ROI |
+|---|---|---|---|---|---|---|---|---|---|---|
+| continuous_accumulator | 6 | 5 | 2,523,091 | -147,749 | 2,697,196 | -26,357 | 325,717 | 274,996 (1338) | 145,042 | 0.034 |
+| directional | 106 | 60 | 5,892,506 | -353,088 | 6,498,628 | -253,035 | 4,857,373 | 333,191 (3755) | 266,349 | 0.001 |
+| market_maker | 10 | 9 | 320,154 | 48,526 | 286,838 | -15,209 | 213,530 | 18,744 (636) | 1,111 | 0.073 |
+| cross_market_arb | 0 |||||||||
+| incentive_farmer | 1 | 1 | 17 | 7 | 746 | -736 | 51 | -4 (1) | 33 | 0.009 |
+| losing_bot | 18 | 0 | -1,009,071 | 80,857 | -1,123,352 | 33,423 | -347,282 | -6,665 (1024) | 30,145 | -0.090 |
+
+## Discrimination: in-sample AUC for P&L>0 (whole window), bootstrap 95% CI; median profitable vs unprofitable
+| feature | AUC | CI | median prof | median unprof |
+|---|---|---|---|---|
+| trades_per_day | 0.42 | [0.32,0.52] | 11 | 17.9 |
+| maker_share | 0.68 | [0.59,0.77] | 0.749 | 0.034 |
+| fee_taker_share | 0.34 | [0.25,0.43] | 0.319 | 0.993 |
+| med_entries | 0.52 | [0.44,0.59] | 1 | 1 |
+| both_share | 0.42 | [0.32,0.51] | 0.00375 | 0.0286 |
+| sell_share | 0.35 | [0.26,0.44] | 0.039 | 0.164 |
+| cross_share | 0.49 | [0.39,0.58] | 0.0625 | 0.0694 |
+| extend_share | 0.49 | [0.39,0.58] | 0.289 | 0.283 |
+| avgdown_share | 0.35 | [0.27,0.44] | 0.244 | 0.345 |
+| med_span_min | 0.37 | [0.29,0.46] | 3.42 | 10.2 |
+| med_cond_cost | 0.56 | [0.46,0.65] | 18 | 22.7 |
+| sports_share | 0.57 | [0.48,0.67] | 0.69 | 0.626 |
+
+## Out-of-sample: P1 features (and P1 P&L) -> sign of P2 P&L (n=141, P2 positive 72)
+| P1 feature | AUC | CI |
+|---|---|---|
+| med_entries | 0.48 | [0.41,0.56] |
+| both_share | 0.48 | [0.40,0.57] |
+| extend_share | 0.47 | [0.37,0.56] |
+| fee_taker_share | 0.35 | [0.27,0.44] |
+| sell_share | 0.41 | [0.31,0.50] |
+| P1 P&L (persistence) | 0.62 | [0.52,0.71] |
+
+profitable: matched -462,016, residual 9,586,590, incentives 411,915; share of wallets with matched>0: 0.46
+
+unprofitable: matched 90,570, residual -1,226,533, incentives 30,765; share of wallets with matched>0: 0.54
