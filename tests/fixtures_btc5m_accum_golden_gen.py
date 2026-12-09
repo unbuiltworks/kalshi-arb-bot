@@ -16,7 +16,9 @@ STRADDLE = dict(entry_mode="STRADDLE", straddle_book_relative=True,
                 straddle_max_side_usd=D("0.30"),
                 straddle_max_unmatched_usd=D("0.10"),
                 straddle_max_window_loss_usd=D("0.20"),
-                straddle_leg_max_age_s=60.0)
+                straddle_leg_max_age_s=60.0,
+                straddle_pair_ceiling=D("0.96"), straddle_price=D("0.45"),
+                straddle_fill_model_measured=True)
 
 
 def params(kind):

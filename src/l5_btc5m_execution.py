@@ -411,6 +411,8 @@ STRATEGY_BY_REASON = {
     #: the opt-in loss recovery (default off) is part of the straddle
     C.RECOVERY_REASON: "STRADDLE",
     "LATE_FAVORITE": "LATE_FAVORITE",
+    #: the accumulation arm (default off): its own envelope strategy
+    C.ACCUM_REASON: C.ACCUM_STRATEGY,
 }
 UNATTRIBUTED = "UNKNOWN"
 
@@ -1143,20 +1145,18 @@ def _is_timeout(exc: BaseException) -> bool:
 
 
 #: the accumulation campaign switch; named here and in
-#: l5_behaviour_probe.ACCUMULATION_ENV (a test holds them equal)
+#: the probe module's ACCUMULATION_ENV (a test holds them equal)
 ACCUMULATION_ENV = "L5_BTC5M_ACCUMULATION"
-#: the arm of the window being stepped, for evidence lines only; None
-#: (nothing added) unless the accumulation campaign switch is on
-_EVIDENCE_ARM: Dict[str, Any] = {"arm": None}
 
 
 def emit_submit_evidence(outcome: str, doc: Mapping[str, Any],
-                         step_id: Any) -> None:
-    """Print one L5_BTC5M_SUBMIT_EVIDENCE line. Never raises."""
+                         step_id: Any, arm: Any = None) -> None:
+    """Print one L5_BTC5M_SUBMIT_EVIDENCE line. Never raises. `arm` (the
+    executor's accumulation arm for this step) is added only when set."""
     try:
         line = dict(doc)
-        if _EVIDENCE_ARM.get("arm") is not None:
-            line["accumulation_arm"] = _EVIDENCE_ARM["arm"]
+        if arm is not None:
+            line["accumulation_arm"] = arm
         line.update({"outcome": outcome, "seq": _next_submit_seq(),
                      "step_id": step_id, "proc": EVIDENCE_PROC})
         print("L5_BTC5M_SUBMIT_EVIDENCE %s" % json.dumps(
@@ -2527,7 +2527,12 @@ class Btc5mExecutor:
                  params: Optional[C.Params] = None,
                  now_fn: Optional[Callable[[], Any]] = None,
                  max_live_orders: int = 2,
-                 ev_waiver_fn: Optional[Callable[..., Any]] = None) -> None:
+                 ev_waiver_fn: Optional[Callable[..., Any]] = None,
+                 accum_arm_fn: Optional[Callable[..., Any]] = None) -> None:
+        #: THE ACCUMULATION-ARM HOOK, injected for the same reason as the
+        #: probe hook below. None (the default): with the switch on every
+        #: window is BASELINE (ARM_FN_NOT_WIRED) -- fail closed.
+        self._accum_arm_fn = accum_arm_fn
         #: THE BEHAVIOUR-PROBE HOOK, and why it is injected rather than
         #: imported. This module may import only the stdlib and five named
         #: modules -- a guard its own test suite enforces -- and an
@@ -3801,7 +3806,8 @@ class Btc5mExecutor:
                         "price": str(order.get("price")),
                         "qty": str(order.get("qty")),
                         "post_only": order.get("post_only"),
-                        "refusal": why}, getattr(self, "_step_id", None))
+                        "refusal": why}, getattr(self, "_step_id", None),
+                        getattr(self, "_accum_arm", None))
                 except Exception:                              # noqa: BLE001
                     pass
 
@@ -4204,7 +4210,8 @@ class Btc5mExecutor:
                     _t_send, dt.datetime.now(dt.timezone.utc).timestamp(), ack)
                 doc.update(extra)
                 emit_submit_evidence(outcome, doc,
-                                     getattr(self, "_step_id", None))
+                                     getattr(self, "_step_id", None),
+                                     getattr(self, "_accum_arm", None))
             except Exception:                                  # noqa: BLE001
                 pass
 
@@ -4715,18 +4722,24 @@ class Btc5mExecutor:
                             _params = C.with_completion_taker(_params)
                             report["behaviour_probe"][
                                 "taker_completion_only"] = True
-            #: ACCUMULATION CAMPAIGN ARM (default off; see
-            #: l5_behaviour_probe.accumulation_arm). Off: nothing here runs
+            #: ACCUMULATION CAMPAIGN ARM (default off; the injected
+            #: `accum_arm_fn`). Off: nothing here runs
             #: beyond one environment read, and nothing is reported.
             _acc = None
             if (os.environ.get(ACCUMULATION_ENV) or "").strip() \
                     == "ALTERNATE":
-                from src import l5_behaviour_probe as _PROBE
-                _acc = _PROBE.accumulation_arm(
-                    market, _probe if self._ev_waiver_fn is not None
-                    else None)
+                _pv = _probe if self._ev_waiver_fn is not None else None
+                try:
+                    _acc = (dict(self._accum_arm_fn(market, _pv))
+                            if self._accum_arm_fn is not None else
+                            {"mode": "ALTERNATE", "arm": "BASELINE",
+                             "on": False, "why": "ARM_FN_NOT_WIRED"})
+                except Exception as _e:                    # noqa: BLE001
+                    _acc = {"mode": "ALTERNATE", "arm": "BASELINE",
+                            "on": False,
+                            "why": "ARM_ERROR:%s" % type(_e).__name__}
                 report["accumulation_arm"] = dict(_acc)
-            _EVIDENCE_ARM["arm"] = (_acc or {}).get("arm")
+            self._accum_arm = (_acc or {}).get("arm")
             _inv_now = self.inventory(market)
             if isinstance(report.get("open_offset_arm"), dict):
                 #: FLAT = no inventory on either side: the state in which a
@@ -4855,6 +4868,16 @@ class Btc5mExecutor:
         if decision["action"] == C.DISABLED:
             return done()
         todo = [o for o in decision["orders"] if isinstance(o, Mapping)]
+        #: ACCUMULATION HOUSEKEEPING. Only when the ledger holds one of our
+        #: own accumulation orders, so a lane that never accumulated is
+        #: untouched: (a) outside an ON arm every such order is withdrawn by
+        #: its exact id; (b) inside one, when the core wants a PLACE that
+        #: the live-order limit would refuse, ours yields its slot first.
+        if any(r.get("reason") == C.ACCUM_REASON and r.get("state") in OPEN
+               for r in self._ledger["orders"].values()):
+            todo = self._accum_housekeeping(
+                market, now, todo, bool(_acc and _acc.get("on") is True),
+                report)
         # 3. cancels: only ours, by exact id, each proved by a re-read
         raced = False
         for op in (o for o in todo if o.get("op") == "CANCEL"):
@@ -4901,6 +4924,36 @@ class Btc5mExecutor:
                     continue
             self._place(market, op, now, report)
         return done()
+
+    def _accum_housekeeping(self, market, now, todo, arm_on, report):
+        own = [o["id"] for o in self._resting(market, now)
+               if o.get("reason") == C.ACCUM_REASON
+               and not o.get("cancel_pending")]
+        have = {o.get("id") for o in todo if o.get("op") == "CANCEL"}
+        own = [i for i in own if i not in have]
+        if not own:
+            return todo
+        why = None
+        if not arm_on:
+            why = "ACCUM_ARM_NOT_ON"
+        else:
+            core = [o for o in todo if o.get("op") == "PLACE"
+                    and o.get("reason") != C.ACCUM_REASON]
+            live = set(self.live_orders())
+            after = (len(live) - len(have & live) + len(core)
+                     + sum(1 for o in todo if o.get("op") == "PLACE"
+                           and o.get("reason") == C.ACCUM_REASON))
+            if core and after > self.max_live_orders:
+                why = "ACCUM_YIELD_SLOT"
+                todo = [o for o in todo if not (
+                    o.get("op") == "PLACE"
+                    and o.get("reason") == C.ACCUM_REASON)]
+        if why is None:
+            return todo
+        report.setdefault("accumulation_housekeeping", []).append(
+            {"why": why, "n": len(own)})
+        return [{"op": "CANCEL", "id": i, "reason": why}
+                for i in own] + list(todo)
 
     # ------------------------------------------------------ window's end
 

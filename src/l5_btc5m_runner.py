@@ -5146,7 +5146,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     #: returns "not present" and nothing about a step changes.
     ex = X.Btc5mExecutor(None, ledger,
                          max_live_orders=X.live_order_bound(),
-                         ev_waiver_fn=PROBE.evaluate)
+                         ev_waiver_fn=PROBE.evaluate,
+                         accum_arm_fn=PROBE.accumulation_arm)
     #: the account-level aggregate verdict (other lanes' records, read
     #: here). Consulted by the executor only when
     #: L5_ACCOUNT_AGGREGATE_RESERVATION=1; off, it is never called.

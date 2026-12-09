@@ -2525,10 +2525,19 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                       last_fill_px=last_fill_px)
         if base.get("action") == DISABLED:
             return base
-        return accumulate(base, book=book, t_in_window_s=t_in_window_s,
-                          inventory=inventory, resting=resting,
-                          params=params, p_up=p_up, p_age_s=p_age_s,
-                          loss_room_usd=loss_room_usd)
+        blocked = accumulation_blocked(base, t_in_window_s=t_in_window_s,
+                                       resting=resting, params=params)
+        if blocked is not None:
+            return accumulation_withdraw(base, resting=resting, why=blocked)
+        out = accumulate(base, book=book, t_in_window_s=t_in_window_s,
+                         inventory=inventory, resting=resting,
+                         params=params, p_up=p_up, p_age_s=p_age_s,
+                         loss_room_usd=loss_room_usd)
+        if winwin_on():
+            out = _winwin_narrow_accumulation(out, inventory=inventory,
+                                              resting=resting, params=params,
+                                              p_up=p_up, book=book)
+        return out
     res = _decide_core(book=book, t_in_window_s=t_in_window_s,
                        inventory=inventory, resting=resting, params=params,
                        p_up=p_up, p_source=p_source, p_age_s=p_age_s,
@@ -4304,6 +4313,103 @@ def _decide_core(*, book, t_in_window_s, inventory, resting, params=Params(),
 # applied again downstream, unchanged.
 
 ACCUM_REASON = "ACCUMULATE_EXTEND"
+#: the envelope strategy an accumulation order is attributed to and must be
+#: authorized for (`l5_persistent_mode.may_submit`)
+ACCUM_STRATEGY = "ACCUMULATE"
+#: a core decision with one of these `why` prefixes is a fault or a stop:
+#: accumulation never runs on top of it (it only withdraws its own order)
+ACCUM_BLOCKING_WHY = (
+    "PARAMS_UNREADABLE", "BOOK_", "TIME_UNREADABLE", "WINDOW_OVER",
+    "INVENTORY_UNREADABLE", "RESTING_UNREADABLE", "FILL_MODEL_UNMEASURED",
+    "VENUE_CONSTRAINTS_", "P_UP_UNREADABLE", "CONTROLLER_",
+    "VENUE_", "HALT")
+
+
+def _own_accum_ids(resting: Any) -> List[Any]:
+    """Exact ids of our own resting accumulation orders, read defensively
+    from the raw resting list (works even when it is otherwise unreadable)."""
+    out = []
+    for o in resting if isinstance(resting, (list, tuple)) else []:
+        if isinstance(o, dict) and o.get("reason") == ACCUM_REASON \
+                and o.get("id") is not None:
+            out.append(o["id"])
+    return out
+
+
+def accumulation_blocked(res: Dict[str, Any], *, t_in_window_s: Any,
+                         resting: Any, params: "Params") -> Optional[str]:
+    """Why accumulation may not run on top of the core result, or None."""
+    why = str(res.get("why") or "")
+    if any(why.startswith(p) for p in ACCUM_BLOCKING_WHY):
+        return "ACCUM_CORE_BLOCKED:%s" % why[:48]
+    t = _num(t_in_window_s)
+    if t is None or t < 0:
+        return "ACCUM_CLOCK_UNREADABLE"
+    if t >= float(params.no_new_entry_after_s):
+        return "ACCUM_PAST_NO_NEW_ENTRY"
+    rest_ids = [o.get("id") for o in resting
+                if isinstance(o, dict)] if isinstance(resting, (list, tuple)) \
+        else []
+    cids = {o.get("id") for o in (res.get("orders") or [])
+            if isinstance(o, dict) and o.get("op") == "CANCEL"}
+    if rest_ids and set(rest_ids) <= cids and not any(
+            isinstance(o, dict) and o.get("op") == "PLACE"
+            for o in (res.get("orders") or [])):
+        return "ACCUM_CORE_CANCELLING_HOLD"
+    return None
+
+
+def accumulation_withdraw(res: Dict[str, Any], *, resting: Any,
+                          why: str) -> Dict[str, Any]:
+    """`res` plus a CANCEL, by exact id, of each of our own resting
+    accumulation orders the result does not already cancel. Nothing else."""
+    out = dict(res)
+    orders = list(out.get("orders") or [])
+    have = {o.get("id") for o in orders
+            if isinstance(o, dict) and o.get("op") == "CANCEL"}
+    ids = [i for i in _own_accum_ids(resting) if i not in have]
+    for i in ids:
+        orders.append({"op": "CANCEL", "id": i, "reason": "ACCUM_STOP"})
+    out["orders"] = orders
+    ev = dict(out.get("evaluation") or {})
+    ev["accumulation"] = _accum_trace(action="CANCEL" if ids else "NONE",
+                                      why=why, cancelled=ids)
+    out["evaluation"] = ev
+    return out
+
+
+def _winwin_narrow_accumulation(res, *, inventory, resting, params, p_up,
+                                book):
+    """The Win-Win step, applied to the ACCUMULATION PLACE only (the core
+    orders were already narrowed inside `decide`). The core PLACEs queued
+    this step count as outstanding. It can only drop, shrink or lower."""
+    orders = list(res.get("orders") or [])
+    acc = [o for o in orders if o.get("op") == "PLACE"
+           and o.get("reason") == ACCUM_REASON]
+    if not acc:
+        return res
+    core = [o for o in orders if o.get("op") == "PLACE"
+            and o.get("reason") != ACCUM_REASON]
+    rest = list(resting or []) + [
+        {"id": "queued-%d" % i, "side": o["side"], "price": o["price"],
+         "qty": o["qty"], "age_s": 0} for i, o in enumerate(core)]
+    sub = winwin_apply({"action": res.get("action"), "why": res.get("why"),
+                        "orders": acc, "evaluation": {}},
+                       inventory=inventory, resting=rest, params=params,
+                       p_up=p_up, book=book)
+    kept = [o for o in sub.get("orders") or [] if o.get("op") == "PLACE"]
+    new = [o for o in orders if not (o.get("op") == "PLACE"
+                                     and o.get("reason") == ACCUM_REASON)]
+    new.extend(kept)
+    out = dict(res, orders=new)
+    ev = dict(out.get("evaluation") or {})
+    acc_ev = dict(ev.get("accumulation") or {})
+    acc_ev["winwin"] = {"kept": len(kept), "of": len(acc),
+                        "trace": str((sub.get("evaluation") or {})
+                                     .get("winwin", {}).get("error") or "")}
+    ev["accumulation"] = acc_ev
+    out["evaluation"] = ev
+    return out
 ACCUM_BASELINE = "BASELINE"
 ACCUM_ACCUMULATION = "ACCUMULATION"
 
@@ -4372,9 +4478,11 @@ def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                             params=params, p_up=p_up, p_age_s=p_age_s,
                             loss_room_usd=loss_room_usd, cfg=cfg)
     except Exception as exc:                               # noqa: BLE001
-        orders = list(out.get("orders") or [])
-        trace = _accum_trace(action="NONE",
-                             why="ACCUM_ERROR:%s" % type(exc).__name__)
+        #: fail closed: no add, and our own resting order is withdrawn
+        w = accumulation_withdraw(out, resting=resting,
+                                  why="ACCUM_ERROR:%s" % type(exc).__name__)
+        orders = list(w["orders"])
+        trace = w["evaluation"]["accumulation"]
     ev["accumulation"] = trace
     out["evaluation"] = ev
     out["orders"] = orders
@@ -4413,12 +4521,16 @@ def _accumulate(orders, *, book, t, inventory, resting, params, p_up,
     bage = _num(bk.get("age_s"))
     if bid is None or ask is None or not (ZERO < bid < ask < ONE):
         return stop("ACCUM_BOOK_UNREADABLE")
-    if bage is None or bage < 0 or bage > cfg.max_book_age_s:
+    if bage is None or bage < 0 or bage > min(
+            cfg.max_book_age_s, float(params.stale_book_s)):
         return stop("ACCUM_BOOK_STALE", book_age_s=bage)
     tt = _num(t)
-    if tt is None:
+    if tt is None or tt < 0:
         return stop("ACCUM_CLOCK_UNREADABLE")
     t_left = float(params.window_s) - tt
+    if t_left < cfg.min_t_left_s:
+        #: the final seconds: nothing new, and our resting order withdrawn
+        return stop("ACCUM_TOO_LATE", t_left_s=t_left)
     room = _dec(loss_room_usd)
     if room is not None and room <= 0:
         return stop("ACCUM_LOSS_STOP", loss_room_usd=room)
@@ -4486,6 +4598,12 @@ def _accumulate(orders, *, book, t, inventory, resting, params, p_up,
             row["why"] = "ACCUM_CANDIDATE"
         cands.append(row)
 
+    if mine:
+        #: ONE accumulation order at a time, on one side only: while ours
+        #: rests (or is being requoted) nothing new is placed
+        for c in cands:
+            if c["why"] == "ACCUM_CANDIDATE":
+                c["why"] = "ACCUM_ONE_ORDER_AT_A_TIME"
     best = [c for c in cands if c["why"] == "ACCUM_CANDIDATE"]
     base = {"p_up": p, "t_left_s": t_left, "worst_now": worst_now,
             "loss_cap": loss_cap,
@@ -4542,7 +4660,8 @@ def _accumulate(orders, *, book, t, inventory, resting, params, p_up,
     v_before = _vector(qty, cost)
     qty[side] += q
     v_after = _vector(qty, cost + px * q)
-    orders.append(_place(side, px, q, ACCUM_REASON, post_only=True))
+    orders.append(dict(_place(side, px, q, ACCUM_REASON, post_only=True),
+                       strategy=ACCUM_STRATEGY))
     return _accum_trace(
         action="PLACE", why=ACCUM_REASON, side=side, price=px, qty=q,
         role="EXTEND", ev_per_ct=c["ev_per_ct"],

@@ -73,7 +73,7 @@ MAX_AGGREGATE_USD = D("10.00")
 MAX_PER_MARKET_USD = D("5.00")
 MAX_DAILY_LOSS_USD = D("5.00")
 #: strategies and series this module will recognise at all.
-KNOWN_STRATEGIES = ("STRADDLE", "LATE_FAVORITE")
+KNOWN_STRATEGIES = ("STRADDLE", "LATE_FAVORITE", "ACCUMULATE")
 
 
 def _dec(x: Any) -> Optional[Decimal]:

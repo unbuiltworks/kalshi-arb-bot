@@ -32,7 +32,7 @@ UP8 = {"UP": {"qty": "0.08", "cost": "0.048"}}
 #: sha256 of `fixtures_btc5m_accum_golden_gen.run()` (canonical JSON plus a
 #: newline) computed against 2c252665, the pre-accumulation lane
 GOLDEN_2C252665 = \
-    "6ed2ddd03d3981e9fbc42578d1d50e8fed7d579a498657ebf2de975f9e085b5b"
+    "23f24aa5b1a5cd99202c882b5c2c2b41d81c9c16b35151870efc089eb6d95d49"
 
 
 @pytest.fixture(autouse=True)
@@ -41,7 +41,6 @@ def _ctrl_on(monkeypatch):
     monkeypatch.delenv(C.WINWIN_ENV, raising=False)
     monkeypatch.delenv(PROBE.ACCUMULATION_ENV, raising=False)
     yield
-    X._EVIDENCE_ARM["arm"] = None
 
 
 def acc(inv=UP8, rest=(), book=BOOK, p="0.80", age=1.0, t=60.0, room="0.50",
@@ -175,6 +174,8 @@ def test_stale_inputs_stop_and_withdraw_our_resting_order():
 
 def test_time_to_expiry_cutoff_and_taper():
     assert places(acc(t=270.0)) == []
+    assert places(acc(t=-1.0)) == [] and why(acc(t=-1.0)) == \
+        "ACCUM_CLOCK_UNREADABLE"
     early, late = places(acc(t=60.0)), places(acc(t=200.0))
     assert late and early and late[0]["qty"] <= early[0]["qty"]
 
@@ -291,9 +292,14 @@ def _doc(**over):
     return json.dumps(d)
 
 
-def _env(doc=None, flag="ALTERNATE"):
-    e = {PROBE.CAMPAIGN_DOC_ENV: doc or _doc(),
+def _env(doc=None, flag="ALTERNATE", sha="auto"):
+    doc = doc or _doc()
+    e = {PROBE.CAMPAIGN_DOC_ENV: doc,
          PROBE.LOSS_HALT_ENV: json.dumps({"max_loss_usd": "0.60"})}
+    if sha == "auto":
+        sha = PROBE.campaign_document_sha256(doc)
+    if sha is not None:
+        e[PROBE.ACCUMULATION_DOC_SHA256_ENV] = sha
     if flag is not None:
         e[PROBE.ACCUMULATION_ENV] = flag
     return e
@@ -305,7 +311,7 @@ def test_strict_alternation_starting_with_baseline():
             for s in SLUGS]
     assert [a["arm"] for a in arms] == ["BASELINE", "ACCUMULATION"] * 12
     assert [a["on"] for a in arms] == [False, True] * 12
-    sha = hashlib.sha256(env[PROBE.CAMPAIGN_DOC_ENV].encode()).hexdigest()
+    sha = PROBE.campaign_document_sha256(env[PROBE.CAMPAIGN_DOC_ENV])
     assert {a["document_sha256"] for a in arms} == {sha}
     assert all(PROBE.CAMPAIGN_DOC_ENV not in json.dumps(a) for a in arms)
 
@@ -354,19 +360,36 @@ def test_arming_package_generator_validates_24_alternating_windows(capsys):
     assert probe["accumulation"] == PROBE.ACCUMULATION_SCHEDULE
     assert probe["max_campaign_loss_usd"] == "0.60"
     assert probe["max_window_loss_usd"] == "0.20"
-    assert out["campaign_document_sha256"] == hashlib.sha256(
-        out["variables"]["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"].encode()
-    ).hexdigest()
+    assert out["campaign_document_sha256"] == \
+        out["variables"]["L5_BTC5M_ACCUMULATION_DOC_SHA256"]
+    assert env["strategies"] == ["STRADDLE", "ACCUMULATE"]
+    # the arm computes the SAME hash from the same document
+    a = PROBE.accumulation_arm(SLUGS[0], None, env={
+        PROBE.ACCUMULATION_ENV: "ALTERNATE",
+        PROBE.CAMPAIGN_DOC_ENV:
+            out["variables"]["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"],
+        PROBE.ACCUMULATION_DOC_SHA256_ENV:
+            out["variables"]["L5_BTC5M_ACCUMULATION_DOC_SHA256"]})
+    assert a["document_sha256"] == out["campaign_document_sha256"]
+    # without --accumulation the envelope is exactly STRADDLE
+    GEN.main(["--t0", "2030-01-07T15:05Z", "--issued", "2030-01-07T14:35Z",
+              "--campaign-id", "dummy", "--deployment", "dummy"])
+    plain = json.loads(capsys.readouterr().out)
+    assert json.loads(plain["variables"]["L5_PERSISTENT_ENVELOPE"])[
+        "strategies"] == ["STRADDLE"]
+    assert "L5_BTC5M_ACCUMULATION_DOC_SHA256" not in plain["variables"]
 
 
 # ------------------------------------------------------------ executor
 
 def _accum_env(monkeypatch, market=MARKET):
     prev = "cpc-btc-updown-5m-2026-11-11-1155z"
+    doc = json.dumps({"accumulation": PROBE.ACCUMULATION_SCHEDULE,
+                      "markets": [prev, market]})
     monkeypatch.setenv(PROBE.ACCUMULATION_ENV, "ALTERNATE")
-    monkeypatch.setenv(PROBE.CAMPAIGN_DOC_ENV, json.dumps(
-        {"accumulation": PROBE.ACCUMULATION_SCHEDULE,
-         "markets": [prev, market]}))
+    monkeypatch.setenv(PROBE.CAMPAIGN_DOC_ENV, doc)
+    monkeypatch.setenv(PROBE.ACCUMULATION_DOC_SHA256_ENV,
+                       PROBE.campaign_document_sha256(doc))
 
 
 def _probe_ok(**_kw):
@@ -386,12 +409,16 @@ def test_executor_passes_the_arm_and_reports_it(tmp_path, armed,
     rep = Rig(tmp_path).step()
     assert seen == [None] and "accumulation_arm" not in rep   # default off
     _accum_env(monkeypatch)
-    rep = Rig(tmp_path / "b", ev_waiver_fn=_probe_ok).step()
+    rep = Rig(tmp_path / "b", ev_waiver_fn=_probe_ok, accum_arm_fn=PROBE.accumulation_arm).step()
     assert rep["accumulation_arm"]["arm"] == "ACCUMULATION"
     assert seen[-1]["on"] is True and rep["accumulation_eval"] == {"why": "W"}
     # without the probe verdict: baseline, nothing passed
-    rep = Rig(tmp_path / "c").step()
+    rep = Rig(tmp_path / "c", accum_arm_fn=PROBE.accumulation_arm).step()
     assert rep["accumulation_arm"]["arm"] == "BASELINE" and seen[-1] is None
+    # an executor built without the hook: BASELINE, fail closed
+    rep = Rig(tmp_path / "d", ev_waiver_fn=_probe_ok).step()
+    assert rep["accumulation_arm"]["why"] == "ARM_FN_NOT_WIRED"
+    assert seen[-1] is None
 
 
 def test_restart_keeps_arm_and_our_resting_order(tmp_path, armed,
@@ -399,7 +426,7 @@ def test_restart_keeps_arm_and_our_resting_order(tmp_path, armed,
     _accum_env(monkeypatch)
     o = dict(place(), reason=C.ACCUM_REASON)
     scripted(monkeypatch, o)
-    r = Rig(tmp_path, ev_waiver_fn=_probe_ok)
+    r = Rig(tmp_path, ev_waiver_fn=_probe_ok, accum_arm_fn=PROBE.accumulation_arm)
     a1 = r.step()["accumulation_arm"]
     r.restart()
     rest = r.ex._resting(MARKET, r.now)
@@ -420,7 +447,7 @@ def test_submit_evidence_under_accumulation_arm_every_outcome(
     monkeypatch.setenv(CA.ROOT_ENV, str(tmp_path / "auth_root"))
     monkeypatch.setenv(AUTH.LEDGER_ENV, str(tmp_path / "auth" / "a.jsonl"))
     _accum_env(monkeypatch)
-    r = Rig(tmp_path, ev_waiver_fn=_probe_ok)
+    r = Rig(tmp_path, ev_waiver_fn=_probe_ok, accum_arm_fn=PROBE.accumulation_arm)
     scripted(monkeypatch, dict(place(), reason=C.ACCUM_REASON))
     OUTCOMES[outcome](r, monkeypatch)
     if outcome == "GUARD_REFUSED":
@@ -467,3 +494,219 @@ RIG_2C252665 = "9c5d00432c5fa40320d203591efe31c805013bd15962356e1ba54856c3165455
 
 def test_executor_default_off_identical_to_2c252665(tmp_path, armed):
     assert _rig_scenario(tmp_path) == RIG_2C252665
+
+
+
+# ================================================== review fixes (#2..#6)
+
+MINE = {"id": "a1", "side": "UP", "price": "0.60", "qty": "0.05",
+        "age_s": 3, "reason": C.ACCUM_REASON}
+
+
+def _core(monkeypatch, res):
+    monkeypatch.setattr(C, "_decide_core", lambda **kw: dict(
+        res, evaluation=dict(res.get("evaluation") or {})))
+
+
+def _dec_on(**kw):
+    a = dict(book=BOOK, t_in_window_s=60.0, inventory=UP8, resting=[],
+             params=P, p_up="0.80", p_age_s=1.0, loss_room_usd="0.50",
+             accumulation=ON)
+    a.update(kw)
+    return C.decide(**a)
+
+
+@pytest.mark.parametrize("w", [
+    "BOOK_STALE", "BOOK_UNUSABLE", "TIME_UNREADABLE", "PARAMS_UNREADABLE",
+    "FILL_MODEL_UNMEASURED", "VENUE_CONSTRAINTS_DISAGREE:tick=1/2",
+    "VENUE_CONSTRAINTS_UNVERIFIED", "WINDOW_OVER", "P_UP_UNREADABLE"])
+def test_never_runs_on_a_blocking_core_hold(monkeypatch, w):
+    _core(monkeypatch, {"action": C.HOLD_OR_SKIP, "why": w, "orders": []})
+    r = _dec_on(resting=[MINE])
+    assert places(r) == []
+    assert [c["id"] for c in cancels(r)] == ["a1"]
+    assert why(r).startswith("ACCUM_CORE_BLOCKED")
+
+
+def test_never_runs_past_no_new_entry_or_on_a_cancelling_hold(monkeypatch):
+    _core(monkeypatch, {"action": C.HOLD_OR_SKIP, "why": "X", "orders": []})
+    r = _dec_on(t_in_window_s=P.no_new_entry_after_s, resting=[MINE])
+    assert why(r) == "ACCUM_PAST_NO_NEW_ENTRY" and places(r) == []
+    assert why(_dec_on(t_in_window_s=-1)) == "ACCUM_CLOCK_UNREADABLE"
+    _core(monkeypatch, {"action": C.HOLD_OR_SKIP, "why": "X",
+                        "orders": [{"op": "CANCEL", "id": "a1"}]})
+    r = _dec_on(resting=[MINE])
+    assert why(r) == "ACCUM_CORE_CANCELLING_HOLD" and places(r) == []
+    assert [c["id"] for c in cancels(r)] == ["a1"]       # not duplicated
+
+
+def test_runs_on_an_ordinary_hold(monkeypatch):
+    _core(monkeypatch, {"action": C.HOLD_OR_SKIP, "why": "EV_BELOW_MIN",
+                        "orders": []})
+    assert [o["reason"] for o in places(_dec_on())] == [C.ACCUM_REASON]
+
+
+def test_book_age_aligned_with_stale_book_s():
+    b = {"bid": "0.60", "ask": "0.62", "age_s": P.stale_book_s + 0.5}
+    assert why(acc(book=b)) == "ACCUM_BOOK_STALE"
+
+
+def test_fixture_straddle_params_are_readable():
+    r = C.decide(book=BOOK, t_in_window_s=30.0, inventory={}, resting=[],
+                 params=P, p_up="0.75", p_source="T", p_age_s=1.0)
+    assert r["why"] != "PARAMS_UNREADABLE"
+
+
+def test_final_45s_withdraws_our_resting_order():
+    r = acc(rest=[MINE], t=P.window_s - 44)
+    assert why(r) == "ACCUM_TOO_LATE" and places(r) == []
+    assert [c["id"] for c in cancels(r)] == ["a1"]
+
+
+def test_error_withdraws_our_resting_order(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(C, "_accumulate", boom)
+    r = acc(rest=[MINE])
+    assert why(r) == "ACCUM_ERROR:RuntimeError" and places(r) == []
+    assert [c["id"] for c in cancels(r)] == ["a1"]
+
+
+def test_never_both_sides_at_once():
+    inv = {"UP": {"qty": "0.08", "cost": "0.048"},
+           "DOWN": {"qty": "0.08", "cost": "0.02"}}
+    down_mine = dict(MINE, side="DOWN", price="0.38")
+    # p favours UP strongly, ours rests on DOWN: no UP add while it rests
+    r = acc(inv=inv, rest=[down_mine], p="0.95")
+    assert [o for o in places(r)] == []
+
+
+def test_accumulation_orders_carry_their_own_strategy():
+    (o,) = places(acc())
+    assert o["strategy"] == C.ACCUM_STRATEGY == "ACCUMULATE"
+    assert X._strategy_of(o) == "ACCUMULATE"
+    assert X._strategy_of({"reason": C.ACCUM_REASON}) == "ACCUMULATE"
+
+
+def test_winwin_narrowing_applies_to_the_accumulation_place(monkeypatch):
+    monkeypatch.setenv(C.WINWIN_ENV, "ON")
+    _core(monkeypatch, {"action": C.HOLD_OR_SKIP, "why": "EV_BELOW_MIN",
+                        "orders": []})
+    r = _dec_on()
+    assert "winwin" in r["evaluation"]["accumulation"]
+    for o in places(r):
+        assert o["reason"] == C.ACCUM_REASON and o["post_only"] is True
+        assert o["price"] <= D("0.60")
+
+
+def test_arm_hash_must_match_the_configured_expected_hash():
+    s = SLUGS[1]
+    ok = {"ok": True, "market": s}
+    a = PROBE.accumulation_arm(s, ok, env=_env(sha=None))
+    assert a["on"] is False and a["why"] == "EXPECTED_HASH_NOT_SET"
+    a = PROBE.accumulation_arm(s, ok, env=_env(sha="0" * 64))
+    assert a["on"] is False and a["why"] == "DOCUMENT_HASH_MISMATCH"
+    # canonical: whitespace and key order do not change the hash
+    d = _doc()
+    spaced = json.dumps(json.loads(d), indent=3, sort_keys=False)
+    assert PROBE.campaign_document_sha256(spaced) == \
+        PROBE.campaign_document_sha256(d)
+    assert PROBE.accumulation_arm(
+        s, ok, env=_env(spaced, sha=PROBE.campaign_document_sha256(d))
+    )["on"] is True
+
+
+def test_evidence_arm_is_per_executor():
+    assert not hasattr(X, "_EVIDENCE_ARM")
+
+
+# ------------------------------------------- executor: withdraw / yield
+
+def _rest_reasons(r):
+    return sorted(x["reason"] for x in r.ex._resting(MARKET, r.now))
+
+
+def test_executor_withdraws_our_order_when_the_arm_is_not_on(
+        tmp_path, armed, monkeypatch):
+    _accum_env(monkeypatch)
+    r = Rig(tmp_path, ev_waiver_fn=_probe_ok, accum_arm_fn=PROBE.accumulation_arm)
+    scripted(monkeypatch, dict(place(), reason=C.ACCUM_REASON))
+    r.step()
+    assert _rest_reasons(r) == [C.ACCUM_REASON]
+    monkeypatch.delenv(PROBE.ACCUMULATION_ENV)            # switch off
+    scripted(monkeypatch)
+    rep = r.tick().step()
+    assert r.venue.cancelled_ids() == ["v1"]              # exact id only
+    assert rep["accumulation_housekeeping"][0]["why"] == "ACCUM_ARM_NOT_ON"
+    assert _rest_reasons(r) == []
+
+
+def test_executor_does_not_touch_other_orders_when_off(
+        tmp_path, armed, monkeypatch):
+    scripted(monkeypatch, place())
+    r = Rig(tmp_path)
+    r.step()
+    scripted(monkeypatch)
+    rep = r.tick().step()
+    assert r.venue.cancelled_ids() == []
+    assert "accumulation_housekeeping" not in rep
+
+
+def test_executor_yields_the_slot_to_a_core_place(tmp_path, armed,
+                                                   monkeypatch):
+    _accum_env(monkeypatch)
+    r = Rig(tmp_path, ev_waiver_fn=_probe_ok, accum_arm_fn=PROBE.accumulation_arm, max_live_orders=2)
+    scripted(monkeypatch, place(), dict(place(price="0.57"),
+                                        reason=C.ACCUM_REASON))
+    r.step()
+    assert len(r.ex.live_orders()) == 2
+    scripted(monkeypatch, place(side="DOWN", price="0.36"),
+             dict(place(price="0.56"), reason=C.ACCUM_REASON))
+    rep = r.tick().step()
+    assert r.venue.cancelled_ids() == ["v2"]              # ours yielded
+    assert [s["side"] for s in r.venue.sent] == ["UP", "UP", "DOWN"]
+    assert "MAX_LIVE_ORDERS" not in [x["reason"] for x in rep["refused"]]
+    assert rep["accumulation_housekeeping"][0]["why"] == "ACCUM_YIELD_SLOT"
+
+
+# ------------------------------------- executor: real persistent envelope
+
+def _envelope(monkeypatch, tmp_path, strategies):
+    from src import l5_persistent_mode as PM
+    T = dt.datetime(2026, 11, 11, 12, 0, 30, tzinfo=UTC)
+    monkeypatch.setenv(PM.DEPLOYMENT_ENV, "accum-test")
+    monkeypatch.setenv(PM.ENVELOPE_ENV, json.dumps({
+        "approved": True, "mode": "PERSISTENT", "deployment": "accum-test",
+        "strategies": strategies, "series": ["cpc-btc-updown-5m-"],
+        "taker_allowed": False, "max_aggregate_usd": "5",
+        "max_per_market_usd": "5", "max_daily_loss_usd": "5",
+        "nonce": "accum-test-0001"}))
+    monkeypatch.setenv(X.CAMPAIGN_LOSS_HALT_ENV, json.dumps({
+        "campaign_id": "accum-test",
+        "started_utc": (T - dt.timedelta(minutes=5)).isoformat(),
+        "issued_utc": (T - dt.timedelta(minutes=5)).isoformat(),
+        "expires_utc": (T + dt.timedelta(hours=6)).isoformat(),
+        "max_loss_usd": "5", "venue_results": {}}))
+    monkeypatch.setenv(PM.STATE_PATH_ENV, str(tmp_path / "state.json"))
+    PM.write_state(PM.ARMED, why="test", now=T)
+
+
+@pytest.mark.parametrize("strategies,ok", [
+    (["STRADDLE", "ACCUMULATE"], True), (["STRADDLE"], False)])
+def test_envelope_authorizes_accumulate_only_when_listed(
+        tmp_path, armed, monkeypatch, strategies, ok):
+    _envelope(monkeypatch, tmp_path, strategies)
+    _accum_env(monkeypatch)
+    scripted(monkeypatch, C._place(C.UP, D("0.58"), D("0.17"),
+                                   C.ACCUM_REASON) | {
+                                       "strategy": C.ACCUM_STRATEGY})
+    r = Rig(tmp_path, ev_waiver_fn=_probe_ok, accum_arm_fn=PROBE.accumulation_arm)
+    rep = r.step()
+    if ok:
+        assert len(r.venue.sent) == 1, rep["refused"]
+        (row,) = r.ex.orders().values()
+        assert row["strategy"] == "ACCUMULATE"
+    else:
+        assert r.venue.sent == []
+        assert any("STRATEGY_NOT_AUTHORIZED" in str(x["reason"])
+                   for x in rep["refused"]), rep["refused"]

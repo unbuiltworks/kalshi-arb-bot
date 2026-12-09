@@ -270,6 +270,19 @@ CAMPAIGN_OPTIONAL_FIELDS = ("completion", "accumulation")
 #: while L5_BTC5M_ACCUMULATION is exactly ALTERNATE.
 ACCUMULATION_SCHEDULE = "ALTERNATE_BASELINE_FIRST"
 ACCUMULATION_ENV = "L5_BTC5M_ACCUMULATION"
+#: the sha256 the owner approved, of `campaign_document_sha256(doc)`. Set by
+#: name from the generated package; unset or different -> BASELINE.
+ACCUMULATION_DOC_SHA256_ENV = "L5_BTC5M_ACCUMULATION_DOC_SHA256"
+
+
+def campaign_document_sha256(raw: str) -> str:
+    """ONE canonical hash for the campaign document, used by the generator
+    and by `accumulation_arm`: sha256 of the parsed JSON re-serialised with
+    sorted keys and no whitespace. Raises on unreadable JSON."""
+    import hashlib
+    canon = json.dumps(json.loads(raw), sort_keys=True,
+                       separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(canon.encode("ascii")).hexdigest()
 COMPLETION_PAYOFF_AWARE = "PAYOFF_AWARE_BOUNDED"
 #: spring discipline: a completed pair costs no more than this
 COMPLETION_MAX_PAIR_COST = D("0.96")
@@ -532,10 +545,9 @@ def accumulation_arm(market: Any, probe: Any,
     document carries `accumulation: ALTERNATE_BASELINE_FIRST`, this step's
     probe verdict is ok for this market, and the index is odd. Anything
     else is BASELINE (fail closed: the experiment can only fall back to the
-    unchanged lane). `document_sha256` is the sha256 of the exact document
-    bytes, as the approval gate publishes its own; the document is never
-    logged. Never raises."""
-    import hashlib
+    unchanged lane). `document_sha256` is `campaign_document_sha256` of the
+    document; it must equal L5_BTC5M_ACCUMULATION_DOC_SHA256, else
+    BASELINE. The document is never logged. Never raises."""
     env = os.environ if env is None else env
     if (env.get(ACCUMULATION_ENV) or "").strip() != "ALTERNATE":
         return {"mode": "OFF", "arm": None, "on": False}
@@ -547,7 +559,14 @@ def accumulation_arm(market: Any, probe: Any,
         if not raw:
             out["why"] = "NO_CAMPAIGN_DOCUMENT"
             return out
-        out["document_sha256"] = hashlib.sha256(raw.encode()).hexdigest()
+        out["document_sha256"] = campaign_document_sha256(raw)
+        want = (env.get(ACCUMULATION_DOC_SHA256_ENV) or "").strip().lower()
+        if not want:
+            out["why"] = "EXPECTED_HASH_NOT_SET"
+            return out
+        if want != out["document_sha256"]:
+            out["why"] = "DOCUMENT_HASH_MISMATCH"
+            return out
         doc = json.loads(raw)
         if not isinstance(doc, dict) \
                 or doc.get("accumulation") != ACCUMULATION_SCHEDULE:

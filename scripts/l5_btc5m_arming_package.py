@@ -90,7 +90,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
     nonce = lambda k: "%s-%s-%s" % (tag, k, secrets.token_hex(4))  # noqa: E731
     envelope = {
         "approved": True, "mode": "PERSISTENT", "deployment": deployment,
-        "strategies": [STRATEGY], "series": [SERIES],
+        "strategies": [STRATEGY] + (["ACCUMULATE"] if accumulation else []),
+        "series": [SERIES],
         "taker_allowed": TAKER_ALLOWED and not accumulation,
         "max_aggregate_usd": CAMPAIGN_EXPOSURE_USD,
         "max_per_market_usd": CAMPAIGN_EXPOSURE_USD,
@@ -119,7 +120,11 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
             "issued_utc": _z(issued), "expires_utc": _z(end),
             "max_loss_usd": CAMPAIGN_LOSS_USD, "venue_results": {}}
     c = lambda d: json.dumps(d, separators=(",", ":"))  # noqa: E731
+    extra = ({"L5_BTC5M_ACCUMULATION_DOC_SHA256":
+              PROBE.campaign_document_sha256(c(probe))}
+             if accumulation else {})
     return {
+        **extra,
         "L5_PERSISTENT_ENVELOPE": c(envelope),
         "L5_CAMPAIGN_APPROVAL_BTC5M": c(approval),
         "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN": c(probe),
@@ -156,7 +161,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
             s = e["scope"]
             if not (s["taker_allowed"] is (TAKER_ALLOWED
                                            and not accumulation)
-                    and s["strategies"] == (STRATEGY,)
+                    and s["strategies"] == ((STRATEGY, "ACCUMULATE")
+                                            if accumulation else (STRATEGY,))
                     and s["series"] == (SERIES,)
                     and s["max_aggregate_usd"] == D(CAMPAIGN_EXPOSURE_USD)
                     and s["max_daily_loss_usd"] == D(CAMPAIGN_LOSS_USD)):
@@ -201,6 +207,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
         arms = [PROBE.accumulation_arm(
             slug(t), {"ok": True, "market": slug(t)},
             env={PROBE.ACCUMULATION_ENV: "ALTERNATE",
+                 PROBE.ACCUMULATION_DOC_SHA256_ENV:
+                     pkg["L5_BTC5M_ACCUMULATION_DOC_SHA256"],
                  PROBE.CAMPAIGN_DOC_ENV:
                      pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"]})["arm"]
             for t in starts]
@@ -246,8 +254,8 @@ def main(argv=None) -> int:
                    n=a.windows, accumulation=a.accumulation)
     print(json.dumps({
         "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
-        "campaign_document_sha256": __import__("hashlib").sha256(
-            pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"].encode()).hexdigest(),
+        "campaign_document_sha256": PROBE.campaign_document_sha256(
+            pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"]),
         "variables": pkg,
         "also": {
             "L5_BTC5M_CAMPAIGN": "ON",
