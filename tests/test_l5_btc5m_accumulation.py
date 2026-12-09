@@ -350,7 +350,8 @@ def test_arming_package_generator_validates_24_alternating_windows(capsys):
     from scripts import l5_btc5m_arming_package as GEN
     rc = GEN.main(["--t0", "2030-01-07T15:05Z", "--issued",
                    "2030-01-07T14:35Z", "--campaign-id", "dummy",
-                   "--deployment", "dummy", "--accumulation"])
+                   "--deployment", "dummy", "--accumulation",
+                   "--campaign-loss-usd", "0.60"])
     out = json.loads(capsys.readouterr().out)
     assert rc == 0 and out["validation"]["ok"] is True
     assert out["windows"] == 24
@@ -373,7 +374,8 @@ def test_arming_package_generator_validates_24_alternating_windows(capsys):
     assert a["document_sha256"] == out["campaign_document_sha256"]
     # without --accumulation the envelope is exactly STRADDLE
     GEN.main(["--t0", "2030-01-07T15:05Z", "--issued", "2030-01-07T14:35Z",
-              "--campaign-id", "dummy", "--deployment", "dummy"])
+              "--campaign-id", "dummy", "--deployment", "dummy",
+              "--campaign-loss-usd", "0.60"])
     plain = json.loads(capsys.readouterr().out)
     assert json.loads(plain["variables"]["L5_PERSISTENT_ENVELOPE"])[
         "strategies"] == ["STRADDLE"]

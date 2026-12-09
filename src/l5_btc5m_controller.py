@@ -2510,7 +2510,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
            loss_room_usd=None, recovery_history=None,
            last_fill_px=None, accumulation=None) -> Dict[str, Any]:
     """`_decide_fixed`, then -- only with L5_BTC5M_DYNAMIC_SIZING=ON -- the
-    shrink-only dynamic sizing layer (src/l5_btc5m_dynamic_sizing.py) over
+    bidirectional dynamic sizing layer (src/l5_btc5m_dynamic_sizing.py) over
     every PLACE it constructed. Flag off: byte-identical to before."""
     res = _decide_fixed(book=book, t_in_window_s=t_in_window_s,
                         inventory=inventory, resting=resting, params=params,

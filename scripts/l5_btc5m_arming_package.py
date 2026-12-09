@@ -48,9 +48,12 @@ UTC = dt.timezone.utc
 SERIES = "cpc-btc-updown-5m-"
 STRATEGY = "STRADDLE"
 N_WINDOWS = 12
-CAMPAIGN_LOSS_USD = "0.60"
+#: NO DEFAULT (owner #251 16:37Z): the campaign loss cap is sized to the
+#: FRESH remaining room the owner supplies (--campaign-loss-usd). It may
+#: never exceed the previously approved ceiling below.
+CAMPAIGN_LOSS_CEILING_USD = "0.60"
 CAMPAIGN_EXPOSURE_USD = "0.60"
-MAX_WINDOW_LOSS_USD = "0.20"
+MAX_WINDOW_LOSS_CEILING_USD = "0.20"
 TAKER_ALLOWED = True
 WINDOW = dt.timedelta(seconds=300)
 
@@ -91,6 +94,29 @@ TAKER_COMPLETION_VARS = {
 }
 
 
+def loss_limits(loss_usd):
+    """(campaign loss cap, per-window loss cap) from the owner's FRESH
+    remaining room. Required; positive; never above the approved ceiling;
+    the per-window cap never exceeds the campaign cap."""
+    if loss_usd is None or str(loss_usd).strip() == "":
+        raise SystemExit("--campaign-loss-usd is required (fresh remaining "
+                         "room); there is no default")
+    try:
+        v = D(str(loss_usd).strip())
+    except Exception:                                      # noqa: BLE001
+        raise SystemExit("--campaign-loss-usd unreadable")
+    if v <= 0:
+        raise SystemExit("--campaign-loss-usd must be positive")
+    if v > D(CAMPAIGN_LOSS_CEILING_USD):
+        raise SystemExit("--campaign-loss-usd above the approved ceiling "
+                         "%s; a higher limit needs owner approval"
+                         % CAMPAIGN_LOSS_CEILING_USD)
+    w = min(v, D(MAX_WINDOW_LOSS_CEILING_USD))
+    if v != v.quantize(D("0.0001")):
+        raise SystemExit("--campaign-loss-usd: at most 4 decimals")
+    return str(v), str(w)
+
+
 def _taker_allowed(accumulation: bool, selective_taker: bool) -> bool:
     return bool(selective_taker or (TAKER_ALLOWED and not accumulation))
 
@@ -98,7 +124,8 @@ def _taker_allowed(accumulation: bool, selective_taker: bool) -> bool:
 def build(t0: dt.datetime, campaign_id: str, deployment: str,
           issued: dt.datetime, n: int = N_WINDOWS,
           completion: bool = True, accumulation: bool = False,
-          selective_taker: bool = False) -> dict:
+          selective_taker: bool = False, loss_usd=None) -> dict:
+    loss, wloss = loss_limits(loss_usd)
     if t0.minute % 5 or t0.second or t0.microsecond:
         raise SystemExit("T0 must be a 5-minute window start")
     starts = [t0 + i * WINDOW for i in range(n)]
@@ -112,7 +139,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "taker_allowed": _taker_allowed(accumulation, selective_taker),
         "max_aggregate_usd": CAMPAIGN_EXPOSURE_USD,
         "max_per_market_usd": CAMPAIGN_EXPOSURE_USD,
-        "max_daily_loss_usd": CAMPAIGN_LOSS_USD,
+        "max_daily_loss_usd": loss,
         "expires_utc": _z(end), "nonce": nonce("env")}
     approval = {
         "approved": True, "nonce": nonce("appr"), "series": SERIES,
@@ -121,21 +148,21 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "window_starts": [_z(t) for t in starts],
         "max_windows": n,
         "max_total_exposure_usd": CAMPAIGN_EXPOSURE_USD,
-        "max_daily_loss_usd": CAMPAIGN_LOSS_USD}
+        "max_daily_loss_usd": loss}
     probe = {
         "class": PROBE.CAMPAIGN_CLASS,
         "acknowledgement": PROBE.CAMPAIGN_ACKNOWLEDGEMENT,
         "entry_ev": "UNPROVEN", "markets": [slug(t) for t in starts],
         "issued_utc": _z(issued), "expires_utc": _z(end),
-        "max_window_loss_usd": MAX_WINDOW_LOSS_USD,
-        "max_campaign_loss_usd": CAMPAIGN_LOSS_USD, "nonce": nonce("probe")}
+        "max_window_loss_usd": wloss,
+        "max_campaign_loss_usd": loss, "nonce": nonce("probe")}
     if completion:
         probe["completion"] = PROBE.COMPLETION_PAYOFF_AWARE
     if accumulation:
         probe["accumulation"] = PROBE.ACCUMULATION_SCHEDULE
     halt = {"campaign_id": tag, "started_utc": _z(issued),
             "issued_utc": _z(issued), "expires_utc": _z(end),
-            "max_loss_usd": CAMPAIGN_LOSS_USD, "venue_results": {}}
+            "max_loss_usd": loss, "venue_results": {}}
     c = lambda d: json.dumps(d, separators=(",", ":"))  # noqa: E731
     extra = ({"L5_BTC5M_ACCUMULATION_DOC_SHA256":
               PROBE.campaign_document_sha256(c(probe))}
@@ -190,7 +217,8 @@ def window_count_failures(pkg: dict, n: int,
 def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
              issued: dt.datetime, n: int = N_WINDOWS,
              accumulation: bool = False,
-             selective_taker: bool = False) -> list:
+             selective_taker: bool = False, loss_usd=None) -> list:
+    loss, wloss = loss_limits(loss_usd)
     """Every document through the release's own parsers. Returns a list of
     failures (empty = valid)."""
     bad = []
@@ -219,7 +247,7 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
                                             if accumulation else (STRATEGY,))
                     and s["series"] == (SERIES,)
                     and s["max_aggregate_usd"] == D(CAMPAIGN_EXPOSURE_USD)
-                    and s["max_daily_loss_usd"] == D(CAMPAIGN_LOSS_USD)):
+                    and s["max_daily_loss_usd"] == D(loss)):
                 bad.append(("envelope_scope", _z(t), "LIMITS_DIFFER"))
         a = CA.ApprovalGate(_Store(), max_age_s=CA.MAX_CAMPAIGN_S,
                             now_fn=lambda at=at: at).state()
@@ -230,16 +258,16 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
             if any(sc["clamped"].values()) or sc["max_windows"] != n \
                     or sc["series"] != X.MARKET_PREFIX \
                     or D(sc["max_total_exposure_usd"]) != D(CAMPAIGN_EXPOSURE_USD) \
-                    or D(sc["max_daily_loss_usd"]) != D(CAMPAIGN_LOSS_USD):
+                    or D(sc["max_daily_loss_usd"]) != D(loss):
                 bad.append(("approval_scope", _z(t), "CLAMPED_OR_DIFFERS"))
         p = PROBE.read_campaign_document(slug(t), at, env=env)
         if not p.get("ok"):
             bad.append(("probe_campaign", _z(t), p.get("reason")))
-        elif p["max_window_loss_usd"] != D(MAX_WINDOW_LOSS_USD) \
+        elif p["max_window_loss_usd"] != D(wloss) \
                 or p["campaign_windows"] != n:
             bad.append(("probe_campaign", _z(t), "LIMITS_DIFFER"))
         h = X.campaign_loss_verdict(halt, {}, at)
-        if not h.get("ok") or D(h["max_loss_usd"]) != D(CAMPAIGN_LOSS_USD):
+        if not h.get("ok") or D(h["max_loss_usd"]) != D(loss):
             bad.append(("loss_halt", _z(t), h.get("reason")))
     bad += window_count_failures(pkg, n)
     na = X._parse_utc(pkg["L5_BTC5M_NOT_AFTER"])
@@ -302,6 +330,9 @@ def main(argv=None) -> int:
                          "on the lane, as the operator reports it; the "
                          "package fails unless it equals the window count "
                          "(or pass 'unset')")
+    ap.add_argument("--campaign-loss-usd", default=None,
+                    help="REQUIRED: campaign loss cap = fresh remaining "
+                         "loss room (e.g. 0.2566); no default")
     ap.add_argument("--selective-taker", action="store_true",
                     help="separately-authorized config: envelope "
                          "taker_allowed + completion-only taker vars")
@@ -322,10 +353,12 @@ def main(argv=None) -> int:
     pkg = build(t0, a.campaign_id, a.deployment, issued,
                 n=a.windows, completion=not a.no_completion,
                 accumulation=a.accumulation,
-                selective_taker=a.selective_taker)
+                selective_taker=a.selective_taker,
+                loss_usd=a.campaign_loss_usd)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
-                   selective_taker=a.selective_taker)
+                   selective_taker=a.selective_taker,
+                   loss_usd=a.campaign_loss_usd)
     if a.live_max_windows not in (None, "unset"):
         bad += window_count_failures(pkg, a.windows,
                                      live_env_max_windows=a.live_max_windows)

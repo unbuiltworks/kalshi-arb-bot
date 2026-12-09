@@ -16,3 +16,24 @@
   held-out-optimal direction. Otherwise document "not supported".
 - Adverse selection is not testable on this held-out set (no own fills); it
   is reported from the campaign markouts only.
+
+## Result (computed after the pre-registration commit f4119ea5)
+
+- Fit (2026-12-09 campaign, 118 placements, 12 windows): k_fit = 3.2
+  (log loss 0.4626 raw -> 0.3586 fitted, in-sample).
+- Held-out (BRTI 2026-11-17..20, 1,127 windows, 4,508 evaluations):
+  log loss raw 0.4635 vs corrected 0.5738; Brier 0.1528 vs 0.1634.
+  Tails (q<0.4 or q>0.6, n=3,369): log loss 0.3888 vs 0.5276.
+  Improvement (raw - corrected) 95% CI [-0.1419, -0.0787]: the correction
+  is significantly WORSE out of sample.
+- Held-out-optimal k = 1.3 (mild under-confidence), far from 3.2.
+- Held-out calibration of the raw model: 0-0.2: q 0.085 / hit 0.052;
+  0.2-0.4: 0.303 / 0.215; 0.4-0.6: 0.496 / 0.480; 0.6-0.8: 0.693 / 0.747;
+  0.8-1: 0.917 / 0.940.
+
+**Verdict: NOT SUPPORTED. Not implemented.** The campaign's tail gap was an
+over-fit to 12 clustered outcomes. A mild k~1.3 was found by looking at
+held-out data, so it is a hypothesis for a future pre-registered test, not a
+result. Adverse selection is not testable on this held-out set; the
+campaign's own markouts showed none at +5/+30/+60 s. Lower losses would not
+mean profitability in any case.

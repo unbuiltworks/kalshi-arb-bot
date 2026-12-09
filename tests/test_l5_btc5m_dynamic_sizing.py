@@ -54,7 +54,7 @@ def test_flag_off_is_exactly_the_fixed_decision():
             C._decide_fixed(**copy.deepcopy(case))
 
 
-def test_flag_on_never_raises_qty_changes_price_or_adds(monkeypatch):
+def test_flag_on_bounded_never_changes_price_or_adds(monkeypatch):
     rng = random.Random(7)
     monkeypatch.setenv(DS.FLAG_ENV, "ON")
     for _ in range(400):
@@ -66,7 +66,7 @@ def test_flag_on_never_raises_qty_changes_price_or_adds(monkeypatch):
         dp = [(o["side"], o["price"], o["qty"]) for o in dyn["orders"] if o["op"] == "PLACE"]
         assert len(dp) <= len(fp)
         for s, p, qq in dp:
-            assert any(s == s2 and p == p2 and qq <= q2 for s2, p2, q2 in fp)
+            assert any(s == s2 and p == p2 and qq <= 2 * q2 for s2, p2, q2 in fp)
             assert qq == qq.quantize(D("0.01")) and qq >= D("0.01")
         assert [o for o in dyn["orders"] if o["op"] == "CANCEL"] == \
             [o for o in fixed["orders"] if o["op"] == "CANCEL"]
@@ -77,7 +77,7 @@ def test_flag_on_never_raises_qty_changes_price_or_adds(monkeypatch):
 def test_size_scales_with_edge():
     r = res(pl("UP", "0.40", "0.20"))
     big, small, none = run(r, p="0.60"), run(r, p="0.50"), run(r, p="0.40")
-    assert q(big) == [("UP", D("0.20"))]
+    assert q(big) == [("UP", D("0.40"))]      # robust edge: 2x the clip
     assert D("0") < q(small)[0][1] < D("0.20")
     assert q(none) == [] and none["why"].startswith("DYNAMIC_SIZING_ZERO")
 
@@ -99,7 +99,7 @@ def test_asymmetric_inventory_allowed_no_forced_pairing():
     held = {"UP": {"qty": "0.30", "cost": "0.09"}, "DOWN": {"qty": "0", "cost": "0"}}
     out = run(res(pl("UP", "0.30", "0.10", C.ACCUM_REASON)), p="0.60", inv=held,
               room="0.50")
-    assert q(out) == [("UP", D("0.10"))]
+    assert q(out) == [("UP", D("0.20"))]      # grows on robust edge, unpaired
 
 
 # ---------------------------------------------------------------- loss room
@@ -127,7 +127,8 @@ def test_stale_or_unreadable_inputs_size_to_zero(kw, why):
 
 
 def test_time_remaining_ramps_down():
-    assert q(run(res(pl("UP", "0.40", "0.20")), t=270.0))[0][1] == D("0.10")
+    assert q(run(res(pl("UP", "0.40", "0.20")), t=270.0))[0][1] == D("0.20")
+    assert q(run(res(pl("UP", "0.40", "0.20")), t=285.0))[0][1] == D("0.10")
 
 
 # ---------------------------------------------------------------- partial fills, rounding
@@ -215,7 +216,8 @@ def test_executor_flag_on_quantity_differs_from_fixed(tmp_path, armed,
                                                       monkeypatch):
     dyn = _sent_qty(tmp_path, monkeypatch, True)
     print("DYN", dyn)
-    assert dyn and dyn[0][:2] == ("UP", D("0.58")) and dyn[0][2] < D("0.17")
+    # 45 s left halves the 2x robust-edge growth: 0.17 * 2 * 0.75 -> 0.25
+    assert dyn == [("UP", D("0.58"), D("0.25"))]
 
 
 # ---------------------------------------------------------------- selective taker completion
@@ -323,3 +325,68 @@ def test_sizing_error_fails_closed_not_fixed(monkeypatch):
     for _ in range(100):
         d = C.decide(**_random_case(rng))
         assert not [o for o in d["orders"] if o["op"] == "PLACE"]
+
+
+# ---------------------------------------------------------------- bidirectional
+def test_larger_on_robust_edge_smaller_on_thin_zero_without():
+    r = res(pl("UP", "0.40", "0.20"))
+    assert q(run(r, p="0.62", room="1"))[0][1] == D("0.40")     # larger
+    thin = q(run(r, p="0.50", room="1"))[0][1]
+    assert D("0") < thin < D("0.20")                             # smaller
+    assert q(run(r, p="0.45", room="1")) == []                   # zero
+
+
+def test_thin_raw_edge_never_grows_even_if_positive():
+    # raw edge 0.08 but after 0.02 adverse + ~0.049 uncertainty: thin
+    r = res(pl("UP", "0.40", "0.20"))
+    assert q(run(r, p="0.48", room="1"))[0][1] < D("0.20")
+
+
+def test_growth_respects_low_room_with_resting_and_partial_fill():
+    held = {"UP": {"qty": "0.07", "cost": "0.028"}, "DOWN": {"qty": "0", "cost": "0"}}
+    rest = [{"id": "a", "side": "UP", "price": "0.40", "qty": "0.20", "age_s": 1}]
+    out = run(res(pl("UP", "0.40", "0.30")), p="0.80", inv=held, rest=rest,
+              room="0.2566")
+    (_, qq), = q(out)
+    # worst case: held 0.028 + resting 0.08 + new <= 0.2566 -> new <= 0.37
+    assert qq == D("0.37") and qq < D("0.60")
+    inv_all = D("0.028") + D("0.08") + qq * D("0.40")
+    assert inv_all <= D("0.2566")
+
+
+def test_completion_floor_credit_never_grows_a_negative_edge_order():
+    held = {"UP": {"qty": "0.40", "cost": "0.16"}, "DOWN": {"qty": "0", "cost": "0"}}
+    out = run(res(pl("DOWN", "0.45", "0.20", "COMPLETE")), p="0.60", inv=held, room="1")
+    assert q(out)[0][1] <= D("0.20")
+
+
+def test_slot_cap_still_binds_when_growing():
+    rest = [{"id": "a", "side": "UP", "price": "0.30", "qty": "0.05", "age_s": 1},
+            {"id": "b", "side": "UP", "price": "0.31", "qty": "0.05", "age_s": 1}]
+    assert q(run(res(pl("UP", "0.40", "0.20")), p="0.90", rest=rest, room="5")) == []
+
+
+def _sent_at(tmp_path, monkeypatch, on, p_up, t=30.0, room="0.2566"):
+    if on:
+        monkeypatch.setenv(DS.FLAG_ENV, "ON")
+    else:
+        monkeypatch.delenv(DS.FLAG_ENV, raising=False)
+    r = Rig(tmp_path)
+    r.ex.step(market=MARKET, book={"bid": "0.60", "ask": "0.62", "age_s": 0.1},
+              t_in_window_s=t, p_up=p_up, p_source="TEST", p_age_s=1.0,
+              loss_room_usd=room)
+    return r.sent()
+
+
+@pytest.mark.parametrize("p_up,on,want", [
+    ("0.75", False, D("0.17")), ("0.75", True, D("0.34")),   # robust: larger
+    ("0.68", False, D("0.17")), ("0.68", True, None),        # thin: smaller
+])
+def test_executor_order_construction_both_directions(tmp_path, armed,
+                                                     monkeypatch, p_up, on, want):
+    sent = _sent_at(tmp_path, monkeypatch, on, p_up)
+    print(p_up, on, sent)
+    if want is None:
+        assert sent == [("UP", D("0.58"), D("0.11"))]   # thin: smaller
+    else:
+        assert sent == [("UP", D("0.58"), want)]

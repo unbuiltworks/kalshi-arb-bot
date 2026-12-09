@@ -5,10 +5,10 @@ DEFAULT OFF (`L5_BTC5M_DYNAMIC_SIZING=ON` enables it). With the flag off
 
 Applied once per decision, after every existing gate, to the PLACE orders
 the controller already constructed on all three paths (opening, completion,
-same-side accumulation). It can only SHRINK an order's quantity (to zero,
-which drops it) and drop orders that lose the competition for the shared
-live-order slots. It never raises a quantity above what the fixed sizing
-produced, never changes a price, never adds an order, never makes an order
+same-side accumulation). It resizes an order's quantity BOTH WAYS (owner #251 16:37Z): down to
+zero (dropped) on thin or absent robust edge, and up to `max_mult` x the
+fixed clip only on a robust edge; it drops orders that lose the
+competition for the shared live-order slots. It never changes a price, never adds an order, never makes an order
 a taker, and never touches CANCEL operations. Every hard cap -- live-order
 count, class budgets, campaign window count, authorization, the envelope --
 is enforced downstream exactly as before; this layer can only add refusals.
@@ -18,7 +18,8 @@ Per order, with q = P(side wins) from p_up:
   hedge/ct  = (worst_case_loss_before - worst_case_loss_if_filled) / qty
               (positive for a completion: it lowers the settlement floor)
   score/ct  = edge/ct + risk_weight * max(0, hedge/ct)
-  target    = fixed_qty * clamp(score / ref_edge, 0, 1)
+  target    = fixed_qty * clamp(score / ref_edge, 0, max_mult)
+              (above the clip only when edge/ct > 0 and score > ref_edge)
             * time factor (t_left / ramp, capped at 1; zero below min_t_left)
   capped by depth_frac * visible depth on our side, and by the remaining
   loss room (worst-case settlement loss incl. resting and this order must
@@ -147,6 +148,13 @@ class SizingParams:
     min_t_left_s: float = 10.0
     stale_s: float = 10.0
     max_live: int = 2
+    #: BIDIRECTIONAL (owner #251 16:37Z): the clip may grow up to this
+    #: multiple, but ONLY when the robust score (after the uncertainty
+    #: haircut and adverse allowance) exceeds ref_edge; a thinner score
+    #: can only shrink it. Every hard cap still binds (loss room here;
+    #: per-side/unmatched/window/account/campaign caps, order budgets and
+    #: the 2-live-order limit in the executor, unchanged).
+    max_mult: Decimal = D("2")
     maker_fee_per_ct: Decimal = ZERO
     taker_fee_rate: Decimal = D("0.07")
 
@@ -280,7 +288,12 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
         # credit only a floor improvement; a floor that worsens is bounded
         # by the loss-room cap below rather than penalised twice
         score = edge + sp.risk_weight * max(ZERO, hedge)
-        tq = fixed * max(ZERO, min(ONE, score / sp.ref_edge)) * tfac
+        ratio = max(ZERO, min(sp.max_mult, score / sp.ref_edge))
+        if edge <= ZERO and ratio > ONE:
+            # a completion's floor credit may keep it at the clip, never
+            # grow it: growth needs positive robust edge of its own
+            ratio = ONE
+        tq = fixed * ratio * tfac
         # depth: our own side's resting depth at the touch
         dep = _d(bk.get("bid_shares") if side == C.UP else bk.get("ask_shares"))
         if dep is not None and dep > 0:

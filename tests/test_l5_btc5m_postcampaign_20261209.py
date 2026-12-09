@@ -99,7 +99,7 @@ def test_equal_env_passes(monkeypatch):
 def _pkg(n=24):
     t0 = dt.datetime(2026, 12, 10, 14, 15, tzinfo=dt.timezone.utc)
     return PKG.build(t0, "test-camp", "dep", t0 - dt.timedelta(minutes=10),
-                     n=n, accumulation=True)
+                     n=n, accumulation=True, loss_usd="0.2566")
 
 
 def test_package_prints_exact_env_budget():
@@ -138,12 +138,43 @@ def test_selective_taker_package_is_separate_and_validates():
     t0 = dt.datetime(2026, 12, 10, 14, 15, tzinfo=dt.timezone.utc)
     iss = t0 - dt.timedelta(minutes=10)
     p = PKG.build(t0, "c", "dep", iss, n=24, accumulation=True,
-                  selective_taker=True)
+                  selective_taker=True, loss_usd="0.2566")
     assert json.loads(p["L5_PERSISTENT_ENVELOPE"])["taker_allowed"] is True
     for k, v in PKG.TAKER_COMPLETION_VARS.items():
         assert p[k] == v
     assert PKG.validate(p, t0=t0, deployment="dep", issued=iss, n=24,
-                        accumulation=True, selective_taker=True) == []
+                        accumulation=True, selective_taker=True,
+                        loss_usd="0.2566") == []
     # a maker-only validation of the taker package fails
     assert PKG.validate(p, t0=t0, deployment="dep", issued=iss, n=24,
-                        accumulation=True)
+                        accumulation=True, loss_usd="0.2566")
+
+
+
+def test_loss_cap_is_required_and_sized_to_fresh_room():
+    with pytest.raises(SystemExit):
+        PKG.loss_limits(None)
+    with pytest.raises(SystemExit):
+        PKG.loss_limits("0.61")            # never above the approved ceiling
+    assert PKG.loss_limits("0.2566") == ("0.2566", "0.20")
+    assert PKG.loss_limits("0.15") == ("0.15", "0.15")
+    p = _pkg()
+    assert json.loads(p["L5_BTC5M_CAMPAIGN_LOSS_HALT"])["max_loss_usd"] == "0.2566"
+    assert json.loads(p["L5_CAMPAIGN_APPROVAL_BTC5M"])["max_daily_loss_usd"] == "0.2566"
+
+
+def test_cli_without_loss_fails(capsys):
+    with pytest.raises(SystemExit):
+        PKG.main(["--t0", "2030-01-07T15:05Z", "--issued", "2030-01-07T14:35Z",
+                  "--campaign-id", "x", "--accumulation"])
+
+
+def test_cli_emits_max_windows_equal_to_approved_count(capsys):
+    rc = PKG.main(["--t0", "2030-01-07T15:05Z", "--issued", "2030-01-07T14:35Z",
+                   "--campaign-id", "x", "--accumulation",
+                   "--campaign-loss-usd", "0.2566"])
+    out = json.loads(capsys.readouterr().out)
+    assert rc == 0 and out["validation"]["ok"]
+    a = json.loads(out["variables"]["L5_CAMPAIGN_APPROVAL_BTC5M"])
+    assert out["variables"]["L5_LIVE_AUTH_MAX_WINDOWS"] == str(a["max_windows"]) \
+        == str(len(a["window_starts"])) == "24"
