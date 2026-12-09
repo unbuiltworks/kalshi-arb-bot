@@ -4795,6 +4795,9 @@ class Session:
                     **({"opening_legs": _sle_plain(
                         rep.get("opening_legs"))}
                        if rep.get("opening_legs") else {}),
+                    #: FRESH-BOOK RECHECK (default off); absent when off.
+                    **({"fresh_book": _sle_plain(rep.get("fresh_book"))}
+                       if rep.get("fresh_book") else {}),
                     **step_log_eval_fields(rep),
                     **wake_log_fields(self, _wk)})
             _wk = wake_wait(self, stop_at, _wk, g)

@@ -1,0 +1,386 @@
+{
+ "latency_ms_2105z": {
+  "book_source": "authenticated_ws (in-memory) on every order; no REST book in the pricing path",
+  "decision_to_venue_create_single_order_steps": {
+   "ACCEPTED": {
+    "mean": 496.1,
+    "median": 499.5,
+    "n": 28,
+    "p10": 388.4,
+    "p90": 569.8
+   },
+   "REJECTED": {
+    "mean": 457.1,
+    "median": 452.0,
+    "n": 6,
+    "p10": 408.9,
+    "p90": 475.9
+   }
+  },
+  "venue_create_to_insert": {
+   "ACCEPTED": {
+    "mean": 2.13,
+    "median": 1.97,
+    "n": 30,
+    "p10": 1.25,
+    "p90": 3.02
+   },
+   "REJECTED": {
+    "mean": 2.29,
+    "median": 2.34,
+    "n": 6,
+    "p10": 1.24,
+    "p90": 2.76
+   }
+  },
+  "ws_book_stream_age_at_decision": {
+   "ACCEPTED": {
+    "mean": 48.1,
+    "median": 47.0,
+    "n": 30,
+    "p10": 24.0,
+    "p90": 81.0
+   },
+   "REJECTED": {
+    "mean": 40.2,
+    "median": 31.0,
+    "n": 17,
+    "p10": 8.0,
+    "p90": 90.0
+   }
+  }
+ },
+ "microbench": {
+  "max": 4388.28,
+  "median": 3.21,
+  "n": 200000,
+  "p99": 11.2,
+  "unit": "microseconds, snapshot()+fresh_book_fault"
+ },
+ "openings_by_campaign_n_rejected": {
+  "C1630": [
+   21,
+   4
+  ],
+  "C1845": [
+   21,
+   6
+  ],
+  "C2105": [
+   25,
+   6
+  ]
+ },
+ "projection": {
+  "baseline": {
+   "acceptance_rate": 0.7612,
+   "accepted": 51,
+   "rejected": 16,
+   "submitted": 67
+  },
+  "lower_bound_check_sees_decision_book": {
+   "acceptance_rate_of_submitted": 0.7612,
+   "skipped_locally": 0,
+   "venue_rejects": 16
+  },
+  "note": "SKIP-ONLY: the check turns a venue reject into a local skip. It creates no fills; accepted orders per decision are unchanged except for false skips.",
+  "upper_bound_check_sees_venue_time_book": {
+   "acceptance_rate_of_submitted": 0.9808,
+   "accepted_orders_also_skipped_2105z": [
+    0,
+    30
+   ],
+   "skipped_locally": 15,
+   "submitted": 52,
+   "venue_rejects": 1
+  }
+ },
+ "recorder_tape_cross_at_decision": {
+  "accepted": {
+   "n": 51,
+   "would_cross": 5
+  },
+  "rejected": {
+   "n": 16,
+   "would_cross": 7
+  }
+ },
+ "rejection_causes": {
+  "NO_CROSS_VISIBLE_IN_LANE_BOOK (unexplained)": 1,
+  "POST_ONLY_CROSS: UP ask fell onto our bid": 10,
+  "POST_ONLY_CROSS: UP bid rose onto 1-our bid": 6
+ },
+ "rejections": [
+  {
+   "book_updates_between": 4,
+   "campaign": "C1630",
+   "cause": "POST_ONLY_CROSS: UP bid rose onto 1-our bid",
+   "dec_stream_age_s": 0.008,
+   "lifetime_s": 0.001,
+   "price_vs_limit_at_decision_ticks": 2,
+   "public_agrees": false,
+   "role": "OPENING",
+   "side": "DOWN",
+   "ticks_limit_moved": 2
+  },
+  {
+   "book_updates_between": 4,
+   "campaign": "C1630",
+   "cause": "POST_ONLY_CROSS: UP ask fell onto our bid",
+   "dec_stream_age_s": 0.093,
+   "lifetime_s": 0.001,
+   "price_vs_limit_at_decision_ticks": 2,
+   "public_agrees": false,
+   "role": "OPENING",
+   "side": "UP",
+   "ticks_limit_moved": 3
+  },
+  {
+   "book_updates_between": 19,
+   "campaign": "C1630",
+   "cause": "POST_ONLY_CROSS: UP bid rose onto 1-our bid",
+   "dec_stream_age_s": 0.016,
+   "lifetime_s": 0.001,
+   "price_vs_limit_at_decision_ticks": 3,
+   "public_agrees": true,
+   "role": "OPENING",
+   "side": "DOWN",
+   "ticks_limit_moved": 7
+  },
+  {
+   "book_updates_between": 4,
+   "campaign": "C1630",
+   "cause": "NO_CROSS_VISIBLE_IN_LANE_BOOK (unexplained)",
+   "dec_stream_age_s": 0.088,
+   "lifetime_s": 0.002,
+   "price_vs_limit_at_decision_ticks": 2,
+   "public_agrees": true,
+   "role": "OPENING",
+   "side": "DOWN",
+   "ticks_limit_moved": 0
+  },
+  {
+   "book_updates_between": 3,
+   "campaign": "C1630",
+   "cause": "POST_ONLY_CROSS: UP ask fell onto our bid",
+   "dec_stream_age_s": 0.033,
+   "lifetime_s": 0.001,
+   "price_vs_limit_at_decision_ticks": 1,
+   "public_agrees": true,
+   "role": "COMPLETION",
+   "side": "UP",
+   "ticks_limit_moved": 1
+  },
+  {
+   "book_updates_between": 4,
+   "campaign": "C1845",
+   "cause": "POST_ONLY_CROSS: UP ask fell onto our bid",
+   "dec_stream_age_s": 0.032,
+   "lifetime_s": 0.001,
+   "price_vs_limit_at_decision_ticks": 1,
+   "public_agrees": true,
+   "role": "OPENING",
+   "side": "UP",
+   "ticks_limit_moved": 1
+  },
+  {
+   "book_updates_between": 4,
+   "campaign": "C1845",
+   "cause": "POST_ONLY_CROSS: UP bid rose onto 1-our bid",
+   "dec_stream_age_s": 0.099,
+   "lifetime_s": 0.002,
+   "price_vs_limit_at_decision_ticks": 2,
+   "public_agrees": false,
+   "role": "OPENING",
+   "side": "DOWN",
+   "ticks_limit_moved": 2
+  },
+  {
+   "book_updates_between": 5,
+   "campaign": "C1845",
+   "cause": "POST_ONLY_CROSS: UP ask fell onto our bid",
+   "dec_stream_age_s": 0.031,
+   "lifetime_s": 0.002,
+   "price_vs_limit_at_decision_ticks": 2,
+   "public_agrees": true,
+   "role": "OPENING",
+   "side": "UP",
+   "ticks_limit_moved": 2
+  },
+  {
+   "book_updates_between": 5,
+   "campaign": "C1845",
+   "cause": "POST_ONLY_CROSS: UP ask fell onto our bid",
+   "dec_stream_age_s": 0.025,
+   "lifetime_s": 0.002,
+   "price_vs_limit_at_decision_ticks": 1,
+   "public_agrees": false,
+   "role": "OPENING",
+   "side": "UP",
+   "ticks_limit_moved": 1
+  },
+  {
+   "book_updates_between": 4,
+   "campaign": "C1845",
+   "cause": "POST_ONLY_CROSS: UP ask fell onto our bid",
+   "dec_stream_age_s": 0.004,
+   "lifetime_s": 0.003,
+   "price_vs_limit_at_decision_ticks": 1,
+   "public_agrees": false,
+   "role": "OPENING",
+   "side": "UP",
+   "ticks_limit_moved": 1
+  },
+  {
+   "book_updates_between": 3,
+   "campaign": "C1845",
+   "cause": "POST_ONLY_CROSS: UP ask fell onto our bid",
+   "dec_stream_age_s": 0.013,
+   "lifetime_s": 0.002,
+   "price_vs_limit_at_decision_ticks": 1,
+   "public_agrees": true,
+   "role": "OPENING",
+   "side": "UP",
+   "ticks_limit_moved": 2
+  },
+  {
+   "book_updates_between": 4,
+   "campaign": "C2105",
+   "cause": "POST_ONLY_CROSS: UP bid rose onto 1-our bid",
+   "dec_stream_age_s": 0.04,
+   "lifetime_s": 0.003,
+   "price_vs_limit_at_decision_ticks": 2,
+   "public_agrees": true,
+   "role": "OPENING",
+   "side": "DOWN",
+   "ticks_limit_moved": 2
+  },
+  {
+   "book_updates_between": 4,
+   "campaign": "C2105",
+   "cause": "POST_ONLY_CROSS: UP ask fell onto our bid",
+   "dec_stream_age_s": 0.09,
+   "lifetime_s": 0.003,
+   "price_vs_limit_at_decision_ticks": 1,
+   "public_agrees": false,
+   "role": "OPENING",
+   "side": "UP",
+   "ticks_limit_moved": 1
+  },
+  {
+   "book_updates_between": 5,
+   "campaign": "C2105",
+   "cause": "POST_ONLY_CROSS: UP ask fell onto our bid",
+   "dec_stream_age_s": 0.068,
+   "lifetime_s": 0.002,
+   "price_vs_limit_at_decision_ticks": 1,
+   "public_agrees": true,
+   "role": "OPENING",
+   "side": "UP",
+   "ticks_limit_moved": 2
+  },
+  {
+   "book_updates_between": 4,
+   "campaign": "C2105",
+   "cause": "POST_ONLY_CROSS: UP bid rose onto 1-our bid",
+   "dec_stream_age_s": 0.022,
+   "lifetime_s": 0.002,
+   "price_vs_limit_at_decision_ticks": 2,
+   "public_agrees": false,
+   "role": "OPENING",
+   "side": "DOWN",
+   "ticks_limit_moved": 2
+  },
+  {
+   "book_updates_between": 5,
+   "campaign": "C2105",
+   "cause": "POST_ONLY_CROSS: UP bid rose onto 1-our bid",
+   "dec_stream_age_s": 0.019,
+   "lifetime_s": 0.001,
+   "price_vs_limit_at_decision_ticks": 1,
+   "public_agrees": true,
+   "role": "OPENING",
+   "side": "DOWN",
+   "ticks_limit_moved": 2
+  },
+  {
+   "book_updates_between": 3,
+   "campaign": "C2105",
+   "cause": "POST_ONLY_CROSS: UP ask fell onto our bid",
+   "dec_stream_age_s": 0.003,
+   "lifetime_s": 0.003,
+   "price_vs_limit_at_decision_ticks": 2,
+   "public_agrees": false,
+   "role": "OPENING",
+   "side": "UP",
+   "ticks_limit_moved": 6
+  }
+ ],
+ "reprice_counterfactual": {
+  "baseline_opening_fills_mo_5s": {
+   "mean": -0.0063,
+   "median": -0.005,
+   "n": 36,
+   "p10": -0.055,
+   "p90": 0.045
+  },
+  "baseline_opening_fills_mo_60s": {
+   "mean": -0.0439,
+   "median": -0.07,
+   "n": 37,
+   "p10": -0.255,
+   "p90": 0.175
+  },
+  "baseline_opening_fills_value_per_share": {
+   "mean": -0.1735,
+   "median": -0.36,
+   "n": 37,
+   "p10": -0.53,
+   "p90": 0.51
+  },
+  "covered": 16,
+  "labels": "COUNTERFACTUAL: repriced orders were never placed; fills are a tape model (through-print or at-price prints > displayed queue + our size). Baseline values are the exp40 per-order settlement arithmetic on real fills.",
+  "modelled_fills": 11,
+  "orders": 16,
+  "reprice_ticks": {
+   "mean": 1.6,
+   "median": 1.0,
+   "n": 16,
+   "p10": 1,
+   "p90": 5
+  },
+  "repriced_fill_mo_5s": {
+   "mean": -0.0059,
+   "median": -0.005,
+   "n": 11,
+   "p10": -0.03,
+   "p90": 0.015
+  },
+  "repriced_fill_mo_60s": {
+   "mean": -0.0327,
+   "median": -0.03,
+   "n": 11,
+   "p10": -0.155,
+   "p90": 0.145
+  },
+  "repriced_fill_value_per_share": {
+   "mean": -0.2609,
+   "median": -0.36,
+   "n": 11,
+   "p10": -0.53,
+   "p90": 0.51
+  }
+ },
+ "rows_by_role_n_rejected": {
+  "COMPLETION": [
+   39,
+   1
+  ],
+  "OPENING": [
+   67,
+   16
+  ]
+ },
+ "scope": "2026-12-08 BTC5m campaigns 1630z/1845z/2105z; aggregates only, no order ids",
+ "venue_reason_text": "none: the venue's order row has no reason or text field; state REJECTED with insert == lastTransact, 1-4 ms after create"
+}

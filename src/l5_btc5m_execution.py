@@ -2346,6 +2346,78 @@ def auth_post_only_guard(order: Mapping[str, Any], book: Any
     return order, None, None
 
 
+#: FRESH-BOOK RECHECK AT SUBMIT. DEFAULT OFF.
+#:
+#: Observed 2026-12-08 (campaigns 1630z/1845z/2105z): 16 of 67 opening
+#: orders were REJECTED by the venue inside 1-4 ms of insert. Every one
+#: was a post-only BUY priced at (or one tick inside) its own side's best
+#: bid on the step's authenticated snapshot; in 16 of 17 rejected rows the
+#: same socket, re-read after the step, showed the opposite touch had
+#: moved onto our price. `auth_post_only_guard` checks the STEP snapshot;
+#: this re-reads the SAME in-memory authenticated book just before the
+#: order is sent. No venue or REST call: `snapshot` is a dict read under
+#: the feed's lock. It never reprices (the sizing was validated at the
+#: price it chose, the same rule as `auth_post_only_guard`); it refuses.
+#: Only "1" turns it on; anything else is off and the code path is not
+#: entered at all, so OFF is the prior behaviour exactly.
+FRESH_BOOK_ENV = "L5_BTC5M_FRESH_BOOK_CHECK"
+FRESH_BOOK_MAX_AGE_ENV = "L5_BTC5M_FRESH_BOOK_MAX_AGE_MS"
+FRESH_BOOK_MAX_AGE_MS_DEFAULT = 250
+FRESH_BOOK_WOULD_CROSS = "FRESH_BOOK_WOULD_CROSS"
+FRESH_BOOK_STALE = "FRESH_BOOK_STALE"
+FRESH_BOOK_UNREADABLE = "FRESH_BOOK_UNREADABLE"
+
+
+def fresh_book_check_on() -> bool:
+    return str(os.environ.get(FRESH_BOOK_ENV, "")).strip() == "1"
+
+
+def fresh_book_max_age_s() -> float:
+    raw = str(os.environ.get(FRESH_BOOK_MAX_AGE_ENV, "")).strip()
+    try:
+        ms = float(raw) if raw else float(FRESH_BOOK_MAX_AGE_MS_DEFAULT)
+    except ValueError:
+        ms = float(FRESH_BOOK_MAX_AGE_MS_DEFAULT)
+    if not (ms > 0):
+        ms = float(FRESH_BOOK_MAX_AGE_MS_DEFAULT)
+    return ms / 1000.0
+
+
+def fresh_book_fault(order: Mapping[str, Any], snap: Any,
+                     max_age_s: float) -> Tuple[Optional[str], Dict[str, Any]]:
+    """(refusal, detail) for a post-only BUY against the LATEST in-memory
+    authenticated top of book `snap` (`AuthBook.snapshot` shape: UP's bid
+    and ask, `stream_age_s`). Pure and never raises. A non-post-only order
+    is never judged here (None). Unreadable or stale fails CLOSED."""
+    try:
+        if order.get("post_only") is not True:
+            return None, {}
+        if not isinstance(snap, Mapping):
+            return FRESH_BOOK_UNREADABLE, {"why": "NO_SNAPSHOT"}
+        age = snap.get("stream_age_s")
+        age_f = float(age) if age is not None else None
+        _b, _a = _dec(snap.get("bid")), _dec(snap.get("ask"))
+        det = {"bid": _s(_b) if _b is not None else None,
+               "ask": _s(_a) if _a is not None else None,
+               "stream_age_s": age_f,
+               "book_updates": snap.get("book_updates"),
+               "max_age_s": max_age_s}
+        if age_f is None or age_f > max_age_s:
+            return FRESH_BOOK_STALE, det
+        from src import l5_live_safety as _SAFE
+        lim = _SAFE.maker_price_limit(order.get("side"), snap.get("bid"),
+                                      snap.get("ask"))
+        px = _dec(order.get("price"))
+        if lim is None or px is None:
+            return FRESH_BOOK_UNREADABLE, det
+        det["limit"] = _s(lim)
+        if px >= lim:
+            return FRESH_BOOK_WOULD_CROSS, det
+        return None, det
+    except Exception:                                          # noqa: BLE001
+        return FRESH_BOOK_UNREADABLE, {"why": "EXCEPTION"}
+
+
 #: how a fill's cost was priced. VENUE: the venue's own average execution
 #: price for the order. LIMIT: the venue gave no readable average, so the
 #: limit is booked and the account ledger's attestation is the check.
@@ -3881,6 +3953,26 @@ class Btc5mExecutor:
                 return refuse("ACCOUNT_AGGREGATE:%s" % _agg.get("reason"),
                               detail={k: v for k, v in _agg.items()
                                       if k not in ("ok", "reason")})
+        if fresh_book_check_on() and order.get("post_only") is True:
+            #: see FRESH_BOOK_ENV. The in-memory socket book, read now:
+            #: AFTER the account read (a venue round trip; decision to
+            #: venue insert measured ~0.45-0.5 s on 2026-12-08, where it
+            #: is spent is not yet instrumented) and BEFORE the single-use
+            #: claim, the
+            #: reservation and the ledger row, so a refusal here consumes
+            #: and leaks nothing.
+            try:
+                _wsb = vars(self.transport).get("ws_book")
+                _snap = _wsb.snapshot(market) if _wsb is not None else None
+            except Exception:                                  # noqa: BLE001
+                _snap = None
+            _fref, _fdet = fresh_book_fault(order, _snap,
+                                            fresh_book_max_age_s())
+            report.setdefault("fresh_book", []).append(
+                dict(_fdet, side=order.get("side"),
+                     price=str(order.get("price")), refusal=_fref))
+            if _fref:
+                return refuse(_fref, detail=_fdet)
         try:
             claim = AUTH.claim_btc5m_submission(
                 market, coid,
