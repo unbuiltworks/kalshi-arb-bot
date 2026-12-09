@@ -216,3 +216,110 @@ def test_executor_flag_on_quantity_differs_from_fixed(tmp_path, armed,
     dyn = _sent_qty(tmp_path, monkeypatch, True)
     print("DYN", dyn)
     assert dyn and dyn[0][:2] == ("UP", D("0.58")) and dyn[0][2] < D("0.17")
+
+
+# ---------------------------------------------------------------- selective taker completion
+HELD_UP = {"UP": {"qty": "0.20", "cost": "0.08"}, "DOWN": {"qty": "0", "cost": "0"}}
+TBOOK = {"bid": "0.50", "ask": "0.52", "age_s": 0.5,
+         "bid_shares": "400", "ask_shares": "400"}   # DOWN ask = 1 - 0.50
+TK = {"fee_coef": "0.095", "min_margin": "0.01", "max_usd": "1.00",
+      "slippage": "0.01", "haircut": "0.25"}
+
+
+def cross(side="DOWN", px="0.51", qty="0.20"):
+    return dict(C._place(side, D(px), D(qty), "STRADDLE_COMPLETION",
+                         post_only=False))
+
+
+def trun(o, *, granted=True, tk=TK, inv=HELD_UP, p="0.40", room="0.2566",
+         book=TBOOK, rest=()):
+    return DS.apply(res(o), book=book, t_in_window_s=60.0, inventory=inv,
+                    resting=list(rest), p_up=p, p_age_s=1.0,
+                    loss_room_usd=room, taker_completion=granted, taker=tk)
+
+
+def test_disabled_taker_path_can_never_cross():
+    rng = random.Random(3)
+    for _ in range(200):
+        o = cross(px=str(D(rng.randint(30, 70)) / 100))
+        assert q(trun(o, granted=False)) == []
+    # a crossing ENTRY is never admitted even when granted
+    o = dict(cross(), reason="OPEN_FAVORITE")
+    assert q(trun(o)) == []
+
+
+def test_disabled_flag_off_controller_never_emits_a_cross(monkeypatch):
+    monkeypatch.delenv(DS.FLAG_ENV, raising=False)
+    rng = random.Random(11)
+    for _ in range(300):
+        d = C.decide(**_random_case(rng))
+        assert all(o["post_only"] for o in d["orders"] if o["op"] == "PLACE")
+
+
+def test_enabled_completes_unmatched_at_appropriate_qty():
+    out = trun(cross())
+    (side, qq), = q(out)
+    # held UP 0.20 @0.40; DOWN ask 0.50 + 1 tick + fee -> margin ~0.066
+    assert side == "DOWN" and qq == D("0.20")
+    assert out["orders"][0]["post_only"] is False
+
+
+def test_partial_unmatched_is_not_overcompleted():
+    inv = {"UP": {"qty": "0.20", "cost": "0.08"}, "DOWN": {"qty": "0.13", "cost": "0.06"}}
+    assert q(trun(cross(), inv=inv)) == [("DOWN", D("0.07"))]
+
+
+def test_rejects_unfavorable_margin():
+    bad = dict(TBOOK, bid="0.40", ask="0.42")          # DOWN ask 0.60
+    out = trun(cross(px="0.61"), book=bad)
+    assert q(out) == []
+    assert out["dynamic_sizing"]["orders"][0]["why"] == "MARGIN_BELOW_MIN"
+
+
+def test_rejects_when_holding_dominates():
+    # model says UP (held) wins 0.95: completing gives up more than it locks
+    out = trun(cross(), p="0.95")
+    assert q(out) == [] and \
+        out["dynamic_sizing"]["orders"][0]["why"] == "HOLDING_DOMINATES"
+
+
+def test_no_forced_pairing_when_nothing_unmatched():
+    flat = {"UP": {"qty": "0.20", "cost": "0.08"}, "DOWN": {"qty": "0.20", "cost": "0.10"}}
+    assert q(trun(cross(), inv=flat)) == []
+
+
+@pytest.mark.parametrize("kw,cap", [
+    ({"tk": dict(TK, max_usd="0.05")}, D("0.09")),        # notional cap: 0.09*(0.51+fee) <= 0.05
+    ({"book": dict(TBOOK, bid_shares="0.4")}, D("0.10")),  # 25% of depth
+    ({"tk": dict(TK, max_usd="0")}, None),                 # zero cap refuses
+    ({"book": dict(TBOOK, age_s=9.0)}, None),              # stale book
+])
+def test_taker_respects_caps(kw, cap):
+    got = q(trun(cross(), **kw))
+    assert got == ([] if cap is None else [("DOWN", cap)])
+
+
+def test_taker_respects_live_order_slots():
+    rest = [{"id": "a", "side": "UP", "price": "0.30", "qty": "0.05", "age_s": 1},
+            {"id": "b", "side": "UP", "price": "0.31", "qty": "0.05", "age_s": 1}]
+    assert q(trun(cross(), rest=rest)) == []
+
+
+def test_invalid_flag_fails_closed(monkeypatch):
+    monkeypatch.setenv(DS.FLAG_ENV, "maybe")
+    rng = random.Random(5)
+    for _ in range(100):
+        d = C.decide(**_random_case(rng))
+        assert not [o for o in d["orders"] if o["op"] == "PLACE"]
+
+
+def test_sizing_error_fails_closed_not_fixed(monkeypatch):
+    monkeypatch.setenv(DS.FLAG_ENV, "ON")
+
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(DS, "apply", boom)
+    rng = random.Random(9)
+    for _ in range(100):
+        d = C.decide(**_random_case(rng))
+        assert not [o for o in d["orders"] if o["op"] == "PLACE"]

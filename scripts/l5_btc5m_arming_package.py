@@ -79,9 +79,26 @@ def slug(t: dt.datetime) -> str:
 ACCUM_WINDOWS = 24
 
 
+#: SELECTIVE TAKER COMPLETION (owner #251 15:53Z): capability only. The
+#: envelope grants taker_allowed so the EXISTING completion-only grant can
+#: apply; nothing but a STRADDLE_COMPLETION BUY may cross, under the
+#: dynamic sizing layer's economics and the executor's own fault check.
+TAKER_COMPLETION_VARS = {
+    "L5_BTC5M_TAKER_COMPLETION": "YES",
+    "L5_BTC5M_TAKER_COMPLETION_MAX_USD": "0.05",
+    "L5_BTC5M_TAKER_MIN_MARGIN": "0.02",
+    "L5_BTC5M_TAKER_SLIPPAGE_TICKS": "1",
+}
+
+
+def _taker_allowed(accumulation: bool, selective_taker: bool) -> bool:
+    return bool(selective_taker or (TAKER_ALLOWED and not accumulation))
+
+
 def build(t0: dt.datetime, campaign_id: str, deployment: str,
           issued: dt.datetime, n: int = N_WINDOWS,
-          completion: bool = True, accumulation: bool = False) -> dict:
+          completion: bool = True, accumulation: bool = False,
+          selective_taker: bool = False) -> dict:
     if t0.minute % 5 or t0.second or t0.microsecond:
         raise SystemExit("T0 must be a 5-minute window start")
     starts = [t0 + i * WINDOW for i in range(n)]
@@ -92,7 +109,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "approved": True, "mode": "PERSISTENT", "deployment": deployment,
         "strategies": [STRATEGY] + (["ACCUMULATE"] if accumulation else []),
         "series": [SERIES],
-        "taker_allowed": TAKER_ALLOWED and not accumulation,
+        "taker_allowed": _taker_allowed(accumulation, selective_taker),
         "max_aggregate_usd": CAMPAIGN_EXPOSURE_USD,
         "max_per_market_usd": CAMPAIGN_EXPOSURE_USD,
         "max_daily_loss_usd": CAMPAIGN_LOSS_USD,
@@ -135,6 +152,11 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         # approved count (2026-12-09: a stale 12 bound a 24-window approval)
         "L5_LIVE_AUTH_MAX_WINDOWS": str(n),
         "L5_WINDOW_BUDGET_EXACT": "ON",
+        # dynamic sizing is ON in every package this script now prints
+        # (owner #251 15:53Z); it fails closed if sizing is unavailable
+        "L5_BTC5M_DYNAMIC_SIZING": "ON",
+        **(TAKER_COMPLETION_VARS if selective_taker else
+           {"L5_BTC5M_TAKER_COMPLETION": "NO"}),
     }
 
 
@@ -167,7 +189,8 @@ def window_count_failures(pkg: dict, n: int,
 
 def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
              issued: dt.datetime, n: int = N_WINDOWS,
-             accumulation: bool = False) -> list:
+             accumulation: bool = False,
+             selective_taker: bool = False) -> list:
     """Every document through the release's own parsers. Returns a list of
     failures (empty = valid)."""
     bad = []
@@ -190,8 +213,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
             bad.append(("envelope", _z(t), e.get("reason")))
         else:
             s = e["scope"]
-            if not (s["taker_allowed"] is (TAKER_ALLOWED
-                                           and not accumulation)
+            if not (s["taker_allowed"] is _taker_allowed(accumulation,
+                                                         selective_taker)
                     and s["strategies"] == ((STRATEGY, "ACCUMULATE")
                                             if accumulation else (STRATEGY,))
                     and s["series"] == (SERIES,)
@@ -234,7 +257,16 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     for row in PRE.self_closing_rows(pkg):
         if not PRE._is_pass(row):
             bad.append(("self_closing", row.get("name"), row.get("why")))
-    assert env_doc["taker_allowed"] is (TAKER_ALLOWED and not accumulation)
+    if env_doc["taker_allowed"] is not _taker_allowed(accumulation,
+                                                      selective_taker):
+        bad.append(("envelope_taker", None, "TAKER_FLAG_DIFFERS"))
+    if pkg.get("L5_BTC5M_DYNAMIC_SIZING") != "ON":
+        bad.append(("dynamic_sizing", None, "NOT_ON"))
+    if selective_taker and any(pkg.get(k) != v
+                               for k, v in TAKER_COMPLETION_VARS.items()):
+        bad.append(("taker_completion", None, "VARS_DIFFER"))
+    if not selective_taker and pkg.get("L5_BTC5M_TAKER_COMPLETION") != "NO":
+        bad.append(("taker_completion", None, "NOT_NO_IN_MAKER_ONLY"))
     if accumulation:
         arms = [PROBE.accumulation_arm(
             slug(t), {"ok": True, "market": slug(t)},
@@ -270,6 +302,9 @@ def main(argv=None) -> int:
                          "on the lane, as the operator reports it; the "
                          "package fails unless it equals the window count "
                          "(or pass 'unset')")
+    ap.add_argument("--selective-taker", action="store_true",
+                    help="separately-authorized config: envelope "
+                         "taker_allowed + completion-only taker vars")
     a = ap.parse_args(argv)
     if a.accumulation:
         if a.windows not in (N_WINDOWS, ACCUM_WINDOWS):
@@ -286,9 +321,11 @@ def main(argv=None) -> int:
                          "campaign whose first window has started)")
     pkg = build(t0, a.campaign_id, a.deployment, issued,
                 n=a.windows, completion=not a.no_completion,
-                accumulation=a.accumulation)
+                accumulation=a.accumulation,
+                selective_taker=a.selective_taker)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
-                   n=a.windows, accumulation=a.accumulation)
+                   n=a.windows, accumulation=a.accumulation,
+                   selective_taker=a.selective_taker)
     if a.live_max_windows not in (None, "unset"):
         bad += window_count_failures(pkg, a.windows,
                                      live_env_max_windows=a.live_max_windows)

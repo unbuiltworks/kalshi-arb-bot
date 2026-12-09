@@ -46,9 +46,94 @@ D = Decimal
 ZERO, ONE = D("0"), D("1")
 
 
-def enabled(env: Optional[Dict[str, str]] = None) -> bool:
+def mode(env: Optional[Dict[str, str]] = None) -> str:
+    """OFF (unset/empty/OFF), ON, or INVALID (anything else: fail closed)."""
     e = os.environ if env is None else env
-    return (e.get(FLAG_ENV) or "").strip().upper() == "ON"
+    raw = (e.get(FLAG_ENV) or "").strip().upper()
+    if raw in ("", "OFF"):
+        return "OFF"
+    return "ON" if raw == "ON" else "INVALID"
+
+
+def enabled(env: Optional[Dict[str, str]] = None) -> bool:
+    return mode(env) != "OFF"
+
+
+def fail_closed(res: Dict[str, Any], why: str) -> Dict[str, Any]:
+    """Sizing unavailable: no PLACE leaves, cancels still do. Never a
+    silent fallback to the fixed quantity."""
+    return _zero_all(res, why)
+
+
+TAKER_REASON = "STRADDLE_COMPLETION"
+
+
+def taker_completion_qty(*, side: str, ask: Decimal, ask_shares: Any,
+                         book_age_s: Any, inv: Dict[str, tuple],
+                         rest_fills: List[tuple], fixed: Decimal,
+                         q: Decimal, room: Decimal, fee_coef: Decimal,
+                         min_margin: Decimal, max_usd: Decimal,
+                         slippage: Decimal, haircut: Decimal,
+                         maker_px: Optional[Decimal], step: Decimal,
+                         min_qty: Decimal, max_book_age_s: float = 3.0
+                         ) -> Dict[str, Any]:
+    """Feasible crossing COMPLETION quantity, or 0 with a reason.
+
+    Completes only held UNMATCHED quantity on the other side (never opens,
+    never over-completes, never forces balance). Charges the ask plus
+    slippage and the venue taker fee; requires the completed pair to lock
+    at least `min_margin` per pair; believes only `haircut` of displayed
+    depth; spends at most `max_usd`; must fit the loss room; and must beat
+    the alternative of resting the maker completion at `maker_px` (its
+    locked margin) by more than the taker's extra cost, i.e. the cross
+    must have positive incremental value vs holding/resting.
+    """
+    other = "DOWN" if side == "UP" else "UP"
+    held_q, held_c = inv[other]
+    unmatched = held_q - inv[side][0] - sum(
+        (f[2] for f in rest_fills if f[0] == side), ZERO)
+    if unmatched <= 0:
+        return {"qty": ZERO, "why": "NOTHING_UNMATCHED"}
+    try:
+        if book_age_s is None or float(book_age_s) > max_book_age_s:
+            return {"qty": ZERO, "why": "BOOK_STALE"}
+    except (TypeError, ValueError):
+        return {"qty": ZERO, "why": "BOOK_STALE"}
+    dep = _d(ask_shares)
+    if dep is None or dep <= 0:
+        return {"qty": ZERO, "why": "DEPTH_UNREADABLE"}
+    if max_usd <= 0:
+        return {"qty": ZERO, "why": "MAX_USD_ZERO"}
+    px = ask + slippage
+    if not (ZERO < px < ONE):
+        return {"qty": ZERO, "why": "PRICE_OUT_OF_RANGE"}
+    fee = fee_coef * px * (ONE - px)
+    basis = held_c / held_q
+    margin = ONE - basis - px - fee
+    if margin < min_margin:
+        return {"qty": ZERO, "why": "MARGIN_BELOW_MIN",
+                "margin": str(margin.quantize(D("0.0001")))}
+    # incremental value vs resting the maker completion instead: the maker
+    # locks ONE - basis - maker_px only IF it fills; the residual's expected
+    # value while unfilled is q - basis per share. The cross is worth it
+    # only when its certain margin beats that expectation.
+    q_held = ONE - q                  # q is P(completing side wins)
+    hold_ev = (q_held - basis) if maker_px is None else max(
+        q_held - basis, ONE - basis - maker_px - D("0.02"))
+    if margin <= hold_ev:
+        return {"qty": ZERO, "why": "HOLDING_DOMINATES",
+                "margin": str(margin.quantize(D("0.0001"))),
+                "hold_ev": str(hold_ev.quantize(D("0.0001")))}
+    cap = min(unmatched, fixed, haircut * dep, max_usd / (px + fee))
+    tq = _floor(cap, step)
+    while tq > 0 and _worst(_add(inv, side, px + fee, tq), rest_fills) > room \
+            and _worst(_add(inv, side, px + fee, tq), rest_fills) > \
+            _worst(inv, rest_fills):
+        tq = _floor(tq - step, step)
+    if tq < min_qty:
+        return {"qty": ZERO, "why": "BELOW_MIN_QTY"}
+    return {"qty": tq, "why": None, "px": px, "fee_per_ct": fee,
+            "margin": str(margin.quantize(D("0.0001")))}
 
 
 @dataclass(frozen=True)
@@ -105,7 +190,9 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
           inventory: Any, resting: Any, p_up: Any, p_age_s: Any = None,
           loss_room_usd: Any = None, window_s: float = 300.0,
           step: Decimal = D("0.01"), min_qty: Decimal = D("0.01"),
-          sp: SizingParams = SizingParams()) -> Dict[str, Any]:
+          sp: SizingParams = SizingParams(),
+          taker_completion: bool = False,
+          taker: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     from src import l5_btc5m_controller as C
     places = [o for o in res.get("orders") or [] if o.get("op") == "PLACE"]
     if not places:
@@ -149,11 +236,39 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
         side, px, fixed = o["side"], _d(o["price"]), _d(o["qty"])
         tr = {"side": side, "price": str(px), "fixed_qty": str(fixed),
               "reason": o.get("reason")}
-        if px is None or fixed is None or fixed <= 0 or o.get("post_only") is False:
-            # never resize something we cannot read or a non-maker order:
-            # a non-maker order is dropped (maker-only live)
-            tr.update(qty="0", why="NOT_MAKER_OR_UNREADABLE")
+        if px is None or fixed is None or fixed <= 0:
+            tr.update(qty="0", why="UNREADABLE")
             traces.append(tr)
+            continue
+        if o.get("post_only") is False:
+            # the ONLY crossing order this layer can pass: a selective
+            # taker COMPLETION, and only with the completion-only grant
+            # (three owner switches, attached by the executor) and the
+            # taker config. Everything else that crosses is dropped.
+            tk = taker or {}
+            if not (taker_completion and o.get("reason") == TAKER_REASON
+                    and o.get("intent") == "BUY"):
+                tr.update(qty="0", why="CROSSING_NOT_GRANTED")
+                traces.append(tr)
+                continue
+            q_ = p if side == C.UP else ONE - p
+            ask_ = ask if side == C.UP else ONE - bid
+            shares = bk.get("ask_shares") if side == C.UP else bk.get("bid_shares")
+            v = taker_completion_qty(
+                side=side, ask=ask_, ask_shares=shares,
+                book_age_s=bk.get("age_s"), inv=inv, rest_fills=rest_fills,
+                fixed=fixed, q=q_, room=room,
+                fee_coef=_d(tk.get("fee_coef")) or D("0.095"),
+                min_margin=_d(tk.get("min_margin")) or D("0.01"),
+                max_usd=_d(tk.get("max_usd")) or ZERO,
+                slippage=_d(tk.get("slippage")) or D("0.01"),
+                haircut=_d(tk.get("haircut")) or D("0.25"),
+                maker_px=_d(tk.get("maker_px")), step=step, min_qty=min_qty)
+            tr.update(taker=True, qty=str(v["qty"]), why=v["why"],
+                      margin=v.get("margin"))
+            traces.append(tr)
+            if v["qty"] > 0:
+                sized.append((ONE * v["qty"] * 100, v["qty"], o, tr))
             continue
         q = p if side == C.UP else ONE - p
         unc = sp.uncertainty * D(str(float(q * (ONE - q)) ** 0.5))
@@ -211,3 +326,17 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
     if not any(o.get("op") == "PLACE" for o in new_orders):
         out["why"] = "DYNAMIC_SIZING_ZERO:NO_POSITIVE_FEASIBLE_QTY"
     return out
+
+
+def taker_config(params: Any) -> Dict[str, Any]:
+    """The EXISTING taker completion config (L5_BTC5M_TAKER_COMPLETION_*,
+    read through the executor's own clamped readers) plus the controller
+    fee coefficient. Only consulted when the completion-only grant is on."""
+    if not getattr(params, "taker_completion_only", False):
+        return {}
+    from src import l5_btc5m_execution as X
+    return {"fee_coef": getattr(params, "taker_fee_coef", D("0.095")),
+            "min_margin": X.taker_min_margin(),
+            "max_usd": X.taker_completion_max_usd(),
+            "slippage": D(X.taker_slippage_ticks()) * getattr(params, "tick", D("0.01")),
+            "haircut": X.TAKER_DEPTH_HAIRCUT}

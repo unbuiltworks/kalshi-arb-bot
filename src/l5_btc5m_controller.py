@@ -2519,12 +2519,20 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                         recovery_history=recovery_history,
                         last_fill_px=last_fill_px, accumulation=accumulation)
     from src import l5_btc5m_dynamic_sizing as DS
-    if not DS.enabled() or res.get("action") == DISABLED:
+    m = DS.mode()
+    if m == "OFF" or res.get("action") == DISABLED:
         return res
-    return DS.apply(res, book=book, t_in_window_s=t_in_window_s,
-                    inventory=inventory, resting=resting, p_up=p_up,
-                    p_age_s=p_age_s, loss_room_usd=loss_room_usd,
-                    min_qty=params.min_qty)
+    if m == "INVALID":
+        return DS.fail_closed(res, "FLAG_INVALID")
+    try:
+        return DS.apply(res, book=book, t_in_window_s=t_in_window_s,
+                        inventory=inventory, resting=resting, p_up=p_up,
+                        p_age_s=p_age_s, loss_room_usd=loss_room_usd,
+                        min_qty=params.min_qty,
+                        taker_completion=bool(params.taker_completion_only),
+                        taker=DS.taker_config(params))
+    except Exception as exc:                                   # noqa: BLE001
+        return DS.fail_closed(res, "SIZING_ERROR:%s" % type(exc).__name__)
 
 
 def _decide_fixed(*, book, t_in_window_s, inventory, resting, params=Params(),

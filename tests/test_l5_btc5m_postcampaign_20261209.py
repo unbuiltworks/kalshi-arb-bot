@@ -125,3 +125,25 @@ def test_package_fails_if_any_count_disagrees():
 
 def test_authorize_arming_uses_the_helper():
     assert "effective_window_budget(_cmw)" in inspect.getsource(AUTH.authorize_arming)
+
+
+def test_maker_only_package_dynamic_on_taker_no():
+    p = _pkg()
+    assert p["L5_BTC5M_DYNAMIC_SIZING"] == "ON"
+    assert p["L5_BTC5M_TAKER_COMPLETION"] == "NO"
+    assert json.loads(p["L5_PERSISTENT_ENVELOPE"])["taker_allowed"] is False
+
+
+def test_selective_taker_package_is_separate_and_validates():
+    t0 = dt.datetime(2026, 12, 10, 14, 15, tzinfo=dt.timezone.utc)
+    iss = t0 - dt.timedelta(minutes=10)
+    p = PKG.build(t0, "c", "dep", iss, n=24, accumulation=True,
+                  selective_taker=True)
+    assert json.loads(p["L5_PERSISTENT_ENVELOPE"])["taker_allowed"] is True
+    for k, v in PKG.TAKER_COMPLETION_VARS.items():
+        assert p[k] == v
+    assert PKG.validate(p, t0=t0, deployment="dep", issued=iss, n=24,
+                        accumulation=True, selective_taker=True) == []
+    # a maker-only validation of the taker package fails
+    assert PKG.validate(p, t0=t0, deployment="dep", issued=iss, n=24,
+                        accumulation=True)
