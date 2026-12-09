@@ -2011,6 +2011,169 @@ def live_trades_bytes() -> Optional[bytes]:
     return v if isinstance(v, (bytes, bytearray)) else None
 
 
+# ---------------------------------------------------------------------------
+# RECORDER FRESHNESS (BTC5m lane recorder gate, issue #251, 2026-12-09).
+#
+# GET-only, OFF by default, served on the existing status port (Railway
+# private network; this service has no public domain). It exposes ONLY
+# timestamps, ages, counts and slugs -- no order, account, price-level,
+# inventory or credential data.
+#
+# CONTRACT (exactly what src/l5_btc5m_recorder_gate.py on
+# dev/l5-btc5m-accum-postcampaign parses):
+#   GET /freshness[?market=<slug>]
+#   200 {"markets": {slug: [{"t": <epoch of LAST ladder row>}]},
+#        "forced_window_subscribe": [subscribed slugs],
+#        "now": <server epoch>, "connected": true, "published_age_s": ..,
+#        "per_market": {slug: {...diagnostics...}}, ...}
+#   A market appears in "markets" only if it has ladder rows, and in
+#   "forced_window_subscribe" only if it is in the live subscription.
+#
+# FAIL CLOSED. Not connected, no snapshot yet, a snapshot older than
+# FRESHNESS_MAX_PUBLISH_AGE_S, or any internal error -> HTTP 503 (the client's
+# urlopen raises -> FETCH_FAILED). An unknown market is absent from both
+# "markets" and "forced_window_subscribe" -> MARKET_NOT_ON_TAPE. An old last
+# ladder row is served as-is -> TAPE_STALE. Nothing is ever synthesised.
+#
+# AUTH. If L5_RECORDER_FRESHNESS_TOKEN is set, a constant-time
+# "Authorization: Bearer <token>" is REQUIRED (401 otherwise). Unset, the path
+# relies on the private network, exactly like /status and /trades.
+FRESHNESS_HTTP_PATH = "/freshness"
+FRESHNESS_ENV = "PMUS_WS_FRESHNESS_HTTP"
+FRESHNESS_TOKEN_ENV = "L5_RECORDER_FRESHNESS_TOKEN"
+#: 1.5x the default 60 s status cadence the snapshot is published on
+FRESHNESS_MAX_PUBLISH_AGE_S = 90.0
+_LIVE_FRESHNESS: dict = {"snap": None}
+
+
+def freshness_http_enabled() -> bool:
+    return str(os.getenv(FRESHNESS_ENV, "")).strip().lower() in (
+        "1", "true", "yes", "on")
+
+
+def freshness_authorized(header: Any) -> bool:
+    """True when no token is configured; else constant-time bearer check."""
+    import hmac
+    tok = str(os.getenv(FRESHNESS_TOKEN_ENV) or "").strip()
+    if not tok:
+        return True
+    got = str(header or "")
+    if not got.startswith("Bearer "):
+        return False
+    return hmac.compare_digest(got[len("Bearer "):], tok)
+
+
+def freshness_snapshot(state: Mapping[str, Any], subscribed: Any,
+                       connected: bool, now: float) -> dict:
+    """Reduce live state to timestamps and counts only. Pure."""
+    per: dict = {}
+    for slug, s in (state or {}).items():
+        if not isinstance(s, Mapping):
+            continue
+        lad = list(s.get("ladder_history") or [])
+        bbo = list(s.get("bbo_history") or [])
+        trs = list(s.get("trades") or [])
+        lt = [h.get("t") for h in lad if isinstance(h, Mapping)
+              and isinstance(h.get("t"), (int, float))]
+        per[str(slug)] = {
+            "last_ladder_t": max(lt) if lt else None,
+            "ladder_rows": len(lt),
+            "last_book_t": (bbo[-1].get("t") if bbo
+                            and isinstance(bbo[-1], Mapping) else None),
+            "book_updates": int(s.get("book_updates") or 0),
+            "last_trade_t": (trs[-1].get("t") if trs
+                             and isinstance(trs[-1], Mapping) else None),
+            "trade_rows": len(trs),
+        }
+    return {"published_at": float(now), "connected": bool(connected),
+            "subscribed": sorted({str(x) for x in (subscribed or [])}),
+            "per_market": per}
+
+
+def publish_live_freshness(state: Mapping[str, Any], subscribed: Any,
+                           connected: bool, now: float) -> None:
+    """Never raises. Disabled -> nothing kept."""
+    if not freshness_http_enabled():
+        return
+    try:
+        _LIVE_FRESHNESS["snap"] = freshness_snapshot(
+            state, subscribed, connected, now)
+    except Exception:                                    # noqa: BLE001
+        _LIVE_FRESHNESS["snap"] = None
+
+
+def _age(now: float, t: Any) -> Optional[float]:
+    return round(now - float(t), 1) if isinstance(t, (int, float)) else None
+
+
+def freshness_response(snap: Any, now: float,
+                       market: Optional[str] = None) -> tuple:
+    """(http_status, body dict). Fail closed on every doubtful input."""
+    base = {"now": now, "kind": "recorder_freshness",
+            "labels": "read-only freshness; timestamps and counts only"}
+    if not isinstance(snap, Mapping):
+        return 503, {**base, "fresh": False, "why": "NO_SNAPSHOT"}
+    pub = snap.get("published_at")
+    if not isinstance(pub, (int, float)):
+        return 503, {**base, "fresh": False, "why": "NO_SNAPSHOT"}
+    pub_age = now - float(pub)
+    if not snap.get("connected"):
+        return 503, {**base, "fresh": False, "why": "RECORDER_NOT_CONNECTED",
+                     "published_age_s": round(pub_age, 1)}
+    if pub_age > FRESHNESS_MAX_PUBLISH_AGE_S or pub_age < -5.0:
+        return 503, {**base, "fresh": False, "why": "SNAPSHOT_STALE",
+                     "published_age_s": round(pub_age, 1)}
+    per = snap.get("per_market") or {}
+    subs = list(snap.get("subscribed") or [])
+    if market is not None:
+        per = {market: per[market]} if market in per else {}
+        subs = [x for x in subs if x == market]
+    markets: dict = {}
+    diag: dict = {}
+    for slug, m in per.items():
+        lt = m.get("last_ladder_t")
+        if isinstance(lt, (int, float)):
+            markets[slug] = [{"t": lt}]
+        diag[slug] = {
+            "market": slug, "subscribed": slug in subs,
+            "last_ladder_t": lt, "last_ladder_age_s": _age(now, lt),
+            "ladder_rows": m.get("ladder_rows", 0),
+            "last_book_t": m.get("last_book_t"),
+            "last_book_age_s": _age(now, m.get("last_book_t")),
+            "book_updates": m.get("book_updates", 0),
+            "last_trade_age_s": _age(now, m.get("last_trade_t")),
+            "trade_rows": m.get("trade_rows", 0)}
+    for slug in subs:
+        diag.setdefault(slug, {"market": slug, "subscribed": True,
+                               "last_ladder_t": None, "ladder_rows": 0})
+    return 200, {**base, "connected": True,
+                 "published_age_s": round(pub_age, 1),
+                 "markets": markets, "forced_window_subscribe": subs,
+                 "per_market": diag}
+
+
+def freshness_http(path_qs: str, auth_header: Any,
+                   now: Optional[float] = None) -> tuple:
+    """(status, body bytes or None) for the handler. Never raises."""
+    try:
+        if not freshness_http_enabled():
+            return 404, None
+        if not freshness_authorized(auth_header):
+            return 401, None
+        import urllib.parse as _up
+        q = _up.parse_qs((path_qs.split("?", 1) + [""])[1])
+        mk = (q.get("market") or [None])[0]
+        mk = str(mk).strip() if mk else None
+        code, body = freshness_response(
+            _LIVE_FRESHNESS.get("snap"),
+            time.time() if now is None else now, mk)
+    except Exception as exc:                             # noqa: BLE001
+        code, body = 503, {"fresh": False, "why": "INTERNAL_ERROR:%s"
+                           % type(exc).__name__}
+    return code, json.dumps(body, separators=(",", ":"),
+                            default=str).encode()
+
+
 # Read-only status handoff over Railway's private network. The spring
 # probe and the recorder sit on different volumes, so the status document
 # cannot be shared as a file; this serves the SAME document the recorder
@@ -2146,6 +2309,20 @@ def serve_status_doc(root: Path, port: int):
                 self.send_header("Content-Length", str(len(blob)))
                 self.end_headers()
                 self.wfile.write(blob)
+                return
+            if path == FRESHNESS_HTTP_PATH:
+                code, blob = freshness_http(
+                    self.path, self.headers.get("Authorization"))
+                self.send_response(code)
+                if code == 401:
+                    self.send_header("WWW-Authenticate", "Bearer")
+                if blob is not None:
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(blob)))
+                    self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if blob is not None:
+                    self.wfile.write(blob)
                 return
             if path == SHADOW_RECORDS_PATH:
                 if not shadow_records_token():
@@ -3442,7 +3619,7 @@ async def run(minutes: Optional[float]) -> int:
 
     def _status_job(snap: dict, connected: bool, msgs_now: int,
                     n_slugs: int, disc: dict, alloc: Optional[set],
-                    sh: dict) -> None:
+                    sh: dict, subs: Optional[list] = None) -> None:
         """Runs on the worker thread over a snapshot: the reader never
         waits for the status build, the report or the gateway check."""
         try:
@@ -3454,6 +3631,7 @@ async def run(minutes: Optional[float]) -> int:
                     st, separators=(",", ":"), default=str), flush=True)
                 write_status_doc(root, st)
                 publish_live_trades(snap, time.time())
+                publish_live_freshness(snap, subs, connected, time.time())
                 emit_new_trades(snap)
                 emit_new_books(snap, connected=connected)
                 emit_new_ladders(snap, connected=connected)
@@ -3510,7 +3688,7 @@ async def run(minutes: Optional[float]) -> int:
         loop.run_in_executor(
             worker, _status_job, snap, connected, msgs,
             len(side_state["slugs"]), dict(side_state["discovery"]),
-            side_state["l5_alloc"], sh)
+            side_state["l5_alloc"], sh, list(side_state["slugs"]))
         return True
 
     def schedule_settlement(spl: Any) -> None:
