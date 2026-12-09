@@ -1,0 +1,191 @@
+{
+ "by_model": {
+  "prob_log": {
+   "accuracy": 0.893,
+   "actual_fill_rate": 0.75,
+   "balanced_accuracy": 0.913,
+   "fn": 8,
+   "fp": 1,
+   "n": 84,
+   "no_book": 0,
+   "predicted_fill_rate": 0.667,
+   "sensitivity": 0.873,
+   "specificity": 0.952,
+   "tn": 20,
+   "tp": 55
+  },
+  "prob_pow2": {
+   "accuracy": 0.881,
+   "actual_fill_rate": 0.75,
+   "balanced_accuracy": 0.905,
+   "fn": 9,
+   "fp": 1,
+   "n": 84,
+   "no_book": 0,
+   "predicted_fill_rate": 0.655,
+   "sensitivity": 0.857,
+   "specificity": 0.952,
+   "tn": 20,
+   "tp": 54
+  },
+  "prob_pow3": {
+   "accuracy": 0.869,
+   "actual_fill_rate": 0.75,
+   "balanced_accuracy": 0.897,
+   "fn": 10,
+   "fp": 1,
+   "n": 84,
+   "no_book": 0,
+   "predicted_fill_rate": 0.643,
+   "sensitivity": 0.841,
+   "specificity": 0.952,
+   "tn": 20,
+   "tp": 53
+  },
+  "prob_pow3_3": {
+   "accuracy": 0.869,
+   "actual_fill_rate": 0.75,
+   "balanced_accuracy": 0.897,
+   "fn": 10,
+   "fp": 1,
+   "n": 84,
+   "no_book": 0,
+   "predicted_fill_rate": 0.643,
+   "sensitivity": 0.841,
+   "specificity": 0.952,
+   "tn": 20,
+   "tp": 53
+  },
+  "riskadverse": {
+   "accuracy": 0.869,
+   "actual_fill_rate": 0.75,
+   "balanced_accuracy": 0.897,
+   "fn": 10,
+   "fp": 1,
+   "n": 84,
+   "no_book": 0,
+   "predicted_fill_rate": 0.643,
+   "sensitivity": 0.841,
+   "specificity": 0.952,
+   "tn": 20,
+   "tp": 53
+  },
+  "strict": {
+   "accuracy": 0.81,
+   "actual_fill_rate": 0.75,
+   "balanced_accuracy": 0.857,
+   "fn": 15,
+   "fp": 1,
+   "n": 84,
+   "no_book": 0,
+   "predicted_fill_rate": 0.583,
+   "sensitivity": 0.762,
+   "specificity": 0.952,
+   "tn": 20,
+   "tp": 48
+  },
+  "touch": {
+   "accuracy": 0.988,
+   "actual_fill_rate": 0.75,
+   "balanced_accuracy": 0.976,
+   "fn": 0,
+   "fp": 1,
+   "n": 84,
+   "no_book": 0,
+   "predicted_fill_rate": 0.762,
+   "sensitivity": 1.0,
+   "specificity": 0.952,
+   "tn": 20,
+   "tp": 63
+  }
+ },
+ "by_role": {},
+ "label": "OFFLINE CALIBRATION; queue positions are ESTIMATES",
+ "n_qualifying": 84,
+ "toxicity_vs_queue_ESTIMATE": {
+  "mo_5s_ALL": {
+   "diff_ci95_window_clustered": [
+    -0.0233,
+    0.0445
+   ],
+   "horizon": "mo_5s",
+   "markout_above_median_queue": -0.003,
+   "markout_at_or_below_median_queue": -0.0128,
+   "median_queue_ahead": 475.07,
+   "n": 46,
+   "settle_value_above": 0.03,
+   "settle_value_below": -0.2004,
+   "spearman_queue_vs_markout": -0.036
+  },
+  "mo_5s_COMPLETION": {
+   "diff_ci95_window_clustered": [
+    -0.028,
+    0.1406
+   ],
+   "horizon": "mo_5s",
+   "markout_above_median_queue": 0.0236,
+   "markout_at_or_below_median_queue": -0.0219,
+   "median_queue_ahead": 551.0,
+   "n": 15,
+   "settle_value_above": 0.1814,
+   "settle_value_below": 0.07,
+   "spearman_queue_vs_markout": 0.082
+  },
+  "mo_5s_OPENING": {
+   "diff_ci95_window_clustered": [
+    -0.0521,
+    0.0116
+   ],
+   "horizon": "mo_5s",
+   "markout_above_median_queue": -0.022,
+   "markout_at_or_below_median_queue": -0.0016,
+   "median_queue_ahead": 426.4,
+   "n": 31,
+   "settle_value_above": -0.1793,
+   "settle_value_below": -0.1913,
+   "spearman_queue_vs_markout": -0.228
+  },
+  "mo_60s_ALL": {
+   "diff_ci95_window_clustered": [
+    -0.0728,
+    0.1499
+   ],
+   "horizon": "mo_60s",
+   "markout_above_median_queue": 0.0046,
+   "markout_at_or_below_median_queue": -0.0352,
+   "median_queue_ahead": 475.07,
+   "n": 46,
+   "settle_value_above": 0.03,
+   "settle_value_below": -0.2004,
+   "spearman_queue_vs_markout": 0.094
+  },
+  "mo_60s_COMPLETION": {
+   "diff_ci95_window_clustered": [
+    -0.0789,
+    0.4
+   ],
+   "horizon": "mo_60s",
+   "markout_above_median_queue": 0.0993,
+   "markout_at_or_below_median_queue": -0.0588,
+   "median_queue_ahead": 551.0,
+   "n": 15,
+   "settle_value_above": 0.1814,
+   "settle_value_below": 0.07,
+   "spearman_queue_vs_markout": 0.154
+  },
+  "mo_60s_OPENING": {
+   "diff_ci95_window_clustered": [
+    -0.1872,
+    0.0742
+   ],
+   "horizon": "mo_60s",
+   "markout_above_median_queue": -0.056,
+   "markout_at_or_below_median_queue": -0.0056,
+   "median_queue_ahead": 426.4,
+   "n": 31,
+   "settle_value_above": -0.1793,
+   "settle_value_below": -0.1913,
+   "spearman_queue_vs_markout": -0.053
+  }
+ }
+}

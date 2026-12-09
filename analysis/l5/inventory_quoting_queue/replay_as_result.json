@@ -1,0 +1,583 @@
+{
+ "holdout": {
+  "A": {
+   "queue": {
+    "fill_model": "queue",
+    "fills": 22,
+    "label": "REPLAY/THEORETICAL",
+    "matched_pnl": 1.47,
+    "net": -0.08,
+    "net_per_market": -0.001,
+    "residual_pnl": -1.55,
+    "rewards_credited": 0.0,
+    "spend": 22.08,
+    "traded": 13,
+    "worst_market": -1.59
+   },
+   "through": {
+    "fill_model": "through",
+    "fills": 7,
+    "label": "REPLAY/THEORETICAL",
+    "matched_pnl": 0.28,
+    "net": -2.005,
+    "net_per_market": -0.0239,
+    "residual_pnl": -2.285,
+    "rewards_credited": 0.0,
+    "spend": 7.0,
+    "traded": 5,
+    "worst_market": -1.59
+   },
+   "touch": {
+    "fill_model": "touch",
+    "fills": 13,
+    "label": "REPLAY/THEORETICAL",
+    "matched_pnl": 0.56,
+    "net": -0.8,
+    "net_per_market": -0.0095,
+    "residual_pnl": -1.36,
+    "rewards_credited": 0.0,
+    "spend": 12.8,
+    "traded": 7,
+    "worst_market": -1.59
+   }
+  },
+  "C": {
+   "optimistic": {
+    "cap_sec": 4678648.1506,
+    "cost": 791.33,
+    "fill_mode": "optimistic",
+    "fills": 450,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "markout60_per_contract": -0.0183,
+    "matched": 23.5222,
+    "mean_final_floor": -1.728,
+    "net": -34.33,
+    "net_per_1k_capital_hours": -26.4153,
+    "net_per_market": -0.4087,
+    "residual": -57.8522,
+    "rewards_credited": 0.0,
+    "traded": 76,
+    "worst_market": -4.97
+   },
+   "strict": {
+    "cap_sec": 4151344.3258,
+    "cost": 721.52,
+    "fill_mode": "strict",
+    "fills": 391,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "markout60_per_contract": -0.03,
+    "matched": 18.3455,
+    "mean_final_floor": -1.466,
+    "net": -23.52,
+    "net_per_1k_capital_hours": -20.3963,
+    "net_per_market": -0.28,
+    "residual": -41.8655,
+    "rewards_credited": 0.0,
+    "traded": 74,
+    "worst_market": -4.38
+   }
+  },
+  "SELECTED_AS_g0.01_h1": {
+   "optimistic": {
+    "cap_sec": 5911702.2137,
+    "cost": 1143.45,
+    "fill_mode": "optimistic",
+    "fills": 495,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "markout60_per_contract": -0.0245,
+    "matched": 12.5521,
+    "mean_final_floor": -1.629,
+    "net": -59.45,
+    "net_per_1k_capital_hours": -36.2028,
+    "net_per_market": -0.7077,
+    "residual": -72.0021,
+    "rewards_credited": 0.0,
+    "traded": 77,
+    "worst_market": -4.99
+   },
+   "strict": {
+    "cap_sec": 5446758.6847,
+    "cost": 974.6,
+    "fill_mode": "strict",
+    "fills": 453,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "markout60_per_contract": -0.0306,
+    "matched": 18.4078,
+    "mean_final_floor": -1.797,
+    "net": -58.6,
+    "net_per_1k_capital_hours": -38.7313,
+    "net_per_market": -0.6976,
+    "residual": -77.0078,
+    "rewards_credited": 0.0,
+    "traded": 76,
+    "worst_market": -5.0
+   }
+  }
+ },
+ "holdout_posthoc_all_grid": {
+  "AS_g0.005_h1": {
+   "optimistic": -71.515,
+   "strict": -87.445
+  },
+  "AS_g0.005_h2": {
+   "optimistic": -67.91,
+   "strict": -88.0
+  },
+  "AS_g0.005_h3": {
+   "optimistic": -67.23,
+   "strict": -59.39
+  },
+  "AS_g0.01_h1": {
+   "optimistic": -59.45,
+   "strict": -58.6
+  },
+  "AS_g0.01_h2": {
+   "optimistic": -71.4,
+   "strict": -81.065
+  },
+  "AS_g0.01_h3": {
+   "optimistic": -61.51,
+   "strict": -71.55
+  },
+  "AS_g0.02_h1": {
+   "optimistic": 8.925,
+   "strict": -14.705
+  },
+  "AS_g0.02_h2": {
+   "optimistic": -63.835,
+   "strict": -78.775
+  },
+  "AS_g0.02_h3": {
+   "optimistic": -69.105,
+   "strict": -72.905
+  }
+ },
+ "selected_on_train": "AS_g0.01_h1",
+ "train": {
+  "A": {
+   "queue": {
+    "fill_model": "queue",
+    "fills": 26,
+    "label": "REPLAY/THEORETICAL",
+    "matched_pnl": 1.915,
+    "net": 3.27,
+    "net_per_market": 0.0503,
+    "residual_pnl": 1.355,
+    "rewards_credited": 0.0,
+    "spend": 24.73,
+    "traded": 8,
+    "worst_market": 0.06
+   },
+   "through": {
+    "fill_model": "through",
+    "fills": 2,
+    "label": "REPLAY/THEORETICAL",
+    "matched_pnl": 0.06,
+    "net": 0.06,
+    "net_per_market": 0.0009,
+    "residual_pnl": 0.0,
+    "rewards_credited": 0.0,
+    "spend": 1.94,
+    "traded": 1,
+    "worst_market": 0.06
+   },
+   "touch": {
+    "fill_model": "touch",
+    "fills": 2,
+    "label": "REPLAY/THEORETICAL",
+    "matched_pnl": 0.06,
+    "net": 0.06,
+    "net_per_market": 0.0009,
+    "residual_pnl": 0.0,
+    "rewards_credited": 0.0,
+    "spend": 1.94,
+    "traded": 1,
+    "worst_market": 0.06
+   }
+  },
+  "AS_g0.005_h1": {
+   "optimistic": {
+    "cap_sec": 2486961.7092,
+    "cost": 535.935,
+    "fill_mode": "optimistic",
+    "fills": 195,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.028,
+    "matched": 0.1504,
+    "mean_final_floor": -1.588,
+    "net": -34.935,
+    "net_per_1k_capital_hours": -50.5701,
+    "net_per_market": -0.5375,
+    "residual": -35.0854,
+    "rewards_credited": 0.0,
+    "traded": 39,
+    "worst_market": -4.49
+   },
+   "strict": {
+    "cap_sec": 2310099.4239,
+    "cost": 523.33,
+    "fill_mode": "strict",
+    "fills": 186,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0381,
+    "matched": -1.5779,
+    "mean_final_floor": -1.576,
+    "net": -51.33,
+    "net_per_1k_capital_hours": -79.9914,
+    "net_per_market": -0.7897,
+    "residual": -49.7521,
+    "rewards_credited": 0.0,
+    "traded": 37,
+    "worst_market": -4.49
+   }
+  },
+  "AS_g0.005_h2": {
+   "optimistic": {
+    "cap_sec": 2356911.6636,
+    "cost": 488.45,
+    "fill_mode": "optimistic",
+    "fills": 169,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.04,
+    "matched": 3.0601,
+    "mean_final_floor": -1.384,
+    "net": -37.45,
+    "net_per_1k_capital_hours": -57.202,
+    "net_per_market": -0.5762,
+    "residual": -40.5101,
+    "rewards_credited": 0.0,
+    "traded": 35,
+    "worst_market": -4.2
+   },
+   "strict": {
+    "cap_sec": 2009934.9439,
+    "cost": 414.87,
+    "fill_mode": "strict",
+    "fills": 146,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0458,
+    "matched": -2.2049,
+    "mean_final_floor": -1.481,
+    "net": -40.87,
+    "net_per_1k_capital_hours": -73.2024,
+    "net_per_market": -0.6288,
+    "residual": -38.6651,
+    "rewards_credited": 0.0,
+    "traded": 33,
+    "worst_market": -4.19
+   }
+  },
+  "AS_g0.005_h3": {
+   "optimistic": {
+    "cap_sec": 1729721.764,
+    "cost": 373.52,
+    "fill_mode": "optimistic",
+    "fills": 135,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0452,
+    "matched": 2.1302,
+    "mean_final_floor": -1.531,
+    "net": -37.52,
+    "net_per_1k_capital_hours": -78.0889,
+    "net_per_market": -0.5772,
+    "residual": -39.6502,
+    "rewards_credited": 0.0,
+    "traded": 33,
+    "worst_market": -4.07
+   },
+   "strict": {
+    "cap_sec": 1614997.0729,
+    "cost": 345.82,
+    "fill_mode": "strict",
+    "fills": 123,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0473,
+    "matched": -0.9976,
+    "mean_final_floor": -1.51,
+    "net": -30.82,
+    "net_per_1k_capital_hours": -68.7011,
+    "net_per_market": -0.4742,
+    "residual": -29.8224,
+    "rewards_credited": 0.0,
+    "traded": 31,
+    "worst_market": -4.07
+   }
+  },
+  "AS_g0.01_h1": {
+   "optimistic": {
+    "cap_sec": 1739692.9268,
+    "cost": 430.095,
+    "fill_mode": "optimistic",
+    "fills": 183,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0345,
+    "matched": 23.6604,
+    "mean_final_floor": -1.105,
+    "net": -5.095,
+    "net_per_1k_capital_hours": -10.5432,
+    "net_per_market": -0.0784,
+    "residual": -28.7554,
+    "rewards_credited": 0.0,
+    "traded": 39,
+    "worst_market": -4.43
+   },
+   "strict": {
+    "cap_sec": 1581118.236,
+    "cost": 381.835,
+    "fill_mode": "strict",
+    "fills": 168,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0363,
+    "matched": 25.0856,
+    "mean_final_floor": -1.158,
+    "net": 10.165,
+    "net_per_1k_capital_hours": 23.1444,
+    "net_per_market": 0.1564,
+    "residual": -14.9206,
+    "rewards_credited": 0.0,
+    "traded": 37,
+    "worst_market": -4.9
+   }
+  },
+  "AS_g0.01_h2": {
+   "optimistic": {
+    "cap_sec": 2360999.3063,
+    "cost": 487.4,
+    "fill_mode": "optimistic",
+    "fills": 167,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0357,
+    "matched": 3.4364,
+    "mean_final_floor": -1.297,
+    "net": -28.4,
+    "net_per_1k_capital_hours": -43.3037,
+    "net_per_market": -0.4369,
+    "residual": -31.8364,
+    "rewards_credited": 0.0,
+    "traded": 35,
+    "worst_market": -4.16
+   },
+   "strict": {
+    "cap_sec": 1986572.027,
+    "cost": 403.14,
+    "fill_mode": "strict",
+    "fills": 140,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0607,
+    "matched": -1.1087,
+    "mean_final_floor": -1.459,
+    "net": -40.14,
+    "net_per_1k_capital_hours": -72.7404,
+    "net_per_market": -0.6175,
+    "residual": -39.0313,
+    "rewards_credited": 0.0,
+    "traded": 33,
+    "worst_market": -4.16
+   }
+  },
+  "AS_g0.01_h3": {
+   "optimistic": {
+    "cap_sec": 1845574.1971,
+    "cost": 392.3,
+    "fill_mode": "optimistic",
+    "fills": 138,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0522,
+    "matched": -0.6184,
+    "mean_final_floor": -1.524,
+    "net": -37.3,
+    "net_per_1k_capital_hours": -72.7578,
+    "net_per_market": -0.5738,
+    "residual": -36.6816,
+    "rewards_credited": 0.0,
+    "traded": 33,
+    "worst_market": -3.65
+   },
+   "strict": {
+    "cap_sec": 1666191.8952,
+    "cost": 371.27,
+    "fill_mode": "strict",
+    "fills": 127,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0448,
+    "matched": -7.3874,
+    "mean_final_floor": -1.718,
+    "net": -40.27,
+    "net_per_1k_capital_hours": -87.008,
+    "net_per_market": -0.6195,
+    "residual": -32.8826,
+    "rewards_credited": 0.0,
+    "traded": 31,
+    "worst_market": -3.65
+   }
+  },
+  "AS_g0.02_h1": {
+   "optimistic": {
+    "cap_sec": 734503.5783,
+    "cost": 192.01,
+    "fill_mode": "optimistic",
+    "fills": 107,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0256,
+    "matched": 7.0058,
+    "mean_final_floor": -2.031,
+    "net": -9.01,
+    "net_per_1k_capital_hours": -44.1604,
+    "net_per_market": -0.1386,
+    "residual": -16.0158,
+    "rewards_credited": 0.0,
+    "traded": 33,
+    "worst_market": -4.99
+   },
+   "strict": {
+    "cap_sec": 620333.4238,
+    "cost": 147.855,
+    "fill_mode": "strict",
+    "fills": 97,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0298,
+    "matched": 10.3994,
+    "mean_final_floor": -1.995,
+    "net": 2.145,
+    "net_per_1k_capital_hours": 12.4481,
+    "net_per_market": 0.033,
+    "residual": -8.2544,
+    "rewards_credited": 0.0,
+    "traded": 31,
+    "worst_market": -4.99
+   }
+  },
+  "AS_g0.02_h2": {
+   "optimistic": {
+    "cap_sec": 1954017.3508,
+    "cost": 406.825,
+    "fill_mode": "optimistic",
+    "fills": 153,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0317,
+    "matched": 27.1981,
+    "mean_final_floor": -0.738,
+    "net": 13.175,
+    "net_per_1k_capital_hours": 24.2731,
+    "net_per_market": 0.2027,
+    "residual": -14.0231,
+    "rewards_credited": 0.0,
+    "traded": 35,
+    "worst_market": -4.3
+   },
+   "strict": {
+    "cap_sec": 1710002.4897,
+    "cost": 370.33,
+    "fill_mode": "strict",
+    "fills": 138,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0416,
+    "matched": 23.2192,
+    "mean_final_floor": -0.707,
+    "net": -3.33,
+    "net_per_1k_capital_hours": -7.0105,
+    "net_per_market": -0.0512,
+    "residual": -26.5492,
+    "rewards_credited": 0.0,
+    "traded": 33,
+    "worst_market": -4.3
+   }
+  },
+  "AS_g0.02_h3": {
+   "optimistic": {
+    "cap_sec": 2142334.6573,
+    "cost": 437.61,
+    "fill_mode": "optimistic",
+    "fills": 147,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0348,
+    "matched": 2.9613,
+    "mean_final_floor": -1.382,
+    "net": -32.61,
+    "net_per_1k_capital_hours": -54.7982,
+    "net_per_market": -0.5017,
+    "residual": -35.5713,
+    "rewards_credited": 0.0,
+    "traded": 33,
+    "worst_market": -3.67
+   },
+   "strict": {
+    "cap_sec": 1827376.7825,
+    "cost": 386.78,
+    "fill_mode": "strict",
+    "fills": 130,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0413,
+    "matched": -1.9416,
+    "mean_final_floor": -1.574,
+    "net": -32.78,
+    "net_per_1k_capital_hours": -64.5778,
+    "net_per_market": -0.5043,
+    "residual": -30.8384,
+    "rewards_credited": 0.0,
+    "traded": 31,
+    "worst_market": -3.67
+   }
+  },
+  "C": {
+   "optimistic": {
+    "cap_sec": 1358634.2844,
+    "cost": 287.48,
+    "fill_mode": "optimistic",
+    "fills": 149,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0359,
+    "matched": 8.53,
+    "mean_final_floor": -1.689,
+    "net": 4.52,
+    "net_per_1k_capital_hours": 11.9767,
+    "net_per_market": 0.0695,
+    "residual": -4.01,
+    "rewards_credited": 0.0,
+    "traded": 37,
+    "worst_market": -4.99
+   },
+   "strict": {
+    "cap_sec": 1246418.3283,
+    "cost": 266.095,
+    "fill_mode": "strict",
+    "fills": 145,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "markout60_per_contract": -0.0414,
+    "matched": 13.2395,
+    "mean_final_floor": -1.215,
+    "net": 5.905,
+    "net_per_1k_capital_hours": 17.0553,
+    "net_per_market": 0.0908,
+    "residual": -7.3345,
+    "rewards_credited": 0.0,
+    "traded": 33,
+    "worst_market": -4.99
+   }
+  }
+ }
+}
