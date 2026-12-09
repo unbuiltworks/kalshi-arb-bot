@@ -1,12 +1,26 @@
-# Owner approval queue (consolidated) — updated 2026-12-09 15:45Z
+# Owner approval queue (consolidated) — updated 2026-12-09 19:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
-The consolidated package is on #251 (comment 7536030251). Account figures are kept out of this public file.
+Account figures are kept out of this public file.
 
-## Current state
-- BTC5m lane runs 27407d98 and is PAUSED (L5_SUBMIT_PAUSE=1 since 15:35Z, deployment fed82d05; no open orders). Campaign btc5m-accum-20261209-1415z traded 12 of 24 windows (1415z–1510z); 1515z onward inactive (MANDATE_WINDOW_BUDGET_SPENT 12/12, package error). No new submissions until explicit owner re-authorization. Post-campaign reconciliation and offline fixes in progress (dev/l5-btc5m-accum-postcampaign). Correction: #251 7556591597.
-- Sports is locked; the deployed SHA is a6d32227.
+## Current state (19:45Z)
+- BTC5m lane runs 4888d91b, PAUSED (L5_SUBMIT_PAUSE=1) and NOT_ARMED since the owner stop at 19:13Z. Watchdog: 0 open orders.
+- Campaign btc5m-baseline-dyn-20261209-1900z traded 3 windows. It is venue-settled at -$0.0145 (matched +0.0012, residual -0.0157, fees 0). Remaining room is $0.2421. Details: #251 7563111678.
+- Recorder runs 8b9ce170 (freshness endpoint). Subscribed 82, cap 160.
+- Sports is locked.
 
+## Pending approvals (newest)
+A. **Recorder storage dry run**, SHA a2f9fc42 (`PMUS_WS_RAW_SWEEP_DRY_RUN=1`, 60 min, abort below 3 GB free). Tests re-run: 228 pass. Package: #251 7563349676.
+B. **Hourly/daily BTC recorder coverage**, SHA ec90b08c (`PMUS_WS_ADDON_SERIES` and `PMUS_WS_SERIES_NEAR_MONEY`). Applies only after A passes and after checking the discovered count is 112 or less, storage, subscription continuity and book format. Tests re-run: 233 pass.
+C. **Campaign log storage destination.** No writable existing private storage was found (#251 7563133734). Logs are kept in the scratchpad, gzipped, with checksums.
+
+## BTC5m offline results (not for live)
+- 9c2fb258: sizing telemetry and corrected sizer (flag off). Every held-out arm loses.
+- 9b3dae9e: safety fix. Resting orders are never counted as inventory or protection.
+- 156157b8: fill lifecycle (55% of losses from queue selection). Maker back-off is no better than a random control. Selective taker made 0 completions; always-cross is worse.
+- In progress: hybrid A (competitive post-only maker) and B (A plus selective taker completion of stranded legs), offline only (#251 19:39–19:40Z).
+
+## Earlier items (15:45Z; mostly superseded)
 ## Items
 1. **BTC5m experiment, package A:** lane 7c53618e, package e0f8d6b1. Arming ≥25 min before T0, fresh preflight. Package B needs a separate approval, only after A ends cleanly.
 2. **Recorder.** Two options:
