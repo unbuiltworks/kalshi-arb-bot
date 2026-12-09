@@ -1,0 +1,127 @@
+"""Regression tests reproducing btc5m-accum-20261209-1415z operational defects.
+
+D1: recorder prerequisite (default OFF, fail closed when ON).
+D2: approved-window-count exactness (24 approved, a stale env 12 bound).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import inspect
+import json
+import os
+import sys
+
+import pytest
+
+from src import l5_btc5m_recorder_gate as RG
+from src import l5_live_authorization as AUTH
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+import l5_btc5m_arming_package as PKG  # noqa: E402
+
+M = "cpc-btc-updown-5m-2026-12-09-1515z"
+NOW = 1_765_293_300.0
+
+
+# ------------------------------------------------------------- D1 recorder
+def test_gate_off_by_default_changes_nothing():
+    assert RG.check(M, env={}) == {"ok": True, "gate": "OFF"}
+
+
+def test_gate_on_without_url_fails_closed():
+    r = RG.check(M, env={RG.GATE_ENV: "ON"})
+    assert not r["ok"] and r["why"] == "URL_UNSET"
+
+
+def test_gate_on_fetch_error_fails_closed():
+    def boom(_):
+        raise OSError("down")
+    r = RG.check(M, env={RG.GATE_ENV: "ON", RG.URL_ENV: "http://x"}, fetch=boom)
+    assert not r["ok"] and r["why"].startswith("FETCH_FAILED")
+
+
+def test_market_absent_from_tape_is_refused():
+    doc = {"markets": {"cpc-btc-updown-5m-2026-12-09-1510z": [{"t": NOW}]}}
+    assert RG.evaluate(doc, M, NOW)["why"] == "MARKET_NOT_ON_TAPE"
+
+
+def test_stale_tape_is_refused_and_fresh_passes():
+    assert RG.evaluate({"markets": {M: [{"t": NOW - 121}]}}, M, NOW)["why"] == "TAPE_STALE"
+    assert RG.evaluate({"markets": {M: [{"t": NOW - 5}]}}, M, NOW)["ok"]
+
+
+def test_subscribed_only_passes_like_check_recorder():
+    assert RG.evaluate({"markets": {}, "forced_window_subscribe": [M]}, M, NOW)["ok"]
+
+
+def test_horizon_env_can_only_tighten():
+    assert RG._horizon({RG.HORIZON_ENV: "9999"}) == RG.DEFAULT_HORIZON_S
+    assert RG._horizon({RG.HORIZON_ENV: "30"}) == 30.0
+
+
+def test_malformed_doc_refused():
+    assert not RG.evaluate("nope", M, NOW)["ok"]
+
+
+def test_runner_checks_recorder_before_the_claim():
+    from src import l5_btc5m_runner as R
+    src = inspect.getsource(R.arm_through_boundary)
+    assert src.index("RG.check(market)") < src.index("AUTH.authorize_arming(")
+
+
+# ------------------------------------------------------------- D2 windows
+def test_stale_env_12_against_24_is_refused_when_exact(monkeypatch):
+    monkeypatch.setenv(AUTH.MAX_WINDOWS_ENV, "12")
+    monkeypatch.setenv(AUTH.WINDOW_BUDGET_EXACT_ENV, "ON")
+    with pytest.raises(AUTH.ArmingRefusal) as e:
+        AUTH.effective_window_budget(24)
+    assert e.value.reason == "CAMPAIGN_WINDOW_BUDGET_MISMATCH"
+
+
+def test_legacy_behaviour_unchanged_when_gate_off(monkeypatch):
+    monkeypatch.setenv(AUTH.MAX_WINDOWS_ENV, "12")
+    monkeypatch.delenv(AUTH.WINDOW_BUDGET_EXACT_ENV, raising=False)
+    assert AUTH.effective_window_budget(24) == 12   # what happened 2026-12-09
+
+
+def test_unset_env_defers_to_campaign(monkeypatch):
+    monkeypatch.delenv(AUTH.MAX_WINDOWS_ENV, raising=False)
+    monkeypatch.setenv(AUTH.WINDOW_BUDGET_EXACT_ENV, "ON")
+    assert AUTH.effective_window_budget(24) == 24
+
+
+def test_equal_env_passes(monkeypatch):
+    monkeypatch.setenv(AUTH.MAX_WINDOWS_ENV, "24")
+    monkeypatch.setenv(AUTH.WINDOW_BUDGET_EXACT_ENV, "ON")
+    assert AUTH.effective_window_budget(24) == 24
+
+
+def _pkg(n=24):
+    t0 = dt.datetime(2026, 12, 10, 14, 15, tzinfo=dt.timezone.utc)
+    return PKG.build(t0, "test-camp", "dep", t0 - dt.timedelta(minutes=10),
+                     n=n, accumulation=True)
+
+
+def test_package_prints_exact_env_budget():
+    p = _pkg()
+    assert p["L5_LIVE_AUTH_MAX_WINDOWS"] == "24"
+    assert p["L5_WINDOW_BUDGET_EXACT"] == "ON"
+    assert PKG.window_count_failures(p, 24) == []
+
+
+def test_package_fails_on_reported_stale_env():
+    bad = PKG.window_count_failures(_pkg(), 24, live_env_max_windows="12")
+    assert bad and bad[0][1] == "live_env"
+
+
+def test_package_fails_if_any_count_disagrees():
+    p = _pkg()
+    a = json.loads(p["L5_CAMPAIGN_APPROVAL_BTC5M"])
+    a["max_windows"] = 12
+    p["L5_CAMPAIGN_APPROVAL_BTC5M"] = json.dumps(a)
+    assert ("window_count", "approval.max_windows", "12 != approved 24") in \
+        PKG.window_count_failures(p, 24)
+
+
+def test_authorize_arming_uses_the_helper():
+    assert "effective_window_budget(_cmw)" in inspect.getsource(AUTH.authorize_arming)

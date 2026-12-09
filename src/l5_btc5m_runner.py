@@ -2220,6 +2220,13 @@ def arm_through_boundary(session: "Session") -> Dict[str, Any]:
         limits = RunningLimits(max_usd_per_market=cap,
                                max_total_exposure_usd=cap,
                                daily_realized_loss_halt_usd=loss)
+    # D1 (post-campaign 2026-12-09): recorder prerequisite. Default OFF;
+    # when ON it refuses BEFORE the claim, so a refused window is not spent.
+    from src import l5_btc5m_recorder_gate as RG
+    _rg = RG.check(market)
+    if not _rg.get("ok"):
+        raise AUTH.ArmingRefusal(RG.REFUSAL, {k: v for k, v in _rg.items()
+                                              if k != "ok"})
     rec = session.reconcile()
     claim = AUTH.authorize_arming(
         campaign=CA.campaign_decision(market, now=now, reserve=False),

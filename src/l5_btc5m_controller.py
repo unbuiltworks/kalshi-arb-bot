@@ -2509,6 +2509,28 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
            p_up=None, p_source=None, p_age_s=None,
            loss_room_usd=None, recovery_history=None,
            last_fill_px=None, accumulation=None) -> Dict[str, Any]:
+    """`_decide_fixed`, then -- only with L5_BTC5M_DYNAMIC_SIZING=ON -- the
+    shrink-only dynamic sizing layer (src/l5_btc5m_dynamic_sizing.py) over
+    every PLACE it constructed. Flag off: byte-identical to before."""
+    res = _decide_fixed(book=book, t_in_window_s=t_in_window_s,
+                        inventory=inventory, resting=resting, params=params,
+                        p_up=p_up, p_source=p_source, p_age_s=p_age_s,
+                        loss_room_usd=loss_room_usd,
+                        recovery_history=recovery_history,
+                        last_fill_px=last_fill_px, accumulation=accumulation)
+    from src import l5_btc5m_dynamic_sizing as DS
+    if not DS.enabled() or res.get("action") == DISABLED:
+        return res
+    return DS.apply(res, book=book, t_in_window_s=t_in_window_s,
+                    inventory=inventory, resting=resting, p_up=p_up,
+                    p_age_s=p_age_s, loss_room_usd=loss_room_usd,
+                    min_qty=params.min_qty)
+
+
+def _decide_fixed(*, book, t_in_window_s, inventory, resting, params=Params(),
+                  p_up=None, p_source=None, p_age_s=None,
+                  loss_room_usd=None, recovery_history=None,
+                  last_fill_px=None, accumulation=None) -> Dict[str, Any]:
     """One decision: `_decide_core` (every existing gate, unchanged), then,
     only with L5_BTC5M_WINWIN_DECIDE=ON, the shared Win-Win step, which can
     only drop, shrink or lower the price of the PLACE orders it admitted.
@@ -2517,7 +2539,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
     mapping with `on` True runs `accumulate` after everything above; None,
     or an arm that is off (BASELINE), returns exactly what it did before."""
     if isinstance(accumulation, dict) and accumulation.get("on") is True:
-        base = decide(book=book, t_in_window_s=t_in_window_s,
+        base = _decide_fixed(book=book, t_in_window_s=t_in_window_s,
                       inventory=inventory, resting=resting, params=params,
                       p_up=p_up, p_source=p_source, p_age_s=p_age_s,
                       loss_room_usd=loss_room_usd,

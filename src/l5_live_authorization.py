@@ -812,6 +812,34 @@ def max_windows_env() -> int:
     return max(1, n)               # zero or negative would mean "no windows"
 
 
+WINDOW_BUDGET_EXACT_ENV = "L5_WINDOW_BUDGET_EXACT"
+
+
+def window_budget_exact_on() -> bool:
+    """Default OFF. ON: a set MAX_WINDOWS env must equal the campaign's."""
+    return (os.getenv(WINDOW_BUDGET_EXACT_ENV) or "").strip().upper() == "ON"
+
+
+def effective_window_budget(campaign_max_windows: int) -> int:
+    """The window budget in force for a campaign that states its own count.
+
+    Unset env: the campaign's count. Set env: the tighter of the two, and,
+    with `L5_WINDOW_BUDGET_EXACT=ON`, a refusal when they differ (D2,
+    2026-12-09: a stale env 12 silently bound a 24-window approval).
+    """
+    raw = (os.getenv(MAX_WINDOWS_ENV) or "").strip()
+    cmw = int(campaign_max_windows)
+    if not raw:
+        return cmw
+    env_mw = max_windows_env()
+    if window_budget_exact_on() and env_mw != cmw:
+        raise ArmingRefusal("CAMPAIGN_WINDOW_BUDGET_MISMATCH",
+                            {"env_max_windows": env_mw,
+                             "campaign_max_windows": cmw,
+                             "env": MAX_WINDOWS_ENV})
+    return min(env_mw, cmw)
+
+
 def series_prefix() -> str:
     return (os.getenv(SERIES_ENV) or "").strip()
 
@@ -3317,8 +3345,13 @@ def authorize_arming(*, market: str, preflight: Any, store: Any,
         # the env default is 1 when unset, which would silently cap a
         # four-window campaign at one window; an UNSET env therefore defers
         # to the campaign, and a SET one can only tighten it.
-        mw = _cmw if not (os.getenv(MAX_WINDOWS_ENV) or "").strip() \
-            else min(mw, _cmw)
+        # D2 (post-campaign 2026-12-09): btc5m-accum-20261209-1415z was
+        # approved for 24 windows while a stale L5_LIVE_AUTH_MAX_WINDOWS=12
+        # silently bound, and windows 13-24 were refused with
+        # MANDATE_WINDOW_BUDGET_SPENT. With the exact-budget gate ON, a SET
+        # env that differs from the campaign's own count is a refusal, not
+        # a silent intersection. It refuses before any claim is written.
+        mw = effective_window_budget(_cmw)
     scope = mandate_scope(market=("" if mw > 1 else market), limits=limits,
                           series=pre, max_windows=mw,
                           # the identity that KEYS the claim, so a legacy

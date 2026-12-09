@@ -131,7 +131,38 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "L5_BTC5M_CAMPAIGN_LOSS_HALT": c(halt),
         "L5_BTC5M_NOT_AFTER": _z(end),
         "L5_LIVE_AUTH_NOT_AFTER": _z(end),
+        # D2: printed so the env budget can never silently differ from the
+        # approved count (2026-12-09: a stale 12 bound a 24-window approval)
+        "L5_LIVE_AUTH_MAX_WINDOWS": str(n),
+        "L5_WINDOW_BUDGET_EXACT": "ON",
     }
+
+
+def window_count_failures(pkg: dict, n: int,
+                          live_env_max_windows=None) -> list:
+    """Every window count in the package must equal the approved count n.
+
+    `live_env_max_windows` is the value the operator reports is currently
+    set for L5_LIVE_AUTH_MAX_WINDOWS (this script never reads it); when
+    given it must also equal n.
+    """
+    bad = []
+    appr = json.loads(pkg["L5_CAMPAIGN_APPROVAL_BTC5M"])
+    probe = json.loads(pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"])
+    counts = {"approval.max_windows": appr.get("max_windows"),
+              "approval.window_starts": len(appr.get("window_starts") or []),
+              "probe.markets": len(probe.get("markets") or []),
+              "L5_LIVE_AUTH_MAX_WINDOWS": pkg.get("L5_LIVE_AUTH_MAX_WINDOWS")}
+    if live_env_max_windows is not None:
+        counts["live_env"] = live_env_max_windows
+    for k, v in counts.items():
+        try:
+            ok = int(v) == int(n)
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:
+            bad.append(("window_count", k, "%s != approved %d" % (v, n)))
+    return bad
 
 
 def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
@@ -187,6 +218,7 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
         h = X.campaign_loss_verdict(halt, {}, at)
         if not h.get("ok") or D(h["max_loss_usd"]) != D(CAMPAIGN_LOSS_USD):
             bad.append(("loss_halt", _z(t), h.get("reason")))
+    bad += window_count_failures(pkg, n)
     na = X._parse_utc(pkg["L5_BTC5M_NOT_AFTER"])
     if na != starts[-1] + WINDOW:
         bad.append(("not_after", None, "NOT_THE_LAST_WINDOW_END"))
@@ -233,6 +265,11 @@ def main(argv=None) -> int:
     ap.add_argument("--accumulation", action="store_true",
                     help="24-window maker-only campaign alternating "
                          "BASELINE / ACCUMULATION, baseline first")
+    ap.add_argument("--live-max-windows", default=None,
+                    help="the L5_LIVE_AUTH_MAX_WINDOWS value currently set "
+                         "on the lane, as the operator reports it; the "
+                         "package fails unless it equals the window count "
+                         "(or pass 'unset')")
     a = ap.parse_args(argv)
     if a.accumulation:
         if a.windows not in (N_WINDOWS, ACCUM_WINDOWS):
@@ -252,6 +289,9 @@ def main(argv=None) -> int:
                 accumulation=a.accumulation)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation)
+    if a.live_max_windows not in (None, "unset"):
+        bad += window_count_failures(pkg, a.windows,
+                                     live_env_max_windows=a.live_max_windows)
     print(json.dumps({
         "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
         "campaign_document_sha256": PROBE.campaign_document_sha256(
