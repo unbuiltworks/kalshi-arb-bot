@@ -1,0 +1,260 @@
+{
+ "by_model": {
+  "prob_log": "NOT_RUN: no Sports depth-at-price tape (PMUS_BOOK_ROWS is BTC-filtered)",
+  "prob_pow2": "NOT_RUN: no Sports depth-at-price tape (PMUS_BOOK_ROWS is BTC-filtered)",
+  "prob_pow3": "NOT_RUN: no Sports depth-at-price tape (PMUS_BOOK_ROWS is BTC-filtered)",
+  "prob_pow3_3": "NOT_RUN: no Sports depth-at-price tape (PMUS_BOOK_ROWS is BTC-filtered)",
+  "riskadverse": "NOT_RUN: no Sports depth-at-price tape (PMUS_BOOK_ROWS is BTC-filtered)",
+  "strict": {
+   "accuracy": 1.0,
+   "actual_fill_rate": 0.0,
+   "balanced_accuracy": null,
+   "fn": 0,
+   "fp": 0,
+   "n": 46,
+   "predicted_fill_rate": 0.0,
+   "sensitivity": null,
+   "specificity": 1.0,
+   "tn": 46,
+   "tp": 0
+  },
+  "touch": {
+   "accuracy": 0.957,
+   "actual_fill_rate": 0.0,
+   "balanced_accuracy": null,
+   "fn": 0,
+   "fp": 2,
+   "n": 46,
+   "predicted_fill_rate": 0.043,
+   "sensitivity": null,
+   "specificity": 0.957,
+   "tn": 44,
+   "tp": 0
+  }
+ },
+ "confirmed_fill_markout": {
+  "ALL": {
+   "h120s": {
+    "frac_negative": 0.533,
+    "mean": -0.0097,
+    "median": -0.005,
+    "n": 214
+   },
+   "h300s": {
+    "frac_negative": 0.528,
+    "mean": -0.008,
+    "median": -0.005,
+    "n": 212
+   },
+   "h30s": {
+    "frac_negative": 0.531,
+    "mean": -0.005,
+    "median": -0.005,
+    "n": 213
+   },
+   "h5s": {
+    "frac_negative": 0.573,
+    "mean": -0.0034,
+    "median": -0.005,
+    "n": 213
+   }
+  },
+  "phase=None": {
+   "h120s": {
+    "frac_negative": 0.625,
+    "mean": 0.0013,
+    "median": -0.01,
+    "n": 8
+   },
+   "h300s": {
+    "frac_negative": 0.5,
+    "mean": -0.0325,
+    "median": -0.01,
+    "n": 8
+   },
+   "h30s": {
+    "frac_negative": 0.714,
+    "mean": -0.0079,
+    "median": -0.015,
+    "n": 7
+   },
+   "h5s": {
+    "frac_negative": 0.857,
+    "mean": -0.0207,
+    "median": -0.035,
+    "n": 7
+   }
+  },
+  "phase=live": {
+   "h120s": {
+    "frac_negative": 0.558,
+    "mean": -0.0133,
+    "median": -0.01,
+    "n": 147
+   },
+   "h300s": {
+    "frac_negative": 0.545,
+    "mean": -0.0094,
+    "median": -0.01,
+    "n": 145
+   },
+   "h30s": {
+    "frac_negative": 0.585,
+    "mean": -0.007,
+    "median": -0.005,
+    "n": 147
+   },
+   "h5s": {
+    "frac_negative": 0.673,
+    "mean": -0.0061,
+    "median": -0.01,
+    "n": 147
+   }
+  },
+  "phase=pregame": {
+   "h120s": {
+    "frac_negative": 0.458,
+    "mean": -0.0024,
+    "median": -0.0,
+    "n": 59
+   },
+   "h300s": {
+    "frac_negative": 0.492,
+    "mean": -0.0012,
+    "median": -0.0,
+    "n": 59
+   },
+   "h30s": {
+    "frac_negative": 0.373,
+    "mean": 0.0003,
+    "median": 0.005,
+    "n": 59
+   },
+   "h5s": {
+    "frac_negative": 0.288,
+    "mean": 0.0052,
+    "median": 0.01,
+    "n": 59
+   }
+  },
+  "role=complete": {
+   "h120s": {
+    "frac_negative": 0.394,
+    "mean": 0.0192,
+    "median": 0.025,
+    "n": 71
+   },
+   "h300s": {
+    "frac_negative": 0.324,
+    "mean": 0.0336,
+    "median": 0.035,
+    "n": 71
+   },
+   "h30s": {
+    "frac_negative": 0.479,
+    "mean": 0.0102,
+    "median": 0.005,
+    "n": 71
+   },
+   "h5s": {
+    "frac_negative": 0.521,
+    "mean": 0.0036,
+    "median": -0.005,
+    "n": 71
+   }
+  },
+  "role=extend": {
+   "h120s": {
+    "frac_negative": 0.596,
+    "mean": -0.0309,
+    "median": -0.015,
+    "n": 47
+   },
+   "h300s": {
+    "frac_negative": 0.638,
+    "mean": -0.0302,
+    "median": -0.01,
+    "n": 47
+   },
+   "h30s": {
+    "frac_negative": 0.522,
+    "mean": -0.0157,
+    "median": -0.005,
+    "n": 46
+   },
+   "h5s": {
+    "frac_negative": 0.565,
+    "mean": -0.01,
+    "median": -0.005,
+    "n": 46
+   }
+  },
+  "role=open": {
+   "h120s": {
+    "frac_negative": 0.604,
+    "mean": -0.0208,
+    "median": -0.015,
+    "n": 96
+   },
+   "h300s": {
+    "frac_negative": 0.628,
+    "mean": -0.0284,
+    "median": -0.015,
+    "n": 94
+   },
+   "h30s": {
+    "frac_negative": 0.573,
+    "mean": -0.011,
+    "median": -0.005,
+    "n": 96
+   },
+   "h5s": {
+    "frac_negative": 0.615,
+    "mean": -0.0055,
+    "median": -0.005,
+    "n": 96
+   }
+  }
+ },
+ "confirmed_fill_markout_n_fills": 214,
+ "coverage": {
+  "filled_confirmed_total": 42,
+  "orders_logged": 636,
+  "tape_covered": 46,
+  "tape_market": 46,
+  "with_outcome": 632
+ },
+ "covered_markets": 2,
+ "covered_order_seconds": 1923.2,
+ "label": "OFFLINE CALIBRATION / REPLAY; no queue position is published",
+ "phantom_fill_markout": {
+  "strict": {
+   "mo_5s": {
+    "mean": null,
+    "median": null,
+    "n": 0
+   },
+   "mo_60s": {
+    "mean": null,
+    "median": null,
+    "n": 0
+   }
+  },
+  "touch": {
+   "mo_5s": {
+    "mean": 0.01,
+    "median": 0.01,
+    "n": 2
+   },
+   "mo_60s": {
+    "mean": 0.02,
+    "median": 0.02,
+    "n": 2
+   }
+  }
+ },
+ "tape_capped_emissions_in_covered_markets": {
+  "aec-atp-hirmor-flobax-2026-12-06": 0,
+  "aec-atp-jakdel-seohon-2026-12-07": 0
+ }
+}

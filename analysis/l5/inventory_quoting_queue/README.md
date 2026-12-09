@@ -105,3 +105,22 @@ Estimated queue position does **not** explain our negative markouts.
 The prior attribution to cancel speed stands: Bosona appears about 1.8× more often before
 favourable moves than before adverse ones. Bosona's queue position is not observable from public
 data, so it cannot be tested.
+
+## Sports fill-model calibration (2026-12-09, `sports_fill_calib.py`)
+
+OFFLINE. Per-order join of Sports service logs (ORDER -> FILL / RN1_CANCEL)
+to the recorder trade tape (PMUS_TRADE_ROWS). Aggregates only in
+`sports_fill_calib_20261209.json`.
+
+- Sports logs retained: 636 orders (Nov 30 - Dec 8), FILLs back to Nov 14,
+  214 FILL_MARKOUT records (Nov 22 - Dec 3).
+- Recorder has Sports (tennis/esports add-on leagues) trade tape only from
+  ~Dec 3-7; never NBA/NHL/soccer slugs. PMUS_BOOK_ROWS is BTC-filtered, no
+  Sports depth, so queue models (riskadverse, prob_*) cannot run.
+- Joined: 46 orders, 2 markets (ATP, Dec 8 03:37-04:16Z), 0 fills. Orders
+  sat 1-8 ticks behind best bid. strict: 46/46 TN. touch: 2 FP / 44 TN (the
+  only 2 orders that saw a seller print at their price did not fill).
+  Sensitivity and balanced accuracy are undefined (no positives).
+- Not enough to choose touch vs strict for Sports. Treat Sports replays as
+  bounded by [strict, touch]; a result that changes sign across the bound is
+  not credible.
