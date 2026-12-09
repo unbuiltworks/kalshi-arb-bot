@@ -4804,6 +4804,8 @@ class Session:
                     #: and never logged: a campaign refused on its own
                     #: preconditions read as "no rate set" (2026-12-03).
                     "behaviour_probe": rep.get("behaviour_probe"),
+                    "hybrid_exec": rep.get("hybrid_exec"),
+                    "dynamic_sizing": rep.get("dynamic_sizing"),
                     # WHAT IS CONSUMING THE ACCOUNT CEILING. `_place`
                     # computes this on every placement attempt and it was
                     # being thrown away, so a window refused

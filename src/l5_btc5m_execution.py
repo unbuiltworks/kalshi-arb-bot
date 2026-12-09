@@ -4814,6 +4814,10 @@ class Btc5mExecutor:
         #: sizing layer ran, so a flag-off step reports byte-identically.
         if isinstance(decision.get("dynamic_sizing"), Mapping):
             report["dynamic_sizing"] = decision["dynamic_sizing"]
+        #: HYBRID LADDER TRACE (observability only): rung chosen per order,
+        #: queue keeps and taker verdicts. Present only with HYBRID_EXEC on.
+        if isinstance(decision.get("hybrid_exec"), Mapping):
+            report["hybrid_exec"] = decision["hybrid_exec"]
         if isinstance((decision.get("evaluation") or {}).get("accumulation"),
                       Mapping):
             report["accumulation_eval"] = dict(

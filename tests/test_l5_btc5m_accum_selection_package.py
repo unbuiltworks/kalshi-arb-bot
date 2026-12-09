@@ -198,3 +198,26 @@ def test_missing_loss_room_on_the_live_path_sends_nothing(rig, armed,
     apply_env(monkeypatch, package())
     rep = go(rig, t=2.0, room=None, bid="0.45", ask="0.46")
     assert rig.venue.sent == [], rep["why"]
+
+
+def test_mode_c_cannot_take_under_the_package_and_logs_the_ladder(
+        rig, armed, monkeypatch):
+    """Package env (envelope taker_allowed=false, TAKER_COMPLETION=NO):
+    hold one side, offer the other far below fair -- mode C must never send
+    a crossing order, the hybrid trace must say the grant is absent, and the
+    step report must carry that trace for the STEP log."""
+    apply_env(monkeypatch, package())
+    rep = go(rig, t=2.0, bid="0.45", ask="0.46")
+    for o in rig.working():
+        if rig.venue.by_oid[o]["side"] == C.UP:
+            rig.venue.fill(o)
+    seen = []
+    for k in range(10):
+        rig.tick(5)
+        rep = go(rig, t=7.0 + 5 * k, bid="0.70", ask="0.71")
+        hx = rep.get("hybrid_exec")
+        assert hx and hx.get("on") is True and hx.get("mode") == "C", hx
+        assert hx.get("granted") is False, hx
+        seen.append(hx)
+    assert all(s["post_only"] for s in rig.venue.sent)
+    assert potential_worst(rig) <= D(WLOSS) + D("0.0001")
