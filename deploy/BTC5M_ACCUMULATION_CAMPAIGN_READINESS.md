@@ -11,7 +11,7 @@ in their own words, for the exact SHA below (CLAUDE.md "Authority"; #251
 |---|---|
 | Branch | `dev/l5-btc5m-accumulation-campaign` |
 | Base | `2c2526658` (`dev/l5-btc5m-submit-evidence-log`; lineage `104ced89` -> `7c53618e`) |
-| Code commit | `8044f109aae0613cbabf1d88b12ed27e7ff40be6` |
+| Code commit | `6a930776e4975959f3f00f70d32c3394736f9bc6` (review fixes on top of `8044f109`) |
 | Release SHA (code + this file) | the branch head that adds this file, reported in #251. It differs from the code commit only by this document. |
 
 ## 2. Files changed (vs 2c252665)
@@ -22,12 +22,59 @@ in their own words, for the exact SHA below (CLAUDE.md "Authority"; #251
 | `src/l5_btc5m_execution.py` | Under `L5_BTC5M_ACCUMULATION=ALTERNATE`, `step()` computes the window's arm, reports `accumulation_arm` and `accumulation_eval`, and passes the arm to `decide` only in ACCUMULATION windows. Submit-evidence lines carry `accumulation_arm` only while the switch is on. |
 | `src/l5_behaviour_probe.py` | Optional campaign-document field `accumulation: "ALTERNATE_BASELINE_FIRST"`, where any other value is refused. Adds `accumulation_arm()`: the window's index in `markets` decides the arm (even = BASELINE, odd = ACCUMULATION), and it reports the document's sha256. |
 | `scripts/l5_btc5m_arming_package.py` | The generator from `746e0345`, with `--accumulation` added: 24 windows, maker-only envelope (`taker_allowed: false`), the same limits, `campaign_document_sha256`, and a check of the alternation. |
-| `tests/test_l5_btc5m_accumulation.py`, `tests/fixtures_btc5m_accum_golden_gen.py` | 33 new tests (section 4). |
+| `tests/test_l5_btc5m_accumulation.py`, `tests/fixtures_btc5m_accum_golden_gen.py` | 57 tests (section 4). |
 
 Unchanged: every cap, loss limit, the $85 VA ceiling, the watchdog/halt
 latch, reconciliation, reservation/ownership, exact-order cancel,
 `max_live_orders` (2), the completion logic (frozen in both arms), the
 approval gate, the envelope and `enter_armed`.
+
+## 2a. Review fixes (6a930776)
+
+1. **Strategy `ACCUMULATE`.**
+   - Accumulation orders carry `strategy: ACCUMULATE`, and so does the ledger
+     row. They are attributed and reported under it, never `UNKNOWN`.
+   - `l5_persistent_mode.KNOWN_STRATEGIES` gains `ACCUMULATE`.
+   - The envelope must list it, or `may_submit` refuses with
+     `STRATEGY_NOT_AUTHORIZED`. This is tested with a real persistent envelope.
+   - The generator writes `"strategies": ["STRADDLE","ACCUMULATE"]` **only**
+     with `--accumulation`, so the authorization is visible in the package the
+     owner approves. Without the flag the envelope is exactly `["STRADDLE"]`.
+2. **Runs only on top of a usable core result.** It never runs:
+   - on a core `why` starting `PARAMS_UNREADABLE`, `BOOK_`, `TIME_UNREADABLE`,
+     `WINDOW_OVER`, `INVENTORY_UNREADABLE`, `RESTING_UNREADABLE`,
+     `FILL_MODEL_UNMEASURED`, `VENUE_CONSTRAINTS_`, `P_UP_UNREADABLE`,
+     `CONTROLLER_`, `VENUE_` or `HALT`;
+   - on a cancel-all hold;
+   - when t < 0;
+   - when t >= `no_new_entry_after_s`.
+   Book age is bounded by `min(5, stale_book_s)`. The test fixture's straddle
+   params are now readable, and a test asserts this.
+3. **Withdrawal by exact id.** Our own `ACCUMULATE_EXTEND` orders are
+   cancelled by exact id:
+   - whenever the arm is not ON: the switch is off, the window is BASELINE, or
+     the hook is not wired (done by the executor);
+   - when `_accumulate` raises;
+   - when the core is blocked.
+   A lane that never accumulated is untouched: this runs only if its ledger
+   holds such an order.
+4. **Final 45 s.** Any resting accumulation order is withdrawn.
+5. **Slot yield.**
+   - If the core wants a PLACE (completion included) that `max_live_orders`
+     would refuse, our accumulation order is cancelled first and this step's
+     accumulation PLACE is dropped.
+   - Only one accumulation order rests at a time, so never on both sides.
+6. **Lows.**
+   - When `L5_BTC5M_WINWIN_DECIDE=ON`, Win-Win narrowing is applied to the
+     accumulation PLACE (drop, shrink or lower only), with the core's queued
+     PLACEs counted as outstanding.
+   - The evidence arm is per executor (`self._accum_arm`).
+   - The arm hook is injected (`accum_arm_fn`, wired only by the runner), so
+     the executor still never imports the probe module.
+   - One canonical hash, `campaign_document_sha256` (sorted keys, no
+     whitespace), is used in both the generator and the arm. The arm is
+     BASELINE unless `L5_BTC5M_ACCUMULATION_DOC_SHA256` is set and equal
+     (`EXPECTED_HASH_NOT_SET` / `DOCUMENT_HASH_MISMATCH`).
 
 ## 3. What the accumulation arm does
 
@@ -62,7 +109,7 @@ order by exact id.
 
 ## 4. Test results
 
-New file: **33 passed.** It covers:
+New file: **57 passed** (33 original + 24 for the review fixes). It covers:
 
 - repeat same-side fills;
 - asymmetric inventory and no forced pairing;
@@ -89,7 +136,7 @@ New file: **33 passed.** It covers:
 - Decision grid: 2592 `decide()` calls covering 3 configurations (default,
   straddle, probe) × 4 inventories × 3 resting sets × 4 books × 3 `p_up`
   values × 3 times × 2 ages. The canonical-JSON sha256 was computed in a
-  2c252665 worktree as `6ed2ddd0…085b5b`. HEAD gives the same digest
+  2c252665 worktree as `23f24aa5…6d95d49` (recomputed after the fixture params were made readable). HEAD gives the same digest
   - with the switch off, and
   - with an explicit BASELINE arm.
 - Executor scenario: real decisions, a fill and 3 further steps, covering
@@ -101,7 +148,7 @@ New file: **33 passed.** It covers:
 
 Full suite (`pytest -q -rfE -p no:cacheprovider`, 4 file shards per tree):
 - baseline 2c252665: 25467 passed, 26 failed, 14 errors, 34 skipped, 1 xfailed
-- this branch: 25499 passed, 26 failed, 14 errors, 34 skipped, 1 xfailed
+- this branch (6a930776): 25524 passed, 26 failed, 14 errors, 34 skipped, 1 xfailed
 - FAILED+ERROR id sets (40 each) are **identical**: no new, none gone. The 14
   errors are the known `test_pmus_status_live_handoff.py` ones; the 26
   failures are the baseline's pre-existing ones.
@@ -117,6 +164,11 @@ The output must show `validation.ok == true` and `windows == 24`.
   `accumulation`), `L5_BTC5M_CAMPAIGN_LOSS_HALT`, `L5_BTC5M_NOT_AFTER`,
   `L5_LIVE_AUTH_NOT_AFTER`.
 - New switch: `L5_BTC5M_ACCUMULATION` = `ALTERNATE`.
+- New pin: `L5_BTC5M_ACCUMULATION_DOC_SHA256`. It is generated, and must equal
+  the package's `campaign_document_sha256`.
+- `L5_PERSISTENT_ENVELOPE` is generated with
+  `"strategies": ["STRADDLE","ACCUMULATE"]`. The owner approves this
+  explicitly.
 - Fixed, as `analysis/l5/btc5m/exp40/fixed_vars.json` (e0f8d6b1):
   `L5_BTC5M_CAMPAIGN`, `L5_BTC5M_WINWIN_DECIDE`, `L5_BTC5M_TAKER_SLIPPAGE_TICKS`,
   `L5_BTC5M_TAKER_COMPLETION_MAX_USD`, `L5_BTC5M_TAKER_MIN_MARGIN`,
@@ -168,8 +220,10 @@ The output must show `validation.ok == true` and `windows == 24`.
 9. **Generator.**
    - `validation.ok == true` and `windows == 24`.
    - The envelope has `taker_allowed` false.
-   - The merged JSON holds the 6 generated keys, plus the 11 fixed keys, plus
+   - The merged JSON holds the 7 generated keys (the 6 above plus
+     `L5_BTC5M_ACCUMULATION_DOC_SHA256`), plus the 11 fixed keys, plus
      `L5_BTC5M_ACCUMULATION`.
+   - The envelope's `strategies` is exactly `["STRADDLE","ACCUMULATE"]`.
    - The fixed values are unchanged.
    - Record `campaign_document_sha256`.
 10. **Lead time.** Issued <= T0 - 25 min, and `NOT_AFTER` = T0 + 120 min.
