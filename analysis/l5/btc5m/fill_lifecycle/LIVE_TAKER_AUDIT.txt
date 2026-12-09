@@ -1,0 +1,64 @@
+HISTORICAL LIVE TAKER AUDIT, BTC5m, OUR ACCOUNT (repo evidence, 2026-12-09)
+No raw venue order ids are reproduced here.
+
+VENUE-CONFIRMED TAKER FILLS (liquidity=TAKER on the venue fill record)
+Only source in the repo with a per-fill liquidity flag for our account:
+dev/l5-btc5m-friday-reference analysis/l5/btc5m/friday_reference/data/fills.csv
+(btc5m-campaign-20261204-1505z, 24 windows, 194 fills: 175 MAKER, 19 TAKER).
+
+window side  qty  fill   limit  outcome(side)
+1510z  DOWN  0.04 0.35   0.36   lost
+1510z  DOWN  0.03 0.31   0.36   lost
+1510z  DOWN  0.05 0.19   0.19   lost
+1525z  UP    0.02 0.24   0.24   lost
+1540z  DOWN  0.03 0.32   0.33   lost
+1540z  DOWN  0.03 0.19   0.21   lost
+1540z  DOWN  0.02 0.14   0.14   lost
+1540z  DOWN  0.02 0.08   0.10   lost
+1540z  DOWN  0.02 0.02   0.03   lost
+1555z  DOWN  0.03 0.19   0.21   won
+1600z  DOWN  0.02 0.17   0.21   lost
+1605z  UP    0.05 0.42   0.42   won
+1605z  DOWN  0.02 0.22   0.26   lost
+1610z  DOWN  0.08 0.03   0.04   lost
+1635z  DOWN  0.02 0.13   0.15   lost
+1650z  DOWN  0.04 0.32   0.33   lost
+1650z  DOWN  0.02 0.18   0.18   lost
+1655z  DOWN  0.02 0.09   0.09   won
+1655z  DOWN  0.02 0.09   0.09   won
+TOTAL 19 fills, 0.58 contracts, $0.1172 notional (largest order $0.021).
+Fees: venue_fee recorded 0.0000 on every fill. The venue itemized no
+taker fee. At the observed 0.11 p(1-p) the fee would have been about $0.0093.
+Treat the fee as UNCONFIRMED, not as zero.
+Outcome of the taker shares alone: 4 won, 15 lost; +$0.0028 at settlement.
+These were COMPLETIONS of held legs, so the economic number is the pair.
+Each completed a held leg at pair cost 0.63-0.8561 against the held average
+basis (friday_reference/CONTROLLER_DIFF.md section 3). The campaign settled
++$0.0312 in total.
+Code path: controller `_completion_cross` (decision reason
+STRADDLE_COMPLETING_CROSS), crossing STRADDLE_COMPLETION BUYs (post_only=0),
+admitted only at all-in pair cost <= 0.90. The executor checked each order in
+`completion_taker_fault`, and 21 crosses were refused TAKER_PAIR_NOT_PROFITABLE.
+Permission: completion_cross_enabled plus the completion-only taker grant
+(probe PAYOFF_AWARE_BOUNDED, envelope taker_allowed, L5_BTC5M_TAKER_COMPLETION=YES),
+with L5_BTC5M_TAKER_COMPLETION_MAX_USD set. The $0.10 cap never bound.
+Insert-to-fill was 0-0.43 s (friday_reference/LATENCY.md).
+
+OTHER LIVE BTC5m RECORDS: NO TAKER FILLS
+- 2026-11-21 0620z (LAST_TRADED_WINDOW_ORDERS, RELEASE_PACKAGE_20261121D):
+  37 orders, 17 FILLED, fees 0.0000. That lane was post-only. The 14 venue
+  rejects are inferred post-only-would-cross, not fills.
+- 2026-11-20 1420z/1705z evidence orders: post-only maker only.
+- 2026-12-09 1900z accumulation campaign: taker_allowed=false,
+  L5_BTC5M_TAKER_COMPLETION=NO (accum_campaign_20261209/REPORT.md). Taker
+  figures there are COUNTERFACTUAL.
+- Recovery taker (STRADDLE_RECOVERY, L5_BTC5M_RECOVERY_TAKER=YES): the repo
+  has no live recovery-taker fill. The path exists, defaults OFF, and is
+  tested only.
+- The Gemini packets on dev/l5-btc5m-recovery-policy are a different venue
+  and lane. Their "crossed" entries are crossed BOOK reads, not taker fills.
+
+MODELED TESTS (not live; listed only so they are not confused with live)
+maker_adapt_heldout TAKER_SEL/TAKER_ALWAYS, hybrid_heldout B/C taker legs,
+accum_campaign_20261209 taker counterfactual, TAKER_FEE_ADJUSTED_RESULT,
+TAKER_LONGSHOT_RESULT.

@@ -1,0 +1,43 @@
+HYBRID EXECUTION HELD-OUT REPLAY (hybrid_heldout.py -> HYBRID_HELDOUT.json)
+MODELED COUNTERFACTUAL. Not live, not realized. No rewards/rebates.
+Tapes: recorder 2 s quotes 2026-11-17..20 (top of book only, NO SIZE) +
+BRTI 1 s; 1093 windows, chronological halves, clip 0.17, room 0.20/window.
+Fills: conservative trade-through, whole order, no queue priority.
+Taker: tape top of book + 1 tick, fee 0.11 p(1-p), haircut 0.25, max $1.00.
+DEPTH ASSUMED clip x 100 (most favourable): no depth-bearing tape covers
+this span. Live lane steps (yes_bid_shares/yes_ask_shares) exist only for
+the 2026-12-04 and 12-09 campaigns (~27 windows), too few for a held-out.
+Cancel/fill race: a cancel whose old price traded through within 2 s is
+counted FILLED (cancel lost). All orders pass through the real HX.apply.
+
+HELD-OUT (547 windows, 11-18 2130z .. 11-20 2055z)
+arm           fills contracts completed  residual taker_legs taker_ct t_fees   net      net/ct  q_resets races
+BASELINE      10853  1681.73   -27.97    -59.58      0        0     0.000  -87.55  -0.0521   9188     1
+A              9936  1556.50   -13.19    -68.81      0        0     0.000  -82.00  -0.0527  10005     1
+B_LOCK         9936  1556.50   -13.19    -68.81      0        0     0.000  -82.00  -0.0527  10005     1
+B_EV           9936  1556.50   -13.19    -68.81      0        0     0.000  -82.00  -0.0527  10005     1
+C (ladder)     4866   808.66   +49.02    -89.71    204    54.97     1.136  -40.69  -0.0503   1373     0
+C_MAKER_ONLY   4889   755.96   +41.55    -82.21      0        0     0.000  -40.65  -0.0538   1363     0
+Partial fills: 0 (fill model fills whole orders; no taker leg was depth-limited
+under the assumed depth).
+Net diff CI95 vs BASELINE: A [+3.29,+8.04]  B_* = A  C [+39.07,+55.05]
+                           C_MAKER_ONLY [+38.63,+55.33]
+Net diff CI95 vs A:        B_* [0,0]  C [+33.73,+48.89]
+C vs C_MAKER_ONLY (value of the ladder's taker rung): first half [-4.38,+1.56],
+held-out [-3.63,+3.86].
+First half agrees in sign and size (see JSON).
+
+VERDICT
+* Every arm loses money; no arm is near break-even per contract
+  (-0.050 .. -0.054 $/ct).
+* A's and C's "gains" over baseline are FEWER CONTRACTS, not better ones:
+  A trades 7% less at a slightly worse net/ct; C trades 52% less (it keeps
+  queue position instead of chasing, so fewer trade-through fills) at
+  -0.0503 vs -0.0521 $/ct. Same pattern as MAKER_ADAPT vs RANDOM.
+* B adds nothing: 0 taker completions in LOCK and EV (a resting maker
+  completion always dominates under taker_completion_qty's hold rule;
+  margins below 1c otherwise). Matches the earlier result.
+* The ladder's taker rung fires (204 legs, 55 ct, $1.14 fees) but its value
+  vs the same ladder without taker is indistinguishable from zero.
+* Evidence does NOT support a live A/B on economics. See
+  deploy/BTC5M_HYBRID_AB_APPROVAL.md.

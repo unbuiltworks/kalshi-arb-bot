@@ -1,0 +1,298 @@
+{
+ "label": "MODELED COUNTERFACTUAL; conservative trade-through fills; taker depth ASSUMED clip x 100; not realized",
+ "windows_total": 1093,
+ "clip": "0.17",
+ "room_per_window": "0.20",
+ "first_half": {
+  "span": [
+   "cpc-btc-updown-5m-2026-11-17-0000z",
+   "cpc-btc-updown-5m-2026-11-18-2125z"
+  ],
+  "BASELINE": {
+   "windows": 546,
+   "fills": 10861,
+   "contracts": "1675.99",
+   "completed_gain": "-27.3986",
+   "residual_pnl": "-60.6159",
+   "taker_legs": 0,
+   "taker_partial": 0,
+   "taker_qty": "0",
+   "taker_fees": "0.0000",
+   "net": "-88.0145",
+   "net_per_contract": -0.05251,
+   "queue_resets": 9533,
+   "queue_age_lost_s": 102650.0,
+   "cancel_fill_races": 2
+  },
+  "A": {
+   "windows": 546,
+   "fills": 9788,
+   "contracts": "1529.91",
+   "completed_gain": "-13.8328",
+   "residual_pnl": "-70.1659",
+   "taker_legs": 0,
+   "taker_partial": 0,
+   "taker_qty": "0",
+   "taker_fees": "0.0000",
+   "net": "-83.9987",
+   "net_per_contract": -0.0549,
+   "queue_resets": 10373,
+   "queue_age_lost_s": 112480.0,
+   "cancel_fill_races": 1
+  },
+  "B_LOCK": {
+   "windows": 546,
+   "fills": 9788,
+   "contracts": "1529.91",
+   "completed_gain": "-13.8328",
+   "residual_pnl": "-70.1659",
+   "taker_legs": 0,
+   "taker_partial": 0,
+   "taker_qty": "0",
+   "taker_fees": "0.0000",
+   "net": "-83.9987",
+   "net_per_contract": -0.0549,
+   "queue_resets": 10373,
+   "queue_age_lost_s": 112480.0,
+   "cancel_fill_races": 1
+  },
+  "B_EV": {
+   "windows": 546,
+   "fills": 9788,
+   "contracts": "1529.91",
+   "completed_gain": "-13.8328",
+   "residual_pnl": "-70.1659",
+   "taker_legs": 0,
+   "taker_partial": 0,
+   "taker_qty": "0",
+   "taker_fees": "0.0000",
+   "net": "-83.9987",
+   "net_per_contract": -0.0549,
+   "queue_resets": 10373,
+   "queue_age_lost_s": 112480.0,
+   "cancel_fill_races": 1
+  },
+  "C": {
+   "windows": 546,
+   "fills": 4835,
+   "contracts": "793.84",
+   "completed_gain": "45.0197",
+   "residual_pnl": "-91.7693",
+   "taker_legs": 180,
+   "taker_partial": 0,
+   "taker_qty": "45.14",
+   "taker_fees": "0.9541",
+   "net": "-46.7495",
+   "net_per_contract": -0.05889,
+   "queue_resets": 1359,
+   "queue_age_lost_s": 38130.0,
+   "cancel_fill_races": 0
+  },
+  "C_MAKER_ONLY": {
+   "windows": 546,
+   "fills": 4856,
+   "contracts": "750.97",
+   "completed_gain": "40.7295",
+   "residual_pnl": "-86.0421",
+   "taker_legs": 0,
+   "taker_partial": 0,
+   "taker_qty": "0",
+   "taker_fees": "0.0000",
+   "net": "-45.3126",
+   "net_per_contract": -0.06034,
+   "queue_resets": 1348,
+   "queue_age_lost_s": 37110.0,
+   "cancel_fill_races": 0
+  },
+  "ci95_net_diff_vs_BASELINE": {
+   "A": [
+    2.1637,
+    5.9853
+   ],
+   "B_LOCK": [
+    2.1637,
+    5.9853
+   ],
+   "B_EV": [
+    2.1637,
+    5.9853
+   ],
+   "C": [
+    34.2614,
+    48.439
+   ],
+   "C_MAKER_ONLY": [
+    35.4907,
+    50.0822
+   ]
+  },
+  "ci95_net_diff_vs_A": {
+   "B_LOCK": [
+    -0.0,
+    0.0
+   ],
+   "B_EV": [
+    -0.0,
+    0.0
+   ],
+   "C": [
+    30.3713,
+    43.9652
+   ],
+   "C_MAKER_ONLY": [
+    31.4594,
+    45.814
+   ]
+  },
+  "ci95_net_diff_C_vs_C_MAKER_ONLY": [
+   -4.3814,
+   1.5556
+  ]
+ },
+ "held_out": {
+  "span": [
+   "cpc-btc-updown-5m-2026-11-18-2130z",
+   "cpc-btc-updown-5m-2026-11-20-2055z"
+  ],
+  "BASELINE": {
+   "windows": 547,
+   "fills": 10853,
+   "contracts": "1681.73",
+   "completed_gain": "-27.9730",
+   "residual_pnl": "-59.5795",
+   "taker_legs": 0,
+   "taker_partial": 0,
+   "taker_qty": "0",
+   "taker_fees": "0.0000",
+   "net": "-87.5525",
+   "net_per_contract": -0.05206,
+   "queue_resets": 9188,
+   "queue_age_lost_s": 98430.0,
+   "cancel_fill_races": 1
+  },
+  "A": {
+   "windows": 547,
+   "fills": 9936,
+   "contracts": "1556.50",
+   "completed_gain": "-13.1897",
+   "residual_pnl": "-68.8078",
+   "taker_legs": 0,
+   "taker_partial": 0,
+   "taker_qty": "0",
+   "taker_fees": "0.0000",
+   "net": "-81.9975",
+   "net_per_contract": -0.05268,
+   "queue_resets": 10005,
+   "queue_age_lost_s": 107800.0,
+   "cancel_fill_races": 1
+  },
+  "B_LOCK": {
+   "windows": 547,
+   "fills": 9936,
+   "contracts": "1556.50",
+   "completed_gain": "-13.1897",
+   "residual_pnl": "-68.8078",
+   "taker_legs": 0,
+   "taker_partial": 0,
+   "taker_qty": "0",
+   "taker_fees": "0.0000",
+   "net": "-81.9975",
+   "net_per_contract": -0.05268,
+   "queue_resets": 10005,
+   "queue_age_lost_s": 107800.0,
+   "cancel_fill_races": 1
+  },
+  "B_EV": {
+   "windows": 547,
+   "fills": 9936,
+   "contracts": "1556.50",
+   "completed_gain": "-13.1897",
+   "residual_pnl": "-68.8078",
+   "taker_legs": 0,
+   "taker_partial": 0,
+   "taker_qty": "0",
+   "taker_fees": "0.0000",
+   "net": "-81.9975",
+   "net_per_contract": -0.05268,
+   "queue_resets": 10005,
+   "queue_age_lost_s": 107800.0,
+   "cancel_fill_races": 1
+  },
+  "C": {
+   "windows": 547,
+   "fills": 4866,
+   "contracts": "808.66",
+   "completed_gain": "49.0176",
+   "residual_pnl": "-89.7111",
+   "taker_legs": 204,
+   "taker_partial": 0,
+   "taker_qty": "54.97",
+   "taker_fees": "1.1358",
+   "net": "-40.6936",
+   "net_per_contract": -0.05032,
+   "queue_resets": 1373,
+   "queue_age_lost_s": 40180.0,
+   "cancel_fill_races": 0
+  },
+  "C_MAKER_ONLY": {
+   "windows": 547,
+   "fills": 4889,
+   "contracts": "755.96",
+   "completed_gain": "41.5543",
+   "residual_pnl": "-82.2052",
+   "taker_legs": 0,
+   "taker_partial": 0,
+   "taker_qty": "0",
+   "taker_fees": "0.0000",
+   "net": "-40.6509",
+   "net_per_contract": -0.05377,
+   "queue_resets": 1363,
+   "queue_age_lost_s": 39370.0,
+   "cancel_fill_races": 0
+  },
+  "ci95_net_diff_vs_BASELINE": {
+   "A": [
+    3.2865,
+    8.0351
+   ],
+   "B_LOCK": [
+    3.2865,
+    8.0351
+   ],
+   "B_EV": [
+    3.2865,
+    8.0351
+   ],
+   "C": [
+    39.0692,
+    55.054
+   ],
+   "C_MAKER_ONLY": [
+    38.6308,
+    55.3338
+   ]
+  },
+  "ci95_net_diff_vs_A": {
+   "B_LOCK": [
+    -0.0,
+    0.0
+   ],
+   "B_EV": [
+    -0.0,
+    0.0
+   ],
+   "C": [
+    33.7264,
+    48.8884
+   ],
+   "C_MAKER_ONLY": [
+    33.6671,
+    49.0803
+   ]
+  },
+  "ci95_net_diff_C_vs_C_MAKER_ONLY": [
+   -3.6313,
+   3.8562
+  ]
+ }
+}

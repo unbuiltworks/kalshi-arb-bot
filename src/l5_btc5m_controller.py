@@ -2514,6 +2514,31 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
            p_up=None, p_source=None, p_age_s=None,
            loss_room_usd=None, recovery_history=None,
            last_fill_px=None, accumulation=None) -> Dict[str, Any]:
+    """`_decide_sized`, then -- only with L5_BTC5M_HYBRID_EXEC=A|B|C -- the
+    hybrid execution layer (src/l5_btc5m_hybrid_exec.py). Flag off:
+    byte-identical to before."""
+    res = _decide_sized(book=book, t_in_window_s=t_in_window_s,
+                        inventory=inventory, resting=resting, params=params,
+                        p_up=p_up, p_source=p_source, p_age_s=p_age_s,
+                        loss_room_usd=loss_room_usd,
+                        recovery_history=recovery_history,
+                        last_fill_px=last_fill_px, accumulation=accumulation)
+    from src import l5_btc5m_hybrid_exec as HX
+    if HX.mode() == "OFF" or res.get("action") == DISABLED:
+        return res
+    try:
+        from src import l5_btc5m_dynamic_sizing as DS
+        return HX.apply(res, book=book, inventory=inventory, resting=resting,
+                        p_up=p_up, loss_room_usd=loss_room_usd, params=params,
+                        taker_cfg=DS.taker_config(params))
+    except Exception as exc:                                   # noqa: BLE001
+        return HX._fail(res, "HYBRID_ERROR:%s" % type(exc).__name__)  # noqa: SLF001
+
+
+def _decide_sized(*, book, t_in_window_s, inventory, resting, params=Params(),
+                  p_up=None, p_source=None, p_age_s=None,
+                  loss_room_usd=None, recovery_history=None,
+                  last_fill_px=None, accumulation=None) -> Dict[str, Any]:
     """`_decide_fixed`, then -- only with L5_BTC5M_DYNAMIC_SIZING=ON -- the
     bidirectional dynamic sizing layer (src/l5_btc5m_dynamic_sizing.py) over
     every PLACE it constructed. Flag off: byte-identical to before."""
