@@ -11,7 +11,7 @@ in their own words, for the exact SHA below (CLAUDE.md "Authority"; #251
 |---|---|
 | Branch | `dev/l5-btc5m-accumulation-campaign` |
 | Base | `2c2526658` (`dev/l5-btc5m-submit-evidence-log`; lineage `104ced89` -> `7c53618e`) |
-| Code commit | `6a930776e4975959f3f00f70d32c3394736f9bc6` (review fixes on top of `8044f109`) |
+| Code commit | `5cb85ce62cfe04e70bf1615c4f40998501600bd6` (review fixes 6a930776 + TAKER_ORDER_SUPPRESSED / ORDER_OUT_OF_RANGE blocking) |
 | Release SHA (code + this file) | the branch head that adds this file, reported in #251. It differs from the code commit only by this document. |
 
 ## 2. Files changed (vs 2c252665)
@@ -22,7 +22,7 @@ in their own words, for the exact SHA below (CLAUDE.md "Authority"; #251
 | `src/l5_btc5m_execution.py` | Under `L5_BTC5M_ACCUMULATION=ALTERNATE`, `step()` computes the window's arm, reports `accumulation_arm` and `accumulation_eval`, and passes the arm to `decide` only in ACCUMULATION windows. Submit-evidence lines carry `accumulation_arm` only while the switch is on. |
 | `src/l5_behaviour_probe.py` | Optional campaign-document field `accumulation: "ALTERNATE_BASELINE_FIRST"`, where any other value is refused. Adds `accumulation_arm()`: the window's index in `markets` decides the arm (even = BASELINE, odd = ACCUMULATION), and it reports the document's sha256. |
 | `scripts/l5_btc5m_arming_package.py` | The generator from `746e0345`, with `--accumulation` added: 24 windows, maker-only envelope (`taker_allowed: false`), the same limits, `campaign_document_sha256`, and a check of the alternation. |
-| `tests/test_l5_btc5m_accumulation.py`, `tests/fixtures_btc5m_accum_golden_gen.py` | 57 tests (section 4). |
+| `tests/test_l5_btc5m_accumulation.py`, `tests/fixtures_btc5m_accum_golden_gen.py` | 61 tests (section 4). |
 
 Unchanged: every cap, loss limit, the $85 VA ceiling, the watchdog/halt
 latch, reconciliation, reservation/ownership, exact-order cancel,
@@ -44,7 +44,7 @@ approval gate, the envelope and `enter_armed`.
    - on a core `why` starting `PARAMS_UNREADABLE`, `BOOK_`, `TIME_UNREADABLE`,
      `WINDOW_OVER`, `INVENTORY_UNREADABLE`, `RESTING_UNREADABLE`,
      `FILL_MODEL_UNMEASURED`, `VENUE_CONSTRAINTS_`, `P_UP_UNREADABLE`,
-     `CONTROLLER_`, `VENUE_` or `HALT`;
+     `CONTROLLER_`, `VENUE_`, `HALT`, `TAKER_ORDER_SUPPRESSED` or `ORDER_OUT_OF_RANGE`;
    - on a cancel-all hold;
    - when t < 0;
    - when t >= `no_new_entry_after_s`.
@@ -109,7 +109,7 @@ order by exact id.
 
 ## 4. Test results
 
-New file: **57 passed** (33 original + 24 for the review fixes). It covers:
+New file: **61 passed** (33 original + 28 for the review fixes). It covers:
 
 - repeat same-side fills;
 - asymmetric inventory and no forced pairing;
@@ -148,7 +148,7 @@ New file: **57 passed** (33 original + 24 for the review fixes). It covers:
 
 Full suite (`pytest -q -rfE -p no:cacheprovider`, 4 file shards per tree):
 - baseline 2c252665: 25467 passed, 26 failed, 14 errors, 34 skipped, 1 xfailed
-- this branch (6a930776): 25524 passed, 26 failed, 14 errors, 34 skipped, 1 xfailed
+- this branch (5cb85ce6): 25528 passed, 26 failed, 14 errors, 34 skipped, 1 xfailed
 - FAILED+ERROR id sets (40 each) are **identical**: no new, none gone. The 14
   errors are the known `test_pmus_status_live_handoff.py` ones; the 26
   failures are the baseline's pre-existing ones.
