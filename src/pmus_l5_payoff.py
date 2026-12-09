@@ -175,6 +175,11 @@ def buy_plan(pos: Mapping[str, Any], cost: Mapping[str, Any], side: str,
     c0 = {s: _d(cost.get(s)) for s in SIDES}
     for s_, px_, q_ in ahead or ():
         s_ = "YES" if str(s_).upper() == "YES" else "NO"
+        if s_ != side:
+            #: SAFETY (#251): a resting bid on the OTHER side is never
+            #: held inventory and never a hedge; it is ignored here (it
+            #: only adds loss, which the caller's caps already charge)
+            continue
         p0, c0 = after_buy(p0, c0, s_, px_, q_)
     before = state(p0, c0, fees)
     out: Dict[str, Any] = {"qty": None, "why": None, "before": before,

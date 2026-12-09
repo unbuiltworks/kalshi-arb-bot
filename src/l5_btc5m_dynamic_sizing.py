@@ -15,7 +15,8 @@ is enforced downstream exactly as before; this layer can only add refusals.
 
 Per order, with q = P(side wins) from p_up:
   edge/ct   = q - price - fee - adverse_allowance - uncertainty * sqrt(q(1-q))
-  hedge/ct  = (worst_case_loss_before - worst_case_loss_if_filled) / qty
+  hedge/ct  = (worst_case_loss_before - worst_case_loss_if_filled) / qty,
+              both on HELD inventory only (resting orders never credited)
               (positive for a completion: it lowers the settlement floor)
   score/ct  = edge/ct + risk_weight * max(0, hedge/ct)
   target    = fixed_qty * clamp(score / ref_edge, 0, max_mult)
@@ -314,9 +315,12 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
         _ratio_raw = None
         edge = q - px - sp.maker_fee_per_ct - sp.adverse_allowance - unc
         w0 = _worst(inv, rest_fills)
-        # the floor with THIS order filled (resting orders may or may not)
-        w1 = _worst(_add(inv, side, px, fixed), rest_fills)
-        hedge = (w0 - w1) / fixed
+        # SAFETY (#251 19:22Z): hedge credit from HELD inventory only. A
+        # resting order is never owned and never protection; it enters
+        # only the loss-room worst case below, where it can only add loss.
+        w0h = _worst(inv, [])
+        w1 = _worst(_add(inv, side, px, fixed), [])
+        hedge = (w0h - w1) / fixed
         # credit only a floor improvement; a floor that worsens is bounded
         # by the loss-room cap below rather than penalised twice
         score = edge + sp.risk_weight * max(ZERO, hedge)

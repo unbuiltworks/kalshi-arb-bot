@@ -1869,8 +1869,13 @@ def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False,
     edge = mid - price - _dec(params.straddle_payoff_as)
     pos = {"YES": inv[UP][0], "NO": inv[DOWN][0]}
     cost = {"YES": inv[UP][1], "NO": inv[DOWN][1]}
+    #: SAFETY (#251 19:22Z): only SAME-side resting bids go `ahead`
+    #: (charged as concentration). An opposite-side resting bid is never
+    #: owned inventory: counting it made a negative-edge add look like a
+    #: hedge that "locks both outcomes" (DOWN 0.02 resting -> a full UP
+    #: clip). It stays in the worst case via the loss/exposure caps.
     _ahead = [("YES" if o["side"] == UP else "NO", o["price"], o["qty"])
-              for o in resting if o["side"] in SIDES]
+              for o in resting if o["side"] == side]
     r = PO.buy_plan(pos, cost, "YES" if side == UP else "NO", price, mq, edge,
                     {"risk": _dec(params.straddle_payoff_risk), "open_risk": ZERO,
                      "keep": ONE, "hedge_max_cost": D("0.02"), "min_gain": ZERO},
