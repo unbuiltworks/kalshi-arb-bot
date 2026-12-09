@@ -10152,6 +10152,15 @@ class Engine:
         # depth, scope, open pace), never the lease, latch, halt, lock or
         # the final gate (which bounds it to the held quantity).
         sell = action == "SELL"
+        if not sell and os.environ.get("PMUS_SPORTS_UNPAIRED_CAPS_SHADOW"):
+            # SHADOW ONLY (default OFF): log what the category unpaired-cap
+            # policy would do; never changes or blocks this order.
+            try:
+                from src import pmus_sports_unpaired_shadow as _UPS
+                _UPS.maybe_log(log, slug, side, px, qty, stage, (
+                    (self.b.d.get("markets") or {}).get(slug)))
+            except Exception:                             # noqa: BLE001
+                pass
         if self.stop:
             log("place_refused_shutdown", slug=slug, side=side, px=px,
                 qty=qty, stage=stage)
