@@ -383,7 +383,19 @@ def ladder_rolling() -> bool:
     return str(os.getenv(LADDER_ROLLING_ENV) or "").strip().upper() == "YES"
 
 
-def ladder_markets(now: Optional[float] = None) -> frozenset:
+#: SPORTS LADDERS, OFF BY DEFAULT. When exactly "YES", the ladder selection
+#: also includes the current Sports cover set (`sports_cover_slugs()`): EXACT
+#: slugs, at most PMUS_WS_SPORTS_MAX of them, read from the cache the
+#: discovery thread fills -- never a pattern and never a network read here.
+LADDER_SPORTS_ENV = "PMUS_WS_LADDER_SPORTS"
+
+
+def ladder_sports() -> bool:
+    return str(os.getenv(LADDER_SPORTS_ENV) or "").strip().upper() == "YES"
+
+
+def ladder_markets(now: Optional[float] = None,
+                   sports: bool = True) -> frozenset:
     """Exact slugs retaining a ladder. Unreadable or unset means NONE.
 
     Two sources, both exact: the static allowlist, and -- when
@@ -403,6 +415,11 @@ def ladder_markets(now: Optional[float] = None) -> frozenset:
         except Exception:
             # a bad prefix or period must not take the recorder down, and
             # must not silently widen the selection either
+            pass
+    if sports and ladder_sports():
+        try:
+            out.update(sports_cover_slugs())
+        except Exception:                                 # noqa: BLE001
             pass
     return frozenset(out)
 
@@ -572,7 +589,11 @@ def apply_events(state: dict, msg: Any, now: float) -> None:
                 })
                 del s["ladder_history"][:-ladder_history()]
                 _spl = shadow_policy_log()
-                if _spl is not None:
+                # the shadow policy evaluator scores the BTC windows only:
+                # a Sports ladder (PMUS_WS_LADDER_SPORTS) is never fed to it
+                if _spl is not None and (
+                        not ladder_sports()
+                        or ev["slug"] in ladder_markets(now, sports=False)):
                     # the touch named EXACTLY as emit_new_ladders names it --
                     # the top rung of each side -- so the evaluator sees the
                     # same book the emitted evidence rows show.
@@ -1704,6 +1725,20 @@ BOOK_LOG_MARKETS_ENV = "PMUS_WS_BOOK_LOG_MARKETS"
 #: split across several documents, each self-contained and independently
 #: parseable, rather than one oversized line.
 BOOK_LOG_MARKETS_PER_DOC = 8
+#: Optional LOWER markets-per-document for PMUS_BOOK_ROWS. Unset/unreadable
+#: -> 8 (unchanged). Bounded to [1, 8]: it can only make lines smaller.
+BOOK_LOG_MARKETS_PER_DOC_ENV = "PMUS_WS_BOOK_LOG_MARKETS_PER_DOC"
+
+
+def book_log_markets_per_doc() -> int:
+    try:
+        v = int(str(os.getenv(BOOK_LOG_MARKETS_PER_DOC_ENV, "")).strip()
+                or "0")
+    except ValueError:
+        return BOOK_LOG_MARKETS_PER_DOC
+    if v <= 0:
+        return BOOK_LOG_MARKETS_PER_DOC
+    return min(v, BOOK_LOG_MARKETS_PER_DOC)
 
 _BOOK_LOG_SEEN: dict = {}
 
@@ -1955,8 +1990,9 @@ def emit_new_books(state: Mapping[str, Any], *, connected: bool = True,
         # unparseable, which loses the whole emission; several smaller lines
         # lose nothing.
         slugs = list(out)
-        for i in range(0, len(slugs), BOOK_LOG_MARKETS_PER_DOC):
-            chunk = {s: out[s] for s in slugs[i:i + BOOK_LOG_MARKETS_PER_DOC]}
+        _per = book_log_markets_per_doc()
+        for i in range(0, len(slugs), _per):
+            chunk = {s: out[s] for s in slugs[i:i + _per]}
             print("PMUS_BOOK_ROWS " + json.dumps(
                 document(chunk), separators=(",", ":"), default=str),
                 flush=True)
@@ -2344,7 +2380,8 @@ def _active_liquidity_slugs(programs: Any) -> set:
 def addon_targets(get_json, leagues: list, now: float, *,
                   reward_only: bool = True, cap: int = ADDON_DEFAULT_MAX,
                   sleep=time.sleep, spacing_s: float = ADDON_GET_SPACING_S,
-                  detail_cache: Optional[dict] = None) -> tuple:
+                  detail_cache: Optional[dict] = None,
+                  primary_only: bool = False) -> tuple:
     """(targets, diag) for the named leagues' live events. GET-only, bounded:
     one live-events read (<= LIVE_EVENTS_MAX_PAGES pages), an event-detail
     read only where the live list embeds fewer markets than the event declares
@@ -2418,6 +2455,10 @@ def addon_targets(get_json, leagues: list, now: float, *,
                          "prop": not slug.startswith(
                              col.PRIMARY_MARKET_PREFIXES),
                          "market_meta": col._market_meta(m)})
+    if primary_only:
+        # moneylines only (the markets the Sports lane quotes); props are
+        # dropped BEFORE the incentive reads, so this never adds a GET
+        rows = [r for r in rows if not r["prop"]]
     diag["addon_candidates"] = len(rows)
     for slug in [k for k, v in detail_cache.items()
                  if now - v[0] >= ADDON_DETAIL_TTL_S]:
@@ -2480,20 +2521,100 @@ def cached_addon_targets(now: Optional[float] = None) -> tuple:
     return rows, {**diag, "addon_cache_age_s": 0.0}
 
 
+# ------------- bounded Sports cover set (default OFF) -------------
+#
+# PMUS_WS_SPORTS_LEAGUES names event-slug heads (e.g. "nba,nhl,epl") whose
+# LIVE, reward-eligible markets are recorded as an EXACT, BOUNDED set: at most
+# PMUS_WS_SPORTS_MAX markets (default 12, ceiling SPORTS_MAX_CAP), moneylines
+# only unless PMUS_WS_SPORTS_PROPS is "1", ranked in the order the leagues are
+# listed. Same GET-only, paced, cached machinery as the add-on, with its own
+# cache and cap, so it never takes a seat from the add-on leagues' budget and
+# the add-on can never crowd it out. The set is protected in the plan (it
+# keeps its seats), and is the exact slug source for PMUS_WS_LADDER_SPORTS.
+# Unset = byte-for-byte the previous behaviour.
+SPORTS_LEAGUES_ENV = "PMUS_WS_SPORTS_LEAGUES"
+SPORTS_MAX_ENV = "PMUS_WS_SPORTS_MAX"
+SPORTS_PROPS_ENV = "PMUS_WS_SPORTS_PROPS"
+SPORTS_DEFAULT_MAX = 12
+SPORTS_MAX_CAP = 32
+SPORTS_CACHE: dict = {"t": None, "rows": [], "diag": {}, "detail": {}}
+
+
+def sports_leagues() -> list:
+    return [x.strip().lower() for x in
+            os.getenv(SPORTS_LEAGUES_ENV, "").split(",") if x.strip()]
+
+
+def sports_max() -> int:
+    try:
+        v = int(str(os.getenv(SPORTS_MAX_ENV, "")).strip()
+                or SPORTS_DEFAULT_MAX)
+    except ValueError:
+        return SPORTS_DEFAULT_MAX
+    if v < 1:
+        return SPORTS_DEFAULT_MAX
+    return min(v, SPORTS_MAX_CAP)
+
+
+def _sports_diag(diag: Mapping[str, Any]) -> dict:
+    return {("sports_" + k[len("addon_"):]) if k.startswith("addon_")
+            else ("sports_" + k): v for k, v in (diag or {}).items()}
+
+
+def cached_sports_targets(now: Optional[float] = None, get_json=None) -> tuple:
+    """(rows, diag) for the Sports cover set, refreshed at most every
+    PMUS_WS_ADDON_REFRESH_S. ([], {}) when PMUS_WS_SPORTS_LEAGUES is unset."""
+    leagues = sports_leagues()
+    if not leagues:
+        return [], {}
+    now = time.time() if now is None else now
+    refresh = _addon_float(ADDON_REFRESH_ENV, ADDON_DEFAULT_REFRESH_S)
+    cap = sports_max()
+    props = str(os.getenv(SPORTS_PROPS_ENV, "")).strip() == "1"
+    key = (tuple(leagues), cap, props)
+    if SPORTS_CACHE["t"] is not None and now - SPORTS_CACHE["t"] < refresh \
+            and SPORTS_CACHE.get("key") == key:
+        return list(SPORTS_CACHE["rows"]), {
+            **SPORTS_CACHE["diag"],
+            "sports_cache_age_s": round(now - SPORTS_CACHE["t"], 1)}
+    if get_json is None:
+        from src import pmus_sports_collector as col
+        get_json = col.http_get_json
+    rows, diag = addon_targets(
+        get_json, leagues, now, reward_only=True, cap=cap,
+        detail_cache=SPORTS_CACHE["detail"], primary_only=not props)
+    rows = [{**r, "why": "sports_cover"} for r in rows][:cap]
+    diag = _sports_diag(diag)
+    SPORTS_CACHE.update({"t": now, "rows": list(rows), "diag": dict(diag),
+                         "key": key})
+    return rows, {**diag, "sports_cache_age_s": 0.0}
+
+
+def sports_cover_slugs() -> list:
+    """The current Sports cover set, from the cache only (no network): [] when
+    off or not yet discovered. Never more than PMUS_WS_SPORTS_MAX slugs."""
+    if not sports_leagues():
+        return []
+    return [r["slug"] for r in SPORTS_CACHE.get("rows") or []][:sports_max()]
+
+
 def _with_addon(base: list) -> list:
-    """Append the add-on rows to `base` (deduplicated, base first) and publish
-    the add-on diagnostics. Identity when the add-on is off."""
+    """Append the add-on rows (and the Sports cover rows) to `base`
+    (deduplicated, base first) and publish their diagnostics. Identity when
+    both are off."""
     rows, diag = cached_addon_targets()
-    if not diag:
+    srows, sdiag = cached_sports_targets()
+    if not diag and not sdiag:
         return base
     seen = {t["slug"] for t in base}
     out = list(base)
-    for r in rows:
+    for r in list(srows) + list(rows):
         if r["slug"] not in seen:
             seen.add(r["slug"])
             out.append(r)
     DISCOVERY_DIAG.clear()
     DISCOVERY_DIAG.update(diag)
+    DISCOVERY_DIAG.update(sdiag)
     return out
 
 
@@ -2520,7 +2641,7 @@ def discover_universe() -> list[dict]:
                             "event_state": None, "prop": False,
                             "market_meta": {"series": name}})
         return _with_addon(out)
-    if addon_leagues():
+    if addon_leagues() or sports_leagues():
         # narrow mode: the named leagues REPLACE the full-slate discovery
         # (BTC15m windows still arrive through PMUS_WS_ROLLOVER_* forcing)
         return _with_addon([])
@@ -3543,6 +3664,12 @@ async def run(minutes: Optional[float]) -> int:
         for _slug in rolling_window_slugs():
             if _slug not in protected_now:
                 protected_now.append(_slug)
+        # then the Sports cover set (bounded by PMUS_WS_SPORTS_MAX; empty
+        # unless PMUS_WS_SPORTS_LEAGUES is set). AFTER the BTC windows, so a
+        # pin list longer than the cap can never cost BTC its seat.
+        for _slug in sports_cover_slugs():
+            if _slug not in protected_now:
+                protected_now.append(_slug)
         if os.getenv(PLANNER_ENV, "priority").strip() == "rotation":
             plan = subscription_plan(targets, mstate, cap, cycle)
             slugs = plan["subscribe"]
@@ -3591,7 +3718,9 @@ async def run(minutes: Optional[float]) -> int:
                                   for v in mstate.values() if isinstance(v, dict)):
                 _spl = shadow_policy_log()
                 if _spl is not None:
-                    _scored = _spl.rollover(keep=ladder_keep)
+                    _scored = _spl.rollover(
+                        keep=ladder_markets(sports=False)
+                        if ladder_sports() else ladder_keep)
                     if _scored:
                         print("PMUS_SHADOW_POLICY " + json.dumps(
                             _spl.emit_document(_scored),
