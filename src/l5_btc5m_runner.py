@@ -2218,6 +2218,49 @@ def approved_markets(now: dt.datetime) -> Dict[str, Any]:
     return out
 
 
+#: Backoff between recorder-gate attempts inside one window. The gate is
+#: re-checked only until `PREFLIGHT_UNTIL_S` into the window (the existing
+#: arming horizon) and never past the no-new-entry cutoff.
+RECORDER_GATE_BACKOFF_S = (2.0, 4.0, 8.0, 15.0)
+
+
+def recorder_gate_with_retry(check: Callable[[], Mapping[str, Any]], *,
+                             market: str, clock: Callable[[], float],
+                             sleep: Callable[[float], None],
+                             log: Optional[Callable[..., None]] = None
+                             ) -> Dict[str, Any]:
+    """Run the recorder gate until it passes or the in-window arming horizon
+    ends. Fail-closed: returns the LAST verdict, which is a refusal unless an
+    attempt passed. Claims nothing; logs every attempt (why, attempt n)."""
+    ws = window_start(market)
+    deadline = None
+    if ws is not None:
+        deadline = min(ws.timestamp() + PREFLIGHT_UNTIL_S,
+                       ws.timestamp() + WINDOW_S - CANCEL_LEAD_S)
+    attempt = 0
+    while True:
+        attempt += 1
+        verdict = dict(check() or {})
+        verdict["attempts"] = attempt
+        if log is not None:
+            try:
+                log("L5_BTC5M_RECORDER_GATE", {
+                    "market": market, "attempt": attempt,
+                    "ok": bool(verdict.get("ok")),
+                    "gate": verdict.get("gate"), "why": verdict.get("why"),
+                    "t_in_window_s": (round(clock() - ws.timestamp(), 2)
+                                      if ws is not None else None)})
+            except Exception:                                  # noqa: BLE001
+                pass
+        if verdict.get("ok"):
+            return verdict
+        wait = RECORDER_GATE_BACKOFF_S[min(attempt - 1,
+                                           len(RECORDER_GATE_BACKOFF_S) - 1)]
+        if deadline is None or clock() + wait > deadline:
+            return verdict
+        sleep(wait)
+
+
 def arm_through_boundary(session: "Session") -> Dict[str, Any]:
     """ARM ONLY THROUGH `authorize_arming`, the one shared boundary every
     arming path in src/ uses. Every input is this session's own reading:
@@ -2241,8 +2284,14 @@ def arm_through_boundary(session: "Session") -> Dict[str, Any]:
                                daily_realized_loss_halt_usd=loss)
     # D1 (post-campaign 2026-12-09): recorder prerequisite. Default OFF;
     # when ON it refuses BEFORE the claim, so a refused window is not spent.
+    # A transient refusal (e.g. recorder HTTP 503) is retried inside the same
+    # window, bounded by the existing arming horizon; still fail-closed and
+    # still before the claim, so retries never spend a window or any budget.
     from src import l5_btc5m_recorder_gate as RG
-    _rg = RG.check(market)
+    _rg = recorder_gate_with_retry(
+        lambda: RG.check(market), market=market,
+        clock=session.clock, sleep=session.sleep,
+        log=getattr(session, "_log", None))
     if not _rg.get("ok"):
         raise AUTH.ArmingRefusal(RG.REFUSAL, {k: v for k, v in _rg.items()
                                               if k != "ok"})
