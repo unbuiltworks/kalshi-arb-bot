@@ -1,0 +1,1499 @@
+{
+ "labels": "REPLAY / THEORETICAL. Not fills, not realized. Rewards credited: $0.",
+ "A_nov12_original_model_q1": {
+  "original": {
+   "STRADDLE": {
+    "net": -0.20542,
+    "ci95": [
+     -0.22216,
+     -0.18819
+    ],
+    "fills": 11.995,
+    "worst": -0.6165,
+    "p5": -0.411,
+    "median": -0.20354,
+    "drop_top1": -0.20832,
+    "drop_top5": -0.21417,
+    "drop_top10": -0.22016,
+    "share_positive": 0.032
+   },
+   "MAKER_HYBRID": {
+    "net": 0.00948,
+    "ci95": [
+     -0.01696,
+     0.03769
+    ],
+    "fills": 1.984,
+    "worst": -0.6724,
+    "p5": -0.189,
+    "median": -0.01012,
+    "drop_top1": 0.00222,
+    "drop_top5": -0.0143,
+    "drop_top10": -0.02681,
+    "share_positive": 0.374
+   }
+  },
+  "adv_zero": {
+   "STRADDLE": {
+    "net": 0.079,
+    "ci95": [
+     0.06215,
+     0.09635
+    ],
+    "fills": 11.995,
+    "worst": -0.332,
+    "p5": -0.1265,
+    "median": 0.081,
+    "drop_top1": 0.0761,
+    "drop_top5": 0.07025,
+    "drop_top10": 0.06425,
+    "share_positive": 0.807
+   },
+   "MAKER_HYBRID": {
+    "net": 0.09775,
+    "ci95": [
+     0.08468,
+     0.11195
+    ],
+    "fills": 11.976,
+    "worst": -0.1655,
+    "p5": -0.0555,
+    "median": 0.0975,
+    "drop_top1": 0.09585,
+    "drop_top5": 0.09076,
+    "drop_top10": 0.0865,
+    "share_positive": 0.866
+   }
+  },
+  "adv_charge_explains": {
+   "STRADDLE": 0.28442,
+   "MAKER_HYBRID": 0.08827
+  }
+ },
+ "B_nov12_pathfill": {
+  "windows": 187,
+  "q1": {
+   "STRICT": {
+    "STRADDLE": {
+     "n": 187,
+     "net": -0.34289,
+     "ci95": [
+      -0.38674,
+      -0.30267
+     ],
+     "matched": -0.34201,
+     "resid": -0.00088,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 11.925,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 6.3001,
+     "worst": -1.63,
+     "p1": -1.41,
+     "p5": -0.9,
+     "median": -0.27,
+     "p95": 0.01,
+     "best": 0.23,
+     "breakeven_reward_per_window": 0.34289,
+     "drop_top1": -0.34597,
+     "drop_top5": -0.35703,
+     "drop_top10": -0.36842,
+     "paired_vs_LIVE_SIM_APPROX": [
+      -0.27053,
+      -0.31406,
+      -0.22733
+     ]
+    },
+    "LIVE_SIM_APPROX": {
+     "n": 187,
+     "net": -0.07235,
+     "ci95": [
+      -0.10508,
+      -0.04225
+     ],
+     "matched": 0.0308,
+     "resid": -0.10316,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 1.77,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.8478,
+     "worst": -0.74,
+     "p1": -0.71,
+     "p5": -0.56,
+     "median": 0.04,
+     "p95": 0.04,
+     "best": 0.04,
+     "breakeven_reward_per_window": 0.07235,
+     "drop_top1": -0.07296,
+     "drop_top5": -0.07544,
+     "drop_top10": -0.0787
+    },
+    "MAKER_HYBRID": {
+     "n": 187,
+     "net": -0.02727,
+     "ci95": [
+      -0.05706,
+      0.00102
+     ],
+     "matched": 0.01174,
+     "resid": -0.03901,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.722,
+     "taker": 0,
+     "traded": 0.289,
+     "turnover": 0.3428,
+     "worst": -1.03,
+     "p1": -0.8,
+     "p5": -0.48,
+     "median": 0.0,
+     "p95": 0.15,
+     "best": 0.74,
+     "breakeven_reward_per_window": 0.02727,
+     "drop_top1": -0.0314,
+     "drop_top5": -0.04407,
+     "drop_top10": -0.05107,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.04508,
+      0.0031,
+      0.0877
+     ]
+    },
+    "TAKER_HYBRID": {
+     "n": 187,
+     "net": -0.03385,
+     "ci95": [
+      -0.06471,
+      -0.00476
+     ],
+     "matched": 0.01766,
+     "resid": -0.04857,
+     "fees": -0.00294,
+     "incentives": 0.0,
+     "fills": 0.84,
+     "taker": 0.16,
+     "traded": 0.289,
+     "turnover": 0.3945,
+     "worst": -1.03,
+     "p1": -0.8,
+     "p5": -0.48,
+     "median": 0.0,
+     "p95": 0.13,
+     "best": 0.74,
+     "breakeven_reward_per_window": 0.03385,
+     "drop_top1": -0.03801,
+     "drop_top5": -0.05121,
+     "drop_top10": -0.0578,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.0385,
+      -0.00551,
+      0.08086
+     ]
+    },
+    "UNIFIED": {
+     "n": 187,
+     "net": -0.00374,
+     "ci95": [
+      -0.01519,
+      0.0046
+     ],
+     "matched": -0.00371,
+     "resid": -4e-05,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.064,
+     "taker": 0,
+     "traded": 0.021,
+     "turnover": 0.0358,
+     "worst": -0.84,
+     "p1": -0.16,
+     "p5": 0.0,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.42,
+     "breakeven_reward_per_window": 0.00374,
+     "drop_top1": -0.00602,
+     "drop_top5": -0.00615,
+     "drop_top10": -0.00633,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.06861,
+      0.03717,
+      0.10107
+     ],
+     "unified_actions": 120,
+     "unified_mean_robust_value": 0.05416,
+     "unified_mean_worst_after": -0.4947
+    }
+   },
+   "TOUCH_PROXY": {
+    "STRADDLE": {
+     "n": 187,
+     "net": -0.30139,
+     "ci95": [
+      -0.34631,
+      -0.26016
+     ],
+     "matched": -0.30053,
+     "resid": -0.00086,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 11.947,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 6.2693,
+     "worst": -1.63,
+     "p1": -1.41,
+     "p5": -0.84,
+     "median": -0.23,
+     "p95": 0.0,
+     "best": 0.54,
+     "breakeven_reward_per_window": 0.30139,
+     "drop_top1": -0.30591,
+     "drop_top5": -0.31758,
+     "drop_top10": -0.32712,
+     "paired_vs_LIVE_SIM_APPROX": [
+      -0.22396,
+      -0.26834,
+      -0.17925
+     ]
+    },
+    "LIVE_SIM_APPROX": {
+     "n": 187,
+     "net": -0.07743,
+     "ci95": [
+      -0.10995,
+      -0.04733
+     ],
+     "matched": 0.03053,
+     "resid": -0.10797,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 1.759,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.8421,
+     "worst": -0.74,
+     "p1": -0.71,
+     "p5": -0.56,
+     "median": 0.04,
+     "p95": 0.04,
+     "best": 0.07,
+     "breakeven_reward_per_window": 0.07743,
+     "drop_top1": -0.07823,
+     "drop_top5": -0.08082,
+     "drop_top10": -0.08424
+    },
+    "MAKER_HYBRID": {
+     "n": 187,
+     "net": -0.02572,
+     "ci95": [
+      -0.05203,
+      -0.00203
+     ],
+     "matched": 0.01738,
+     "resid": -0.0431,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.872,
+     "taker": 0,
+     "traded": 0.316,
+     "turnover": 0.4107,
+     "worst": -0.8,
+     "p1": -0.67,
+     "p5": -0.45,
+     "median": 0.0,
+     "p95": 0.15,
+     "best": 0.62,
+     "breakeven_reward_per_window": 0.02572,
+     "drop_top1": -0.02919,
+     "drop_top5": -0.03824,
+     "drop_top10": -0.04435,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.05171,
+      0.01225,
+      0.09075
+     ]
+    },
+    "TAKER_HYBRID": {
+     "n": 187,
+     "net": -0.03722,
+     "ci95": [
+      -0.06471,
+      -0.01171
+     ],
+     "matched": 0.02599,
+     "resid": -0.0593,
+     "fees": -0.0039,
+     "incentives": 0.0,
+     "fills": 1.048,
+     "taker": 0.209,
+     "traded": 0.316,
+     "turnover": 0.4879,
+     "worst": -0.8,
+     "p1": -0.67,
+     "p5": -0.48,
+     "median": 0.0,
+     "p95": 0.13,
+     "best": 0.6,
+     "breakeven_reward_per_window": 0.03722,
+     "drop_top1": -0.04065,
+     "drop_top5": -0.05033,
+     "drop_top10": -0.05588,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.04021,
+      -0.00091,
+      0.08005
+     ]
+    },
+    "UNIFIED": {
+     "n": 187,
+     "net": -0.0031,
+     "ci95": [
+      -0.00754,
+      0.00027
+     ],
+     "matched": -0.0031,
+     "resid": 0.0,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.128,
+     "taker": 0,
+     "traded": 0.027,
+     "turnover": 0.0673,
+     "worst": -0.24,
+     "p1": -0.23,
+     "p5": 0.0,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.07,
+     "breakeven_reward_per_window": 0.0031,
+     "drop_top1": -0.00349,
+     "drop_top5": -0.00357,
+     "drop_top10": -0.00367,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.07433,
+      0.04316,
+      0.10583
+     ],
+     "unified_actions": 95,
+     "unified_mean_robust_value": 0.04738,
+     "unified_mean_worst_after": -0.3226
+    }
+   },
+   "OPT": {
+    "STRADDLE": {
+     "n": 187,
+     "net": -0.14775,
+     "ci95": [
+      -0.17904,
+      -0.11909
+     ],
+     "matched": -0.14775,
+     "resid": 0.0,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 12,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 6.1478,
+     "worst": -1.24,
+     "p1": -1.08,
+     "p5": -0.48,
+     "median": -0.1,
+     "p95": 0.05,
+     "best": 0.37,
+     "breakeven_reward_per_window": 0.14775,
+     "drop_top1": -0.15054,
+     "drop_top5": -0.15637,
+     "drop_top10": -0.16232,
+     "paired_vs_LIVE_SIM_APPROX": [
+      -0.10829,
+      -0.14294,
+      -0.07551
+     ]
+    },
+    "LIVE_SIM_APPROX": {
+     "n": 187,
+     "net": -0.03947,
+     "ci95": [
+      -0.06791,
+      -0.01406
+     ],
+     "matched": 0.02898,
+     "resid": -0.06845,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 1.856,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.8951,
+     "worst": -0.74,
+     "p1": -0.71,
+     "p5": -0.53,
+     "median": 0.04,
+     "p95": 0.04,
+     "best": 0.1,
+     "breakeven_reward_per_window": 0.03947,
+     "drop_top1": -0.04022,
+     "drop_top5": -0.04275,
+     "drop_top10": -0.04508
+    },
+    "MAKER_HYBRID": {
+     "n": 187,
+     "net": -0.02016,
+     "ci95": [
+      -0.04695,
+      0.00369
+     ],
+     "matched": 0.02708,
+     "resid": -0.04724,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 1.064,
+     "taker": 0,
+     "traded": 0.342,
+     "turnover": 0.4961,
+     "worst": -0.8,
+     "p1": -0.68,
+     "p5": -0.38,
+     "median": 0.0,
+     "p95": 0.17,
+     "best": 0.59,
+     "breakeven_reward_per_window": 0.02016,
+     "drop_top1": -0.02344,
+     "drop_top5": -0.03269,
+     "drop_top10": -0.0396,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.0193,
+      -0.01882,
+      0.05802
+     ]
+    },
+    "TAKER_HYBRID": {
+     "n": 187,
+     "net": -0.0292,
+     "ci95": [
+      -0.05866,
+      0.00037
+     ],
+     "matched": 0.03487,
+     "resid": -0.05909,
+     "fees": -0.00497,
+     "incentives": 0.0,
+     "fills": 1.428,
+     "taker": 0.267,
+     "traded": 0.342,
+     "turnover": 0.6606,
+     "worst": -0.8,
+     "p1": -0.68,
+     "p5": -0.43,
+     "median": 0.0,
+     "p95": 0.15,
+     "best": 1.16,
+     "breakeven_reward_per_window": 0.0292,
+     "drop_top1": -0.03559,
+     "drop_top5": -0.04775,
+     "drop_top10": -0.05429,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.01027,
+      -0.03021,
+      0.05422
+     ]
+    },
+    "UNIFIED": {
+     "n": 187,
+     "net": -0.0016,
+     "ci95": [
+      -0.00535,
+      0.00096
+     ],
+     "matched": -0.0016,
+     "resid": 0.0,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.128,
+     "taker": 0,
+     "traded": 0.027,
+     "turnover": 0.0658,
+     "worst": -0.24,
+     "p1": -0.16,
+     "p5": 0.0,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.07,
+     "breakeven_reward_per_window": 0.0016,
+     "drop_top1": -0.00199,
+     "drop_top5": -0.00231,
+     "drop_top10": -0.00237,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.03786,
+      0.01128,
+      0.06594
+     ],
+     "unified_actions": 87,
+     "unified_mean_robust_value": 0.04716,
+     "unified_mean_worst_after": -0.2538
+    }
+   }
+  }
+ },
+ "C_untouched": {
+  "windows": 1091,
+  "first": "cpc-btc-updown-5m-2026-11-17-0000z",
+  "last": "cpc-btc-updown-5m-2026-11-20-2050z",
+  "up_share": 0.468,
+  "q1": {
+   "STRICT": {
+    "STRADDLE": {
+     "n": 1091,
+     "net": -0.38118,
+     "ci95": [
+      -0.40121,
+      -0.36155
+     ],
+     "matched": -0.36901,
+     "resid": -0.01217,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 11.954,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 6.3354,
+     "worst": -2.08,
+     "p1": -1.51,
+     "p5": -1.08,
+     "median": -0.29,
+     "p95": -0.0,
+     "best": 0.31,
+     "breakeven_reward_per_window": 0.38118,
+     "drop_top1": -0.38182,
+     "drop_top5": -0.38423,
+     "drop_top10": -0.38686,
+     "paired_vs_LIVE_SIM_APPROX": [
+      -0.30755,
+      -0.32622,
+      -0.28838
+     ]
+    },
+    "LIVE_SIM_APPROX": {
+     "n": 1091,
+     "net": -0.07363,
+     "ci95": [
+      -0.0863,
+      -0.06125
+     ],
+     "matched": 0.03054,
+     "resid": -0.10417,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 1.764,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.8371,
+     "worst": -0.81,
+     "p1": -0.63,
+     "p5": -0.54,
+     "median": 0.04,
+     "p95": 0.04,
+     "best": 0.04,
+     "breakeven_reward_per_window": 0.07363,
+     "drop_top1": -0.07373,
+     "drop_top5": -0.07415,
+     "drop_top10": -0.07468
+    },
+    "MAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.01828,
+     "ci95": [
+      -0.02711,
+      -0.00961
+     ],
+     "matched": 0.00589,
+     "resid": -0.02417,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.232,
+     "taker": 0,
+     "traded": 0.109,
+     "turnover": 0.1026,
+     "worst": -1.26,
+     "p1": -0.65,
+     "p5": -0.22,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 1.49,
+     "breakeven_reward_per_window": 0.01828,
+     "drop_top1": -0.01966,
+     "drop_top5": -0.02259,
+     "drop_top10": -0.02443,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.05535,
+      0.03991,
+      0.0706
+     ]
+    },
+    "TAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.0211,
+     "ci95": [
+      -0.02968,
+      -0.01195
+     ],
+     "matched": 0.00895,
+     "resid": -0.029,
+     "fees": -0.00105,
+     "incentives": 0.0,
+     "fills": 0.291,
+     "taker": 0.062,
+     "traded": 0.109,
+     "turnover": 0.1264,
+     "worst": -1.24,
+     "p1": -0.74,
+     "p5": -0.24,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 1.49,
+     "breakeven_reward_per_window": 0.0211,
+     "drop_top1": -0.02249,
+     "drop_top5": -0.02541,
+     "drop_top10": -0.0272,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.05253,
+      0.03742,
+      0.0678
+     ]
+    },
+    "UNIFIED": {
+     "n": 1091,
+     "net": -0.00136,
+     "ci95": [
+      -0.00238,
+      -0.00043
+     ],
+     "matched": -0.00107,
+     "resid": -0.00028,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.019,
+     "taker": 0,
+     "traded": 0.01,
+     "turnover": 0.0105,
+     "worst": -0.31,
+     "p1": -0.02,
+     "p5": 0.0,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.0,
+     "breakeven_reward_per_window": 0.00136,
+     "drop_top1": -0.00136,
+     "drop_top5": -0.00136,
+     "drop_top10": -0.00137,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.07227,
+      0.06036,
+      0.08577
+     ],
+     "unified_actions": 91,
+     "unified_mean_robust_value": 0.02972,
+     "unified_mean_worst_after": -0.3038
+    }
+   },
+   "TOUCH_PROXY": {
+    "STRADDLE": {
+     "n": 1091,
+     "net": -0.36375,
+     "ci95": [
+      -0.38307,
+      -0.34458
+     ],
+     "matched": -0.35542,
+     "resid": -0.00832,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 11.969,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 6.3326,
+     "worst": -2.01,
+     "p1": -1.36,
+     "p5": -1.07,
+     "median": -0.28,
+     "p95": 0.01,
+     "best": 0.29,
+     "breakeven_reward_per_window": 0.36375,
+     "drop_top1": -0.36435,
+     "drop_top5": -0.36653,
+     "drop_top10": -0.36895,
+     "paired_vs_LIVE_SIM_APPROX": [
+      -0.29245,
+      -0.311,
+      -0.27384
+     ]
+    },
+    "LIVE_SIM_APPROX": {
+     "n": 1091,
+     "net": -0.0713,
+     "ci95": [
+      -0.08407,
+      -0.0594
+     ],
+     "matched": 0.03066,
+     "resid": -0.10196,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 1.768,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.8394,
+     "worst": -0.81,
+     "p1": -0.63,
+     "p5": -0.53,
+     "median": 0.04,
+     "p95": 0.04,
+     "best": 0.06,
+     "breakeven_reward_per_window": 0.0713,
+     "drop_top1": -0.07142,
+     "drop_top5": -0.07183,
+     "drop_top10": -0.07235
+    },
+    "MAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.01589,
+     "ci95": [
+      -0.02453,
+      -0.00699
+     ],
+     "matched": 0.00823,
+     "resid": -0.02413,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.28,
+     "taker": 0,
+     "traded": 0.116,
+     "turnover": 0.1241,
+     "worst": -1.59,
+     "p1": -0.61,
+     "p5": -0.22,
+     "median": 0.0,
+     "p95": 0.03,
+     "best": 1.49,
+     "breakeven_reward_per_window": 0.01589,
+     "drop_top1": -0.01728,
+     "drop_top5": -0.02058,
+     "drop_top10": -0.02302,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.05541,
+      0.04066,
+      0.07074
+     ]
+    },
+    "TAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.01873,
+     "ci95": [
+      -0.02747,
+      -0.00921
+     ],
+     "matched": 0.01083,
+     "resid": -0.02831,
+     "fees": -0.00125,
+     "incentives": 0.0,
+     "fills": 0.339,
+     "taker": 0.071,
+     "traded": 0.116,
+     "turnover": 0.1486,
+     "worst": -1.59,
+     "p1": -0.61,
+     "p5": -0.27,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 1.49,
+     "breakeven_reward_per_window": 0.01873,
+     "drop_top1": -0.02011,
+     "drop_top5": -0.02375,
+     "drop_top10": -0.02686,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.05258,
+      0.03745,
+      0.06806
+     ]
+    },
+    "UNIFIED": {
+     "n": 1091,
+     "net": -0.00071,
+     "ci95": [
+      -0.00191,
+      0.00078
+     ],
+     "matched": -0.00092,
+     "resid": 0.0002,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.02,
+     "taker": 0,
+     "traded": 0.011,
+     "turnover": 0.0108,
+     "worst": -0.31,
+     "p1": -0.02,
+     "p5": 0.0,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.53,
+     "breakeven_reward_per_window": 0.00071,
+     "drop_top1": -0.0012,
+     "drop_top5": -0.00121,
+     "drop_top10": -0.00121,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.07059,
+      0.05893,
+      0.08381
+     ],
+     "unified_actions": 85,
+     "unified_mean_robust_value": 0.02946,
+     "unified_mean_worst_after": -0.3146
+    }
+   },
+   "OPT": {
+    "STRADDLE": {
+     "n": 1091,
+     "net": -0.22064,
+     "ci95": [
+      -0.23557,
+      -0.20592
+     ],
+     "matched": -0.22064,
+     "resid": 0.0,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 12,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 6.2206,
+     "worst": -1.51,
+     "p1": -1.12,
+     "p5": -0.71,
+     "median": -0.15,
+     "p95": 0.04,
+     "best": 0.43,
+     "breakeven_reward_per_window": 0.22064,
+     "drop_top1": -0.22124,
+     "drop_top5": -0.22293,
+     "drop_top10": -0.22475,
+     "paired_vs_LIVE_SIM_APPROX": [
+      -0.18041,
+      -0.19557,
+      -0.16531
+     ]
+    },
+    "LIVE_SIM_APPROX": {
+     "n": 1091,
+     "net": -0.04023,
+     "ci95": [
+      -0.05104,
+      -0.02994
+     ],
+     "matched": 0.02802,
+     "resid": -0.06825,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 1.845,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.8853,
+     "worst": -0.81,
+     "p1": -0.61,
+     "p5": -0.5,
+     "median": 0.04,
+     "p95": 0.04,
+     "best": 0.23,
+     "breakeven_reward_per_window": 0.04023,
+     "drop_top1": -0.04048,
+     "drop_top5": -0.04121,
+     "drop_top10": -0.04165
+    },
+    "MAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.01156,
+     "ci95": [
+      -0.02067,
+      -0.00206
+     ],
+     "matched": 0.0115,
+     "resid": -0.02305,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.378,
+     "taker": 0,
+     "traded": 0.132,
+     "turnover": 0.1683,
+     "worst": -1.59,
+     "p1": -0.6,
+     "p5": -0.22,
+     "median": 0.0,
+     "p95": 0.04,
+     "best": 1.99,
+     "breakeven_reward_per_window": 0.01156,
+     "drop_top1": -0.01339,
+     "drop_top5": -0.01714,
+     "drop_top10": -0.01989,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.02867,
+      0.01508,
+      0.04222
+     ]
+    },
+    "TAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.01507,
+     "ci95": [
+      -0.02444,
+      -0.00575
+     ],
+     "matched": 0.01674,
+     "resid": -0.03008,
+     "fees": -0.00172,
+     "incentives": 0.0,
+     "fills": 0.5,
+     "taker": 0.098,
+     "traded": 0.132,
+     "turnover": 0.2205,
+     "worst": -1.59,
+     "p1": -0.6,
+     "p5": -0.25,
+     "median": 0.0,
+     "p95": 0.03,
+     "best": 1.82,
+     "breakeven_reward_per_window": 0.01507,
+     "drop_top1": -0.01675,
+     "drop_top5": -0.02029,
+     "drop_top10": -0.02357,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.02516,
+      0.0112,
+      0.03953
+     ]
+    },
+    "UNIFIED": {
+     "n": 1091,
+     "net": 0.00038,
+     "ci95": [
+      -0.00091,
+      0.00201
+     ],
+     "matched": -0.00011,
+     "resid": 0.00049,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.036,
+     "taker": 0,
+     "traded": 0.015,
+     "turnover": 0.018,
+     "worst": -0.2,
+     "p1": 0.0,
+     "p5": 0.0,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.53,
+     "breakeven_reward_per_window": 0.0,
+     "drop_top1": -0.00011,
+     "drop_top5": -0.00083,
+     "drop_top10": -0.00084,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.0406,
+      0.03032,
+      0.0517
+     ],
+     "unified_actions": 80,
+     "unified_mean_robust_value": 0.02933,
+     "unified_mean_worst_after": -0.2687
+    }
+   }
+  },
+  "q0.05": {
+   "STRICT": {
+    "STRADDLE": {
+     "n": 1091,
+     "net": -0.01906,
+     "ci95": [
+      -0.02006,
+      -0.01808
+     ],
+     "matched": -0.01845,
+     "resid": -0.00061,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 11.954,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.3168,
+     "worst": -0.104,
+     "p1": -0.0755,
+     "p5": -0.054,
+     "median": -0.0145,
+     "p95": 0.0,
+     "best": 0.0155,
+     "breakeven_reward_per_window": 0.01906,
+     "drop_top1": -0.01909,
+     "drop_top5": -0.01921,
+     "drop_top10": -0.01934,
+     "paired_vs_LIVE_SIM_APPROX": [
+      -0.01538,
+      -0.01631,
+      -0.01442
+     ]
+    },
+    "LIVE_SIM_APPROX": {
+     "n": 1091,
+     "net": -0.00368,
+     "ci95": [
+      -0.00431,
+      -0.00306
+     ],
+     "matched": 0.00153,
+     "resid": -0.00521,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 1.764,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.0419,
+     "worst": -0.0405,
+     "p1": -0.0315,
+     "p5": -0.027,
+     "median": 0.002,
+     "p95": 0.002,
+     "best": 0.002,
+     "breakeven_reward_per_window": 0.00368,
+     "drop_top1": -0.00369,
+     "drop_top5": -0.00371,
+     "drop_top10": -0.00373
+    },
+    "MAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.00091,
+     "ci95": [
+      -0.00136,
+      -0.00048
+     ],
+     "matched": 0.00029,
+     "resid": -0.00121,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.232,
+     "taker": 0,
+     "traded": 0.109,
+     "turnover": 0.0051,
+     "worst": -0.063,
+     "p1": -0.0325,
+     "p5": -0.011,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.0745,
+     "breakeven_reward_per_window": 0.00091,
+     "drop_top1": -0.00098,
+     "drop_top5": -0.00113,
+     "drop_top10": -0.00122,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.00277,
+      0.002,
+      0.00353
+     ]
+    },
+    "TAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.00101,
+     "ci95": [
+      -0.00145,
+      -0.00054
+     ],
+     "matched": 0.00049,
+     "resid": -0.0015,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.32,
+     "taker": 0.09,
+     "traded": 0.109,
+     "turnover": 0.0071,
+     "worst": -0.0605,
+     "p1": -0.036,
+     "p5": -0.014,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.0745,
+     "breakeven_reward_per_window": 0.00101,
+     "drop_top1": -0.00108,
+     "drop_top5": -0.00125,
+     "drop_top10": -0.00136,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.00267,
+      0.00191,
+      0.00346
+     ]
+    },
+    "UNIFIED": {
+     "n": 1091,
+     "net": -7e-05,
+     "ci95": [
+      -0.00012,
+      -2e-05
+     ],
+     "matched": -5e-05,
+     "resid": -1e-05,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.019,
+     "taker": 0,
+     "traded": 0.01,
+     "turnover": 0.0005,
+     "worst": -0.0155,
+     "p1": -0.001,
+     "p5": 0.0,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.0,
+     "breakeven_reward_per_window": 7e-05,
+     "drop_top1": -7e-05,
+     "drop_top5": -7e-05,
+     "drop_top10": -7e-05,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.00361,
+      0.00302,
+      0.00429
+     ],
+     "unified_actions": 91,
+     "unified_mean_robust_value": 0.00149,
+     "unified_mean_worst_after": -0.0152
+    }
+   },
+   "TOUCH_PROXY": {
+    "STRADDLE": {
+     "n": 1091,
+     "net": -0.01819,
+     "ci95": [
+      -0.01915,
+      -0.01723
+     ],
+     "matched": -0.01777,
+     "resid": -0.00042,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 11.969,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.3166,
+     "worst": -0.1005,
+     "p1": -0.068,
+     "p5": -0.0535,
+     "median": -0.014,
+     "p95": 0.0005,
+     "best": 0.0145,
+     "breakeven_reward_per_window": 0.01819,
+     "drop_top1": -0.01822,
+     "drop_top5": -0.01833,
+     "drop_top10": -0.01845,
+     "paired_vs_LIVE_SIM_APPROX": [
+      -0.01462,
+      -0.01555,
+      -0.01369
+     ]
+    },
+    "LIVE_SIM_APPROX": {
+     "n": 1091,
+     "net": -0.00357,
+     "ci95": [
+      -0.0042,
+      -0.00297
+     ],
+     "matched": 0.00153,
+     "resid": -0.0051,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 1.768,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.042,
+     "worst": -0.0405,
+     "p1": -0.0315,
+     "p5": -0.0265,
+     "median": 0.002,
+     "p95": 0.002,
+     "best": 0.003,
+     "breakeven_reward_per_window": 0.00357,
+     "drop_top1": -0.00357,
+     "drop_top5": -0.00359,
+     "drop_top10": -0.00362
+    },
+    "MAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.00079,
+     "ci95": [
+      -0.00123,
+      -0.00035
+     ],
+     "matched": 0.00041,
+     "resid": -0.00121,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.28,
+     "taker": 0,
+     "traded": 0.116,
+     "turnover": 0.0062,
+     "worst": -0.0795,
+     "p1": -0.0305,
+     "p5": -0.011,
+     "median": 0.0,
+     "p95": 0.0015,
+     "best": 0.0745,
+     "breakeven_reward_per_window": 0.00079,
+     "drop_top1": -0.00086,
+     "drop_top5": -0.00103,
+     "drop_top10": -0.00115,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.00277,
+      0.00203,
+      0.00354
+     ]
+    },
+    "TAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.00087,
+     "ci95": [
+      -0.00134,
+      -0.00038
+     ],
+     "matched": 0.00059,
+     "resid": -0.00146,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.376,
+     "taker": 0.1,
+     "traded": 0.116,
+     "turnover": 0.0083,
+     "worst": -0.0795,
+     "p1": -0.0305,
+     "p5": -0.015,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.0745,
+     "breakeven_reward_per_window": 0.00087,
+     "drop_top1": -0.00094,
+     "drop_top5": -0.00113,
+     "drop_top10": -0.0013,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.0027,
+      0.00194,
+      0.00348
+     ]
+    },
+    "UNIFIED": {
+     "n": 1091,
+     "net": -4e-05,
+     "ci95": [
+      -0.0001,
+      4e-05
+     ],
+     "matched": -5e-05,
+     "resid": 1e-05,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.02,
+     "taker": 0,
+     "traded": 0.011,
+     "turnover": 0.0005,
+     "worst": -0.0155,
+     "p1": -0.001,
+     "p5": 0.0,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.0265,
+     "breakeven_reward_per_window": 4e-05,
+     "drop_top1": -6e-05,
+     "drop_top5": -6e-05,
+     "drop_top10": -6e-05,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.00353,
+      0.00295,
+      0.00419
+     ],
+     "unified_actions": 85,
+     "unified_mean_robust_value": 0.00147,
+     "unified_mean_worst_after": -0.0157
+    }
+   },
+   "OPT": {
+    "STRADDLE": {
+     "n": 1091,
+     "net": -0.01103,
+     "ci95": [
+      -0.01178,
+      -0.0103
+     ],
+     "matched": -0.01103,
+     "resid": 0.0,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 12,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.311,
+     "worst": -0.0755,
+     "p1": -0.056,
+     "p5": -0.0355,
+     "median": -0.0075,
+     "p95": 0.002,
+     "best": 0.0215,
+     "breakeven_reward_per_window": 0.01103,
+     "drop_top1": -0.01106,
+     "drop_top5": -0.01115,
+     "drop_top10": -0.01124,
+     "paired_vs_LIVE_SIM_APPROX": [
+      -0.00902,
+      -0.00978,
+      -0.00827
+     ]
+    },
+    "LIVE_SIM_APPROX": {
+     "n": 1091,
+     "net": -0.00201,
+     "ci95": [
+      -0.00255,
+      -0.0015
+     ],
+     "matched": 0.0014,
+     "resid": -0.00341,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 1.845,
+     "taker": 0,
+     "traded": 1,
+     "turnover": 0.0443,
+     "worst": -0.0405,
+     "p1": -0.0305,
+     "p5": -0.025,
+     "median": 0.002,
+     "p95": 0.002,
+     "best": 0.0115,
+     "breakeven_reward_per_window": 0.00201,
+     "drop_top1": -0.00202,
+     "drop_top5": -0.00206,
+     "drop_top10": -0.00208
+    },
+    "MAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.00058,
+     "ci95": [
+      -0.00103,
+      -0.0001
+     ],
+     "matched": 0.00057,
+     "resid": -0.00115,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.378,
+     "taker": 0,
+     "traded": 0.132,
+     "turnover": 0.0084,
+     "worst": -0.0795,
+     "p1": -0.03,
+     "p5": -0.011,
+     "median": 0.0,
+     "p95": 0.002,
+     "best": 0.0995,
+     "breakeven_reward_per_window": 0.00058,
+     "drop_top1": -0.00067,
+     "drop_top5": -0.00086,
+     "drop_top10": -0.00099,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.00143,
+      0.00075,
+      0.00211
+     ]
+    },
+    "TAKER_HYBRID": {
+     "n": 1091,
+     "net": -0.00072,
+     "ci95": [
+      -0.0012,
+      -0.00021
+     ],
+     "matched": 0.00085,
+     "resid": -0.00156,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.533,
+     "taker": 0.141,
+     "traded": 0.132,
+     "turnover": 0.0119,
+     "worst": -0.0795,
+     "p1": -0.03,
+     "p5": -0.0135,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.092,
+     "breakeven_reward_per_window": 0.00072,
+     "drop_top1": -0.0008,
+     "drop_top5": -0.00099,
+     "drop_top10": -0.00119,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.0013,
+      0.00059,
+      0.00201
+     ]
+    },
+    "UNIFIED": {
+     "n": 1091,
+     "net": 2e-05,
+     "ci95": [
+      -5e-05,
+      0.0001
+     ],
+     "matched": -1e-05,
+     "resid": 2e-05,
+     "fees": 0.0,
+     "incentives": 0.0,
+     "fills": 0.036,
+     "taker": 0,
+     "traded": 0.015,
+     "turnover": 0.0009,
+     "worst": -0.01,
+     "p1": 0.0,
+     "p5": 0.0,
+     "median": 0.0,
+     "p95": 0.0,
+     "best": 0.0265,
+     "breakeven_reward_per_window": 0.0,
+     "drop_top1": -1e-05,
+     "drop_top5": -4e-05,
+     "drop_top10": -4e-05,
+     "paired_vs_LIVE_SIM_APPROX": [
+      0.00203,
+      0.00152,
+      0.00259
+     ],
+     "unified_actions": 80,
+     "unified_mean_robust_value": 0.00147,
+     "unified_mean_worst_after": -0.0134
+    }
+   }
+  },
+  "halves_q1_TOUCH_PROXY": {
+   "first": {
+    "STRADDLE": -0.34147,
+    "LIVE_SIM_APPROX": -0.06123,
+    "MAKER_HYBRID": -0.02565,
+    "TAKER_HYBRID": -0.02932,
+    "UNIFIED": -0.0002
+   },
+   "second": {
+    "STRADDLE": -0.38599,
+    "LIVE_SIM_APPROX": -0.08136,
+    "MAKER_HYBRID": -0.00615,
+    "TAKER_HYBRID": -0.00815,
+    "UNIFIED": -0.00123
+   }
+  }
+ }
+}
