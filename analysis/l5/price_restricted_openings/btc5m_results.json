@@ -1,0 +1,2118 @@
+{
+ "label": "FIRST-ORDER COUNTERFACTUAL on public tapes / live-parity replay windows; not realized P&L",
+ "bosona": {
+  "n_train": 2487,
+  "n_holdout": 1066,
+  "e_weights": {
+   "1-10": 0.14011195706030297,
+   "11-20": 0.21066674597482635,
+   "21-30": 0.2849386670622697,
+   "31-40": 0.4020755613312644,
+   "41-60": 1.0,
+   "61-70": 1.0,
+   "71-80": 1.0,
+   "81-90": 1.0,
+   "91-99": 1.0
+  },
+  "F_N": 30,
+  "train": {
+   "A": {
+    "n_avail": 2487,
+    "net_per_avail": 8.969306593888216,
+    "net_total": 22306.665498999995,
+    "stranded_loss": -34681.184816,
+    "winning_unpaired": 35032.384082000004,
+    "sacrificed_profitable_pairs": 0.0,
+    "capital_seconds_per_avail": 68621.48606951589,
+    "markout60": 0.02249170517789626,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.640128669079212,
+    "net_per_avail_ci": [
+     2.2447164258142327,
+     16.024077169280254
+    ],
+    "stranded_loss_per_avail_ci": [
+     -16.507343002010455,
+     -11.659069817048653
+    ],
+    "winning_unpaired_per_avail_ci": [
+     11.509726849215921,
+     16.853862256131887
+    ]
+   },
+   "B": {
+    "n_avail": 2487,
+    "net_per_avail": 3.8675704314435055,
+    "net_total": 9618.647662999998,
+    "stranded_loss": -11183.581296,
+    "winning_unpaired": 10412.809612000001,
+    "sacrificed_profitable_pairs": 563.0,
+    "capital_seconds_per_avail": 26796.974474572977,
+    "markout60": 0.014192461509479112,
+    "fill_freq": 0.27543224768797747,
+    "paired_rate_kept": 0.7795620437956204,
+    "net_per_avail_ci": [
+     -0.5989590221149993,
+     8.169537626859668
+    ],
+    "stranded_loss_per_avail_ci": [
+     -6.825746540008042,
+     -2.754274390832328
+    ],
+    "winning_unpaired_per_avail_ci": [
+     2.8866932316043425,
+     5.702942613590672
+    ],
+    "vs_A": {
+     "delta_per_avail": -5.101736162444712,
+     "delta_ci": [
+      -10.392947655810213,
+      -0.19277718335343624
+     ],
+     "p_one_sided": 0.9810094952523738,
+     "se": 2.6388308368993427,
+     "mde80": 7.388726343318159,
+     "placebo_percentile": 79.9
+    }
+   },
+   "C": {
+    "n_avail": 2487,
+    "net_per_avail": 5.3871081427422585,
+    "net_total": 13397.737950999997,
+    "stranded_loss": -13869.101591,
+    "winning_unpaired": 16284.345392000001,
+    "sacrificed_profitable_pairs": 448.0,
+    "capital_seconds_per_avail": 36486.13358573583,
+    "markout60": 0.008962199222187248,
+    "fill_freq": 0.380377965420185,
+    "paired_rate_kept": 0.7674418604651163,
+    "net_per_avail_ci": [
+     0.09664704503417719,
+     10.616549419380776
+    ],
+    "stranded_loss_per_avail_ci": [
+     -8.069896663047848,
+     -3.6260821178126252
+    ],
+    "winning_unpaired_per_avail_ci": [
+     5.007403213912344,
+     8.20436394451146
+    ],
+    "vs_A": {
+     "delta_per_avail": -3.582198451145959,
+     "delta_ci": [
+      -8.003146698833936,
+      0.621166723763571
+     ],
+     "p_one_sided": 0.9405297351324338,
+     "se": 2.261723939778797,
+     "mde80": 6.332827031380631,
+     "placebo_percentile": 87.6
+    }
+   },
+   "D": {
+    "n_avail": 2487,
+    "net_per_avail": 6.11366590832328,
+    "net_total": 15204.687113999997,
+    "stranded_loss": -16422.445424999998,
+    "winning_unpaired": 21369.257952,
+    "sacrificed_profitable_pairs": 348.0,
+    "capital_seconds_per_avail": 44638.73238073342,
+    "markout60": -0.0015781846518090662,
+    "fill_freq": 0.4817048652995577,
+    "paired_rate_kept": 0.7437395659432388,
+    "net_per_avail_ci": [
+     0.28826812826698783,
+     11.965148663449938
+    ],
+    "stranded_loss_per_avail_ci": [
+     -9.03097115279453,
+     -4.661986408122235
+    ],
+    "winning_unpaired_per_avail_ci": [
+     6.9162631684760765,
+     10.388006256533977
+    ],
+    "vs_A": {
+     "delta_per_avail": -2.8556406855649374,
+     "delta_ci": [
+      -6.795018630076397,
+      0.9682624298351433
+     ],
+     "p_one_sided": 0.9240379810094953,
+     "se": 1.9881787922765983,
+     "mde80": 5.566900618374475,
+     "placebo_percentile": 85.5
+    }
+   },
+   "E": {
+    "n_avail": 2487,
+    "net_per_avail": 7.70974198012724,
+    "net_total": 19174.128304576447,
+    "stranded_loss": -22374.890092614613,
+    "winning_unpaired": 27321.781831110184,
+    "sacrificed_profitable_pairs": 175.95818629563016,
+    "capital_seconds_per_avail": 56047.12344817952,
+    "markout60": 0.005845886399905604,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.6986737524733045,
+    "net_per_avail_ci": [
+     1.8396674439606238,
+     13.698421833711663
+    ],
+    "stranded_loss_per_avail_ci": [
+     -11.41707894472159,
+     -6.995512051067054
+    ],
+    "winning_unpaired_per_avail_ci": [
+     9.12118562483415,
+     12.857061707106695
+    ],
+    "vs_A": {
+     "delta_per_avail": -1.2595646137609768,
+     "delta_ci": [
+      -3.9136003723335486,
+      1.3377681438657667
+     ],
+     "p_one_sided": 0.8280859570214892,
+     "se": 1.359567309590724,
+     "mde80": 3.8067884668540266,
+     "placebo_percentile": 84.2
+    }
+   },
+   "F": {
+    "n_avail": 2487,
+    "net_per_avail": 6.883927224599039,
+    "net_total": 17120.32700757781,
+    "stranded_loss": -13508.664691901824,
+    "winning_unpaired": 19142.896548564364,
+    "sacrificed_profitable_pairs": 381.66319357481706,
+    "capital_seconds_per_avail": 39472.42633369411,
+    "markout60": -0.0074838207172072645,
+    "fill_freq": 0.5709690390028146,
+    "paired_rate_kept": 0.7040137906571515,
+    "net_per_avail_ci": [
+     2.4821706636032665,
+     11.669774064539316
+    ],
+    "stranded_loss_per_avail_ci": [
+     -6.928386872497289,
+     -4.096753513886939
+    ],
+    "winning_unpaired_per_avail_ci": [
+     6.1687828277341765,
+     9.432843368055966
+    ],
+    "vs_A": {
+     "delta_per_avail": -2.085379369289178,
+     "delta_ci": [
+      -7.027349609530008,
+      2.8792916609823345
+     ],
+     "p_one_sided": 0.7861069465267366,
+     "se": 2.54715929916442,
+     "mde80": 7.132046037660376,
+     "placebo_percentile": 94.5
+    }
+   }
+  },
+  "holdout": {
+   "A": {
+    "n_avail": 1066,
+    "net_per_avail": 3.479406394934333,
+    "net_total": 3709.047216999999,
+    "stranded_loss": -17516.759395,
+    "winning_unpaired": 18034.670151,
+    "sacrificed_profitable_pairs": 0.0,
+    "capital_seconds_per_avail": 88253.71796006567,
+    "markout60": -0.007079453865986485,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.6848030018761726,
+    "net_per_avail_ci": [
+     -9.574528171669797,
+     16.624980053470917
+    ],
+    "stranded_loss_per_avail_ci": [
+     -20.243352826454032,
+     -12.972966757035648
+    ],
+    "winning_unpaired_per_avail_ci": [
+     11.655246613508442,
+     23.138167907129453
+    ]
+   },
+   "B": {
+    "n_avail": 1066,
+    "net_per_avail": 3.6421861632270165,
+    "net_total": 3882.5704499999997,
+    "stranded_loss": -5661.164497,
+    "winning_unpaired": 6607.290156999999,
+    "sacrificed_profitable_pairs": 245.0,
+    "capital_seconds_per_avail": 36005.87866468574,
+    "markout60": -0.006201342004327607,
+    "fill_freq": 0.3133208255159475,
+    "paired_rate_kept": 0.7844311377245509,
+    "net_per_avail_ci": [
+     -5.1625978020637895,
+     12.768169106941839
+    ],
+    "stranded_loss_per_avail_ci": [
+     -7.711921084427766,
+     -3.1587525290806755
+    ],
+    "winning_unpaired_per_avail_ci": [
+     3.8064107410881793,
+     8.970466430581613
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.16277976829268398,
+     "delta_ci": [
+      -8.539401278611631,
+      9.528275183864917
+     ],
+     "p_one_sided": 0.4657671164417791,
+     "se": 4.512641392132346,
+     "mde80": 12.635395897970566,
+     "placebo_percentile": 77.3,
+     "p_holm": 1
+    }
+   },
+   "C": {
+    "n_avail": 1066,
+    "net_per_avail": 3.2020372148217637,
+    "net_total": 3413.3716710000003,
+    "stranded_loss": -7768.274249,
+    "winning_unpaired": 9150.221716999999,
+    "sacrificed_profitable_pairs": 169.0,
+    "capital_seconds_per_avail": 52893.64865948405,
+    "markout60": -0.017939745057239644,
+    "fill_freq": 0.4606003752345216,
+    "paired_rate_kept": 0.8004073319755601,
+    "net_per_avail_ci": [
+     -6.55413198686679,
+     13.160014591932457
+    ],
+    "stranded_loss_per_avail_ci": [
+     -10.244901805816134,
+     -4.825961856472795
+    ],
+    "winning_unpaired_per_avail_ci": [
+     5.428322875234521,
+     12.35005522795497
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.27736918011256906,
+     "delta_ci": [
+      -7.788049599437145,
+      7.672581025328329
+     ],
+     "p_one_sided": 0.5047476261869065,
+     "se": 4.015118048327992,
+     "mde80": 11.242330535318375,
+     "placebo_percentile": 68.30000000000001,
+     "p_holm": 1
+    }
+   },
+   "D": {
+    "n_avail": 1066,
+    "net_per_avail": 2.5059432185741093,
+    "net_total": 2671.3354710000003,
+    "stranded_loss": -7934.912091,
+    "winning_unpaired": 10416.015926999999,
+    "sacrificed_profitable_pairs": 123.0,
+    "capital_seconds_per_avail": 60982.02139303471,
+    "markout60": -0.019784184855298852,
+    "fill_freq": 0.5609756097560976,
+    "paired_rate_kept": 0.782608695652174,
+    "net_per_avail_ci": [
+     -7.582709909005633,
+     12.774260141651034
+    ],
+    "stranded_loss_per_avail_ci": [
+     -10.384776634146341,
+     -4.845470287054409
+    ],
+    "winning_unpaired_per_avail_ci": [
+     6.553683286116323,
+     13.559130155722325
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.9734631763602238,
+     "delta_ci": [
+      -8.849678033771106,
+      6.333812777673548
+     ],
+     "p_one_sided": 0.5802098950524738,
+     "se": 3.8505618379135758,
+     "mde80": 10.781573146158012,
+     "placebo_percentile": 58.3,
+     "p_holm": 1
+    }
+   },
+   "E": {
+    "n_avail": 1066,
+    "net_per_avail": 2.799074098047525,
+    "net_total": 2983.8129885186613,
+    "stranded_loss": -10895.130284690702,
+    "winning_unpaired": 13749.097258832408,
+    "sacrificed_profitable_pairs": 50.7315300772766,
+    "capital_seconds_per_avail": 75931.93765002364,
+    "markout60": -0.015328179847263736,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.7385766390714972,
+    "net_per_avail_ci": [
+     -8.32952815917725,
+     13.581158423336863
+    ],
+    "stranded_loss_per_avail_ci": [
+     -13.239258097342486,
+     -7.665032918006439
+    ],
+    "winning_unpaired_per_avail_ci": [
+     9.29490473140415,
+     16.870817324925646
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.6803322968868076,
+     "delta_ci": [
+      -5.468688888323911,
+      3.5052583731194265
+     ],
+     "p_one_sided": 0.6211894052973513,
+     "se": 2.272795917447895,
+     "mde80": 6.363828568854105,
+     "placebo_percentile": 51.0,
+     "p_holm": 1
+    }
+   },
+   "F": {
+    "n_avail": 1066,
+    "net_per_avail": 2.279806775403323,
+    "net_total": 2430.2740225799425,
+    "stranded_loss": -7203.521478143081,
+    "winning_unpaired": 8818.85575361614,
+    "sacrificed_profitable_pairs": 122.03478855162406,
+    "capital_seconds_per_avail": 57105.22771448606,
+    "markout60": -0.014323930997833328,
+    "fill_freq": 0.6697936210131332,
+    "paired_rate_kept": 0.7457495767753965,
+    "net_per_avail_ci": [
+     -7.394766243355341,
+     11.995316981423679
+    ],
+    "stranded_loss_per_avail_ci": [
+     -9.56996484454014,
+     -4.484993871522107
+    ],
+    "winning_unpaired_per_avail_ci": [
+     5.816434933441549,
+     10.997677199743343
+    ],
+    "vs_A": {
+     "delta_per_avail": -1.1995996195310092,
+     "delta_ci": [
+      -9.773803038492856,
+      6.628378080975928
+     ],
+     "p_one_sided": 0.6141929035482259,
+     "se": 4.15912488285595,
+     "mde80": 11.64554967199666,
+     "placebo_percentile": 55.50000000000001,
+     "p_holm": 1
+    }
+   }
+  }
+ },
+ "plypm0": {
+  "n_train": 2653,
+  "n_holdout": 1138,
+  "e_weights": {
+   "1-10": 0.5,
+   "11-20": 0.07541426334963858,
+   "21-30": 0.04809933669653144,
+   "31-40": 0.0890244350396286,
+   "41-60": 1.0,
+   "61-70": 1.0,
+   "71-80": 1.0,
+   "81-90": 0.5,
+   "91-99": 0.5
+  },
+  "F_N": 60,
+  "train": {
+   "A": {
+    "n_avail": 2653,
+    "net_per_avail": 4.923907133810772,
+    "net_total": 13063.12562599998,
+    "stranded_loss": -418.74974100000003,
+    "winning_unpaired": 336.632987,
+    "sacrificed_profitable_pairs": 0.0,
+    "capital_seconds_per_avail": 143360.2292415797,
+    "markout60": 0.020385675613248725,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.9905767056162834,
+    "net_per_avail_ci": [
+     -1.4173067188089024,
+     11.283887257444396
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.2724925963060686,
+     -0.05840344289483603
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.04999334677723332,
+     0.2224864820957407
+    ]
+   },
+   "B": {
+    "n_avail": 2653,
+    "net_per_avail": 2.207565712401051,
+    "net_total": 5856.671834999988,
+    "stranded_loss": -49.591008,
+    "winning_unpaired": 122.99165700000003,
+    "sacrificed_profitable_pairs": 696.0,
+    "capital_seconds_per_avail": 71931.7030216717,
+    "markout60": 0.01685985687839145,
+    "fill_freq": 0.4888805126272145,
+    "paired_rate_kept": 0.9969159599074788,
+    "net_per_avail_ci": [
+     -2.9360965050885874,
+     6.888385615906517
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.05607728006030909,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.11922665699208444
+    ],
+    "vs_A": {
+     "delta_per_avail": -2.7163414214097212,
+     "delta_ci": [
+      -6.623795945721823,
+      1.387973121372037
+     ],
+     "p_one_sided": 0.9065467266366817,
+     "se": 2.041972540598188,
+     "mde80": 5.717523113674925,
+     "placebo_percentile": 44.800000000000004
+    }
+   },
+   "C": {
+    "n_avail": 2653,
+    "net_per_avail": 1.4573940260082876,
+    "net_total": 3866.466350999987,
+    "stranded_loss": -49.591008,
+    "winning_unpaired": 224.23911700000002,
+    "sacrificed_profitable_pairs": 538.0,
+    "capital_seconds_per_avail": 86447.67548106672,
+    "markout60": 0.011536740734943597,
+    "fill_freq": 0.5978137957029778,
+    "paired_rate_kept": 0.9949558638083228,
+    "net_per_avail_ci": [
+     -4.083515445533361,
+     6.675876305314732
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.05607728006030909,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0215501620806634,
+     0.1630622774217867
+    ],
+    "vs_A": {
+     "delta_per_avail": -3.466513107802485,
+     "delta_ci": [
+      -6.941223899736144,
+      0.09588038258575274
+     ],
+     "p_one_sided": 0.9710144927536232,
+     "se": 1.8066041655784584,
+     "mde80": 5.058491663619683,
+     "placebo_percentile": 17.299999999999997
+    }
+   },
+   "D": {
+    "n_avail": 2653,
+    "net_per_avail": 2.143060632114582,
+    "net_total": 5685.539856999986,
+    "stranded_loss": -49.591008,
+    "winning_unpaired": 314.561187,
+    "sacrificed_profitable_pairs": 474.0,
+    "capital_seconds_per_avail": 90502.87520175574,
+    "markout60": 0.010043876649560362,
+    "fill_freq": 0.6351300414624953,
+    "paired_rate_kept": 0.9934718100890207,
+    "net_per_avail_ci": [
+     -3.255285969468532,
+     7.498054880135692
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.05607728006030909,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.042733637014700336,
+     0.21872445721824355
+    ],
+    "vs_A": {
+     "delta_per_avail": -2.7808465016961907,
+     "delta_ci": [
+      -6.048996553335844,
+      0.8168656215604997
+     ],
+     "p_one_sided": 0.9405297351324338,
+     "se": 1.7502576880433576,
+     "mde80": 4.900721526521401,
+     "placebo_percentile": 28.199999999999996
+    }
+   },
+   "E": {
+    "n_avail": 2653,
+    "net_per_avail": 2.4363954130016574,
+    "net_total": 6463.757030693398,
+    "stranded_loss": -78.05649066076208,
+    "winning_unpaired": 325.597087,
+    "sacrificed_profitable_pairs": 434.2571697116179,
+    "capital_seconds_per_avail": 94810.90618977313,
+    "markout60": 0.011221496788327926,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.9922215858082264,
+    "net_per_avail_ci": [
+     -3.2750016245813125,
+     7.786251820224975
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.07505109713144785,
+     -0.0053751131778615405
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.048468149264983044,
+     0.22138751225028272
+    ],
+    "vs_A": {
+     "delta_per_avail": -2.487511720809115,
+     "delta_ci": [
+      -5.318919268408033,
+      0.5843357743434776
+     ],
+     "p_one_sided": 0.9385307346326837,
+     "se": 1.5381183155271623,
+     "mde80": 4.306731283476054,
+     "placebo_percentile": 30.9
+    }
+   },
+   "F": {
+    "n_avail": 2653,
+    "net_per_avail": 1.4330385700049288,
+    "net_total": 3801.8513262230763,
+    "stranded_loss": -71.51799135702507,
+    "winning_unpaired": 294.597087,
+    "sacrificed_profitable_pairs": 514.8990838741252,
+    "capital_seconds_per_avail": 87535.80884410028,
+    "markout60": 0.008483117532285048,
+    "fill_freq": 0.8876743309460987,
+    "paired_rate_kept": 0.9924776536516831,
+    "net_per_avail_ci": [
+     -3.7888619266412573,
+     6.391371348786229
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.06920116648078802,
+     -0.0037333610876045527
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.04082132303053147,
+     0.19688619449679612
+    ],
+    "vs_A": {
+     "delta_per_avail": -3.4908685638058436,
+     "delta_ci": [
+      -7.141519138877872,
+      0.1615336872842214
+     ],
+     "p_one_sided": 0.9715142428785607,
+     "se": 1.8438686495519918,
+     "mde80": 5.162832218745577,
+     "placebo_percentile": 17.9
+    }
+   }
+  },
+  "holdout": {
+   "A": {
+    "n_avail": 1138,
+    "net_per_avail": 0.6864637557117701,
+    "net_total": 781.1957539999944,
+    "stranded_loss": -228.92592,
+    "winning_unpaired": 78.80014299999999,
+    "sacrificed_profitable_pairs": 0.0,
+    "capital_seconds_per_avail": 81464.22664239719,
+    "markout60": 0.016739960734744333,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.9806678383128296,
+    "net_per_avail_ci": [
+     -2.936220601933222,
+     4.441307926186287
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.3311558848857645,
+     -0.09044418892794376
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.01863224956063269,
+     0.12972415289982425
+    ]
+   },
+   "B": {
+    "n_avail": 1138,
+    "net_per_avail": 0.8739079666080816,
+    "net_total": 994.5072659999968,
+    "stranded_loss": -96.11525900000001,
+    "winning_unpaired": 15.841899999999995,
+    "sacrificed_profitable_pairs": 247.0,
+    "capital_seconds_per_avail": 46421.304784030755,
+    "markout60": 0.016832099115895064,
+    "fill_freq": 0.5043936731107206,
+    "paired_rate_kept": 0.9912891986062717,
+    "net_per_avail_ci": [
+     -2.089367531634448,
+     3.8992225017574658
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.19174532161687172,
+     -0.007199884007029876
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.04176247803163444
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.18744421089631136,
+     "delta_ci": [
+      -2.4028268734622116,
+      2.501737690685416
+     ],
+     "p_one_sided": 0.4272863568215892,
+     "se": 1.2383527524254292,
+     "mde80": 3.4673877067912016,
+     "placebo_percentile": 68.10000000000001,
+     "p_holm": 1
+    }
+   },
+   "C": {
+    "n_avail": 1138,
+    "net_per_avail": 1.4341350061511393,
+    "net_total": 1632.0456369999965,
+    "stranded_loss": -96.11525900000001,
+    "winning_unpaired": 55.905843,
+    "sacrificed_profitable_pairs": 188.0,
+    "capital_seconds_per_avail": 53699.775805544814,
+    "markout60": 0.010007553906160635,
+    "fill_freq": 0.6054481546572935,
+    "paired_rate_kept": 0.988388969521045,
+    "net_per_avail_ci": [
+     -1.6502961203866464,
+     4.6448100913884005
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.19383792091388402,
+     -0.007199884007029876
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.009353201230228472,
+     0.10502765553602811
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.7476712504393692,
+     "delta_ci": [
+      -1.1870739068541283,
+      2.9132471072056263
+     ],
+     "p_one_sided": 0.23438280859570215,
+     "se": 1.0414012128041186,
+     "mde80": 2.915923395851532,
+     "placebo_percentile": 85.3,
+     "p_holm": 1
+    }
+   },
+   "D": {
+    "n_avail": 1138,
+    "net_per_avail": 0.771902183655533,
+    "net_total": 878.4246849999965,
+    "stranded_loss": -96.11525900000001,
+    "winning_unpaired": 77.109343,
+    "sacrificed_profitable_pairs": 170.0,
+    "capital_seconds_per_avail": 55874.07956105185,
+    "markout60": 0.009136700183643693,
+    "fill_freq": 0.6423550087873462,
+    "paired_rate_kept": 0.9863201094391245,
+    "net_per_avail_ci": [
+     -2.8040844481546583,
+     4.198449242530751
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.19034131634446397,
+     -0.007199884007029876
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.01863224956063269,
+     0.13021761247803162
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.08543842794376282,
+     "delta_ci": [
+      -1.6357955878734602,
+      1.8002703444639743
+     ],
+     "p_one_sided": 0.4702648675662169,
+     "se": 0.9002164507984811,
+     "mde80": 2.520606062235747,
+     "placebo_percentile": 65.0,
+     "p_holm": 1
+    }
+   },
+   "E": {
+    "n_avail": 1138,
+    "net_per_avail": 0.8120903908874569,
+    "net_total": 924.158864829926,
+    "stranded_loss": -108.94313395018006,
+    "winning_unpaired": 77.954743,
+    "sacrificed_profitable_pairs": 153.22655271437213,
+    "capital_seconds_per_avail": 58053.678639951526,
+    "markout60": 0.009786689076620841,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.9847523322612455,
+    "net_per_avail_ci": [
+     -2.5321353599484473,
+     4.122647317760194
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.20566723784846405,
+     -0.017196911633277977
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.020957946397188044,
+     0.13208197363796131
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.12562663517568673,
+     "delta_ci": [
+      -1.3554159959998502,
+      1.785777263962769
+     ],
+     "p_one_sided": 0.4397801099450275,
+     "se": 0.820844741016367,
+     "mde80": 2.2983652748458274,
+     "placebo_percentile": 64.1,
+     "p_holm": 1
+    }
+   },
+   "F": {
+    "n_avail": 1138,
+    "net_per_avail": 0.1464544881048801,
+    "net_total": 166.66520746335357,
+    "stranded_loss": -62.49288060526553,
+    "winning_unpaired": 59.20474299999999,
+    "sacrificed_profitable_pairs": 201.21353926716205,
+    "capital_seconds_per_avail": 52026.02928471197,
+    "markout60": 0.009959473683308361,
+    "fill_freq": 0.8497363796133568,
+    "paired_rate_kept": 0.9860173462121666,
+    "net_per_avail_ci": [
+     -3.18875590913841,
+     3.2088122125401757
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.11922647499039138,
+     -0.007945437355311676
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.011499121265377854,
+     0.10510640246045694
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.54000926760689,
+     "delta_ci": [
+      -2.5539297501838156,
+      1.3018809875414823
+     ],
+     "p_one_sided": 0.7156421789105447,
+     "se": 0.9850978484841646,
+     "mde80": 2.7582739757556607,
+     "placebo_percentile": 38.2,
+     "p_holm": 1
+    }
+   }
+  }
+ },
+ "almach": {
+  "n_train": 2369,
+  "n_holdout": 1016,
+  "e_weights": {
+   "1-10": 0.23289718639967072,
+   "11-20": 0.24188182773369724,
+   "21-30": 0.37963380136976577,
+   "31-40": 0.6484624140353412,
+   "41-60": 1.0,
+   "61-70": 1.0,
+   "71-80": 1.0,
+   "81-90": 1.0,
+   "91-99": 1.0
+  },
+  "F_N": 30,
+  "train": {
+   "A": {
+    "n_avail": 2369,
+    "net_per_avail": 9.248537090333475,
+    "net_total": 21909.784367,
+    "stranded_loss": -32893.339657,
+    "winning_unpaired": 31356.185493999998,
+    "sacrificed_profitable_pairs": 0.0,
+    "capital_seconds_per_avail": 66684.04872435627,
+    "markout60": 0.027598001713994763,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.6247361756015196,
+    "net_per_avail_ci": [
+     2.3296377437737448,
+     15.944294989869142
+    ],
+    "stranded_loss_per_avail_ci": [
+     -16.690708696074292,
+     -11.37900750021106
+    ],
+    "winning_unpaired_per_avail_ci": [
+     10.877709113127903,
+     15.990785181511187
+    ]
+   },
+   "B": {
+    "n_avail": 2369,
+    "net_per_avail": -0.7460915251160831,
+    "net_total": -1767.490823000001,
+    "stranded_loss": -12515.738819,
+    "winning_unpaired": 6813.104714,
+    "sacrificed_profitable_pairs": 571.0,
+    "capital_seconds_per_avail": 22546.973554727312,
+    "markout60": 0.022562930486827552,
+    "fill_freq": 0.24947235120303926,
+    "paired_rate_kept": 0.7631133671742809,
+    "net_per_avail_ci": [
+     -5.353980554664416,
+     3.282932893203882
+    ],
+    "stranded_loss_per_avail_ci": [
+     -7.712943953144786,
+     -3.3372086842549598
+    ],
+    "winning_unpaired_per_avail_ci": [
+     1.9363000476994512,
+     3.9428116048965807
+    ],
+    "vs_A": {
+     "delta_per_avail": -9.994628615449557,
+     "delta_ci": [
+      -15.028032783030815,
+      -4.699509667792317
+     ],
+     "p_one_sided": 1.0,
+     "se": 2.7031837756688932,
+     "mde80": 7.5689145718729005,
+     "placebo_percentile": 2.6
+    }
+   },
+   "C": {
+    "n_avail": 2369,
+    "net_per_avail": 2.0154679413254524,
+    "net_total": 4774.643552999997,
+    "stranded_loss": -14505.358799,
+    "winning_unpaired": 12982.762521999999,
+    "sacrificed_profitable_pairs": 444.0,
+    "capital_seconds_per_avail": 33286.916475666105,
+    "markout60": 0.02102796090739106,
+    "fill_freq": 0.3638666103841283,
+    "paired_rate_kept": 0.7679814385150812,
+    "net_per_avail_ci": [
+     -2.8148448577458853,
+     7.035916848459264
+    ],
+    "stranded_loss_per_avail_ci": [
+     -8.722183833262982,
+     -4.161089191642043
+    ],
+    "winning_unpaired_per_avail_ci": [
+     4.08903816209371,
+     7.015302103841282
+    ],
+    "vs_A": {
+     "delta_per_avail": -7.2330691490080214,
+     "delta_ci": [
+      -12.002698035880117,
+      -2.7543517969607425
+     ],
+     "p_one_sided": 0.999000499750125,
+     "se": 2.3548974850163926,
+     "mde80": 6.593712958045899,
+     "placebo_percentile": 18.0
+    }
+   },
+   "D": {
+    "n_avail": 2369,
+    "net_per_avail": 3.9410281004643295,
+    "net_total": 9336.295569999997,
+    "stranded_loss": -15437.382253,
+    "winning_unpaired": 17952.192071999998,
+    "sacrificed_profitable_pairs": 343.0,
+    "capital_seconds_per_avail": 41043.857941275644,
+    "markout60": 0.005564816920975096,
+    "fill_freq": 0.4605318699873364,
+    "paired_rate_kept": 0.7525206232813932,
+    "net_per_avail_ci": [
+     -1.7698444845926562,
+     9.485964316167157
+    ],
+    "stranded_loss_per_avail_ci": [
+     -9.021306772477839,
+     -4.471842005487548
+    ],
+    "winning_unpaired_per_avail_ci": [
+     6.009007649641198,
+     9.347345201772898
+    ],
+    "vs_A": {
+     "delta_per_avail": -5.307508989869143,
+     "delta_ci": [
+      -9.646431157450401,
+      -1.1284417353313647
+     ],
+     "p_one_sided": 0.993503248375812,
+     "se": 2.151184462777391,
+     "mde80": 6.023316495776694,
+     "placebo_percentile": 44.1
+    }
+   },
+   "E": {
+    "n_avail": 2369,
+    "net_per_avail": 7.159865317521232,
+    "net_total": 16961.7209372078,
+    "stranded_loss": -23327.150729242134,
+    "winning_unpaired": 25651.29019149383,
+    "sacrificed_profitable_pairs": 121.48029764218705,
+    "capital_seconds_per_avail": 57065.826592772355,
+    "markout60": 0.014523405356291227,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.6856246875286323,
+    "net_per_avail_ci": [
+     1.506709421382972,
+     12.895046398547068
+    ],
+    "stranded_loss_per_avail_ci": [
+     -12.603858145151221,
+     -7.681977035600851
+    ],
+    "winning_unpaired_per_avail_ci": [
+     9.00293708788687,
+     12.92700459953857
+    ],
+    "vs_A": {
+     "delta_per_avail": -2.0886717728122415,
+     "delta_ci": [
+      -4.461719987438584,
+      0.24991882150513087
+     ],
+     "p_one_sided": 0.967016491754123,
+     "se": 1.173329653961021,
+     "mde80": 3.2853230310908583,
+     "placebo_percentile": 59.099999999999994
+    }
+   },
+   "F": {
+    "n_avail": 2369,
+    "net_per_avail": 7.532963105479053,
+    "net_total": 17845.589596879876,
+    "stranded_loss": -12140.50913151689,
+    "winning_unpaired": 16704.648286393964,
+    "sacrificed_profitable_pairs": 334.53405714560483,
+    "capital_seconds_per_avail": 39435.45261909471,
+    "markout60": 0.0017500264269545824,
+    "fill_freq": 0.5609962009286619,
+    "paired_rate_kept": 0.6987754946341944,
+    "net_per_avail_ci": [
+     3.187744243505309,
+     12.03991385469823
+    ],
+    "stranded_loss_per_avail_ci": [
+     -6.6201029024132705,
+     -3.7636080080812016
+    ],
+    "winning_unpaired_per_avail_ci": [
+     5.734878613413373,
+     8.517031126385351
+    ],
+    "vs_A": {
+     "delta_per_avail": -1.7155739848544216,
+     "delta_ci": [
+      -6.92177347596909,
+      3.3582470667170656
+     ],
+     "p_one_sided": 0.7266366816591704,
+     "se": 2.6121497400163056,
+     "mde80": 7.314019272045655,
+     "placebo_percentile": 94.6
+    }
+   }
+  },
+  "holdout": {
+   "A": {
+    "n_avail": 1016,
+    "net_per_avail": -0.9309518759842564,
+    "net_total": -945.8471060000045,
+    "stranded_loss": -18977.092288,
+    "winning_unpaired": 15671.927915,
+    "sacrificed_profitable_pairs": 0.0,
+    "capital_seconds_per_avail": 85688.3781241565,
+    "markout60": 0.0035023032773493115,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.640748031496063,
+    "net_per_avail_ci": [
+     -14.736755499015752,
+     12.779824253937004
+    ],
+    "stranded_loss_per_avail_ci": [
+     -23.061256293307085,
+     -14.59337167913386
+    ],
+    "winning_unpaired_per_avail_ci": [
+     10.750337422244094,
+     21.360500761811025
+    ]
+   },
+   "B": {
+    "n_avail": 1016,
+    "net_per_avail": 2.4084439153543284,
+    "net_total": 2446.9790179999977,
+    "stranded_loss": -5168.5476659999995,
+    "winning_unpaired": 4886.214250999999,
+    "sacrificed_profitable_pairs": 221.0,
+    "capital_seconds_per_avail": 36317.85701179134,
+    "markout60": 0.0030626718663186916,
+    "fill_freq": 0.2785433070866142,
+    "paired_rate_kept": 0.7879858657243817,
+    "net_per_avail_ci": [
+     -6.763076094488192,
+     11.962044374015747
+    ],
+    "stranded_loss_per_avail_ci": [
+     -7.972261714566929,
+     -2.696019007874016
+    ],
+    "winning_unpaired_per_avail_ci": [
+     2.749698490157481,
+     7.299746049212597
+    ],
+    "vs_A": {
+     "delta_per_avail": 3.3393957913385846,
+     "delta_ci": [
+      -6.207030348425193,
+      12.91901771456693
+     ],
+     "p_one_sided": 0.24537731134432783,
+     "se": 4.906202891198695,
+     "mde80": 13.737368095356345,
+     "placebo_percentile": 81.3,
+     "p_holm": 1
+    }
+   },
+   "C": {
+    "n_avail": 1016,
+    "net_per_avail": 3.084254201771652,
+    "net_total": 3133.602268999998,
+    "stranded_loss": -7412.447196,
+    "winning_unpaired": 7158.437371,
+    "sacrificed_profitable_pairs": 152.0,
+    "capital_seconds_per_avail": 51631.032588543305,
+    "markout60": -0.0027311966190722743,
+    "fill_freq": 0.4251968503937008,
+    "paired_rate_kept": 0.7893518518518519,
+    "net_per_avail_ci": [
+     -6.7563620059055145,
+     13.66509641633858
+    ],
+    "stranded_loss_per_avail_ci": [
+     -10.660147078740158,
+     -4.435794888779528
+    ],
+    "winning_unpaired_per_avail_ci": [
+     4.612170563976378,
+     9.835801833661417
+    ],
+    "vs_A": {
+     "delta_per_avail": 4.0152060777559075,
+     "delta_ci": [
+      -4.660806402559053,
+      12.41187666830709
+     ],
+     "p_one_sided": 0.17991004497751126,
+     "se": 4.34811246149211,
+     "mde80": 12.174714892177906,
+     "placebo_percentile": 85.7,
+     "p_holm": 1
+    }
+   },
+   "D": {
+    "n_avail": 1016,
+    "net_per_avail": 2.7294037096456667,
+    "net_total": 2773.0741689999973,
+    "stranded_loss": -8872.466451,
+    "winning_unpaired": 8640.583331,
+    "sacrificed_profitable_pairs": 101.0,
+    "capital_seconds_per_avail": 60233.54034532481,
+    "markout60": -0.008422343953128084,
+    "fill_freq": 0.53248031496063,
+    "paired_rate_kept": 0.7763401109057301,
+    "net_per_avail_ci": [
+     -8.040216971456692,
+     14.107796151574801
+    ],
+    "stranded_loss_per_avail_ci": [
+     -12.288796217519684,
+     -5.503118904527559
+    ],
+    "winning_unpaired_per_avail_ci": [
+     5.810990030511811,
+     11.520506558070867
+    ],
+    "vs_A": {
+     "delta_per_avail": 3.6603555856299232,
+     "delta_ci": [
+      -4.339422511811021,
+      11.444495431102364
+     ],
+     "p_one_sided": 0.16991504247876063,
+     "se": 3.9983363607109226,
+     "mde80": 11.195341809990582,
+     "placebo_percentile": 83.89999999999999,
+     "p_holm": 1
+    }
+   },
+   "E": {
+    "n_avail": 1016,
+    "net_per_avail": 1.055932770387773,
+    "net_total": 1072.8276947139773,
+    "stranded_loss": -13856.78739420646,
+    "winning_unpaired": 12531.696634064327,
+    "sacrificed_profitable_pairs": 35.07558093643528,
+    "capital_seconds_per_avail": 76894.69755635866,
+    "markout60": -0.0018805718822995652,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.69537460048514,
+    "net_per_avail_ci": [
+     -10.778828753422625,
+     12.711311897633212
+    ],
+    "stranded_loss_per_avail_ci": [
+     -17.687556619777535,
+     -10.197522506694472
+    ],
+    "winning_unpaired_per_avail_ci": [
+     8.82119265824814,
+     16.29034117638013
+    ],
+    "vs_A": {
+     "delta_per_avail": 1.986884646372029,
+     "delta_ci": [
+      -2.012115750553755,
+      5.345007770065204
+     ],
+     "p_one_sided": 0.15742128935532235,
+     "se": 1.8865947319221146,
+     "mde80": 5.282465249381921,
+     "placebo_percentile": 72.8,
+     "p_holm": 1
+    }
+   },
+   "F": {
+    "n_avail": 1016,
+    "net_per_avail": 4.467141375822984,
+    "net_total": 4538.615637836152,
+    "stranded_loss": -8242.45250423744,
+    "winning_unpaired": 9108.980324685885,
+    "sacrificed_profitable_pairs": 100.39205600268328,
+    "capital_seconds_per_avail": 57157.36017438942,
+    "markout60": -0.0028977005641043765,
+    "fill_freq": 0.6368110236220472,
+    "paired_rate_kept": 0.7349754378673502,
+    "net_per_avail_ci": [
+     -7.283780626231115,
+     15.655589752020749
+    ],
+    "stranded_loss_per_avail_ci": [
+     -11.499636795324431,
+     -5.119280450706892
+    ],
+    "winning_unpaired_per_avail_ci": [
+     6.016073404168859,
+     12.32769739859816
+    ],
+    "vs_A": {
+     "delta_per_avail": 5.398093251807241,
+     "delta_ci": [
+      -1.440596340502377,
+      12.266235500889122
+     ],
+     "p_one_sided": 0.06596701649175413,
+     "se": 3.5336725031842757,
+     "mde80": 9.894283008915972,
+     "placebo_percentile": 91.60000000000001,
+     "p_holm": 1
+    }
+   }
+  }
+ },
+ "momoney": {
+  "n_train": 2393,
+  "n_holdout": 1026,
+  "e_weights": {
+   "1-10": 0.15203458130190006,
+   "11-20": 0.15599121053873616,
+   "21-30": 0.3826405118266794,
+   "31-40": 0.4165415015391735,
+   "41-60": 1.0,
+   "61-70": 1.0,
+   "71-80": 1.0,
+   "81-90": 1.0,
+   "91-99": 1.0
+  },
+  "F_N": 30,
+  "train": {
+   "A": {
+    "n_avail": 2393,
+    "net_per_avail": 8.301329412035098,
+    "net_total": 19865.081282999992,
+    "stranded_loss": -34537.159395,
+    "winning_unpaired": 33970.440184,
+    "sacrificed_profitable_pairs": 0.0,
+    "capital_seconds_per_avail": 67830.32626797075,
+    "markout60": 0.007865735208364335,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.6272461345591308,
+    "net_per_avail_ci": [
+     1.6921812432093557,
+     15.175807881320514
+    ],
+    "stranded_loss_per_avail_ci": [
+     -16.778008536982867,
+     -12.3312408587547
+    ],
+    "winning_unpaired_per_avail_ci": [
+     11.619154055996658,
+     16.987879035520265
+    ]
+   },
+   "B": {
+    "n_avail": 2393,
+    "net_per_avail": 1.3065084885081473,
+    "net_total": 3126.4748129999966,
+    "stranded_loss": -9943.795084,
+    "winning_unpaired": 8752.544874000001,
+    "sacrificed_profitable_pairs": 568.0,
+    "capital_seconds_per_avail": 22309.98430809904,
+    "markout60": 0.006601965183401338,
+    "fill_freq": 0.2498955286251567,
+    "paired_rate_kept": 0.7675585284280937,
+    "net_per_avail_ci": [
+     -2.190843655662351,
+     4.928426374425406
+    ],
+    "stranded_loss_per_avail_ci": [
+     -5.418744737150021,
+     -3.0323200087755957
+    ],
+    "winning_unpaired_per_avail_ci": [
+     2.4322680610112832,
+     4.914171274968658
+    ],
+    "vs_A": {
+     "delta_per_avail": -6.994820923526952,
+     "delta_ci": [
+      -12.535562358127871,
+      -1.451370927287922
+     ],
+     "p_one_sided": 0.991504247876062,
+     "se": 2.8595536786173477,
+     "mde80": 8.006750300128573,
+     "placebo_percentile": 33.2
+    }
+   },
+   "C": {
+    "n_avail": 2393,
+    "net_per_avail": 1.2431413685750086,
+    "net_total": 2974.8372949999957,
+    "stranded_loss": -13994.938342,
+    "winning_unpaired": 16187.217811999999,
+    "sacrificed_profitable_pairs": 464.0,
+    "capital_seconds_per_avail": 32935.23716506895,
+    "markout60": 0.0026175884611837432,
+    "fill_freq": 0.3606351859590472,
+    "paired_rate_kept": 0.7439165701042874,
+    "net_per_avail_ci": [
+     -3.4202782147931488,
+     6.048288142916839
+    ],
+    "stranded_loss_per_avail_ci": [
+     -7.4763967179272885,
+     -4.40792707062265
+    ],
+    "winning_unpaired_per_avail_ci": [
+     5.098392632678646,
+     8.548091931048893
+    ],
+    "vs_A": {
+     "delta_per_avail": -7.058188043460091,
+     "delta_ci": [
+      -11.703164975762641,
+      -2.5680582599247788
+     ],
+     "p_one_sided": 0.9985007496251874,
+     "se": 2.380237674368283,
+     "mde80": 6.664665488231193,
+     "placebo_percentile": 15.6
+    }
+   },
+   "D": {
+    "n_avail": 2393,
+    "net_per_avail": 2.186726022983701,
+    "net_total": 5232.835372999996,
+    "stranded_loss": -16428.165106,
+    "winning_unpaired": 19581.042652,
+    "sacrificed_profitable_pairs": 346.0,
+    "capital_seconds_per_avail": 41500.40583706937,
+    "markout60": -0.009412142383715679,
+    "fill_freq": 0.46677810279983284,
+    "paired_rate_kept": 0.7412712623097583,
+    "net_per_avail_ci": [
+     -2.903307258671125,
+     7.44444250313414
+    ],
+    "stranded_loss_per_avail_ci": [
+     -8.583383014208108,
+     -5.293007896364395
+    ],
+    "winning_unpaired_per_avail_ci": [
+     6.454821379857919,
+     10.110355539908065
+    ],
+    "vs_A": {
+     "delta_per_avail": -6.114603389051399,
+     "delta_ci": [
+      -10.489839441287087,
+      -1.6317124433765133
+     ],
+     "p_one_sided": 0.9965017491254373,
+     "se": 2.200713945450755,
+     "mde80": 6.161999047262113,
+     "placebo_percentile": 18.5
+    }
+   },
+   "E": {
+    "n_avail": 2393,
+    "net_per_avail": 4.183703989557872,
+    "net_total": 10011.603647011987,
+    "stranded_loss": -23008.858730766446,
+    "winning_unpaired": 26564.086252610443,
+    "sacrificed_profitable_pairs": 169.29812624171416,
+    "capital_seconds_per_avail": 55556.7464509328,
+    "markout60": -0.006051191007847023,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.6865578781076253,
+    "net_per_avail_ci": [
+     -1.2109449046292973,
+     9.89926618798317
+    ],
+    "stranded_loss_per_avail_ci": [
+     -11.606532148226757,
+     -7.904993872917063
+    ],
+    "winning_unpaired_per_avail_ci": [
+     9.294203485903894,
+     13.16227058893712
+    ],
+    "vs_A": {
+     "delta_per_avail": -4.117625422477228,
+     "delta_ci": [
+      -6.857343259516646,
+      -1.4381784361579666
+     ],
+     "p_one_sided": 0.9985007496251874,
+     "se": 1.3891562595901668,
+     "mde80": 3.8896375268524666,
+     "placebo_percentile": 14.2
+    }
+   },
+   "F": {
+    "n_avail": 2393,
+    "net_per_avail": 5.037239964990716,
+    "net_total": 12054.115236222784,
+    "stranded_loss": -13892.915770774916,
+    "winning_unpaired": 17396.01501626997,
+    "sacrificed_profitable_pairs": 338.14437777209065,
+    "capital_seconds_per_avail": 38932.73478543182,
+    "markout60": -0.016816475382862187,
+    "fill_freq": 0.5720852486418722,
+    "paired_rate_kept": 0.7106111195728987,
+    "net_per_avail_ci": [
+     0.6972355835287815,
+     9.479606223538497
+    ],
+    "stranded_loss_per_avail_ci": [
+     -7.303360185158986,
+     -4.424363393205893
+    ],
+    "winning_unpaired_per_avail_ci": [
+     5.905856892635708,
+     8.790561325013648
+    ],
+    "vs_A": {
+     "delta_per_avail": -3.2640894470443835,
+     "delta_ci": [
+      -8.150933709044553,
+      1.6741275633439294
+     ],
+     "p_one_sided": 0.9055472263868066,
+     "se": 2.5079225303471318,
+     "mde80": 7.022183084971968,
+     "placebo_percentile": 74.4
+    }
+   }
+  },
+  "holdout": {
+   "A": {
+    "n_avail": 1026,
+    "net_per_avail": 7.639574671539961,
+    "net_total": 7838.203613,
+    "stranded_loss": -15604.576264,
+    "winning_unpaired": 16750.156424,
+    "sacrificed_profitable_pairs": 0.0,
+    "capital_seconds_per_avail": 81008.71048703021,
+    "markout60": 0.0026549227711487994,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.6442495126705653,
+    "net_per_avail_ci": [
+     -4.971468765107217,
+     21.0914396539961
+    ],
+    "stranded_loss_per_avail_ci": [
+     -18.82404857017544,
+     -11.88473454483431
+    ],
+    "winning_unpaired_per_avail_ci": [
+     11.103203283625732,
+     22.70701930311891
+    ]
+   },
+   "B": {
+    "n_avail": 1026,
+    "net_per_avail": 4.915186153021442,
+    "net_total": 5042.980992999999,
+    "stranded_loss": -3955.248319,
+    "winning_unpaired": 5479.936815,
+    "sacrificed_profitable_pairs": 225.0,
+    "capital_seconds_per_avail": 30750.546648178362,
+    "markout60": 0.003571309528662936,
+    "fill_freq": 0.27582846003898637,
+    "paired_rate_kept": 0.7809187279151943,
+    "net_per_avail_ci": [
+     -3.084948388888891,
+     13.223010628654968
+    ],
+    "stranded_loss_per_avail_ci": [
+     -6.719909265107213,
+     -1.8924593869395712
+    ],
+    "winning_unpaired_per_avail_ci": [
+     3.14354120662768,
+     7.795876625730995
+    ],
+    "vs_A": {
+     "delta_per_avail": -2.7243885185185195,
+     "delta_ci": [
+      -13.569423672514619,
+      7.19739423294347
+     ],
+     "p_one_sided": 0.6956521739130435,
+     "se": 5.258106745780074,
+     "mde80": 14.722698888184206,
+     "placebo_percentile": 82.3,
+     "p_holm": 1
+    }
+   },
+   "C": {
+    "n_avail": 1026,
+    "net_per_avail": 2.6318334824561402,
+    "net_total": 2700.261153,
+    "stranded_loss": -5769.076007,
+    "winning_unpaired": 7474.554765000001,
+    "sacrificed_profitable_pairs": 166.0,
+    "capital_seconds_per_avail": 46255.568201325535,
+    "markout60": -0.004950778961328555,
+    "fill_freq": 0.4093567251461988,
+    "paired_rate_kept": 0.7880952380952381,
+    "net_per_avail_ci": [
+     -6.557605506822613,
+     12.487933230019491
+    ],
+    "stranded_loss_per_avail_ci": [
+     -8.780231169590644,
+     -3.079398230019493
+    ],
+    "winning_unpaired_per_avail_ci": [
+     4.884659078947369,
+     10.041551212475634
+    ],
+    "vs_A": {
+     "delta_per_avail": -5.007741189083821,
+     "delta_ci": [
+      -14.38310788693957,
+      3.5971735282651074
+     ],
+     "p_one_sided": 0.8600699650174912,
+     "se": 4.582473925603831,
+     "mde80": 12.830926991690726,
+     "placebo_percentile": 44.5,
+     "p_holm": 1
+    }
+   },
+   "D": {
+    "n_avail": 1026,
+    "net_per_avail": 4.11092456042885,
+    "net_total": 4217.808599,
+    "stranded_loss": -6343.472744,
+    "winning_unpaired": 8766.910415,
+    "sacrificed_profitable_pairs": 122.0,
+    "capital_seconds_per_avail": 53955.507451845035,
+    "markout60": -0.007164030766843646,
+    "fill_freq": 0.5116959064327485,
+    "paired_rate_kept": 0.7619047619047619,
+    "net_per_avail_ci": [
+     -5.96025971539961,
+     14.27404862280702
+    ],
+    "stranded_loss_per_avail_ci": [
+     -9.266982155945419,
+     -3.660161882066277
+    ],
+    "winning_unpaired_per_avail_ci": [
+     5.986275472709552,
+     11.418096972709554
+    ],
+    "vs_A": {
+     "delta_per_avail": -3.5286501111111113,
+     "delta_ci": [
+      -12.599478950292397,
+      4.865069900584796
+     ],
+     "p_one_sided": 0.7661169415292354,
+     "se": 4.478160678976669,
+     "mde80": 12.538849901134672,
+     "placebo_percentile": 53.2,
+     "p_holm": 1
+    }
+   },
+   "E": {
+    "n_avail": 1026,
+    "net_per_avail": 6.010554889533083,
+    "net_total": 6166.829316660943,
+    "stranded_loss": -9803.816354720093,
+    "winning_unpaired": 12430.481853422743,
+    "sacrificed_profitable_pairs": 50.5322185798808,
+    "capital_seconds_per_avail": 68822.8896481012,
+    "markout60": -0.00748243280364271,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.6974278293292732,
+    "net_per_avail_ci": [
+     -4.683089987296109,
+     16.727636047136542
+    ],
+    "stranded_loss_per_avail_ci": [
+     -12.904258512170916,
+     -6.941357323327258
+    ],
+    "winning_unpaired_per_avail_ci": [
+     9.14367208695109,
+     15.621065234697438
+    ],
+    "vs_A": {
+     "delta_per_avail": -1.6290197820068781,
+     "delta_ci": [
+      -7.400031846188638,
+      3.3759465729955274
+     ],
+     "p_one_sided": 0.7286356821589205,
+     "se": 2.6990382688960324,
+     "mde80": 7.55730715290889,
+     "placebo_percentile": 55.300000000000004,
+     "p_holm": 1
+    }
+   },
+   "F": {
+    "n_avail": 1026,
+    "net_per_avail": 7.111109342396011,
+    "net_total": 7295.998185298307,
+    "stranded_loss": -6347.357327327069,
+    "winning_unpaired": 8669.424759228963,
+    "sacrificed_profitable_pairs": 106.08282244367079,
+    "capital_seconds_per_avail": 53381.081870879556,
+    "markout60": 0.006593128720605072,
+    "fill_freq": 0.6491228070175439,
+    "paired_rate_kept": 0.7144769921928318,
+    "net_per_avail_ci": [
+     -2.3161966194118935,
+     17.029111529942497
+    ],
+    "stranded_loss_per_avail_ci": [
+     -9.386313983901815,
+     -3.6349087981688095
+    ],
+    "winning_unpaired_per_avail_ci": [
+     6.196504522642216,
+     11.030820384209806
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.5284653291439495,
+     "delta_ci": [
+      -9.556879971257555,
+      7.774096366863415
+     ],
+     "p_one_sided": 0.5237381309345327,
+     "se": 4.340127941091269,
+     "mde80": 12.152358235055551,
+     "placebo_percentile": 79.5,
+     "p_holm": 1
+    }
+   }
+  }
+ },
+ "ours_btc5m": {
+  "n_train": 25,
+  "n_holdout": 11,
+  "e_weights": {
+   "1-10": 0.5,
+   "11-20": 0.5,
+   "21-30": 0.5,
+   "31-40": 0.5,
+   "41-60": 0.5,
+   "61-70": 0.5,
+   "71-80": 0.5,
+   "81-90": 0.5,
+   "91-99": 0.5
+  },
+  "F_N": 15,
+  "train": {
+   "A": {
+    "n_avail": 25,
+    "net_per_avail": -0.0002479999999999999,
+    "net_total": -0.006199999999999997,
+    "stranded_loss": -0.08610000000000001,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 0.0,
+    "capital_seconds_per_avail": 19.76369248,
+    "markout60": -0.1002,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.88,
+    "net_per_avail_ci": [
+     -0.004604,
+     0.00358
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.007584,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "B": {
+    "n_avail": 25,
+    "net_per_avail": 0.0018360000000000004,
+    "net_total": 0.04590000000000001,
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 11.0,
+    "capital_seconds_per_avail": 10.25619616,
+    "markout60": -0.12863636363636363,
+    "fill_freq": 0.44,
+    "paired_rate_kept": 1.0,
+    "net_per_avail_ci": [
+     0.0010280000000000003,
+     0.0026800000000000005
+    ],
+    "stranded_loss_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.0020840000000000003,
+     "delta_ci": [
+      -0.0013679999999999999,
+      0.006252000000000001
+     ],
+     "p_one_sided": 0.1454272863568216,
+     "se": 0.001939817692675268,
+     "mde80": 0.00543148953949075,
+     "placebo_percentile": 100.0
+    }
+   },
+   "C": {
+    "n_avail": 25,
+    "net_per_avail": 0.0023560000000000005,
+    "net_total": 0.05890000000000001,
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 7.0,
+    "capital_seconds_per_avail": 13.318055320000001,
+    "markout60": -0.10400000000000001,
+    "fill_freq": 0.6,
+    "paired_rate_kept": 1.0,
+    "net_per_avail_ci": [
+     0.0015480000000000005,
+     0.003136000000000001
+    ],
+    "stranded_loss_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.0026040000000000004,
+     "delta_ci": [
+      -0.0007119999999999999,
+      0.006940000000000001
+     ],
+     "p_one_sided": 0.06746626686656672,
+     "se": 0.0019319346592170245,
+     "mde80": 0.005409417045807668,
+     "placebo_percentile": 99.9
+    }
+   },
+   "D": {
+    "n_avail": 25,
+    "net_per_avail": 0.0023560000000000005,
+    "net_total": 0.05890000000000001,
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 7.0,
+    "capital_seconds_per_avail": 13.318055320000001,
+    "markout60": -0.10400000000000001,
+    "fill_freq": 0.6,
+    "paired_rate_kept": 1.0,
+    "net_per_avail_ci": [
+     0.0015520000000000004,
+     0.003172
+    ],
+    "stranded_loss_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.0026040000000000004,
+     "delta_ci": [
+      -0.0006079999999999999,
+      0.006772
+     ],
+     "p_one_sided": 0.063968015992004,
+     "se": 0.0019205760490019655,
+     "mde80": 0.005377612937205503,
+     "placebo_percentile": 99.9
+    }
+   },
+   "E": {
+    "n_avail": 25,
+    "net_per_avail": -0.00012399999999999995,
+    "net_total": -0.0030999999999999986,
+    "stranded_loss": -0.043050000000000005,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 11.0,
+    "capital_seconds_per_avail": 9.88184624,
+    "markout60": -0.1002,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.88,
+    "net_per_avail_ci": [
+     -0.002396,
+     0.0018160000000000001
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.003744,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.00012399999999999995,
+     "delta_ci": [
+      -0.0017700000000000005,
+      0.0023500000000000005
+     ],
+     "p_one_sided": 0.43778110944527737,
+     "se": 0.0010403229640914404,
+     "mde80": 0.002912904299456033,
+     "placebo_percentile": 50.5
+    }
+   },
+   "F": {
+    "n_avail": 25,
+    "net_per_avail": 0.00033599999999999976,
+    "net_total": 0.008399999999999994,
+    "stranded_loss": -0.0148,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 15.5,
+    "capital_seconds_per_avail": 5.62585374,
+    "markout60": -0.08357142857142859,
+    "fill_freq": 0.56,
+    "paired_rate_kept": 0.9285714285714286,
+    "net_per_avail_ci": [
+     -0.0010680000000000004,
+     0.00126
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.001776,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.0005839999999999997,
+     "delta_ci": [
+      -0.0025340000000000007,
+      0.00456
+     ],
+     "p_one_sided": 0.4097951024487756,
+     "se": 0.0018247040210332744,
+     "mde80": 0.005109171258893168,
+     "placebo_percentile": 62.8
+    }
+   }
+  },
+  "holdout": {
+   "A": {
+    "n_avail": 11,
+    "net_per_avail": -0.0010999999999999996,
+    "net_total": -0.012099999999999996,
+    "stranded_loss": -0.04340000000000001,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 0.0,
+    "capital_seconds_per_avail": 19.071468272727273,
+    "markout60": 0.06318181818181817,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.8181818181818182,
+    "net_per_avail_ci": [
+     -0.00811818181818182,
+     0.003590909090909092
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.009290909090909093,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "B": {
+    "n_avail": 11,
+    "net_per_avail": 0.00171818181818182,
+    "net_total": 0.01890000000000002,
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 4.0,
+    "capital_seconds_per_avail": 10.69455190909091,
+    "markout60": 0.161,
+    "fill_freq": 0.45454545454545453,
+    "paired_rate_kept": 1.0,
+    "net_per_avail_ci": [
+     0.000654545454545455,
+     0.0028545454545454573
+    ],
+    "stranded_loss_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.00281818181818182,
+     "delta_ci": [
+      -0.0017090909090909073,
+      0.008581818181818184
+     ],
+     "p_one_sided": 0.12843578210894552,
+     "se": 0.002669181665521049,
+     "mde80": 0.007473708663458936,
+     "placebo_percentile": 99.8,
+     "p_holm": 1
+    }
+   },
+   "C": {
+    "n_avail": 11,
+    "net_per_avail": 0.00171818181818182,
+    "net_total": 0.01890000000000002,
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 4.0,
+    "capital_seconds_per_avail": 10.69455190909091,
+    "markout60": 0.161,
+    "fill_freq": 0.45454545454545453,
+    "paired_rate_kept": 1.0,
+    "net_per_avail_ci": [
+     0.0006181818181818195,
+     0.0029000000000000024
+    ],
+    "stranded_loss_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.00281818181818182,
+     "delta_ci": [
+      -0.0017090909090909086,
+      0.008890909090909093
+     ],
+     "p_one_sided": 0.12593703148425786,
+     "se": 0.0027744147997206714,
+     "mde80": 0.00776836143921788,
+     "placebo_percentile": 99.9,
+     "p_holm": 1
+    }
+   },
+   "D": {
+    "n_avail": 11,
+    "net_per_avail": 0.00171818181818182,
+    "net_total": 0.01890000000000002,
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 4.0,
+    "capital_seconds_per_avail": 10.69455190909091,
+    "markout60": 0.161,
+    "fill_freq": 0.45454545454545453,
+    "paired_rate_kept": 1.0,
+    "net_per_avail_ci": [
+     0.000654545454545455,
+     0.002863636363636365
+    ],
+    "stranded_loss_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.00281818181818182,
+     "delta_ci": [
+      -0.0017090909090909082,
+      0.009090909090909092
+     ],
+     "p_one_sided": 0.12893553223388307,
+     "se": 0.0027724036238978003,
+     "mde80": 0.00776273014691384,
+     "placebo_percentile": 99.8,
+     "p_holm": 1
+    }
+   },
+   "E": {
+    "n_avail": 11,
+    "net_per_avail": -0.0005499999999999998,
+    "net_total": -0.006049999999999998,
+    "stranded_loss": -0.021700000000000004,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 4.5,
+    "capital_seconds_per_avail": 9.535734136363637,
+    "markout60": 0.06318181818181817,
+    "fill_freq": 1.0,
+    "paired_rate_kept": 0.8181818181818182,
+    "net_per_avail_ci": [
+     -0.003945454545454545,
+     0.0017909090909090917
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.004836363636363638,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.0005499999999999998,
+     "delta_ci": [
+      -0.001790909090909091,
+      0.004059090909090909
+     ],
+     "p_one_sided": 0.37681159420289856,
+     "se": 0.0015089705508890537,
+     "mde80": 0.00422511754248935,
+     "placebo_percentile": 54.2,
+     "p_holm": 1
+    }
+   },
+   "F": {
+    "n_avail": 11,
+    "net_per_avail": -0.00015454545454545408,
+    "net_total": -0.001699999999999995,
+    "stranded_loss": -0.011900000000000003,
+    "winning_unpaired": 0,
+    "sacrificed_profitable_pairs": 6.0,
+    "capital_seconds_per_avail": 6.321225090909092,
+    "markout60": 0.06357142857142857,
+    "fill_freq": 0.6363636363636364,
+    "paired_rate_kept": 0.8571428571428571,
+    "net_per_avail_ci": [
+     -0.0026454545454545455,
+     0.0013818181818181828
+    ],
+    "stranded_loss_per_avail_ci": [
+     -0.003245454545454546,
+     0.0
+    ],
+    "winning_unpaired_per_avail_ci": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.0009454545454545455,
+     "delta_ci": [
+      -0.00258181818181818,
+      0.005754545454545454
+     ],
+     "p_one_sided": 0.37881059470264866,
+     "se": 0.002212326271234097,
+     "mde80": 0.006194513559455471,
+     "placebo_percentile": 47.099999999999994,
+     "p_holm": 1
+    }
+   }
+  }
+ }
+}

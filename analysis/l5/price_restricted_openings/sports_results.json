@@ -1,0 +1,1235 @@
+{
+ "label": "REPLAY/THEORETICAL; maker configs re-simulated (path-dependent); production controller FIRST-ORDER; rewards 0 credited",
+ "maker_cfg_B": {
+  "e_weights": {
+   "1-10": 0.5,
+   "11-20": 0.5,
+   "21-30": 0.5,
+   "31-40": 0.5,
+   "41-60": 0.5,
+   "61-70": 0.5,
+   "71-80": 0.5,
+   "81-90": 0.5,
+   "91-99": 0.5
+  },
+  "F_N": 15,
+  "train": {
+   "A": {
+    "n_avail": 65,
+    "net_per_avail": -0.006923076923076938,
+    "net_per_avail_ci": [
+     -0.39176923076923076,
+     0.4634615384615384
+    ],
+    "stranded_loss": -23.535,
+    "winning_unpaired": 24.06,
+    "matched_gross": 5.784166666666667,
+    "capital_seconds_per_avail": 20278.165284626266,
+    "markout60": -0.0384375,
+    "fills_per_avail": 1.9692307692307693,
+    "traded": 33,
+    "stranded_loss_ci_per_avail": [
+     -0.5626923076923077,
+     -0.19453846153846152
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.08807692307692307,
+     0.7211538461538461
+    ]
+   },
+   "B": {
+    "n_avail": 65,
+    "net_per_avail": -0.3326923076923077,
+    "net_per_avail_ci": [
+     -0.5938461538461539,
+     -0.09423076923076924
+    ],
+    "stranded_loss": -12.825,
+    "winning_unpaired": 0.0,
+    "matched_gross": -8.566666666666666,
+    "capital_seconds_per_avail": 8629.479699970392,
+    "markout60": -0.05072368421052632,
+    "fills_per_avail": 1.0,
+    "traded": 19,
+    "stranded_loss_ci_per_avail": [
+     -0.41192307692307695,
+     -0.03384615384615385
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.32576923076923076,
+     "delta_ci": [
+      -0.7956153846153846,
+      0.08961538461538461
+     ],
+     "p_one_sided": 0.9400299850074962,
+     "se": 0.22734650682304106,
+     "mde80": 0.636570219104515,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 62.0
+    }
+   },
+   "C": {
+    "n_avail": 65,
+    "net_per_avail": -0.43846153846153846,
+    "net_per_avail_ci": [
+     -0.6880769230769231,
+     -0.2280769230769231
+    ],
+    "stranded_loss": -10.875,
+    "winning_unpaired": 0.0,
+    "matched_gross": -16.825,
+    "capital_seconds_per_avail": 14073.188819242623,
+    "markout60": -0.048343253968253966,
+    "fills_per_avail": 1.1384615384615384,
+    "traded": 22,
+    "stranded_loss_ci_per_avail": [
+     -0.3396153846153846,
+     -0.03384615384615385
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.43153846153846154,
+     "delta_ci": [
+      -0.96,
+      0.025230769230769216
+     ],
+     "p_one_sided": 0.9700149925037481,
+     "se": 0.24877763870356515,
+     "mde80": 0.6965773883699824,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 42.0
+    }
+   },
+   "D": {
+    "n_avail": 65,
+    "net_per_avail": -0.43961538461538463,
+    "net_per_avail_ci": [
+     -0.6942307692307692,
+     -0.23038461538461538
+    ],
+    "stranded_loss": -10.875,
+    "winning_unpaired": 0.0,
+    "matched_gross": -16.5125,
+    "capital_seconds_per_avail": 16245.196519223178,
+    "markout60": -0.05043560606060606,
+    "fills_per_avail": 1.2307692307692308,
+    "traded": 22,
+    "stranded_loss_ci_per_avail": [
+     -0.34500000000000003,
+     -0.03384615384615385
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.4326923076923077,
+     "delta_ci": [
+      -1.0161538461538462,
+      0.01884615384615384
+     ],
+     "p_one_sided": 0.9705147426286856,
+     "se": 0.2570315292827525,
+     "mde80": 0.719688281991707,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 32.0
+    }
+   },
+   "E": {
+    "n_avail": 65,
+    "net_per_avail": -0.0783076923076923,
+    "net_per_avail_ci": [
+     -0.5311538461538461,
+     0.4187692307692307
+    ],
+    "stranded_loss": -29.95,
+    "winning_unpaired": 28.115,
+    "matched_gross": 5.270184740823967,
+    "capital_seconds_per_avail": 17697.346750777648,
+    "markout60": -0.03912295386904762,
+    "fills_per_avail": 2.7384615384615385,
+    "traded": 33,
+    "stranded_loss_ci_per_avail": [
+     -0.7284615384615385,
+     -0.24730769230769228
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.13707692307692307,
+     0.8190769230769231
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.07138461538461537,
+     "delta_ci": [
+      -0.4747692307692307,
+      0.3293846153846154
+     ],
+     "p_one_sided": 0.6296851574212894,
+     "se": 0.2008935042372645,
+     "mde80": 0.5625018118643406,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 28.0
+    }
+   },
+   "F": {
+    "n_avail": 65,
+    "net_per_avail": -0.0783076923076923,
+    "net_per_avail_ci": [
+     -0.5251538461538461,
+     0.37884615384615383
+    ],
+    "stranded_loss": -29.95,
+    "winning_unpaired": 28.115,
+    "matched_gross": 5.270184740823967,
+    "capital_seconds_per_avail": 17697.346750777648,
+    "markout60": -0.03912295386904762,
+    "fills_per_avail": 2.7384615384615385,
+    "traded": 33,
+    "stranded_loss_ci_per_avail": [
+     -0.7266923076923076,
+     -0.23584615384615384
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.14038461538461539,
+     0.8384615384615385
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.07138461538461537,
+     "delta_ci": [
+      -0.4852307692307692,
+      0.3191538461538462
+     ],
+     "p_one_sided": 0.6331834082958521,
+     "se": 0.19845239144466117,
+     "mde80": 0.5556666960450513,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 28.0
+    }
+   }
+  },
+  "holdout": {
+   "A": {
+    "n_avail": 84,
+    "net_per_avail": -0.45125000000000004,
+    "net_per_avail_ci": [
+     -1.0011904761904762,
+     0.16874999999999998
+    ],
+    "stranded_loss": -101.555,
+    "winning_unpaired": 73.06,
+    "matched_gross": 16.019413160369044,
+    "capital_seconds_per_avail": 49203.14818269698,
+    "markout60": -0.02816755148005148,
+    "fills_per_avail": 4.333333333333333,
+    "traded": 74,
+    "stranded_loss_ci_per_avail": [
+     -1.5233928571428572,
+     -0.9081547619047619
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.49202380952380953,
+     1.331190476190476
+    ]
+   },
+   "B": {
+    "n_avail": 84,
+    "net_per_avail": -0.15345238095238095,
+    "net_per_avail_ci": [
+     -0.4217261904761904,
+     0.1288690476190476
+    ],
+    "stranded_loss": -14.73,
+    "winning_unpaired": 16.045,
+    "matched_gross": -12.586753246753247,
+    "capital_seconds_per_avail": 30724.08477260621,
+    "markout60": -0.0320765128968254,
+    "fills_per_avail": 2.357142857142857,
+    "traded": 48,
+    "stranded_loss_ci_per_avail": [
+     -0.35642857142857143,
+     -0.04083333333333333
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.04345238095238096,
+     0.37869047619047624
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.29779761904761903,
+     "delta_ci": [
+      -0.3211309523809523,
+      0.89
+     ],
+     "p_one_sided": 0.15892053973013492,
+     "se": 0.30797881826916634,
+     "mde80": 0.8623406911536657,
+     "placebo_percentile": 83.3,
+     "sacrificed_matched_contracts_in_profitable_markets": 55.0
+    }
+   },
+   "C": {
+    "n_avail": 84,
+    "net_per_avail": -0.2627380952380952,
+    "net_per_avail_ci": [
+     -0.5761904761904761,
+     0.024642857142857147
+    ],
+    "stranded_loss": -21.61,
+    "winning_unpaired": 16.945,
+    "matched_gross": -15.636277056277056,
+    "capital_seconds_per_avail": 36053.24259403266,
+    "markout60": -0.030616129785247432,
+    "fills_per_avail": 2.642857142857143,
+    "traded": 51,
+    "stranded_loss_ci_per_avail": [
+     -0.4597619047619047,
+     -0.08369047619047619
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.04916666666666668,
+     0.38619047619047614
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.1885119047619048,
+     "delta_ci": [
+      -0.4761309523809524,
+      0.795595238095238
+     ],
+     "p_one_sided": 0.2783608195902049,
+     "se": 0.32055548654018834,
+     "mde80": 0.8975553623125273,
+     "placebo_percentile": 61.7,
+     "sacrificed_matched_contracts_in_profitable_markets": 46.0
+    }
+   },
+   "D": {
+    "n_avail": 84,
+    "net_per_avail": -0.2938690476190476,
+    "net_per_avail_ci": [
+     -0.5895833333333333,
+     0.01309523809523809
+    ],
+    "stranded_loss": -20.45,
+    "winning_unpaired": 18.28,
+    "matched_gross": -19.762559107559106,
+    "capital_seconds_per_avail": 39390.894098764715,
+    "markout60": -0.03326677489177489,
+    "fills_per_avail": 2.8333333333333335,
+    "traded": 55,
+    "stranded_loss_ci_per_avail": [
+     -0.455952380952381,
+     -0.07916666666666666
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.06874999999999999,
+     0.41904761904761906
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.1573809523809524,
+     "delta_ci": [
+      -0.5192261904761905,
+      0.7651785714285715
+     ],
+     "p_one_sided": 0.30684657671164417,
+     "se": 0.3291291485615294,
+     "mde80": 0.9215616159722823,
+     "placebo_percentile": 61.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 45.0
+    }
+   },
+   "E": {
+    "n_avail": 84,
+    "net_per_avail": -0.3686904761904762,
+    "net_per_avail_ci": [
+     -0.8535714285714286,
+     0.1404166666666667
+    ],
+    "stranded_loss": -75.245,
+    "winning_unpaired": 50.574999999999996,
+    "matched_gross": 24.32978363662052,
+    "capital_seconds_per_avail": 45020.378491618365,
+    "markout60": -0.027980503636753636,
+    "fills_per_avail": 6.25,
+    "traded": 74,
+    "stranded_loss_ci_per_avail": [
+     -1.1016666666666668,
+     -0.6920833333333333
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.2604761904761905,
+     1.0020833333333332
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.08255952380952383,
+     "delta_ci": [
+      -0.41065476190476186,
+      0.522202380952381
+     ],
+     "p_one_sided": 0.35082458770614694,
+     "se": 0.23372356316398102,
+     "mde80": 0.6544259768591468,
+     "placebo_percentile": 100.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 24.0
+    }
+   },
+   "F": {
+    "n_avail": 84,
+    "net_per_avail": -0.35708333333333336,
+    "net_per_avail_ci": [
+     -0.8226785714285715,
+     0.14404761904761906
+    ],
+    "stranded_loss": -74.685,
+    "winning_unpaired": 50.574999999999996,
+    "matched_gross": 24.898533636620517,
+    "capital_seconds_per_avail": 45013.96688090389,
+    "markout60": -0.02797558963183963,
+    "fills_per_avail": 6.238095238095238,
+    "traded": 74,
+    "stranded_loss_ci_per_avail": [
+     -1.091607142857143,
+     -0.6966666666666667
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.2577380952380952,
+     1.017202380952381
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.09416666666666668,
+     "delta_ci": [
+      -0.3673214285714285,
+      0.5425
+     ],
+     "p_one_sided": 0.3313343328335832,
+     "se": 0.22645986302996113,
+     "mde80": 0.6340876164838911,
+     "placebo_percentile": 100.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 23.0
+    }
+   }
+  }
+ },
+ "maker_cfg_C": {
+  "e_weights": {
+   "1-10": 0.5,
+   "11-20": 0.5,
+   "21-30": 0.5,
+   "31-40": 0.5,
+   "41-60": 0.5,
+   "61-70": 0.5,
+   "71-80": 0.5,
+   "81-90": 0.5,
+   "91-99": 0.5
+  },
+  "F_N": 15,
+  "train": {
+   "A": {
+    "n_avail": 65,
+    "net_per_avail": 0.09084615384615387,
+    "net_per_avail_ci": [
+     -0.44576923076923075,
+     0.6293846153846154
+    ],
+    "stranded_loss": -31.99,
+    "winning_unpaired": 31.93,
+    "matched_gross": 13.239485813893708,
+    "capital_seconds_per_avail": 19175.66658849936,
+    "markout60": -0.03981761532738095,
+    "fills_per_avail": 2.230769230769231,
+    "traded": 33,
+    "stranded_loss_ci_per_avail": [
+     -0.7776153846153845,
+     -0.25046153846153846
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.13846153846153847,
+     0.9176153846153846
+    ]
+   },
+   "B": {
+    "n_avail": 65,
+    "net_per_avail": -0.39776923076923076,
+    "net_per_avail_ci": [
+     -0.7173846153846154,
+     -0.0733076923076923
+    ],
+    "stranded_loss": -18.805,
+    "winning_unpaired": 5.02,
+    "matched_gross": -11.845567226890756,
+    "capital_seconds_per_avail": 9183.050330727156,
+    "markout60": -0.04223464912280702,
+    "fills_per_avail": 1.0923076923076922,
+    "traded": 19,
+    "stranded_loss_ci_per_avail": [
+     -0.5483846153846155,
+     -0.07307692307692308
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.23169230769230767
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.4886153846153846,
+     "delta_ci": [
+      -1.1823076923076925,
+      0.12315384615384614
+     ],
+     "p_one_sided": 0.9325337331334332,
+     "se": 0.33502280836557063,
+     "mde80": 0.9380638634235977,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 72.0
+    }
+   },
+   "C": {
+    "n_avail": 65,
+    "net_per_avail": -0.5606923076923077,
+    "net_per_avail_ci": [
+     -0.8849230769230768,
+     -0.2903076923076923
+    ],
+    "stranded_loss": -18.705,
+    "winning_unpaired": 0.0,
+    "matched_gross": -16.254835164835164,
+    "capital_seconds_per_avail": 14144.063269253125,
+    "markout60": -0.05324801587301587,
+    "fills_per_avail": 1.1538461538461537,
+    "traded": 22,
+    "stranded_loss_ci_per_avail": [
+     -0.5394615384615384,
+     -0.08346153846153846
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.6515384615384615,
+     "delta_ci": [
+      -1.3053846153846156,
+      -0.03538461538461536
+     ],
+     "p_one_sided": 0.9820089955022488,
+     "se": 0.3212791785784352,
+     "mde80": 0.8995817000196185,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 54.0
+    }
+   },
+   "D": {
+    "n_avail": 65,
+    "net_per_avail": -0.5410769230769231,
+    "net_per_avail_ci": [
+     -0.8633846153846153,
+     -0.2737692307692308
+    ],
+    "stranded_loss": -18.705,
+    "winning_unpaired": 0.0,
+    "matched_gross": -14.592335164835164,
+    "capital_seconds_per_avail": 16196.827323080373,
+    "markout60": -0.054282196969696966,
+    "fills_per_avail": 1.2461538461538462,
+    "traded": 22,
+    "stranded_loss_ci_per_avail": [
+     -0.5283846153846153,
+     -0.08384615384615385
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.6319230769230769,
+     "delta_ci": [
+      -1.2682307692307693,
+      -0.08053846153846157
+     ],
+     "p_one_sided": 0.9880059970014993,
+     "se": 0.302919760305805,
+     "mde80": 0.8481753288562539,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 45.0
+    }
+   },
+   "E": {
+    "n_avail": 65,
+    "net_per_avail": -0.10269230769230768,
+    "net_per_avail_ci": [
+     -0.4786153846153846,
+     0.27146153846153853
+    ],
+    "stranded_loss": -25.165,
+    "winning_unpaired": 19.075,
+    "matched_gross": 6.424313371269254,
+    "capital_seconds_per_avail": 17965.630021552894,
+    "markout60": -0.03833675200667388,
+    "fills_per_avail": 2.876923076923077,
+    "traded": 33,
+    "stranded_loss_ci_per_avail": [
+     -0.6293846153846153,
+     -0.20476923076923076
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.06492307692307692,
+     0.5789230769230769
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.19353846153846155,
+     "delta_ci": [
+      -0.6557692307692308,
+      0.15646153846153846
+     ],
+     "p_one_sided": 0.8390804597701149,
+     "se": 0.20463759369567514,
+     "mde80": 0.5729852623478904,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 36.0
+    }
+   },
+   "F": {
+    "n_avail": 65,
+    "net_per_avail": -0.10269230769230768,
+    "net_per_avail_ci": [
+     -0.4626153846153846,
+     0.2833846153846154
+    ],
+    "stranded_loss": -25.165,
+    "winning_unpaired": 19.075,
+    "matched_gross": 6.424313371269254,
+    "capital_seconds_per_avail": 17965.630021552894,
+    "markout60": -0.03833675200667388,
+    "fills_per_avail": 2.876923076923077,
+    "traded": 33,
+    "stranded_loss_ci_per_avail": [
+     -0.6128461538461538,
+     -0.19215384615384615
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.07576923076923078,
+     0.5762307692307692
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.19353846153846155,
+     "delta_ci": [
+      -0.6156153846153847,
+      0.1636923076923077
+     ],
+     "p_one_sided": 0.8275862068965517,
+     "se": 0.20085453675153708,
+     "mde80": 0.5623927029043038,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 36.0
+    }
+   }
+  },
+  "holdout": {
+   "A": {
+    "n_avail": 84,
+    "net_per_avail": -0.27999999999999997,
+    "net_per_avail_ci": [
+     -0.7277380952380952,
+     0.20672619047619045
+    ],
+    "stranded_loss": -73.955,
+    "winning_unpaired": 46.565,
+    "matched_gross": 18.345524409628897,
+    "capital_seconds_per_avail": 49420.76578327193,
+    "markout60": -0.029267696267696267,
+    "fills_per_avail": 4.654761904761905,
+    "traded": 74,
+    "stranded_loss_ci_per_avail": [
+     -1.1304166666666666,
+     -0.6426785714285714
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.27422619047619046,
+     0.8868452380952382
+    ]
+   },
+   "B": {
+    "n_avail": 84,
+    "net_per_avail": -0.2692857142857143,
+    "net_per_avail_ci": [
+     -0.5865476190476191,
+     0.032857142857142856
+    ],
+    "stranded_loss": -34.865,
+    "winning_unpaired": 4.984999999999999,
+    "matched_gross": 11.34205586080586,
+    "capital_seconds_per_avail": 31884.628401149057,
+    "markout60": -0.030905257936507936,
+    "fills_per_avail": 2.619047619047619,
+    "traded": 48,
+    "stranded_loss_ci_per_avail": [
+     -0.6486309523809525,
+     -0.1988095238095238
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.17803571428571427
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.010714285714285704,
+     "delta_ci": [
+      -0.5120833333333333,
+      0.5056547619047619
+     ],
+     "p_one_sided": 0.47176411794102946,
+     "se": 0.260503989836224,
+     "mde80": 0.7294111715414272,
+     "placebo_percentile": 21.7,
+     "sacrificed_matched_contracts_in_profitable_markets": 91.0
+    }
+   },
+   "C": {
+    "n_avail": 84,
+    "net_per_avail": -0.24273809523809525,
+    "net_per_avail_ci": [
+     -0.5642261904761905,
+     0.05767857142857141
+    ],
+    "stranded_loss": -32.805,
+    "winning_unpaired": 9.864999999999998,
+    "matched_gross": 6.376286630036629,
+    "capital_seconds_per_avail": 37265.73538152544,
+    "markout60": -0.02794514472455649,
+    "fills_per_avail": 2.857142857142857,
+    "traded": 51,
+    "stranded_loss_ci_per_avail": [
+     -0.6228571428571429,
+     -0.1910714285714286
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.29297619047619045
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.03726190476190476,
+     "delta_ci": [
+      -0.48642857142857143,
+      0.5464880952380953
+     ],
+     "p_one_sided": 0.45577211394302847,
+     "se": 0.2636698237490984,
+     "mde80": 0.7382755064974755,
+     "placebo_percentile": 34.300000000000004,
+     "sacrificed_matched_contracts_in_profitable_markets": 66.0
+    }
+   },
+   "D": {
+    "n_avail": 84,
+    "net_per_avail": -0.3592261904761905,
+    "net_per_avail_ci": [
+     -0.669047619047619,
+     -0.05720238095238095
+    ],
+    "stranded_loss": -31.34,
+    "winning_unpaired": 7.664999999999999,
+    "matched_gross": -2.661021062271063,
+    "capital_seconds_per_avail": 40486.185163623464,
+    "markout60": -0.03255595238095238,
+    "fills_per_avail": 3.0357142857142856,
+    "traded": 55,
+    "stranded_loss_ci_per_avail": [
+     -0.6036904761904762,
+     -0.17910714285714285
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.24184523809523806
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.07922619047619048,
+     "delta_ci": [
+      -0.6444047619047618,
+      0.4288690476190476
+     ],
+     "p_one_sided": 0.6251874062968515,
+     "se": 0.2669947495719055,
+     "mde80": 0.7475852988013354,
+     "placebo_percentile": 7.9,
+     "sacrificed_matched_contracts_in_profitable_markets": 57.0
+    }
+   },
+   "E": {
+    "n_avail": 84,
+    "net_per_avail": -0.3786904761904762,
+    "net_per_avail_ci": [
+     -0.749047619047619,
+     0.02547619047619047
+    ],
+    "stranded_loss": -61.79,
+    "winning_unpaired": 41.76,
+    "matched_gross": 7.873857917409389,
+    "capital_seconds_per_avail": 46358.495517186224,
+    "markout60": -0.028998859248859248,
+    "fills_per_avail": 6.440476190476191,
+    "traded": 74,
+    "stranded_loss_ci_per_avail": [
+     -0.9207738095238095,
+     -0.5571428571428572
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.2455952380952381,
+     0.8001190476190475
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.09869047619047618,
+     "delta_ci": [
+      -0.48541666666666666,
+      0.30755952380952384
+     ],
+     "p_one_sided": 0.6776611694152923,
+     "se": 0.20128777293264827,
+     "mde80": 0.5636057642114151,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 53.0
+    }
+   },
+   "F": {
+    "n_avail": 84,
+    "net_per_avail": -0.35970238095238094,
+    "net_per_avail_ci": [
+     -0.7153571428571428,
+     0.05898809523809523
+    ],
+    "stranded_loss": -60.655,
+    "winning_unpaired": 41.76,
+    "matched_gross": 8.943524584076055,
+    "capital_seconds_per_avail": 46354.55935468519,
+    "markout60": -0.028782643032643034,
+    "fills_per_avail": 6.440476190476191,
+    "traded": 74,
+    "stranded_loss_ci_per_avail": [
+     -0.9030357142857144,
+     -0.5491071428571429
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.236547619047619,
+     0.7976190476190477
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.07970238095238093,
+     "delta_ci": [
+      -0.4384523809523809,
+      0.28815476190476186
+     ],
+     "p_one_sided": 0.6371814092953523,
+     "se": 0.19349265137338342,
+     "mde80": 0.5417794238454735,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 53.0
+    }
+   }
+  }
+ },
+ "production_controller_first_order": {
+  "e_weights_from": "maker_cfg_C train",
+  "F_N": 15,
+  "train": {
+   "A": {
+    "n_avail": 65,
+    "net_per_avail": 0.05030769230769231,
+    "net_per_avail_ci": [
+     0.013230769230769232,
+     0.10215384615384616
+    ],
+    "stranded_loss": 0.0,
+    "winning_unpaired": 1.355,
+    "matched_gross": 1.915,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.4,
+    "traded": 8,
+    "stranded_loss_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.05692307692307692
+    ]
+   },
+   "B": {
+    "n_avail": 65,
+    "net_per_avail": 0.018923076923076924,
+    "net_per_avail_ci": [
+     0.0,
+     0.053384615384615385
+    ],
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0.925,
+    "matched_gross": 0.305,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.1076923076923077,
+    "traded": 3,
+    "stranded_loss_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.042692307692307696
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.031384615384615386,
+     "delta_ci": [
+      -0.06615384615384615,
+      -0.0052307692307692315
+     ],
+     "p_one_sided": 1.0,
+     "se": 0.01606797554456042,
+     "mde80": 0.044990331524769174,
+     "placebo_percentile": 43.2,
+     "sacrificed_matched_contracts_in_profitable_markets": 18.0
+    }
+   },
+   "C": {
+    "n_avail": 65,
+    "net_per_avail": 0.019846153846153847,
+    "net_per_avail_ci": [
+     0.0009230769230769231,
+     0.055230769230769236
+    ],
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0.925,
+    "matched_gross": 0.365,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.13846153846153847,
+    "traded": 4,
+    "stranded_loss_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.042692307692307696
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.03046153846153846,
+     "delta_ci": [
+      -0.06538461538461539,
+      -0.0047692307692307695
+     ],
+     "p_one_sided": 1.0,
+     "se": 0.016451871681977,
+     "mde80": 0.0460652407095356,
+     "placebo_percentile": 22.8,
+     "sacrificed_matched_contracts_in_profitable_markets": 16.0
+    }
+   },
+   "D": {
+    "n_avail": 65,
+    "net_per_avail": 0.02646153846153846,
+    "net_per_avail_ci": [
+     0.0018461538461538461,
+     0.06815384615384616
+    ],
+    "stranded_loss": 0.0,
+    "winning_unpaired": 1.355,
+    "matched_gross": 0.365,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.15384615384615385,
+    "traded": 5,
+    "stranded_loss_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.05692307692307692
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.023846153846153847,
+     "delta_ci": [
+      -0.06061538461538461,
+      0.0
+     ],
+     "p_one_sided": 1.0,
+     "se": 0.015842975167368222,
+     "mde80": 0.04436033046863102,
+     "placebo_percentile": 26.1,
+     "sacrificed_matched_contracts_in_profitable_markets": 16.0
+    }
+   },
+   "E": {
+    "n_avail": 65,
+    "net_per_avail": 0.025153846153846155,
+    "net_per_avail_ci": [
+     0.006076923076923077,
+     0.05007692307692308
+    ],
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0.6775,
+    "matched_gross": 0.9575,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.4,
+    "traded": 8,
+    "stranded_loss_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.027961538461538465
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.025153846153846155,
+     "delta_ci": [
+      -0.05061538461538462,
+      -0.006
+     ],
+     "p_one_sided": 1.0,
+     "se": 0.011558622621203976,
+     "mde80": 0.03236414333937113,
+     "placebo_percentile": 0.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 12.0
+    }
+   },
+   "F": {
+    "n_avail": 65,
+    "net_per_avail": 0.004076923076923077,
+    "net_per_avail_ci": [
+     0.0,
+     0.011461538461538462
+    ],
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0.215,
+    "matched_gross": 0.05,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.046153846153846156,
+    "traded": 2,
+    "stranded_loss_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.009923076923076923
+    ],
+    "vs_A": {
+     "delta_per_avail": -0.04623076923076923,
+     "delta_ci": [
+      -0.09661538461538462,
+      -0.00976923076923077
+     ],
+     "p_one_sided": 1.0,
+     "se": 0.02201809249859368,
+     "mde80": 0.0616506589960623,
+     "placebo_percentile": 10.2,
+     "sacrificed_matched_contracts_in_profitable_markets": 23.0
+    }
+   }
+  },
+  "holdout": {
+   "A": {
+    "n_avail": 84,
+    "net_per_avail": -0.0009523809523809526,
+    "net_per_avail_ci": [
+     -0.05321428571428572,
+     0.03821428571428572
+    ],
+    "stranded_loss": -2.3600000000000003,
+    "winning_unpaired": 0.81,
+    "matched_gross": 1.47,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.2619047619047619,
+    "traded": 13,
+    "stranded_loss_ci_per_avail": [
+     -0.07511904761904763,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.02619047619047619
+    ]
+   },
+   "B": {
+    "n_avail": 84,
+    "net_per_avail": 0.011785714285714285,
+    "net_per_avail_ci": [
+     0.002380952380952381,
+     0.025714285714285717
+    ],
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0.0,
+    "matched_gross": 0.99,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.14285714285714285,
+    "traded": 6,
+    "stranded_loss_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.01273809523809524,
+     "delta_ci": [
+      -0.023095238095238096,
+      0.06357142857142857
+     ],
+     "p_one_sided": 0.29235382308845576,
+     "se": 0.022304885562147058,
+     "mde80": 0.06245367957401176,
+     "placebo_percentile": 76.5,
+     "sacrificed_matched_contracts_in_profitable_markets": 6.0
+    }
+   },
+   "C": {
+    "n_avail": 84,
+    "net_per_avail": 0.016071428571428573,
+    "net_per_avail_ci": [
+     0.004285714285714286,
+     0.03011904761904762
+    ],
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0.0,
+    "matched_gross": 1.35,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.19047619047619047,
+    "traded": 8,
+    "stranded_loss_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.017023809523809524,
+     "delta_ci": [
+      -0.018095238095238095,
+      0.06535714285714286
+     ],
+     "p_one_sided": 0.2433783108445777,
+     "se": 0.021565357011010273,
+     "mde80": 0.06038299963082876,
+     "placebo_percentile": 88.2,
+     "sacrificed_matched_contracts_in_profitable_markets": 2.0
+    }
+   },
+   "D": {
+    "n_avail": 84,
+    "net_per_avail": 0.0036904761904761906,
+    "net_per_avail_ci": [
+     -0.04357142857142857,
+     0.037500000000000006
+    ],
+    "stranded_loss": -1.59,
+    "winning_unpaired": 0.55,
+    "matched_gross": 1.35,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.21428571428571427,
+    "traded": 10,
+    "stranded_loss_ci_per_avail": [
+     -0.056785714285714294,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.019642857142857146
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.004642857142857143,
+     "delta_ci": [
+      -0.010476190476190476,
+      0.0275
+     ],
+     "p_one_sided": 0.408295852073963,
+     "se": 0.01016668224025098,
+     "mde80": 0.02846671027270274,
+     "placebo_percentile": 65.7,
+     "sacrificed_matched_contracts_in_profitable_markets": 2.0
+    }
+   },
+   "E": {
+    "n_avail": 84,
+    "net_per_avail": -0.0004761904761904763,
+    "net_per_avail_ci": [
+     -0.02785714285714286,
+     0.019345238095238096
+    ],
+    "stranded_loss": -1.1800000000000002,
+    "winning_unpaired": 0.405,
+    "matched_gross": 0.735,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.2619047619047619,
+    "traded": 13,
+    "stranded_loss_ci_per_avail": [
+     -0.037559523809523813,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.012916666666666667
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.0004761904761904763,
+     "delta_ci": [
+      -0.019404761904761907,
+      0.028630952380952385
+     ],
+     "p_one_sided": 0.5307346326836582,
+     "se": 0.011905975844914707,
+     "mde80": 0.03333673236576118,
+     "placebo_percentile": 100.0,
+     "sacrificed_matched_contracts_in_profitable_markets": 9.0
+    }
+   },
+   "F": {
+    "n_avail": 84,
+    "net_per_avail": 0.00630952380952381,
+    "net_per_avail_ci": [
+     0.0007142857142857143,
+     0.012976190476190478
+    ],
+    "stranded_loss": 0.0,
+    "winning_unpaired": 0.13,
+    "matched_gross": 0.4,
+    "capital_seconds_per_avail": 0.0,
+    "markout60": null,
+    "fills_per_avail": 0.08333333333333333,
+    "traded": 4,
+    "stranded_loss_ci_per_avail": [
+     0.0,
+     0.0
+    ],
+    "winning_unpaired_ci_per_avail": [
+     0.0,
+     0.004642857142857143
+    ],
+    "vs_A": {
+     "delta_per_avail": 0.007261904761904763,
+     "delta_ci": [
+      -0.029523809523809525,
+      0.057857142857142864
+     ],
+     "p_one_sided": 0.3953023488255872,
+     "se": 0.022854323362809983,
+     "mde80": 0.06399210541586794,
+     "placebo_percentile": 61.199999999999996,
+     "sacrificed_matched_contracts_in_profitable_markets": 15.0
+    }
+   }
+  }
+ }
+}
