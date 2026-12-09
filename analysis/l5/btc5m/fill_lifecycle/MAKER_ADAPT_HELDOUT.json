@@ -1,0 +1,160 @@
+{
+ "label": "MODELED COUNTERFACTUAL; conservative trade-through fills; not realized",
+ "windows_total": 1093,
+ "clip": "0.17",
+ "room_per_window": "0.20",
+ "first_half": {
+  "span": [
+   "cpc-btc-updown-5m-2026-11-17-0000z",
+   "cpc-btc-updown-5m-2026-11-18-2125z"
+  ],
+  "adapt_backoff_rate": 0.4899,
+  "BASELINE": {
+   "windows": 546,
+   "fills": 10860,
+   "net_per_contract": -0.05252,
+   "net_per_capital_usd": -0.1079,
+   "windows_traded": 546,
+   "contracts": "1676.16",
+   "capital_usd": "815.8189",
+   "completed_gain": "-27.4126",
+   "residual_pnl": "-60.6163",
+   "net": "-88.0289"
+  },
+  "ADAPT": {
+   "windows": 546,
+   "fills": 10049,
+   "net_per_contract": -0.05259,
+   "net_per_capital_usd": -0.10724,
+   "windows_traded": 546,
+   "contracts": "1569.19",
+   "capital_usd": "769.5885",
+   "completed_gain": "-26.2176",
+   "residual_pnl": "-56.3109",
+   "net": "-82.5285"
+  },
+  "RANDOM": {
+   "windows": 546,
+   "fills": 10097,
+   "net_per_contract": -0.05303,
+   "net_per_capital_usd": -0.10977,
+   "windows_traded": 546,
+   "contracts": "1577.19",
+   "capital_usd": "761.9800",
+   "completed_gain": "-20.4585",
+   "residual_pnl": "-63.1815",
+   "net": "-83.6400"
+  },
+  "net_diff_ADAPT_minus_BASELINE_CI95": [
+   3.5211,
+   7.3763
+  ],
+  "net_diff_ADAPT_minus_RANDOM_CI95": [
+   -0.7731,
+   2.9268
+  ],
+  "net_diff_RANDOM_minus_BASELINE_CI95": [
+   2.5797,
+   6.2207
+  ]
+ },
+ "held_out": {
+  "span": [
+   "cpc-btc-updown-5m-2026-11-18-2130z",
+   "cpc-btc-updown-5m-2026-11-20-2055z"
+  ],
+  "adapt_backoff_rate": 0.4898,
+  "BASELINE": {
+   "windows": 547,
+   "fills": 10853,
+   "net_per_contract": -0.05204,
+   "net_per_capital_usd": -0.1066,
+   "windows_traded": 547,
+   "contracts": "1682.02",
+   "capital_usd": "821.1395",
+   "completed_gain": "-27.8143",
+   "residual_pnl": "-59.7152",
+   "net": "-87.5295"
+  },
+  "ADAPT": {
+   "windows": 547,
+   "fills": 10124,
+   "net_per_contract": -0.05293,
+   "net_per_capital_usd": -0.10766,
+   "windows_traded": 547,
+   "contracts": "1578.26",
+   "capital_usd": "775.9257",
+   "completed_gain": "-26.9251",
+   "residual_pnl": "-56.6106",
+   "net": "-83.5357"
+  },
+  "RANDOM": {
+   "windows": 547,
+   "fills": 10076,
+   "net_per_contract": -0.05264,
+   "net_per_capital_usd": -0.10862,
+   "windows_traded": 547,
+   "contracts": "1569.39",
+   "capital_usd": "760.5608",
+   "completed_gain": "-21.8869",
+   "residual_pnl": "-60.7239",
+   "net": "-82.6108"
+  },
+  "net_diff_ADAPT_minus_BASELINE_CI95": [
+   2.0292,
+   5.8495
+  ],
+  "net_diff_ADAPT_minus_RANDOM_CI95": [
+   -2.6422,
+   0.7645
+  ],
+  "net_diff_RANDOM_minus_BASELINE_CI95": [
+   2.9371,
+   6.6624
+  ],
+  "TAKER_SEL": {
+   "windows": 547,
+   "fills": 10853,
+   "net_per_contract": -0.05204,
+   "net_per_capital_usd": -0.1066,
+   "windows_traded": 547,
+   "contracts": "1682.02",
+   "capital_usd": "821.1395",
+   "completed_gain": "-27.8143",
+   "residual_pnl": "-59.7152",
+   "net": "-87.5295",
+   "taker_completions": 0,
+   "taker_qty": "0",
+   "locked_margin_per_ct": null,
+   "locked_margin_usd": 0.0,
+   "held_shares_settled_if_not_crossed_usd": 0.0,
+   "held_shares_ev_given_up_usd": 0.0,
+   "net_diff_vs_BASELINE_CI95": [
+    -0.0,
+    0.0
+   ]
+  },
+  "TAKER_ALWAYS": {
+   "windows": 547,
+   "fills": 11260,
+   "net_per_contract": -0.03554,
+   "net_per_capital_usd": -0.06636,
+   "windows_traded": 547,
+   "contracts": "2588.00",
+   "capital_usd": "1385.9778",
+   "completed_gain": "-91.9778",
+   "residual_pnl": "0.0000",
+   "net": "-91.9778",
+   "taker_completions": 9205,
+   "taker_qty": "1137.98",
+   "locked_margin_per_ct": -0.152,
+   "locked_margin_usd": -172.9734,
+   "held_shares_settled_if_not_crossed_usd": -149.793,
+   "held_shares_ev_given_up_usd": -92.4597,
+   "net_diff_vs_BASELINE_CI95": [
+    -7.7677,
+    -1.4241
+   ]
+  }
+ }
+}

@@ -1,0 +1,52 @@
+fills 194  windows 24  qty 9.19
+
+A. CONDITIONAL VALUE AT EXECUTION (qty-weighted, $/share; side mid - price)
+role    n    qty   v0     v5     v15    v30    v60    settle
+OPEN    24   1.90  +0.0059 -0.0023 -0.0168 -0.0166 -0.0382 +0.0439
+EXTEND  73   2.64  +0.0165 -0.0014 +0.0065 +0.0049 +0.0137 +0.0832
+OTHER   97   4.65  +0.0182 +0.0043 -0.0045 -0.0046 +0.0064 -0.0585
+ALL    194   9.19  +0.0151 +0.0013 -0.0039 -0.0043 -0.0007 +0.0034
+
+B. ADVERSE-FILL CLASSES (adverse = v30 < 0)
+class          fills   qty    $v30      $settle   share_of_adverse_$v30  95% CI $settle
+PRICE_MOVE       29   1.07   -0.1489   -0.1551                    32.3%  [-0.3269,+0.0188]
+STALE_QUOTE       2   0.07   -0.0069   -0.0365                     1.5%  [-0.0496,-0.0234]
+MODEL_ERROR      18   0.74   -0.0505   -0.1216                    11.0%  [-0.2444,+0.0132]
+QUEUE_SELECT     48   2.26   -0.2550   -0.1756                    55.3%  [-0.5344,+0.1685]
+OUTCOME_LOSS     37   2.31   +0.1747   -0.6442                      -    [-0.7936,-0.5131]
+NOT_ADVERSE      60   2.74   +0.2468   +1.1642                      -    [+0.9432,+1.4105]
+
+C. ADVERSE CLASSES BY ROLE (fills)
+OPEN   NOT_ADVERSE=9  OUTCOME_LOSS=4  PRICE_MOVE=1  QUEUE_SELECT=10
+EXTEND MODEL_ERROR=7  NOT_ADVERSE=30  OUTCOME_LOSS=11  PRICE_MOVE=12  QUEUE_SELECT=13
+OTHER  MODEL_ERROR=11  NOT_ADVERSE=21  OUTCOME_LOSS=22  PRICE_MOVE=16  QUEUE_SELECT=25  STALE_QUOTE=2
+
+D. quote age at fill: median 0.8s; filled within 2s of insert 135/194
+
+Source: dev/l5-btc5m-friday-reference data/{fills,steps,settlement}.csv
+(btc5m-campaign-20261204-1505z, 24 windows, venue-confirmed maker fills).
+The 1900z campaign (2026-12-09) has only 3 fills: not classified.
+
+HELD-OUT MAKER CORRECTION (MAKER_ADAPT_HELDOUT.json; maker_adapt_heldout.py)
+Recorded 2 s tapes 2026-11-17..20, 1093 windows, chronological halves,
+conservative trade-through fills, every residual settled. MODELED.
+Held-out (547 windows, 11-18 2130z .. 11-20 2055z):
+  arm           fills  contracts  completed  residual   net      net/ct
+  BASELINE      10853  1682.02    -27.81     -59.72    -87.53   -0.0520
+  ADAPT         10124  1578.26    -26.93     -56.61    -83.54   -0.0529
+  RANDOM(ctrl)  10076  1569.39    -21.89     -60.72    -82.61   -0.0526
+  ADAPT-BASELINE net CI95 [+2.03, +5.85]; ADAPT-RANDOM CI95 [-2.64, +0.76]
+VERDICT: the gain is fewer trades, not better fills. A random one-tick
+back-off at the same rate does as well; per contract and per $ of capital
+ADAPT is no better. Not evidence for enabling L5_BTC5M_MAKER_ADAPT.
+
+TAKER COMPLETION OF STRANDED LEGS (coordinator arm, same held-out half)
+  TAKER_SEL (taker_completion_qty, fee 0.11, slip 1 tick, haircut 0.25,
+  min_margin 0.01, HOLDING_DOMINATES): 0 completions. Refusals:
+  MARGIN_BELOW_MIN 8925, HOLDING_DOMINATES 844, PRICE_OUT_OF_RANGE 789.
+  Net identical to baseline (diff 0).
+  TAKER_ALWAYS (cross at ask + 0.11 p(1-p) fee, no checks): 9205
+  completions, 1137.98 ct, locked margin -0.152/ct (-$172.97); those held
+  shares would have settled -$149.79 (EV at decision -$92.46). Net -91.98
+  vs -87.53; diff CI95 [-7.77, -1.42]. Crossing to complete loses more
+  than the residual it removes. Depth assumed (tape has no size).
