@@ -1,4 +1,4 @@
-# Owner approval queue (consolidated) — updated 2026-12-09 01:45Z
+# Owner approval queue (consolidated) — updated 2026-12-09 02:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 The consolidated package is on #251 (comment 7536030251). Account figures are kept out of this public file.
@@ -9,7 +9,11 @@ The consolidated package is on #251 (comment 7536030251). Account figures are ke
 
 ## Items
 1. **BTC5m experiment, package A:** lane 7c53618e, package e0f8d6b1. Arming ≥25 min before T0, fresh preflight. Package B needs a separate approval, only after A ends cleanly.
-2. **Recorder book-cap:** code 8e34412e, package 54dc561d (deploy/RECORDER_BOOK_CAP_APPROVAL.md). Set PMUS_WS_LADDER_HISTORY=240, LADDER_LOG_CAP=80, TRADES_LOG=500, TRADES_LOG_MARKETS_PER_DOC=2. Rollback to deployment f3ceecd3.
+2. **Recorder.** Two options:
+   - (a) Book cap only: code 8e34412e, package 54dc561d.
+   - (b) Book cap plus bounded Sports coverage: code e3e31a5b, package 777d514b (deploy/RECORDER_SPORTS_COVERAGE_APPROVAL.md). Adds PMUS_WS_SPORTS_LEAGUES=nba,nhl,epl,lal,sea,ucl, SPORTS_MAX=12, LADDER_SPORTS=YES, BOOK_LOG_MARKETS_PER_DOC=2, Sports prefixes appended to BOOK_LOG_MARKETS, and RAW_GZIP_AFTER_HOURS=1.
+   Both options set LADDER_HISTORY=240, LADDER_LOG_CAP=80, TRADES_LOG=500, TRADES_LOG_MARKETS_PER_DOC=2.
+   Preconditions: confirm PMUS_WS_MAX_MARKETS ≥ 64. Rollback: deployment f3ceecd3.
 3. **Sports Win-Win shadow:** code 78a8e346, package 39d2a822 (deploy/SPORTS_SHADOW_APPROVAL.md). Set PMUS_SPORTS_WINWIN_CONTROLLER=1 and SPORTS_WINWIN_SHADOW=1. Start command unchanged; no railway.json.
 4. **Combined BTC5m release:** dcac069b (7c53618e + resident arming + runtime attestation, with the campaign-file hash). Cannot arm until the owner key is registered. Steps: the owner posts the public key hex and fingerprint, then approves the one-line registration commit, then approves the deploy of THAT new SHA.
 5. **Fresh-book check (default off):** 6cb0e555. Timing logs and a shadow run come first.
@@ -24,6 +28,11 @@ The consolidated package is on #251 (comment 7536030251). Account figures are ke
 - Accumulation paradigms: 02c9aa4c.
 - AS-binary quoting and queue calibration: 32c0b548.
 - BTC5m maker-hybrid reproduction: 4dfeecff (the +0.95c was a fill-model artefact).
+- BTC5m execution attribution: 7a50da2f.
+- Replay parity: 87f9c37a (order-level parity reached).
+- Frozen-controller replay: 0383c14a (controller parity not reached on recorder tape; 34/34 on lane inputs).
+- Sports fill calibration: bf59d71f (undecidable, no Sports coverage).
+- Wallet cohort: 9743143c (audit in progress).
 
 ## In progress
 - Sports cross-market arbitrage scanner.
