@@ -58,6 +58,7 @@ from src import l5_live_authorization as AUTH
 from src import l5_asset_spec as ASPEC
 from src import l5_btc5m_lifecycle as LC
 from src import l5_btc5m_order_stream as OSTREAM
+from src import l5_btc5m_resident_arming as RARM
 
 D = Decimal
 UTC = dt.timezone.utc
@@ -2561,7 +2562,9 @@ def resident_after_campaign(ex: Any, emit: Callable[[str, Any], None], *,
                                 lambda: dt.datetime.now(UTC)),
                             halt: Optional[Callable[[], Mapping[str, Any]]]
                             = None,
-                            max_passes: Optional[int] = None) -> int:
+                            max_passes: Optional[int] = None,
+                            rearm: Optional[Callable[[dt.datetime], bool]]
+                            = None) -> int:
     """After a campaign's NOT_AFTER: stay up, DISARMED, and keep reading.
 
     WHY. Observed 2026-11-21: the 06:20Z window closed, NOT_AFTER passed,
@@ -2631,6 +2634,11 @@ def resident_after_campaign(ex: Any, emit: Callable[[str, Any], None], *,
                  {"reason": wd.get("reason"), "source": "WATCHDOG",
                   "stop": unwound, "utc": now_.isoformat()})
             return 0
+        #: RESIDENT ARMING (default OFF): only here, after the latch and the
+        #: watchdog have been read clean this pass. The caller returns to
+        #: the persistent loop, whose gate re-checks everything.
+        if rearm is not None and rearm(now_):
+            return RESIDENT_REARMED
         t = getattr(ex, "transport", None)
         recon = ({"pending": [], "settled": [], "unreadable": [],
                   "deferred": [], "error": "NO_TRANSPORT"}
@@ -2666,6 +2674,48 @@ def resident_after_campaign(ex: Any, emit: Callable[[str, Any], None], *,
         if max_passes is not None and passes >= max_passes:
             return 0
         sleep(RESIDENT_POLL_S)
+
+
+def persistent_loop_wanted(env: Optional[Mapping[str, str]] = None) -> bool:
+    """Run the persistent (resident) loop?
+
+    As before when an envelope is configured. NEW, and only with BOTH
+    `L5_BTC5M_RESIDENT_ARMING=ON` and `L5_BTC5M_RESIDENT_WHEN_DISARMED=YES`:
+    a boot with NO envelope also enters it. `persistent_gate` then refuses
+    ENVELOPE_ABSENT (a benign, resident reason), the stored state is
+    written/kept at MONITOR, and the lane waits for a signed campaign. It
+    cannot trade until one arms it.
+    """
+    e = os.environ if env is None else env
+    if str(e.get(PMODE.ENVELOPE_ENV) or "").strip():
+        return True
+    return RARM.enabled(e) and \
+        str(e.get(RESIDENT_WHEN_DISARMED_ENV, "")).strip() == "YES"
+
+
+#: returned by `resident_after_campaign` when resident arming accepted a
+#: new signed campaign; never a process exit code the fleet sees.
+RESIDENT_REARMED = -75
+
+
+def resident_arming_poller(emit: Callable[[str, Any], None]
+                           ) -> Callable[[dt.datetime], bool]:
+    """`now -> armed?` for the resident loops. Always False while
+    `L5_BTC5M_RESIDENT_ARMING` is not ON. Never raises."""
+    ra = RARM.ResidentArming()
+
+    def poll(now_: dt.datetime) -> bool:
+        try:
+            rep = ra.poll(now=now_, halt=lambda: shared_halt(
+                (os.getenv(HALT_URL_ENV) or "").strip()))
+        except Exception as exc:                               # noqa: BLE001
+            rep = {"armed": False, "reason": "POLL_RAISED:%s"
+                   % type(exc).__name__}
+        if rep is None:
+            return False
+        emit("L5_BTC5M_RESIDENT_ARMING", dict(rep, utc=now_.isoformat()))
+        return rep.get("armed") is True
+    return poll
 
 
 #: the refusal `_submit` emits when the shared hold cannot be taken
@@ -5492,13 +5542,14 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     #: finished, so an uncertain order or unsettled inventory still
     #: occupies the shared account cap when the next window asks for
     #: room. Rolling forward never frees money that is still at risk.
-    if str(os.environ.get(PMODE.ENVELOPE_ENV) or "").strip():
+    if persistent_loop_wanted():
         row = REG.BY_STRATEGY[X.STRATEGY]
         emit("L5_BTC5M_PERSISTENT_START",
              {"strategy": X.STRATEGY, "series": row.prefix,
               "utc": dt.datetime.now(UTC).isoformat()})
         ref.start()
         _lc_marker = os.path.join(root, LC.MARKER_NAME)
+        _rarm_poll = resident_arming_poller(emit)
         while True:
             now_ = dt.datetime.now(UTC)
             #: HEALTH AND READINESS EVIDENCE BEFORE ANY BRANCH
@@ -5576,6 +5627,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                                   "read this lane's registry; an expired "
                                   "envelope is not permission to trade"),
                           "utc": now_.isoformat()})
+                if _rarm_poll(now_):
+                    continue      # ARMED: the gate above re-checks it all
                 time.sleep(15.0)
                 continue
             #: THE WATCHDOG'S HAND, TURNED INTO A DURABLE LATCH.
@@ -5658,7 +5711,11 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                         return 0
                     #: STAY READABLE. See `resident_after_campaign`: no
                     #: window is ever called from there.
-                    return resident_after_campaign(ex, emit)
+                    _rc = resident_after_campaign(ex, emit,
+                                                  rearm=_rarm_poll)
+                    if _rc == RESIDENT_REARMED:
+                        continue
+                    return _rc
             nxt = persistent_next(now=now_, prefix=row.prefix,
                                   horizon_s=row.horizon_s)
             if not nxt["ok"]:
