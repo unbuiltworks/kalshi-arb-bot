@@ -392,15 +392,18 @@ def run_window(m, tape, fv, schedule, *, input_mode="TAPE", lat=0.45, book_shift
     ws = ln.ws
     for i, (tw, usable, ceil, s) in enumerate(schedule):
         now = ws + tw
-        if input_mode == "INPUT" and s is not None:
+        lane_book = input_mode in ("INPUT", "BOOK_LANE") and s is not None
+        lane_p = input_mode in ("INPUT", "P_LANE") and s is not None
+        if lane_book:
             dd = s.get("depth_at_decision") or {}
             book = book_of(s.get("bid"), s.get("ask"), bid_sh=dd.get("bid_shares"), ask_sh=dd.get("ask_shares"))
-            p = s.get("p_up")
         else:
             r = tape.book(m, now + book_shift)
             book = book_of(r[1], r[2], bid_sh=r[3], ask_sh=r[4]) if (r is not None and usable) else book_of(None, None)
-            p = fv.p_up(m, now) if i > 0 else (None, None)
-            p = p[0]
+        if lane_p:
+            p = s.get("p_up")
+        else:
+            p = (fv.p_up(m, now) if i > 0 else (None, None))[0]
         ln.step(now, book, None if p is None else str(p), ceil)
     ln.close(ws + 300.0)
     return ln

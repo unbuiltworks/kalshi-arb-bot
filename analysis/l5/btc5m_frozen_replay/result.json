@@ -1,0 +1,393 @@
+{
+ "summaries": {
+  "TAPE": {
+   "tag": "TAPE",
+   "openings_matched": 16,
+   "side_ok": 34,
+   "side_px_ok": 16,
+   "pnl_live": -0.0183,
+   "pnl_rep": 0.0559,
+   "diff": 0.0742,
+   "windows_within_0.002": 30,
+   "orders_live": 106,
+   "orders_rep": 109,
+   "fills_live": 67,
+   "fills_rep": 69
+  },
+  "BOOK_LANE": {
+   "tag": "BOOK_LANE",
+   "openings_matched": 32,
+   "side_ok": 36,
+   "side_px_ok": 32,
+   "pnl_live": -0.0183,
+   "pnl_rep": -0.0693,
+   "diff": -0.051,
+   "windows_within_0.002": 32,
+   "orders_live": 106,
+   "orders_rep": 97,
+   "fills_live": 67,
+   "fills_rep": 66
+  },
+  "P_LANE": {
+   "tag": "P_LANE",
+   "openings_matched": 16,
+   "side_ok": 32,
+   "side_px_ok": 16,
+   "pnl_live": -0.0183,
+   "pnl_rep": 0.0541,
+   "diff": 0.0724,
+   "windows_within_0.002": 31,
+   "orders_live": 106,
+   "orders_rep": 111,
+   "fills_live": 67,
+   "fills_rep": 69
+  },
+  "INPUT": {
+   "tag": "INPUT",
+   "openings_matched": 34,
+   "side_ok": 36,
+   "side_px_ok": 34,
+   "pnl_live": -0.0183,
+   "pnl_rep": -0.069,
+   "diff": -0.0507,
+   "windows_within_0.002": 32,
+   "orders_live": 106,
+   "orders_rep": 98,
+   "fills_live": 67,
+   "fills_rep": 66
+  },
+  "TEMPLATE": {
+   "tag": "TEMPLATE",
+   "openings_matched": 13,
+   "side_ok": 29,
+   "side_px_ok": 13,
+   "pnl_live": -0.0183,
+   "pnl_rep": -0.0233,
+   "diff": -0.005,
+   "windows_within_0.002": 28,
+   "orders_live": 106,
+   "orders_rep": 95,
+   "fills_live": 67,
+   "fills_rep": 67
+  }
+ },
+ "opening_mismatch_causes": {
+  "STEP_SCHEDULE_NO_LANE_LOG": 2,
+  "BOOK_READ_RECORDER_VS_LANE_AUTH_WS": 16,
+  "FV_INPUT_TIMING": 1,
+  "BOOK_AND_FV_JOINTLY": 1
+ },
+ "pnl_mismatch_causes": {
+  "VENUE_LATER_FILL_OR_REJECT": 3,
+  "INPUT_DRIVEN(BOOK/FV/SCHEDULE)": 3
+ },
+ "opening_venue_outcome_live_vs_replay_INPUT": {
+  "REJECTED->REJECTED": 4,
+  "CANCELED->CANCELLED": 7,
+  "FILLED->FILLED": 17,
+  "REJECTED->FILLED": 5,
+  "FILLED->REJECTED": 1
+ },
+ "per_window": [
+  {
+   "window": "1630z",
+   "opening_ok": false,
+   "pnl_live": 0.004,
+   "pnl_replay": 0.0032,
+   "opening_cause": "STEP_SCHEDULE_NO_LANE_LOG"
+  },
+  {
+   "window": "1635z",
+   "opening_ok": false,
+   "pnl_live": 0.0036,
+   "pnl_replay": 0.0032,
+   "opening_cause": "STEP_SCHEDULE_NO_LANE_LOG"
+  },
+  {
+   "window": "1640z",
+   "opening_ok": false,
+   "pnl_live": -0.0245,
+   "pnl_replay": 0.003,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS",
+   "pnl_cause": "VENUE_LATER_FILL_OR_REJECT"
+  },
+  {
+   "window": "1645z",
+   "opening_ok": false,
+   "pnl_live": 0.0035,
+   "pnl_replay": 0.0035,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "1650z",
+   "opening_ok": false,
+   "pnl_live": 0.0028,
+   "pnl_replay": 0.0028,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "1655z",
+   "opening_ok": true,
+   "pnl_live": 0.0036,
+   "pnl_replay": 0.0036
+  },
+  {
+   "window": "1700z",
+   "opening_ok": false,
+   "pnl_live": -0.0296,
+   "pnl_replay": 0.002,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS",
+   "pnl_cause": "INPUT_DRIVEN(BOOK/FV/SCHEDULE)"
+  },
+  {
+   "window": "1705z",
+   "opening_ok": true,
+   "pnl_live": 0.0032,
+   "pnl_replay": 0.0032
+  },
+  {
+   "window": "1710z",
+   "opening_ok": false,
+   "pnl_live": 0.0054,
+   "pnl_replay": 0.0036,
+   "opening_cause": "FV_INPUT_TIMING"
+  },
+  {
+   "window": "1715z",
+   "opening_ok": false,
+   "pnl_live": 0.0045,
+   "pnl_replay": 0.0028,
+   "opening_cause": "BOOK_AND_FV_JOINTLY"
+  },
+  {
+   "window": "1720z",
+   "opening_ok": false,
+   "pnl_live": 0.004,
+   "pnl_replay": 0.004,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "1725z",
+   "opening_ok": true,
+   "pnl_live": 0.0032,
+   "pnl_replay": 0.0032
+  },
+  {
+   "window": "1845z",
+   "opening_ok": true,
+   "pnl_live": 0.0035,
+   "pnl_replay": 0.0035
+  },
+  {
+   "window": "1850z",
+   "opening_ok": true,
+   "pnl_live": 0.0028,
+   "pnl_replay": 0.0049,
+   "pnl_cause": "INPUT_DRIVEN(BOOK/FV/SCHEDULE)"
+  },
+  {
+   "window": "1855z",
+   "opening_ok": false,
+   "pnl_live": 0.0036,
+   "pnl_replay": 0.0036,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "1900z",
+   "opening_ok": false,
+   "pnl_live": 0.0064,
+   "pnl_replay": 0.0044,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "1905z",
+   "opening_ok": false,
+   "pnl_live": 0.0036,
+   "pnl_replay": 0.0045,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "1910z",
+   "opening_ok": true,
+   "pnl_live": 0.0036,
+   "pnl_replay": 0.0096,
+   "pnl_cause": "VENUE_LATER_FILL_OR_REJECT"
+  },
+  {
+   "window": "1915z",
+   "opening_ok": false,
+   "pnl_live": -0.032,
+   "pnl_replay": -0.0312,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "1920z",
+   "opening_ok": true,
+   "pnl_live": 0.003,
+   "pnl_replay": 0.0028
+  },
+  {
+   "window": "1925z",
+   "opening_ok": true,
+   "pnl_live": 0.0028,
+   "pnl_replay": 0.0028
+  },
+  {
+   "window": "1930z",
+   "opening_ok": true,
+   "pnl_live": 0.0032,
+   "pnl_replay": 0.0032
+  },
+  {
+   "window": "1935z",
+   "opening_ok": false,
+   "pnl_live": 0.0036,
+   "pnl_replay": 0.004,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "1940z",
+   "opening_ok": true,
+   "pnl_live": 0.0032,
+   "pnl_replay": 0.0035
+  },
+  {
+   "window": "2105z",
+   "opening_ok": true,
+   "pnl_live": 0.0028,
+   "pnl_replay": 0.0028
+  },
+  {
+   "window": "2110z",
+   "opening_ok": false,
+   "pnl_live": -0.0238,
+   "pnl_replay": -0.015,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS",
+   "pnl_cause": "INPUT_DRIVEN(BOOK/FV/SCHEDULE)"
+  },
+  {
+   "window": "2115z",
+   "opening_ok": false,
+   "pnl_live": 0.0028,
+   "pnl_replay": 0.0028,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "2120z",
+   "opening_ok": false,
+   "pnl_live": 0.0032,
+   "pnl_replay": 0.0036,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "2125z",
+   "opening_ok": true,
+   "pnl_live": 0.0036,
+   "pnl_replay": 0.0036
+  },
+  {
+   "window": "2130z",
+   "opening_ok": false,
+   "pnl_live": 0.004,
+   "pnl_replay": 0.0036,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "2135z",
+   "opening_ok": true,
+   "pnl_live": 0.0045,
+   "pnl_replay": 0.0045
+  },
+  {
+   "window": "2140z",
+   "opening_ok": true,
+   "pnl_live": 0.0032,
+   "pnl_replay": 0.0028
+  },
+  {
+   "window": "2145z",
+   "opening_ok": false,
+   "pnl_live": -0.0196,
+   "pnl_replay": -0.0196,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "2150z",
+   "opening_ok": false,
+   "pnl_live": 0.0036,
+   "pnl_replay": 0.0036,
+   "opening_cause": "BOOK_READ_RECORDER_VS_LANE_AUTH_WS"
+  },
+  {
+   "window": "2155z",
+   "opening_ok": true,
+   "pnl_live": 0.0032,
+   "pnl_replay": 0.0063,
+   "pnl_cause": "VENUE_LATER_FILL_OR_REJECT"
+  },
+  {
+   "window": "2200z",
+   "opening_ok": true,
+   "pnl_live": 0.0032,
+   "pnl_replay": 0.0032
+  }
+ ],
+ "labels": "REPLAY (offline). Window P&L is settlement arithmetic on simulated fills (replay) or venue-confirmed fills (live), not realized. Aggregates only; no order ids.",
+ "preregistration": "PREREGISTRATION.md, commit 4d4e60cb (pushed before any TAPE-mode result)",
+ "verdict": {
+  "O_openings_primary": "16/36 FAIL (>=30 required)",
+  "P_pnl_primary": "diff +0.0742 (|.|<=0.010 required) FAIL; windows within 0.002: 30/36 (>=32 required) FAIL",
+  "parity": "NOT REACHED",
+  "comparison": "NOT RUN (pre-registered stop)"
+ },
+ "fv_reproduction": {
+  "steps_with_lane_p_up": 1693,
+  "exact": 1034,
+  "within_0.01": 1424,
+  "rule": "bucket floor(now-1.35)"
+ },
+ "book_agreement": {
+  "lane_logged_book_equals_tape_ladder_top_at_step_start": 0.544,
+  "at_step_plus_0.398": 0.464,
+  "opening_steps_equal": "13/34",
+  "opening_step_bid_tape_minus_lane_ticks": {
+   "-7": 1,
+   "-6": 1,
+   "-4": 2,
+   "-2": 2,
+   "-1": 5,
+   "0": 13,
+   "1": 5,
+   "2": 3,
+   "3": 1,
+   "7": 1
+  }
+ },
+ "sensitivity_post_hoc": {
+  "TAPE_book_at_step_start": {
+   "openings": 20,
+   "diff": 0.0794,
+   "windows_within_0.002": 30
+  },
+  "TAPE_lat_0.38": {
+   "openings": 16,
+   "diff": 0.0385,
+   "windows": 29
+  },
+  "TAPE_lat_0.57": {
+   "openings": 16,
+   "diff": 0.0975,
+   "windows": 29
+  },
+  "BOOK_LANE_lat_0.38": {
+   "openings": 32,
+   "diff": -0.0638,
+   "windows": 31
+  },
+  "BOOK_LANE_lat_0.57": {
+   "openings": 32,
+   "diff": -0.0221,
+   "windows": 30
+  }
+ }
+}
