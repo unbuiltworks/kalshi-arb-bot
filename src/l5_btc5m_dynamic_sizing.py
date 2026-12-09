@@ -192,10 +192,37 @@ def _zero_all(res: Dict[str, Any], why: str) -> Dict[str, Any]:
     out["orders"] = [o for o in res.get("orders") or [] if o.get("op") != "PLACE"]
     dropped = len(res.get("orders") or []) - len(out["orders"])
     out["dynamic_sizing"] = {"on": True, "why": why, "dropped": dropped,
-                             "orders": []}
+                             "orders": [],
+                             "fixed_counterfactual": fixed_counterfactual(res)}
     if dropped and not out["orders"]:
         out["why"] = "DYNAMIC_SIZING_ZERO:" + why
     return out
+
+
+def fixed_counterfactual(res: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The PLACE orders the fixed controller constructed, before resizing
+    (side, price, qty, reason, post_only). Observability only."""
+    return [{"side": o.get("side"), "price": str(o.get("price")),
+             "qty": str(o.get("qty")), "reason": o.get("reason"),
+             "post_only": o.get("post_only")}
+            for o in res.get("orders") or [] if o.get("op") == "PLACE"]
+
+
+def _q4(x: Any) -> Optional[str]:
+    try:
+        return str(D(str(x)).quantize(D("0.0001")))
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
+def _binding(stages: List[tuple]) -> Optional[str]:
+    """Name of the stage that removed the most quantity (first on ties)."""
+    best, name = ZERO, None
+    for i in range(1, len(stages)):
+        drop = stages[i - 1][1] - stages[i][1]
+        if drop > best:
+            best, name = drop, stages[i][0]
+    return name
 
 
 def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
@@ -284,6 +311,7 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
             continue
         q = p if side == C.UP else ONE - p
         unc = sp.uncertainty * D(str(float(q * (ONE - q)) ** 0.5))
+        _ratio_raw = None
         edge = q - px - sp.maker_fee_per_ct - sp.adverse_allowance - unc
         w0 = _worst(inv, rest_fills)
         # the floor with THIS order filled (resting orders may or may not)
@@ -292,6 +320,7 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
         # credit only a floor improvement; a floor that worsens is bounded
         # by the loss-room cap below rather than penalised twice
         score = edge + sp.risk_weight * max(ZERO, hedge)
+        _ratio_raw = score / sp.ref_edge
         ratio = max(ZERO, min(sp.max_mult, score / sp.ref_edge))
         if edge <= ZERO and ratio > ONE:
             # a completion's floor credit may keep it at the clip, never
@@ -301,17 +330,52 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
             (f[2] for f in rest_fills if f[0] == side), ZERO)
         ifac = ONE / (ONE + sp.inventory_k * max(ZERO, same) / fixed)
         tq = fixed * ratio * tfac * ifac
+        _q_mult = tq
+        _dep_cap = None
         # depth: our own side's resting depth at the touch
         dep = _d(bk.get("bid_shares") if side == C.UP else bk.get("ask_shares"))
         if dep is not None and dep > 0:
+            _dep_cap = sp.depth_frac * dep
             tq = min(tq, sp.depth_frac * dep)
+        _q_depth = tq
         # loss room: shrink until the worst case fits
         tq = _floor(tq, step)
+        _q_floor = tq
         while tq > 0 and _worst(inv, rest_fills + [(side, px, tq)]) > room \
                 and _worst(inv, rest_fills + [(side, px, tq)]) > w0:
             tq = _floor(tq - step, step)
+        _q_room = tq
+        _min_ok = not (tq < min_qty)
         if tq < min_qty:
             tq = ZERO
+        # ---- observability only: nothing below feeds back into tq ----
+        _r1 = fixed * ratio
+        _stages = [("fixed", fixed), ("edge_ratio", _r1),
+                   ("time_factor", _r1 * tfac),
+                   ("inventory_factor", _q_mult), ("depth_cap", _q_depth),
+                   ("step_floor", _q_floor), ("loss_room", _q_room),
+                   ("min_qty", tq)]
+        _w_after = _worst(inv, rest_fills + [(side, px, _q_room)]) \
+            if _q_room > 0 else w0
+        tr.update(components={
+            "q": _q4(q), "raw_edge": _q4(q - px),
+            "maker_fee": _q4(sp.maker_fee_per_ct),
+            "adverse_allowance": _q4(sp.adverse_allowance),
+            "uncertainty_penalty": _q4(unc), "robust_edge": _q4(edge),
+            "hedge_per_ct": _q4(hedge), "score": _q4(score),
+            "ratio_pre_clamp": _q4(_ratio_raw), "ratio": _q4(ratio),
+            "time_factor": _q4(tfac), "inventory_factor": _q4(ifac),
+            "qty_after_multipliers": _q4(_q_mult),
+            "depth_visible": None if dep is None else str(dep),
+            "depth_cap": None if _dep_cap is None else _q4(_dep_cap),
+            "qty_after_depth": _q4(_q_depth),
+            "qty_after_floor": str(_q_floor), "loss_room": str(room),
+            "worst_before": _q4(w0), "worst_after": _q4(_w_after),
+            "worst_if_fixed_filled": _q4(w1),
+            "qty_after_loss_room": str(_q_room),
+            "min_qty": str(min_qty), "min_qty_ok": _min_ok,
+            "qty_pre_slots": str(tq)},
+            binding=_binding(_stages))
         tpx = ask if side == C.UP else ONE - bid
         tfee = sp.taker_fee_rate * tpx * (ONE - tpx)
         tr.update(q=str(q.quantize(D("0.0001"))),
@@ -332,6 +396,10 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
     for _, _, _, tr in sized[slots:]:
         tr["why"] = "SLOT_COMPETITION"
         tr["qty"] = "0"
+        tr["slot_result"] = "LOST"
+        tr["binding"] = "slot_competition"
+    for _, _, _, tr in keep:
+        tr["slot_result"] = "KEPT"
     kept_ids = {id(o) for _, _, o, _ in keep}
     new_orders = []
     for o in res.get("orders") or []:
@@ -343,7 +411,8 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
     out = dict(res)
     out["orders"] = new_orders
     out["dynamic_sizing"] = {"on": True, "why": None, "slots_free": slots,
-                             "orders": traces}
+                             "orders": traces,
+                             "fixed_counterfactual": fixed_counterfactual(res)}
     if not any(o.get("op") == "PLACE" for o in new_orders):
         out["why"] = "DYNAMIC_SIZING_ZERO:NO_POSITIVE_FEASIBLE_QTY"
     return out
@@ -361,3 +430,215 @@ def taker_config(params: Any) -> Dict[str, Any]:
             "max_usd": X.taker_completion_max_usd(),
             "slippage": D(X.taker_slippage_ticks()) * getattr(params, "tick", D("0.01")),
             "haircut": X.TAKER_DEPTH_HAIRCUT}
+
+
+# ===================================================================
+# CORRECTED SIZER (offline candidate; owner #251 19:07Z). Reached only
+# with L5_BTC5M_DYNAMIC_SIZING=ON *and* L5_BTC5M_SIZING_MODEL=CORRECTED.
+# Unset/CURRENT leaves `apply` (above) as the sizer, byte-identical.
+# Nothing here is deployed or approved.
+# ===================================================================
+MODEL_ENV = "L5_BTC5M_SIZING_MODEL"
+OPEN, EXTEND, COMPLETE = "OPEN", "EXTEND", "COMPLETE"
+
+
+def model(env: Optional[Dict[str, str]] = None) -> str:
+    """CURRENT (unset/empty/CURRENT), CORRECTED, or INVALID (fail closed)."""
+    e = os.environ if env is None else env
+    raw = (e.get(MODEL_ENV) or "").strip().upper()
+    if raw in ("", "CURRENT"):
+        return "CURRENT"
+    return "CORRECTED" if raw == "CORRECTED" else "INVALID"
+
+
+@dataclass(frozen=True)
+class CorrectedParams:
+    ref_edge: Decimal = D("0.05")          # marginal value at which the clip is used
+    adverse_allowance: Decimal = D("0.02")  # charged ONCE per order
+    uncertainty: Decimal = D("0.10")       # on the RESIDUAL branch only
+    #: conservative P(the opposite leg completes at maker | this leg fills).
+    #: Must come from settled/measured evidence; the default is a guess
+    #: chosen low on purpose and is calibrated offline per run.
+    p_complete: Decimal = D("0.30")
+    #: required locked margin per pair for a COMPLETE (1 - basis - px)
+    min_lock_margin: Decimal = D("0.00")
+    depth_frac: Decimal = D("0.10")
+    ramp_s: float = 60.0
+    min_t_left_s: float = 10.0
+    stale_s: float = 10.0
+    max_live: int = 2
+    max_mult: Decimal = D("2")
+    inventory_k: Decimal = D("0.5")
+    maker_fee_per_ct: Decimal = ZERO
+
+
+def classify(side: str, inv: Dict[str, tuple], rest_fills: List[tuple]) -> tuple:
+    """(kind, unmatched_other): COMPLETE when the OTHER side holds quantity
+    this side (held + resting) does not yet match; OPEN when nothing is held
+    on either side (resting legs of a straddle included); else EXTEND."""
+    other = "DOWN" if side == "UP" else "UP"
+    mine = inv[side][0] + sum((f[2] for f in rest_fills if f[0] == side), ZERO)
+    unm = inv[other][0] - mine
+    if unm > 0:
+        return COMPLETE, unm
+    flat = inv[side][0] == 0 and inv[other][0] == 0   # nothing HELD
+    return (OPEN if flat else EXTEND), ZERO
+
+
+def marginal_value(kind: str, *, q: Decimal, px: Decimal, other_px: Decimal,
+                   basis_other: Optional[Decimal], cp: CorrectedParams) -> Dict[str, Decimal]:
+    """Per-contract marginal settlement value of one add, net of costs.
+
+    COMPLETE: the fill converts held residual into a locked pair; the value
+    is the locked margin 1 - basis_other - px - fee - adverse. No
+    uncertainty haircut (it reduces risk) and no separate hedge credit
+    (that would count the same floor improvement twice).
+    OPEN/EXTEND: pi * pair margin (completed later at the opposite side's
+    current maker price, no price improvement assumed) + (1 - pi) *
+    robust directional residual (q - px - uncertainty), minus fee and
+    adverse once. Pairing is NOT assumed: pi is conservative."""
+    fee = cp.maker_fee_per_ct
+    if kind == COMPLETE:
+        lock = ONE - (basis_other or ONE) - px - fee
+        return {"lock_margin": lock, "value": lock - cp.adverse_allowance}
+    unc = cp.uncertainty * D(str(float(q * (ONE - q)) ** 0.5))
+    pair = ONE - px - other_px - 2 * fee
+    resid = q - px - fee - unc
+    v = cp.p_complete * pair + (ONE - cp.p_complete) * resid - cp.adverse_allowance
+    return {"pair_margin": pair, "residual_edge": resid,
+            "uncertainty_penalty": unc, "value": v}
+
+
+def apply_corrected(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
+                    inventory: Any, resting: Any, p_up: Any, p_age_s: Any = None,
+                    loss_room_usd: Any = None, window_s: float = 300.0,
+                    step: Decimal = D("0.01"), min_qty: Decimal = D("0.01"),
+                    cp: CorrectedParams = CorrectedParams()) -> Dict[str, Any]:
+    """Same contract as `apply`: never changes a price, never adds an order,
+    maker-only (any crossing PLACE is dropped), every hard cap downstream
+    unchanged; here: depth cap, loss room, min qty, time ramp, inventory
+    factor and the live-order slots are all kept."""
+    from src import l5_btc5m_controller as C
+    places = [o for o in res.get("orders") or [] if o.get("op") == "PLACE"]
+    if not places:
+        return res
+    p = _d(p_up)
+    if p is None or not (ZERO < p < ONE):
+        return _zero_all(res, "P_UNREADABLE")
+    try:
+        age = None if p_age_s is None else float(p_age_s)
+    except (TypeError, ValueError):
+        age = None
+    if age is None or age > cp.stale_s:
+        return _zero_all(res, "P_STALE")
+    inv = C._read_inventory(inventory)                         # noqa: SLF001
+    rest = C._read_resting(resting)                            # noqa: SLF001
+    if inv is None or rest is None:
+        return _zero_all(res, "STATE_UNREADABLE")
+    room = _d(loss_room_usd)
+    if room is None:
+        return _zero_all(res, "LOSS_ROOM_UNREADABLE")
+    try:
+        t_left = float(window_s) - float(t_in_window_s)
+    except (TypeError, ValueError):
+        return _zero_all(res, "TIME_UNREADABLE")
+    if t_left < cp.min_t_left_s:
+        return _zero_all(res, "TOO_LATE")
+    bk = book if isinstance(book, dict) else {}
+    bid, ask = _d(bk.get("bid")), _d(bk.get("ask"))
+    if bid is None or ask is None:
+        return _zero_all(res, "BOOK_UNREADABLE")
+    tfac = min(ONE, D(str(t_left / cp.ramp_s))) if cp.ramp_s > 0 else ONE
+    cancelled = {o.get("id") for o in res.get("orders") or [] if o.get("op") == "CANCEL"}
+    live_rest = [r for r in rest if r["id"] not in cancelled]
+    rest_fills = [(r["side"], r["price"], r["qty"]) for r in live_rest]
+    slots = max(0, int(cp.max_live) - len(live_rest))
+    traces, sized = [], []
+    for o in places:
+        side, px, fixed = o["side"], _d(o["price"]), _d(o["qty"])
+        tr = {"side": side, "price": str(px), "fixed_qty": str(fixed),
+              "reason": o.get("reason"), "model": "CORRECTED"}
+        if px is None or fixed is None or fixed <= 0:
+            tr.update(qty="0", why="UNREADABLE")
+            traces.append(tr)
+            continue
+        if o.get("post_only") is False:
+            tr.update(qty="0", why="CROSSING_NOT_SIZED")    # maker-only
+            traces.append(tr)
+            continue
+        other = C.DOWN if side == C.UP else C.UP
+        q = p if side == C.UP else ONE - p
+        other_px = (ONE - ask) if side == C.UP else bid       # opposite maker bid
+        kind, unm = classify(side, inv, rest_fills)
+        basis = (inv[other][1] / inv[other][0]) if inv[other][0] > 0 else None
+        mv = marginal_value(kind, q=q, px=px, other_px=other_px,
+                            basis_other=basis, cp=cp)
+        v = mv["value"]
+        if kind == COMPLETE:
+            ok = mv["lock_margin"] >= cp.min_lock_margin and v > 0
+            ratio = min(cp.max_mult, v / cp.ref_edge) if ok else ZERO
+            ratio = max(ratio, ONE) if ok else ZERO   # a fee-safe lock keeps the clip
+            tq = min(fixed * ratio, unm)              # never over-complete
+            ifac = ONE
+        else:
+            ratio = max(ZERO, min(cp.max_mult, v / cp.ref_edge))
+            same = inv[side][0] - inv[other][0] + sum(
+                (f[2] for f in rest_fills if f[0] == side), ZERO)
+            ifac = ONE / (ONE + cp.inventory_k * max(ZERO, same) / fixed)
+            tq = fixed * ratio * ifac
+        tq = tq * tfac
+        q_mult = tq
+        dep = _d(bk.get("bid_shares") if side == C.UP else bk.get("ask_shares"))
+        dcap = cp.depth_frac * dep if dep is not None and dep > 0 else None
+        if dcap is not None:
+            tq = min(tq, dcap)
+        q_depth = tq
+        w0 = _worst(inv, rest_fills)
+        tq = _floor(tq, step)
+        q_floor = tq
+        while tq > 0 and _worst(inv, rest_fills + [(side, px, tq)]) > room \
+                and _worst(inv, rest_fills + [(side, px, tq)]) > w0:
+            tq = _floor(tq - step, step)
+        q_room = tq
+        if tq < min_qty:
+            tq = ZERO
+        stages = [("fixed", fixed), ("value_ratio", fixed * ratio * ifac),
+                  ("time_factor", q_mult), ("depth_cap", q_depth),
+                  ("step_floor", q_floor), ("loss_room", q_room), ("min_qty", tq)]
+        tr.update(kind=kind, qty=str(tq), binding=_binding(stages),
+                  components={k: _q4(x) for k, x in mv.items()} | {
+                      "q": _q4(q), "other_px": _q4(other_px),
+                      "p_complete": _q4(cp.p_complete), "ratio": _q4(ratio),
+                      "time_factor": _q4(tfac), "inventory_factor": _q4(ifac),
+                      "unmatched_other": str(unm),
+                      "depth_visible": None if dep is None else str(dep),
+                      "depth_cap": None if dcap is None else _q4(dcap),
+                      "qty_after_depth": _q4(q_depth), "qty_after_floor": str(q_floor),
+                      "qty_after_loss_room": str(q_room), "loss_room": str(room),
+                      "worst_before": _q4(w0)})
+        traces.append(tr)
+        if tq > 0:
+            sized.append((v * tq, tq, o, tr))
+    sized.sort(key=lambda x: x[0], reverse=True)
+    keep = sized[:slots]
+    for _, _, _, tr in sized[slots:]:
+        tr.update(why="SLOT_COMPETITION", qty="0", slot_result="LOST",
+                  binding="slot_competition")
+    for _, _, _, tr in keep:
+        tr["slot_result"] = "KEPT"
+    new_orders = []
+    for o in res.get("orders") or []:
+        if o.get("op") != "PLACE":
+            new_orders.append(o)
+        else:
+            hit = next((t for _, t, oo, _ in keep if oo is o), None)
+            if hit is not None:
+                new_orders.append(dict(o, qty=hit))
+    out = dict(res)
+    out["orders"] = new_orders
+    out["dynamic_sizing"] = {"on": True, "model": "CORRECTED", "why": None,
+                             "slots_free": slots, "orders": traces,
+                             "fixed_counterfactual": fixed_counterfactual(res)}
+    if not any(o.get("op") == "PLACE" for o in new_orders):
+        out["why"] = "DYNAMIC_SIZING_ZERO:NO_POSITIVE_FEASIBLE_QTY"
+    return out

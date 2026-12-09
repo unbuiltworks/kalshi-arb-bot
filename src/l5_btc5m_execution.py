@@ -4810,6 +4810,10 @@ class Btc5mExecutor:
             report["action"], report["why"] = "CONTROLLER_ERROR", type(exc).__name__
             return done()
         report["action"], report["why"] = decision["action"], decision["why"]
+        #: DYNAMIC SIZING TRACE (observability only): present only when the
+        #: sizing layer ran, so a flag-off step reports byte-identically.
+        if isinstance(decision.get("dynamic_sizing"), Mapping):
+            report["dynamic_sizing"] = decision["dynamic_sizing"]
         if isinstance((decision.get("evaluation") or {}).get("accumulation"),
                       Mapping):
             report["accumulation_eval"] = dict(

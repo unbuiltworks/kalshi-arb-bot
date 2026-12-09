@@ -1,0 +1,75 @@
+-1900z t=   8.9 UP   px=0.0700 q=0.1047 raw=0.0347 unc=0.0306 robust=-0.0159 hedge=-0.0700 ratio=-0.3190->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=12.6900(vis 126.9000) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=   8.9 DOWN px=0.9200 q=0.8953 raw=-0.0247 unc=0.0306 robust=-0.0753 hedge=-0.9200 ratio=-1.5055->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=10.0000(vis 100.0000) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  14.1 UP   px=0.1400 q=0.1541 raw=0.0141 unc=0.0361 robust=-0.0420 hedge=-0.1400 ratio=-0.8402->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=21.5000(vis 215.0000) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  14.1 DOWN px=0.8500 q=0.8459 raw=-0.0041 unc=0.0361 robust=-0.0602 hedge=-0.8500 ratio=-1.2040->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=111.0000(vis 1110.0000) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  19.1 UP   px=0.1000 q=0.1514 raw=0.0514 unc=0.0358 robust=-0.0044 hedge=-0.1000 ratio=-0.0887->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=38.8000(vis 388.0000) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  19.1 DOWN px=0.8900 q=0.8486 raw=-0.0414 unc=0.0358 robust=-0.0973 hedge=-0.8900 ratio=-1.9451->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=1.5000(vis 15.0000) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  24.3 UP   px=0.0600 q=0.0735 raw=0.0135 unc=0.0261 robust=-0.0326 hedge=-0.0600 ratio=-0.6521->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=129.9270(vis 1299.2700) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  24.3 DOWN px=0.9300 q=0.9265 raw=-0.0035 unc=0.0261 robust=-0.0496 hedge=-0.9300 ratio=-0.9916->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=19.6240(vis 196.2400) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  29.4 UP   px=0.0500 q=0.0428 raw=-0.0072 unc=0.0202 robust=-0.0474 hedge=-0.0500 ratio=-0.9489->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=19.8660(vis 198.6600) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  29.4 DOWN px=0.9400 q=0.9572 raw=0.0172 unc=0.0202 robust=-0.0230 hedge=-0.9400 ratio=-0.4607->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=241.0460(vis 2410.4600) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  34.5 UP   px=0.0500 q=0.0431 raw=-0.0069 unc=0.0203 robust=-0.0472 hedge=-0.0500 ratio=-0.9440->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=133.0000(vis 1330.0000) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  34.5 DOWN px=0.9400 q=0.9569 raw=0.0169 unc=0.0203 robust=-0.0234 hedge=-0.9400 ratio=-0.4685->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=17.9210(vis 179.2100) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  39.6 UP   px=0.0600 q=0.0334 raw=-0.0266 unc=0.0180 robust=-0.0645 hedge=-0.0600 ratio=-1.2909->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=4.6970(vis 46.9700) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  39.6 DOWN px=0.9300 q=0.9666 raw=0.0366 unc=0.0180 robust=-0.0014 hedge=-0.9300 ratio=-0.0281->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=36.5000(vis 365.0000) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  44.7 UP   px=0.1000 q=0.0445 raw=-0.0555 unc=0.0206 robust=-0.0962 hedge=-0.1000 ratio=-1.9230->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=67.0590(vis 670.5900) floor=0 room=0 w=0.0000->0.0000 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[('DOWN', '0.89', '0.02')]
+-1900z t=  44.7 DOWN px=0.8900 q=0.9555 raw=0.0655 unc=0.0206 robust=0.0249 hedge=-0.8900 ratio=0.4985->0.4985 tf=1.0000 if=1.0000 mult=0.0848 dcap=12.5000(vis 125.0000) floor=0.08 room=0.08 w=0.0000->0.0712 fixed=0.17 CUR=0.08[edge_ratio] COR=0.04[OPEN/value_ratio] live=[('DOWN', '0.89', '0.02')]
+-1900z t=  50.4 UP   px=0.0700 q=0.0349 raw=-0.0351 unc=0.0184 robust=-0.0734 hedge=0.0347 ratio=-1.1215->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=18.5780(vis 185.7800) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  55.6 UP   px=0.0400 q=0.0170 raw=-0.0230 unc=0.0129 robust=-0.0559 hedge=0.0647 ratio=-0.4710->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=133.5470(vis 1335.4700) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  60.7 UP   px=0.0400 q=0.0167 raw=-0.0233 unc=0.0128 robust=-0.0561 hedge=0.0647 ratio=-0.4752->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=176.2860(vis 1762.8600) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  65.8 UP   px=0.0700 q=0.0521 raw=-0.0179 unc=0.0222 robust=-0.0602 hedge=0.0347 ratio=-0.8560->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=143.9690(vis 1439.6900) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  70.9 UP   px=0.0400 q=0.0755 raw=0.0355 unc=0.0264 robust=-0.0109 hedge=0.0647 ratio=0.4286->0.4286 tf=1.0000 if=1.0000 mult=0.0729 dcap=66.3130(vis 663.1300) floor=0.07 room=0.07 w=0.0178->0.0178 fixed=0.17 CUR=0.07[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  76.0 UP   px=0.0300 q=0.0369 raw=0.0069 unc=0.0189 robust=-0.0319 hedge=0.0747 ratio=0.1084->0.1084 tf=1.0000 if=1.0000 mult=0.0184 dcap=262.8320(vis 2628.3200) floor=0.01 room=0.01 w=0.0178->0.0178 fixed=0.17 CUR=0.01[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  81.1 UP   px=0.0400 q=0.0446 raw=0.0046 unc=0.0206 robust=-0.0360 hedge=0.0647 ratio=-0.0734->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=70.4010(vis 704.0100) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  86.2 UP   px=0.0300 q=0.0522 raw=0.0222 unc=0.0222 robust=-0.0200 hedge=0.0747 ratio=0.3467->0.3467 tf=1.0000 if=1.0000 mult=0.0589 dcap=218.3260(vis 2183.2600) floor=0.05 room=0.05 w=0.0178->0.0178 fixed=0.17 CUR=0.05[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  91.3 UP   px=0.0500 q=0.0638 raw=0.0138 unc=0.0244 robust=-0.0307 hedge=0.0547 ratio=-0.0664->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=79.5400(vis 795.4000) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t=  96.4 UP   px=0.0400 q=0.0546 raw=0.0146 unc=0.0227 robust=-0.0281 hedge=0.0647 ratio=0.0848->0.0848 tf=1.0000 if=1.0000 mult=0.0144 dcap=50.6620(vis 506.6200) floor=0.01 room=0.01 w=0.0178->0.0178 fixed=0.17 CUR=0.01[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t= 101.5 UP   px=0.0500 q=0.0620 raw=0.0120 unc=0.0241 robust=-0.0321 hedge=0.0547 ratio=-0.0958->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=58.7600(vis 587.6000) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t= 106.6 UP   px=0.0400 q=0.0423 raw=0.0023 unc=0.0201 robust=-0.0378 hedge=0.0647 ratio=-0.1094->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=227.3690(vis 2273.6900) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t= 111.8 UP   px=0.0500 q=0.0501 raw=0.0001 unc=0.0218 robust=-0.0417 hedge=0.0547 ratio=-0.2878->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=173.7600(vis 1737.6000) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t= 116.9 UP   px=0.1000 q=0.1047 raw=0.0047 unc=0.0306 robust=-0.0459 hedge=0.0047 ratio=-0.8715->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=5.0000(vis 50.0000) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t= 122.0 UP   px=0.1000 q=0.1196 raw=0.0196 unc=0.0325 robust=-0.0328 hedge=0.0047 ratio=-0.6093->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=150.3600(vis 1503.6000) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t= 127.1 UP   px=0.0700 q=0.0667 raw=-0.0033 unc=0.0249 robust=-0.0483 hedge=0.0347 ratio=-0.6180->0.0000 tf=1.0000 if=1.0000 mult=0.0000 dcap=235.6120(vis 2356.1200) floor=0 room=0 w=0.0178->0.0178 fixed=0.17 CUR=0[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t= 132.2 UP   px=0.0600 q=0.1010 raw=0.0410 unc=0.0301 robust=-0.0091 hedge=0.0447 ratio=0.2649->0.2649 tf=1.0000 if=1.0000 mult=0.0450 dcap=223.6680(vis 2236.6800) floor=0.04 room=0.04 w=0.0178->0.0178 fixed=0.17 CUR=0.04[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t= 137.3 UP   px=0.0700 q=0.1111 raw=0.0411 unc=0.0314 robust=-0.0103 hedge=0.0347 ratio=0.1414->0.1414 tf=1.0000 if=1.0000 mult=0.0240 dcap=56.7600(vis 567.6000) floor=0.02 room=0.02 w=0.0178->0.0178 fixed=0.17 CUR=0.02[edge_ratio] COR=0[OPEN/value_ratio] live=[]
+-1900z t= 142.4 UP   px=0.0400 q=0.1187 raw=0.0787 unc=0.0323 robust=0.0264 hedge=0.0647 ratio=1.1742->1.1742 tf=1.0000 if=1.0000 mult=0.1996 dcap=0.3000(vis 3.0000) floor=0.19 room=0.19 w=0.0178->0.0178 fixed=0.17 CUR=0.19[step_floor] COR=0.05[OPEN/value_ratio] live=[('UP', '0.04', '0.02')]
+
+=== per-window aggregate ===
+cpc-btc-updown-5m-2026-12-09-1900z {
+ "fixed_place_orders": 35,
+ "decisions": 27,
+ "cur_sized_zero": 27,
+ "cor_sized_zero": 33,
+ "cur_binding": {
+  "edge_ratio": 34,
+  "step_floor": 1
+ },
+ "cor_binding": {
+  "value_ratio": 35
+ },
+ "cor_kind": {
+  "OPEN": 35
+ },
+ "median_robust_edge": "-0.0360",
+ "median_raw_edge": "0.0069",
+ "fixed_notional_usd": "1.5215",
+ "cur_notional_usd": "0.0876",
+ "cor_notional_usd": "0.0376",
+ "live_placements": [
+  [
+   "DOWN",
+   "0.89",
+   "0.02"
+  ],
+  [
+   "DOWN",
+   "0.89",
+   "0.02"
+  ],
+  [
+   "UP",
+   "0.04",
+   "0.02"
+  ]
+ ]
+}

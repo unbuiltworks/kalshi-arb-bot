@@ -2524,6 +2524,20 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
         return res
     if m == "INVALID":
         return DS.fail_closed(res, "FLAG_INVALID")
+    #: CORRECTED SIZER (offline candidate): only with a second explicit
+    #: switch; unset keeps `DS.apply` exactly as before.
+    sm = DS.model()
+    if sm == "INVALID":
+        return DS.fail_closed(res, "SIZING_MODEL_INVALID")
+    if sm == "CORRECTED":
+        try:
+            return DS.apply_corrected(
+                res, book=book, t_in_window_s=t_in_window_s,
+                inventory=inventory, resting=resting, p_up=p_up,
+                p_age_s=p_age_s, loss_room_usd=loss_room_usd,
+                min_qty=params.min_qty)
+        except Exception as exc:                               # noqa: BLE001
+            return DS.fail_closed(res, "SIZING_ERROR:%s" % type(exc).__name__)
     try:
         return DS.apply(res, book=book, t_in_window_s=t_in_window_s,
                         inventory=inventory, resting=resting, p_up=p_up,

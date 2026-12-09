@@ -194,6 +194,25 @@ def compact_action_eval(a: Any) -> Any:
     return out
 
 
+def dynamic_sizing_step_fields(rep: Any) -> Dict[str, Any]:
+    """`dynamic_sizing` (compact) and `fixed_counterfactual` for the STEP
+    line, or {} when absent. Carries only sizing numbers, sides, prices and
+    reasons (no account or credential fields). Never raises."""
+    try:
+        ds = rep.get("dynamic_sizing") if isinstance(rep, Mapping) else None
+        if not isinstance(ds, Mapping):
+            return {}
+        body = {k: v for k, v in ds.items() if k != "fixed_counterfactual"}
+        body["orders"] = [{k: v for k, v in (o or {}).items()
+                           if k != "taker_eval"}
+                          for o in ds.get("orders") or []]
+        return {"dynamic_sizing": _sle_plain(body),
+                "fixed_counterfactual": _sle_plain(
+                    ds.get("fixed_counterfactual") or [])}
+    except Exception as exc:                                   # noqa: BLE001
+        return {"dynamic_sizing": {"error": type(exc).__name__}}
+
+
 def step_log_eval_fields(rep: Any) -> Dict[str, Any]:
     """The extra STEP-log keys, or {} when the switch is off. Pure apart
     from the one environment read; never raises."""
@@ -4843,6 +4862,10 @@ class Session:
                     **({"opening_legs": _sle_plain(
                         rep.get("opening_legs"))}
                        if rep.get("opening_legs") else {}),
+                    #: DYNAMIC SIZING per-order component traces and the
+                    #: unresized fixed PLACE orders. Absent when the
+                    #: sizing layer did not run (flag off: byte-identical).
+                    **dynamic_sizing_step_fields(rep),
                     **step_log_eval_fields(rep),
                     **wake_log_fields(self, _wk),
                     #: ACCUMULATION CAMPAIGN (logging only; present only
