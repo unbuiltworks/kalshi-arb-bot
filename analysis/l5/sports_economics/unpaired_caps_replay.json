@@ -1,0 +1,107 @@
+{
+ "label": "OFFLINE REPLAY over venue-reported fills at venue settlement prices; NOT realized, NOT a profit rule; caps derived in-sample from the same data",
+ "markets": 69,
+ "fills": 211,
+ "arms": {
+  "baseline_all_fills": {
+   "total_usd": -18.65,
+   "matched_usd": 4.79,
+   "residual_usd": -23.43,
+   "negative_markets_sum_usd": -28.27,
+   "worst10_sum_usd": -21.69,
+   "fills_kept": 211,
+   "delta_vs_baseline_usd": 0.0,
+   "delta_ci95_bootstrap": [
+    0.0,
+    0.0
+   ],
+   "markets_changed": 0,
+   "by_category_usd": {
+    "other": -1.32,
+    "table_tennis": -10.91,
+    "tennis": -8.59,
+    "us_major": 2.18
+   }
+  },
+  "static_category_caps": {
+   "total_usd": -9.72,
+   "matched_usd": 2.8,
+   "residual_usd": -12.52,
+   "negative_markets_sum_usd": -15.64,
+   "worst10_sum_usd": -12.97,
+   "fills_kept": 121,
+   "delta_vs_baseline_usd": 8.93,
+   "delta_ci95_bootstrap": [
+    -0.64,
+    20.97
+   ],
+   "markets_changed": 29,
+   "by_category_usd": {
+    "other": -1.32,
+    "table_tennis": -2.8,
+    "tennis": -7.03,
+    "us_major": 1.43
+   }
+  },
+  "static_caps_plus_adaptive": {
+   "total_usd": -6.69,
+   "matched_usd": 2.13,
+   "residual_usd": -8.82,
+   "negative_markets_sum_usd": -9.73,
+   "worst10_sum_usd": -8.04,
+   "fills_kept": 92,
+   "delta_vs_baseline_usd": 11.95,
+   "delta_ci95_bootstrap": [
+    -1.09,
+    26.84
+   ],
+   "markets_changed": 40,
+   "by_category_usd": {
+    "other": -1.32,
+    "table_tennis": -2.28,
+    "tennis": -4.52,
+    "us_major": 1.43
+   }
+  },
+  "uniform_default_cap_only": {
+   "total_usd": -18.65,
+   "matched_usd": 4.79,
+   "residual_usd": -23.43,
+   "negative_markets_sum_usd": -28.27,
+   "worst10_sum_usd": -21.69,
+   "fills_kept": 211,
+   "delta_vs_baseline_usd": 0.0,
+   "delta_ci95_bootstrap": [
+    0.0,
+    0.0
+   ],
+   "markets_changed": 0,
+   "by_category_usd": {
+    "other": -1.32,
+    "table_tennis": -10.91,
+    "tennis": -8.59,
+    "us_major": 2.18
+   }
+  },
+  "uniform_default_cap_plus_adaptive": {
+   "total_usd": -10.17,
+   "matched_usd": 3.95,
+   "residual_usd": -14.12,
+   "negative_markets_sum_usd": -17.49,
+   "worst10_sum_usd": -12.27,
+   "fills_kept": 182,
+   "delta_vs_baseline_usd": 8.48,
+   "delta_ci95_bootstrap": [
+    -1.44,
+    20.05
+   ],
+   "markets_changed": 24,
+   "by_category_usd": {
+    "other": -1.32,
+    "table_tennis": -4.91,
+    "tennis": -6.12,
+    "us_major": 2.18
+   }
+  }
+ }
+}

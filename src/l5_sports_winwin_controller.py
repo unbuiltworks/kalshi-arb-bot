@@ -53,6 +53,10 @@ Outstanding orders flagged "uncertain" (reserved, unacknowledged) are
 Rewards: credited_reward_usd is reported as a separate labelled line and
 never enters a score; uncredited / projected rewards are not accepted.
 
+Unpaired caps (src/l5_sports_unpaired_caps.py, PMUS_SPORTS_UNPAIRED_CAPS,
+  default OFF): decide/evaluate accept unpaired_policy (None = unchanged
+  behaviour) and clamp every non-COMPLETE part to the category cap.
+
 No accumulation rule here is established by settled evidence.
 """
 from __future__ import annotations
@@ -298,7 +302,8 @@ def _executable(cand, book) -> D:
 
 
 def evaluate(pos, cost, cand: Mapping[str, Any], *, outstanding=(),
-             book=None, fair=None, cfg=None) -> Dict[str, Any]:
+             book=None, fair=None, cfg=None, unpaired_policy=None,
+             sport: Optional[str] = None) -> Dict[str, Any]:
     """Judge ONE candidate BUY. Returns the kept quantity (0 = refused),
     its role, reason, and before/after worst-case payoff vectors."""
     cfg = dict(cfg or config({}))
@@ -330,6 +335,17 @@ def evaluate(pos, cost, cand: Mapping[str, Any], *, outstanding=(),
     for prole, pq in parts:
         if pq <= 0:
             continue
+        if unpaired_policy is not None and prole != "COMPLETE":
+            # PMUS_SPORTS_UNPAIRED_CAPS (default OFF; None when off):
+            # category unpaired cap / adaptive shrink. Never limits COMPLETE.
+            allow, ur = unpaired_policy.allowed_add(
+                sport or "", p, c, side, px, pq)
+            if allow < pq:
+                rec.setdefault("unpaired_cap", []).append(ur)
+                if allow <= 0:
+                    reasons.append("%s:%s" % (prole.lower(), ur))
+                    break
+                pq = allow
         f = fee(px, pq, taker, cfg)
         p2, c2 = _add(p, c, side, px, pq, f)
         aft = worst_case(p2, c2, outstanding, cfg)
@@ -404,7 +420,8 @@ def candidates_from_book(pos, cost, book, clip, cfg) -> List[Dict[str, Any]]:
 def decide(pos, cost, *, outstanding=(), book=None, fair=None,
            candidates: Optional[Iterable[Mapping[str, Any]]] = None,
            clip: Any = "1", credited_reward_usd: Any = None,
-           cfg=None, semantics: str = "binary") -> Dict[str, Any]:
+           cfg=None, semantics: str = "binary", unpaired_policy=None,
+           sport: Optional[str] = None) -> Dict[str, Any]:
     """Best action (or HOLD) among the candidates. Ranking: highest score
     among KEEP/SHRINK; ties and nothing positive -> HOLD. Openings deferred
     to the engine never outrank HOLD on their own."""
@@ -413,7 +430,8 @@ def decide(pos, cost, *, outstanding=(), book=None, fair=None,
         candidates_from_book(pos, cost, book, _d(clip), cfg)
     if semantics in SUPPORTED_SEMANTICS:
         evals = [evaluate(pos, cost, c_, outstanding=outstanding, book=book,
-                          fair=fair, cfg=cfg) for c_ in cands]
+                          fair=fair, cfg=cfg, unpaired_policy=unpaired_policy,
+                          sport=sport) for c_ in cands]
     else:                                 # fail closed: nothing evaluated
         evals = [{"side": c_["side"], "px": str(_d(c_["px"])),
                   "qty": "0", "decision": "REFUSE", "score": "0",
