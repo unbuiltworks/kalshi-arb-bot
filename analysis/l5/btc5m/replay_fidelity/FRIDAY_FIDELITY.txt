@@ -1,0 +1,82 @@
+A. ORDER-LEVEL FILL FIDELITY, maker orders (open loop, live order flow)
+maker orders 359, live filled 175; taker orders 20, live filled 19
+
+  rule/horizon = tt_life
+  class    n  live_fill rp_fill  both live_only rp_only  live_qty rp_qty  live_settle$ rp_settle$  live$/ct rp$/ct
+  BEHIND    53     29        0      0     29       0      1.51   0.00     +0.1687    +0.0000  +0.1117 +0.0000
+  JOIN     306    146        0      0    146       0      7.10   0.00     -0.1403    +0.0000  -0.0198 +0.0000
+  ALL      359    175        0      0    175       0      8.61   0.00     +0.0284    +0.0000  +0.0033 +0.0000
+
+  rule/horizon = tt_ext
+  class    n  live_fill rp_fill  both live_only rp_only  live_qty rp_qty  live_settle$ rp_settle$  live$/ct rp$/ct
+  BEHIND    53     29       17     17     12       0      1.51   0.72     +0.1687    +0.0332  +0.1117 +0.0461
+  JOIN     306    146       73     73     73       0      7.10   3.26     -0.1403    -0.1878  -0.0198 -0.0576
+  ALL      359    175       90     90     85       0      8.61   3.98     +0.0284    -0.1546  +0.0033 -0.0388
+
+  rule/horizon = touch_life
+  class    n  live_fill rp_fill  both live_only rp_only  live_qty rp_qty  live_settle$ rp_settle$  live$/ct rp$/ct
+  BEHIND    53     29        0      0     29       0      1.51   0.00     +0.1687    +0.0000  +0.1117 +0.0000
+  JOIN     306    146        0      0    146       0      7.10   0.00     -0.1403    +0.0000  -0.0198 +0.0000
+  ALL      359    175        0      0    175       0      8.61   0.00     +0.0284    +0.0000  +0.0033 +0.0000
+
+  rule/horizon = touch_ext
+  class    n  live_fill rp_fill  both live_only rp_only  live_qty rp_qty  live_settle$ rp_settle$  live$/ct rp$/ct
+  BEHIND    53     29       20     20      9       0      1.51   0.83     +0.1687    +0.0591  +0.1117 +0.0712
+  JOIN     306    146       81     81     65       0      7.10   3.57     -0.1403    -0.1748  -0.0198 -0.0490
+  ALL      359    175      101    101     74       0      8.61   4.40     +0.0284    -0.1157  +0.0033 -0.0263
+
+  replay fill time - live fill time (tt_ext, co-filled, n=90): p10 +2.6s p50 +5.0s p90 +14.2s
+  maker price improvement live vs limit: max +0.0000 (fills at limit)
+
+B. WINDOW SETTLEMENT P&L, live vs replay fill model on the same orders (maker: tt_ext; taker: replay price+fee, unmatched qty not re-derived)
+window winner venue$   live_fills$ rp_tt_ext$ rp_tt_life$ rp_touch_ext$ live_qty rp_qty
+1505z  DOWN   -0.0098    -0.0098    -0.0509    +0.0000      -0.0168    0.70   0.37
+1510z  UP     +0.0247    +0.0247    +0.0412    -0.0373      +0.0412    0.96   0.50
+1515z  UP     -0.0021    -0.0021    +0.0000    +0.0000      -0.0010    0.36   0.00
+1520z  DOWN   +0.0510    +0.0510    -0.0458    +0.0000      -0.0458    0.90   0.19
+1525z  DOWN   -0.0089    -0.0089    -0.0286    -0.0052      -0.0130    0.55   0.37
+1530z  DOWN   +0.0032    +0.0032    -0.0304    +0.0000      -0.0304    0.16   0.08
+1535z  UP     +0.0014    +0.0014    -0.0218    +0.0000      -0.0218    0.20   0.11
+1540z  UP     +0.0133    +0.0133    -0.0056    -0.0234      -0.0046    0.71   0.21
+1545z  DOWN   -0.0448    -0.0448    -0.0448    +0.0000      -0.0448    0.07   0.07
+1550z  UP     -0.0459    -0.0459    -0.0459    +0.0000      -0.0459    0.09   0.09
+1555z  DOWN   +0.0010    +0.0010    +0.0722    +0.0232      +0.0557    0.56   0.27
+1600z  UP     +0.0012    +0.0012    -0.0768    -0.0046      -0.0768    0.34   0.18
+1605z  UP     +0.0278    +0.0278    +0.0184    +0.0220      +0.0429    0.36   0.13
+1610z  UP     +0.0270    +0.0270    +0.0285    -0.0035      +0.0285    0.42   0.16
+1615z  DOWN   -0.0104    -0.0104    +0.0099    +0.0000      +0.0099    0.20   0.13
+1620z  DOWN   -0.0468    -0.0468    -0.0468    +0.0000      -0.0468    0.09   0.09
+1625z  UP     -0.0136    -0.0136    -0.0677    +0.0000      -0.0677    0.40   0.30
+1630z  DOWN   -0.0252    -0.0252    -0.0252    +0.0000      -0.0252    0.07   0.07
+1635z  UP     +0.0063    +0.0063    +0.0365    -0.0033      +0.0365    0.34   0.20
+1640z  DOWN   +0.0477    +0.0477    +0.0477    +0.0000      +0.0477    0.09   0.09
+1645z  UP     +0.0068    +0.0068    +0.0104    +0.0000      -0.0084    0.58   0.35
+1650z  UP     +0.0149    +0.0149    -0.0459    -0.0181      -0.0459    0.32   0.19
+1655z  DOWN   +0.0262    +0.0262    +0.0652    +0.0360      +0.0652    0.32   0.15
+1700z  DOWN   -0.0138    -0.0138    +0.0374    +0.0000      +0.0374    0.40   0.26
+TOTAL         +0.0312    +0.0312    -0.1688    -0.0142      -0.1299    9.19   4.56
+
+C. THE 19 LIVE TAKER FILLS vs the replay's taker model at the same moment
+window side qty  limit live_px book_ask+1t rp_fee/ct venue_fee modeled_fee(live_px) won  pair_vs_basis
+1510z  DOWN 0.04 0.36  0.35   0.36        0.0253    0.0000    0.0250             0    0.7190
+1510z  DOWN 0.03 0.36  0.31   0.36        0.0253    0.0000    0.0235             0    0.6941
+1510z  DOWN 0.05 0.19  0.19   0.19        0.0169    0.0000    0.0169             0    0.6092
+1525z  UP   0.02 0.24  0.24   0.24        0.0201    0.0000    0.0201             0    0.8561
+1540z  DOWN 0.03 0.33  0.32   0.33        0.0243    0.0000    0.0239             0    0.8220
+1540z  DOWN 0.03 0.21  0.19   0.21        0.0182    0.0000    0.0169             0    0.7514
+1540z  DOWN 0.02 0.14  0.14   0.14        0.0132    0.0000    0.0132             0    0.7238
+1540z  DOWN 0.02 0.10  0.08   0.10        0.0099    0.0000    0.0081             0    0.7025
+1540z  DOWN 0.02 0.03  0.02   0.03        0.0032    0.0000    0.0022             0    0.6643
+1555z  DOWN 0.03 0.21  0.19   0.21        0.0182    0.0000    0.0169             1    0.7675
+1600z  DOWN 0.02 0.21  0.17   0.21        0.0182    0.0000    0.0155             0    0.6500
+1605z  UP   0.05 0.42  0.42   0.42        0.0268    0.0000    0.0268             1    0.7642
+1605z  DOWN 0.02 0.26  0.22   0.26        0.0212    0.0000    0.0189             0    0.7639
+1605z  DOWN 0.02 0.16  NOT FILLED (cancelled)
+1610z  DOWN 0.08 0.04  0.03   0.04        0.0042    0.0000    0.0032             0    0.6300
+1635z  DOWN 0.02 0.15  0.13   0.15        0.0140    0.0000    0.0124             0    0.7182
+1650z  DOWN 0.04 0.33  0.32   0.33        0.0243    0.0000    0.0239             0    0.7792
+1650z  DOWN 0.02 0.18  0.18   0.18        0.0162    0.0000    0.0162             0    0.6753
+1655z  DOWN 0.02 0.09  0.09   0.09        0.0090    0.0000    0.0090             1    0.6445
+1655z  DOWN 0.02 0.09  0.09   0.09        0.0090    0.0000    0.0090             1    0.6946
+TOTAL n=19 qty 0.58 notional $0.1172; venue fees $0.0000; modeled 0.11p(1-p) fee $0.0093; live cost $0.1172 vs replay cost $0.1342 (replay price gap $+0.0072, fee gap $+0.0093)
+      settlement of the taker shares alone: live $+0.0028, replay-priced $-0.0142. Rebates: none recorded on any fill.
