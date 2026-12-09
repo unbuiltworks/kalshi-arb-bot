@@ -710,3 +710,14 @@ def test_envelope_authorizes_accumulate_only_when_listed(
         assert r.venue.sent == []
         assert any("STRATEGY_NOT_AUTHORIZED" in str(x["reason"])
                    for x in rep["refused"]), rep["refused"]
+
+
+
+@pytest.mark.parametrize("w", ["TAKER_ORDER_SUPPRESSED", "ORDER_OUT_OF_RANGE"])
+@pytest.mark.parametrize("rest", [[], [MINE]])
+def test_no_accumulation_on_suppressed_or_out_of_range(monkeypatch, w, rest):
+    _core(monkeypatch, {"action": C.HOLD_OR_SKIP, "why": w, "orders": []})
+    r = _dec_on(resting=rest)
+    assert [o for o in places(r) if o.get("reason") == C.ACCUM_REASON] == []
+    assert why(r).startswith("ACCUM_CORE_BLOCKED")
+    assert [c["id"] for c in cancels(r)] == [o["id"] for o in rest]
