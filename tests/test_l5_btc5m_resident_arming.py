@@ -359,3 +359,24 @@ def test_owner_signing_tool_roundtrip(tmp_path, monkeypatch):
     assert RA.verify(out.read_text(), now=dt.datetime.now(UTC),
                      deployment=DEP, keys={"k1": pub})["ok"] is True
     assert seed.hex() not in r.stdout
+
+
+def test_rc_empty_registry_fails_closed_never_arms(tmp_path):
+    """RC combined: with the shipped (empty) RESIDENT_PUBKEYS, even a fully
+    enabled resident path with a present file must not arm."""
+    import datetime as _dt
+    assert RA.RESIDENT_PUBKEYS == {}
+    f = tmp_path / "c.json"
+    f.write_text('{"key_id": "owner", "payload": {}, "sig": "00"}')
+    called = []
+    env = {RA.FLAG_ENV: "ON", RA.FILE_ENV: str(f), "L5_SUBMIT_PAUSE": "0",
+           "L5_SHADOW_ONLY": "0"}
+    r = RA.ResidentArming(env=env, state_path=str(tmp_path / "state.json"),
+                          enter_armed=lambda **k: called.append(k) or {})
+    rep = r.poll(now=_dt.datetime(2030, 1, 1, tzinfo=_dt.timezone.utc),
+                 halt=lambda: {"ok": True})
+    assert called == []
+    assert rep is not None and rep["armed"] is False
+    assert "NO_TRUSTED_KEY" in str(rep)
+    assert RA.verify(f.read_text(), now=_dt.datetime(2030, 1, 1,
+                     tzinfo=_dt.timezone.utc), deployment="d")["reason"] == "NO_TRUSTED_KEY"

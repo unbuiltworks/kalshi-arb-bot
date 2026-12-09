@@ -58,7 +58,7 @@ def test_allowlist_only():
     env = {k: "v" for k in A.VALUE_KEYS + A.HASH_KEYS}
     env.update({"OTHER": "x", "KALSHI_API_KEY": "k"})
     m = A.attested_map(env)
-    assert set(m) == set(A.VALUE_KEYS) | set(A.HASH_KEYS)
+    assert set(m) == set(A.VALUE_KEYS) | set(A.HASH_KEYS) | {A.RESIDENT_FILE_KEY}
     for k in A.HASH_KEYS:
         assert set(m[k]) == {"sha256", "id"}
     # unset is attested as None
@@ -175,3 +175,27 @@ def test_trading_behaviour_unchanged():
 def test_module_is_in_the_live_image():
     df = open(os.path.join(ROOT, "deploy", "l5_btc5m_live", "Dockerfile")).read()
     assert "COPY src/l5_runtime_attest.py src/l5_runtime_attest.py" in df
+
+
+# --- resident campaign file hash (RC combined) ---------------------------
+def test_resident_file_absent_reports_null(tmp_path):
+    from src import l5_runtime_attest as A
+    assert A.attested_map({})[A.RESIDENT_FILE_KEY] is None
+    env = {A.RESIDENT_FILE_ENV: str(tmp_path / "missing.json")}
+    assert A.attested_map(env)[A.RESIDENT_FILE_KEY] is None
+
+
+def test_resident_file_hashed_not_printed(tmp_path):
+    import hashlib
+    from src import l5_runtime_attest as A
+    from src import l5_btc5m_resident_arming as RA
+    assert A.RESIDENT_FILE_ENV == RA.FILE_ENV
+    secretish = b'{"payload": {"envelope": "CONTENT-MARKER-XYZ"}, "sig": "ab"}'
+    f = tmp_path / "campaign.json"
+    f.write_bytes(secretish)
+    env = {A.RESIDENT_FILE_ENV: str(f)}
+    m = A.attested_map(env)
+    assert m[A.RESIDENT_FILE_KEY] == hashlib.sha256(secretish).hexdigest()
+    ln = A.line(env)
+    assert "CONTENT-MARKER-XYZ" not in ln
+    assert hashlib.sha256(secretish).hexdigest() in ln

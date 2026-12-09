@@ -55,6 +55,8 @@ VALUE_KEYS = (
     "L5_5M_STRATEGY",
     "L5_DEPLOYMENT_ID",
     "RAILWAY_GIT_COMMIT_SHA",
+    "L5_BTC5M_RESIDENT_ARMING",
+    "L5_BTC5M_RESIDENT_CAMPAIGN_FILE",
 )
 
 #: approval / envelope documents: sha256 + id only, never the content.
@@ -66,6 +68,14 @@ HASH_KEYS = (
     "L5_BTC5M_CAMPAIGN_LOSS_HALT",
 )
 ID_FIELDS = ("nonce", "campaign_id")
+
+#: resident arming (src/l5_btc5m_resident_arming.py) reads the owner-signed
+#: campaign document from the file named by this variable. The attestation
+#: reports the sha256 of the file's BYTES (same first 256 KiB the arming
+#: module reads, so it equals that module's `file_sha256`), never content.
+RESIDENT_FILE_ENV = "L5_BTC5M_RESIDENT_CAMPAIGN_FILE"
+RESIDENT_FILE_KEY = "RESIDENT_CAMPAIGN_FILE_SHA256"
+RESIDENT_FILE_MAX = 256 * 1024
 
 
 def sha256_text(s: str) -> str:
@@ -109,7 +119,23 @@ def attested_map(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
             out[k] = None
         else:
             out[k] = {"sha256": sha256_text(v), "id": _doc_id(v)}
+    out[RESIDENT_FILE_KEY] = resident_file_sha256(env)
     return out
+
+
+def resident_file_sha256(env: Optional[Mapping[str, str]] = None
+                         ) -> Optional[str]:
+    """sha256 hex of the resident campaign file, or None when the variable
+    is unset, the file is absent or unreadable. Never returns content."""
+    env = os.environ if env is None else env
+    fp = str(env.get(RESIDENT_FILE_ENV) or "").strip()
+    if not fp:
+        return None
+    try:
+        with open(fp, "rb") as fh:
+            return hashlib.sha256(fh.read(RESIDENT_FILE_MAX)).hexdigest()
+    except OSError:
+        return None
 
 
 def canonical(m: Mapping[str, Any]) -> str:
