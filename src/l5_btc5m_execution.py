@@ -2533,6 +2533,11 @@ def _booked_fill_price(r: Mapping[str, Any], limit: Decimal) -> Decimal:
     return own
 
 
+class PendingSettlementUnreadable(RuntimeError):
+    """The pending-settlement set cannot be derived: the durable ledger
+    did not load. Never treated as an empty set."""
+
+
 class Btc5mExecutor:
     """The controller's hands for one 5-minute market. See the module doc."""
 
@@ -4567,7 +4572,17 @@ class Btc5mExecutor:
         already on the durable ledger -- so the pending set survives a
         restart with no second place to forget to write, and a crash
         between closing a window and settling it loses nothing.
+
+        AN UNREADABLE LEDGER IS NOT AN EMPTY ONE. When the durable ledger
+        failed to load (corrupt, truncated, foreign rows) the in-memory
+        ledger is blank, and answering [] would report "nothing pending"
+        for windows that still hold fills. It raises instead, so every
+        caller's existing fail-closed path (reconcile_pending's `error`,
+        the campaign gate's PENDING_SETTLEMENT_UNREADABLE) applies.
         """
+        if not self._ledger_ok:
+            raise PendingSettlementUnreadable(
+                self._ledger.get("halted_reason") or "LEDGER_UNREADABLE")
         settled = self._ledger["settled"]
         out = set()
         for r in self._ledger["orders"].values():
