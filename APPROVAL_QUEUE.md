@@ -31,6 +31,14 @@ The consolidated package is on #251 (comment 7536030251). Account figures are ke
    - Limitation: international fair band has no age, so those markets STOP.
    - Needs owner approval for the exact SHA. No economic ranking until replay parity.
 
+9. **BTC5m 24-window alternating accumulation campaign (per #251 7541577569; disarmed release candidate):** 942d933b on dev/l5-btc5m-accumulation-campaign (code 8044f109; includes deployed c4565cbc and submit evidence 2c252665).
+   - Sets L5_BTC5M_ACCUMULATION=ALTERNATE; the campaign doc has accumulation: ALTERNATE_BASELINE_FIRST.
+   - Maker-only; taker EV is logged only. Limits unchanged; completion frozen.
+   - Tests: 33 new. Full suite 26F/14E with ids identical to 2c252665. Default-off decide() grid and executor hashes are identical.
+   - Uses the existing env-var arming path (not dcac069b).
+   - Blockers: fresh account/loss-allowance check (room was ~$0.38 vs 0.60 envelope on 12-08); owner confirms TAKER_COMPLETION unset and RECOVERY_TAKER=0; disarmed deploy first; owner approval naming 942d933b and an exact T0.
+   - Readiness: deploy/BTC5M_ACCUMULATION_CAMPAIGN_READINESS.md.
+
 #251 7539146182 recommends 2(b) e3e31a5b, 3 and 7, subject to owner approval. The combined release stays held. Traceability: analysis/l5/TRACEABILITY.md (2388801e).
 
 ## Research concluded (no-go, analysis only)
