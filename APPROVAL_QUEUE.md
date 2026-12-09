@@ -1,29 +1,29 @@
-# Owner approval queue (consolidated) — updated 2026-12-08 23:50Z
+# Owner approval queue (consolidated) — updated 2026-12-09 00:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
-Account figures are kept out of this public file.
+The consolidated package is on #251 (comment 7536030251). Account figures are kept out of this public file.
 
-## Current state (23:50Z)
-- BTC5m lane is locked (L5_SUBMIT_PAUSE=1, L5_SHADOW_ONLY=1), disarmed, on c4565cbc, with no open orders.
-- Completion logic is FROZEN (owner, 2026-12-08). PATIENT_094_FLOOR60 is registered as prospective offline only (dev/l5-btc5m-completion-opt 66909a52).
-- Primary BTC5m objective: opening quality (analysis in progress).
+## Current state
+- BTC5m is locked and disarmed on c4565cbc. Completion is FROZEN.
+- Sports is locked; the deployed SHA is a6d32227.
 
-## A. BTC5m 40-order experiment, package A: 7c53618e (logging only), 12 windows
-- Package: dev/l5-btc5m-exp40 e0f8d6b1, analysis/l5/btc5m/exp40/CAMPAIGN_PACKAGES.md. Limits and completion are unchanged.
-- Arming must be issued at least 25 min before T0. Fresh preflight plus the recorder check (analyze.py --check-recorder).
-## B. BTC5m experiment, package B: same SHA. Separate approval, only after A ends cleanly with full tape.
+## Items
+1. **BTC5m experiment, package A:** lane 7c53618e, package e0f8d6b1. Arming ≥25 min before T0, fresh preflight.
+2. **Package B:** same SHA. Separate approval, only after A ends cleanly.
+3. **Recorder book-cap:** 8e34412e. Settings LADDER_LOG_CAP=80, TRADES_LOG=500, TRADES_LOG_MARKETS_PER_DOC=2. Owner confirms LADDER_HISTORY ≥ 80. Final package in preparation.
+4. **Sports Win-Win shadow (log-only):** 78a8e346. Re-audit of the other flags in progress.
+5. **Combined BTC5m release:** 7c53618e + runtime attestation bf525c0d + resident arming 571f12a5. Integrated SHA pending. Owner key registration is a separate one-line commit, requiring the owner to post the public key hex and fingerprint.
+6. **Fresh-book check (default off):** 6cb0e555. Timing logs and a shadow run come first.
+7. **Midpoint fair value (default off):** bcb35c21. No net improvement shown; separate change.
 
-## C. Recorder book-cap: dev/l5-recorder-book-cap 8e34412e (based on deployed 071697c8)
-- After deploy, set PMUS_WS_LADDER_LOG_CAP=80, PMUS_WS_TRADES_LOG=500, PMUS_WS_TRADES_LOG_MARKETS_PER_DOC=2. Unset variables keep output identical to today.
-- Ladder rows lost fall from 12.8% to 0.18%. About +50 MB/day of logs; no disk impact.
-- Precondition: owner confirms PMUS_WS_LADDER_HISTORY >= 80. Rollback: unset the variables or redeploy 071697c8. 124 focused tests pass; full suite pending.
-
-## D. Resident arming: dev/l5-btc5m-resident-arming df7f0a83. Full suite shows no new failures vs baseline. Approval package in preparation.
-## E. Runtime configuration attestation: in preparation (dev/l5-btc5m-runtime-attest).
-
-## Not proposed (research concluded)
-- Sports fixed two-tick maker (dev/l5-sports-two-tick 0920484f): loses on holdout. Do not advance.
-- BTC5m completion variants (4345c4b5): no robust candidate.
+## Research (analysis only)
+- Completion: 4345c4b5 / 66909a52 (frozen).
+- Opening quality: e380c062.
+- Adverse cancel: 4f2f3045.
+- Price buckets: 1f1462fe.
+- Sports audit: a36fa9ac.
+- Two-tick: closed.
+- In progress: price-restricted openings (BTC5m and Sports; Sports is the priority).
 
 ---
 ## Earlier queue (06:45Z; items may be superseded)
