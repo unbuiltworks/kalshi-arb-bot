@@ -1,0 +1,315 @@
+{
+ "data_hours_5m": 4.25,
+ "policy": {
+  "qty": "5",
+  "open_delay": "20.0",
+  "open_cancel_before_end": "60.0",
+  "maker_pair_cap": "24/25",
+  "taker_pair_cap": "49/50",
+  "stop_before_end": "10.0",
+  "step": "5.0",
+  "cross": "False"
+ },
+ "variants": {
+  "A_btc5m_standalone_same_market|taker_cap_0.98": {
+   "windows": 51,
+   "opened": 51,
+   "first_leg_filled": 48,
+   "completed": 37,
+   "completion_prob": 0.771,
+   "median_time_to_complete_s": 10.0,
+   "taker_completions": 2,
+   "cross_completions": 0,
+   "net_pnl_usd": -12.6988,
+   "mean_pnl_per_window": -0.249,
+   "boot95_mean_per_window": [
+    -0.4939,
+    -0.0239
+   ],
+   "matched_pnl_usd": 7.4012,
+   "residual_pnl_usd": -20.1,
+   "worst_window_usd": -2.4,
+   "capacity_note": "qty 5.0 per window; 288 windows/day at this cadence"
+  },
+  "B_btc15m_same_market|taker_cap_0.98": {
+   "windows": 17,
+   "opened": 17,
+   "first_leg_filled": 17,
+   "completed": 15,
+   "completion_prob": 0.882,
+   "median_time_to_complete_s": 40.0,
+   "taker_completions": 1,
+   "cross_completions": 0,
+   "net_pnl_usd": -0.39,
+   "mean_pnl_per_window": -0.0229,
+   "boot95_mean_per_window": [
+    -0.3818,
+    0.2247
+   ],
+   "matched_pnl_usd": 3.26,
+   "residual_pnl_usd": -3.65,
+   "worst_window_usd": -1.85,
+   "capacity_note": "qty 5.0 per window; 96 windows/day at this cadence"
+  },
+  "C_btc15m_cross_complete|taker_cap_0.98": {
+   "windows": 17,
+   "opened": 17,
+   "first_leg_filled": 17,
+   "completed": 15,
+   "completion_prob": 0.882,
+   "median_time_to_complete_s": 40.0,
+   "taker_completions": 1,
+   "cross_completions": 0,
+   "net_pnl_usd": -0.39,
+   "mean_pnl_per_window": -0.0229,
+   "boot95_mean_per_window": [
+    -0.3818,
+    0.2247
+   ],
+   "matched_pnl_usd": 3.26,
+   "residual_pnl_usd": -3.65,
+   "worst_window_usd": -1.85,
+   "capacity_note": "qty 5.0 per window; 96 windows/day at this cadence"
+  },
+  "D_btc5m_last_window_cross_complete|taker_cap_0.98": {
+   "windows": 16,
+   "opened": 16,
+   "first_leg_filled": 16,
+   "completed": 11,
+   "completion_prob": 0.688,
+   "median_time_to_complete_s": 5.0,
+   "taker_completions": 1,
+   "cross_completions": 0,
+   "net_pnl_usd": -8.1088,
+   "mean_pnl_per_window": -0.5068,
+   "boot95_mean_per_window": [
+    -1.0781,
+    -0.0212
+   ],
+   "matched_pnl_usd": 2.2412,
+   "residual_pnl_usd": -10.35,
+   "worst_window_usd": -2.4,
+   "capacity_note": "qty 5.0 per window; 90 windows/day at this cadence"
+  },
+  "D0_btc5m_last_window_same_market|taker_cap_0.98": {
+   "windows": 16,
+   "opened": 16,
+   "first_leg_filled": 16,
+   "completed": 11,
+   "completion_prob": 0.688,
+   "median_time_to_complete_s": 5.0,
+   "taker_completions": 1,
+   "cross_completions": 0,
+   "net_pnl_usd": -8.1088,
+   "mean_pnl_per_window": -0.5068,
+   "boot95_mean_per_window": [
+    -1.0781,
+    -0.0212
+   ],
+   "matched_pnl_usd": 2.2412,
+   "residual_pnl_usd": -10.35,
+   "worst_window_usd": -2.4,
+   "capacity_note": "qty 5.0 per window; 90 windows/day at this cadence"
+  },
+  "A_btc5m_standalone_same_market|taker_cap_0.99": {
+   "windows": 51,
+   "opened": 51,
+   "first_leg_filled": 48,
+   "completed": 38,
+   "completion_prob": 0.792,
+   "median_time_to_complete_s": 10.0,
+   "taker_completions": 4,
+   "cross_completions": 0,
+   "net_pnl_usd": -10.1188,
+   "mean_pnl_per_window": -0.1984,
+   "boot95_mean_per_window": [
+    -0.4347,
+    0.0167
+   ],
+   "matched_pnl_usd": 7.5812,
+   "residual_pnl_usd": -17.7,
+   "worst_window_usd": -2.4,
+   "capacity_note": "qty 5.0 per window; 288 windows/day at this cadence"
+  },
+  "B_btc15m_same_market|taker_cap_0.99": {
+   "windows": 17,
+   "opened": 17,
+   "first_leg_filled": 17,
+   "completed": 15,
+   "completion_prob": 0.882,
+   "median_time_to_complete_s": 40.0,
+   "taker_completions": 2,
+   "cross_completions": 0,
+   "net_pnl_usd": -0.53,
+   "mean_pnl_per_window": -0.0312,
+   "boot95_mean_per_window": [
+    -0.3876,
+    0.22
+   ],
+   "matched_pnl_usd": 3.12,
+   "residual_pnl_usd": -3.65,
+   "worst_window_usd": -1.85,
+   "capacity_note": "qty 5.0 per window; 96 windows/day at this cadence"
+  },
+  "C_btc15m_cross_complete|taker_cap_0.99": {
+   "windows": 17,
+   "opened": 17,
+   "first_leg_filled": 17,
+   "completed": 15,
+   "completion_prob": 0.882,
+   "median_time_to_complete_s": 40.0,
+   "taker_completions": 2,
+   "cross_completions": 0,
+   "net_pnl_usd": -0.53,
+   "mean_pnl_per_window": -0.0312,
+   "boot95_mean_per_window": [
+    -0.3876,
+    0.22
+   ],
+   "matched_pnl_usd": 3.12,
+   "residual_pnl_usd": -3.65,
+   "worst_window_usd": -1.85,
+   "capacity_note": "qty 5.0 per window; 96 windows/day at this cadence"
+  },
+  "D_btc5m_last_window_cross_complete|taker_cap_0.99": {
+   "windows": 16,
+   "opened": 16,
+   "first_leg_filled": 16,
+   "completed": 12,
+   "completion_prob": 0.75,
+   "median_time_to_complete_s": 5.0,
+   "taker_completions": 2,
+   "cross_completions": 0,
+   "net_pnl_usd": -5.5988,
+   "mean_pnl_per_window": -0.3499,
+   "boot95_mean_per_window": [
+    -0.8869,
+    0.0581
+   ],
+   "matched_pnl_usd": 2.3512,
+   "residual_pnl_usd": -7.95,
+   "worst_window_usd": -2.4,
+   "capacity_note": "qty 5.0 per window; 90 windows/day at this cadence"
+  },
+  "D0_btc5m_last_window_same_market|taker_cap_0.99": {
+   "windows": 16,
+   "opened": 16,
+   "first_leg_filled": 16,
+   "completed": 12,
+   "completion_prob": 0.75,
+   "median_time_to_complete_s": 5.0,
+   "taker_completions": 2,
+   "cross_completions": 0,
+   "net_pnl_usd": -5.5988,
+   "mean_pnl_per_window": -0.3499,
+   "boot95_mean_per_window": [
+    -0.8869,
+    0.0581
+   ],
+   "matched_pnl_usd": 2.3512,
+   "residual_pnl_usd": -7.95,
+   "worst_window_usd": -2.4,
+   "capacity_note": "qty 5.0 per window; 90 windows/day at this cadence"
+  },
+  "A_btc5m_standalone_same_market|taker_off": {
+   "windows": 51,
+   "opened": 51,
+   "first_leg_filled": 48,
+   "completed": 37,
+   "completion_prob": 0.771,
+   "median_time_to_complete_s": 10.0,
+   "taker_completions": 0,
+   "cross_completions": 0,
+   "net_pnl_usd": -12.4688,
+   "mean_pnl_per_window": -0.2445,
+   "boot95_mean_per_window": [
+    -0.4902,
+    -0.018
+   ],
+   "matched_pnl_usd": 7.6312,
+   "residual_pnl_usd": -20.1,
+   "worst_window_usd": -2.4,
+   "capacity_note": "qty 5.0 per window; 288 windows/day at this cadence"
+  },
+  "B_btc15m_same_market|taker_off": {
+   "windows": 17,
+   "opened": 17,
+   "first_leg_filled": 17,
+   "completed": 15,
+   "completion_prob": 0.882,
+   "median_time_to_complete_s": 40.0,
+   "taker_completions": 0,
+   "cross_completions": 0,
+   "net_pnl_usd": -0.45,
+   "mean_pnl_per_window": -0.0265,
+   "boot95_mean_per_window": [
+    -0.3853,
+    0.2176
+   ],
+   "matched_pnl_usd": 3.2,
+   "residual_pnl_usd": -3.65,
+   "worst_window_usd": -1.85,
+   "capacity_note": "qty 5.0 per window; 96 windows/day at this cadence"
+  },
+  "C_btc15m_cross_complete|taker_off": {
+   "windows": 17,
+   "opened": 17,
+   "first_leg_filled": 17,
+   "completed": 15,
+   "completion_prob": 0.882,
+   "median_time_to_complete_s": 40.0,
+   "taker_completions": 0,
+   "cross_completions": 0,
+   "net_pnl_usd": -0.55,
+   "mean_pnl_per_window": -0.0324,
+   "boot95_mean_per_window": [
+    -0.3882,
+    0.2118
+   ],
+   "matched_pnl_usd": 3.1,
+   "residual_pnl_usd": -3.65,
+   "worst_window_usd": -1.85,
+   "capacity_note": "qty 5.0 per window; 96 windows/day at this cadence"
+  },
+  "D_btc5m_last_window_cross_complete|taker_off": {
+   "windows": 16,
+   "opened": 16,
+   "first_leg_filled": 16,
+   "completed": 11,
+   "completion_prob": 0.688,
+   "median_time_to_complete_s": 5.0,
+   "taker_completions": 0,
+   "cross_completions": 1,
+   "net_pnl_usd": -8.1688,
+   "mean_pnl_per_window": -0.5105,
+   "boot95_mean_per_window": [
+    -1.0813,
+    -0.0262
+   ],
+   "matched_pnl_usd": 2.1812,
+   "residual_pnl_usd": -10.35,
+   "worst_window_usd": -2.4,
+   "capacity_note": "qty 5.0 per window; 90 windows/day at this cadence"
+  },
+  "D0_btc5m_last_window_same_market|taker_off": {
+   "windows": 16,
+   "opened": 16,
+   "first_leg_filled": 16,
+   "completed": 11,
+   "completion_prob": 0.688,
+   "median_time_to_complete_s": 5.0,
+   "taker_completions": 0,
+   "cross_completions": 0,
+   "net_pnl_usd": -8.0688,
+   "mean_pnl_per_window": -0.5043,
+   "boot95_mean_per_window": [
+    -1.0762,
+    -0.0156
+   ],
+   "matched_pnl_usd": 2.2812,
+   "residual_pnl_usd": -10.35,
+   "worst_window_usd": -2.4,
+   "capacity_note": "qty 5.0 per window; 90 windows/day at this cadence"
+  }
+ }
+}

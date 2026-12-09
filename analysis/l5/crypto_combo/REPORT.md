@@ -111,3 +111,36 @@ Combo arbitrage across PMUS crypto families cannot contribute to $480/day on thi
 - `tests/test_pmus_crypto_combo.py`: 10 tests.
 - `aligned_updown_replay.py`
 - Data files: `data/scan_summary_20261209.json`, `data/aligned_updown_btc_20261209.json`.
+
+## 7. Sequential replay (owner #251 17:29Z): maker first leg, then maker or selective-taker completion
+
+`sequential_replay.py` replays the recorder's BTC 5m and 15m books and prints chronologically. Data: `PMUS_LADDER_ROWS` and `PMUS_TRADE_ROWS`, 12:20Z to 16:30Z on 2026-12-09, with published references and settlements. That gives 51 5m windows and 17 15m windows. These are the only crypto contracts the recorder captures; hourly, daily and range books are not recorded, so cross-contract completion is limited to R6 (15m with the aligned last 5m).
+
+**Policy (fixed and declared before the run; not tuned):**
+- Open 20 s after window start, buying 5 contracts as a maker at the best bid of the cheaper side.
+- Cancel the first leg 60 s before the end (120 s for 15m).
+- Maker complement at min(best bid, 0.96 − p), requoted every 5 s.
+- Selective taker only if p + ask + fee <= cap, executed on the next book after 1 s of latency.
+- Cross-contract equivalents are allowed only after the 5m reference publishes (start + 5 s), and only when `evaluate` proves a floor of 1.
+
+**Fills:** a maker fill requires a print strictly THROUGH our price after go-live, up to the printed size. The fee is 0.11, rounded up per level for takers; makers pay 0 and no rebate is counted. All held contracts are marked to settlement.
+
+| variant (taker cap 0.98) | windows | first leg filled | completed | median time to complete | net P&L | 95% bootstrap CI, mean per window | matched | residual |
+|---|---|---|---|---|---|---|---|---|
+| A: BTC5m standalone, same market | 51 | 48 | 37 (77%) | 10 s | **−$12.70** | [−0.49, −0.02] | +$7.40 | −$20.10 |
+| B: BTC15m, same market | 17 | 17 | 15 (88%) | 40 s | **−$0.39** | [−0.38, +0.22] | +$3.26 | −$3.65 |
+| C: BTC15m, cross-contract (R6) | 17 | 17 | 15 (88%) | 40 s | **−$0.39** | [−0.38, +0.22] | +$3.26 | −$3.65 |
+| D0: last 5m window, same market | 16 | 16 | 11 (69%) | 5 s | −$8.11 | [−1.08, −0.02] | +$2.24 | −$10.35 |
+| D: last 5m window, cross (15m equivalent) | 16 | 16 | 11 (69%) | 5 s | −$8.11 | [−1.08, −0.02] | +$2.24 | −$10.35 |
+
+**Taker variants:**
+- With the taker off: A −$12.47, B −$0.45, C −$0.55 (1 cross completion), D −$8.17.
+- With a taker cap of 0.99: identical to 0.98.
+- The full grid is in `data/sequential_replay_20261209.json`.
+
+**Findings:**
+- Cross-contract completion was used at most once in 17 to 33 opportunities and never changed the outcome. The equivalent contract becomes available only in the last 5 minutes, which is after most completions already happened in the same market. When the same market fails to complete, the aligned contract's price is no better.
+- Matched pairs are profitable by construction: about 4 cents or more per pair under the 0.96 cap. Unmatched first legs (the 12 to 23% that do not complete) lose more than all matched pairs earn. This is the same residual problem documented for the Friday campaign.
+- **Capacity:** at 5 contracts per window and these completion rates, even a hypothetical break-even would be tens of cents per window. 288 5m windows per day at a +$0.15 mean would be about $43/day. The observed mean is negative.
+
+**Verdict:** no sequential variant is profitable on this sample. Cross-contract completion adds nothing measurable. Nothing here supports progression. The sample is small (one afternoon, n = 17 to 51 windows), so the confidence intervals are wide. B/C straddle zero and are not distinguishable from break-even; A and D are significantly negative under this policy.
