@@ -1,10 +1,10 @@
-# Owner approval queue (consolidated) — updated 2026-12-09 05:30Z
+# Owner approval queue (consolidated) — updated 2026-12-09 15:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 The consolidated package is on #251 (comment 7536030251). Account figures are kept out of this public file.
 
 ## Current state
-- BTC5m is locked and disarmed on c4565cbc. Completion is FROZEN.
+- BTC5m lane runs 27407d98 and is PAUSED (L5_SUBMIT_PAUSE=1 since 15:35Z, deployment fed82d05; no open orders). Campaign btc5m-accum-20261209-1415z traded 12 of 24 windows (1415z–1510z); 1515z onward inactive (MANDATE_WINDOW_BUDGET_SPENT 12/12, package error). No new submissions until explicit owner re-authorization. Post-campaign reconciliation and offline fixes in progress (dev/l5-btc5m-accum-postcampaign). Correction: #251 7556591597.
 - Sports is locked; the deployed SHA is a6d32227.
 
 ## Items
@@ -31,7 +31,7 @@ The consolidated package is on #251 (comment 7536030251). Account figures are ke
    - Limitation: international fair band has no age, so those markets STOP.
    - Needs owner approval for the exact SHA. No economic ranking until replay parity.
 
-9. **[READY FOR OWNER REVIEW: 27407d98 (code 73dc98c5; adds arm/eval/strategy logging to b9c7c6e5, which passed independent re-review); supersedes 942d933b, b9c7c6e5] BTC5m 24-window alternating accumulation campaign (per #251 7541577569; disarmed release candidate):** 942d933b on dev/l5-btc5m-accumulation-campaign (code 8044f109; includes deployed c4565cbc and submit evidence 2c252665).
+9. **[DONE: campaign ran 14:15Z on 27407d98, 12/24 windows, now PAUSED; see Current state. Historical text follows.] [27407d98 (code 73dc98c5; adds arm/eval/strategy logging to b9c7c6e5, which passed independent re-review); supersedes 942d933b, b9c7c6e5] BTC5m 24-window alternating accumulation campaign (per #251 7541577569; disarmed release candidate):** 942d933b on dev/l5-btc5m-accumulation-campaign (code 8044f109; includes deployed c4565cbc and submit evidence 2c252665).
    - Sets L5_BTC5M_ACCUMULATION=ALTERNATE; the campaign doc has accumulation: ALTERNATE_BASELINE_FIRST.
    - Maker-only; taker EV is logged only. Limits unchanged; completion frozen.
    - New envelope strategy ACCUMULATE (only with --accumulation), plus the L5_BTC5M_ACCUMULATION_DOC_SHA256 hash gate. Tests: 61 accumulation tests. Full suite 26F/14E with ids identical to 2c252665. Default-off decide() grid and executor hashes are identical.
