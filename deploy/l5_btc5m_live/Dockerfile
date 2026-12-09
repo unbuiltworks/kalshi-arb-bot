@@ -30,6 +30,7 @@ ENV PYTHONUNBUFFERED=1
 RUN pip install --no-cache-dir "websockets>=12" "cryptography>=42"
 COPY src/__init__.py src/__init__.py
 COPY src/l5_btc5m_controller.py src/l5_btc5m_controller.py
+COPY src/l5_btc5m_dynamic_sizing.py src/l5_btc5m_dynamic_sizing.py
 COPY src/l5_action_value.py src/l5_action_value.py
 COPY src/l5_behaviour_probe.py src/l5_behaviour_probe.py
 # the controller's two candidate generators. Pure, stdlib-only, and
@@ -56,6 +57,7 @@ COPY src/l5_btc5m_lifecycle.py src/l5_btc5m_lifecycle.py
 COPY src/l5_asset_spec.py src/l5_asset_spec.py
 COPY src/l5_5m_fleet.py src/l5_5m_fleet.py
 COPY src/l5_btc5m_runner.py src/l5_btc5m_runner.py
+COPY src/l5_btc5m_recorder_gate.py src/l5_btc5m_recorder_gate.py
 COPY src/l5_btc_reference.py src/l5_btc_reference.py
 COPY src/l5_campaign_approval.py src/l5_campaign_approval.py
 COPY src/l5_defensive_completion.py src/l5_defensive_completion.py
