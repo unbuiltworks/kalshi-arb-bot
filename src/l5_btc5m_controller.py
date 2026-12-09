@@ -2508,10 +2508,27 @@ def winwin_on() -> bool:
 def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
            p_up=None, p_source=None, p_age_s=None,
            loss_room_usd=None, recovery_history=None,
-           last_fill_px=None) -> Dict[str, Any]:
+           last_fill_px=None, accumulation=None) -> Dict[str, Any]:
     """One decision: `_decide_core` (every existing gate, unchanged), then,
     only with L5_BTC5M_WINWIN_DECIDE=ON, the shared Win-Win step, which can
-    only drop, shrink or lower the price of the PLACE orders it admitted."""
+    only drop, shrink or lower the price of the PLACE orders it admitted.
+
+    `accumulation` (default None) is the executor's per-window arm. Only a
+    mapping with `on` True runs `accumulate` after everything above; None,
+    or an arm that is off (BASELINE), returns exactly what it did before."""
+    if isinstance(accumulation, dict) and accumulation.get("on") is True:
+        base = decide(book=book, t_in_window_s=t_in_window_s,
+                      inventory=inventory, resting=resting, params=params,
+                      p_up=p_up, p_source=p_source, p_age_s=p_age_s,
+                      loss_room_usd=loss_room_usd,
+                      recovery_history=recovery_history,
+                      last_fill_px=last_fill_px)
+        if base.get("action") == DISABLED:
+            return base
+        return accumulate(base, book=book, t_in_window_s=t_in_window_s,
+                          inventory=inventory, resting=resting,
+                          params=params, p_up=p_up, p_age_s=p_age_s,
+                          loss_room_usd=loss_room_usd)
     res = _decide_core(book=book, t_in_window_s=t_in_window_s,
                        inventory=inventory, resting=resting, params=params,
                        p_up=p_up, p_source=p_source, p_age_s=p_age_s,
@@ -4264,3 +4281,272 @@ def _decide_core(*, book, t_in_window_s, inventory, resting, params=Params(),
         return done(REPRICE, "+".join(reasons), cancels)
     # 9. Nothing to do: the entry's binding reason is the reason.
     return done(HOLD_OR_SKIP, entry["why"], [])
+
+
+# ============================================================ accumulation
+#
+# GENUINE INVENTORY-AWARE SAME-SIDE ACCUMULATION (owner #251 7541577569;
+# default off). Runs ONLY when the executor hands `decide` an accumulation
+# arm whose `on` is True, which happens only in the ACCUMULATION windows of
+# an alternating campaign document (see l5_behaviour_probe
+# `accumulation_arm`). With no arm -- every existing caller -- `decide` is
+# byte-for-byte what it was.
+#
+# It can only ADD one post-only BUY on a side we already hold (an EXTEND)
+# and CANCEL our own resting accumulation order by its exact id. It never
+# touches the core decision's orders, never pairs, never crosses: the taker
+# alternative is computed and logged, and is never an order. Every add is
+# judged on the WHOLE window: inventory, every resting order (cancel-pending
+# included) and every PLACE the core decision queued this step, all assumed
+# able to fill. The existing caps (side, unmatched, window loss, exposure)
+# and the step's loss room bind as ceilings here, and the executor's own
+# gates (max live orders, reservation, $85 ceiling, arming, watchdog) are
+# applied again downstream, unchanged.
+
+ACCUM_REASON = "ACCUMULATE_EXTEND"
+ACCUM_BASELINE = "BASELINE"
+ACCUM_ACCUMULATION = "ACCUMULATION"
+
+
+@dataclass(frozen=True)
+class AccumConfig:
+    #: conditional-on-fill adverse selection: a passive buy fills more
+    #: often when the price is about to move against it, so the probability
+    #: we pay for is the model's MINUS this, never the model's
+    adverse_haircut: Decimal = D("0.04")
+    #: the haircut grows towards mid-probability, where flow is least
+    #: informed by the payoff floor: haircut * (1 + 4 q (1 - q)) / 2 .. haircut
+    min_edge_per_ct: Decimal = D("0.01")
+    #: edge at which the add reaches its full clip (adaptive size)
+    full_edge_per_ct: Decimal = D("0.05")
+    max_p_age_s: float = 5.0
+    max_book_age_s: float = 5.0
+    #: no new add with less than this left in the window
+    min_t_left_s: float = 45.0
+    #: size tapers linearly to the cutoff over this many seconds
+    taper_s: float = 120.0
+    px_lo: Decimal = D("0.05")
+    px_hi: Decimal = D("0.95")
+    maker_fee_per_ct: Decimal = D("0")
+
+
+def _accum_trace(**kw: Any) -> Dict[str, Any]:
+    out = {"label": "MODELED marginal economics; not a fill", **kw}
+    return {k: (str(v) if isinstance(v, Decimal) else v)
+            for k, v in out.items()}
+
+
+def accumulation_economics(*, side: str, price: Decimal, p_up: Decimal,
+                           cfg: AccumConfig) -> Dict[str, Decimal]:
+    """Marginal binary terminal payoff of ONE more contract of `side` at
+    `price`: it pays $1 if `side` wins, else 0. EV = q_fill - price - fee,
+    with q_fill the model probability less the conditional-on-fill
+    adverse-selection haircut."""
+    q = p_up if side == UP else ONE - p_up
+    shape = (ONE + 4 * q * (ONE - q)) / 2
+    h = cfg.adverse_haircut * shape
+    q_fill = max(ZERO, q - h)
+    ev = q_fill - price - cfg.maker_fee_per_ct
+    return {"q": q, "haircut": h, "q_fill": q_fill, "ev_per_ct": ev}
+
+
+def _vector(qty: Dict[str, Decimal], cost: Decimal) -> Dict[str, Decimal]:
+    return {UP: qty[UP] - cost, DOWN: qty[DOWN] - cost}
+
+
+def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
+               inventory: Any, resting: Any, params: "Params", p_up: Any,
+               p_age_s: Any, loss_room_usd: Any = None,
+               cfg: Optional[AccumConfig] = None) -> Dict[str, Any]:
+    """Add (at most) one maker EXTEND to `res`, or explain why not.
+
+    Never raises: any error leaves `res`'s orders exactly as they were and
+    records the error (fail closed: no add)."""
+    cfg = cfg or AccumConfig()
+    out = dict(res)
+    ev = dict(out.get("evaluation") or {})
+    orders = list(out.get("orders") or [])
+    try:
+        trace = _accumulate(orders, book=book, t=t_in_window_s,
+                            inventory=inventory, resting=resting,
+                            params=params, p_up=p_up, p_age_s=p_age_s,
+                            loss_room_usd=loss_room_usd, cfg=cfg)
+    except Exception as exc:                               # noqa: BLE001
+        orders = list(out.get("orders") or [])
+        trace = _accum_trace(action="NONE",
+                             why="ACCUM_ERROR:%s" % type(exc).__name__)
+    ev["accumulation"] = trace
+    out["evaluation"] = ev
+    out["orders"] = orders
+    if trace.get("action") == "PLACE" and out.get("action") == HOLD_OR_SKIP:
+        out["action"] = ADD_FAVORITE
+        out["why"] = ACCUM_REASON
+    return out
+
+
+def _accumulate(orders, *, book, t, inventory, resting, params, p_up,
+                p_age_s, loss_room_usd, cfg):
+    inv, rest = _read_inventory(inventory), _read_resting(resting)
+    if inv is None or rest is None:
+        return _accum_trace(action="NONE", why="ACCUM_STATE_UNREADABLE")
+    mine = [o for o in rest if o.get("reason") == ACCUM_REASON]
+    queued_cancels = {o.get("id") for o in orders if o.get("op") == "CANCEL"}
+
+    def stop(why, **kw):
+        #: STALE / UNREADABLE INPUT OR LOSS STOP: no add, and our own resting
+        #: accumulation order is withdrawn by its exact id
+        for o in mine:
+            if o["id"] not in queued_cancels and not o.get("cancel_pending"):
+                orders.append({"op": "CANCEL", "id": o["id"],
+                               "reason": "ACCUM_STOP"})
+        return _accum_trace(action="CANCEL" if mine else "NONE", why=why,
+                            cancelled=[o["id"] for o in mine], **kw)
+
+    p = _dec(p_up)
+    age = _num(p_age_s)
+    if p is None or not (ZERO <= p <= ONE):
+        return stop("ACCUM_P_UNREADABLE")
+    if age is None or age < 0 or age > cfg.max_p_age_s:
+        return stop("ACCUM_P_STALE", p_age_s=age)
+    bk = book if isinstance(book, dict) else {}
+    bid, ask = _dec(bk.get("bid")), _dec(bk.get("ask"))
+    bage = _num(bk.get("age_s"))
+    if bid is None or ask is None or not (ZERO < bid < ask < ONE):
+        return stop("ACCUM_BOOK_UNREADABLE")
+    if bage is None or bage < 0 or bage > cfg.max_book_age_s:
+        return stop("ACCUM_BOOK_STALE", book_age_s=bage)
+    tt = _num(t)
+    if tt is None:
+        return stop("ACCUM_CLOCK_UNREADABLE")
+    t_left = float(params.window_s) - tt
+    room = _dec(loss_room_usd)
+    if room is not None and room <= 0:
+        return stop("ACCUM_LOSS_STOP", loss_room_usd=room)
+
+    side_cap = _dec(params.straddle_max_side_usd) or ZERO
+    unm_cap = _dec(params.straddle_max_unmatched_usd) or ZERO
+    wl_cap = _dec(params.straddle_max_window_loss_usd) or ZERO
+    if side_cap <= 0 or unm_cap <= 0 or wl_cap <= 0:
+        #: no cap, no accumulation: an unbounded add is never admitted
+        return stop("ACCUM_CAPS_UNSET")
+    loss_cap = wl_cap if room is None else min(wl_cap, room)
+
+    #: everything that could still fill: resting (cancel-pending included)
+    #: plus every PLACE already queued this step
+    pending = [(o["side"], o["price"], o["qty"]) for o in rest] + [
+        (o["side"], _dec(o["price"]), _dec(o["qty"])) for o in orders
+        if o.get("op") == "PLACE"]
+    worst_now = worst_case_loss_usd(inv, pending)
+
+    cands = []
+    for side in SIDES:
+        own_bid = bid if side == UP else ONE - ask
+        own_ask = ask if side == UP else ONE - bid
+        econ = accumulation_economics(side=side, price=own_bid, p_up=p, cfg=cfg)
+        taker = accumulation_economics(side=side, price=own_ask, p_up=p,
+                                       cfg=cfg)
+        tfee = params.taker_fee_coef * own_ask * (ONE - own_ask)
+        row = {"side": side, "maker_px": own_bid, "taker_px": own_ask,
+               "q": econ["q"], "q_fill": econ["q_fill"],
+               "ev_per_ct": econ["ev_per_ct"],
+               #: LOGGED ONLY. Never an order, whatever its sign.
+               "taker_eval": {"px": str(own_ask), "fee_per_ct": str(tfee),
+                              "ev_per_ct": str(taker["ev_per_ct"] - tfee),
+                              "executable": False}}
+        # replenishment / repricing of our own resting order on this side
+        own = [o for o in mine if o["side"] == side]
+        if own:
+            o = own[0]
+            e_own = accumulation_economics(side=side, price=o["price"],
+                                           p_up=p, cfg=cfg)["ev_per_ct"]
+            if (e_own < cfg.min_edge_per_ct or o["price"] != own_bid) \
+                    and o["id"] not in queued_cancels \
+                    and not o.get("cancel_pending"):
+                orders.append({"op": "CANCEL", "id": o["id"],
+                               "reason": "ACCUM_REQUOTE"})
+                row["why"] = "ACCUM_REQUOTE_CANCEL"
+            else:
+                row["why"] = "ACCUM_RESTING"
+            cands.append(row)
+            continue
+        if inv[side][0] <= 0:
+            row["why"] = "ACCUM_NOT_HELD"          # opening stays baseline
+        elif any(o.get("op") == "PLACE" and o["side"] == side for o in orders):
+            row["why"] = "ACCUM_CORE_ORDER_ON_SIDE"
+        elif any(o["side"] == side for o in rest):
+            row["why"] = "ACCUM_SIDE_HAS_RESTING"
+        elif not (cfg.px_lo <= own_bid <= cfg.px_hi) or own_bid < PRICE_MIN \
+                or own_bid > PRICE_MAX or own_bid >= own_ask:
+            row["why"] = "ACCUM_BOUNDARY_PRICE"
+        elif t_left < cfg.min_t_left_s:
+            row["why"] = "ACCUM_TOO_LATE"
+        elif econ["ev_per_ct"] < cfg.min_edge_per_ct:
+            row["why"] = "ACCUM_MARGINAL_EV_BELOW_MIN"
+        else:
+            row["why"] = "ACCUM_CANDIDATE"
+        cands.append(row)
+
+    best = [c for c in cands if c["why"] == "ACCUM_CANDIDATE"]
+    base = {"p_up": p, "t_left_s": t_left, "worst_now": worst_now,
+            "loss_cap": loss_cap,
+            "candidates": [{k: (str(v) if isinstance(v, Decimal) else v)
+                            for k, v in c.items()} for c in cands]}
+    acted = [c for c in cands if c["why"] == "ACCUM_REQUOTE_CANCEL"]
+    if not best:
+        return _accum_trace(action="CANCEL" if acted else "NONE",
+                            why=(acted[0]["why"] if acted else
+                                 "ACCUM_NO_CANDIDATE"), **base)
+    c = max(best, key=lambda r: (r["ev_per_ct"], r["side"] == UP))
+    side, px = c["side"], c["maker_px"]
+    # adaptive size: clip scaled by edge and by time left
+    clip = params.clip_usd
+    f_edge = min(ONE, c["ev_per_ct"] / cfg.full_edge_per_ct)
+    f_time = min(ONE, D(repr(max(0.0, (t_left - cfg.min_t_left_s)
+                                 / cfg.taper_s))))
+    want = _floor_qty(clip * f_edge * max(f_time, D("0.25")) / px, params)
+
+    def fits(q):
+        if q < params.min_qty:
+            return None
+        committed = _side_committed_usd(side, inv, rest) + sum(
+            (pp * qq for s_, pp, qq in pending[len(rest):] if s_ == side),
+            ZERO)
+        if committed + px * q > side_cap:
+            return "ACCUM_SIDE_CAP"
+        restp = rest + [{"side": s_, "price": pp, "qty": qq}
+                        for s_, pp, qq in pending[len(rest):]]
+        if _prospective_unmatched_usd(side, px, q, inv, restp) > unm_cap:
+            return "ACCUM_UNMATCHED_CAP"
+        wc = worst_case_loss_usd(inv, pending + [(side, px, q)])
+        if wc > loss_cap:
+            return "ACCUM_WORST_CASE_FLOOR"
+        tot = sum(inv[s][1] for s in SIDES) + sum(
+            (pp * qq for _s, pp, qq in pending), ZERO) + px * q
+        if tot > params.max_exposure_usd:
+            return "ACCUM_EXPOSURE_CAP"
+        return ""
+
+    q, why, binding = want, None, None
+    for _ in range(16):
+        why = fits(q)
+        if why == "" or why is None:
+            break
+        binding = why
+        q = _floor_qty(q / 2, params)
+    if why != "":
+        return _accum_trace(action="CANCEL" if acted else "NONE",
+                            why=binding or "ACCUM_SIZE_BELOW_MIN",
+                            side=side, want_qty=want, **base)
+    qty = {s: inv[s][0] for s in SIDES}
+    cost = sum(inv[s][1] for s in SIDES)
+    v_before = _vector(qty, cost)
+    qty[side] += q
+    v_after = _vector(qty, cost + px * q)
+    orders.append(_place(side, px, q, ACCUM_REASON, post_only=True))
+    return _accum_trace(
+        action="PLACE", why=ACCUM_REASON, side=side, price=px, qty=q,
+        role="EXTEND", ev_per_ct=c["ev_per_ct"],
+        marginal_ev_usd=c["ev_per_ct"] * q,
+        floor_before=min(v_before.values()), floor_after=min(v_after.values()),
+        worst_after=worst_case_loss_usd(inv, pending + [(side, px, q)]),
+        **base)

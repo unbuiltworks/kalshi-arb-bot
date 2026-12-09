@@ -1142,11 +1142,21 @@ def _is_timeout(exc: BaseException) -> bool:
         or "timed out" in str(exc).lower()
 
 
+#: the accumulation campaign switch; named here and in
+#: l5_behaviour_probe.ACCUMULATION_ENV (a test holds them equal)
+ACCUMULATION_ENV = "L5_BTC5M_ACCUMULATION"
+#: the arm of the window being stepped, for evidence lines only; None
+#: (nothing added) unless the accumulation campaign switch is on
+_EVIDENCE_ARM: Dict[str, Any] = {"arm": None}
+
+
 def emit_submit_evidence(outcome: str, doc: Mapping[str, Any],
                          step_id: Any) -> None:
     """Print one L5_BTC5M_SUBMIT_EVIDENCE line. Never raises."""
     try:
         line = dict(doc)
+        if _EVIDENCE_ARM.get("arm") is not None:
+            line["accumulation_arm"] = _EVIDENCE_ARM["arm"]
         line.update({"outcome": outcome, "seq": _next_submit_seq(),
                      "step_id": step_id, "proc": EVIDENCE_PROC})
         print("L5_BTC5M_SUBMIT_EVIDENCE %s" % json.dumps(
@@ -4705,6 +4715,18 @@ class Btc5mExecutor:
                             _params = C.with_completion_taker(_params)
                             report["behaviour_probe"][
                                 "taker_completion_only"] = True
+            #: ACCUMULATION CAMPAIGN ARM (default off; see
+            #: l5_behaviour_probe.accumulation_arm). Off: nothing here runs
+            #: beyond one environment read, and nothing is reported.
+            _acc = None
+            if (os.environ.get(ACCUMULATION_ENV) or "").strip() \
+                    == "ALTERNATE":
+                from src import l5_behaviour_probe as _PROBE
+                _acc = _PROBE.accumulation_arm(
+                    market, _probe if self._ev_waiver_fn is not None
+                    else None)
+                report["accumulation_arm"] = dict(_acc)
+            _EVIDENCE_ARM["arm"] = (_acc or {}).get("arm")
             _inv_now = self.inventory(market)
             if isinstance(report.get("open_offset_arm"), dict):
                 #: FLAT = no inventory on either side: the state in which a
@@ -4737,11 +4759,17 @@ class Btc5mExecutor:
                 last_fill_px=(
                     self.last_fill_px(market)
                     if _params.straddle_no_avg_down_tol is not None
-                    else None))
+                    else None),
+                **({"accumulation": _acc} if _acc is not None
+                   and _acc.get("on") is True else {}))
         except Exception as exc:                               # noqa: BLE001
             report["action"], report["why"] = "CONTROLLER_ERROR", type(exc).__name__
             return done()
         report["action"], report["why"] = decision["action"], decision["why"]
+        if isinstance((decision.get("evaluation") or {}).get("accumulation"),
+                      Mapping):
+            report["accumulation_eval"] = dict(
+                decision["evaluation"]["accumulation"])
         report["entry_eval"] = {k: (_s(v) if isinstance(v, Decimal) else v)
                                 for k, v in ((decision.get("evaluation") or {})
                                              .get("entry") or {}).items()}

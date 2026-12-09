@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Generate (and self-validate) the BTC5m bounded-campaign arming package.
+
+OFFLINE. Reads no environment variable, no credential, no venue; prints
+JSON documents only. It arms nothing: the owner sets the printed values
+by hand, for an exact SHA, under their own approval.
+
+Prints, for N consecutive 5-minute windows from T0:
+  L5_PERSISTENT_ENVELOPE              (l5_persistent_mode.parse_envelope)
+  L5_CAMPAIGN_APPROVAL_BTC5M          (l5_campaign_approval.ApprovalGate;
+                                       the fleet maps it into the child as
+                                       L5_CAMPAIGN_APPROVAL)
+  L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN   (l5_behaviour_probe.read_campaign_document)
+  L5_BTC5M_CAMPAIGN_LOSS_HALT         (l5_btc5m_execution.campaign_loss_verdict)
+  L5_BTC5M_NOT_AFTER / L5_LIVE_AUTH_NOT_AFTER (last window end)
+
+and then validates every document through the release's OWN parsers at
+each window's start, plus `PMODE.enter_armed` (against a throwaway state
+file in a temp dir) and the preflight's `self_closing_rows`.
+
+NOT PRINTED, NOT NEEDED: PMUS_Q1_ARM. The owner sets it equal to the
+existing PMUS_Q1_SESSION_ID value; this script never reads either.
+
+Usage:
+  python scripts/l5_btc5m_arming_package.py --t0 2026-12-08T07:15Z \
+      --campaign-id btc5m-campaign-20261208-0715z --deployment <L5_DEPLOYMENT_ID>
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import secrets
+import sys
+import tempfile
+from decimal import Decimal as D
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from src import l5_behaviour_probe as PROBE            # noqa: E402
+from src import l5_btc5m_campaign_preflight as PRE     # noqa: E402
+from src import l5_btc5m_execution as X                # noqa: E402
+from src import l5_campaign_approval as CA             # noqa: E402
+from src import l5_persistent_mode as PMODE            # noqa: E402
+
+UTC = dt.timezone.utc
+SERIES = "cpc-btc-updown-5m-"
+STRATEGY = "STRADDLE"
+N_WINDOWS = 12
+CAMPAIGN_LOSS_USD = "0.60"
+CAMPAIGN_EXPOSURE_USD = "0.60"
+MAX_WINDOW_LOSS_USD = "0.20"
+TAKER_ALLOWED = True
+WINDOW = dt.timedelta(seconds=300)
+
+
+def _z(t: dt.datetime) -> str:
+    return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse_t(s: str) -> dt.datetime:
+    s = s.strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    t = dt.datetime.fromisoformat(s)
+    if t.tzinfo is None:
+        raise SystemExit("time must carry a zone (use ...Z)")
+    return t.astimezone(UTC)
+
+
+def slug(t: dt.datetime) -> str:
+    return "%s%s-%sz" % (SERIES, t.strftime("%Y-%m-%d"), t.strftime("%H%M"))
+
+
+#: ACCUMULATION CAMPAIGN (owner #251 7541577569): 24 windows alternating
+#: baseline / accumulation, maker-only (envelope taker_allowed false), the
+#: same loss and exposure limits as above.
+ACCUM_WINDOWS = 24
+
+
+def build(t0: dt.datetime, campaign_id: str, deployment: str,
+          issued: dt.datetime, n: int = N_WINDOWS,
+          completion: bool = True, accumulation: bool = False) -> dict:
+    if t0.minute % 5 or t0.second or t0.microsecond:
+        raise SystemExit("T0 must be a 5-minute window start")
+    starts = [t0 + i * WINDOW for i in range(n)]
+    end = starts[-1] + WINDOW
+    tag = campaign_id.strip()
+    nonce = lambda k: "%s-%s-%s" % (tag, k, secrets.token_hex(4))  # noqa: E731
+    envelope = {
+        "approved": True, "mode": "PERSISTENT", "deployment": deployment,
+        "strategies": [STRATEGY], "series": [SERIES],
+        "taker_allowed": TAKER_ALLOWED and not accumulation,
+        "max_aggregate_usd": CAMPAIGN_EXPOSURE_USD,
+        "max_per_market_usd": CAMPAIGN_EXPOSURE_USD,
+        "max_daily_loss_usd": CAMPAIGN_LOSS_USD,
+        "expires_utc": _z(end), "nonce": nonce("env")}
+    approval = {
+        "approved": True, "nonce": nonce("appr"), "series": SERIES,
+        "issued_utc": _z(issued), "expires_utc": _z(end),
+        "starts_utc": _z(t0), "last_open_utc": _z(starts[-1]),
+        "window_starts": [_z(t) for t in starts],
+        "max_windows": n,
+        "max_total_exposure_usd": CAMPAIGN_EXPOSURE_USD,
+        "max_daily_loss_usd": CAMPAIGN_LOSS_USD}
+    probe = {
+        "class": PROBE.CAMPAIGN_CLASS,
+        "acknowledgement": PROBE.CAMPAIGN_ACKNOWLEDGEMENT,
+        "entry_ev": "UNPROVEN", "markets": [slug(t) for t in starts],
+        "issued_utc": _z(issued), "expires_utc": _z(end),
+        "max_window_loss_usd": MAX_WINDOW_LOSS_USD,
+        "max_campaign_loss_usd": CAMPAIGN_LOSS_USD, "nonce": nonce("probe")}
+    if completion:
+        probe["completion"] = PROBE.COMPLETION_PAYOFF_AWARE
+    if accumulation:
+        probe["accumulation"] = PROBE.ACCUMULATION_SCHEDULE
+    halt = {"campaign_id": tag, "started_utc": _z(issued),
+            "issued_utc": _z(issued), "expires_utc": _z(end),
+            "max_loss_usd": CAMPAIGN_LOSS_USD, "venue_results": {}}
+    c = lambda d: json.dumps(d, separators=(",", ":"))  # noqa: E731
+    return {
+        "L5_PERSISTENT_ENVELOPE": c(envelope),
+        "L5_CAMPAIGN_APPROVAL_BTC5M": c(approval),
+        "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN": c(probe),
+        "L5_BTC5M_CAMPAIGN_LOSS_HALT": c(halt),
+        "L5_BTC5M_NOT_AFTER": _z(end),
+        "L5_LIVE_AUTH_NOT_AFTER": _z(end),
+    }
+
+
+def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
+             issued: dt.datetime, n: int = N_WINDOWS,
+             accumulation: bool = False) -> list:
+    """Every document through the release's own parsers. Returns a list of
+    failures (empty = valid)."""
+    bad = []
+    starts = [t0 + i * WINDOW for i in range(n)]
+    env = {PROBE.CAMPAIGN_DOC_ENV: pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"],
+           PROBE.LOSS_HALT_ENV: pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"]}
+    halt = json.loads(pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
+    env_doc = json.loads(pkg["L5_PERSISTENT_ENVELOPE"])
+
+    class _Store:
+        def get(self, key):
+            return (pkg["L5_CAMPAIGN_APPROVAL_BTC5M"].encode()
+                    if key == CA.APPROVAL_KEY else None)
+
+    for t in starts:
+        at = t + dt.timedelta(seconds=1)
+        e = PMODE.parse_envelope(pkg["L5_PERSISTENT_ENVELOPE"],
+                                 deployment=deployment, now=at)
+        if not e.get("ok"):
+            bad.append(("envelope", _z(t), e.get("reason")))
+        else:
+            s = e["scope"]
+            if not (s["taker_allowed"] is (TAKER_ALLOWED
+                                           and not accumulation)
+                    and s["strategies"] == (STRATEGY,)
+                    and s["series"] == (SERIES,)
+                    and s["max_aggregate_usd"] == D(CAMPAIGN_EXPOSURE_USD)
+                    and s["max_daily_loss_usd"] == D(CAMPAIGN_LOSS_USD)):
+                bad.append(("envelope_scope", _z(t), "LIMITS_DIFFER"))
+        a = CA.ApprovalGate(_Store(), max_age_s=CA.MAX_CAMPAIGN_S,
+                            now_fn=lambda at=at: at).state()
+        if not a.get("approved"):
+            bad.append(("approval", _z(t), a.get("why")))
+        else:
+            sc = a["scope"]
+            if any(sc["clamped"].values()) or sc["max_windows"] != n \
+                    or sc["series"] != X.MARKET_PREFIX \
+                    or D(sc["max_total_exposure_usd"]) != D(CAMPAIGN_EXPOSURE_USD) \
+                    or D(sc["max_daily_loss_usd"]) != D(CAMPAIGN_LOSS_USD):
+                bad.append(("approval_scope", _z(t), "CLAMPED_OR_DIFFERS"))
+        p = PROBE.read_campaign_document(slug(t), at, env=env)
+        if not p.get("ok"):
+            bad.append(("probe_campaign", _z(t), p.get("reason")))
+        elif p["max_window_loss_usd"] != D(MAX_WINDOW_LOSS_USD) \
+                or p["campaign_windows"] != n:
+            bad.append(("probe_campaign", _z(t), "LIMITS_DIFFER"))
+        h = X.campaign_loss_verdict(halt, {}, at)
+        if not h.get("ok") or D(h["max_loss_usd"]) != D(CAMPAIGN_LOSS_USD):
+            bad.append(("loss_halt", _z(t), h.get("reason")))
+    na = X._parse_utc(pkg["L5_BTC5M_NOT_AFTER"])
+    if na != starts[-1] + WINDOW:
+        bad.append(("not_after", None, "NOT_THE_LAST_WINDOW_END"))
+    # the durable arming transition, against a throwaway state file
+    with tempfile.TemporaryDirectory() as d:
+        r = PMODE.enter_armed(
+            raw_campaign=pkg["L5_CAMPAIGN_APPROVAL_BTC5M"],
+            first_window_utc=t0, not_after_utc=pkg["L5_BTC5M_NOT_AFTER"],
+            now=issued, raw_envelope=pkg["L5_PERSISTENT_ENVELOPE"],
+            deployment=deployment, path=os.path.join(d, "state.json"))
+        if not r.get("ok"):
+            bad.append(("enter_armed", _z(issued), r.get("reason")))
+    for row in PRE.self_closing_rows(pkg):
+        if not PRE._is_pass(row):
+            bad.append(("self_closing", row.get("name"), row.get("why")))
+    assert env_doc["taker_allowed"] is (TAKER_ALLOWED and not accumulation)
+    if accumulation:
+        arms = [PROBE.accumulation_arm(
+            slug(t), {"ok": True, "market": slug(t)},
+            env={PROBE.ACCUMULATION_ENV: "ALTERNATE",
+                 PROBE.CAMPAIGN_DOC_ENV:
+                     pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"]})["arm"]
+            for t in starts]
+        want = ["BASELINE" if i % 2 == 0 else "ACCUMULATION"
+                for i in range(n)]
+        if arms != want:
+            bad.append(("accumulation_schedule", None, "NOT_ALTERNATING"))
+    return bad
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--t0", required=True, help="first window start, UTC")
+    ap.add_argument("--campaign-id", required=True)
+    ap.add_argument("--deployment", default="<L5_DEPLOYMENT_ID>",
+                    help="the lane's L5_DEPLOYMENT_ID (not a secret)")
+    ap.add_argument("--issued", default=None,
+                    help="issue time (default now); must precede T0")
+    ap.add_argument("--windows", type=int, default=N_WINDOWS)
+    ap.add_argument("--no-completion", action="store_true",
+                    help="omit the probe's PAYOFF_AWARE_BOUNDED completion")
+    ap.add_argument("--accumulation", action="store_true",
+                    help="24-window maker-only campaign alternating "
+                         "BASELINE / ACCUMULATION, baseline first")
+    a = ap.parse_args(argv)
+    if a.accumulation:
+        if a.windows not in (N_WINDOWS, ACCUM_WINDOWS):
+            raise SystemExit("the accumulation package is fixed at %d "
+                             "windows" % ACCUM_WINDOWS)
+        a.windows = ACCUM_WINDOWS
+    elif a.windows != N_WINDOWS:
+        raise SystemExit("this package is fixed at %d windows" % N_WINDOWS)
+    t0 = _parse_t(a.t0)
+    issued = (_parse_t(a.issued) if a.issued
+              else dt.datetime.now(UTC).replace(microsecond=0))
+    if issued >= t0:
+        raise SystemExit("issue time must precede T0 (enter_armed refuses a "
+                         "campaign whose first window has started)")
+    pkg = build(t0, a.campaign_id, a.deployment, issued,
+                n=a.windows, completion=not a.no_completion,
+                accumulation=a.accumulation)
+    bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
+                   n=a.windows, accumulation=a.accumulation)
+    print(json.dumps({
+        "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
+        "campaign_document_sha256": __import__("hashlib").sha256(
+            pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"].encode()).hexdigest(),
+        "variables": pkg,
+        "also": {
+            "L5_BTC5M_CAMPAIGN": "ON",
+            **({"L5_BTC5M_ACCUMULATION": "ALTERNATE"}
+               if a.accumulation else {}),
+            "PMUS_Q1_ARM": ("owner sets it equal to the existing "
+                            "PMUS_Q1_SESSION_ID; never printed here"),
+            "note": ("generated offline; arms nothing. Owner approval for "
+                     "an exact SHA is required before any value is set."),
+        },
+        "validation": {"ok": not bad, "failures": bad},
+    }, indent=2))
+    return 0 if not bad else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

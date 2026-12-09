@@ -261,7 +261,15 @@ CAMPAIGN_FIELDS = ("class", "acknowledgement", "entry_ev", "markets",
 #: refused exactly as before. It moves no limit: the window and campaign
 #: loss ceilings, the side, unmatched, exposure and account caps all bind
 #: unchanged, and it arms nothing.
-CAMPAIGN_OPTIONAL_FIELDS = ("completion",)
+CAMPAIGN_OPTIONAL_FIELDS = ("completion", "accumulation")
+#: THE SECOND OPTIONAL CAMPAIGN FIELD (owner #251 7541577569): the
+#: campaign's listed windows alternate, in list order, BASELINE (index 0,
+#: 2, ...) and ACCUMULATION (index 1, 3, ...). It moves no limit and arms
+#: nothing; it only selects, per window, whether the executor runs the
+#: controller's accumulation step (`accumulation_arm`). It is read only
+#: while L5_BTC5M_ACCUMULATION is exactly ALTERNATE.
+ACCUMULATION_SCHEDULE = "ALTERNATE_BASELINE_FIRST"
+ACCUMULATION_ENV = "L5_BTC5M_ACCUMULATION"
 COMPLETION_PAYOFF_AWARE = "PAYOFF_AWARE_BOUNDED"
 #: spring discipline: a completed pair costs no more than this
 COMPLETION_MAX_PAIR_COST = D("0.96")
@@ -299,6 +307,8 @@ def read_campaign_document(market: Any, now: dt.datetime,
     completion = doc.get("completion")
     if "completion" in doc and completion != COMPLETION_PAYOFF_AWARE:
         return _no("PROBE_COMPLETION_SCOPE_UNKNOWN")
+    if "accumulation" in doc and doc["accumulation"] != ACCUMULATION_SCHEDULE:
+        return _no("PROBE_ACCUMULATION_SCHEDULE_UNKNOWN")
     if doc["class"] != CAMPAIGN_CLASS:
         return _no("PROBE_CLASS_MISMATCH")
     if doc["acknowledgement"] != CAMPAIGN_ACKNOWLEDGEMENT:
@@ -507,3 +517,57 @@ def summary(state: Mapping[str, Any]) -> Dict[str, Any]:
                                       "campaign_expires_utc",
                                       "max_campaign_loss_usd", "completion")
             if k in state}
+
+
+def accumulation_arm(market: Any, probe: Any,
+                     env: Optional[Mapping[str, str]] = None
+                     ) -> Dict[str, Any]:
+    """PRE-REGISTERED PER-WINDOW ARM for the accumulation campaign.
+
+    OFF (no report, no change) unless L5_BTC5M_ACCUMULATION is exactly
+    ALTERNATE. Then the arm is a pure function of the campaign document and
+    the market: the market's index in the document's `markets` list, even
+    -> BASELINE, odd -> ACCUMULATION, so the schedule alternates strictly
+    and starts with baseline whatever the clock. `on` is True only when the
+    document carries `accumulation: ALTERNATE_BASELINE_FIRST`, this step's
+    probe verdict is ok for this market, and the index is odd. Anything
+    else is BASELINE (fail closed: the experiment can only fall back to the
+    unchanged lane). `document_sha256` is the sha256 of the exact document
+    bytes, as the approval gate publishes its own; the document is never
+    logged. Never raises."""
+    import hashlib
+    env = os.environ if env is None else env
+    if (env.get(ACCUMULATION_ENV) or "").strip() != "ALTERNATE":
+        return {"mode": "OFF", "arm": None, "on": False}
+    out: Dict[str, Any] = {"mode": "ALTERNATE", "arm": "BASELINE",
+                           "on": False, "index": None,
+                           "document_sha256": None, "why": None}
+    try:
+        raw = (env.get(CAMPAIGN_DOC_ENV) or "").strip()
+        if not raw:
+            out["why"] = "NO_CAMPAIGN_DOCUMENT"
+            return out
+        out["document_sha256"] = hashlib.sha256(raw.encode()).hexdigest()
+        doc = json.loads(raw)
+        if not isinstance(doc, dict) \
+                or doc.get("accumulation") != ACCUMULATION_SCHEDULE:
+            out["why"] = "DOCUMENT_HAS_NO_ACCUMULATION_SCHEDULE"
+            return out
+        slugs = doc.get("markets")
+        if not isinstance(slugs, list) or str(market) not in slugs:
+            out["why"] = "MARKET_NOT_IN_CAMPAIGN"
+            return out
+        idx = slugs.index(str(market))
+        out["index"] = idx
+        out["windows"] = len(slugs)
+        if not (isinstance(probe, Mapping) and probe.get("ok") is True
+                and probe.get("market") == str(market)):
+            out["why"] = "PROBE_NOT_OK"
+            return out
+        if idx % 2 == 1:
+            out.update(arm="ACCUMULATION", on=True)
+        return out
+    except Exception as exc:                                   # noqa: BLE001
+        out.update(arm="BASELINE", on=False,
+                   why="ARM_ERROR:%s" % type(exc).__name__)
+        return out
