@@ -1,4 +1,4 @@
-# Owner approval queue (consolidated) — updated 2026-12-09 00:45Z
+# Owner approval queue (consolidated) — updated 2026-12-09 01:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 The consolidated package is on #251 (comment 7536030251). Account figures are kept out of this public file.
@@ -8,22 +8,26 @@ The consolidated package is on #251 (comment 7536030251). Account figures are ke
 - Sports is locked; the deployed SHA is a6d32227.
 
 ## Items
-1. **BTC5m experiment, package A:** lane 7c53618e, package e0f8d6b1. Arming ≥25 min before T0, fresh preflight.
-2. **Package B:** same SHA. Separate approval, only after A ends cleanly.
-3. **Recorder book-cap:** 8e34412e. Settings LADDER_LOG_CAP=80, TRADES_LOG=500, TRADES_LOG_MARKETS_PER_DOC=2. Owner confirms LADDER_HISTORY ≥ 80. Final package in preparation.
-4. **Sports Win-Win shadow (log-only):** 78a8e346. Re-audit of the other flags in progress.
-5. **Combined BTC5m release:** 7c53618e + runtime attestation bf525c0d + resident arming 571f12a5. Integrated SHA pending. Owner key registration is a separate one-line commit, requiring the owner to post the public key hex and fingerprint.
-6. **Fresh-book check (default off):** 6cb0e555. Timing logs and a shadow run come first.
-7. **Midpoint fair value (default off):** bcb35c21. No net improvement shown; separate change.
+1. **BTC5m experiment, package A:** lane 7c53618e, package e0f8d6b1. Arming ≥25 min before T0, fresh preflight. Package B needs a separate approval, only after A ends cleanly.
+2. **Recorder book-cap:** code 8e34412e, package 54dc561d (deploy/RECORDER_BOOK_CAP_APPROVAL.md). Set PMUS_WS_LADDER_HISTORY=240, LADDER_LOG_CAP=80, TRADES_LOG=500, TRADES_LOG_MARKETS_PER_DOC=2. Rollback to deployment f3ceecd3.
+3. **Sports Win-Win shadow:** code 78a8e346, package 39d2a822 (deploy/SPORTS_SHADOW_APPROVAL.md). Set PMUS_SPORTS_WINWIN_CONTROLLER=1 and SPORTS_WINWIN_SHADOW=1. Start command unchanged; no railway.json.
+4. **Combined BTC5m release:** dcac069b (7c53618e + resident arming + runtime attestation, with the campaign-file hash). Cannot arm until the owner key is registered. Steps: the owner posts the public key hex and fingerprint, then approves the one-line registration commit, then approves the deploy of THAT new SHA.
+5. **Fresh-book check (default off):** 6cb0e555. Timing logs and a shadow run come first.
+6. **Midpoint fair value (default off):** bcb35c21. No net improvement shown.
 
-## Research (analysis only)
-- Completion: 4345c4b5 / 66909a52 (frozen).
+## Research concluded (no-go, analysis only)
+- Completion: 4345c4b5.
 - Opening quality: e380c062.
 - Adverse cancel: 4f2f3045.
 - Price buckets: 1f1462fe.
-- Sports audit: a36fa9ac.
-- Two-tick: closed.
-- In progress: price-restricted openings (BTC5m and Sports; Sports is the priority).
+- Price-restricted openings: 63f9aa4e.
+- Accumulation paradigms: 02c9aa4c.
+- AS-binary quoting and queue calibration: 32c0b548.
+- BTC5m maker-hybrid reproduction: 4dfeecff (the +0.95c was a fill-model artefact).
+
+## In progress
+- Sports cross-market arbitrage scanner.
+- Wallet cohort (100+ wallets).
 
 ---
 ## Earlier queue (06:45Z; items may be superseded)
