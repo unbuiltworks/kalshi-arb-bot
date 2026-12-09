@@ -107,3 +107,30 @@ Every cap, the watchdog, reconciliation, the window-loss and loss-room checks an
 **Rewards and rebates.** No credited reward is attributed to any row. Credited is $0. Modelled rewards are not added.
 
 **Conclusion.** The evidence supports the correction as **loss reduction**: it stops the exact behaviour that lost 5 of 6 windows, and it is directionally better on an independent wallet. It does **not** show profitable accumulation. A bounded live block is the only way to measure it on our own account.
+
+## 6. Held-out economic test of calibrated-EV selection (owner objection, 2026-12-09)
+
+Owner: "never let the underdog be heavy" is too simple; a cheap underdog can be the better purchase (DOWN 25% at 0.18 is EV +0.07). The test below asks whether a calibrated-probability EV rule beats the guard out of sample. Script: `calibrated_ev.py`; output: `CALIBRATED_EV_RESULT.json`.
+
+**Data found (rows with q, book and outcome).**
+- BRTI 1 s + recorder 2 s quotes, 2026-11-17..20: 1,093 windows, 7,667 evaluations (t = 30..240 s every 30 s; p_up recomputed with the lane's `probability_up`; outcome is the BRTI settlement proxy, 76/76 agreement elsewhere). This is the only row-level set in the repo.
+- Campaign 2026-12-09: 118 placement steps, 12 windows, but only binned aggregates are committed (REPORT.md table B). Not usable row-level; also used as the FV fit set in C2.
+- Lane STEP logs in `evidence/window_*_steps.jsonl` carry no p_up.
+- SLIP-ME: 12,651 prints / 400 windows, price and outcome only (no q). Used as the market-price calibration proxy (section 5): price buckets are calibrated within CIs except < 0.20 (-0.063/sh).
+
+**Split.** Chronological: train 655 windows (11-17 00:00Z to 11-19 06:30Z, 4,618 evals), test 438 windows (11-19 06:35Z to 11-20 20:55Z, 3,049 evals).
+
+**Calibration on test (Brier / log loss).** raw q 0.1608 / 0.4893; market mid 0.1525 / 0.4633; Platt on logit q 0.1586 / 0.4826 (slope 1.28); Platt + time 0.1587 / 0.4832; blend logit(q_cal) = 0.039 - 0.073 logit(q) + 1.166 logit(mid): 0.1530 / 0.4647. The blend puts all weight on the market; the model adds nothing beyond the mid. Raw q on test is mildly *over*-confident in the tails here (0.302 -> hit 0.214; 0.105 -> 0.047), the opposite of the 12-window campaign.
+
+**Rules on test** (COUNTERFACTUAL: fills assumed at bid, maker fee 0, no rewards; per window from a stylised 1+1 unit core pair, cap 3 units/side; value per contract; window-bootstrap 95% CI):
+
+| rule | adds | qty | total | val/ct | CI | fav adds (val/ct) | underdog adds (val/ct) |
+|---|---|---|---|---|---|---|---|
+| a old raw-q edge | 1,421 | 1,032 | -9.98 | -0.0097 | [-0.030, +0.012] | 287 (-0.014) | 1,134 (-0.009), 852 below 0.35 |
+| b f11bc46f guard | 336 | 232 | +0.26 | +0.0011 | [-0.051, +0.051] | 306 (-0.010) | 30 (+0.135) |
+| c calibrated-EV, flat | 153 | 153 | -3.95 | -0.0258 | [-0.106, +0.042] | 151 (-0.020) | 2 (-0.435) |
+| d calibrated-EV + 0.35 floor | identical to c | | | | | | |
+
+Paired window-bootstrap CI of total difference: c - b [-13.96, +5.13]; b - a [-11.6, +31.9].
+
+**Verdict.** Calibrated-EV does **not** beat the guard out of sample (worse point estimate; CI includes zero). Because the calibrated q is essentially the market mid, q_cal - bid - margin is rarely positive on an underdog: (c) takes only 2 underdog adds, both lost. The owner's point is correct in principle, but on this data no probability we can compute is better than the price, so there is no measurable cheap-underdog edge to buy. No rule here, including the guard, is shown profitable: every CI spans zero. No selection code was changed; `FLOOR_NO_UNDERDOG_HEAVY` remains the package value as loss reduction, not as a profit rule. The `--accum-selection` package now prints `L5_BTC5M_DYNAMIC_SIZING=OFF`.

@@ -211,7 +211,10 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "L5_WINDOW_BUDGET_EXACT": "ON",
         # dynamic sizing is ON in every package this script now prints
         # (owner #251 15:53Z); it fails closed if sizing is unavailable
-        "L5_BTC5M_DYNAMIC_SIZING": "ON",
+        # ... except the accum-selection package (owner #251 2026-12-09):
+        # the sizer zeroed every order at 19:00Z and re-enabling it was not
+        # asked; CORRECTED/ON there needs a separate owner approval
+        "L5_BTC5M_DYNAMIC_SIZING": "OFF" if accum_selection else "ON",
         **(TAKER_COMPLETION_VARS if selective_taker else
            {"L5_BTC5M_TAKER_COMPLETION": "NO"}),
         # the mechanical recorder prerequisite (owner #251 15:31Z)
@@ -343,7 +346,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
                                                       selective_taker,
                                                       maker_only):
         bad.append(("envelope_taker", None, "TAKER_FLAG_DIFFERS"))
-    if pkg.get("L5_BTC5M_DYNAMIC_SIZING") != "ON":
+    if pkg.get("L5_BTC5M_DYNAMIC_SIZING") != (
+            "OFF" if pkg.get("L5_BTC5M_ACCUM_SELECTION") else "ON"):
         bad.append(("dynamic_sizing", None, "NOT_ON"))
     if selective_taker and any(pkg.get(k) != v
                                for k, v in TAKER_COMPLETION_VARS.items()):

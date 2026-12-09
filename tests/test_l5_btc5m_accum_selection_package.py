@@ -88,6 +88,12 @@ def test_package_validates_and_pins_the_lane_ceiling():
         == D(ROOM)
     assert json.loads(pkg["L5_PERSISTENT_ENVELOPE"])["taker_allowed"] is False
     assert pkg["L5_BTC5M_TAKER_COMPLETION"] == "NO"
+    # the sizer is OFF in this package (owner was not asked to re-enable it)
+    assert pkg["L5_BTC5M_DYNAMIC_SIZING"] == "OFF"
+    bad = dict(pkg, L5_BTC5M_DYNAMIC_SIZING="ON")
+    assert ("dynamic_sizing", None, "NOT_ON") in PKG.validate(
+        bad, t0=T0, deployment="dep", issued=ISS, n=12, accumulation=True,
+        loss_usd=ROOM, window_loss_usd=WLOSS, maker_only=True)
 
 
 def test_validation_catches_a_lane_ceiling_looser_than_the_document():

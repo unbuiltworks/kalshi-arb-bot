@@ -33,6 +33,8 @@ The output must say `"validation": {"ok": true}`. These checks are now in `valid
 - All window counts equal 12.
 - Envelope `taker_allowed=false`.
 - `L5_BTC5M_TAKER_COMPLETION=NO`.
+- `L5_BTC5M_DYNAMIC_SIZING=OFF` in this (`--accum-selection`) package; any other value fails validation.
+- Selection: `L5_BTC5M_ACCUM_SELECTION=FLOOR_NO_UNDERDOG_HEAVY`. The held-out calibrated-EV comparison (`analysis/l5/btc5m/accum_selection/CALIBRATED_EV_RESULT.json`) did not beat it, so no other value exists.
 
 ## 3. Exact effective config (package step variables)
 
@@ -44,10 +46,10 @@ The output must say `"validation": {"ok": true}`. These checks are now in `valid
 | L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN | printed; max_window_loss_usd **0.0807**, max_campaign_loss_usd **= fresh room (≤ 0.2421, no reset)** |
 | L5_BTC5M_CAMPAIGN_LOSS_HALT | printed; max_loss_usd = fresh room |
 | L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD | **0.0807** (equals the document) |
-| L5_BTC5M_ACCUM_SELECTION | FLOOR_NO_UNDERDOG_HEAVY |
+| L5_BTC5M_ACCUM_SELECTION | FLOOR_NO_UNDERDOG_HEAVY (selection rule; calibrated-EV did not beat it out of sample, see README section 6) |
 | L5_BTC5M_HYBRID_EXEC | C |
 | L5_BTC5M_HYBRID_TAKER_POLICY | LOCK (inert: no taker grant) |
-| L5_BTC5M_DYNAMIC_SIZING | ON (fails closed) |
+| L5_BTC5M_DYNAMIC_SIZING | **OFF** (the sizer zeroed every order at 19:00Z; the owner was not asked to re-enable it. CORRECTED/ON is an alternative only with separate owner approval) |
 | L5_BTC5M_TAKER_COMPLETION | NO |
 | L5_LIVE_AUTH_MAX_WINDOWS / L5_WINDOW_BUDGET_EXACT | 12 / ON |
 | L5_BTC5M_RECORDER_GATE / _FRESHNESS_URL | ON / verified URL |
@@ -80,7 +82,7 @@ The watchdog, durable reconciliation, account reservation, exact-order cancel an
 - The side cap ($0.30) binds.
 - A lane ceiling of 0.20 is caught by validation.
 - **A missing loss room fails closed.** The hybrid layer returns `STATE_UNREADABLE`, drops every PLACE (its own resting EXTEND is cancelled by exact id) and reports `hybrid_exec.why`. On the live path nothing is sent.
-- At `p_up` ≈ the market (0.50 on a 0.45/0.46 book), dynamic sizing returns `NO_POSITIVE_FEASIBLE_QTY` and nothing is sent. That is **no edge, not a defect**. The funnel check below must tell the two apart.
+- (Only if the sizer is re-enabled with approval.) At `p_up` ≈ the market (0.50 on a 0.45/0.46 book), dynamic sizing returns `NO_POSITIVE_FEASIBLE_QTY` and nothing is sent. That is **no edge, not a defect**. The funnel check below must tell the two apart.
 
 ## 5. Stop rules
 
