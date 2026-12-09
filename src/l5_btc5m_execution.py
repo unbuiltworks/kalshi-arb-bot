@@ -1026,6 +1026,52 @@ def straddle_unified_sizing() -> bool:
 #: the log whether the taker path was reached. With this on, both ride in
 #: the STEP log under sizing.completion. Reporting only.
 STEP_LOG_COMPLETION_ENV = "L5_BTC5M_STEP_LOG_COMPLETION"
+
+
+#: SUBMIT EVIDENCE LOG (default OFF; reporting only, decides nothing).
+#:
+#: Offline replay of the 2026-12-08 campaigns could not model 7 of 10
+#: opening rejects: the lane's own book at decision never crosses (the
+#: post-only guard sees to that), the venue's order row carries no reject
+#: reason, and 6 live orders have no surviving STEP line. With
+#: L5_BTC5M_SUBMIT_EVIDENCE_LOG=YES each submit prints one
+#: L5_BTC5M_SUBMIT_EVIDENCE line: the book this step priced on (as held,
+#: scalars only), the local wall clock just before and after the venue
+#: call, and the descriptive scalars of the venue's ack (same key filter
+#: as `venue_order_evidence`, so a reject reason shows if the ack has one).
+#: Nothing it computes is read back; any error in it is swallowed.
+SUBMIT_EVIDENCE_LOG_ENV = "L5_BTC5M_SUBMIT_EVIDENCE_LOG"
+
+
+def submit_evidence_log_on() -> bool:
+    return str(os.environ.get(SUBMIT_EVIDENCE_LOG_ENV) or "").strip().upper() in ("YES", "ON", "1", "TRUE")
+
+
+def _scalars(doc: Any) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    if isinstance(doc, Mapping):
+        for k, v in doc.items():
+            if isinstance(v, Mapping) or isinstance(v, (list, tuple, set)):
+                continue
+            out[str(k)] = v if (v is None or isinstance(v, bool)) else str(v)[:EVIDENCE_MAX_CHARS]
+    return out
+
+
+def submit_evidence_doc(market: Any, coid: Any, intent: Mapping[str, Any], book: Any,
+                        t_send: float, t_ack: float, ack: Any) -> Dict[str, Any]:
+    """One submit's evidence. Pure apart from its inputs; never raises."""
+    try:
+        depth = book.get("depth_at_decision") if isinstance(book, Mapping) else None
+        return {"market": market, "client_order_id": coid,
+                "side": intent.get("side"), "price": str(intent.get("price")),
+                "qty": str(intent.get("qty")), "post_only": intent.get("post_only"),
+                "t_send_local": round(t_send, 4), "t_ack_local": round(t_ack, 4),
+                "book": _scalars(book), "depth": _scalars(depth),
+                "ack": venue_order_evidence(ack) if isinstance(ack, Mapping) else {},
+                "ack_order": venue_order_evidence(ack.get("order"))
+                if isinstance(ack, Mapping) and isinstance(ack.get("order"), Mapping) else {}}
+    except Exception as exc:                                   # noqa: BLE001
+        return {"market": market, "error": type(exc).__name__}
 _COMPLETION_VERDICT_KEYS = (
     "why", "side", "price", "qty", "pair_cost", "cross", "cross_why",
     "cross_ask", "cross_limit", "cross_fee_per_share",
@@ -4040,6 +4086,8 @@ class Btc5mExecutor:
         if not self._save_or_halt():
             del self._ledger["orders"][coid]
             return refuse("LEDGER_WRITE_FAILED")
+        _ev_on = submit_evidence_log_on()
+        _t_send = dt.datetime.now(dt.timezone.utc).timestamp() if _ev_on else 0.0
         try:
             ack = self.transport.submit(dict(intent))
         except Exception as exc:                               # noqa: BLE001
@@ -4048,6 +4096,15 @@ class Btc5mExecutor:
             self._save_or_halt()
             return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
                           detail=type(exc).__name__)
+        if _ev_on:
+            try:
+                print("L5_BTC5M_SUBMIT_EVIDENCE %s" % json.dumps(
+                    submit_evidence_doc(market, coid, intent,
+                                        getattr(self, "_step_book", None),
+                                        _t_send, dt.datetime.now(dt.timezone.utc).timestamp(), ack),
+                    sort_keys=True, default=str), flush=True)
+            except Exception:                                  # noqa: BLE001
+                pass
         vid = None
         if isinstance(ack, Mapping):
             vid = _first(ack, ("order_id", "id", "orderId"))
