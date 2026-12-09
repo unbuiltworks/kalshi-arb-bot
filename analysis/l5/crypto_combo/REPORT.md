@@ -1,0 +1,113 @@
+# PMUS crypto combo scan: all listed families, exact relationships, executable economics
+
+Research only. The scan used public unauthenticated GETs and a read-only recorder log pull. Nothing was ordered, armed or deployed. All prices are displayed books at a snapshot. Nothing below is realized.
+
+## 0. Lead: nothing makes money after costs
+
+- **Live scans:** 4 full scans on 2026-12-09, 17:00Z to 17:27Z. Each covered 1,452 open crypto markets in 30 to 38 settlement groups. Every market book was read. **0 combos had a positive guaranteed floor after fees.** In every scan the cheapest one-unit guaranteed cover cost **$1.00 before fees** (BTC daily: YES above-44000 + NO above-46000) and **$1.0022 after fees**. Every other group cost $1.01 to $1.06 before fees.
+- **Recorder replay:** this covered the aligned BTC 15m / last-5m guaranteed pair (R6 below) over 8 windows, 14:30Z to 16:30Z, with 5,183 paired book snapshots. **0 snapshots were positive after fees.** The cheapest pair cost was $1.03 to $1.95 before fees.
+
+**Frequency:** 0 per day observed. **Capacity:** 0. Nothing here contributes to the $480/day target.
+
+## 1. Inventory (verified 2026-12-09 ~17:00Z)
+
+**Sources:**
+- `GET gateway.polymarket.us/v1/series`: 925 series, all pages read.
+- `/v1/events?series_id=..&closed=false`.
+- Each market's `assetPriceTerms` (the API field) and `description` (the rules text).
+
+The scan found 57 crypto series and about 1,452 to 1,480 open markets. Non-crypto up/down series were seen and left out: gold, silver, WTI, natgas, USA500/100/30 and JAPAN225.
+
+| family | assets | horizon / T (`windowEnd`) | payoff rule (rules text) | index (`indexSymbol`) | settlement value | open markets |
+|---|---|---|---|---|---|---|
+| updown-5m / 15m / 1h / 1d | BTC ETH SOL XRP | 5m, 15m, 1h, 1d (17:00 ET) | Up iff X(end) >= X(start); `priceToBeat` publishes X(start) | BRTI, ETHUSD_RTI, SOLUSD_RTI, XRPUSD_RTI | 60 prices in the last minute before T, simple average. Rounded to 2 dp for BTC and ETH, **4 dp for SOL**, 5 dp for XRP | 1 per series |
+| updown-4h, btc-updown-1m | listed | 4h, 1m | | | | **0 open at scan** |
+| strike-hourly / daily / weekly | 4 assets | hourly; 17:00 ET daily; Friday 17:00 ET weekly | YES iff X(T) >= K; "exactly equal settles to Yes" | same | simple average, 2 dp (5 dp for XRP) | BTC 103/83/100, ETH 61/33/100, SOL 15/31/77, XRP 11/9/21 |
+| range-hourly / daily / weekly | 4 assets | same | YES iff L <= X(T) <= U, "inclusive of both bounds". `rangeKind` is BELOW, INTERIOR or ABOVE. U equals the next L minus 1 unit (abutting) | same | same | BTC 104/84/101, ETH 62/34/101, SOL 16/32/78, XRP 12/10/22 |
+| hit-weekly / monthly | 4 assets | week, month | One-touch: a **trimmed** 60-second mean is >= K (UP) or <= K (DOWN) at any time from the later of listing and `windowStart`. "May settle early" | same | trimmed mean (top and bottom 20% removed), 2 dp (5 dp for XRP) | 13 to 16 each |
+| `btc` (legacy, id 101) | BTC | to 2027-01-01 | hit 100k/150k; yearly price ranges | BRTI | trimmed mean, **rounding not stated: UNVERIFIED** | 41 |
+
+**Common market terms:**
+- `feeCoefficient` = **0.11** on every crypto market. The repo's Tier-1 account figure is 0.095; the scanner uses the larger of the two.
+- Fee per fill = theta × C × p × (1 − p). The venue rounds to the cent, half-even. The scanner rounds up to the cent to stay conservative.
+- `orderPriceMinTickSize` 0.01 and `minimumTradeQty` 0.01.
+- `endDate` is T + 30 minutes. It is not the observation time.
+- The book endpoint serves the YES book. NO ask = 1 − YES bid, which matches the `marketSides` No quote.
+- 8 of 8 recorded BTC 15m windows published the same `settlementPrice` as their aligned last 5m window. This is an empirical check that they share X(T).
+
+**UNVERIFIED:**
+- Void, cancellation and disputed-print handling. The CPC.pdf contract terms were not read.
+- The exact one-touch start instant.
+- Rounding for the legacy `btc` series.
+
+## 2. Exact relationships
+
+**Model:** each contract side is a predicate `lo <= V < hi`. Two contracts share a variable V only if index, method, rounding and T are all equal. Inclusive ranges become `[L, U + unit)`.
+
+**State enumeration:** `enumerate_states` builds a grid that realises every ordering of the free variables against all constants. It keeps only representable values. Variables that differ are independent, so the state space is their product.
+
+**Cheapest guaranteed cover:** a shortest path over breakpoints, so it is exact for any number of legs.
+
+| # | combination | states → payoff per unit | floor |
+|---|---|---|---|
+| R1 | YES + NO, same market | V<K → 1, V>=K → 1 | 1 |
+| R2 | YES K1 + NO K2, same V, K1 <= K2 (nested strikes) | below → 1, between → 2, above → 1 | **1** |
+| R2' | YES K2 + NO K1 (reversed) | the middle state pays 0 | 0 |
+| R3 | full range partition (BELOW + all INTERIOR + ABOVE) at one T | exactly one range pays 1 | **1** |
+| R4 | strike K + the ranges on the other side of K (K on a range boundary; hourly, daily and weekly ladders share boundaries) | 1 in every state | **1** |
+| R5 | 3 or more legs: any chain of intervals covering the line (mixed range and threshold) | >= 1, and 2 where intervals overlap | **1** |
+| R6 | 15m (or 1h, or the hourly strike) and the last 5m at the same T, **both references published**: if A <= B, 15m Up + 5m Down; if A > B, the mirror | 1, 2, 1 | **1** |
+| R6' | the same pair **before the 5m reference prints** | 4 Up/Down combinations, all reachable: 1, 2, 0, 1 | 0 |
+| R7 | nested one-touch, same window and direction | 1, 2, 1 on the running max or min | **1** |
+| R8 | one-touch vs terminal | trimmed mean vs simple average, so the variables differ | 0 (not claimed) |
+| R9 | SOL up/down vs SOL strike or range | 4 dp vs 2 dp rounding, so the variables differ | 0 (not claimed) |
+| R10 | incremental purchase against inventory | `evaluate(contracts, [leg], inventory)` | guaranteed iff min payoff > inventory cost + leg cost |
+
+**Proof (R2, R4, R5, R6):** legs `V >= a` and `V < b` with a <= b. Any V satisfies V >= a, or V < a <= b, so at least one leg pays 1. If a > b, the set [b, a) on the rounding grid pays 0. A free (unpublished) reference can always land there, which is R6'.
+
+## 3. Executable economics (EXECUTABLE-AT-SNAPSHOT, taker at displayed asks)
+
+| group | cheapest cover (legs) | pre-fee | with fees | positive? |
+|---|---|---|---|---|
+| BTC daily 22:00Z (strike + range + 1d) | YES above-44000 + NO above-46000 | 1.00 | 1.0022 | no |
+| SOL daily | NO above-57 + YES above-56 | 1.00 | 1.0043 | no |
+| BTC hourly 18:00Z (208 markets) | 1h Up + Down | 1.01 | 1.0645 | no |
+| ETH / SOL / XRP hourly | | 1.03 to 1.06 | 1.049 to 1.114 | no |
+| all weekly (4 assets) | | 1.01 | 1.0132 | no |
+| 5m / 15m up/down (all assets) | | 1.01 to 1.03 | 1.036 to 1.075 | no |
+| one-touch (nested) | | 1.01 to 1.05 | 1.013 to 1.057 | no |
+| BTC 15m + aligned 5m (R6), recorder, 8 windows | | min 1.03 | > 1.05 | no (0 of 5,183) |
+
+**Book read spans:** 0.1 to 37 seconds per group. Groups read over more than 30 seconds would be labelled COUNTERFACTUAL. None was positive, so the label never mattered.
+
+**Legging:** every guaranteed structure needs **all** legs filled. With one outstanding order (maker-first), the first fill leaves a directional residual until the cover completes. That is the existing L5 problem, not an arbitrage.
+
+**Maker-at-bid variants:** these were not counted. They are COUNTERFACTUAL and carry legging risk.
+
+**Rewards:** none counted, because none is verified for this account.
+
+## 4. Statistical hedges: NOT guaranteed
+
+| hedge | why it is not exact | downside |
+|---|---|---|
+| BTC vs ETH, SOL or XRP, opposite sides | independent indices | lose both legs |
+| 15m or 1h vs a 5m whose reference is not yet published, or a 5m window ending earlier | free variable or different variable | lose both legs |
+| hourly vs daily vs weekly (non-aligned T) | path-dependent joint outcome; no implication | lose both legs |
+| one-touch vs terminal (R8); SOL up/down vs SOL strike (R9) | different method or rounding | lose both legs |
+
+## 5. Verdict versus $480/day
+
+PMUS prices every exact crypto relationship at or above $1 per guaranteed dollar at the touch. The 0.11 taker coefficient adds a further 0.2 to 7 cents. Observed executable guaranteed profit: **$0 per day**, in 4 scans plus 8 replayed windows.
+
+Combo arbitrage across PMUS crypto families cannot contribute to $480/day on this evidence. Its only use is inside the inventory controller: `rank_actions` and `evaluate` let a maker-filled first leg be completed through **any** logically equivalent contract (for example an hourly strike, or the aligned 5m against a 15m). That widens completion liquidity, but it is not a new profit source.
+
+**Limitation:** 4 scans over 27 minutes plus 2 hours of BTC up/down replay. That is too little to rule out rare transient dislocations. Running `python -m src.pmus_crypto_combo --out <file>` on a schedule would measure their frequency.
+
+## 6. Code
+
+- `src/pmus_crypto_combo.py`: parser, `enumerate_states`, fees, `Book`, `sweep`, `evaluate` (the controller entry point; takes inventory), `cheapest_unit_cover`, `scan_group` (dynamic depth and step sizing, `max_cost`), `rank_actions`, `scan_once`.
+- Output rows list legs (slug, side, qty, fills, fee, cost), the payoff per state, the floor, `guaranteed_net`, `delta_guaranteed` and `exec_label`.
+- Discovery reuses `src/polymarket_us_crypto_census.py`, which now passes `closed=false`.
+- `tests/test_pmus_crypto_combo.py`: 10 tests.
+- `aligned_updown_replay.py`
+- Data files: `data/scan_summary_20261209.json`, `data/aligned_updown_btc_20261209.json`.

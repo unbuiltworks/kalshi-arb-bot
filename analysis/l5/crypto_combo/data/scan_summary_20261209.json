@@ -1,0 +1,3029 @@
+[
+ {
+  "observed_at_utc": "2026-12-09T17:00:44.401245+00:00",
+  "markets": 1452,
+  "groups": [
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:00:00Z"
+    ],
+    "families": [
+     "btc-range-hourly",
+     "btc-strike-hourly",
+     "btc-updown-15m",
+     "btc-updown-1h",
+     "btc-updown-5m"
+    ],
+    "n": 210,
+    "books": 210,
+    "read_span_s": 35.8,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0495,
+    "best_unit_cover_legs": [
+     "cpc-btc-updown-5m-2026-12-09-1655z:NO",
+     "cpc-btc-updown-5m-2026-12-09-1655z:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "btc-range-daily",
+     "btc-strike-daily",
+     "btc-updown-1d"
+    ],
+    "n": 168,
+    "books": 168,
+    "read_span_s": 29.5,
+    "best_unit_cover_cost_no_fee": 1.0,
+    "best_unit_cover_cost_incl_fee": 1.0022,
+    "best_unit_cover_legs": [
+     "cpc-btc-above-day-2026-12-09-46000:NO",
+     "cpc-btc-above-day-2026-12-09-44000:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-range-weekly",
+     "btc-strike-weekly"
+    ],
+    "n": 201,
+    "books": 201,
+    "read_span_s": 34.2,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-above-wk-2026-12-11-37500:NO",
+     "cpc-btc-above-wk-2026-12-11-37500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "btc-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-h-m-2026-12-82500:NO",
+     "cpc-btc-hit-h-m-2026-12-82500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-h-w-2026-12-11-65000:NO",
+     "cpc-btc-hit-h-w-2026-12-11-65000:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "btc-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0174,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-l-m-2026-12-22500:YES",
+     "cpc-btc-hit-l-m-2026-12-22500:NO"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-l-w-2026-12-11-22500:YES",
+     "cpc-btc-hit-l-w-2026-12-11-22500:NO"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:00:00Z"
+    ],
+    "families": [
+     "eth-range-hourly",
+     "eth-strike-hourly",
+     "eth-updown-15m",
+     "eth-updown-1h",
+     "eth-updown-5m"
+    ],
+    "n": 126,
+    "books": 126,
+    "read_span_s": 23.1,
+    "best_unit_cover_cost_no_fee": 1.02,
+    "best_unit_cover_cost_incl_fee": 1.0304,
+    "best_unit_cover_legs": [
+     "cpceth-eth-updown-15m-2026-12-09-1645z:NO",
+     "cpceth-eth-updown-15m-2026-12-09-1645z:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "eth-range-daily",
+     "eth-strike-daily",
+     "eth-updown-1d"
+    ],
+    "n": 68,
+    "books": 68,
+    "read_span_s": 12.1,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-above-day-2026-12-09-1200:NO",
+     "cpceth-eth-above-day-2026-12-09-1200:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-range-weekly",
+     "eth-strike-weekly"
+    ],
+    "n": 201,
+    "books": 201,
+    "read_span_s": 36.9,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-above-wk-2026-12-11-1960:NO",
+     "cpceth-eth-above-wk-2026-12-11-1860:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "eth-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0154,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-h-m-2026-12-2500:NO",
+     "cpceth-eth-hit-h-m-2026-12-2300:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-h-w-2026-12-11-1900:NO",
+     "cpceth-eth-hit-h-w-2026-12-11-1900:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "eth-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.6,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-l-m-2026-12-700:YES",
+     "cpceth-eth-hit-l-m-2026-12-500:NO"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-l-w-2026-12-11-1100:YES",
+     "cpceth-eth-hit-l-w-2026-12-11-1000:NO"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:00:00Z"
+    ],
+    "families": [
+     "sol-range-hourly",
+     "sol-strike-hourly"
+    ],
+    "n": 31,
+    "books": 31,
+    "read_span_s": 5.7,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "sol-range-daily",
+     "sol-strike-daily"
+    ],
+    "n": 63,
+    "books": 63,
+    "read_span_s": 11.9,
+    "best_unit_cover_cost_no_fee": 1.0,
+    "best_unit_cover_cost_incl_fee": 1.0043,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-day-2026-12-09-57:NO",
+     "cpcsol-sol-above-day-2026-12-09-56:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-range-weekly",
+     "sol-strike-weekly"
+    ],
+    "n": 155,
+    "books": 155,
+    "read_span_s": 29.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-wk-2026-12-11-84:NO",
+     "cpcsol-sol-above-wk-2026-12-11-84:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T17:00:00Z"
+    ],
+    "families": [
+     "sol-updown-15m",
+     "sol-updown-1h",
+     "sol-updown-5m"
+    ],
+    "n": 3,
+    "books": 3,
+    "read_span_s": 0.6,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "sol-updown-1d"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.02,
+    "best_unit_cover_cost_incl_fee": 1.0304,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-updown-1d-2026-12-08-2200z:NO",
+     "cpcsol-sol-updown-1d-2026-12-08-2200z:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "sol-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.6,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-h-m-2026-12-105:NO",
+     "cpcsol-sol-hit-h-m-2026-12-105:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.6,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-h-w-2026-12-11-95:NO",
+     "cpcsol-sol-hit-h-w-2026-12-11-95:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "sol-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.6,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-l-m-2026-12-15:YES",
+     "cpcsol-sol-hit-l-m-2026-12-15:NO"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.05,
+    "best_unit_cover_cost_incl_fee": 1.0573,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-l-w-2026-12-11-20:YES",
+     "cpcsol-sol-hit-l-w-2026-12-11-10:NO"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T17:00:00Z"
+    ],
+    "families": [
+     "xrp-range-hourly",
+     "xrp-strike-hourly",
+     "xrp-updown-15m",
+     "xrp-updown-1h",
+     "xrp-updown-5m"
+    ],
+    "n": 26,
+    "books": 26,
+    "read_span_s": 5.1,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "xrp-range-daily",
+     "xrp-strike-daily",
+     "xrp-updown-1d"
+    ],
+    "n": 20,
+    "books": 20,
+    "read_span_s": 4.4,
+    "best_unit_cover_cost_no_fee": 1.03,
+    "best_unit_cover_cost_incl_fee": 1.0506,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-updown-1d-2026-12-08-2200z:NO",
+     "cpcxrp-xrp-updown-1d-2026-12-08-2200z:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-range-weekly",
+     "xrp-strike-weekly"
+    ],
+    "n": 43,
+    "books": 43,
+    "read_span_s": 8.7,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-above-wk-2026-12-11-1p05:NO",
+     "cpcxrp-xrp-above-wk-2026-12-11-1p05:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0234,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-h-m-2026-12-1p5:NO",
+     "cpcxrp-xrp-hit-h-m-2026-12-1p4:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-h-w-2026-12-11-1p2:NO",
+     "cpcxrp-xrp-hit-h-w-2026-12-11-1p2:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-monthly"
+    ],
+    "n": 6,
+    "books": 6,
+    "read_span_s": 1.2,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-l-m-2026-12-0p1:YES",
+     "cpcxrp-xrp-hit-l-m-2026-12-0p1:NO"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-weekly"
+    ],
+    "n": 5,
+    "books": 5,
+    "read_span_s": 0.9,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-l-w-2026-12-11-0p1:YES",
+     "cpcxrp-xrp-hit-l-w-2026-12-11-0p1:NO"
+    ]
+   }
+  ],
+  "opportunities_positive_after_fees": 0,
+  "min_unit_cover_cost_pre_fee": 1.0,
+  "min_unit_cover_cost_incl_fee": 1.0022
+ },
+ {
+  "observed_at_utc": "2026-12-09T17:06:07.929819+00:00",
+  "markets": 1452,
+  "groups": [
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:05:00Z"
+    ],
+    "families": [
+     "btc-updown-5m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0645,
+    "best_unit_cover_legs": [
+     "cpc-btc-updown-5m-2026-12-09-1700z:NO",
+     "cpc-btc-updown-5m-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:15:00Z"
+    ],
+    "families": [
+     "btc-updown-15m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.1,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0649,
+    "best_unit_cover_legs": [
+     "cpc-btc-updown-15m-2026-12-09-1700z:NO",
+     "cpc-btc-updown-15m-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "btc-range-hourly",
+     "btc-strike-hourly",
+     "btc-updown-1h"
+    ],
+    "n": 208,
+    "books": 161,
+    "read_span_s": 35.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0645,
+    "best_unit_cover_legs": [
+     "cpc-btc-updown-1h-2026-12-09-1700z:NO",
+     "cpc-btc-updown-1h-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "btc-range-daily",
+     "btc-strike-daily",
+     "btc-updown-1d"
+    ],
+    "n": 168,
+    "books": 168,
+    "read_span_s": 28.0,
+    "best_unit_cover_cost_no_fee": 1.0,
+    "best_unit_cover_cost_incl_fee": 1.0022,
+    "best_unit_cover_legs": [
+     "cpc-btc-above-day-2026-12-09-46000:NO",
+     "cpc-btc-above-day-2026-12-09-44000:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-range-weekly",
+     "btc-strike-weekly"
+    ],
+    "n": 201,
+    "books": 201,
+    "read_span_s": 34.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-above-wk-2026-12-11-37500:NO",
+     "cpc-btc-above-wk-2026-12-11-37500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "btc-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-h-m-2026-12-82500:NO",
+     "cpc-btc-hit-h-m-2026-12-82500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-h-w-2026-12-11-65000:NO",
+     "cpc-btc-hit-h-w-2026-12-11-65000:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "btc-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.2,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0174,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-l-m-2026-12-22500:YES",
+     "cpc-btc-hit-l-m-2026-12-22500:NO"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-l-w-2026-12-11-22500:YES",
+     "cpc-btc-hit-l-w-2026-12-11-22500:NO"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:05:00Z"
+    ],
+    "families": [
+     "eth-updown-5m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.02,
+    "best_unit_cover_cost_incl_fee": 1.0362,
+    "best_unit_cover_legs": [
+     "cpceth-eth-updown-5m-2026-12-09-1700z:NO",
+     "cpceth-eth-updown-5m-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:15:00Z"
+    ],
+    "families": [
+     "eth-updown-15m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.1,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.061,
+    "best_unit_cover_legs": [
+     "cpceth-eth-updown-15m-2026-12-09-1700z:NO",
+     "cpceth-eth-updown-15m-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "eth-range-hourly",
+     "eth-strike-hourly",
+     "eth-updown-1h"
+    ],
+    "n": 124,
+    "books": 124,
+    "read_span_s": 20.1,
+    "best_unit_cover_cost_no_fee": 1.06,
+    "best_unit_cover_cost_incl_fee": 1.0682,
+    "best_unit_cover_legs": [
+     "cpceth-eth-range-hr-2026-12-09-1800z-1525:NO",
+     "cpceth-eth-range-hr-2026-12-09-1800z-1525:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "eth-range-daily",
+     "eth-strike-daily",
+     "eth-updown-1d"
+    ],
+    "n": 68,
+    "books": 68,
+    "read_span_s": 12.0,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-above-day-2026-12-09-1200:NO",
+     "cpceth-eth-above-day-2026-12-09-1200:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-range-weekly",
+     "eth-strike-weekly"
+    ],
+    "n": 201,
+    "books": 201,
+    "read_span_s": 36.6,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-above-wk-2026-12-11-1960:NO",
+     "cpceth-eth-above-wk-2026-12-11-1900:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "eth-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.02,
+    "best_unit_cover_cost_incl_fee": 1.0243,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-h-m-2026-12-2300:NO",
+     "cpceth-eth-hit-h-m-2026-12-2300:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-h-w-2026-12-11-1900:NO",
+     "cpceth-eth-hit-h-w-2026-12-11-1900:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "eth-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-l-m-2026-12-700:YES",
+     "cpceth-eth-hit-l-m-2026-12-500:NO"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-l-w-2026-12-11-1100:YES",
+     "cpceth-eth-hit-l-w-2026-12-11-1000:NO"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "sol-range-hourly",
+     "sol-strike-hourly"
+    ],
+    "n": 31,
+    "books": 31,
+    "read_span_s": 5.6,
+    "best_unit_cover_cost_no_fee": 1.05,
+    "best_unit_cover_cost_incl_fee": 1.0573,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-hr-2026-12-09-1800z-63:NO",
+     "cpcsol-sol-above-hr-2026-12-09-1800z-63:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "sol-range-daily",
+     "sol-strike-daily"
+    ],
+    "n": 63,
+    "books": 63,
+    "read_span_s": 11.5,
+    "best_unit_cover_cost_no_fee": 1.0,
+    "best_unit_cover_cost_incl_fee": 1.0043,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-day-2026-12-09-57:NO",
+     "cpcsol-sol-above-day-2026-12-09-56:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-range-weekly",
+     "sol-strike-weekly"
+    ],
+    "n": 155,
+    "books": 155,
+    "read_span_s": 28.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-wk-2026-12-11-84:NO",
+     "cpcsol-sol-above-wk-2026-12-11-84:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T17:05:00Z"
+    ],
+    "families": [
+     "sol-updown-5m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T17:15:00Z"
+    ],
+    "families": [
+     "sol-updown-15m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.03,
+    "best_unit_cover_cost_incl_fee": 1.0748,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-updown-15m-2026-12-09-1700z:NO",
+     "cpcsol-sol-updown-15m-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "sol-updown-1h"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.06,
+    "best_unit_cover_cost_incl_fee": 1.1137,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-updown-1h-2026-12-09-1700z:NO",
+     "cpcsol-sol-updown-1h-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "sol-updown-1d"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0194,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-updown-1d-2026-12-08-2200z:NO",
+     "cpcsol-sol-updown-1d-2026-12-08-2200z:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "sol-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-h-m-2026-12-105:NO",
+     "cpcsol-sol-hit-h-m-2026-12-105:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-h-w-2026-12-11-95:NO",
+     "cpcsol-sol-hit-h-w-2026-12-11-95:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "sol-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-l-m-2026-12-15:YES",
+     "cpcsol-sol-hit-l-m-2026-12-15:NO"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.05,
+    "best_unit_cover_cost_incl_fee": 1.0573,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-l-w-2026-12-11-20:YES",
+     "cpcsol-sol-hit-l-w-2026-12-11-10:NO"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T17:05:00Z"
+    ],
+    "families": [
+     "xrp-updown-5m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T17:15:00Z"
+    ],
+    "families": [
+     "xrp-updown-15m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0575,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-updown-15m-2026-12-09-1700z:NO",
+     "cpcxrp-xrp-updown-15m-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "xrp-range-hourly",
+     "xrp-strike-hourly",
+     "xrp-updown-1h"
+    ],
+    "n": 24,
+    "books": 24,
+    "read_span_s": 4.4,
+    "best_unit_cover_cost_no_fee": 1.03,
+    "best_unit_cover_cost_incl_fee": 1.0489,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-above-hr-2026-12-09-1800z-0p82:NO",
+     "cpcxrp-xrp-above-hr-2026-12-09-1800z-0p82:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "xrp-range-daily",
+     "xrp-strike-daily",
+     "xrp-updown-1d"
+    ],
+    "n": 20,
+    "books": 20,
+    "read_span_s": 3.7,
+    "best_unit_cover_cost_no_fee": 1.02,
+    "best_unit_cover_cost_incl_fee": 1.038,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-updown-1d-2026-12-08-2200z:NO",
+     "cpcxrp-xrp-updown-1d-2026-12-08-2200z:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-range-weekly",
+     "xrp-strike-weekly"
+    ],
+    "n": 43,
+    "books": 43,
+    "read_span_s": 7.9,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-above-wk-2026-12-11-1p05:NO",
+     "cpcxrp-xrp-above-wk-2026-12-11-1p05:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0234,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-h-m-2026-12-1p5:NO",
+     "cpcxrp-xrp-hit-h-m-2026-12-1p4:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-h-w-2026-12-11-1p2:NO",
+     "cpcxrp-xrp-hit-h-w-2026-12-11-1p2:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-monthly"
+    ],
+    "n": 6,
+    "books": 6,
+    "read_span_s": 1.1,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-l-m-2026-12-0p1:YES",
+     "cpcxrp-xrp-hit-l-m-2026-12-0p1:NO"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-weekly"
+    ],
+    "n": 5,
+    "books": 5,
+    "read_span_s": 0.9,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-l-w-2026-12-11-0p1:YES",
+     "cpcxrp-xrp-hit-l-w-2026-12-11-0p1:NO"
+    ]
+   }
+  ],
+  "opportunities_positive_after_fees": 0,
+  "min_unit_cover_cost_pre_fee": 1.0,
+  "min_unit_cover_cost_incl_fee": 1.0022
+ },
+ {
+  "observed_at_utc": "2026-12-09T17:16:24.897591+00:00",
+  "markets": 1452,
+  "groups": [
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:15:00Z"
+    ],
+    "families": [
+     "btc-updown-15m",
+     "btc-updown-5m"
+    ],
+    "n": 2,
+    "books": 2,
+    "read_span_s": 0.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0234,
+    "best_unit_cover_legs": [
+     "cpc-btc-updown-5m-2026-12-09-1710z:NO",
+     "cpc-btc-updown-5m-2026-12-09-1710z:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "btc-range-hourly",
+     "btc-strike-hourly",
+     "btc-updown-1h"
+    ],
+    "n": 208,
+    "books": 208,
+    "read_span_s": 36.0,
+    "best_unit_cover_cost_no_fee": 1.04,
+    "best_unit_cover_cost_incl_fee": 1.0463,
+    "best_unit_cover_legs": [
+     "cpc-btc-above-hr-2026-12-09-1800z-50000:NO",
+     "cpc-btc-above-hr-2026-12-09-1800z-50000:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "btc-range-daily",
+     "btc-strike-daily",
+     "btc-updown-1d"
+    ],
+    "n": 168,
+    "books": 168,
+    "read_span_s": 29.9,
+    "best_unit_cover_cost_no_fee": 1.0,
+    "best_unit_cover_cost_incl_fee": 1.0022,
+    "best_unit_cover_legs": [
+     "cpc-btc-above-day-2026-12-09-45750:NO",
+     "cpc-btc-above-day-2026-12-09-44500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-range-weekly",
+     "btc-strike-weekly"
+    ],
+    "n": 201,
+    "books": 201,
+    "read_span_s": 34.2,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-above-wk-2026-12-11-37500:NO",
+     "cpc-btc-above-wk-2026-12-11-37500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "btc-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-h-m-2026-12-82500:NO",
+     "cpc-btc-hit-h-m-2026-12-82500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-h-w-2026-12-11-65000:NO",
+     "cpc-btc-hit-h-w-2026-12-11-65000:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "btc-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.0,
+    "best_unit_cover_cost_incl_fee": 1.0105,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-l-m-2026-12-27500:YES",
+     "cpc-btc-hit-l-m-2026-12-25000:NO"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-l-w-2026-12-11-22500:YES",
+     "cpc-btc-hit-l-w-2026-12-11-22500:NO"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:15:00Z"
+    ],
+    "families": [
+     "eth-updown-15m",
+     "eth-updown-5m"
+    ],
+    "n": 2,
+    "books": 2,
+    "read_span_s": 0.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-updown-15m-2026-12-09-1700z:NO",
+     "cpceth-eth-updown-15m-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "eth-range-hourly",
+     "eth-strike-hourly",
+     "eth-updown-1h"
+    ],
+    "n": 124,
+    "books": 124,
+    "read_span_s": 22.6,
+    "best_unit_cover_cost_no_fee": 1.05,
+    "best_unit_cover_cost_incl_fee": 1.0593,
+    "best_unit_cover_legs": [
+     "cpceth-eth-range-hr-2026-12-09-1800z-1525:NO",
+     "cpceth-eth-range-hr-2026-12-09-1800z-1525:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "eth-range-daily",
+     "eth-strike-daily",
+     "eth-updown-1d"
+    ],
+    "n": 68,
+    "books": 68,
+    "read_span_s": 11.9,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-above-day-2026-12-09-1200:NO",
+     "cpceth-eth-above-day-2026-12-09-1200:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-range-weekly",
+     "eth-strike-weekly"
+    ],
+    "n": 201,
+    "books": 201,
+    "read_span_s": 36.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-above-wk-2026-12-11-1960:NO",
+     "cpceth-eth-above-wk-2026-12-11-1900:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "eth-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.02,
+    "best_unit_cover_cost_incl_fee": 1.0243,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-h-m-2026-12-2300:NO",
+     "cpceth-eth-hit-h-m-2026-12-2300:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-h-w-2026-12-11-1900:NO",
+     "cpceth-eth-hit-h-w-2026-12-11-1900:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "eth-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-l-m-2026-12-700:YES",
+     "cpceth-eth-hit-l-m-2026-12-500:NO"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-l-w-2026-12-11-1100:YES",
+     "cpceth-eth-hit-l-w-2026-12-11-1000:NO"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "sol-range-hourly",
+     "sol-strike-hourly"
+    ],
+    "n": 31,
+    "books": 31,
+    "read_span_s": 5.7,
+    "best_unit_cover_cost_no_fee": 1.08,
+    "best_unit_cover_cost_incl_fee": 1.1258,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-hr-2026-12-09-1800z-62:NO",
+     "cpcsol-sol-above-hr-2026-12-09-1800z-62:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "sol-range-daily",
+     "sol-strike-daily"
+    ],
+    "n": 63,
+    "books": 63,
+    "read_span_s": 11.8,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-day-2026-12-09-57:NO",
+     "cpcsol-sol-above-day-2026-12-09-57:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-range-weekly",
+     "sol-strike-weekly"
+    ],
+    "n": 155,
+    "books": 155,
+    "read_span_s": 28.6,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-wk-2026-12-11-84:NO",
+     "cpcsol-sol-above-wk-2026-12-11-84:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T17:15:00Z"
+    ],
+    "families": [
+     "sol-updown-15m",
+     "sol-updown-5m"
+    ],
+    "n": 2,
+    "books": 2,
+    "read_span_s": 0.3,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "sol-updown-1h"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.1,
+    "best_unit_cover_cost_no_fee": 1.06,
+    "best_unit_cover_cost_incl_fee": 1.1116,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-updown-1h-2026-12-09-1700z:NO",
+     "cpcsol-sol-updown-1h-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "sol-updown-1d"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0194,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-updown-1d-2026-12-08-2200z:NO",
+     "cpcsol-sol-updown-1d-2026-12-08-2200z:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "sol-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-h-m-2026-12-105:NO",
+     "cpcsol-sol-hit-h-m-2026-12-105:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-h-w-2026-12-11-95:NO",
+     "cpcsol-sol-hit-h-w-2026-12-11-95:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "sol-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-l-m-2026-12-15:YES",
+     "cpcsol-sol-hit-l-m-2026-12-15:NO"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.05,
+    "best_unit_cover_cost_incl_fee": 1.0573,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-l-w-2026-12-11-20:YES",
+     "cpcsol-sol-hit-l-w-2026-12-11-10:NO"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T17:15:00Z"
+    ],
+    "families": [
+     "xrp-updown-15m",
+     "xrp-updown-5m"
+    ],
+    "n": 2,
+    "books": 2,
+    "read_span_s": 0.4,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "xrp-range-hourly",
+     "xrp-strike-hourly",
+     "xrp-updown-1h"
+    ],
+    "n": 24,
+    "books": 24,
+    "read_span_s": 4.4,
+    "best_unit_cover_cost_no_fee": 1.03,
+    "best_unit_cover_cost_incl_fee": 1.0471,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-above-hr-2026-12-09-1800z-0p82:NO",
+     "cpcxrp-xrp-above-hr-2026-12-09-1800z-0p82:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "xrp-range-daily",
+     "xrp-strike-daily",
+     "xrp-updown-1d"
+    ],
+    "n": 20,
+    "books": 20,
+    "read_span_s": 3.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0271,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-updown-1d-2026-12-08-2200z:NO",
+     "cpcxrp-xrp-updown-1d-2026-12-08-2200z:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-range-weekly",
+     "xrp-strike-weekly"
+    ],
+    "n": 43,
+    "books": 43,
+    "read_span_s": 7.6,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-above-wk-2026-12-11-1p05:NO",
+     "cpcxrp-xrp-above-wk-2026-12-11-1p05:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0234,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-h-m-2026-12-1p5:NO",
+     "cpcxrp-xrp-hit-h-m-2026-12-1p4:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-h-w-2026-12-11-1p2:NO",
+     "cpcxrp-xrp-hit-h-w-2026-12-11-1p2:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-monthly"
+    ],
+    "n": 6,
+    "books": 6,
+    "read_span_s": 1.1,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-l-m-2026-12-0p1:YES",
+     "cpcxrp-xrp-hit-l-m-2026-12-0p1:NO"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-weekly"
+    ],
+    "n": 5,
+    "books": 5,
+    "read_span_s": 0.9,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-l-w-2026-12-11-0p1:YES",
+     "cpcxrp-xrp-hit-l-w-2026-12-11-0p1:NO"
+    ]
+   }
+  ],
+  "opportunities_positive_after_fees": 0,
+  "min_unit_cover_cost_pre_fee": 1.0,
+  "min_unit_cover_cost_incl_fee": 1.0022
+ },
+ {
+  "observed_at_utc": "2026-12-09T17:26:41.886000+00:00",
+  "markets": 1452,
+  "groups": [
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:25:00Z"
+    ],
+    "families": [
+     "btc-updown-5m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.02,
+    "best_unit_cover_cost_incl_fee": 1.0748,
+    "best_unit_cover_legs": [
+     "cpc-btc-updown-5m-2026-12-09-1720z:NO",
+     "cpc-btc-updown-5m-2026-12-09-1720z:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:30:00Z"
+    ],
+    "families": [
+     "btc-updown-15m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0373,
+    "best_unit_cover_legs": [
+     "cpc-btc-updown-15m-2026-12-09-1715z:NO",
+     "cpc-btc-updown-15m-2026-12-09-1715z:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "btc-range-hourly",
+     "btc-strike-hourly",
+     "btc-updown-1h"
+    ],
+    "n": 208,
+    "books": 208,
+    "read_span_s": 35.4,
+    "best_unit_cover_cost_no_fee": 1.04,
+    "best_unit_cover_cost_incl_fee": 1.0463,
+    "best_unit_cover_legs": [
+     "cpc-btc-above-hr-2026-12-09-1800z-51500:NO",
+     "cpc-btc-above-hr-2026-12-09-1800z-51500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "btc-range-daily",
+     "btc-strike-daily",
+     "btc-updown-1d"
+    ],
+    "n": 168,
+    "books": 168,
+    "read_span_s": 29.6,
+    "best_unit_cover_cost_no_fee": 1.0,
+    "best_unit_cover_cost_incl_fee": 1.0022,
+    "best_unit_cover_legs": [
+     "cpc-btc-above-day-2026-12-09-46000:NO",
+     "cpc-btc-above-day-2026-12-09-44500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-range-weekly",
+     "btc-strike-weekly"
+    ],
+    "n": 201,
+    "books": 201,
+    "read_span_s": 35.8,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-above-wk-2026-12-11-37500:NO",
+     "cpc-btc-above-wk-2026-12-11-37500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "btc-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-h-m-2026-12-82500:NO",
+     "cpc-btc-hit-h-m-2026-12-82500:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-h-w-2026-12-11-65000:NO",
+     "cpc-btc-hit-h-w-2026-12-11-65000:YES"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "btc-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.0,
+    "best_unit_cover_cost_incl_fee": 1.0105,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-l-m-2026-12-27500:YES",
+     "cpc-btc-hit-l-m-2026-12-25000:NO"
+    ]
+   },
+   {
+    "group": [
+     "BRTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "btc-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpc-btc-hit-l-w-2026-12-11-22500:YES",
+     "cpc-btc-hit-l-w-2026-12-11-22500:NO"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:25:00Z"
+    ],
+    "families": [
+     "eth-updown-5m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.1,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-updown-5m-2026-12-09-1720z:NO",
+     "cpceth-eth-updown-5m-2026-12-09-1720z:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T17:30:00Z"
+    ],
+    "families": [
+     "eth-updown-15m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0154,
+    "best_unit_cover_legs": [
+     "cpceth-eth-updown-15m-2026-12-09-1715z:NO",
+     "cpceth-eth-updown-15m-2026-12-09-1715z:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "eth-range-hourly",
+     "eth-strike-hourly",
+     "eth-updown-1h"
+    ],
+    "n": 124,
+    "books": 124,
+    "read_span_s": 22.5,
+    "best_unit_cover_cost_no_fee": 1.05,
+    "best_unit_cover_cost_incl_fee": 1.0613,
+    "best_unit_cover_legs": [
+     "cpceth-eth-range-hr-2026-12-09-1800z-1515:NO",
+     "cpceth-eth-range-hr-2026-12-09-1800z-1515:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "eth-range-daily",
+     "eth-strike-daily",
+     "eth-updown-1d"
+    ],
+    "n": 68,
+    "books": 68,
+    "read_span_s": 11.7,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-above-day-2026-12-09-1200:NO",
+     "cpceth-eth-above-day-2026-12-09-1200:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-range-weekly",
+     "eth-strike-weekly"
+    ],
+    "n": 201,
+    "books": 201,
+    "read_span_s": 36.8,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-above-wk-2026-12-11-1960:NO",
+     "cpceth-eth-above-wk-2026-12-11-1900:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "eth-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.02,
+    "best_unit_cover_cost_incl_fee": 1.0243,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-h-m-2026-12-2300:NO",
+     "cpceth-eth-hit-h-m-2026-12-2300:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-h-w-2026-12-11-1900:NO",
+     "cpceth-eth-hit-h-w-2026-12-11-1900:YES"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "eth-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-l-m-2026-12-700:YES",
+     "cpceth-eth-hit-l-m-2026-12-500:NO"
+    ]
+   },
+   {
+    "group": [
+     "ETHUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "eth-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.4,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpceth-eth-hit-l-w-2026-12-11-1100:YES",
+     "cpceth-eth-hit-l-w-2026-12-11-1000:NO"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "sol-range-hourly",
+     "sol-strike-hourly"
+    ],
+    "n": 31,
+    "books": 31,
+    "read_span_s": 5.7,
+    "best_unit_cover_cost_no_fee": 1.1,
+    "best_unit_cover_cost_incl_fee": 1.1539,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-hr-2026-12-09-1800z-62:NO",
+     "cpcsol-sol-above-hr-2026-12-09-1800z-62:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "sol-range-daily",
+     "sol-strike-daily"
+    ],
+    "n": 63,
+    "books": 63,
+    "read_span_s": 11.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-day-2026-12-09-57:NO",
+     "cpcsol-sol-above-day-2026-12-09-56:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "2",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-range-weekly",
+     "sol-strike-weekly"
+    ],
+    "n": 155,
+    "books": 155,
+    "read_span_s": 28.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-above-wk-2026-12-11-84:NO",
+     "cpcsol-sol-above-wk-2026-12-11-84:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T17:25:00Z"
+    ],
+    "families": [
+     "sol-updown-5m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T17:30:00Z"
+    ],
+    "families": [
+     "sol-updown-15m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "sol-updown-1h"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": 1.06,
+    "best_unit_cover_cost_incl_fee": 1.106,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-updown-1h-2026-12-09-1700z:NO",
+     "cpcsol-sol-updown-1h-2026-12-09-1700z:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "simple_avg_60s",
+     "4",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "sol-updown-1d"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.1,
+    "best_unit_cover_cost_no_fee": 1.02,
+    "best_unit_cover_cost_incl_fee": 1.0304,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-updown-1d-2026-12-08-2200z:NO",
+     "cpcsol-sol-updown-1d-2026-12-08-2200z:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "sol-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-h-m-2026-12-105:NO",
+     "cpcsol-sol-hit-h-m-2026-12-105:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-h-w-2026-12-11-95:NO",
+     "cpcsol-sol-hit-h-w-2026-12-11-95:YES"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "sol-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-l-m-2026-12-15:YES",
+     "cpcsol-sol-hit-l-m-2026-12-15:NO"
+    ]
+   },
+   {
+    "group": [
+     "SOLUSD_RTI",
+     "trimmed_mean_60s",
+     "2",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "sol-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.5,
+    "best_unit_cover_cost_no_fee": 1.05,
+    "best_unit_cover_cost_incl_fee": 1.0573,
+    "best_unit_cover_legs": [
+     "cpcsol-sol-hit-l-w-2026-12-11-20:YES",
+     "cpcsol-sol-hit-l-w-2026-12-11-10:NO"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T17:25:00Z"
+    ],
+    "families": [
+     "xrp-updown-5m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.1,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T17:30:00Z"
+    ],
+    "families": [
+     "xrp-updown-15m"
+    ],
+    "n": 1,
+    "books": 1,
+    "read_span_s": 0.2,
+    "best_unit_cover_cost_no_fee": null,
+    "best_unit_cover_cost_incl_fee": null,
+    "best_unit_cover_legs": null
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T18:00:00Z"
+    ],
+    "families": [
+     "xrp-range-hourly",
+     "xrp-strike-hourly",
+     "xrp-updown-1h"
+    ],
+    "n": 24,
+    "books": 24,
+    "read_span_s": 4.3,
+    "best_unit_cover_cost_no_fee": 1.06,
+    "best_unit_cover_cost_incl_fee": 1.0703,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-above-hr-2026-12-09-1800z-0p8:NO",
+     "cpcxrp-xrp-above-hr-2026-12-09-1800z-0p8:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-09T22:00:00Z"
+    ],
+    "families": [
+     "xrp-range-daily",
+     "xrp-strike-daily",
+     "xrp-updown-1d"
+    ],
+    "n": 20,
+    "books": 20,
+    "read_span_s": 3.4,
+    "best_unit_cover_cost_no_fee": 1.03,
+    "best_unit_cover_cost_incl_fee": 1.0556,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-updown-1d-2026-12-08-2200z:NO",
+     "cpcxrp-xrp-updown-1d-2026-12-08-2200z:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "simple_avg_60s",
+     "5",
+     "X",
+     "2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-range-weekly",
+     "xrp-strike-weekly"
+    ],
+    "n": 43,
+    "books": 43,
+    "read_span_s": 7.7,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-above-wk-2026-12-11-1p05:NO",
+     "cpcxrp-xrp-above-wk-2026-12-11-1p05:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MAX",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-monthly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0289,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-h-m-2026-12-1p3:NO",
+     "cpcxrp-xrp-hit-h-m-2026-12-1p3:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MAX",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-weekly"
+    ],
+    "n": 8,
+    "books": 8,
+    "read_span_s": 1.3,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-h-w-2026-12-11-1p2:NO",
+     "cpcxrp-xrp-hit-h-w-2026-12-11-1p2:YES"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MIN",
+     "2026-12-01T05:00:00Z/2027-01-01T05:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-monthly"
+    ],
+    "n": 6,
+    "books": 6,
+    "read_span_s": 1.1,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-l-m-2026-12-0p1:YES",
+     "cpcxrp-xrp-hit-l-m-2026-12-0p1:NO"
+    ]
+   },
+   {
+    "group": [
+     "XRPUSD_RTI",
+     "trimmed_mean_60s",
+     "5",
+     "MIN",
+     "2026-12-04T22:00:00Z/2026-12-11T22:00:00Z"
+    ],
+    "families": [
+     "xrp-hit-weekly"
+    ],
+    "n": 5,
+    "books": 5,
+    "read_span_s": 0.9,
+    "best_unit_cover_cost_no_fee": 1.01,
+    "best_unit_cover_cost_incl_fee": 1.0132,
+    "best_unit_cover_legs": [
+     "cpcxrp-xrp-hit-l-w-2026-12-11-0p1:YES",
+     "cpcxrp-xrp-hit-l-w-2026-12-11-0p1:NO"
+    ]
+   }
+  ],
+  "opportunities_positive_after_fees": 0,
+  "min_unit_cover_cost_pre_fee": 1.0,
+  "min_unit_cover_cost_incl_fee": 1.0022
+ }
+]

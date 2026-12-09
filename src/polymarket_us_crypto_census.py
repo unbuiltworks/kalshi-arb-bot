@@ -55,7 +55,7 @@ def crypto_series(http: httpx.Client) -> List[Dict[str, Any]]:
 
 def open_markets(http: httpx.Client, series_id: str) -> List[Dict[str, Any]]:
     payload = http.get(
-        f"{GATEWAY}/v1/events", params={"series_id": series_id, "limit": 100}
+        f"{GATEWAY}/v1/events", params={"series_id": series_id, "limit": 100, "closed": "false"}
     ).json()
     markets = []
     for event in payload.get("events") or []:
