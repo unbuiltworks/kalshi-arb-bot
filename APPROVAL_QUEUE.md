@@ -1,4 +1,4 @@
-# Owner approval queue (consolidated) — updated 2026-12-09 03:45Z
+# Owner approval queue (consolidated) — updated 2026-12-09 05:30Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 The consolidated package is on #251 (comment 7536030251). Account figures are kept out of this public file.
@@ -22,6 +22,12 @@ The consolidated package is on #251 (comment 7536030251). Account figures are ke
    - Sets L5_BTC5M_SUBMIT_EVIDENCE_LOG=YES.
    - Logs every submit outcome (ACCEPTED, VENUE_REJECTED, EXCEPTION, TIMEOUT, GUARD_REFUSED), adds STEP/evidence sequence numbers, and adds tools/check_btc5m_log_continuity.py.
    - Targeted tests: 362 passed. Full suite: 26 failed, 14 errors; same tests by name as the 7c53618e baseline (no new failures or errors); 19 more passed.
+
+8. **Sports accumulation shadow (P1, offline, default-off):** e618892c on dev/l5-sports-accumulation (on 39d2a822).
+   - Sets SPORTS_WINWIN_SHADOW=1 + SPORTS_WINWIN_ACCUMULATION=1. Log only; taker never executable.
+   - Inputs are read-only engine wiring. Flag-off engine parity is bit-identical on 4 flag settings.
+   - Full suite: 0 failed (baseline 1 flaky port-bind failure, passes alone).
+   - Needs review, then owner approval for the exact SHA. No economic ranking until replay parity.
 
 #251 7539146182 recommends 2(b) e3e31a5b, 3 and 7, subject to owner approval. The combined release stays held. Traceability: analysis/l5/TRACEABILITY.md (2388801e).
 
