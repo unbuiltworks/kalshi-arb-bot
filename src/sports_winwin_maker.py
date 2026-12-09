@@ -342,3 +342,287 @@ def economics(inv: Inventory, outcome_yes: Optional[int]) -> Dict[str, object]:
                    net=gross_matched + res - inv.fees,
                    label="settled")
     return out
+
+
+# ===================================================== accumulation (P1)
+# Issue #251 P1 roadmap (owner, 2026-12): genuine repeated same-side
+# accumulation on top of THIS controller, OFFLINE and DEFAULT OFF.
+# `accumulate()` is a pure function like `decide()`: no order path, no I/O.
+# It reuses this module's Venue fees, Inventory, Book helpers and the
+# existing Config limits UNCHANGED (per_market_usd, max_loss_usd,
+# max_imbalance, max_qty, qty, px bounds, depth). `decide()` above is not
+# modified: with the flag off every output is identical to 78a8e346.
+#
+# Economics of one candidate BUY (side, px, qty):
+#   delta payoff vector  YES/NO (+ VOID when void_px is set): the change in
+#                        net settlement payoff of the WHOLE inventory,
+#                        all-in (venue fee; PMUS maker fee 0).
+#   marginal EV          qty * (worth - haircut - px) - fee, where worth is
+#                        the side's LEAST favourable value in the fair band
+#                        (YES: lo, NO: 1 - hi) and haircut is the
+#                        conditional-on-fill adverse selection per contract
+#                        (a maker fill is more likely when the price is
+#                        moving against us). Uncredited rewards/rebates: 0.
+#   incremental floor    worst-case floor over every corner of the
+#                        outstanding orders, after minus before.
+#   exposure             booked all-in cost + every resting order's notional
+#                        (pending orders ARE exposure).
+# No proven accumulation rule exists; nothing here is established by settled
+# evidence, and no profitability ranking is implied (replay parity is not
+# established). Taker evaluation is computed and logged ONLY: it is never
+# executable and there is no authorization path in this module.
+ACCUM_ENV = "SPORTS_WINWIN_ACCUMULATION"
+ACCUM_LABEL = ("SHADOW accumulation intent: marginal payoff economics; not an "
+               "order, not a fill, not realized; taker never executable")
+
+
+def accumulation_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    return (os.environ if env is None else env).get(ACCUM_ENV, "") == "1"
+
+
+@dataclass(frozen=True)
+class AccumConfig:
+    limits: Config = CONFIG_B              # existing limits, unchanged
+    adverse_haircut: D = D("0.02")         # $/contract, conditional on fill
+    taker_haircut: D = ZERO                # taker: price is known at fill
+    min_edge_usd: D = ZERO                 # marginal EV must be > this
+    max_book_age_s: float = 5.0
+    max_fair_age_s: float = 30.0
+    min_tte_s: float = 300.0               # no new adds closer than this
+    decay_tte_s: float = 3600.0            # full size at or beyond this
+    min_size_frac: D = D("0.2")
+    replenish_frac: D = D("0.5")           # top up below this share resting
+    void_px: Optional[D] = None            # VOID settles each contract here
+
+
+ACCUM_DEFAULT = AccumConfig()
+
+
+def accum_states(acfg: AccumConfig) -> Tuple[str, ...]:
+    return SIDES + (("VOID",) if acfg.void_px is not None else ())
+
+
+def accum_vector(inv: Inventory, acfg: AccumConfig) -> Dict[str, D]:
+    v = inv.payoff_vector()
+    if acfg.void_px is not None:
+        v["VOID"] = (inv.qty["YES"] + inv.qty["NO"]) * acfg.void_px \
+            - inv.total_cost()
+    return v
+
+
+Order = Tuple[str, D, D]
+
+
+def accum_worst(inv: Inventory, orders: List[Order], venue: Venue,
+                acfg: AccumConfig) -> Dict[str, D]:
+    """Worst floor, worst imbalance and exposure over every corner of the
+    outstanding maker orders (each fills 0 or in full; the payoff is
+    linear in each fill so the extremes are at the corners)."""
+    floor = min(accum_vector(inv, acfg).values())
+    imb = abs(inv.qty["YES"] - inv.qty["NO"])
+    for k in range(1, len(orders) + 1):
+        for sub in itertools.combinations(orders, k):
+            x = inv.copy()
+            for s, p, q in sub:
+                x.add(s, p, q, venue.maker_fee(p, q))
+            floor = min(floor, min(accum_vector(x, acfg).values()))
+            imb = max(imb, abs(x.qty["YES"] - x.qty["NO"]))
+    usd = inv.total_cost() + sum((p * q + venue.maker_fee(p, q)
+                                  for _, p, q in orders), ZERO)
+    return {"floor": floor, "imbalance": imb, "usd": usd}
+
+
+def marginal_ev(side: str, px: D, qty: D, fee: D, fair: Tuple[D, D],
+                haircut: D) -> D:
+    lo, hi = fair
+    worth = lo if side == "YES" else ONE - hi
+    return qty * (worth - haircut - px) - fee
+
+
+def evaluate_add(inv: Inventory, side: str, px: D, qty: D, *,
+                 venue: Venue, acfg: AccumConfig, fair: Tuple[D, D],
+                 resting: Mapping[str, Optional[Tuple[D, D]]],
+                 taker: bool = False) -> Dict[str, object]:
+    """Marginal economics of one BUY. For a maker candidate the candidate
+    REPLACES this side's resting order; the other side's resting order
+    stays in every corner."""
+    lim = acfg.limits
+    fee = (venue.taker_fee if taker else venue.maker_fee)(px, qty)
+    haircut = acfg.taker_haircut if taker else acfg.adverse_haircut
+    before_orders = [(s, o[0], o[1]) for s, o in resting.items() if o]
+    keep = [(s, o[0], o[1]) for s, o in resting.items()
+            if o and s != side]
+    x = inv.copy()
+    x.add(side, px, qty, fee)
+    v0, v1 = accum_vector(inv, acfg), accum_vector(x, acfg)
+    b = accum_worst(inv, before_orders, venue, acfg)
+    if taker:                       # fills now; resting orders unchanged
+        a = accum_worst(x, before_orders, venue, acfg)
+    else:                           # resting candidate: judged at 0 and full
+        a = accum_worst(inv, keep + [(side, px, qty)], venue, acfg)
+    ev = marginal_ev(side, px, qty, fee, fair, haircut)
+    other_s = "NO" if side == "YES" else "YES"
+    role = ("OPEN" if inv.qty[side] == 0 and inv.qty[other_s] == 0 else
+            "COMPLETE" if inv.qty[side] < inv.qty[other_s] else "EXTEND")
+    reason = "ok"
+    if ev <= acfg.min_edge_usd:
+        reason = "marginal_ev_not_positive"
+    elif a["usd"] > lim.per_market_usd:
+        reason = "limit:per_market_usd"
+    elif a["floor"] < -lim.max_loss_usd:
+        reason = "limit:max_loss_usd"
+    elif a["imbalance"] > lim.max_imbalance and \
+            a["imbalance"] > b["imbalance"]:
+        reason = "limit:max_imbalance"
+    return {"side": side, "px": px, "qty": qty, "fee": fee, "taker": taker,
+            "role": role, "ev": ev, "haircut": haircut,
+            "delta_vector": {k: v1[k] - v0[k] for k in v0},
+            "floor_before": b["floor"], "floor_after": a["floor"],
+            "d_floor": a["floor"] - b["floor"], "usd_after": a["usd"],
+            "imbalance_after": a["imbalance"], "ok": reason == "ok",
+            "reason": reason}
+
+
+def accum_size(acfg: AccumConfig, tte_s: float) -> D:
+    """Adaptive quote size: the base clip decays linearly with time to
+    expiry below decay_tte_s, never below min_size_frac of the clip and
+    never above the existing max_qty. Whole contracts."""
+    lim = acfg.limits
+    frac = ONE if tte_s >= acfg.decay_tte_s else max(
+        acfg.min_size_frac, D(str(tte_s / acfg.decay_tte_s)))
+    q = (lim.qty * frac).to_integral_value(rounding="ROUND_FLOOR")
+    return min(lim.max_qty, max(ONE, q))
+
+
+def _accum_px(acfg: AccumConfig, venue: Venue, book: Book,
+              side: str) -> Tuple[Optional[D], str]:
+    lim = acfg.limits
+    px = side_bid(book, side) - _depth(lim, book, venue) * venue.tick
+    if px < max(lim.px_min, venue.px_min) or px > min(lim.px_max, venue.px_max):
+        return None, "boundary_px"
+    if px >= side_ask(book, side):
+        return None, "would_cross"
+    return px, "ok"
+
+
+def accumulate(acfg: AccumConfig, venue: Venue, book: Book, inv: Inventory,
+               resting: Mapping[str, Optional[Tuple[D, D]]], *,
+               fair: Optional[Tuple[D, D]], book_age_s: Optional[float],
+               fair_age_s: Optional[float], tte_s: Optional[float],
+               loss_stopped: Optional[bool],
+               credited_reward_usd: Optional[D] = None) -> Dict[str, object]:
+    """Per side: NONE / KEEP / NEW / REPLENISH / REPLACE / CANCEL of the
+    single maker order, plus a log-only taker evaluation. Asymmetric
+    inventory is allowed; the opposite side is never forced (each side is
+    quoted only on its own positive marginal EV within the limits)."""
+    resting = {s: resting.get(s) for s in SIDES}
+    out: Dict[str, object] = {
+        "label": ACCUM_LABEL, "flag": ACCUM_ENV,
+        "vector_now": accum_vector(inv, acfg),
+        "rewards": {"credited_usd": credited_reward_usd, "in_ev": False},
+        "taker_eval": {}, "evals": {}, "actions": {}, "status": "RUN",
+        "why": ""}
+
+    def stop(status: str, why: str) -> Dict[str, object]:
+        out["status"], out["why"] = status, why
+        out["actions"] = {s: ("CANCEL" if resting[s] else "NONE")
+                          for s in SIDES}
+        return out
+
+    if loss_stopped is None or loss_stopped:
+        return stop("STOP", "loss_stop" if loss_stopped else
+                    "loss_state_unknown")
+    if book_age_s is None or book_age_s > acfg.max_book_age_s:
+        return stop("STOP", "stale_book")
+    if book.yes_ask <= book.yes_bid:
+        return stop("STOP", "crossed_book")
+    if fair is None:
+        return stop("HOLD", "no_fair")
+    if fair_age_s is None or fair_age_s > acfg.max_fair_age_s:
+        return stop("STOP", "stale_fair")
+    fair = (D(str(fair[0])), D(str(fair[1])))
+    if not (ZERO <= fair[0] <= fair[1] <= ONE):
+        return stop("STOP", "bad_fair")
+    if tte_s is None or tte_s < acfg.min_tte_s:
+        return stop("HOLD", "near_expiry")
+
+    size = accum_size(acfg, tte_s)
+    ctx = dict(resting)
+    for s in SIDES:
+        # selective taker: computed and logged only, never executable
+        ask = side_ask(book, s)
+        if venue.px_min <= ask <= venue.px_max:
+            t = evaluate_add(inv, s, ask, size, venue=venue, acfg=acfg,
+                             fair=fair, resting=ctx, taker=True)
+            t.update(executable=False, authorized=False)
+            out["taker_eval"][s] = t
+        px, why = _accum_px(acfg, venue, book, s)
+        want = None
+        if px is None:
+            out["evals"][s] = {"reason": why}
+        else:
+            q = size
+            e = evaluate_add(inv, s, px, q, venue=venue, acfg=acfg,
+                             fair=fair, resting=ctx)
+            # shrink to the largest whole size inside every limit
+            while not e["ok"] and e["reason"].startswith("limit:") and q > 1:
+                q -= 1
+                e = evaluate_add(inv, s, px, q, venue=venue, acfg=acfg,
+                                 fair=fair, resting=ctx)
+            out["evals"][s] = e
+            if e["ok"]:
+                want = (px, q)
+        cur = resting[s]
+        if want is None:
+            act = "CANCEL" if cur else "NONE"
+            ctx[s] = None
+        elif cur is None:
+            act = "NEW"
+        elif cur[0] != want[0]:
+            act = "REPLACE"
+        elif cur[1] >= acfg.replenish_frac * want[1]:
+            act, want = "KEEP", cur                 # keep queue priority
+        else:
+            act = "REPLENISH"                       # after partial/full fill
+        if want is not None:
+            ctx[s] = want
+        out["actions"][s] = act if want is None else (act, want[0], want[1])
+    return out
+
+
+# ------------------------------------------------ durable state (restart)
+@dataclass
+class AccumState:
+    """Fills and resting orders for one market, reloadable after restart.
+    Source of truth stays the venue reconciliation; this is the
+    controller's view of it."""
+    fills: List[Tuple[str, D, D, D]] = field(default_factory=list)
+    resting: Dict[str, Optional[Tuple[D, D]]] = field(
+        default_factory=lambda: {"YES": None, "NO": None})
+
+    def inventory(self) -> Inventory:
+        inv = Inventory()
+        for s, p, q, f in self.fills:
+            inv.add(s, p, q, f)
+        return inv
+
+    def on_fill(self, side: str, px: D, qty: D, fee: D = ZERO) -> None:
+        self.fills.append((side, px, qty, fee))
+        o = self.resting.get(side)
+        if o is not None:
+            left = o[1] - qty
+            self.resting[side] = (o[0], left) if left > 0 else None
+
+    def to_json(self) -> Dict[str, object]:
+        return {"fills": [[s, str(p), str(q), str(f)]
+                          for s, p, q, f in self.fills],
+                "resting": {s: None if o is None else [str(o[0]), str(o[1])]
+                            for s, o in self.resting.items()}}
+
+    @classmethod
+    def from_json(cls, d: Mapping[str, object]) -> "AccumState":
+        st = cls()
+        st.fills = [(s, D(p), D(q), D(f)) for s, p, q, f in d["fills"]]
+        st.resting = {s: None if o is None else (D(o[0]), D(o[1]))
+                      for s, o in d["resting"].items()}
+        return st

@@ -31,9 +31,19 @@ def _inv(mk: Mapping[str, Any]) -> W.Inventory:
     return inv
 
 
+def _s(x: Any) -> Any:
+    """JSON-safe: Decimals and floats as strings, recursively."""
+    if isinstance(x, dict):
+        return {k: _s(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_s(v) for v in x]
+    return x if x is None or isinstance(x, (str, bool)) else str(x)
+
+
 def shadow_pass(slug: str, mk: Mapping[str, Any], bbo: Mapping[str, Any],
                 log: Callable[..., None],
-                env: Optional[Mapping[str, str]] = None) -> None:
+                env: Optional[Mapping[str, str]] = None,
+                accum_inputs: Optional[Mapping[str, Any]] = None) -> None:
     if not on(env):
         return None
     try:
@@ -54,9 +64,20 @@ def shadow_pass(slug: str, mk: Mapping[str, Any], bbo: Mapping[str, Any],
                            for s, q in d.quotes.items()},
                 "taker": None if d.taker is None else [str(x) for x in d.taker],
                 "why": d.why}
+        extra = {}
+        if W.accumulation_on(env):
+            # P1 accumulation (SPORTS_WINWIN_ACCUMULATION=1, default OFF).
+            # Missing inputs fail closed (stale / unknown loss state).
+            a = dict(accum_inputs or {})
+            extra["accumulation"] = _s(W.accumulate(
+                W.ACCUM_DEFAULT, W.PMUS, book, inv.copy(), resting,
+                fair=a.get("fair"), book_age_s=a.get("book_age_s"),
+                fair_age_s=a.get("fair_age_s"), tte_s=a.get("tte_s"),
+                loss_stopped=a.get("loss_stopped"),
+                credited_reward_usd=a.get("credited_reward_usd")))
         log("WINWIN_SHADOW", slug=slug, bid=str(book.yes_bid),
             ask=str(book.yes_ask), floor=str(inv.floor()), configs=out,
-            label="shadow intent only; no order path reads this")
+            label="shadow intent only; no order path reads this", **extra)
     except Exception:                                  # noqa: BLE001
         return None
     return None
