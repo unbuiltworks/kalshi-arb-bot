@@ -50,8 +50,51 @@ def test_stale_tape_is_refused_and_fresh_passes():
     assert RG.evaluate({"markets": {M: [{"t": NOW - 5}]}}, M, NOW)["ok"]
 
 
-def test_subscribed_only_passes_like_check_recorder():
-    assert RG.evaluate({"markets": {}, "forced_window_subscribe": [M]}, M, NOW)["ok"]
+def test_subscribed_only_is_not_fresh_for_btc5m():
+    r = RG.evaluate({"markets": {}, "forced_window_subscribe": [M]}, M, NOW)
+    assert not r["ok"] and r["why"] == "SUBSCRIBED_NO_LADDER_ROWS"
+
+
+def test_per_market_summary_is_preferred():
+    doc = {"kind": "recorder_freshness", "markets": {M: [{"t": NOW - 500}]},
+           "per_market": {M: {"ladder_rows": 40, "last_ladder_age_s": 3.2}}}
+    assert RG.evaluate(doc, M, NOW)["ok"]
+    doc["per_market"][M] = {"ladder_rows": 0, "last_ladder_age_s": None}
+    assert not RG.evaluate(doc, M, NOW)["ok"]
+    doc["per_market"][M] = {"ladder_rows": 5, "last_ladder_age_s": 500}
+    assert RG.evaluate(doc, M, NOW)["why"] == "TAPE_STALE"
+    doc["per_market"][M] = {"ladder_rows": "x", "last_ladder_age_s": 1}
+    assert RG.evaluate(doc, M, NOW)["why"] == "DOC_MALFORMED"
+
+
+def test_falls_back_to_markets_rows_without_per_market():
+    doc = {"markets": {M: [{"t": NOW - 2}]}, "per_market": {}}
+    assert RG.evaluate(doc, M, NOW)["ok"]
+
+
+def test_bearer_token_header_and_never_in_result():
+    seen = {}
+
+    def fetch(url, token=None):
+        seen["token"] = token
+        return {"per_market": {M: {"ladder_rows": 3, "last_ladder_age_s": 1}}}
+    env = {RG.GATE_ENV: "ON", RG.URL_ENV: "http://r/freshness",
+           RG.TOKEN_ENV: "s3cret"}
+    r = RG.check(M, env=env, fetch=fetch, now=NOW)
+    assert r["ok"] and seen["token"] == "s3cret"
+    assert "s3cret" not in json.dumps(r)
+    req = RG._request("http://r/freshness", "s3cret")
+    assert req.get_header("Authorization") == "Bearer s3cret"
+    assert RG._request("http://r/freshness", None).get_header("Authorization") is None
+
+
+def test_http_503_is_fetch_failed():
+    import urllib.error
+
+    def fetch(url, token=None):
+        raise urllib.error.HTTPError(url, 503, "stale", {}, None)
+    r = RG.check(M, env={RG.GATE_ENV: "ON", RG.URL_ENV: "http://r"}, fetch=fetch)
+    assert not r["ok"] and r["why"] == "FETCH_FAILED:HTTPError"
 
 
 def test_horizon_env_can_only_tighten():
