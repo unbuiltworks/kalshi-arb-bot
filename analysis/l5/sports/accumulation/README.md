@@ -36,16 +36,26 @@ approval, in their own words, for an exact commit SHA.
 
 `src/pmus_sports_two_sided.py` passes `accum_inputs` to `WWS.shadow_pass`
 only when `SPORTS_WINWIN_SHADOW=1` and `SPORTS_WINWIN_ACCUMULATION=1`
-(`WWS.accum_on()`). `Engine._ww_accum_inputs` reads, without writing:
-the pass's own `rn1_directional_prob` band (already quarantine-checked;
-age = its `age_s` or 0), book age 0 (the BBO given to this pass), time to
-expiry from the venue `endDate`, and loss state from the day's halt record
-plus the pass's existing loss blocks. Missing inputs fail closed. With
-either flag off the engine path is identical to 39d2a822
-(`tests/test_sports_winwin_engine_parity.py`, golden generated at 39d2a822).
+(`WWS.accum_on()`). `Engine._ww_accum_inputs` reads, without writing or fetching:
 
-Caveat: `endDate` is the venue's market end, not the game's final whistle;
-time-to-expiry decay is therefore approximate for sports.
+- fair band: the pass's `rn1_directional_prob` (quarantine-checked); age is
+  the band's own `age_s` (the sportsbook path computes it). No age means
+  STOP `stale_fair`; the international band carries no age, so it stops.
+- book age: monotonic time since `step_market` received that exact BBO
+  object (recorded only with both flags on); otherwise None, so STOP.
+- expiry: NOT the venue `endDate` (game start + 14 d contract expiry).
+  Game progress 0..1 comes from the cached venue live-event table
+  (`pmus_event_progress`), or 0 before the stored game start. Otherwise
+  HOLD `no_expiry_info`. No new adds with less than 15% of the game left;
+  size decays below 50% remaining.
+- loss: any new-exposure block of the pass (account_risk, total_cap,
+  halt_new_exposure, shared_halt, submission_lock, daily loss, pilot,
+  audit, pause) or today's halt record. STOP, with `block_reason` logged.
+- resting orders: every open BUY per side, aggregated (qty-weighted price).
+  The legacy B..F shadow keeps its last-order-wins map for flag-off parity.
+
+With either flag off the engine path is identical to 39d2a822
+(`tests/test_sports_winwin_engine_parity.py`, golden generated at 39d2a822).
 
 ## Step 1 — shadow (proposed)
 

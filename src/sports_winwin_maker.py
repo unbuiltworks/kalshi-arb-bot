@@ -389,6 +389,8 @@ class AccumConfig:
     max_book_age_s: float = 5.0
     max_fair_age_s: float = 30.0
     min_tte_s: float = 300.0               # no new adds closer than this
+    min_remaining: float = 0.15            # game progress: no adds past 85%
+    decay_remaining: float = 0.5           # full size above 50% remaining
     decay_tte_s: float = 3600.0            # full size at or beyond this
     min_size_frac: D = D("0.2")
     replenish_frac: D = D("0.5")           # top up below this share resting
@@ -483,13 +485,18 @@ def evaluate_add(inv: Inventory, side: str, px: D, qty: D, *,
             "reason": reason}
 
 
-def accum_size(acfg: AccumConfig, tte_s: float) -> D:
+def accum_size(acfg: AccumConfig, tte_s: Optional[float],
+               progress: Optional[float] = None) -> D:
     """Adaptive quote size: the base clip decays linearly with time to
-    expiry below decay_tte_s, never below min_size_frac of the clip and
-    never above the existing max_qty. Whole contracts."""
+    expiry below decay_tte_s (or, for sports, with the remaining share of
+    the game below decay_remaining), never below min_size_frac of the clip
+    and never above the existing max_qty. Whole contracts."""
     lim = acfg.limits
-    frac = ONE if tte_s >= acfg.decay_tte_s else max(
-        acfg.min_size_frac, D(str(tte_s / acfg.decay_tte_s)))
+    if tte_s is not None:
+        r = tte_s / acfg.decay_tte_s
+    else:
+        r = (1.0 - float(progress)) / acfg.decay_remaining
+    frac = ONE if r >= 1 else max(acfg.min_size_frac, D(str(round(r, 6))))
     q = (lim.qty * frac).to_integral_value(rounding="ROUND_FLOOR")
     return min(lim.max_qty, max(ONE, q))
 
@@ -510,7 +517,9 @@ def accumulate(acfg: AccumConfig, venue: Venue, book: Book, inv: Inventory,
                fair: Optional[Tuple[D, D]], book_age_s: Optional[float],
                fair_age_s: Optional[float], tte_s: Optional[float],
                loss_stopped: Optional[bool],
-               credited_reward_usd: Optional[D] = None) -> Dict[str, object]:
+               credited_reward_usd: Optional[D] = None,
+               progress: Optional[float] = None,
+               block_reason: Optional[str] = None) -> Dict[str, object]:
     """Per side: NONE / KEEP / NEW / REPLENISH / REPLACE / CANCEL of the
     single maker order, plus a log-only taker evaluation. Asymmetric
     inventory is allowed; the opposite side is never forced (each side is
@@ -521,7 +530,7 @@ def accumulate(acfg: AccumConfig, venue: Venue, book: Book, inv: Inventory,
         "vector_now": accum_vector(inv, acfg),
         "rewards": {"credited_usd": credited_reward_usd, "in_ev": False},
         "taker_eval": {}, "evals": {}, "actions": {}, "status": "RUN",
-        "why": ""}
+        "why": "", "block_reason": block_reason, "progress": progress}
 
     def stop(status: str, why: str) -> Dict[str, object]:
         out["status"], out["why"] = status, why
@@ -543,10 +552,17 @@ def accumulate(acfg: AccumConfig, venue: Venue, book: Book, inv: Inventory,
     fair = (D(str(fair[0])), D(str(fair[1])))
     if not (ZERO <= fair[0] <= fair[1] <= ONE):
         return stop("STOP", "bad_fair")
-    if tte_s is None or tte_s < acfg.min_tte_s:
+    if tte_s is not None:
+        if tte_s < acfg.min_tte_s:
+            return stop("HOLD", "near_expiry")
+    elif progress is None:
+        return stop("HOLD", "no_expiry_info")
+    elif not 0.0 <= float(progress) <= 1.0:
+        return stop("STOP", "bad_progress")
+    elif 1.0 - float(progress) < acfg.min_remaining:
         return stop("HOLD", "near_expiry")
 
-    size = accum_size(acfg, tte_s)
+    size = accum_size(acfg, tte_s, progress)
     ctx = dict(resting)
     for s in SIDES:
         # selective taker: computed and logged only, never executable

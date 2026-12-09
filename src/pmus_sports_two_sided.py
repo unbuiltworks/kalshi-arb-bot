@@ -20261,34 +20261,58 @@ class Engine:
         return D(0)
 
     def _ww_accum_inputs(self, slug: str, prob: Optional[Mapping[str, Any]],
+                         bbo: Optional[Mapping[str, Any]],
                          new_block: Optional[str],
-                         account_block: Optional[str]) -> Dict[str, Any]:
+                         account_block: Optional[str],
+                         pause: Optional[str] = None) -> Dict[str, Any]:
         """READ-ONLY inputs of the Win-Win accumulation shadow (only called
         when SPORTS_WINWIN_SHADOW=1 and SPORTS_WINWIN_ACCUMULATION=1).
-        fair: this pass's rn1_directional_prob band (already quarantine
-        checked), age = its own age_s or 0 (computed this pass); book: the
-        BBO this pass was given; expiry: the venue endDate; loss: the
-        day's halt record and the pass's existing loss blocks. Nothing here
-        writes engine state, saves the book or logs; a missing input is
-        None and the shadow fails closed on it."""
-        out: Dict[str, Any] = {"book_age_s": 0.0}   # BBO read this pass
+        Nothing here writes engine state, saves the book, fetches or logs;
+        every unknown input is None and the shadow fails closed on it.
+          fair      this pass's rn1_directional_prob band (quarantine
+                    checked); age = its own age_s, else None (STOP).
+          book age  monotonic time since step_market received THIS bbo
+                    object from the venue layer (_ww_bbo_t), else None.
+          expiry    NOT the venue endDate (= game start + 14 d contract
+                    expiry, src/pmus_event_progress.py). Game progress
+                    0..1 from the cached venue live-event table
+                    (pmus_event_progress._CACHE, never fetched here), or 0
+                    before the stored game start; else None (HOLD).
+          loss      any new-exposure block of this pass (account_risk,
+                    total_cap, halt_new_exposure, shared_halt,
+                    submission_lock, daily loss, pilot, audit, pause) or the
+                    day's halt record = stop, with the reason."""
+        out: Dict[str, Any] = {"book_age_s": None, "tte_s": None,
+                               "progress": None}
         try:
             if prob and prob.get("lo") is not None and \
                     prob.get("hi") is not None:
                 out["fair"] = (prob["lo"], prob["hi"])
-                out["fair_age_s"] = float(prob.get("age_s") or 0.0)
-            end = ((getattr(self.v, "states", {}) or {}).get(slug)
-                   or {}).get("endDate")
-            if end:
-                e = datetime.fromisoformat(str(end).replace("Z", "+00:00"))
-                if e.tzinfo is None:
-                    e = e.replace(tzinfo=timezone.utc)
-                out["tte_s"] = e.timestamp() - time.time()
+                age = prob.get("age_s")
+                out["fair_age_s"] = None if age is None else float(age)
+            hit = (self.__dict__.get("_ww_bbo_t") or {}).get(slug)
+            if hit is not None and bbo is not None and hit[1] is bbo:
+                out["book_age_s"] = max(0.0, time.monotonic() - hit[0])
+            from src import pmus_event_progress as EVP
+            now = time.time()
+            c = EVP._CACHE.get("t")
+            row = (c[1] or {}).get(slug) if c and \
+                now - c[0] <= 2 * EVP.TTL_S else None
+            gs = (self.b.d.get("markets", {}).get(slug) or {}).get(
+                "game_start")
+            if row is not None and row.get("ended"):
+                out["progress"], out["progress_basis"] = 1.0, "venue_ended"
+            elif row is not None and row.get("game_proximity") is not None:
+                out["progress"] = float(row["game_proximity"])
+                out["progress_basis"] = row.get("proximity_basis")
+            elif gs is not None and now < float(gs):
+                out["progress"], out["progress_basis"] = 0.0, "pregame"
             day = (self.b.d.get("day") or {})
-            day_stop = day.get("date") == self._today() and \
-                bool(day.get("stopped"))
-            blocks = " ".join(str(b) for b in (new_block, account_block) if b)
-            out["loss_stopped"] = day_stop or "loss" in blocks
+            reasons = [str(b) for b in (new_block, account_block, pause) if b]
+            if day.get("date") == self._today() and day.get("stopped"):
+                reasons.append("daily_loss_stop")
+            out["loss_stopped"] = bool(reasons)
+            out["block_reason"] = ";".join(dict.fromkeys(reasons)) or None
         except Exception:                                 # noqa: BLE001
             out["loss_stopped"] = None                    # unknown: STOP
         return out
@@ -20677,7 +20701,7 @@ class Engine:
         if WWS.on():                     # LOG ONLY (src/sports_winwin_shadow)
             WWS.shadow_pass(slug, mk, bbo, log, **(
                 {"accum_inputs": self._ww_accum_inputs(
-                    slug, prob, new_block, account_block)}
+                    slug, prob, bbo, new_block, account_block, pause)}
                 if WWS.accum_on() else {}))
         flat = y == 0 and n == 0
         if flat and not keep and not any(want.values()) and \
@@ -22621,6 +22645,9 @@ class Engine:
             return
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug)
+        if bbo is not None and WWS.accum_on():   # accum shadow: book age
+            self.__dict__.setdefault("_ww_bbo_t", {})[slug] = (
+                time.monotonic(), bbo)
         if FAIR_QUARANTINE:
             # the executable book this step decides on, for the fair
             # disagreement check (memory only; unreadable = not recorded)

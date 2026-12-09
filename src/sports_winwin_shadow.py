@@ -29,6 +29,23 @@ def accum_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return on(env) and W.accumulation_on(env)
 
 
+def aggregate_resting(mk: Mapping[str, Any]) -> dict:
+    """Every open BUY order per side, aggregated: total remaining qty at
+    the qty-weighted price (same notional). Exact for the worst-case floor:
+    orders on one side move the payoff vector in the same direction, so
+    the extremes are none or all of them. (The legacy B..F path above keeps
+    its last-order-wins map unchanged for flag-off parity.)"""
+    agg = {s: [D(0), D(0)] for s in W.SIDES}
+    for o in (mk.get("orders") or {}).values():
+        if o.get("open") and o.get("side") in agg and \
+                str(o.get("action") or "BUY") == "BUY":
+            left = D(str(o["qty"])) - D(str(o.get("filled") or "0"))
+            if left > 0:
+                agg[o["side"]][0] += left
+                agg[o["side"]][1] += left * D(str(o["px"]))
+    return {s: None if q <= 0 else (n / q, q) for s, (q, n) in agg.items()}
+
+
 def _inv(mk: Mapping[str, Any]) -> W.Inventory:
     inv = W.Inventory()
     for s in W.SIDES:
@@ -76,11 +93,14 @@ def shadow_pass(slug: str, mk: Mapping[str, Any], bbo: Mapping[str, Any],
             # Missing inputs fail closed (stale / unknown loss state).
             a = dict(accum_inputs or {})
             extra["accumulation"] = _s(W.accumulate(
-                W.ACCUM_DEFAULT, W.PMUS, book, inv.copy(), resting,
+                W.ACCUM_DEFAULT, W.PMUS, book, inv.copy(),
+                aggregate_resting(mk),
                 fair=a.get("fair"), book_age_s=a.get("book_age_s"),
                 fair_age_s=a.get("fair_age_s"), tte_s=a.get("tte_s"),
                 loss_stopped=a.get("loss_stopped"),
-                credited_reward_usd=a.get("credited_reward_usd")))
+                credited_reward_usd=a.get("credited_reward_usd"),
+                progress=a.get("progress"),
+                block_reason=a.get("block_reason")))
         log("WINWIN_SHADOW", slug=slug, bid=str(book.yes_bid),
             ask=str(book.yes_ask), floor=str(inv.floor()), configs=out,
             label="shadow intent only; no order path reads this", **extra)
