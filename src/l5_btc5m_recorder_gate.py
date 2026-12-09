@@ -78,7 +78,12 @@ def evaluate(doc: Any, market: str, now: float,
     pm = doc.get("per_market")
     pm = pm.get(market) if isinstance(pm, dict) else None
     if isinstance(pm, dict) and "ladder_rows" in pm:
-        # the server's own summary (recorder /freshness contract)
+        # the server's own summary (recorder /freshness contract). When the
+        # server states freshness it is authoritative: a failed write, a
+        # missing or stale book, or no subscription is refused here.
+        if "fresh" in pm and pm.get("fresh") is not True:
+            return {"ok": False, "market": market,
+                    "why": "RECORDER_NOT_FRESH:" + str(pm.get("why"))}
         try:
             n = int(pm.get("ladder_rows") or 0)
         except (TypeError, ValueError):
