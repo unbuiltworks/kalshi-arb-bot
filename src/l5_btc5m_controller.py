@@ -4487,6 +4487,36 @@ def _winwin_narrow_accumulation(res, *, inventory, resting, params, p_up,
 ACCUM_BASELINE = "BASELINE"
 ACCUM_ACCUMULATION = "ACCUMULATION"
 
+#: ACCUMULATION SIDE SELECTION (owner #251 2026-12-09 21:17Z; DEFAULT OFF).
+#: Diagnosis (analysis/l5/btc5m/accum_selection/README.md): the EXTEND
+#: candidate is chosen by model edge q - bid, and the p_up model is
+#: under-confident in the tails, so the "edge" is largest on the cheap
+#: underdog; it bought ~0.17-0.28 underdog adds and made the underdog the
+#: heavy side in 5 of 6 accumulation windows, all 5 lost. Public SLIP-ME
+#: prints: adds below ~0.20 lose after fee, and windows whose heavy side was
+#: bought as the underdog carry the wallet's whole loss. With the exact
+#: value below set, an EXTEND is refused (a) on a side whose own mid is
+#: below ACCUM_SEL_FLOOR, and (b) when, on a side whose own mid is below
+#: 0.50, it would make that side's held + own resting quantity exceed the
+#: other side's HELD quantity (resting never counts as owned). It can only
+#: remove or shrink adds. Under the hybrid ladder (L5_BTC5M_HYBRID_EXEC
+#: A|B|C) our resting EXTEND is also kept when it sits on a ladder rung
+#: (bid - 1 tick .. bid + 1 tick, below the ask) instead of being cancelled
+#: every step for not equalling the bid. Unset: byte-identical. Any other
+#: non-empty value: no new EXTEND (fail closed).
+ACCUM_SELECTION_ENV = "L5_BTC5M_ACCUM_SELECTION"
+ACCUM_SELECTION_VALUE = "FLOOR_NO_UNDERDOG_HEAVY"
+ACCUM_SEL_FLOOR = D("0.35")
+ACCUM_SEL_LEADER = D("0.50")
+TICK_SEL = D("0.01")
+
+
+def accum_selection_mode() -> str:
+    raw = (os.environ.get(ACCUM_SELECTION_ENV) or "").strip()
+    if not raw:
+        return "OFF"
+    return "ON" if raw == ACCUM_SELECTION_VALUE else "INVALID"
+
 
 @dataclass(frozen=True)
 class AccumConfig:
@@ -4624,6 +4654,17 @@ def _accumulate(orders, *, book, t, inventory, resting, params, p_up,
         if o.get("op") == "PLACE"]
     worst_now = worst_case_loss_usd(inv, pending)
 
+    sel = accum_selection_mode()
+    ladder = False
+    if sel == "ON":
+        from src import l5_btc5m_hybrid_exec as _HX
+        ladder = _HX.mode() in ("A", "B", "C")
+
+    def own_qty_incl_resting(s):
+        #: held + every resting/queued order of ours on `s` (may all fill)
+        return inv[s][0] + sum((qq for s_, _pp, qq in pending if s_ == s),
+                               ZERO)
+
     cands = []
     for side in SIDES:
         own_bid = bid if side == UP else ONE - ask
@@ -4645,7 +4686,12 @@ def _accumulate(orders, *, book, t, inventory, resting, params, p_up,
             o = own[0]
             e_own = accumulation_economics(side=side, price=o["price"],
                                            p_up=p, cfg=cfg)["ev_per_ct"]
-            if (e_own < cfg.min_edge_per_ct or o["price"] != own_bid) \
+            off_px = o["price"] != own_bid
+            if ladder:
+                #: the hybrid ladder may have priced it one rung away
+                off_px = not (own_bid - TICK_SEL <= o["price"]
+                              <= own_bid + TICK_SEL and o["price"] < own_ask)
+            if (e_own < cfg.min_edge_per_ct or off_px) \
                     and o["id"] not in queued_cancels \
                     and not o.get("cancel_pending"):
                 orders.append({"op": "CANCEL", "id": o["id"],
@@ -4668,6 +4714,14 @@ def _accumulate(orders, *, book, t, inventory, resting, params, p_up,
             row["why"] = "ACCUM_TOO_LATE"
         elif econ["ev_per_ct"] < cfg.min_edge_per_ct:
             row["why"] = "ACCUM_MARGINAL_EV_BELOW_MIN"
+        elif sel == "INVALID":
+            row["why"] = "ACCUM_SEL_FLAG_INVALID"
+        elif sel == "ON" and (own_bid + own_ask) / 2 < ACCUM_SEL_FLOOR:
+            row["why"] = "ACCUM_SEL_DEEP_UNDERDOG"
+        elif sel == "ON" and (own_bid + own_ask) / 2 < ACCUM_SEL_LEADER \
+                and own_qty_incl_resting(side) >= inv[
+                    DOWN if side == UP else UP][0]:
+            row["why"] = "ACCUM_SEL_UNDERDOG_WOULD_BE_HEAVY"
         else:
             row["why"] = "ACCUM_CANDIDATE"
         cands.append(row)
@@ -4696,6 +4750,13 @@ def _accumulate(orders, *, book, t, inventory, resting, params, p_up,
     f_time = min(ONE, D(repr(max(0.0, (t_left - cfg.min_t_left_s)
                                  / cfg.taper_s))))
     want = _floor_qty(clip * f_edge * max(f_time, D("0.25")) / px, params)
+    if sel == "ON":
+        own_ask_c = c["taker_px"]
+        if (px + own_ask_c) / 2 < ACCUM_SEL_LEADER:
+            #: an underdog add may at most bring it level, never heavy
+            other = DOWN if side == UP else UP
+            want = min(want, _floor_qty(max(
+                ZERO, inv[other][0] - own_qty_incl_resting(side)), params))
 
     def fits(q):
         if q < params.min_qty:

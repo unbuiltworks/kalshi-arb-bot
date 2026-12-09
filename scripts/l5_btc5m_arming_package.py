@@ -94,7 +94,7 @@ TAKER_COMPLETION_VARS = {
 }
 
 
-def loss_limits(loss_usd):
+def loss_limits(loss_usd, window_loss_usd=None):
     """(campaign loss cap, per-window loss cap) from the owner's FRESH
     remaining room. Required; positive; never above the approved ceiling;
     the per-window cap never exceeds the campaign cap."""
@@ -112,6 +112,17 @@ def loss_limits(loss_usd):
                          "%s; a higher limit needs owner approval"
                          % CAMPAIGN_LOSS_CEILING_USD)
     w = min(v, D(MAX_WINDOW_LOSS_CEILING_USD))
+    if window_loss_usd is not None and str(window_loss_usd).strip():
+        #: an explicit, TIGHTER per-window cap (owner #251 21:30Z: no
+        #: looser than 0.0807); it can only lower the derived one
+        try:
+            wv = D(str(window_loss_usd).strip())
+        except Exception:                                  # noqa: BLE001
+            raise SystemExit("--window-loss-usd unreadable")
+        if wv <= 0 or wv > w or wv != wv.quantize(D("0.0001")):
+            raise SystemExit("--window-loss-usd must be positive, at most "
+                             "%s and at most 4 decimals" % w)
+        w = wv
     if v != v.quantize(D("0.0001")):
         raise SystemExit("--campaign-loss-usd: at most 4 decimals")
     return str(v), str(w)
@@ -132,8 +143,14 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           issued: dt.datetime, n: int = N_WINDOWS,
           completion: bool = True, accumulation: bool = False,
           selective_taker: bool = False, loss_usd=None,
-          maker_only: bool = False, recorder_url: str = None) -> dict:
-    loss, wloss = loss_limits(loss_usd)
+          maker_only: bool = False, recorder_url: str = None,
+          window_loss_usd=None, accum_selection: bool = False,
+          hybrid: str = None) -> dict:
+    loss, wloss = loss_limits(loss_usd, window_loss_usd)
+    if accum_selection and not accumulation:
+        raise SystemExit("--accum-selection needs --accumulation")
+    if hybrid not in (None, "A", "C"):
+        raise SystemExit("--hybrid is A or C (B is not packaged)")
     if t0.minute % 5 or t0.second or t0.microsecond:
         raise SystemExit("T0 must be a 5-minute window start")
     starts = [t0 + i * WINDOW for i in range(n)]
@@ -187,6 +204,10 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         # D2: printed so the env budget can never silently differ from the
         # approved count (2026-12-09: a stale 12 bound a 24-window approval)
         "L5_LIVE_AUTH_MAX_WINDOWS": str(n),
+        # 2026-12-09 21:00Z block A defect: the lane ceiling (0.20) was
+        # looser than the document's (0.0807) and the probe refused every
+        # step. The package now sets the lane ceiling EQUAL to the document.
+        "L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD": wloss,
         "L5_WINDOW_BUDGET_EXACT": "ON",
         # dynamic sizing is ON in every package this script now prints
         # (owner #251 15:53Z); it fails closed if sizing is unavailable
@@ -194,6 +215,10 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         **(TAKER_COMPLETION_VARS if selective_taker else
            {"L5_BTC5M_TAKER_COMPLETION": "NO"}),
         # the mechanical recorder prerequisite (owner #251 15:31Z)
+        **({"L5_BTC5M_ACCUM_SELECTION": "FLOOR_NO_UNDERDOG_HEAVY"}
+           if accum_selection else {}),
+        **({"L5_BTC5M_HYBRID_EXEC": hybrid,
+            "L5_BTC5M_HYBRID_TAKER_POLICY": "LOCK"} if hybrid else {}),
         **({"L5_BTC5M_RECORDER_GATE": "ON",
             "L5_BTC5M_RECORDER_FRESHNESS_URL": recorder_url}
            if recorder_url else {}),
@@ -231,8 +256,9 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
              issued: dt.datetime, n: int = N_WINDOWS,
              accumulation: bool = False,
              selective_taker: bool = False, loss_usd=None,
-             maker_only: bool = False, recorder_url: str = None) -> list:
-    loss, wloss = loss_limits(loss_usd)
+             maker_only: bool = False, recorder_url: str = None,
+             window_loss_usd=None) -> list:
+    loss, wloss = loss_limits(loss_usd, window_loss_usd)
     """Every document through the release's own parsers. Returns a list of
     failures (empty = valid)."""
     bad = []
@@ -285,6 +311,19 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
         if not h.get("ok") or D(h["max_loss_usd"]) != D(loss):
             bad.append(("loss_halt", _z(t), h.get("reason")))
     bad += window_count_failures(pkg, n)
+    # lane ceiling == document ceiling; halt max <= document campaign cap
+    pdoc = json.loads(pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"])
+    lane = pkg.get("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD")
+    if lane is None or D(lane) != D(str(pdoc["max_window_loss_usd"])) \
+            or D(lane) > D(X.STRADDLE_MAX_WINDOW_LOSS_USD_CEILING):
+        bad.append(("lane_window_loss", lane, "NOT_EQUAL_TO_DOCUMENT"))
+    if D(str(halt["max_loss_usd"])) > D(str(pdoc["max_campaign_loss_usd"])):
+        bad.append(("loss_halt", None, "LOOSER_THAN_DOCUMENT"))
+    if pkg.get("L5_BTC5M_ACCUM_SELECTION") not in (
+            None, "FLOOR_NO_UNDERDOG_HEAVY"):
+        bad.append(("accum_selection", None, "INVALID"))
+    if pkg.get("L5_BTC5M_HYBRID_EXEC") not in (None, "A", "C"):
+        bad.append(("hybrid_exec", None, "INVALID"))
     na = X._parse_utc(pkg["L5_BTC5M_NOT_AFTER"])
     if na != starts[-1] + WINDOW:
         bad.append(("not_after", None, "NOT_THE_LAST_WINDOW_END"))
@@ -361,15 +400,23 @@ def main(argv=None) -> int:
     ap.add_argument("--recorder-url", default=None,
                     help="recorder /freshness URL; emits "
                          "L5_BTC5M_RECORDER_GATE=ON with it")
+    ap.add_argument("--window-loss-usd", default=None,
+                    help="explicit per-window loss cap, at most the derived "
+                         "min(campaign, 0.20); the lane ceiling is set equal")
+    ap.add_argument("--accum-selection", action="store_true",
+                    help="L5_BTC5M_ACCUM_SELECTION=FLOOR_NO_UNDERDOG_HEAVY")
+    ap.add_argument("--hybrid", default=None, choices=["A", "C"],
+                    help="L5_BTC5M_HYBRID_EXEC for every window")
     ap.add_argument("--selective-taker", action="store_true",
                     help="separately-authorized config: envelope "
                          "taker_allowed + completion-only taker vars")
     a = ap.parse_args(argv)
     if a.accumulation:
         if a.windows not in (N_WINDOWS, ACCUM_WINDOWS):
-            raise SystemExit("the accumulation package is fixed at %d "
-                             "windows" % ACCUM_WINDOWS)
-        a.windows = ACCUM_WINDOWS
+            raise SystemExit("the accumulation package is %d or %d "
+                             "windows" % (N_WINDOWS, ACCUM_WINDOWS))
+        if not a.accum_selection:
+            a.windows = ACCUM_WINDOWS
     elif a.windows != N_WINDOWS:
         raise SystemExit("this package is fixed at %d windows" % N_WINDOWS)
     t0 = _parse_t(a.t0)
@@ -383,12 +430,15 @@ def main(argv=None) -> int:
                 accumulation=a.accumulation,
                 selective_taker=a.selective_taker,
                 loss_usd=a.campaign_loss_usd,
-                maker_only=a.maker_only, recorder_url=a.recorder_url)
+                maker_only=a.maker_only, recorder_url=a.recorder_url,
+                window_loss_usd=a.window_loss_usd,
+                accum_selection=a.accum_selection, hybrid=a.hybrid)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
                    loss_usd=a.campaign_loss_usd,
-                   maker_only=a.maker_only, recorder_url=a.recorder_url)
+                   maker_only=a.maker_only, recorder_url=a.recorder_url,
+                   window_loss_usd=a.window_loss_usd)
     if a.live_max_windows not in (None, "unset"):
         bad += window_count_failures(pkg, a.windows,
                                      live_env_max_windows=a.live_max_windows)

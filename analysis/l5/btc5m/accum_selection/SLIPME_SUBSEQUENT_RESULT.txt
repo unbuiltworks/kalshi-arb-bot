@@ -1,0 +1,40 @@
+windows 400 adds 12651
+ALL subsequent buys                              n=12651 sh=  135205 px=0.553 win=0.564 val/sh=+0.0106
+on contemporaneous LEADER (px>0.5)               n= 6690 sh=   71970 px=0.711 win=0.720 val/sh=+0.0095
+on UNDERDOG (px<=0.5)                            n= 5961 sh=   63235 px=0.373 win=0.385 val/sh=+0.0119
+on deep underdog (<0.35)                         n= 2968 sh=   31615 px=0.275 win=0.272 val/sh=-0.0031
+same-side px ROSE since prev (chase)             n= 6608 sh=   71591 px=0.606 win=0.613 val/sh=+0.0062
+same-side px FELL since prev (avg down)          n= 4379 sh=   47120 px=0.479 win=0.492 val/sh=+0.0132
+onto current heavy side                          n= 6036 sh=   64805 px=0.663 win=0.667 val/sh=+0.0043
+onto light side                                  n= 6615 sh=   70400 px=0.452 win=0.468 val/sh=+0.0164
+t in [0,60)                                      n= 2651 sh=   29660 px=0.557 win=0.553 val/sh=-0.0040
+t in [60,120)                                    n= 2643 sh=   28625 px=0.553 win=0.590 val/sh=+0.0372
+t in [120,180)                                   n= 2569 sh=   28340 px=0.544 win=0.560 val/sh=+0.0161
+t in [180,240)                                   n= 2586 sh=   26990 px=0.548 win=0.560 val/sh=+0.0113
+t in [240,301)                                   n= 2132 sh=   20990 px=0.573 win=0.558 val/sh=-0.0157
+share of add-shares on leader: 0.532
+median add size leader 5.0 underdog 5.0
+heavy side at close won 329/400; mean imbalance 0.227; mean heavy avg px 0.601; first==heavy 214; sum net -608.4; losing 173
+--- by contemporaneous own price (last print) bucket: AFTER-FEE value/sh, window-bootstrap 95% CI
+  own px [0.00,0.20): n= 1057 sh=  10535 val/sh=-0.0629 CI[-0.1003,-0.0165]
+  own px [0.20,0.35): n= 1911 sh=  21080 val/sh=+0.0072 CI[-0.0531,+0.0740]
+  own px [0.35,0.50): n= 2731 sh=  29040 val/sh=+0.0121 CI[-0.0275,+0.0513]
+  own px [0.50,0.65): n= 3243 sh=  34935 val/sh=-0.0165 CI[-0.0483,+0.0176]
+  own px [0.65,0.80): n= 2512 sh=  26870 val/sh=-0.0055 CI[-0.0489,+0.0404]
+  own px [0.80,1.01): n= 1197 sh=  12745 val/sh=+0.0326 CI[-0.0019,+0.0635]
+  own px <0.35: n=2968 val/sh after fee=-0.0161 CI(-0.069, 0.04)
+  own px >=0.35: n=9683 val/sh after fee=+0.0004 CI(-0.0143, 0.0165)
+  add leaves UNDERDOG side heavy (blocked by rule): n=1692 sh=17270 val/sh after fee=-0.0131 total=-226.7 CI(-0.0825, 0.0568)
+  add <0.35 OR underdog-heavy (blocked by rule): n=4082 sh=43005 val/sh after fee=-0.0126 total=-541.3 CI(-0.0617, 0.0374)
+  admitted by rule: n=8569 sh=92200 val/sh after fee=+0.0008 total=+76.7 CI(-0.0187, 0.0211)
+pull window range: btc-updown-5m-1783388400 btc-updown-5m-1783510800
+--- policies on SLIP-ME's own fills (after embedded fee; hold to settlement; no rewards)
+  older  first_fill_only  fills=   200 gross=$    571.6 net=$    -6.6 net/$=-0.0115
+  older  stop_at_pair     fills=   650 gross=$   2045.1 net=$  -115.1 net/$=-0.0563
+  older  all_adds         fills=  6360 gross=$  17811.4 net=$   +13.6 net/$=+0.0008
+  older  rule             fills=  4354 gross=$  14489.7 net=$  +210.3 net/$=+0.0145
+  newer  first_fill_only  fills=   200 gross=$   1882.3 net=$  -137.3 net/$=-0.0730
+  newer  stop_at_pair     fills=   621 gross=$   6739.8 net=$  -469.8 net/$=-0.0697
+  newer  all_adds         fills=  6691 gross=$  61307.0 net=$  -622.1 net/$=-0.0101
+  newer  rule             fills=  4615 gross=$  49887.4 net=$  -277.4 net/$=-0.0056
+heavy bought as favourite (avg>0.5): 306 win 296 net 171.8 | as underdog: 94 win 33 net -780.3
