@@ -457,6 +457,8 @@ def test_submit_evidence_under_accumulation_arm_every_outcome(
     ev = _ev(capsys.readouterr().out)
     assert [e["outcome"] for e in ev] == [outcome]
     assert ev[0]["accumulation_arm"] == "ACCUMULATION"
+    assert ev[0]["reason"] == C.ACCUM_REASON
+    assert ev[0]["strategy"] == "ACCUMULATE"
 
 
 def test_submit_evidence_has_no_arm_key_when_off(tmp_path, armed, capsys,
@@ -466,6 +468,7 @@ def test_submit_evidence_has_no_arm_key_when_off(tmp_path, armed, capsys,
     Rig(tmp_path).step()
     ev = _ev(capsys.readouterr().out)
     assert ev and "accumulation_arm" not in ev[0]
+    assert "reason" not in ev[0] and "strategy" not in ev[0]
 
 
 def _rig_scenario(tmp_path):
@@ -721,3 +724,52 @@ def test_no_accumulation_on_suppressed_or_out_of_range(monkeypatch, w, rest):
     assert [o for o in places(r) if o.get("reason") == C.ACCUM_REASON] == []
     assert why(r).startswith("ACCUM_CORE_BLOCKED")
     assert [c["id"] for c in cancels(r)] == [o["id"] for o in rest]
+
+
+
+# ------------------------------------------------ STEP line (logging only)
+
+def test_step_fields_absent_when_switch_unset(monkeypatch):
+    from src import l5_btc5m_runner as RUN
+    monkeypatch.delenv(PROBE.ACCUMULATION_ENV, raising=False)
+    rep = {"accumulation_arm": {"arm": "BASELINE"},
+           "accumulation_eval": {"why": "W"}}
+    assert RUN.accumulation_step_fields(rep) == {}
+
+
+def test_step_fields_carry_arm_reason_and_eval_including_refusals(
+        monkeypatch):
+    from src import l5_btc5m_runner as RUN
+    monkeypatch.setenv(PROBE.ACCUMULATION_ENV, "ALTERNATE")
+    rep = {"accumulation_arm": {"mode": "ALTERNATE", "arm": "BASELINE",
+                                "on": False, "why": "EXPECTED_HASH_NOT_SET"},
+           "accumulation_eval": {"action": "NONE",
+                                 "why": "ACCUM_CORE_BLOCKED:BOOK_STALE"}}
+    f = RUN.accumulation_step_fields(rep)
+    assert f["accumulation_arm"]["arm"] == "BASELINE"
+    assert f["accumulation_arm_reason"] == "EXPECTED_HASH_NOT_SET"
+    assert f["accumulation_eval"]["why"] == "ACCUM_CORE_BLOCKED:BOOK_STALE"
+    json.dumps(f)
+    assert RUN.accumulation_step_fields({"accumulation_arm": 5}) \
+        ["accumulation_arm_reason"] is None
+
+
+def test_step_line_includes_the_fields():
+    from src import l5_btc5m_runner as RUN
+    import inspect
+    src = inspect.getsource(RUN)
+    i = src.index('self._log("L5_BTC5M_STEP", {')
+    j = src.index("_wk = wake_wait(", i)
+    assert "**accumulation_step_fields(rep)})" in src[i:j]
+
+
+def test_executor_report_carries_eval_on_refusal(tmp_path, armed,
+                                                 monkeypatch):
+    _accum_env(monkeypatch)
+    monkeypatch.setattr(C, "_decide_core", lambda **kw: {
+        "action": C.HOLD_OR_SKIP, "why": "BOOK_STALE", "orders": [],
+        "evaluation": {}, "exposure": None})
+    rep = Rig(tmp_path, ev_waiver_fn=_probe_ok,
+              accum_arm_fn=PROBE.accumulation_arm).step()
+    assert rep["accumulation_arm"]["arm"] == "ACCUMULATION"
+    assert rep["accumulation_eval"]["why"].startswith("ACCUM_CORE_BLOCKED")

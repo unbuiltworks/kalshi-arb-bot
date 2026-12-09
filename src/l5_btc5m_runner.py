@@ -699,6 +699,26 @@ EQUITY_BLOCKS = (("portfolio_drawdown", "ACCOUNT_DRAWDOWN"),
                  ("equity_baseline", "ACCOUNT_EQUITY_BASELINE"))
 
 
+def accumulation_step_fields(rep: Mapping[str, Any]) -> Dict[str, Any]:
+    """The STEP line's accumulation fields: the window's arm (with its
+    reason, e.g. EXPECTED_HASH_NOT_SET) and the accumulation evaluation,
+    refusals included. Empty unless L5_BTC5M_ACCUMULATION is set. Never
+    raises."""
+    try:
+        if not (os.environ.get(X.ACCUMULATION_ENV) or "").strip():
+            return {}
+        arm = rep.get("accumulation_arm")
+        return {"accumulation_arm": dict(arm) if isinstance(arm, Mapping)
+                else arm,
+                "accumulation_arm_reason": (arm or {}).get("why")
+                if isinstance(arm, Mapping) else None,
+                "accumulation_eval": rep.get("accumulation_eval"),
+                "accumulation_housekeeping":
+                    rep.get("accumulation_housekeeping")}
+    except Exception as exc:                                   # noqa: BLE001
+        return {"accumulation_arm": {"error": type(exc).__name__}}
+
+
 class OwnSettled(Decimal):
     """This strategy's settled result today, WITH the markets it came from.
 
@@ -4817,7 +4837,11 @@ class Session:
                         rep.get("opening_legs"))}
                        if rep.get("opening_legs") else {}),
                     **step_log_eval_fields(rep),
-                    **wake_log_fields(self, _wk)})
+                    **wake_log_fields(self, _wk),
+                    #: ACCUMULATION CAMPAIGN (logging only; present only
+                    #: while L5_BTC5M_ACCUMULATION is set, so the
+                    #: switch-off line is byte-identical)
+                    **accumulation_step_fields(rep)})
             _wk = wake_wait(self, stop_at, _wk, g)
         wake_end(self)
 

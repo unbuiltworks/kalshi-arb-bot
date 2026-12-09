@@ -1149,6 +1149,19 @@ def _is_timeout(exc: BaseException) -> bool:
 ACCUMULATION_ENV = "L5_BTC5M_ACCUMULATION"
 
 
+def _accum_evidence_fields(order: Any) -> Dict[str, Any]:
+    """The order's reason and strategy for a submit-evidence line, so a
+    line is attributable without the ledger. Empty unless the accumulation
+    switch (L5_BTC5M_ACCUMULATION) is set. Never raises."""
+    try:
+        if not (os.environ.get(ACCUMULATION_ENV) or "").strip():
+            return {}
+        return {"reason": (order or {}).get("reason"),
+                "strategy": _strategy_of(order)}
+    except Exception:                                          # noqa: BLE001
+        return {}
+
+
 def emit_submit_evidence(outcome: str, doc: Mapping[str, Any],
                          step_id: Any, arm: Any = None) -> None:
     """Print one L5_BTC5M_SUBMIT_EVIDENCE line. Never raises. `arm` (the
@@ -3806,7 +3819,9 @@ class Btc5mExecutor:
                         "price": str(order.get("price")),
                         "qty": str(order.get("qty")),
                         "post_only": order.get("post_only"),
-                        "refusal": why}, getattr(self, "_step_id", None),
+                        "refusal": why,
+                        **_accum_evidence_fields(order)},
+                        getattr(self, "_step_id", None),
                         getattr(self, "_accum_arm", None))
                 except Exception:                              # noqa: BLE001
                     pass
@@ -4209,6 +4224,7 @@ class Btc5mExecutor:
                     market, coid, intent, getattr(self, "_step_book", None),
                     _t_send, dt.datetime.now(dt.timezone.utc).timestamp(), ack)
                 doc.update(extra)
+                doc.update(_accum_evidence_fields(order))
                 emit_submit_evidence(outcome, doc,
                                      getattr(self, "_step_id", None),
                                      getattr(self, "_accum_arm", None))
