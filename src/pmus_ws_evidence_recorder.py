@@ -1241,6 +1241,82 @@ def volume_usage(root: Path) -> Optional[dict]:
         return None
 
 
+# ---- volume free-space alarm and per-directory sizes (both OFF by default) ----
+#: PMUS_WS_FREE_ALARM_BYTES > 0: the hourly retention row raises
+#: PMUS_WS_ALARM volume_low_free when the volume's free space is below it.
+#: Alarm only: it deletes nothing (PMUS_WS_RAW_MIN_FREE_BYTES is the floor
+#: that acts, and only on the raw tape).
+FREE_ALARM_ENV = "PMUS_WS_FREE_ALARM_BYTES"
+#: PMUS_WS_DIR_SIZES=1: the hourly retention row carries the apparent size of
+#: each top-level entry under the root (read-only walk, no deletion).
+DIR_SIZES_ENV = "PMUS_WS_DIR_SIZES"
+DIR_SIZES_MAX_FILES = 200000     # walk bound: a pathological tree cannot stall
+
+
+def free_alarm_bytes() -> int:
+    try:
+        return max(0, int(str(os.getenv(FREE_ALARM_ENV, "")).strip() or 0))
+    except ValueError:
+        return 0
+
+
+def volume_free_alarm(usage: Optional[Mapping[str, Any]]) -> Optional[dict]:
+    """The alarm payload when free space is below the threshold, else None.
+    None whenever the threshold is unset/0 or usage is unknown."""
+    floor = free_alarm_bytes()
+    if floor <= 0 or not usage or usage.get("free") is None:
+        return None
+    free = int(usage["free"])
+    if free >= floor:
+        return None
+    return {"kind": "volume_low_free", "free_bytes": free,
+            "alarm_below_bytes": floor, "used_bytes": usage.get("used"),
+            "total_bytes": usage.get("total")}
+
+
+def dir_sizes_enabled() -> bool:
+    return str(os.getenv(DIR_SIZES_ENV, "")).strip() == "1"
+
+
+def dir_sizes(root: Path, max_files: int = DIR_SIZES_MAX_FILES) -> dict:
+    """{top-level name: bytes} of the apparent file sizes under `root`.
+    Read-only; symlinks are not followed; errors are counted, never raised.
+    `_truncated` is set when the walk hit `max_files`."""
+    out: dict = {}
+    seen = errors = 0
+    truncated = False
+    try:
+        tops = list(os.scandir(root))
+    except OSError:
+        return {"_errors": 1}
+    for top in tops:
+        total = 0
+        stack = [top]
+        while stack:
+            ent = stack.pop()
+            try:
+                if ent.is_symlink():
+                    continue
+                if ent.is_dir(follow_symlinks=False):
+                    stack.extend(os.scandir(ent.path))
+                    continue
+                total += ent.stat(follow_symlinks=False).st_size
+                seen += 1
+            except OSError:
+                errors += 1
+            if seen >= max_files:
+                truncated = True
+                break
+        out[top.name] = total
+        if truncated:
+            break
+    if errors:
+        out["_errors"] = errors
+    if truncated:
+        out["_truncated"] = True
+    return out
+
+
 def sweep_raw_tapes(root: Path, max_bytes: Optional[int] = None,
                     now: Optional[datetime] = None,
                     usage: Optional[Mapping[str, Any]] = None) -> dict:
@@ -2530,9 +2606,95 @@ def series_slugs(series_slug: str) -> list:
     for start, e in live:
         if start > now + timedelta(seconds=SERIES_LEAD_S):
             break
-        for m in (e.get("markets") or []):
-            if m.get("slug"):
-                out.append(str(m["slug"]))
+        mkts = [m for m in (e.get("markets") or []) if m.get("slug")]
+        keep_n = series_near_money().get(series_slug)
+        if keep_n is not None:
+            keep = set(near_money(mkts, keep_n))
+            mkts = [m for m in mkts if str(m["slug"]) in keep]
+        for m in mkts:
+            out.append(str(m["slug"]))
+    return out
+
+
+# ---- near-money series filter and additive series (both OFF by default) ----
+#: PMUS_WS_SERIES_NEAR_MONEY="series:n[,series:n]": for a listed series, keep
+#: only the n markets per event whose displayed YES mid is closest to 0.5,
+#: read from the event payload's bestBidQuote/bestAskQuote (no extra GET).
+#: Unlisted series, and the variable unset, keep every market as before.
+SERIES_NEAR_MONEY_ENV = "PMUS_WS_SERIES_NEAR_MONEY"
+#: PMUS_WS_ADDON_SERIES="series[,series]": series whose live windows are
+#: APPENDED to whatever discovery is configured (full slate, narrow leagues,
+#: PMUS_WS_SERIES or explicit markets). Unlike PMUS_WS_SERIES it never
+#: replaces sports discovery. Unset = discovery byte-for-byte as before.
+ADDON_SERIES_ENV = "PMUS_WS_ADDON_SERIES"
+
+
+def series_near_money() -> dict:
+    out: dict = {}
+    for item in str(os.getenv(SERIES_NEAR_MONEY_ENV, "") or "").split(","):
+        name, sep, n = item.strip().rpartition(":")
+        if not sep or not name.strip():
+            continue
+        try:
+            v = int(n.strip())
+        except ValueError:
+            continue
+        if v >= 0:
+            out[name.strip()] = v
+    return out
+
+
+def _quote(x: Any) -> Optional[float]:
+    if isinstance(x, dict):
+        x = x.get("value")
+    if x in (None, ""):
+        return None
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def near_money(markets: Iterable[Mapping[str, Any]], n: int) -> list:
+    """The n slugs of one event whose displayed YES mid is closest to 0.5.
+    Same rule as src/pmus_crypto_combo.near_money (dev/l5-crypto-combo-scan
+    6609f3c2): a missing bid reads 0, a missing ask reads 1, a market with
+    neither is skipped; ties break by slug."""
+    scored = []
+    for m in markets:
+        b, a = _quote(m.get("bestBidQuote")), _quote(m.get("bestAskQuote"))
+        if b is None and a is None:
+            continue
+        mid = ((b if b is not None else 0.0) + (a if a is not None else 1.0)) / 2
+        scored.append((round(abs(mid - 0.5), 9), str(m.get("slug") or "")))
+    scored.sort()
+    return [s for _, s in scored[:max(0, int(n))] if s]
+
+
+def addon_series() -> list:
+    return [s.strip() for s in str(os.getenv(ADDON_SERIES_ENV, "") or "")
+            .split(",") if s.strip()]
+
+
+def _with_addon_series(base: list) -> list:
+    """Append the add-on series rows to `base` (deduplicated, base first).
+    Identity when PMUS_WS_ADDON_SERIES is unset."""
+    names = addon_series()
+    if not names:
+        return base
+    seen = {t["slug"] for t in base}
+    out = list(base)
+    added = 0
+    for name in names:
+        for slug in series_slugs(name):
+            if slug not in seen:
+                seen.add(slug)
+                out.append({"slug": slug, "league": None,
+                            "why": "addon_series:%s" % name,
+                            "event_state": None, "prop": False,
+                            "market_meta": {"series": name}})
+                added += 1
+    DISCOVERY_DIAG["addon_series_markets"] = added
     return out
 
 
@@ -2832,6 +2994,11 @@ def _with_addon(base: list) -> list:
 
 
 def discover_universe() -> list[dict]:
+    """Configured discovery plus the PMUS_WS_ADDON_SERIES rows (if any)."""
+    return _with_addon_series(_discover_universe_base())
+
+
+def _discover_universe_base() -> list[dict]:
     """Public-gateway discovery of the FULL live sports universe — props
     included. No hardcoded market-type/prefix assumption is applied
     unless the operator sets PMUS_WS_PREFIXES; market/event/league
@@ -3850,9 +4017,18 @@ async def run(minutes: Optional[float]) -> int:
             hourly = time.monotonic() - retention_logged["t"] >= 3600.0
             if sweep["deleted"] or sweep["errors"] or hourly:
                 retention_logged["t"] = time.monotonic()
+                vol = volume_usage(root)
+                extra: dict = {}
+                if dir_sizes_enabled():
+                    extra["dir_sizes"] = dir_sizes(root)
+                alarm = volume_free_alarm(vol)
+                if alarm:
+                    print("PMUS_WS_ALARM " + json.dumps(
+                        alarm, separators=(",", ":"), default=str),
+                        flush=True)
                 print("PMUS_WS_STATUS " + json.dumps(
                     {"raw_retention": {**sweep, "trigger": "discovery",
-                                       "volume": volume_usage(root),
+                                       "volume": vol, **extra,
                                        "gzip": {k: GZIP_STATS[k] for k in
                                                 ("compressed", "bytes_before",
                                                  "bytes_after", "errors",
