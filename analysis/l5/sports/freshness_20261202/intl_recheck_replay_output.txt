@@ -1,0 +1,22 @@
+SIMULATED -- one game (MIN-POR 2 Dec), no CI
+non-hedge resting bids evaluated: 79  filled: 17
+would be cancelled before their fill (lat 0.5 s): 0
+unfilled bids cancelled earlier than actual end: 3
+admission-model validation at step instants: {('model_ok', 'engine_kept'): 103, ('model_ok', 'engine_cancel'): 1}
+UPPER BOUND 'through': 12 filled bids treated as cancelled
+UPPER BOUND 'admission': 16 filled bids treated as cancelled
+
+| variant | settled | pair | residual | fills | YES/NO | max worst (fills) | max worst (+resting) |
+|---|---|---|---|---|---|---|---|
+| actual | -0.6680 | +0.0506 | -0.7186 | 20 | 2.2 / 3.4 | 0.8200 | 0.9870 |
+| recheck lat 0.0 s | -0.6680 | +0.0506 | -0.7186 | 20 | 2.2 / 3.4 | 0.8200 | 0.9870 |
+| recheck lat 0.5 s | -0.6680 | +0.0506 | -0.7186 | 20 | 2.2 / 3.4 | 0.8200 | 0.9870 |
+| recheck lat 1.0 s | -0.6680 | +0.0506 | -0.7186 | 20 | 2.2 / 3.4 | 0.8200 | 0.9870 |
+| recheck lat 2.0 s | -0.6680 | +0.0506 | -0.7186 | 20 | 2.2 / 3.4 | 0.8200 | 0.9870 |
+| recheck lat 0.5 s, log-time stamps | -0.6680 | +0.0506 | -0.7186 | 20 | 2.2 / 3.4 | 0.8200 | 0.9870 |
+| recheck lat 0.5 s + pair-cap hedge sens. | -0.6680 | +0.0506 | -0.7186 | 20 | 2.2 / 3.4 | 0.8200 | 0.9870 |
+| recheck + avg-down gate R=0.01 (ref) | -0.4760 | +0.0167 | -0.4927 | 15 | 1.6 / 2.4 | 0.7080 | 0.7692 |
+| UPPER BOUND fair_before through (12 fills) | -0.0680 | +0.0456 | -0.1136 | 7 | 0.8 / 1.0 | 0.3460 | 0.5130 |
+| UPPER BOUND fair_before admission (16 fills) | +0.0180 | +0.0180 | +0.0000 | 2 | 0.2 / 0.2 | 0.1080 | 0.4380 |
+| trend (ref) | -0.4680 | +0.0173 | -0.4853 | 14 | 1.6 / 2.4 | 0.5500 | 0.7312 |
+| trend + recheck | -0.4680 | +0.0173 | -0.4853 | 14 | 1.6 / 2.4 | 0.5500 | 0.7312 |

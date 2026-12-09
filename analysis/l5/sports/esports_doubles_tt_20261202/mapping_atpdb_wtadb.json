@@ -1,0 +1,539 @@
+{
+ "kalshi_listing": {
+  "KXATPCHALLENGERDOUBLES": 30
+ },
+ "rows": [
+  {
+   "slug": "aec-atpdb-alvesandsil-rodrigrodrig-2026-12-01",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T18:10:00Z",
+   "outcomes": "[\"Alves M / Andrade Da Silva L\",\"Rodriguez C / Rodriguez Rodriguez J A\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "70637067736137453907773102556018938727740067088097247285404484702728130811927",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02ALVANDRODROC-ALVAND"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.0600",
+    "yes_ask_dollars": "0.5200",
+    "yes_sub_title": "Mateus Alves / Lucas Andrade Da Silva",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02ALVANDRODROC",
+    "rules_primary": "If Mateus Alves / Lucas Andrade Da Silva wins the Alves / Andrade Da Silva vs Rodriguez / Rodriguez Rodriguez J professional tennis match in the 2026 ATP Challenger Bogota (Los Lagartos) Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-ariascarou-coulouleite-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T15:00:00Z",
+   "outcomes": "[\"Arias B / Carou I\",\"Couto Loureiro J V / Leite W\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "87031400458218244599730189720163475927540035173667622479124861982779274524743",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-bagniszeball-inostrzuniga-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T21:00:00Z",
+   "outcomes": "[\"Bagnis F / Zeballos F\",\"Inostroza F / Zuniga A\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "21432759776067571147373859171090439418415501493132576762310156755806069547953",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02BAGZEBINOZUN-BAGZEB"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2200",
+    "yes_ask_dollars": "0.9500",
+    "yes_sub_title": "Facundo Bagnis / Federico Zeballos",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02BAGZEBINOZUN",
+    "rules_primary": "If Facundo Bagnis / Federico Zeballos wins the Bagnis / Zeballos vs Inostroza / Zuniga professional tennis match in the 2026 ATP Challenger Temuco Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-barcosdutsil-rattirempag-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T18:10:00Z",
+   "outcomes": "[\"Barranco Cosano J / Dutra Da Silva D\",\"Ratti L / Remondy Pagotto V H\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": null,
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02BARDUTRATREM-BARDUT"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.1000",
+    "yes_ask_dollars": "0.9000",
+    "yes_sub_title": "Javier Barranco Cosano / Daniel Dutra Da Silva",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02BARDUTRATREM",
+    "rules_primary": "If Javier Barranco Cosano / Daniel Dutra Da Silva wins the Barranco Cosano / Dutra Da Silva vs Ratti / Remondy Pagotto V professional tennis match in the 2026 ATP Challenger Temuco Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-barriereyvar-gomezurrea-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T22:00:00Z",
+   "outcomes": "[\"Barrientos N / Reyes-Varela M\",\"Gomez J S / Urrea A\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "31472894041217789368936827199457366128193235780704277930874936018529509857691",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02BARREYGOMURR-BARREY"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6800",
+    "yes_ask_dollars": "0.7700",
+    "yes_sub_title": "Nicolas Barrientos / Miguel Angel Reyes-Varela",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02BARREYGOMURR",
+    "rules_primary": "If Nicolas Barrientos / Miguel Angel Reyes-Varela wins the Barrientos / Reyes-Varela vs Gomez J / Urrea professional tennis match in the 2026 ATP Challenger Bogota (Los Lagartos) Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-belozemelnic-bianchsheehy-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T09:40:00Z",
+   "outcomes": "[\"Belozertsev N / Melnic V\",\"Bianchi J J / Sheehy J\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "21282368237455574207442327925490030672903720606610894597109812129948045832926",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-blazkakisant-receksiniak-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T14:10:00Z",
+   "outcomes": "[\"Blazka D / Kisantal B\",\"Recek D / Siniakov D\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "27560604304326176977204002600788212586240052159183993469065231508078575257637",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-boitancornea-albotyevsey-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T10:50:00Z",
+   "outcomes": "[\"Boitan G A / Cornea V\",\"Albot R / Yevseyev D\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "52841073682100046350498223289934001428875032185338941988551428279431052710529",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-cernyszymko-barbirgulin-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T11:20:00Z",
+   "outcomes": "[\"Cerny M / Szymkowiak K\",\"Bar Biryukov P / Gulin S\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "25387551740726691649943577473500419278082859486838692161572640692571906034318",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-chepeltenti-hereditobon-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T21:10:00Z",
+   "outcomes": "[\"Chepelev A / Tenti F\",\"Heredia S / Tobon M\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "84607327603581189241546438526452136681312335564055740624755868287537640375882",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02CHETENHERTOB-CHETEN"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2300",
+    "yes_ask_dollars": "0.3200",
+    "yes_sub_title": "Andrey Chepelev / Fermin Tenti",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02CHETENHERTOB",
+    "rules_primary": "If Andrey Chepelev / Fermin Tenti wins the Chepelev / Tenti vs Heredia / Tobon professional tennis match in the 2026 ATP Challenger Bogota (Los Lagartos) Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-dickersarsan-ayenifancut-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T19:20:00Z",
+   "outcomes": "[\"Dickerson R / Saraiva Dos Santos P A\",\"Ayeni A / Fancutt T\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "71599568217115111701491579799913435319159237523093435964271755282520945974069",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02DICSARAVEFAN-DICSAR"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.1400",
+    "yes_ask_dollars": "0.3300",
+    "yes_sub_title": "Ryan Dickerson / Paulo Andre Saraiva Dos Santos",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02DICSARAVEFAN",
+    "rules_primary": "If Ryan Dickerson / Paulo Andre Saraiva Dos Santos wins the Dickerson / Saraiva Dos Santos P vs Ayeni / Fancutt professional tennis match in the 2026 ATP Challenger Temuco Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-dudawehnel-dejonopitz-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T10:50:00Z",
+   "outcomes": "[\"Duda F / Wehnelt K\",\"de Jonge D / Opitz J\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "49948930001880169991183215297824384222050446930710169098789347815909134048274",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-duranozdemi-ghetupielea-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T09:40:00Z",
+   "outcomes": "[\"Duran T / Ozdemir S M\",\"Ghetu G / Pieleanu R T\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "59590726520762264719728756995981034108717547278712428611812900972907829561007",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-ganesamagada-covatovoelzk-2026-12-01",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T20:00:00Z",
+   "outcomes": "[\"Ganesan A / Magadan A\",\"Covato M / Voelzke G\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "15524718107823714742196803033106373916617146755786772772827498767564359226428",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02GANMAGCOVVOE-GANMAG"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6200",
+    "yes_ask_dollars": "0.9400",
+    "yes_sub_title": "Adhithya Ganesan / Alan Magadan",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02GANMAGCOVVOE",
+    "rules_primary": "If Adhithya Ganesan / Alan Magadan wins the Ganesan / Magadan vs Covato / Voelzke professional tennis match in the 2026 ATP Challenger Bogota (Los Lagartos) Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-haitaturcan-aboiandellie-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T19:25:00Z",
+   "outcomes": "[\"Haita S H / Turcanu R D\",\"Aboian V / Dellien M\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "72946000896723883298699997213708225836508036687465420984500206536828879355249",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02HAITURABODEV-HAITUR"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.3700",
+    "yes_ask_dollars": "0.4700",
+    "yes_sub_title": "Stefan Horia Haita / Radu David Turcanu",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02HAITURABODEV",
+    "rules_primary": "If Stefan Horia Haita / Radu David Turcanu wins the Haita S / Turcanu R vs Aboian / Dellien professional tennis match in the 2026 ATP Challenger Bogota (Los Lagartos) Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-hrazdilanik-bilykrajco-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T13:00:00Z",
+   "outcomes": "[\"Hrazdil J / Lanik T\",\"Bily P / Krajcovic T\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "29503025304898668394566745145960110070095252634466916235289225368722997275375",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-kajinmashta-jonesjones-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T10:20:00Z",
+   "outcomes": "[\"Kajin K / Mashtakov N\",\"Jones A / Jones M\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "76907260221049927025737322489542438782325622196180828088686955164541482187161",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02KAJMASJONJON-KAJMAS"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.3700",
+    "yes_ask_dollars": "0.4400",
+    "yes_sub_title": "Karlo Kajin / Nikita Mashtakov",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02KAJMASJONJON",
+    "rules_primary": "If Karlo Kajin / Nikita Mashtakov wins the Kajin / Mashtakov vs Jones / Jones professional tennis match in the 2026 ATP Challenger Hersonissos Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-kalaitschina-mitalastamat-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T10:20:00Z",
+   "outcomes": "[\"Kalaitzis V / Schinas S\",\"Mitalas G / Stamatopoulos I\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "60779863196121627762972260260481763063381636619489370796173186058688281485098",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02KALSCHMITSTA-KALSCH"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2500",
+    "yes_ask_dollars": "0.3000",
+    "yes_sub_title": "Victor Kalaitzis / Stephanos Schinas",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02KALSCHMITSTA",
+    "rules_primary": "If Victor Kalaitzis / Stephanos Schinas wins the Kalaitzis / Schinas vs Mitalas / Stamatopoulos professional tennis match in the 2026 ATP Challenger Hersonissos Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-karolvrbens-borisiyoung-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T13:00:00Z",
+   "outcomes": "[\"Karol M / Vrbensky M\",\"Borisiouk M / Young G\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "29634643501052643990007818832141206341129357426268078195703852705338631100415",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-manukyradova-hamregouakaa-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T10:10:00Z",
+   "outcomes": "[\"Manukyan V / Radovanovic T\",\"Hamza Reguig S / Ouakaa A\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "107571160605538413229891522217521405415949656372436262441271053572820979579311",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-marcurnedunc-makkmarek-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T11:20:00Z",
+   "outcomes": "[\"Marrero Curbelo I / Nedunchezhiyan J\",\"Makk P / Marek W\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "79257043894544339597756938180968094462202506019240208788576043855268170329688",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-maxtedwiskan-forapamandie-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T14:10:00Z",
+   "outcomes": "[\"Maxted L / Wiskandt M\",\"Forcano Aparicio I / Mansilla Diez M\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "15952246947599583237868624134859393128740275015340503395764017379021796804923",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-niklessakamo-agamenhollen-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T17:35:00Z",
+   "outcomes": "[\"Nikles J / Sakamoto P\",\"Agamenone F / Hollender N\"]",
+   "period": "S1",
+   "score": "4-3:40-15",
+   "intl_token": "102173252872597975388780992917172812878719189423718372023078675102665103752772",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02NIKSAKAGAHOL-NIKSAK"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.8400",
+    "yes_ask_dollars": "0.8800",
+    "yes_sub_title": "Johan Nikles / Pedro Sakamoto",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02NIKSAKAGAHOL",
+    "rules_primary": "If Johan Nikles / Pedro Sakamoto wins the Nikles / Sakamoto vs Agamenone / Hollender professional tennis match in the 2026 ATP Challenger Bogota (Los Lagartos) Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-papavasa-beavenhignet-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T09:00:00Z",
+   "outcomes": "[\"Papa C / Vasa I\",\"Beaven J / Hignett L\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "90914142094444618035174323556342892611152381575859074178661502206498562423153",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-raquilsakell-chatzikyprio-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T10:20:00Z",
+   "outcomes": "[\"Raquillet L / Sakellaridis D\",\"Chatziavraam N / Kypriotis E\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "84208184570241157879973674699862964305062053490907139956806932240458369622213",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02RAQSAKCHAKYP-RAQSAK"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6600",
+    "yes_ask_dollars": "0.7500",
+    "yes_sub_title": "Leo Raquillet / Dimitris Sakellaridis",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02RAQSAKCHAKYP",
+    "rules_primary": "If Leo Raquillet / Dimitris Sakellaridis wins the Raquillet / Sakellaridis vs Chatziavraam / Kypriotis professional tennis match in the 2026 ATP Challenger Hersonissos Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-tsitsiptsitsi-haddormaes-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T11:30:00Z",
+   "outcomes": "[\"Tsitsipas P / Tsitsipas PE\",\"Haddorff T / Maes S\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "12376441118407107065580863744199777259545706000043942750336887390941193257087",
+   "intl_meta": null,
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-atpdb-uzhylovolpi-giovangiovan-2026-12-01",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T10:20:00Z",
+   "outcomes": "[\"Uzhylovskyi V / Volpi G\",\"Giovannini F / Giovannini U M\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "92615255495569846726784884034585193733882161266421255926309589918112757166988",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02UZVVOLGIOGIO-UZVVOL"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.8700",
+    "yes_ask_dollars": "0.9300",
+    "yes_sub_title": "Volodoymyr Uzhylovskyi / Gabriele Volpi",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02UZVVOLGIOGIO",
+    "rules_primary": "If Volodoymyr Uzhylovskyi / Gabriele Volpi wins the Uzhylovskyi / Volpi vs Giovannini / Giovannini U professional tennis match in the 2026 ATP Challenger Hersonissos Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-atpdb-villanzarate-marconzorman-2026-11-29",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T22:30:00Z",
+   "outcomes": "[\"Villanueva G / Zarate C M\",\"Marcondes I / Zormann M\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "2890585170143706773496243306482577469421261543137744512728671090570197835976",
+   "intl_meta": null,
+   "kalshi": {
+    "ticker": "KXATPCHALLENGERDOUBLES-26DEC02VILZARMARZOR-VILZAR"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.0800",
+    "yes_ask_dollars": "0.3800",
+    "yes_sub_title": "Gonzalo Villanueva / Carlos Maria Zarate",
+    "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02VILZARMARZOR",
+    "rules_primary": "If Gonzalo Villanueva / Carlos Maria Zarate wins the Villanueva / Zarate C vs Marcondes / Zormann professional tennis match in the 2026 ATP Challenger Temuco Round Of 16 after a ball has been played, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-wtadb-aklirenche-ozpapami-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T15:00:00Z",
+   "outcomes": "[\"Akli A / Rencheli A\",\"Oz I / Papamichail D\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "56867625429435408533498316003807576372682370632983668925927983754273149864958",
+   "intl_meta": null
+  },
+  {
+   "slug": "aec-wtadb-egorovriera-lepchezolota-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T15:00:00Z",
+   "outcomes": "[\"Egorova D / Riera J\",\"Lepchenko V / Zolotareva A\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "12801466315813537039261406483821660759604943974868670155329395207496647854646",
+   "intl_meta": null
+  },
+  {
+   "slug": "aec-wtadb-falkownahima-brookshewitt-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T13:10:00Z",
+   "outcomes": "[\"Falkowska W / Nahimana S\",\"Brooks M / Hewitt D\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "43829715913413712289556696943469641302721996752300792687374939146260415487313",
+   "intl_meta": null
+  },
+  {
+   "slug": "aec-wtadb-hodzicliu-pridansalden-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-03T14:20:00Z",
+   "outcomes": "[\"Hodzic M / Liu M\",\"Pridankina E / Salden L\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "5076799775232047203801887938282750587982010874912297056775466724639399692524",
+   "intl_meta": null
+  },
+  {
+   "slug": "aec-wtadb-ilievlim-cirbagmorate-2026-12-03",
+   "type": "tennis_match_winner",
+   "start": "2026-12-04T10:00:00Z",
+   "outcomes": "[\"Iliev S / Lim J\",\"Ciric Bagaric L / Moratelli A\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "18421425047159057665988516475310005927059389908533231036802408157562868417321",
+   "intl_meta": null
+  },
+  {
+   "slug": "aec-wtadb-kulambstrakh-reagonromero-2026-12-02",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T19:20:00Z",
+   "outcomes": "[\"Kulambayeva Z / Strakhova V\",\"Reasco Gonzalez M E / Romero C\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "80000037541146186278584415133561101612987438746953860520927442647811588020402",
+   "intl_meta": null
+  },
+  {
+   "slug": "aec-wtadb-mcgiffosborn-pigosssemeni-2026-12-02",
+   "type": "tennis_match_winner",
+   "start": "2026-12-02T19:40:00Z",
+   "outcomes": "[\"McGiffin T / Osborne A\",\"Pigossi L / Semenistaja D\"]",
+   "period": "NS",
+   "score": "0-0",
+   "intl_token": "35897583610963285127562801276377175953489673930558878350293705331473520150527",
+   "intl_meta": null
+  }
+ ]
+}

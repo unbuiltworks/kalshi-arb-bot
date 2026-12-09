@@ -1,0 +1,8979 @@
+{
+ "dec_lag_s": 5.0,
+ "events": [
+  {
+   "bucket": "lt35",
+   "level": 1,
+   "mo120": 0.11499999999999999,
+   "mo300": -0.04500000000000004,
+   "phase": "live",
+   "px": 0.14,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.14,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-nikgut-olioko-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "stable",
+   "st_venue": "deteriorating",
+   "t": 1796049086.4400353
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": 0.14500000000000002,
+   "mo300": 0.15500000000000003,
+   "phase": "live",
+   "px": 0.75,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.25,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-nikgut-olioko-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796049211.0340035
+  },
+  {
+   "bucket": "gt65",
+   "level": 1,
+   "mo120": 0.07500000000000007,
+   "mo300": 0.04500000000000004,
+   "phase": "live",
+   "px": 0.83,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.17000000000000004,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-nikgut-olioko-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "stable",
+   "st_venue": "strengthening",
+   "t": 1796049268.0035074
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": -0.0050000000000000044,
+   "mo300": -0.235,
+   "phase": "live",
+   "px": 0.84,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.16000000000000003,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-nikgut-olioko-2026-11-30",
+   "sport": "atp",
+   "st": "stable",
+   "st_fair": "strengthening",
+   "st_venue": "deteriorating",
+   "t": 1796049781.2826304
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": -0.21500000000000002,
+   "mo300": 0.04499999999999993,
+   "phase": "live",
+   "px": 0.67,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.32999999999999996,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-nikgut-olioko-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796049964.2603018
+  },
+  {
+   "bucket": "35to65",
+   "level": 1,
+   "mo120": -0.295,
+   "mo300": null,
+   "phase": "live",
+   "px": 0.42,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.42,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-nikgut-olioko-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "stable",
+   "st_venue": "strengthening",
+   "t": 1796050234.3857174
+  },
+  {
+   "bucket": "lt35",
+   "level": 0,
+   "mo120": null,
+   "mo300": null,
+   "phase": "live",
+   "px": 0.21,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.21,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-nikgut-olioko-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796050442.039198
+  },
+  {
+   "bucket": "lt35",
+   "level": 1,
+   "mo120": null,
+   "mo300": null,
+   "phase": "live",
+   "px": 0.2,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.2,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-nikgut-olioko-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796050442.039198
+  },
+  {
+   "bucket": "lt35",
+   "level": 2,
+   "mo120": null,
+   "mo300": null,
+   "phase": "live",
+   "px": 0.19,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.19,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-nikgut-olioko-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796050442.039198
+  },
+  {
+   "bucket": "35to65",
+   "level": 1,
+   "mo120": -0.044999999999999984,
+   "mo300": 0.26999999999999996,
+   "phase": "live",
+   "px": 0.46,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.46,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-haznaw-lorgiu-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "stable",
+   "st_venue": "deteriorating",
+   "t": 1796049175.2942994
+  },
+  {
+   "bucket": "35to65",
+   "level": 2,
+   "mo120": -0.034999999999999976,
+   "mo300": 0.27999999999999997,
+   "phase": "live",
+   "px": 0.45,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.45,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-haznaw-lorgiu-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "stable",
+   "st_venue": "deteriorating",
+   "t": 1796049175.2942994
+  },
+  {
+   "bucket": "35to65",
+   "level": 3,
+   "mo120": -0.024999999999999967,
+   "mo300": 0.29,
+   "phase": "live",
+   "px": 0.44,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.44,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-haznaw-lorgiu-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "stable",
+   "st_venue": "deteriorating",
+   "t": 1796049175.2942994
+  },
+  {
+   "bucket": "35to65",
+   "level": 0,
+   "mo120": 0.27999999999999997,
+   "mo300": 0.12499999999999994,
+   "phase": "live",
+   "px": 0.45,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.45,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-haznaw-lorgiu-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796049356.5047112
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": -0.07500000000000007,
+   "mo300": -0.15500000000000003,
+   "phase": "live",
+   "px": 0.67,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.67,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-haznaw-lorgiu-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "stable",
+   "t": 1796049573.4917061
+  },
+  {
+   "bucket": "gt65",
+   "level": 3,
+   "mo120": -0.06500000000000006,
+   "mo300": -0.14500000000000002,
+   "phase": "live",
+   "px": 0.66,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.66,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-haznaw-lorgiu-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "stable",
+   "t": 1796049573.4917061
+  },
+  {
+   "bucket": "35to65",
+   "level": 3,
+   "mo120": -0.25499999999999995,
+   "mo300": null,
+   "phase": "live",
+   "px": 0.41,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.41,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-haznaw-lorgiu-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796050018.0184476
+  },
+  {
+   "bucket": "lt35",
+   "level": 0,
+   "mo120": 0.04949999999999999,
+   "mo300": 0.05449999999999999,
+   "phase": "live",
+   "px": 0.2,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.2,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-marfer-luklop-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796049237.7043934
+  },
+  {
+   "bucket": "lt35",
+   "level": 1,
+   "mo120": 0.0595,
+   "mo300": 0.0645,
+   "phase": "live",
+   "px": 0.19,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.19,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-marfer-luklop-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796049237.7043934
+  },
+  {
+   "bucket": "lt35",
+   "level": 2,
+   "mo120": 0.0695,
+   "mo300": 0.07450000000000001,
+   "phase": "live",
+   "px": 0.18,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.18,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-marfer-luklop-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796049237.7043934
+  },
+  {
+   "bucket": "lt35",
+   "level": 3,
+   "mo120": 0.07949999999999999,
+   "mo300": 0.08449999999999999,
+   "phase": "live",
+   "px": 0.17,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.17,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-marfer-luklop-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796049237.7043934
+  },
+  {
+   "bucket": "lt35",
+   "level": 2,
+   "mo120": -0.014999999999999958,
+   "mo300": 0.07500000000000001,
+   "phase": "live",
+   "px": 0.31,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.31,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796049033.3411396
+  },
+  {
+   "bucket": "35to65",
+   "level": 2,
+   "mo120": 0.04499999999999993,
+   "mo300": -0.0050000000000000044,
+   "phase": "live",
+   "px": 0.56,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.43999999999999995,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796050000.1821334
+  },
+  {
+   "bucket": "35to65",
+   "level": 2,
+   "mo120": -0.004999999999999949,
+   "mo300": 0.004999999999999949,
+   "phase": "live",
+   "px": 0.44,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.44,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "stable",
+   "st_venue": "strengthening",
+   "t": 1796050088.309082
+  },
+  {
+   "bucket": "35to65",
+   "level": 3,
+   "mo120": 0.00500000000000006,
+   "mo300": 0.014999999999999958,
+   "phase": "live",
+   "px": 0.43,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.43,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "stable",
+   "st_venue": "strengthening",
+   "t": 1796050088.309082
+  },
+  {
+   "bucket": "35to65",
+   "level": 3,
+   "mo120": 0.015000000000000013,
+   "mo300": 0.06499999999999995,
+   "phase": "live",
+   "px": 0.54,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.45999999999999996,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796050179.991908
+  },
+  {
+   "bucket": "35to65",
+   "level": 3,
+   "mo120": 0.044999999999999984,
+   "mo300": -0.034999999999999976,
+   "phase": "live",
+   "px": 0.45,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.45,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "stable",
+   "st_venue": "strengthening",
+   "t": 1796050212.224458
+  },
+  {
+   "bucket": "35to65",
+   "level": 2,
+   "mo120": -0.04500000000000004,
+   "mo300": 0.03499999999999992,
+   "phase": "live",
+   "px": 0.54,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.45999999999999996,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "stable",
+   "t": 1796050242.5582085
+  },
+  {
+   "bucket": "35to65",
+   "level": 3,
+   "mo120": -0.03500000000000003,
+   "mo300": 0.04499999999999993,
+   "phase": "live",
+   "px": 0.53,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.47,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "stable",
+   "t": 1796050242.5582085
+  },
+  {
+   "bucket": "35to65",
+   "level": 2,
+   "mo120": -0.07,
+   "mo300": 0.05499999999999994,
+   "phase": "live",
+   "px": 0.52,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.48,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796050631.5146987
+  },
+  {
+   "bucket": "35to65",
+   "level": 3,
+   "mo120": -0.06,
+   "mo300": 0.06499999999999995,
+   "phase": "live",
+   "px": 0.51,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.49,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_fair": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796050631.5146987
+  },
+  {
+   "bucket": "35to65",
+   "level": 1,
+   "mo120": -0.0050000000000000044,
+   "mo300": null,
+   "phase": "live",
+   "px": 0.55,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.44999999999999996,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-sebsor-tomlan-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "stable",
+   "t": 1796050932.7742395
+  },
+  {
+   "bucket": "lt35",
+   "level": 1,
+   "mo120": -0.06500000000000003,
+   "mo300": -0.08500000000000002,
+   "phase": "live",
+   "px": 0.28,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.28,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-imamor-jacbil-2026-11-30",
+   "sport": "atp",
+   "st": "unknown",
+   "st_fair": "unknown",
+   "st_venue": "unknown",
+   "t": 1796048985.7006068
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": 0.015000000000000013,
+   "mo300": -0.0050000000000000044,
+   "phase": "live",
+   "px": 0.86,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.14,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-imamor-jacbil-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796049402.758395
+  },
+  {
+   "bucket": "gt65",
+   "level": 0,
+   "mo120": 0.0050000000000000044,
+   "mo300": 0.0050000000000000044,
+   "phase": "live",
+   "px": 0.83,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.17000000000000004,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-imamor-jacbil-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796050765.1743712
+  },
+  {
+   "bucket": "gt65",
+   "level": 1,
+   "mo120": 0.015000000000000013,
+   "mo300": 0.015000000000000013,
+   "phase": "live",
+   "px": 0.82,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.18000000000000005,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-imamor-jacbil-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796050765.1743712
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": 0.04499999999999993,
+   "mo300": 0.04499999999999993,
+   "phase": "live",
+   "px": 0.79,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.20999999999999996,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-imamor-jacbil-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796050794.284766
+  },
+  {
+   "bucket": "lt35",
+   "level": 2,
+   "mo120": 0.013999999999999999,
+   "mo300": 0.05000000000000003,
+   "phase": "live",
+   "px": 0.11,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.11,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-atp-yanmil-aarfun-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796049798.9178033
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": -0.05399999999999994,
+   "mo300": null,
+   "phase": "live",
+   "px": 0.95,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.050000000000000044,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-atp-yanmil-aarfun-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796050979.458617
+  },
+  {
+   "bucket": "lt35",
+   "level": 3,
+   "mo120": 0.07500000000000001,
+   "mo300": 0.044999999999999984,
+   "phase": "live",
+   "px": 0.19,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.19,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-wta-annfri-lispig-2026-11-29",
+   "sport": "wta",
+   "st": "stable",
+   "st_fair": "stable",
+   "st_venue": "stable",
+   "t": 1796049019.6360066
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": -0.015000000000000013,
+   "mo300": -0.10499999999999998,
+   "phase": "live",
+   "px": 0.86,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.14,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-wta-annfri-lispig-2026-11-29",
+   "sport": "wta",
+   "st": "strengthening",
+   "st_fair": "stable",
+   "st_venue": "strengthening",
+   "t": 1796050072.5816386
+  },
+  {
+   "bucket": "gt65",
+   "level": 3,
+   "mo120": -0.0050000000000000044,
+   "mo300": -0.09499999999999997,
+   "phase": "live",
+   "px": 0.85,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.15000000000000002,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-wta-annfri-lispig-2026-11-29",
+   "sport": "wta",
+   "st": "strengthening",
+   "st_fair": "stable",
+   "st_venue": "strengthening",
+   "t": 1796050072.5816386
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": -0.08499999999999996,
+   "mo300": -0.125,
+   "phase": "live",
+   "px": 0.86,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.14,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-wta-annfri-lispig-2026-11-29",
+   "sport": "wta",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796050133.710284
+  },
+  {
+   "bucket": "gt65",
+   "level": 3,
+   "mo120": -0.07499999999999996,
+   "mo300": -0.11499999999999999,
+   "phase": "live",
+   "px": 0.85,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.15000000000000002,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-wta-annfri-lispig-2026-11-29",
+   "sport": "wta",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796050133.710284
+  },
+  {
+   "bucket": "lt35",
+   "level": 3,
+   "mo120": 0.035,
+   "mo300": -0.015000000000000013,
+   "phase": "live",
+   "px": 0.23,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": -0.23,
+   "side": "YES",
+   "simulated": true,
+   "slug": "aec-wta-annfri-lispig-2026-11-29",
+   "sport": "wta",
+   "st": "strengthening",
+   "st_fair": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796050468.097047
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": 0.0050000000000000044,
+   "mo300": 0.03500000000000003,
+   "phase": "live",
+   "px": 0.75,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.25,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-wta-annfri-lispig-2026-11-29",
+   "sport": "wta",
+   "st": "strengthening",
+   "st_fair": "stable",
+   "st_venue": "strengthening",
+   "t": 1796050497.3261333
+  },
+  {
+   "bucket": "gt65",
+   "level": 3,
+   "mo120": 0.015000000000000013,
+   "mo300": 0.04500000000000004,
+   "phase": "live",
+   "px": 0.74,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.26,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-wta-annfri-lispig-2026-11-29",
+   "sport": "wta",
+   "st": "strengthening",
+   "st_fair": "stable",
+   "st_venue": "strengthening",
+   "t": 1796050497.3261333
+  },
+  {
+   "bucket": "gt65",
+   "level": 2,
+   "mo120": -0.03499999999999992,
+   "mo300": 0.04500000000000004,
+   "phase": "live",
+   "px": 0.74,
+   "qty": 2.0,
+   "set": "TENNIS_30nov",
+   "settled": 0.26,
+   "side": "NO",
+   "simulated": true,
+   "slug": "aec-wta-annfri-lispig-2026-11-29",
+   "sport": "wta",
+   "st": "deteriorating",
+   "st_fair": "stable",
+   "st_venue": "deteriorating",
+   "t": 1796050917.7596493
+  },
+  {
+   "bucket": "lt35",
+   "level": 2.0,
+   "mo120": -0.005,
+   "mo300": -0.085,
+   "order_id": "E1RR330G15P7",
+   "phase": "live",
+   "px": 0.27,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": -0.27,
+   "side": "YES",
+   "simulated": false,
+   "slug": "aec-wta-darkho-jespon-2026-11-29",
+   "sport": "wta",
+   "st": "deteriorating",
+   "st_detail": {
+    "moves": {
+     "120": -4.5,
+     "30": -4.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796057186.043422
+  },
+  {
+   "bucket": "gt65",
+   "level": 3.0,
+   "mo120": 0.035,
+   "mo300": -0.025,
+   "order_id": "E1RXKNX035P6",
+   "phase": "live",
+   "px": 0.73,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": 0.27,
+   "side": "NO",
+   "simulated": false,
+   "slug": "aec-atp-willei-dieflo-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_detail": {
+    "moves": {
+     "120": -2.0,
+     "30": -0.0,
+     "600": 3.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796058022.221045
+  },
+  {
+   "bucket": "gt65",
+   "level": 3.0,
+   "mo120": 0.045,
+   "mo300": -0.015,
+   "order_id": "E1RXR3MG15P7",
+   "phase": "live",
+   "px": 0.72,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": 0.28,
+   "side": "NO",
+   "simulated": false,
+   "slug": "aec-atp-willei-dieflo-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_detail": {
+    "moves": {
+     "120": -2.0,
+     "30": -0.0,
+     "600": 3.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796058022.221767
+  },
+  {
+   "bucket": "lt35",
+   "level": 3.0,
+   "mo120": 0.035,
+   "mo300": 0.025,
+   "order_id": "E1SPG4V055P1",
+   "phase": "live",
+   "px": 0.25,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": -0.25,
+   "side": "NO",
+   "simulated": false,
+   "slug": "atc-sea-lec-ata-2026-11-30-ata",
+   "sport": "sea",
+   "st": "deteriorating",
+   "st_detail": {
+    "moves": {
+     "120": -2.5,
+     "30": -0.0,
+     "600": -14.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796061171.106833
+  },
+  {
+   "bucket": "35to65",
+   "level": 0.0,
+   "mo120": -0.005,
+   "mo300": -0.01,
+   "order_id": "E1T7VMAG15P5",
+   "phase": "pregame",
+   "px": 0.46,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": -0.46,
+   "side": "NO",
+   "simulated": false,
+   "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+   "sport": "setkamecz",
+   "st": "stable",
+   "st_detail": {
+    "moves": {
+     "120": 0.5,
+     "30": -0.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "stable",
+   "st_venue": "stable",
+   "t": 1796063465.528888
+  },
+  {
+   "bucket": "35to65",
+   "level": 1.0,
+   "mo120": 0.005,
+   "mo300": -0.0,
+   "order_id": "E1T7VX5G15P4",
+   "phase": "pregame",
+   "px": 0.45,
+   "qty": 1.8,
+   "set": "OOS_30nov",
+   "settled": -0.45,
+   "side": "NO",
+   "simulated": false,
+   "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+   "sport": "setkamecz",
+   "st": "stable",
+   "st_detail": {
+    "moves": {
+     "120": 0.5,
+     "30": -0.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "stable",
+   "st_venue": "stable",
+   "t": 1796063465.575122
+  },
+  {
+   "bucket": "35to65",
+   "level": 1.0,
+   "mo120": 0.005,
+   "mo300": -0.0,
+   "order_id": "E1T7VX5G15P4",
+   "phase": "pregame",
+   "px": 0.45,
+   "qty": 0.2,
+   "set": "OOS_30nov",
+   "settled": -0.45,
+   "side": "NO",
+   "simulated": false,
+   "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+   "sport": "setkamecz",
+   "st": "stable",
+   "st_detail": {
+    "moves": {
+     "120": -0.5,
+     "30": -0.5
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "stable",
+   "st_venue": "stable",
+   "t": 1796063492.655283
+  },
+  {
+   "bucket": "35to65",
+   "level": 0.0,
+   "mo120": -0.0,
+   "mo300": -0.0,
+   "order_id": "E1T8822015P8",
+   "phase": "pregame",
+   "px": 0.45,
+   "qty": 0.9,
+   "set": "OOS_30nov",
+   "settled": -0.45,
+   "side": "NO",
+   "simulated": false,
+   "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+   "sport": "setkamecz",
+   "st": "stable",
+   "st_detail": {
+    "moves": {
+     "120": -0.0,
+     "30": 0.5
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "stable",
+   "st_venue": "stable",
+   "t": 1796063521.757504
+  },
+  {
+   "bucket": "35to65",
+   "level": 3.0,
+   "mo120": -0.075,
+   "mo300": -0.085,
+   "order_id": "E1TB33VG15PA",
+   "phase": "live",
+   "px": 0.44,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": -0.44,
+   "side": "YES",
+   "simulated": false,
+   "slug": "aec-atp-jesflo-patalv-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_detail": {
+    "moves": {
+     "120": -24.0,
+     "30": -24.0,
+     "600": -39.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796063892.53439
+  },
+  {
+   "bucket": "35to65",
+   "level": 0.0,
+   "mo120": -0.105,
+   "mo300": -0.115,
+   "order_id": "E1TB85WG15P1",
+   "phase": "live",
+   "px": 0.47,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": -0.47,
+   "side": "YES",
+   "simulated": false,
+   "slug": "aec-atp-jesflo-patalv-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_detail": {
+    "moves": {
+     "120": -24.0,
+     "30": -24.0,
+     "600": -39.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796063892.534804
+  },
+  {
+   "bucket": "35to65",
+   "level": 1.0,
+   "mo120": -0.095,
+   "mo300": -0.105,
+   "order_id": "E1TB8NJ015P2",
+   "phase": "live",
+   "px": 0.46,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": -0.46,
+   "side": "YES",
+   "simulated": false,
+   "slug": "aec-atp-jesflo-patalv-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_detail": {
+    "moves": {
+     "120": -24.0,
+     "30": -24.0,
+     "600": -39.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796063892.53495
+  },
+  {
+   "bucket": "35to65",
+   "level": 2.0,
+   "mo120": -0.085,
+   "mo300": -0.095,
+   "order_id": "E1TB956015P6",
+   "phase": "live",
+   "px": 0.45,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": -0.45,
+   "side": "YES",
+   "simulated": false,
+   "slug": "aec-atp-jesflo-patalv-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_detail": {
+    "moves": {
+     "120": -24.0,
+     "30": -24.0,
+     "600": -39.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796063892.53504
+  },
+  {
+   "bucket": "35to65",
+   "level": 0.0,
+   "mo120": -0.005,
+   "mo300": 0.005,
+   "order_id": "E1TJQ1MG15PA",
+   "phase": "pregame",
+   "px": 0.45,
+   "qty": 1.9,
+   "set": "OOS_30nov",
+   "settled": -0.45,
+   "side": "NO",
+   "simulated": false,
+   "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+   "sport": "setkamecz",
+   "st": "stable",
+   "st_detail": {
+    "moves": {
+     "120": -0.0,
+     "30": -0.0,
+     "600": 0.5
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "stable",
+   "st_venue": "stable",
+   "t": 1796064881.776786
+  },
+  {
+   "bucket": "lt35",
+   "level": 1.0,
+   "mo120": 0.58,
+   "mo300": null,
+   "order_id": "E1V1QD0015P6",
+   "phase": "live",
+   "px": 0.29,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": 0.71,
+   "side": "YES",
+   "simulated": false,
+   "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_detail": {
+    "moves": {
+     "120": -12.0,
+     "30": -12.0,
+     "600": -12.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796066839.980957
+  },
+  {
+   "bucket": "35to65",
+   "level": 1.0,
+   "mo120": -0.51,
+   "mo300": null,
+   "order_id": "E1V1R8Q015P5",
+   "phase": "live",
+   "px": 0.64,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": -0.64,
+   "side": "NO",
+   "simulated": false,
+   "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+   "sport": "atp",
+   "st": "strengthening",
+   "st_detail": {
+    "moves": {
+     "120": 12.0,
+     "30": 12.0,
+     "600": 12.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "strengthening",
+   "st_venue": "strengthening",
+   "t": 1796066839.982157
+  },
+  {
+   "bucket": "35to65",
+   "level": 0.0,
+   "mo120": 0.005,
+   "mo300": 0.005,
+   "order_id": "E1V6WKAG15P5",
+   "phase": "pregame",
+   "px": 0.47,
+   "qty": 0.92,
+   "set": "OOS_30nov",
+   "settled": -0.47,
+   "side": "YES",
+   "simulated": false,
+   "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+   "sport": "setkamecz",
+   "st": "unknown",
+   "st_detail": {
+    "moves": {},
+    "thr": {}
+   },
+   "st_fair": "unknown",
+   "st_placed": "stable",
+   "st_venue": "unknown",
+   "t": 1796068213.078958
+  },
+  {
+   "bucket": "lt35",
+   "level": 3.0,
+   "mo120": -0.025,
+   "mo300": -0.055,
+   "order_id": "E1VPX1FG15P1",
+   "phase": "live",
+   "px": 0.2,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": null,
+   "side": "NO",
+   "simulated": false,
+   "slug": "aec-atp-alvmez-stehai-2026-11-30",
+   "sport": "atp",
+   "st": "deteriorating",
+   "st_detail": {
+    "moves": {
+     "120": -16.0,
+     "30": -16.0,
+     "600": -6.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796069615.938558
+  },
+  {
+   "bucket": "lt35",
+   "level": 2.0,
+   "mo120": -0.055,
+   "mo300": -0.035,
+   "order_id": "E1VRA2YG55P7",
+   "phase": "live",
+   "px": 0.25,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": null,
+   "side": "YES",
+   "simulated": false,
+   "slug": "aec-wta-manleo-teokos-2026-11-29",
+   "sport": "wta",
+   "st": "deteriorating",
+   "st_detail": {
+    "moves": {
+     "120": -6.0,
+     "30": 1.0,
+     "600": -23.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796069808.841476
+  },
+  {
+   "bucket": "lt35",
+   "level": 3.0,
+   "mo120": -0.045,
+   "mo300": -0.025,
+   "order_id": "E1VRABE015P1",
+   "phase": "live",
+   "px": 0.24,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": null,
+   "side": "YES",
+   "simulated": false,
+   "slug": "aec-wta-manleo-teokos-2026-11-29",
+   "sport": "wta",
+   "st": "deteriorating",
+   "st_detail": {
+    "moves": {
+     "120": -6.0,
+     "30": 1.0,
+     "600": -23.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "deteriorating",
+   "st_venue": "deteriorating",
+   "t": 1796069808.841726
+  },
+  {
+   "bucket": "lt35",
+   "level": 2.0,
+   "mo120": 0.035,
+   "mo300": 0.025,
+   "order_id": "E1VT5K6G15P2",
+   "phase": "live",
+   "px": 0.21,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": null,
+   "side": "YES",
+   "simulated": false,
+   "slug": "atc-lal-esp-get-2026-11-30-get",
+   "sport": "lal",
+   "st": "stable",
+   "st_detail": {
+    "moves": {
+     "120": 1.0,
+     "30": 1.0,
+     "600": -1.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "stable",
+   "st_venue": "stable",
+   "t": 1796070043.643291
+  },
+  {
+   "bucket": "lt35",
+   "level": 3.0,
+   "mo120": 0.045,
+   "mo300": 0.035,
+   "order_id": "E1VT5WK015P6",
+   "phase": "live",
+   "px": 0.2,
+   "qty": 2.0,
+   "set": "OOS_30nov",
+   "settled": null,
+   "side": "YES",
+   "simulated": false,
+   "slug": "atc-lal-esp-get-2026-11-30-get",
+   "sport": "lal",
+   "st": "stable",
+   "st_detail": {
+    "moves": {
+     "120": 1.0,
+     "30": 1.0,
+     "600": -1.0
+    },
+    "thr": {
+     "120": 2.0,
+     "30": 2.0,
+     "600": 2.0
+    }
+   },
+   "st_fair": "unknown",
+   "st_placed": "stable",
+   "st_venue": "stable",
+   "t": 1796070043.643848
+  }
+ ],
+ "jumps": {
+  "HIST_28nov|35to65": {
+   "expected_adverse_per_jump_usd": 0.0237,
+   "jumps": 2812,
+   "markets": 53,
+   "mean_adverse_usd": 0.0473,
+   "mean_adverse_usd_ci90": [
+    0.0451,
+    0.0495
+   ],
+   "mean_favourable_usd": 0.0473,
+   "mean_signed_usd": 0.0,
+   "mean_signed_usd_ci90": [
+    0.0,
+    0.0
+   ],
+   "p_adverse": 0.5,
+   "p_adverse_ci90": [
+    0.5,
+    0.5
+   ]
+  },
+  "HIST_28nov|gt65": {
+   "expected_adverse_per_jump_usd": 0.0207,
+   "jumps": 2166,
+   "markets": 77,
+   "mean_adverse_usd": 0.0431,
+   "mean_adverse_usd_ci90": [
+    0.0409,
+    0.0453
+   ],
+   "mean_favourable_usd": 0.0388,
+   "mean_signed_usd": -0.0006,
+   "mean_signed_usd_ci90": [
+    -0.0021,
+    0.0011
+   ],
+   "p_adverse": 0.481,
+   "p_adverse_ci90": [
+    0.461,
+    0.497
+   ]
+  },
+  "HIST_28nov|lt35": {
+   "expected_adverse_per_jump_usd": 0.0201,
+   "jumps": 2166,
+   "markets": 77,
+   "mean_adverse_usd": 0.0388,
+   "mean_adverse_usd_ci90": [
+    0.0373,
+    0.0403
+   ],
+   "mean_favourable_usd": 0.0431,
+   "mean_signed_usd": 0.0006,
+   "mean_signed_usd_ci90": [
+    -0.0011,
+    0.0021
+   ],
+   "p_adverse": 0.519,
+   "p_adverse_ci90": [
+    0.503,
+    0.539
+   ]
+  },
+  "HIST_28nov|st:deteriorating": {
+   "expected_adverse_per_jump_usd": 0.0214,
+   "jumps": 2991,
+   "markets": 76,
+   "mean_adverse_usd": 0.0434,
+   "mean_adverse_usd_ci90": [
+    0.0414,
+    0.0452
+   ],
+   "mean_favourable_usd": 0.0441,
+   "mean_signed_usd": 0.001,
+   "mean_signed_usd_ci90": [
+    -0.0005,
+    0.0028
+   ],
+   "p_adverse": 0.492,
+   "p_adverse_ci90": [
+    0.477,
+    0.505
+   ]
+  },
+  "HIST_28nov|st:stable": {
+   "expected_adverse_per_jump_usd": 0.0208,
+   "jumps": 1152,
+   "markets": 76,
+   "mean_adverse_usd": 0.0416,
+   "mean_adverse_usd_ci90": [
+    0.0392,
+    0.0441
+   ],
+   "mean_favourable_usd": 0.0416,
+   "mean_signed_usd": 0.0,
+   "mean_signed_usd_ci90": [
+    0.0,
+    0.0
+   ],
+   "p_adverse": 0.5,
+   "p_adverse_ci90": [
+    0.5,
+    0.5
+   ]
+  },
+  "HIST_28nov|st:strengthening": {
+   "expected_adverse_per_jump_usd": 0.0224,
+   "jumps": 2991,
+   "markets": 76,
+   "mean_adverse_usd": 0.0441,
+   "mean_adverse_usd_ci90": [
+    0.042,
+    0.0463
+   ],
+   "mean_favourable_usd": 0.0434,
+   "mean_signed_usd": -0.001,
+   "mean_signed_usd_ci90": [
+    -0.0029,
+    0.0005
+   ],
+   "p_adverse": 0.508,
+   "p_adverse_ci90": [
+    0.495,
+    0.523
+   ]
+  },
+  "IS_21nov|35to65": {
+   "expected_adverse_per_jump_usd": 0.0257,
+   "jumps": 1006,
+   "markets": 21,
+   "mean_adverse_usd": 0.0514,
+   "mean_adverse_usd_ci90": [
+    0.047,
+    0.0563
+   ],
+   "mean_favourable_usd": 0.0514,
+   "mean_signed_usd": 0.0,
+   "mean_signed_usd_ci90": [
+    0.0,
+    0.0
+   ],
+   "p_adverse": 0.5,
+   "p_adverse_ci90": [
+    0.5,
+    0.5
+   ]
+  },
+  "IS_21nov|gt65": {
+   "expected_adverse_per_jump_usd": 0.0264,
+   "jumps": 708,
+   "markets": 39,
+   "mean_adverse_usd": 0.0511,
+   "mean_adverse_usd_ci90": [
+    0.0445,
+    0.0601
+   ],
+   "mean_favourable_usd": 0.0428,
+   "mean_signed_usd": -0.0057,
+   "mean_signed_usd_ci90": [
+    -0.0098,
+    -0.0019
+   ],
+   "p_adverse": 0.517,
+   "p_adverse_ci90": [
+    0.485,
+    0.546
+   ]
+  },
+  "IS_21nov|lt35": {
+   "expected_adverse_per_jump_usd": 0.0207,
+   "jumps": 708,
+   "markets": 39,
+   "mean_adverse_usd": 0.0428,
+   "mean_adverse_usd_ci90": [
+    0.0391,
+    0.0472
+   ],
+   "mean_favourable_usd": 0.0511,
+   "mean_signed_usd": 0.0057,
+   "mean_signed_usd_ci90": [
+    0.0019,
+    0.0097
+   ],
+   "p_adverse": 0.483,
+   "p_adverse_ci90": [
+    0.454,
+    0.515
+   ]
+  },
+  "IS_21nov|st:deteriorating": {
+   "expected_adverse_per_jump_usd": 0.0247,
+   "jumps": 1013,
+   "markets": 38,
+   "mean_adverse_usd": 0.0493,
+   "mean_adverse_usd_ci90": [
+    0.0441,
+    0.0553
+   ],
+   "mean_favourable_usd": 0.0499,
+   "mean_signed_usd": 0.0003,
+   "mean_signed_usd_ci90": [
+    -0.0031,
+    0.0036
+   ],
+   "p_adverse": 0.5,
+   "p_adverse_ci90": [
+    0.473,
+    0.526
+   ]
+  },
+  "IS_21nov|st:stable": {
+   "expected_adverse_per_jump_usd": 0.0226,
+   "jumps": 388,
+   "markets": 40,
+   "mean_adverse_usd": 0.0452,
+   "mean_adverse_usd_ci90": [
+    0.0414,
+    0.0496
+   ],
+   "mean_favourable_usd": 0.0452,
+   "mean_signed_usd": 0.0,
+   "mean_signed_usd_ci90": [
+    0.0,
+    0.0
+   ],
+   "p_adverse": 0.5,
+   "p_adverse_ci90": [
+    0.5,
+    0.5
+   ]
+  },
+  "IS_21nov|st:strengthening": {
+   "expected_adverse_per_jump_usd": 0.0249,
+   "jumps": 1013,
+   "markets": 38,
+   "mean_adverse_usd": 0.0499,
+   "mean_adverse_usd_ci90": [
+    0.0448,
+    0.0561
+   ],
+   "mean_favourable_usd": 0.0493,
+   "mean_signed_usd": -0.0003,
+   "mean_signed_usd_ci90": [
+    -0.0036,
+    0.0031
+   ],
+   "p_adverse": 0.5,
+   "p_adverse_ci90": [
+    0.473,
+    0.527
+   ]
+  }
+ },
+ "label": "SIMULATED fills where `simulated`; markouts are marks, not P&L; settled = recorded / public settlement of the fills; nothing here is realized by the brain",
+ "selection": {
+  "HIST_28nov": {
+   "D": {
+    "avoided_loser_markets": 0,
+    "avoided_loser_usd": 0,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.22,
+       0.2162
+      ],
+      "contracts": 72.0,
+      "fills": 36,
+      "markets": 14,
+      "mean": -0.0068
+     },
+     "gt65": {
+      "ci90": [
+       -0.2346,
+       0.2528
+      ],
+      "contracts": 34.0,
+      "fills": 17,
+      "markets": 9,
+      "mean": 0.0415
+     },
+     "lt35": {
+      "ci90": [
+       -0.2817,
+       -0.235
+      ],
+      "contracts": 6.0,
+      "fills": 3,
+      "markets": 3,
+      "mean": -0.2583
+     }
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       -0.2385,
+       0.2129
+      ],
+      "contracts": 52.0,
+      "fills": 26,
+      "markets": 13,
+      "mean": 0.0067
+     },
+     "stable": {
+      "ci90": [
+       -0.61,
+       0.0825
+      ],
+      "contracts": 20.0,
+      "fills": 10,
+      "markets": 5,
+      "mean": -0.31
+     },
+     "strengthening": {
+      "ci90": [
+       -0.0398,
+       0.3644
+      ],
+      "contracts": 40.0,
+      "fills": 20,
+      "markets": 10,
+      "mean": 0.1305
+     },
+     "unknown": null
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.441,
+     "stable": 0.195,
+     "strengthening": 0.364
+    },
+    "contracts_bought": 112.0,
+    "cost_usd": 62.63,
+    "fills_all": 56,
+    "fills_bought": 56,
+    "forgone_winner_markets": 0,
+    "forgone_winner_usd": 0,
+    "hit_rate_contracts": 0.5536,
+    "hit_rate_markets": 0.636,
+    "markets_settled": 22,
+    "return_on_cost": -0.01,
+    "settled_contracts": 112.0,
+    "settled_cost_usd": 62.63,
+    "settled_per_contract": -0.0056,
+    "settled_per_contract_ci90": [
+     -0.176,
+     0.1584
+    ],
+    "settled_pnl_usd": -0.63
+   },
+   "state_filter": {
+    "avoided_loser_markets": 4,
+    "avoided_loser_usd": 7.71,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.2088,
+       0.3764
+      ],
+      "contracts": 34.0,
+      "fills": 17,
+      "markets": 8,
+      "mean": -0.0029
+     },
+     "gt65": {
+      "ci90": [
+       -0.367,
+       0.2913
+      ],
+      "contracts": 24.0,
+      "fills": 12,
+      "markets": 6,
+      "mean": -0.0117
+     },
+     "lt35": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 2.0,
+      "fills": 1,
+      "markets": 1,
+      "mean": -0.3
+     }
+    },
+    "by_state": {
+     "deteriorating": null,
+     "stable": {
+      "ci90": [
+       -0.61,
+       0.0825
+      ],
+      "contracts": 20.0,
+      "fills": 10,
+      "markets": 5,
+      "mean": -0.31
+     },
+     "strengthening": {
+      "ci90": [
+       -0.0398,
+       0.3644
+      ],
+      "contracts": 40.0,
+      "fills": 20,
+      "markets": 10,
+      "mean": 0.1305
+     },
+     "unknown": null
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.0,
+     "stable": 0.349,
+     "strengthening": 0.651
+    },
+    "contracts_bought": 60.0,
+    "cost_usd": 34.98,
+    "fills_all": 56,
+    "fills_bought": 30,
+    "forgone_winner_markets": 8,
+    "forgone_winner_usd": 9.0,
+    "hit_rate_contracts": 0.5667,
+    "hit_rate_markets": 0.692,
+    "markets_settled": 13,
+    "return_on_cost": -0.028,
+    "settled_contracts": 60.0,
+    "settled_cost_usd": 34.98,
+    "settled_per_contract": -0.0163,
+    "settled_per_contract_ci90": [
+     -0.2161,
+     0.2238
+    ],
+    "settled_pnl_usd": -0.98
+   }
+  },
+  "IS_21nov": {
+   "D": {
+    "avoided_loser_markets": 0,
+    "avoided_loser_usd": 0,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.2945,
+       0.1204
+      ],
+      "contracts": 86.0,
+      "fills": 44,
+      "markets": 9,
+      "mean": -0.067
+     },
+     "gt65": {
+      "ci90": [
+       -0.0793,
+       0.1981
+      ],
+      "contracts": 24.0,
+      "fills": 12,
+      "markets": 7,
+      "mean": 0.105
+     },
+     "lt35": {
+      "ci90": [
+       0.035,
+       0.6809
+      ],
+      "contracts": 18.0,
+      "fills": 10,
+      "markets": 4,
+      "mean": 0.4619
+     }
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       -0.1383,
+       0.5502
+      ],
+      "contracts": 48.0,
+      "fills": 25,
+      "markets": 6,
+      "mean": 0.2314
+     },
+     "stable": {
+      "ci90": [
+       -0.3433,
+       0.1196
+      ],
+      "contracts": 20.0,
+      "fills": 10,
+      "markets": 6,
+      "mean": -0.063
+     },
+     "strengthening": {
+      "ci90": [
+       -0.3393,
+       0.2116
+      ],
+      "contracts": 60.0,
+      "fills": 31,
+      "markets": 11,
+      "mean": -0.0795
+     },
+     "unknown": null
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.312,
+     "stable": 0.198,
+     "strengthening": 0.49
+    },
+    "contracts_bought": 128.0,
+    "cost_usd": 66.92,
+    "fills_all": 66,
+    "fills_bought": 66,
+    "forgone_winner_markets": 0,
+    "forgone_winner_usd": 0,
+    "hit_rate_contracts": 0.5625,
+    "hit_rate_markets": 0.75,
+    "markets_settled": 16,
+    "return_on_cost": 0.076,
+    "settled_contracts": 128.0,
+    "settled_cost_usd": 66.92,
+    "settled_per_contract": 0.0396,
+    "settled_per_contract_ci90": [
+     -0.0829,
+     0.1584
+    ],
+    "settled_pnl_usd": 5.08
+   },
+   "state_filter": {
+    "avoided_loser_markets": 0,
+    "avoided_loser_usd": 0,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.4745,
+       0.1288
+      ],
+      "contracts": 52.0,
+      "fills": 27,
+      "markets": 8,
+      "mean": -0.1781
+     },
+     "gt65": {
+      "ci90": [
+       -0.0793,
+       0.1981
+      ],
+      "contracts": 24.0,
+      "fills": 12,
+      "markets": 7,
+      "mean": 0.105
+     },
+     "lt35": {
+      "ci90": [
+       -0.32,
+       0.675
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 2,
+      "mean": 0.1775
+     }
+    },
+    "by_state": {
+     "deteriorating": null,
+     "stable": {
+      "ci90": [
+       -0.3433,
+       0.1196
+      ],
+      "contracts": 20.0,
+      "fills": 10,
+      "markets": 6,
+      "mean": -0.063
+     },
+     "strengthening": {
+      "ci90": [
+       -0.3393,
+       0.2116
+      ],
+      "contracts": 60.0,
+      "fills": 31,
+      "markets": 11,
+      "mean": -0.0795
+     },
+     "unknown": null
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.0,
+     "stable": 0.288,
+     "strengthening": 0.712
+    },
+    "contracts_bought": 80.0,
+    "cost_usd": 46.03,
+    "fills_all": 66,
+    "fills_bought": 41,
+    "forgone_winner_markets": 5,
+    "forgone_winner_usd": 16.34,
+    "hit_rate_contracts": 0.5,
+    "hit_rate_markets": 0.571,
+    "markets_settled": 14,
+    "return_on_cost": -0.131,
+    "settled_contracts": 80.0,
+    "settled_cost_usd": 46.03,
+    "settled_per_contract": -0.0754,
+    "settled_per_contract_ci90": [
+     -0.2817,
+     0.1357
+    ],
+    "settled_pnl_usd": -6.03
+   }
+  },
+  "OOS_30nov": {
+   "D": {
+    "avoided_loser_markets": 0,
+    "avoided_loser_usd": 0,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.5406,
+       -0.4541
+      ],
+      "contracts": 17.72,
+      "fills": 11,
+      "markets": 4,
+      "mean": -0.4759
+     },
+     "gt65": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 1,
+      "mean": 0.275
+     },
+     "lt35": {
+      "ci90": [
+       -0.2633,
+       0.39
+      ],
+      "contracts": 6.0,
+      "fills": 3,
+      "markets": 3,
+      "mean": 0.0633
+     }
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       -0.418,
+       0.23
+      ],
+      "contracts": 14.0,
+      "fills": 7,
+      "markets": 4,
+      "mean": -0.2329
+     },
+     "stable": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.8,
+      "fills": 5,
+      "markets": 1,
+      "mean": -0.4529
+     },
+     "strengthening": {
+      "ci90": [
+       -0.64,
+       0.275
+      ],
+      "contracts": 6.0,
+      "fills": 3,
+      "markets": 2,
+      "mean": -0.03
+     },
+     "unknown": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 0.92,
+      "fills": 1,
+      "markets": 1,
+      "mean": -0.47
+     }
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.438,
+     "stable": 0.257,
+     "strengthening": 0.276,
+     "unknown": 0.029
+    },
+    "contracts_bought": 37.72,
+    "cost_usd": 15.15,
+    "fills_all": 21,
+    "fills_bought": 21,
+    "forgone_winner_markets": 0,
+    "forgone_winner_usd": 0,
+    "hit_rate_contracts": 0.2165,
+    "hit_rate_markets": 0.286,
+    "markets_settled": 7,
+    "return_on_cost": -0.537,
+    "settled_contracts": 27.72,
+    "settled_cost_usd": 12.95,
+    "settled_per_contract": -0.2508,
+    "settled_per_contract_ci90": [
+     -0.4114,
+     -0.0155
+    ],
+    "settled_pnl_usd": -6.95
+   },
+   "state_filter": {
+    "avoided_loser_markets": 3,
+    "avoided_loser_usd": 4.68,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.6082,
+       -0.454
+      ],
+      "contracts": 9.72,
+      "fills": 7,
+      "markets": 3,
+      "mean": -0.493
+     },
+     "gt65": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 1,
+      "mean": 0.275
+     },
+     "lt35": null
+    },
+    "by_state": {
+     "deteriorating": null,
+     "stable": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.8,
+      "fills": 5,
+      "markets": 1,
+      "mean": -0.4529
+     },
+     "strengthening": {
+      "ci90": [
+       -0.64,
+       0.275
+      ],
+      "contracts": 6.0,
+      "fills": 3,
+      "markets": 2,
+      "mean": -0.03
+     },
+     "unknown": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 0.92,
+      "fills": 1,
+      "markets": 1,
+      "mean": -0.47
+     }
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.0,
+     "stable": 0.458,
+     "strengthening": 0.491,
+     "unknown": 0.051
+    },
+    "contracts_bought": 17.72,
+    "cost_usd": 8.51,
+    "fills_all": 21,
+    "fills_bought": 11,
+    "forgone_winner_markets": 1,
+    "forgone_winner_usd": 1.42,
+    "hit_rate_contracts": 0.2915,
+    "hit_rate_markets": 0.25,
+    "markets_settled": 4,
+    "return_on_cost": -0.48,
+    "settled_contracts": 13.72,
+    "settled_cost_usd": 7.69,
+    "settled_per_contract": -0.2691,
+    "settled_per_contract_ci90": [
+     -0.5406,
+     0.1357
+    ],
+    "settled_pnl_usd": -3.69
+   }
+  },
+  "TENNIS_30nov": {
+   "D": {
+    "avoided_loser_markets": 0,
+    "avoided_loser_usd": 0,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.44,
+       0.1638
+      ],
+      "contracts": 32.0,
+      "fills": 16,
+      "markets": 3,
+      "mean": -0.0438
+     },
+     "gt65": {
+      "ci90": [
+       -0.185,
+       0.2008
+      ],
+      "contracts": 36.0,
+      "fills": 18,
+      "markets": 5,
+      "mean": 0.0933
+     },
+     "lt35": {
+      "ci90": [
+       -0.2333,
+       -0.1813
+      ],
+      "contracts": 26.0,
+      "fills": 13,
+      "markets": 6,
+      "mean": -0.2
+     }
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       -0.4043,
+       0.421
+      ],
+      "contracts": 32.0,
+      "fills": 16,
+      "markets": 4,
+      "mean": 0.0256
+     },
+     "stable": {
+      "ci90": [
+       -0.19,
+       0.16
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 2,
+      "mean": -0.015
+     },
+     "strengthening": {
+      "ci90": [
+       -0.1904,
+       0.047
+      ],
+      "contracts": 56.0,
+      "fills": 28,
+      "markets": 7,
+      "mean": -0.0614
+     },
+     "unknown": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 2.0,
+      "fills": 1,
+      "markets": 1,
+      "mean": -0.28
+     }
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.349,
+     "stable": 0.042,
+     "strengthening": 0.598,
+     "unknown": 0.011
+    },
+    "contracts_bought": 94.0,
+    "cost_usd": 49.24,
+    "fills_all": 47,
+    "fills_bought": 47,
+    "forgone_winner_markets": 0,
+    "forgone_winner_usd": 0,
+    "hit_rate_contracts": 0.4894,
+    "hit_rate_markets": 0.429,
+    "markets_settled": 7,
+    "return_on_cost": -0.066,
+    "settled_contracts": 94.0,
+    "settled_cost_usd": 49.24,
+    "settled_per_contract": -0.0345,
+    "settled_per_contract_ci90": [
+     -0.1949,
+     0.0805
+    ],
+    "settled_pnl_usd": -3.24
+   },
+   "state_filter": {
+    "avoided_loser_markets": 1,
+    "avoided_loser_usd": 6.18,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.44,
+       -0.24
+      ],
+      "contracts": 12.0,
+      "fills": 6,
+      "markets": 3,
+      "mean": -0.29
+     },
+     "gt65": {
+      "ci90": [
+       0.1267,
+       0.179
+      ],
+      "contracts": 26.0,
+      "fills": 13,
+      "markets": 4,
+      "mean": 0.1669
+     },
+     "lt35": {
+      "ci90": [
+       -0.237,
+       -0.1843
+      ],
+      "contracts": 24.0,
+      "fills": 12,
+      "markets": 6,
+      "mean": -0.205
+     }
+    },
+    "by_state": {
+     "deteriorating": null,
+     "stable": {
+      "ci90": [
+       -0.19,
+       0.16
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 2,
+      "mean": -0.015
+     },
+     "strengthening": {
+      "ci90": [
+       -0.1904,
+       0.047
+      ],
+      "contracts": 56.0,
+      "fills": 28,
+      "markets": 7,
+      "mean": -0.0614
+     },
+     "unknown": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 2.0,
+      "fills": 1,
+      "markets": 1,
+      "mean": -0.28
+     }
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.0,
+     "stable": 0.064,
+     "strengthening": 0.918,
+     "unknown": 0.017
+    },
+    "contracts_bought": 62.0,
+    "cost_usd": 32.06,
+    "fills_all": 47,
+    "fills_bought": 31,
+    "forgone_winner_markets": 2,
+    "forgone_winner_usd": 6.12,
+    "hit_rate_contracts": 0.4516,
+    "hit_rate_markets": 0.286,
+    "markets_settled": 7,
+    "return_on_cost": -0.127,
+    "settled_contracts": 62.0,
+    "settled_cost_usd": 32.06,
+    "settled_per_contract": -0.0655,
+    "settled_per_contract_ci90": [
+     -0.1741,
+     0.0159
+    ],
+    "settled_pnl_usd": -4.06
+   }
+  }
+ },
+ "selection_today": {
+  "label": "SIMULATED for the brain: which of D's fills each variant would also have had",
+  "metrics": {
+   "D": {
+    "avoided_loser_markets": 0,
+    "avoided_loser_usd": 0,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.5406,
+       -0.4541
+      ],
+      "contracts": 17.72,
+      "fills": 11,
+      "markets": 4,
+      "mean": -0.4759
+     },
+     "gt65": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 1,
+      "mean": 0.275
+     },
+     "lt35": {
+      "ci90": [
+       -0.2633,
+       0.39
+      ],
+      "contracts": 6.0,
+      "fills": 3,
+      "markets": 3,
+      "mean": 0.0633
+     }
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       -0.418,
+       0.23
+      ],
+      "contracts": 14.0,
+      "fills": 7,
+      "markets": 4,
+      "mean": -0.2329
+     },
+     "stable": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.8,
+      "fills": 5,
+      "markets": 1,
+      "mean": -0.4529
+     },
+     "strengthening": {
+      "ci90": [
+       -0.64,
+       0.275
+      ],
+      "contracts": 6.0,
+      "fills": 3,
+      "markets": 2,
+      "mean": -0.03
+     },
+     "unknown": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 0.92,
+      "fills": 1,
+      "markets": 1,
+      "mean": -0.47
+     }
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.438,
+     "stable": 0.257,
+     "strengthening": 0.276,
+     "unknown": 0.029
+    },
+    "contracts_bought": 37.72,
+    "cost_usd": 15.15,
+    "fills_all": 21,
+    "fills_bought": 21,
+    "forgone_winner_markets": 0,
+    "forgone_winner_usd": 0,
+    "hit_rate_contracts": 0.2165,
+    "hit_rate_markets": 0.286,
+    "markets_settled": 7,
+    "return_on_cost": -0.537,
+    "settled_contracts": 27.72,
+    "settled_cost_usd": 12.95,
+    "settled_per_contract": -0.2508,
+    "settled_per_contract_ci90": [
+     -0.4114,
+     -0.0155
+    ],
+    "settled_pnl_usd": -6.95
+   },
+   "act_alloc_aa66": {
+    "avoided_loser_markets": 1,
+    "avoided_loser_usd": 0.43,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.455,
+       -0.4529
+      ],
+      "contracts": 14.8,
+      "fills": 9,
+      "markets": 2,
+      "mean": -0.4541
+     },
+     "gt65": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 1,
+      "mean": 0.275
+     },
+     "lt35": {
+      "ci90": [
+       -0.2633,
+       0.39
+      ],
+      "contracts": 6.0,
+      "fills": 3,
+      "markets": 3,
+      "mean": 0.0633
+     }
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       -0.418,
+       0.23
+      ],
+      "contracts": 14.0,
+      "fills": 7,
+      "markets": 4,
+      "mean": -0.2329
+     },
+     "stable": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.8,
+      "fills": 5,
+      "markets": 1,
+      "mean": -0.4529
+     },
+     "strengthening": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 1,
+      "mean": 0.275
+     },
+     "unknown": null
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.494,
+     "stable": 0.29,
+     "strengthening": 0.216,
+     "unknown": 0.0
+    },
+    "contracts_bought": 34.8,
+    "cost_usd": 13.44,
+    "fills_all": 21,
+    "fills_bought": 19,
+    "forgone_winner_markets": 0,
+    "forgone_winner_usd": 0,
+    "hit_rate_contracts": 0.2419,
+    "hit_rate_markets": 0.333,
+    "markets_settled": 6,
+    "return_on_cost": -0.466,
+    "settled_contracts": 24.8,
+    "settled_cost_usd": 11.24,
+    "settled_per_contract": -0.2113,
+    "settled_per_contract_ci90": [
+     -0.4109,
+     0.13
+    ],
+    "settled_pnl_usd": -5.24
+   },
+   "act_only_aa66": {
+    "avoided_loser_markets": 0,
+    "avoided_loser_usd": 0,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.5406,
+       -0.4541
+      ],
+      "contracts": 17.72,
+      "fills": 11,
+      "markets": 4,
+      "mean": -0.4759
+     },
+     "gt65": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 1,
+      "mean": 0.275
+     },
+     "lt35": {
+      "ci90": [
+       -0.2633,
+       0.39
+      ],
+      "contracts": 6.0,
+      "fills": 3,
+      "markets": 3,
+      "mean": 0.0633
+     }
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       -0.418,
+       0.23
+      ],
+      "contracts": 14.0,
+      "fills": 7,
+      "markets": 4,
+      "mean": -0.2329
+     },
+     "stable": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.8,
+      "fills": 5,
+      "markets": 1,
+      "mean": -0.4529
+     },
+     "strengthening": {
+      "ci90": [
+       -0.64,
+       0.275
+      ],
+      "contracts": 6.0,
+      "fills": 3,
+      "markets": 2,
+      "mean": -0.03
+     },
+     "unknown": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 0.92,
+      "fills": 1,
+      "markets": 1,
+      "mean": -0.47
+     }
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.438,
+     "stable": 0.257,
+     "strengthening": 0.276,
+     "unknown": 0.029
+    },
+    "contracts_bought": 37.72,
+    "cost_usd": 15.15,
+    "fills_all": 21,
+    "fills_bought": 21,
+    "forgone_winner_markets": 0,
+    "forgone_winner_usd": 0,
+    "hit_rate_contracts": 0.2165,
+    "hit_rate_markets": 0.286,
+    "markets_settled": 7,
+    "return_on_cost": -0.537,
+    "settled_contracts": 27.72,
+    "settled_cost_usd": 12.95,
+    "settled_per_contract": -0.2508,
+    "settled_per_contract_ci90": [
+     -0.4114,
+     -0.0155
+    ],
+    "settled_pnl_usd": -6.95
+   },
+   "complete": {
+    "avoided_loser_markets": 4,
+    "avoided_loser_usd": 3.29,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.455,
+       -0.4529
+      ],
+      "contracts": 10.8,
+      "fills": 7,
+      "markets": 2,
+      "mean": -0.4537
+     },
+     "gt65": null,
+     "lt35": null
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 1,
+      "mean": -0.455
+     },
+     "stable": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.8,
+      "fills": 5,
+      "markets": 1,
+      "mean": -0.4529
+     },
+     "strengthening": null,
+     "unknown": null
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.343,
+     "stable": 0.657,
+     "strengthening": 0.0,
+     "unknown": 0.0
+    },
+    "contracts_bought": 12.8,
+    "cost_usd": 5.3,
+    "fills_all": 21,
+    "fills_bought": 8,
+    "forgone_winner_markets": 2,
+    "forgone_winner_usd": 1.24,
+    "hit_rate_contracts": 0.0,
+    "hit_rate_markets": 0.0,
+    "markets_settled": 2,
+    "return_on_cost": -1.0,
+    "settled_contracts": 10.8,
+    "settled_cost_usd": 4.9,
+    "settled_per_contract": -0.4537,
+    "settled_per_contract_ci90": [
+     -0.455,
+     -0.4529
+    ],
+    "settled_pnl_usd": -4.9
+   },
+   "no_inventory": {
+    "avoided_loser_markets": 4,
+    "avoided_loser_usd": 3.29,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.455,
+       -0.4529
+      ],
+      "contracts": 10.8,
+      "fills": 7,
+      "markets": 2,
+      "mean": -0.4537
+     },
+     "gt65": null,
+     "lt35": null
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 1,
+      "mean": -0.455
+     },
+     "stable": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.8,
+      "fills": 5,
+      "markets": 1,
+      "mean": -0.4529
+     },
+     "strengthening": null,
+     "unknown": null
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.343,
+     "stable": 0.657,
+     "strengthening": 0.0,
+     "unknown": 0.0
+    },
+    "contracts_bought": 12.8,
+    "cost_usd": 5.3,
+    "fills_all": 21,
+    "fills_bought": 8,
+    "forgone_winner_markets": 2,
+    "forgone_winner_usd": 1.24,
+    "hit_rate_contracts": 0.0,
+    "hit_rate_markets": 0.0,
+    "markets_settled": 2,
+    "return_on_cost": -1.0,
+    "settled_contracts": 10.8,
+    "settled_cost_usd": 4.9,
+    "settled_per_contract": -0.4537,
+    "settled_per_contract_ci90": [
+     -0.455,
+     -0.4529
+    ],
+    "settled_pnl_usd": -4.9
+   },
+   "selection": {
+    "avoided_loser_markets": 4,
+    "avoided_loser_usd": 3.29,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.455,
+       -0.4529
+      ],
+      "contracts": 10.8,
+      "fills": 7,
+      "markets": 2,
+      "mean": -0.4537
+     },
+     "gt65": null,
+     "lt35": null
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 1,
+      "mean": -0.455
+     },
+     "stable": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.8,
+      "fills": 5,
+      "markets": 1,
+      "mean": -0.4529
+     },
+     "strengthening": null,
+     "unknown": null
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.343,
+     "stable": 0.657,
+     "strengthening": 0.0,
+     "unknown": 0.0
+    },
+    "contracts_bought": 12.8,
+    "cost_usd": 5.3,
+    "fills_all": 21,
+    "fills_bought": 8,
+    "forgone_winner_markets": 2,
+    "forgone_winner_usd": 1.24,
+    "hit_rate_contracts": 0.0,
+    "hit_rate_markets": 0.0,
+    "markets_settled": 2,
+    "return_on_cost": -1.0,
+    "settled_contracts": 10.8,
+    "settled_cost_usd": 4.9,
+    "settled_per_contract": -0.4537,
+    "settled_per_contract_ci90": [
+     -0.455,
+     -0.4529
+    ],
+    "settled_pnl_usd": -4.9
+   },
+   "selection_state_prior": {
+    "avoided_loser_markets": 4,
+    "avoided_loser_usd": 3.29,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.455,
+       -0.4529
+      ],
+      "contracts": 10.8,
+      "fills": 7,
+      "markets": 2,
+      "mean": -0.4537
+     },
+     "gt65": null,
+     "lt35": null
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 4.0,
+      "fills": 2,
+      "markets": 1,
+      "mean": -0.455
+     },
+     "stable": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.8,
+      "fills": 5,
+      "markets": 1,
+      "mean": -0.4529
+     },
+     "strengthening": null,
+     "unknown": null
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.343,
+     "stable": 0.657,
+     "strengthening": 0.0,
+     "unknown": 0.0
+    },
+    "contracts_bought": 12.8,
+    "cost_usd": 5.3,
+    "fills_all": 21,
+    "fills_bought": 8,
+    "forgone_winner_markets": 2,
+    "forgone_winner_usd": 1.24,
+    "hit_rate_contracts": 0.0,
+    "hit_rate_markets": 0.0,
+    "markets_settled": 2,
+    "return_on_cost": -1.0,
+    "settled_contracts": 10.8,
+    "settled_cost_usd": 4.9,
+    "settled_per_contract": -0.4537,
+    "settled_per_contract_ci90": [
+     -0.455,
+     -0.4529
+    ],
+    "settled_pnl_usd": -4.9
+   },
+   "sweep_k0": {
+    "avoided_loser_markets": 4,
+    "avoided_loser_usd": 2.35,
+    "by_bucket": {
+     "35to65": {
+      "ci90": [
+       -0.46,
+       -0.4529
+      ],
+      "contracts": 12.8,
+      "fills": 8,
+      "markets": 2,
+      "mean": -0.4562
+     },
+     "gt65": null,
+     "lt35": null
+    },
+    "by_state": {
+     "deteriorating": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.0,
+      "fills": 3,
+      "markets": 1,
+      "mean": -0.46
+     },
+     "stable": {
+      "ci90": [
+       null,
+       null
+      ],
+      "contracts": 6.8,
+      "fills": 5,
+      "markets": 1,
+      "mean": -0.4529
+     },
+     "strengthening": null,
+     "unknown": null
+    },
+    "capital_share_by_state": {
+     "deteriorating": 0.442,
+     "stable": 0.558,
+     "strengthening": 0.0,
+     "unknown": 0.0
+    },
+    "contracts_bought": 14.8,
+    "cost_usd": 6.24,
+    "fills_all": 21,
+    "fills_bought": 9,
+    "forgone_winner_markets": 2,
+    "forgone_winner_usd": 1.24,
+    "hit_rate_contracts": 0.0,
+    "hit_rate_markets": 0.0,
+    "markets_settled": 2,
+    "return_on_cost": -1.0,
+    "settled_contracts": 12.8,
+    "settled_cost_usd": 5.84,
+    "settled_per_contract": -0.4562,
+    "settled_per_contract_ci90": [
+     -0.46,
+     -0.4529
+    ],
+    "settled_pnl_usd": -5.84
+   }
+  },
+  "orders": {
+   "D": 683,
+   "act_alloc_aa66": 632,
+   "act_only_aa66": 678,
+   "complete": 362,
+   "no_inventory": 362,
+   "selection": 362,
+   "selection_state_prior": 357,
+   "sweep_k0": 385
+  }
+ },
+ "sets": {
+  "HIST_28nov": {
+   "fills": 56,
+   "markets": 84,
+   "skipped": 0
+  },
+  "IS_21nov": {
+   "fills": 66,
+   "markets": 65,
+   "skipped": 0
+  },
+  "OOS_30nov": {
+   "fills": 21,
+   "settled": 16
+  },
+  "REAL_22_27nov": {
+   "fills": 134,
+   "settled": 134
+  },
+  "TENNIS_30nov": {
+   "fills": 47,
+   "markets": 7,
+   "present": true
+  }
+ },
+ "tables": {
+  "HIST_28nov|bucket": [
+   {
+    "cell": {
+     "bucket": "35to65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.2679,
+      0.6939
+     ],
+     "contracts": 72.0,
+     "fills": 36,
+     "markets": 14,
+     "mean": 0.4722
+    },
+    "mo120": {
+     "ci90": [
+      -0.0037,
+      0.0383
+     ],
+     "contracts": 72.0,
+     "fills": 36,
+     "markets": 14,
+     "mean": 0.0187
+    },
+    "mo300": {
+     "ci90": [
+      -0.0293,
+      0.0483
+     ],
+     "contracts": 72.0,
+     "fills": 36,
+     "markets": 14,
+     "mean": 0.0129
+    },
+    "settled": {
+     "ci90": [
+      -0.22,
+      0.2162
+     ],
+     "contracts": 72.0,
+     "fills": 36,
+     "markets": 14,
+     "mean": -0.0068
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.55,
+      1.0
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 9,
+     "mean": 0.8235
+    },
+    "mo120": {
+     "ci90": [
+      -0.0376,
+      0.0205
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 9,
+     "mean": -0.0104
+    },
+    "mo300": {
+     "ci90": [
+      -0.0703,
+      0.0075
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 9,
+     "mean": -0.0271
+    },
+    "settled": {
+     "ci90": [
+      -0.2346,
+      0.2528
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 9,
+     "mean": 0.0415
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.0
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 3,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0133,
+      0.0067
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 3,
+     "mean": -0.0033
+    },
+    "mo300": {
+     "ci90": [
+      -0.0883,
+      -0.0383
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 3,
+     "mean": -0.0633
+    },
+    "settled": {
+     "ci90": [
+      -0.2817,
+      -0.235
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 3,
+     "mean": -0.2583
+    }
+   }
+  ],
+  "HIST_28nov|bucketxst": [
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.1667,
+      0.75
+     ],
+     "contracts": 38.0,
+     "fills": 19,
+     "markets": 8,
+     "mean": 0.4737
+    },
+    "mo120": {
+     "ci90": [
+      -0.0092,
+      0.0397
+     ],
+     "contracts": 38.0,
+     "fills": 19,
+     "markets": 8,
+     "mean": 0.0176
+    },
+    "mo300": {
+     "ci90": [
+      -0.07,
+      0.05
+     ],
+     "contracts": 38.0,
+     "fills": 19,
+     "markets": 8,
+     "mean": -0.0032
+    },
+    "settled": {
+     "ci90": [
+      -0.3456,
+      0.2878
+     ],
+     "contracts": 38.0,
+     "fills": 19,
+     "markets": 8,
+     "mean": -0.0103
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      1.0
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.4
+    },
+    "mo120": {
+     "ci90": [
+      -0.0279,
+      0.1225
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.032
+    },
+    "mo300": {
+     "ci90": [
+      -0.0929,
+      0.19
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.018
+    },
+    "settled": {
+     "ci90": [
+      -0.463,
+      0.3575
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": -0.153
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.25,
+      1.0
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 5,
+     "mean": 0.5
+    },
+    "mo120": {
+     "ci90": [
+      -0.0383,
+      0.0508
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 5,
+     "mean": 0.015
+    },
+    "mo300": {
+     "ci90": [
+      -0.047,
+      0.0922
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 5,
+     "mean": 0.0362
+    },
+    "settled": {
+     "ci90": [
+      -0.185,
+      0.5167
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 5,
+     "mean": 0.0596
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      1.0,
+      1.0
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.02,
+      0.0436
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.0196
+    },
+    "mo300": {
+     "ci90": [
+      0.0012,
+      0.034
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.021
+    },
+    "settled": {
+     "ci90": [
+      0.129,
+      0.237
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.169
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      1.0
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 2,
+     "mean": 0.25
+    },
+    "mo120": {
+     "ci90": [
+      -0.09,
+      -0.07
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 2,
+     "mean": -0.085
+    },
+    "mo300": {
+     "ci90": [
+      -0.135,
+      0.04
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 2,
+     "mean": -0.0912
+    },
+    "settled": {
+     "ci90": [
+      -0.79,
+      0.335
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 2,
+     "mean": -0.5088
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      1.0,
+      1.0
+     ],
+     "contracts": 16.0,
+     "fills": 8,
+     "markets": 5,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0012,
+      0.0158
+     ],
+     "contracts": 16.0,
+     "fills": 8,
+     "markets": 5,
+     "mean": 0.0081
+    },
+    "mo300": {
+     "ci90": [
+      -0.0583,
+      -0.0044
+     ],
+     "contracts": 16.0,
+     "fills": 8,
+     "markets": 5,
+     "mean": -0.025
+    },
+    "settled": {
+     "ci90": [
+      0.1671,
+      0.2943
+     ],
+     "contracts": 16.0,
+     "fills": 8,
+     "markets": 5,
+     "mean": 0.2369
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.0
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      0.0,
+      0.01
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": 0.005
+    },
+    "mo300": {
+     "ci90": [
+      -0.1,
+      -0.025
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": -0.0625
+    },
+    "settled": {
+     "ci90": [
+      -0.245,
+      -0.23
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": -0.2375
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.02
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.065
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.3
+    }
+   }
+  ],
+  "HIST_28nov|bucketxstxphase": [
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "live",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.1667,
+      0.75
+     ],
+     "contracts": 38.0,
+     "fills": 19,
+     "markets": 8,
+     "mean": 0.4737
+    },
+    "mo120": {
+     "ci90": [
+      -0.0092,
+      0.0397
+     ],
+     "contracts": 38.0,
+     "fills": 19,
+     "markets": 8,
+     "mean": 0.0176
+    },
+    "mo300": {
+     "ci90": [
+      -0.07,
+      0.05
+     ],
+     "contracts": 38.0,
+     "fills": 19,
+     "markets": 8,
+     "mean": -0.0032
+    },
+    "settled": {
+     "ci90": [
+      -0.3456,
+      0.2878
+     ],
+     "contracts": 38.0,
+     "fills": 19,
+     "markets": 8,
+     "mean": -0.0103
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "live",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      1.0
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.4
+    },
+    "mo120": {
+     "ci90": [
+      -0.0279,
+      0.1225
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.032
+    },
+    "mo300": {
+     "ci90": [
+      -0.0929,
+      0.19
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.018
+    },
+    "settled": {
+     "ci90": [
+      -0.463,
+      0.3575
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": -0.153
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "live",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.25,
+      1.0
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 5,
+     "mean": 0.5
+    },
+    "mo120": {
+     "ci90": [
+      -0.0383,
+      0.0508
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 5,
+     "mean": 0.015
+    },
+    "mo300": {
+     "ci90": [
+      -0.047,
+      0.0922
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 5,
+     "mean": 0.0362
+    },
+    "settled": {
+     "ci90": [
+      -0.185,
+      0.5167
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 5,
+     "mean": 0.0596
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "phase": "live",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      1.0,
+      1.0
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.02,
+      0.0436
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.0196
+    },
+    "mo300": {
+     "ci90": [
+      0.0012,
+      0.034
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.021
+    },
+    "settled": {
+     "ci90": [
+      0.129,
+      0.237
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": 0.169
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "phase": "live",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      1.0
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 2,
+     "mean": 0.25
+    },
+    "mo120": {
+     "ci90": [
+      -0.09,
+      -0.07
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 2,
+     "mean": -0.085
+    },
+    "mo300": {
+     "ci90": [
+      -0.135,
+      0.04
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 2,
+     "mean": -0.0912
+    },
+    "settled": {
+     "ci90": [
+      -0.79,
+      0.335
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 2,
+     "mean": -0.5088
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "phase": "live",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      1.0,
+      1.0
+     ],
+     "contracts": 16.0,
+     "fills": 8,
+     "markets": 5,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0012,
+      0.0158
+     ],
+     "contracts": 16.0,
+     "fills": 8,
+     "markets": 5,
+     "mean": 0.0081
+    },
+    "mo300": {
+     "ci90": [
+      -0.0583,
+      -0.0044
+     ],
+     "contracts": 16.0,
+     "fills": 8,
+     "markets": 5,
+     "mean": -0.025
+    },
+    "settled": {
+     "ci90": [
+      0.1671,
+      0.2943
+     ],
+     "contracts": 16.0,
+     "fills": 8,
+     "markets": 5,
+     "mean": 0.2369
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.0
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      0.0,
+      0.01
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": 0.005
+    },
+    "mo300": {
+     "ci90": [
+      -0.1,
+      -0.025
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": -0.0625
+    },
+    "settled": {
+     "ci90": [
+      -0.245,
+      -0.23
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": -0.2375
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.02
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.065
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.3
+    }
+   }
+  ],
+  "HIST_28nov|phase": [
+   {
+    "cell": {
+     "phase": "live"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.377,
+      0.7333
+     ],
+     "contracts": 112.0,
+     "fills": 56,
+     "markets": 22,
+     "mean": 0.5536
+    },
+    "mo120": {
+     "ci90": [
+      -0.0102,
+      0.0256
+     ],
+     "contracts": 112.0,
+     "fills": 56,
+     "markets": 22,
+     "mean": 0.0087
+    },
+    "mo300": {
+     "ci90": [
+      -0.0343,
+      0.0226
+     ],
+     "contracts": 112.0,
+     "fills": 56,
+     "markets": 22,
+     "mean": -0.0033
+    },
+    "settled": {
+     "ci90": [
+      -0.176,
+      0.1584
+     ],
+     "contracts": 112.0,
+     "fills": 56,
+     "markets": 22,
+     "mean": -0.0056
+    }
+   }
+  ],
+  "HIST_28nov|st": [
+   {
+    "cell": {
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3125,
+      0.7391
+     ],
+     "contracts": 52.0,
+     "fills": 26,
+     "markets": 13,
+     "mean": 0.5385
+    },
+    "mo120": {
+     "ci90": [
+      -0.0038,
+      0.033
+     ],
+     "contracts": 52.0,
+     "fills": 26,
+     "markets": 13,
+     "mean": 0.017
+    },
+    "mo300": {
+     "ci90": [
+      -0.0495,
+      0.0358
+     ],
+     "contracts": 52.0,
+     "fills": 26,
+     "markets": 13,
+     "mean": -0.0031
+    },
+    "settled": {
+     "ci90": [
+      -0.2385,
+      0.2129
+     ],
+     "contracts": 52.0,
+     "fills": 26,
+     "markets": 13,
+     "mean": 0.0067
+    }
+   },
+   {
+    "cell": {
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.6364
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 5,
+     "mean": 0.3
+    },
+    "mo120": {
+     "ci90": [
+      -0.0613,
+      0.0437
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 5,
+     "mean": -0.02
+    },
+    "mo300": {
+     "ci90": [
+      -0.1018,
+      0.0738
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 5,
+     "mean": -0.034
+    },
+    "settled": {
+     "ci90": [
+      -0.61,
+      0.0825
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 5,
+     "mean": -0.31
+    }
+   },
+   {
+    "cell": {
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.4615,
+      1.0
+     ],
+     "contracts": 40.0,
+     "fills": 20,
+     "markets": 10,
+     "mean": 0.7
+    },
+    "mo120": {
+     "ci90": [
+      -0.0197,
+      0.0352
+     ],
+     "contracts": 40.0,
+     "fills": 20,
+     "markets": 10,
+     "mean": 0.0123
+    },
+    "mo300": {
+     "ci90": [
+      -0.0396,
+      0.0517
+     ],
+     "contracts": 40.0,
+     "fills": 20,
+     "markets": 10,
+     "mean": 0.0118
+    },
+    "settled": {
+     "ci90": [
+      -0.0398,
+      0.3644
+     ],
+     "contracts": 40.0,
+     "fills": 20,
+     "markets": 10,
+     "mean": 0.1305
+    }
+   }
+  ],
+  "IS_21nov|bucket": [
+   {
+    "cell": {
+     "bucket": "35to65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.2,
+      0.6038
+     ],
+     "contracts": 86.0,
+     "fills": 44,
+     "markets": 9,
+     "mean": 0.4186
+    },
+    "mo120": {
+     "ci90": [
+      0.006,
+      0.0355
+     ],
+     "contracts": 86.0,
+     "fills": 44,
+     "markets": 9,
+     "mean": 0.0243
+    },
+    "mo300": {
+     "ci90": [
+      -0.0024,
+      0.0384
+     ],
+     "contracts": 86.0,
+     "fills": 44,
+     "markets": 9,
+     "mean": 0.0221
+    },
+    "settled": {
+     "ci90": [
+      -0.2945,
+      0.1204
+     ],
+     "contracts": 86.0,
+     "fills": 44,
+     "markets": 9,
+     "mean": -0.067
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.7,
+      1.0
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 7,
+     "mean": 0.9167
+    },
+    "mo120": {
+     "ci90": [
+      0.0111,
+      0.0767
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 7,
+     "mean": 0.04
+    },
+    "mo300": {
+     "ci90": [
+      -0.0217,
+      0.068
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 7,
+     "mean": 0.0363
+    },
+    "settled": {
+     "ci90": [
+      -0.0793,
+      0.1981
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 7,
+     "mean": 0.105
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3333,
+      1.0
+     ],
+     "contracts": 18.0,
+     "fills": 10,
+     "markets": 4,
+     "mean": 0.7778
+    },
+    "mo120": {
+     "ci90": [
+      -0.0142,
+      0.0881
+     ],
+     "contracts": 18.0,
+     "fills": 10,
+     "markets": 4,
+     "mean": 0.0392
+    },
+    "mo300": {
+     "ci90": [
+      0.0011,
+      0.0675
+     ],
+     "contracts": 18.0,
+     "fills": 10,
+     "markets": 4,
+     "mean": 0.0425
+    },
+    "settled": {
+     "ci90": [
+      0.035,
+      0.6809
+     ],
+     "contracts": 18.0,
+     "fills": 10,
+     "markets": 4,
+     "mean": 0.4619
+    }
+   }
+  ],
+  "IS_21nov|bucketxst": [
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.2143,
+      0.9167
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 5,
+     "mean": 0.5882
+    },
+    "mo120": {
+     "ci90": [
+      -0.035,
+      0.0318
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 5,
+     "mean": 0.0106
+    },
+    "mo300": {
+     "ci90": [
+      -0.0341,
+      0.035
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 5,
+     "mean": 0.0126
+    },
+    "settled": {
+     "ci90": [
+      -0.2896,
+      0.475
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 5,
+     "mean": 0.1029
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.0
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0225,
+      0.0
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": -0.015
+    },
+    "mo300": {
+     "ci90": [
+      -0.02,
+      -0.0075
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": -0.0117
+    },
+    "settled": {
+     "ci90": [
+      -0.56,
+      -0.4025
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": -0.455
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0435,
+      0.6667
+     ],
+     "contracts": 46.0,
+     "fills": 24,
+     "markets": 8,
+     "mean": 0.3478
+    },
+    "mo120": {
+     "ci90": [
+      0.0217,
+      0.0533
+     ],
+     "contracts": 46.0,
+     "fills": 24,
+     "markets": 8,
+     "mean": 0.0396
+    },
+    "mo300": {
+     "ci90": [
+      -0.0033,
+      0.0658
+     ],
+     "contracts": 46.0,
+     "fills": 24,
+     "markets": 8,
+     "mean": 0.0335
+    },
+    "settled": {
+     "ci90": [
+      -0.4821,
+      0.2098
+     ],
+     "contracts": 46.0,
+     "fills": 24,
+     "markets": 8,
+     "mean": -0.142
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      1.0,
+      1.0
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      0.0267,
+      0.1067
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 0.0467
+    },
+    "mo300": {
+     "ci90": [
+      0.065,
+      0.1
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 0.075
+    },
+    "settled": {
+     "ci90": [
+      0.1683,
+      0.19
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 0.1758
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.5,
+      1.0
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 4,
+     "mean": 0.8333
+    },
+    "mo120": {
+     "ci90": [
+      -0.025,
+      0.095
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 4,
+     "mean": 0.0333
+    },
+    "mo300": {
+     "ci90": [
+      -0.1162,
+      0.055
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 4,
+     "mean": -0.0025
+    },
+    "settled": {
+     "ci90": [
+      -0.275,
+      0.2175
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 4,
+     "mean": 0.0342
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3333,
+      1.0
+     ],
+     "contracts": 14.0,
+     "fills": 8,
+     "markets": 3,
+     "mean": 0.8571
+    },
+    "mo120": {
+     "ci90": [
+      -0.0983,
+      0.0514
+     ],
+     "contracts": 14.0,
+     "fills": 8,
+     "markets": 3,
+     "mean": 0.0175
+    },
+    "mo300": {
+     "ci90": [
+      -0.005,
+      0.0507
+     ],
+     "contracts": 14.0,
+     "fills": 8,
+     "markets": 3,
+     "mean": 0.0368
+    },
+    "settled": {
+     "ci90": [
+      0.0658,
+      0.6786
+     ],
+     "contracts": 14.0,
+     "fills": 8,
+     "markets": 3,
+     "mean": 0.5432
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.075
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.045
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.32
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.155
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.17
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.675
+    }
+   }
+  ],
+  "IS_21nov|bucketxstxphase": [
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "live",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.2143,
+      0.9167
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 5,
+     "mean": 0.5882
+    },
+    "mo120": {
+     "ci90": [
+      -0.035,
+      0.0318
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 5,
+     "mean": 0.0106
+    },
+    "mo300": {
+     "ci90": [
+      -0.0341,
+      0.035
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 5,
+     "mean": 0.0126
+    },
+    "settled": {
+     "ci90": [
+      -0.2896,
+      0.475
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 5,
+     "mean": 0.1029
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "live",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.0
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0225,
+      0.0
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": -0.015
+    },
+    "mo300": {
+     "ci90": [
+      -0.02,
+      -0.0075
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": -0.0117
+    },
+    "settled": {
+     "ci90": [
+      -0.56,
+      -0.4025
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": -0.455
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "live",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0435,
+      0.6667
+     ],
+     "contracts": 46.0,
+     "fills": 24,
+     "markets": 8,
+     "mean": 0.3478
+    },
+    "mo120": {
+     "ci90": [
+      0.0217,
+      0.0533
+     ],
+     "contracts": 46.0,
+     "fills": 24,
+     "markets": 8,
+     "mean": 0.0396
+    },
+    "mo300": {
+     "ci90": [
+      -0.0033,
+      0.0658
+     ],
+     "contracts": 46.0,
+     "fills": 24,
+     "markets": 8,
+     "mean": 0.0335
+    },
+    "settled": {
+     "ci90": [
+      -0.4821,
+      0.2098
+     ],
+     "contracts": 46.0,
+     "fills": 24,
+     "markets": 8,
+     "mean": -0.142
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "phase": "live",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      1.0,
+      1.0
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      0.0267,
+      0.1067
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 0.0467
+    },
+    "mo300": {
+     "ci90": [
+      0.065,
+      0.1
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 0.075
+    },
+    "settled": {
+     "ci90": [
+      0.1683,
+      0.19
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 0.1758
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "phase": "live",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.5,
+      1.0
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 4,
+     "mean": 0.8333
+    },
+    "mo120": {
+     "ci90": [
+      -0.025,
+      0.095
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 4,
+     "mean": 0.0333
+    },
+    "mo300": {
+     "ci90": [
+      -0.1162,
+      0.055
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 4,
+     "mean": -0.0025
+    },
+    "settled": {
+     "ci90": [
+      -0.275,
+      0.2175
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 4,
+     "mean": 0.0342
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3333,
+      1.0
+     ],
+     "contracts": 14.0,
+     "fills": 8,
+     "markets": 3,
+     "mean": 0.8571
+    },
+    "mo120": {
+     "ci90": [
+      -0.0983,
+      0.0514
+     ],
+     "contracts": 14.0,
+     "fills": 8,
+     "markets": 3,
+     "mean": 0.0175
+    },
+    "mo300": {
+     "ci90": [
+      -0.005,
+      0.0507
+     ],
+     "contracts": 14.0,
+     "fills": 8,
+     "markets": 3,
+     "mean": 0.0368
+    },
+    "settled": {
+     "ci90": [
+      0.0658,
+      0.6786
+     ],
+     "contracts": 14.0,
+     "fills": 8,
+     "markets": 3,
+     "mean": 0.5432
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.075
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.045
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.32
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.155
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.17
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.675
+    }
+   }
+  ],
+  "IS_21nov|phase": [
+   {
+    "cell": {
+     "phase": "live"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.4259,
+      0.7111
+     ],
+     "contracts": 128.0,
+     "fills": 66,
+     "markets": 16,
+     "mean": 0.5625
+    },
+    "mo120": {
+     "ci90": [
+      0.0135,
+      0.04
+     ],
+     "contracts": 128.0,
+     "fills": 66,
+     "markets": 16,
+     "mean": 0.0293
+    },
+    "mo300": {
+     "ci90": [
+      0.0081,
+      0.0406
+     ],
+     "contracts": 128.0,
+     "fills": 66,
+     "markets": 16,
+     "mean": 0.0276
+    },
+    "settled": {
+     "ci90": [
+      -0.0829,
+      0.1584
+     ],
+     "contracts": 128.0,
+     "fills": 66,
+     "markets": 16,
+     "mean": 0.0396
+    }
+   }
+  ],
+  "IS_21nov|st": [
+   {
+    "cell": {
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3462,
+      0.9231
+     ],
+     "contracts": 48.0,
+     "fills": 25,
+     "markets": 6,
+     "mean": 0.6667
+    },
+    "mo120": {
+     "ci90": [
+      -0.0297,
+      0.0317
+     ],
+     "contracts": 48.0,
+     "fills": 25,
+     "markets": 6,
+     "mean": 0.0126
+    },
+    "mo300": {
+     "ci90": [
+      -0.0104,
+      0.035
+     ],
+     "contracts": 48.0,
+     "fills": 25,
+     "markets": 6,
+     "mean": 0.0197
+    },
+    "settled": {
+     "ci90": [
+      -0.1383,
+      0.5502
+     ],
+     "contracts": 48.0,
+     "fills": 25,
+     "markets": 6,
+     "mean": 0.2314
+    }
+   },
+   {
+    "cell": {
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.1429,
+      0.9167
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 6,
+     "mean": 0.6
+    },
+    "mo120": {
+     "ci90": [
+      0.0075,
+      0.0664
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 6,
+     "mean": 0.031
+    },
+    "mo300": {
+     "ci90": [
+      -0.0043,
+      0.0663
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 6,
+     "mean": 0.037
+    },
+    "settled": {
+     "ci90": [
+      -0.3433,
+      0.1196
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 6,
+     "mean": -0.063
+    }
+   },
+   {
+    "cell": {
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.2069,
+      0.75
+     ],
+     "contracts": 60.0,
+     "fills": 31,
+     "markets": 11,
+     "mean": 0.4667
+    },
+    "mo120": {
+     "ci90": [
+      0.0281,
+      0.0558
+     ],
+     "contracts": 60.0,
+     "fills": 31,
+     "markets": 11,
+     "mean": 0.0422
+    },
+    "mo300": {
+     "ci90": [
+      -0.0025,
+      0.059
+     ],
+     "contracts": 60.0,
+     "fills": 31,
+     "markets": 11,
+     "mean": 0.0308
+    },
+    "settled": {
+     "ci90": [
+      -0.3393,
+      0.2116
+     ],
+     "contracts": 60.0,
+     "fills": 31,
+     "markets": 11,
+     "mean": -0.0795
+    }
+   }
+  ],
+  "OOS_30nov|bucket": [
+   {
+    "cell": {
+     "bucket": "35to65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.0
+     ],
+     "contracts": 17.72,
+     "fills": 11,
+     "markets": 4,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.27,
+      -0.0011
+     ],
+     "contracts": 17.72,
+     "fills": 11,
+     "markets": 4,
+     "mean": -0.0985
+    },
+    "mo300": {
+     "ci90": [
+      -0.0943,
+      -0.0002
+     ],
+     "contracts": 15.72,
+     "fills": 10,
+     "markets": 3,
+     "mean": -0.0513
+    },
+    "settled": {
+     "ci90": [
+      -0.5406,
+      -0.4541
+     ],
+     "contracts": 17.72,
+     "fills": 11,
+     "markets": 4,
+     "mean": -0.4759
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 0.04
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": -0.02
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 0.275
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.6667
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 3,
+     "mean": 0.3333
+    },
+    "mo120": {
+     "ci90": [
+      -0.0207,
+      0.2271
+     ],
+     "contracts": 16.0,
+     "fills": 8,
+     "markets": 6,
+     "mean": 0.0706
+    },
+    "mo300": {
+     "ci90": [
+      -0.051,
+      0.0138
+     ],
+     "contracts": 14.0,
+     "fills": 7,
+     "markets": 5,
+     "mean": -0.0164
+    },
+    "settled": {
+     "ci90": [
+      -0.2633,
+      0.39
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 3,
+     "mean": 0.0633
+    }
+   }
+  ],
+  "OOS_30nov|bucketxst": [
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 1,
+     "mean": -0.09
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 1,
+     "mean": -0.1
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 1,
+     "mean": -0.455
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 6.8,
+     "fills": 5,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 6.8,
+     "fills": 5,
+     "markets": 1,
+     "mean": -0.0014
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 6.8,
+     "fills": 5,
+     "markets": 1,
+     "mean": -0.0015
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 6.8,
+     "fills": 5,
+     "markets": 1,
+     "mean": -0.4529
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.51
+    },
+    "mo300": null,
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.64
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "unknown"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.005
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.005
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.47
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 0.04
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": -0.02
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 0.275
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.6667
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 3,
+     "mean": 0.3333
+    },
+    "mo120": {
+     "ci90": [
+      -0.0307,
+      0.2692
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 5,
+     "mean": 0.0808
+    },
+    "mo300": {
+     "ci90": [
+      -0.063,
+      -0.0025
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": -0.035
+    },
+    "settled": {
+     "ci90": [
+      -0.2633,
+      0.39
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 3,
+     "mean": 0.0633
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "stable"
+    },
+    "hit_rate": null,
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 0.04
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 0.03
+    },
+    "settled": null
+   }
+  ],
+  "OOS_30nov|bucketxstxphase": [
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "live",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 1,
+     "mean": -0.09
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 1,
+     "mean": -0.1
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 1,
+     "mean": -0.455
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "pregame",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 6.8,
+     "fills": 5,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 6.8,
+     "fills": 5,
+     "markets": 1,
+     "mean": -0.0014
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 6.8,
+     "fills": 5,
+     "markets": 1,
+     "mean": -0.0015
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 6.8,
+     "fills": 5,
+     "markets": 1,
+     "mean": -0.4529
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "live",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.51
+    },
+    "mo300": null,
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.64
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "pregame",
+     "st": "unknown"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.005
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.005
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.47
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "phase": "live",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 0.04
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": -0.02
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 0.275
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.6667
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 3,
+     "mean": 0.3333
+    },
+    "mo120": {
+     "ci90": [
+      -0.0307,
+      0.2692
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 5,
+     "mean": 0.0808
+    },
+    "mo300": {
+     "ci90": [
+      -0.063,
+      -0.0025
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 4,
+     "mean": -0.035
+    },
+    "settled": {
+     "ci90": [
+      -0.2633,
+      0.39
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 3,
+     "mean": 0.0633
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "stable"
+    },
+    "hit_rate": null,
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 0.04
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": 0.03
+    },
+    "settled": null
+   }
+  ],
+  "OOS_30nov|phase": [
+   {
+    "cell": {
+     "phase": "live"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.6667
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 5,
+     "mean": 0.3
+    },
+    "mo120": {
+     "ci90": [
+      -0.0505,
+      0.0263
+     ],
+     "contracts": 30.0,
+     "fills": 15,
+     "markets": 8,
+     "mean": -0.015
+    },
+    "mo300": {
+     "ci90": [
+      -0.0743,
+      -0.0042
+     ],
+     "contracts": 26.0,
+     "fills": 13,
+     "markets": 7,
+     "mean": -0.0427
+    },
+    "settled": {
+     "ci90": [
+      -0.376,
+      0.1078
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 5,
+     "mean": -0.172
+    }
+   },
+   {
+    "cell": {
+     "phase": "pregame"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.0
+     ],
+     "contracts": 7.72,
+     "fills": 6,
+     "markets": 2,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0014,
+      0.005
+     ],
+     "contracts": 7.72,
+     "fills": 6,
+     "markets": 2,
+     "mean": -0.0006
+    },
+    "mo300": {
+     "ci90": [
+      -0.0015,
+      0.005
+     ],
+     "contracts": 7.72,
+     "fills": 6,
+     "markets": 2,
+     "mean": -0.0008
+    },
+    "settled": {
+     "ci90": [
+      -0.47,
+      -0.4529
+     ],
+     "contracts": 7.72,
+     "fills": 6,
+     "markets": 2,
+     "mean": -0.455
+    }
+   }
+  ],
+  "OOS_30nov|st": [
+   {
+    "cell": {
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.5
+     ],
+     "contracts": 14.0,
+     "fills": 7,
+     "markets": 4,
+     "mean": 0.1429
+    },
+    "mo120": {
+     "ci90": [
+      -0.0658,
+      0.19
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 6,
+     "mean": 0.0125
+    },
+    "mo300": {
+     "ci90": [
+      -0.0897,
+      -0.019
+     ],
+     "contracts": 18.0,
+     "fills": 9,
+     "markets": 5,
+     "mean": -0.0639
+    },
+    "settled": {
+     "ci90": [
+      -0.418,
+      0.23
+     ],
+     "contracts": 14.0,
+     "fills": 7,
+     "markets": 4,
+     "mean": -0.2329
+    }
+   },
+   {
+    "cell": {
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 6.8,
+     "fills": 5,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0014,
+      0.04
+     ],
+     "contracts": 10.8,
+     "fills": 7,
+     "markets": 2,
+     "mean": 0.0139
+    },
+    "mo300": {
+     "ci90": [
+      -0.0015,
+      0.03
+     ],
+     "contracts": 10.8,
+     "fills": 7,
+     "markets": 2,
+     "mean": 0.0101
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 6.8,
+     "fills": 5,
+     "markets": 1,
+     "mean": -0.4529
+    }
+   },
+   {
+    "cell": {
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      1.0
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": 0.6667
+    },
+    "mo120": {
+     "ci90": [
+      -0.51,
+      0.04
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": -0.1433
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 1,
+     "mean": -0.02
+    },
+    "settled": {
+     "ci90": [
+      -0.64,
+      0.275
+     ],
+     "contracts": 6.0,
+     "fills": 3,
+     "markets": 2,
+     "mean": -0.03
+    }
+   },
+   {
+    "cell": {
+     "st": "unknown"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.005
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.005
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 0.92,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.47
+    }
+   }
+  ],
+  "PRE_POOLED|bucket": [
+   {
+    "cell": {
+     "bucket": "35to65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3477,
+      0.5135
+     ],
+     "contracts": 331.06,
+     "fills": 198,
+     "markets": 61,
+     "mean": 0.4319
+    },
+    "mo120": {
+     "ci90": [
+      -0.0018,
+      0.0259
+     ],
+     "contracts": 190.0,
+     "fills": 96,
+     "markets": 26,
+     "mean": 0.013
+    },
+    "mo300": {
+     "ci90": [
+      0.0048,
+      0.0521
+     ],
+     "contracts": 184.0,
+     "fills": 93,
+     "markets": 25,
+     "mean": 0.0285
+    },
+    "settled": {
+     "ci90": [
+      -0.1386,
+      0.0302
+     ],
+     "contracts": 331.06,
+     "fills": 198,
+     "markets": 61,
+     "mean": -0.0513
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.699,
+      0.9512
+     ],
+     "contracts": 112.97,
+     "fills": 61,
+     "markets": 31,
+     "mean": 0.8407
+    },
+    "mo120": {
+     "ci90": [
+      -0.0164,
+      0.0178
+     ],
+     "contracts": 94.0,
+     "fills": 47,
+     "markets": 21,
+     "mean": -0.0001
+    },
+    "mo300": {
+     "ci90": [
+      -0.0379,
+      0.0142
+     ],
+     "contracts": 92.0,
+     "fills": 46,
+     "markets": 20,
+     "mean": -0.0124
+    },
+    "settled": {
+     "ci90": [
+      -0.0698,
+      0.167
+     ],
+     "contracts": 112.97,
+     "fills": 61,
+     "markets": 31,
+     "mean": 0.0632
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0577,
+      0.4252
+     ],
+     "contracts": 74.34,
+     "fills": 44,
+     "markets": 25,
+     "mean": 0.2287
+    },
+    "mo120": {
+     "ci90": [
+      0.0045,
+      0.0566
+     ],
+     "contracts": 44.0,
+     "fills": 23,
+     "markets": 13,
+     "mean": 0.0345
+    },
+    "mo300": {
+     "ci90": [
+      -0.0107,
+      0.0446
+     ],
+     "contracts": 44.0,
+     "fills": 23,
+     "markets": 13,
+     "mean": 0.0225
+    },
+    "settled": {
+     "ci90": [
+      -0.1946,
+      0.145
+     ],
+     "contracts": 74.34,
+     "fills": 44,
+     "markets": 25,
+     "mean": -0.0338
+    }
+   }
+  ],
+  "PRE_POOLED|st": [
+   {
+    "cell": {
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.4167,
+      0.7538
+     ],
+     "contracts": 132.0,
+     "fills": 67,
+     "markets": 23,
+     "mean": 0.5909
+    },
+    "mo120": {
+     "ci90": [
+      -0.02,
+      0.0199
+     ],
+     "contracts": 132.0,
+     "fills": 67,
+     "markets": 23,
+     "mean": 0.0016
+    },
+    "mo300": {
+     "ci90": [
+      -0.004,
+      0.0405
+     ],
+     "contracts": 130.0,
+     "fills": 66,
+     "markets": 23,
+     "mean": 0.0214
+    },
+    "settled": {
+     "ci90": [
+      -0.1031,
+      0.2716
+     ],
+     "contracts": 132.0,
+     "fills": 67,
+     "markets": 23,
+     "mean": 0.093
+    }
+   },
+   {
+    "cell": {
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.1935,
+      0.6957
+     ],
+     "contracts": 44.0,
+     "fills": 22,
+     "markets": 13,
+     "mean": 0.4545
+    },
+    "mo120": {
+     "ci90": [
+      -0.0205,
+      0.0422
+     ],
+     "contracts": 44.0,
+     "fills": 22,
+     "markets": 13,
+     "mean": 0.0082
+    },
+    "mo300": {
+     "ci90": [
+      -0.0583,
+      0.0431
+     ],
+     "contracts": 44.0,
+     "fills": 22,
+     "markets": 13,
+     "mean": -0.0073
+    },
+    "settled": {
+     "ci90": [
+      -0.3968,
+      0.0324
+     ],
+     "contracts": 44.0,
+     "fills": 22,
+     "markets": 13,
+     "mean": -0.1709
+    }
+   },
+   {
+    "cell": {
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3803,
+      0.6842
+     ],
+     "contracts": 156.0,
+     "fills": 79,
+     "markets": 28,
+     "mean": 0.5256
+    },
+    "mo120": {
+     "ci90": [
+      0.008,
+      0.0391
+     ],
+     "contracts": 150.0,
+     "fills": 76,
+     "markets": 28,
+     "mean": 0.0236
+    },
+    "mo300": {
+     "ci90": [
+      -0.004,
+      0.041
+     ],
+     "contracts": 144.0,
+     "fills": 73,
+     "markets": 28,
+     "mean": 0.0195
+    },
+    "settled": {
+     "ci90": [
+      -0.1387,
+      0.1134
+     ],
+     "contracts": 156.0,
+     "fills": 79,
+     "markets": 28,
+     "mean": -0.0192
+    }
+   },
+   {
+    "cell": {
+     "st": "unknown"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.065
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.085
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.28
+    }
+   }
+  ],
+  "REAL_22_27nov|bucket": [
+   {
+    "cell": {
+     "bucket": "35to65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3455,
+      0.4825
+     ],
+     "contracts": 141.06,
+     "fills": 102,
+     "markets": 35,
+     "mean": 0.418
+    },
+    "mo120": null,
+    "mo300": null,
+    "settled": {
+     "ci90": [
+      -0.136,
+      -0.0043
+     ],
+     "contracts": 141.06,
+     "fills": 102,
+     "markets": 35,
+     "mean": -0.0662
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3991,
+      1.0
+     ],
+     "contracts": 18.97,
+     "fills": 14,
+     "markets": 10,
+     "mean": 0.6837
+    },
+    "mo120": null,
+    "mo300": null,
+    "settled": {
+     "ci90": [
+      -0.2793,
+      0.3027
+     ],
+     "contracts": 18.97,
+     "fills": 14,
+     "markets": 10,
+     "mean": -0.0079
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.3102
+     ],
+     "contracts": 24.34,
+     "fills": 18,
+     "markets": 12,
+     "mean": 0.1233
+    },
+    "mo120": null,
+    "mo300": null,
+    "settled": {
+     "ci90": [
+      -0.3017,
+      0.0292
+     ],
+     "contracts": 24.34,
+     "fills": 18,
+     "markets": 12,
+     "mean": -0.1676
+    }
+   }
+  ],
+  "REAL_22_27nov|phase": [
+   {
+    "cell": {
+     "phase": "live"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3457,
+      0.459
+     ],
+     "contracts": 101.66,
+     "fills": 88,
+     "markets": 34,
+     "mean": 0.4065
+    },
+    "mo120": null,
+    "mo300": null,
+    "settled": {
+     "ci90": [
+      -0.1414,
+      -0.0183
+     ],
+     "contracts": 101.66,
+     "fills": 88,
+     "markets": 34,
+     "mean": -0.0713
+    }
+   },
+   {
+    "cell": {
+     "phase": "pregame"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.1116,
+      0.6437
+     ],
+     "contracts": 30.71,
+     "fills": 26,
+     "markets": 8,
+     "mean": 0.3133
+    },
+    "mo120": null,
+    "mo300": null,
+    "settled": {
+     "ci90": [
+      -0.3523,
+      0.1634
+     ],
+     "contracts": 30.71,
+     "fills": 26,
+     "markets": 8,
+     "mean": -0.1565
+    }
+   },
+   {
+    "cell": {
+     "phase": "unknown"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.3636,
+      0.5
+     ],
+     "contracts": 52.0,
+     "fills": 20,
+     "markets": 5,
+     "mean": 0.4615
+    },
+    "mo120": null,
+    "mo300": null,
+    "settled": {
+     "ci90": [
+      -0.1582,
+      0.0271
+     ],
+     "contracts": 52.0,
+     "fills": 20,
+     "markets": 5,
+     "mean": -0.029
+    }
+   }
+  ],
+  "TENNIS_30nov|bucket": [
+   {
+    "cell": {
+     "bucket": "35to65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.6667
+     ],
+     "contracts": 32.0,
+     "fills": 16,
+     "markets": 3,
+     "mean": 0.4375
+    },
+    "mo120": {
+     "ci90": [
+      -0.0957,
+      -0.012
+     ],
+     "contracts": 32.0,
+     "fills": 16,
+     "markets": 3,
+     "mean": -0.0303
+    },
+    "mo300": {
+     "ci90": [
+      0.0272,
+      0.2412
+     ],
+     "contracts": 26.0,
+     "fills": 13,
+     "markets": 2,
+     "mean": 0.0931
+    },
+    "settled": {
+     "ci90": [
+      -0.44,
+      0.1638
+     ],
+     "contracts": 32.0,
+     "fills": 16,
+     "markets": 3,
+     "mean": -0.0438
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.6,
+      1.0
+     ],
+     "contracts": 36.0,
+     "fills": 18,
+     "markets": 5,
+     "mean": 0.8889
+    },
+    "mo120": {
+     "ci90": [
+      -0.0388,
+      0.0031
+     ],
+     "contracts": 36.0,
+     "fills": 18,
+     "markets": 5,
+     "mean": -0.0172
+    },
+    "mo300": {
+     "ci90": [
+      -0.084,
+      0.0056
+     ],
+     "contracts": 34.0,
+     "fills": 17,
+     "markets": 4,
+     "mean": -0.0321
+    },
+    "settled": {
+     "ci90": [
+      -0.185,
+      0.2008
+     ],
+     "contracts": 36.0,
+     "fills": 18,
+     "markets": 5,
+     "mean": 0.0933
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.0
+     ],
+     "contracts": 26.0,
+     "fills": 13,
+     "markets": 6,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      0.0032,
+      0.0648
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 6,
+     "mean": 0.0417
+    },
+    "mo300": {
+     "ci90": [
+      -0.02,
+      0.0583
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 6,
+     "mean": 0.0303
+    },
+    "settled": {
+     "ci90": [
+      -0.2333,
+      -0.1813
+     ],
+     "contracts": 26.0,
+     "fills": 13,
+     "markets": 6,
+     "mean": -0.2
+    }
+   }
+  ],
+  "TENNIS_30nov|bucketxst": [
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      1.0
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 2,
+     "mean": 0.6
+    },
+    "mo120": {
+     "ci90": [
+      -0.09,
+      -0.025
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 2,
+     "mean": -0.051
+    },
+    "mo300": {
+     "ci90": [
+      0.0433,
+      0.28
+     ],
+     "contracts": 18.0,
+     "fills": 9,
+     "markets": 2,
+     "mean": 0.1222
+    },
+    "settled": {
+     "ci90": [
+      -0.44,
+      0.4667
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 2,
+     "mean": 0.104
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.2222
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 0.1667
+    },
+    "mo120": {
+     "ci90": [
+      -0.1033,
+      0.1
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 0.0042
+    },
+    "mo300": {
+     "ci90": [
+      -0.005,
+      0.125
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 2,
+     "mean": 0.0275
+    },
+    "settled": {
+     "ci90": [
+      -0.44,
+      -0.24
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": -0.29
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.2,
+      1.0
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 3,
+     "mean": 0.6
+    },
+    "mo120": {
+     "ci90": [
+      -0.063,
+      -0.035
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 3,
+     "mean": -0.049
+    },
+    "mo300": {
+     "ci90": [
+      -0.111,
+      0.089
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 3,
+     "mean": -0.011
+    },
+    "settled": {
+     "ci90": [
+      -0.48,
+      0.284
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 3,
+     "mean": -0.098
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.005
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.235
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.16
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      1.0,
+      1.0
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 4,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0267,
+      0.031
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 4,
+     "mean": -0.0049
+    },
+    "mo300": {
+     "ci90": [
+      -0.0519,
+      0.025
+     ],
+     "contracts": 22.0,
+     "fills": 11,
+     "markets": 3,
+     "mean": -0.0232
+    },
+    "settled": {
+     "ci90": [
+      0.1214,
+      0.18
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 4,
+     "mean": 0.1675
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.115
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.045
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.14
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.075
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.045
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.19
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.0
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 5,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0005,
+      0.0586
+     ],
+     "contracts": 14.0,
+     "fills": 7,
+     "markets": 4,
+     "mean": 0.0417
+    },
+    "mo300": {
+     "ci90": [
+      0.0238,
+      0.0699
+     ],
+     "contracts": 14.0,
+     "fills": 7,
+     "markets": 4,
+     "mean": 0.0554
+    },
+    "settled": {
+     "ci90": [
+      -0.2367,
+      -0.1755
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 5,
+     "mean": -0.199
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "st": "unknown"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.065
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.085
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.28
+    }
+   }
+  ],
+  "TENNIS_30nov|bucketxstxphase": [
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "live",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      1.0
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 2,
+     "mean": 0.6
+    },
+    "mo120": {
+     "ci90": [
+      -0.09,
+      -0.025
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 2,
+     "mean": -0.051
+    },
+    "mo300": {
+     "ci90": [
+      0.0433,
+      0.28
+     ],
+     "contracts": 18.0,
+     "fills": 9,
+     "markets": 2,
+     "mean": 0.1222
+    },
+    "settled": {
+     "ci90": [
+      -0.44,
+      0.4667
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 2,
+     "mean": 0.104
+    }
+   },
+   {
+    "cell": {
+     "bucket": "35to65",
+     "phase": "live",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.2222
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 0.1667
+    },
+    "mo120": {
+     "ci90": [
+      -0.1033,
+      0.1
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": 0.0042
+    },
+    "mo300": {
+     "ci90": [
+      -0.005,
+      0.125
+     ],
+     "contracts": 8.0,
+     "fills": 4,
+     "markets": 2,
+     "mean": 0.0275
+    },
+    "settled": {
+     "ci90": [
+      -0.44,
+      -0.24
+     ],
+     "contracts": 12.0,
+     "fills": 6,
+     "markets": 3,
+     "mean": -0.29
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "phase": "live",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.2,
+      1.0
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 3,
+     "mean": 0.6
+    },
+    "mo120": {
+     "ci90": [
+      -0.063,
+      -0.035
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 3,
+     "mean": -0.049
+    },
+    "mo300": {
+     "ci90": [
+      -0.111,
+      0.089
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 3,
+     "mean": -0.011
+    },
+    "settled": {
+     "ci90": [
+      -0.48,
+      0.284
+     ],
+     "contracts": 10.0,
+     "fills": 5,
+     "markets": 3,
+     "mean": -0.098
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "phase": "live",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.005
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.235
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.16
+    }
+   },
+   {
+    "cell": {
+     "bucket": "gt65",
+     "phase": "live",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      1.0,
+      1.0
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 4,
+     "mean": 1.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0267,
+      0.031
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 4,
+     "mean": -0.0049
+    },
+    "mo300": {
+     "ci90": [
+      -0.0519,
+      0.025
+     ],
+     "contracts": 22.0,
+     "fills": 11,
+     "markets": 3,
+     "mean": -0.0232
+    },
+    "settled": {
+     "ci90": [
+      0.1214,
+      0.18
+     ],
+     "contracts": 24.0,
+     "fills": 12,
+     "markets": 4,
+     "mean": 0.1675
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.115
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.045
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.14
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.075
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.045
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.19
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      0.0
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 5,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      -0.0005,
+      0.0586
+     ],
+     "contracts": 14.0,
+     "fills": 7,
+     "markets": 4,
+     "mean": 0.0417
+    },
+    "mo300": {
+     "ci90": [
+      0.0238,
+      0.0699
+     ],
+     "contracts": 14.0,
+     "fills": 7,
+     "markets": 4,
+     "mean": 0.0554
+    },
+    "settled": {
+     "ci90": [
+      -0.2367,
+      -0.1755
+     ],
+     "contracts": 20.0,
+     "fills": 10,
+     "markets": 5,
+     "mean": -0.199
+    }
+   },
+   {
+    "cell": {
+     "bucket": "lt35",
+     "phase": "live",
+     "st": "unknown"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.065
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.085
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.28
+    }
+   }
+  ],
+  "TENNIS_30nov|phase": [
+   {
+    "cell": {
+     "phase": "live"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.2745,
+      0.6512
+     ],
+     "contracts": 94.0,
+     "fills": 47,
+     "markets": 7,
+     "mean": 0.4894
+    },
+    "mo120": {
+     "ci90": [
+      -0.0206,
+      0.0074
+     ],
+     "contracts": 88.0,
+     "fills": 44,
+     "markets": 7,
+     "mean": -0.0086
+    },
+    "mo300": {
+     "ci90": [
+      -0.0053,
+      0.0594
+     ],
+     "contracts": 80.0,
+     "fills": 40,
+     "markets": 7,
+     "mean": 0.0242
+    },
+    "settled": {
+     "ci90": [
+      -0.1949,
+      0.0805
+     ],
+     "contracts": 94.0,
+     "fills": 47,
+     "markets": 7,
+     "mean": -0.0345
+    }
+   }
+  ],
+  "TENNIS_30nov|st": [
+   {
+    "cell": {
+     "st": "deteriorating"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.1429,
+      1.0
+     ],
+     "contracts": 32.0,
+     "fills": 16,
+     "markets": 4,
+     "mean": 0.5625
+    },
+    "mo120": {
+     "ci90": [
+      -0.0693,
+      -0.001
+     ],
+     "contracts": 32.0,
+     "fills": 16,
+     "markets": 4,
+     "mean": -0.04
+    },
+    "mo300": {
+     "ci90": [
+      0.0445,
+      0.0975
+     ],
+     "contracts": 30.0,
+     "fills": 15,
+     "markets": 4,
+     "mean": 0.0667
+    },
+    "settled": {
+     "ci90": [
+      -0.4043,
+      0.421
+     ],
+     "contracts": 32.0,
+     "fills": 16,
+     "markets": 4,
+     "mean": 0.0256
+    }
+   },
+   {
+    "cell": {
+     "st": "stable"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.0,
+      1.0
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": 0.5
+    },
+    "mo120": {
+     "ci90": [
+      -0.005,
+      0.075
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": 0.035
+    },
+    "mo300": {
+     "ci90": [
+      -0.235,
+      0.045
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": -0.095
+    },
+    "settled": {
+     "ci90": [
+      -0.19,
+      0.16
+     ],
+     "contracts": 4.0,
+     "fills": 2,
+     "markets": 2,
+     "mean": -0.015
+    }
+   },
+   {
+    "cell": {
+     "st": "strengthening"
+    },
+    "hit_rate": {
+     "ci90": [
+      0.1739,
+      0.7188
+     ],
+     "contracts": 56.0,
+     "fills": 28,
+     "markets": 7,
+     "mean": 0.4643
+    },
+    "mo120": {
+     "ci90": [
+      -0.0189,
+      0.0486
+     ],
+     "contracts": 50.0,
+     "fills": 25,
+     "markets": 7,
+     "mean": 0.0103
+    },
+    "mo300": {
+     "ci90": [
+      -0.0199,
+      0.0576
+     ],
+     "contracts": 44.0,
+     "fills": 22,
+     "markets": 7,
+     "mean": 0.011
+    },
+    "settled": {
+     "ci90": [
+      -0.1904,
+      0.047
+     ],
+     "contracts": 56.0,
+     "fills": 28,
+     "markets": 7,
+     "mean": -0.0614
+    }
+   },
+   {
+    "cell": {
+     "st": "unknown"
+    },
+    "hit_rate": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": 0.0
+    },
+    "mo120": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.065
+    },
+    "mo300": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.085
+    },
+    "settled": {
+     "ci90": [
+      null,
+      null
+     ],
+     "contracts": 2.0,
+     "fills": 1,
+     "markets": 1,
+     "mean": -0.28
+    }
+   }
+  ]
+ },
+ "tests": {
+  "HIST_28nov|deteriorating - (stable+strengthening)|mo120": {
+   "ci90": [
+    -0.0179,
+    0.0468
+   ],
+   "diff": 0.0155,
+   "excludes_0": false,
+   "markets": [
+    13,
+    13
+   ]
+  },
+  "HIST_28nov|deteriorating - (stable+strengthening)|mo300": {
+   "ci90": [
+    -0.059,
+    0.055
+   ],
+   "diff": 0.0004,
+   "excludes_0": false,
+   "markets": [
+    13,
+    13
+   ]
+  },
+  "HIST_28nov|deteriorating - (stable+strengthening)|settled": {
+   "ci90": [
+    -0.3123,
+    0.309
+   ],
+   "diff": 0.0231,
+   "excludes_0": false,
+   "markets": [
+    13,
+    13
+   ]
+  },
+  "HIST_28nov|gt65 - 35to65|mo120": {
+   "ci90": [
+    -0.0619,
+    0.0079
+   ],
+   "diff": -0.0292,
+   "excludes_0": false,
+   "markets": [
+    9,
+    14
+   ]
+  },
+  "HIST_28nov|gt65 - 35to65|mo300": {
+   "ci90": [
+    -0.0923,
+    0.0141
+   ],
+   "diff": -0.04,
+   "excludes_0": false,
+   "markets": [
+    9,
+    14
+   ]
+  },
+  "HIST_28nov|gt65 - 35to65|settled": {
+   "ci90": [
+    -0.3105,
+    0.3746
+   ],
+   "diff": 0.0483,
+   "excludes_0": false,
+   "markets": [
+    9,
+    14
+   ]
+  },
+  "HIST_28nov|gt65 - lt35|mo120": {
+   "ci90": [
+    -0.035,
+    0.026
+   ],
+   "diff": -0.0071,
+   "excludes_0": false,
+   "markets": [
+    9,
+    3
+   ]
+  },
+  "HIST_28nov|gt65 - lt35|mo300": {
+   "ci90": [
+    -0.0152,
+    0.0827
+   ],
+   "diff": 0.0363,
+   "excludes_0": false,
+   "markets": [
+    9,
+    3
+   ]
+  },
+  "HIST_28nov|gt65 - lt35|settled": {
+   "ci90": [
+    0.0075,
+    0.5151
+   ],
+   "diff": 0.2998,
+   "excludes_0": true,
+   "markets": [
+    9,
+    3
+   ]
+  },
+  "HIST_28nov|live - pregame|mo120": null,
+  "HIST_28nov|live - pregame|settled": null,
+  "HIST_28nov|lt35 - 35to65|mo120": {
+   "ci90": [
+    -0.0462,
+    0.0038
+   ],
+   "diff": -0.0221,
+   "excludes_0": false,
+   "markets": [
+    3,
+    14
+   ]
+  },
+  "HIST_28nov|lt35 - 35to65|mo300": {
+   "ci90": [
+    -0.1199,
+    -0.027
+   ],
+   "diff": -0.0763,
+   "excludes_0": true,
+   "markets": [
+    3,
+    14
+   ]
+  },
+  "HIST_28nov|lt35 - 35to65|settled": {
+   "ci90": [
+    -0.4925,
+    -0.0469
+   ],
+   "diff": -0.2515,
+   "excludes_0": true,
+   "markets": [
+    3,
+    14
+   ]
+  },
+  "HIST_28nov|strengthening - stable|mo120": {
+   "ci90": [
+    -0.0412,
+    0.0829
+   ],
+   "diff": 0.0323,
+   "excludes_0": false,
+   "markets": [
+    10,
+    5
+   ]
+  },
+  "HIST_28nov|strengthening - stable|mo300": {
+   "ci90": [
+    -0.0753,
+    0.1271
+   ],
+   "diff": 0.0458,
+   "excludes_0": false,
+   "markets": [
+    10,
+    5
+   ]
+  },
+  "HIST_28nov|strengthening - stable|settled": {
+   "ci90": [
+    0.0257,
+    0.8171
+   ],
+   "diff": 0.4405,
+   "excludes_0": true,
+   "markets": [
+    10,
+    5
+   ]
+  },
+  "IS_21nov|deteriorating - (stable+strengthening)|mo120": {
+   "ci90": [
+    -0.0721,
+    -0.0036
+   ],
+   "diff": -0.0268,
+   "excludes_0": true,
+   "markets": [
+    6,
+    14
+   ]
+  },
+  "IS_21nov|deteriorating - (stable+strengthening)|mo300": {
+   "ci90": [
+    -0.0518,
+    0.0168
+   ],
+   "diff": -0.0127,
+   "excludes_0": false,
+   "markets": [
+    6,
+    14
+   ]
+  },
+  "IS_21nov|deteriorating - (stable+strengthening)|settled": {
+   "ci90": [
+    -0.0854,
+    0.6853
+   ],
+   "diff": 0.3067,
+   "excludes_0": false,
+   "markets": [
+    6,
+    14
+   ]
+  },
+  "IS_21nov|gt65 - 35to65|mo120": {
+   "ci90": [
+    -0.0138,
+    0.0575
+   ],
+   "diff": 0.0157,
+   "excludes_0": false,
+   "markets": [
+    7,
+    9
+   ]
+  },
+  "IS_21nov|gt65 - 35to65|mo300": {
+   "ci90": [
+    -0.0454,
+    0.0538
+   ],
+   "diff": 0.0142,
+   "excludes_0": false,
+   "markets": [
+    7,
+    9
+   ]
+  },
+  "IS_21nov|gt65 - 35to65|settled": {
+   "ci90": [
+    -0.0988,
+    0.4189
+   ],
+   "diff": 0.172,
+   "excludes_0": false,
+   "markets": [
+    7,
+    9
+   ]
+  },
+  "IS_21nov|gt65 - lt35|mo120": {
+   "ci90": [
+    -0.0549,
+    0.0867
+   ],
+   "diff": 0.0008,
+   "excludes_0": false,
+   "markets": [
+    7,
+    4
+   ]
+  },
+  "IS_21nov|gt65 - lt35|mo300": {
+   "ci90": [
+    -0.0862,
+    0.0451
+   ],
+   "diff": -0.0062,
+   "excludes_0": false,
+   "markets": [
+    7,
+    4
+   ]
+  },
+  "IS_21nov|gt65 - lt35|settled": {
+   "ci90": [
+    -0.6602,
+    0.1353
+   ],
+   "diff": -0.3569,
+   "excludes_0": false,
+   "markets": [
+    7,
+    4
+   ]
+  },
+  "IS_21nov|live - pregame|mo120": null,
+  "IS_21nov|live - pregame|settled": null,
+  "IS_21nov|lt35 - 35to65|mo120": {
+   "ci90": [
+    -0.0488,
+    0.0668
+   ],
+   "diff": 0.0149,
+   "excludes_0": false,
+   "markets": [
+    4,
+    9
+   ]
+  },
+  "IS_21nov|lt35 - 35to65|mo300": {
+   "ci90": [
+    -0.0227,
+    0.0715
+   ],
+   "diff": 0.0204,
+   "excludes_0": false,
+   "markets": [
+    4,
+    9
+   ]
+  },
+  "IS_21nov|lt35 - 35to65|settled": {
+   "ci90": [
+    0.0303,
+    0.8791
+   ],
+   "diff": 0.5289,
+   "excludes_0": true,
+   "markets": [
+    4,
+    9
+   ]
+  },
+  "IS_21nov|strengthening - stable|mo120": {
+   "ci90": [
+    -0.0263,
+    0.0376
+   ],
+   "diff": 0.0112,
+   "excludes_0": false,
+   "markets": [
+    11,
+    6
+   ]
+  },
+  "IS_21nov|strengthening - stable|mo300": {
+   "ci90": [
+    -0.0506,
+    0.0407
+   ],
+   "diff": -0.0062,
+   "excludes_0": false,
+   "markets": [
+    11,
+    6
+   ]
+  },
+  "IS_21nov|strengthening - stable|settled": {
+   "ci90": [
+    -0.3416,
+    0.3664
+   ],
+   "diff": -0.0165,
+   "excludes_0": false,
+   "markets": [
+    11,
+    6
+   ]
+  },
+  "OOS_30nov|deteriorating - (stable+strengthening)|mo120": {
+   "ci90": [
+    -0.0731,
+    0.2955
+   ],
+   "diff": 0.0547,
+   "excludes_0": false,
+   "markets": [
+    6,
+    4
+   ]
+  },
+  "OOS_30nov|deteriorating - (stable+strengthening)|mo300": {
+   "ci90": [
+    -0.0967,
+    -0.0178
+   ],
+   "diff": -0.0659,
+   "excludes_0": true,
+   "markets": [
+    5,
+    3
+   ]
+  },
+  "OOS_30nov|deteriorating - (stable+strengthening)|settled": {
+   "ci90": [
+    -0.462,
+    0.6969
+   ],
+   "diff": 0.0218,
+   "excludes_0": false,
+   "markets": [
+    4,
+    3
+   ]
+  },
+  "OOS_30nov|gt65 - 35to65|mo120": null,
+  "OOS_30nov|gt65 - 35to65|mo300": null,
+  "OOS_30nov|gt65 - 35to65|settled": null,
+  "OOS_30nov|gt65 - lt35|mo120": null,
+  "OOS_30nov|gt65 - lt35|mo300": null,
+  "OOS_30nov|gt65 - lt35|settled": null,
+  "OOS_30nov|live - pregame|mo120": {
+   "ci90": [
+    -0.0517,
+    0.0262
+   ],
+   "diff": -0.0144,
+   "excludes_0": false,
+   "markets": [
+    8,
+    2
+   ]
+  },
+  "OOS_30nov|live - pregame|settled": {
+   "ci90": [
+    0.094,
+    0.5628
+   ],
+   "diff": 0.283,
+   "excludes_0": true,
+   "markets": [
+    5,
+    2
+   ]
+  },
+  "OOS_30nov|lt35 - 35to65|mo120": {
+   "ci90": [
+    0.0379,
+    0.4133
+   ],
+   "diff": 0.1691,
+   "excludes_0": true,
+   "markets": [
+    6,
+    4
+   ]
+  },
+  "OOS_30nov|lt35 - 35to65|mo300": {
+   "ci90": [
+    -0.0365,
+    0.0906
+   ],
+   "diff": 0.0348,
+   "excludes_0": false,
+   "markets": [
+    5,
+    3
+   ]
+  },
+  "OOS_30nov|lt35 - 35to65|settled": {
+   "ci90": [
+    0.197,
+    0.9176
+   ],
+   "diff": 0.5392,
+   "excludes_0": true,
+   "markets": [
+    3,
+    4
+   ]
+  },
+  "OOS_30nov|strengthening - stable|mo120": {
+   "ci90": [
+    -0.55,
+    0.0414
+   ],
+   "diff": -0.1573,
+   "excludes_0": false,
+   "markets": [
+    2,
+    2
+   ]
+  },
+  "OOS_30nov|strengthening - stable|mo300": null,
+  "OOS_30nov|strengthening - stable|settled": null,
+  "PRE_POOLED|deteriorating - (stable+strengthening)|mo120": {
+   "ci90": [
+    -0.0432,
+    0.0042
+   ],
+   "diff": -0.0185,
+   "excludes_0": false,
+   "markets": [
+    23,
+    34
+   ]
+  },
+  "PRE_POOLED|deteriorating - (stable+strengthening)|mo300": {
+   "ci90": [
+    -0.0209,
+    0.0351
+   ],
+   "diff": 0.0082,
+   "excludes_0": false,
+   "markets": [
+    23,
+    34
+   ]
+  },
+  "PRE_POOLED|deteriorating - (stable+strengthening)|settled": {
+   "ci90": [
+    -0.0779,
+    0.3543
+   ],
+   "diff": 0.1455,
+   "excludes_0": false,
+   "markets": [
+    23,
+    34
+   ]
+  },
+  "PRE_POOLED|gt65 - 35to65|mo120": {
+   "ci90": [
+    -0.0333,
+    0.0107
+   ],
+   "diff": -0.0131,
+   "excludes_0": false,
+   "markets": [
+    21,
+    26
+   ]
+  },
+  "PRE_POOLED|gt65 - 35to65|mo300": {
+   "ci90": [
+    -0.0755,
+    -0.0035
+   ],
+   "diff": -0.0409,
+   "excludes_0": true,
+   "markets": [
+    20,
+    25
+   ]
+  },
+  "PRE_POOLED|gt65 - 35to65|settled": {
+   "ci90": [
+    -0.0414,
+    0.2465
+   ],
+   "diff": 0.1145,
+   "excludes_0": false,
+   "markets": [
+    31,
+    61
+   ]
+  },
+  "PRE_POOLED|gt65 - lt35|mo120": {
+   "ci90": [
+    -0.0615,
+    0.0015
+   ],
+   "diff": -0.0347,
+   "excludes_0": false,
+   "markets": [
+    21,
+    13
+   ]
+  },
+  "PRE_POOLED|gt65 - lt35|mo300": {
+   "ci90": [
+    -0.0698,
+    0.0057
+   ],
+   "diff": -0.0349,
+   "excludes_0": false,
+   "markets": [
+    20,
+    13
+   ]
+  },
+  "PRE_POOLED|gt65 - lt35|settled": {
+   "ci90": [
+    -0.1337,
+    0.2999
+   ],
+   "diff": 0.097,
+   "excludes_0": false,
+   "markets": [
+    31,
+    25
+   ]
+  },
+  "PRE_POOLED|lt35 - 35to65|mo120": {
+   "ci90": [
+    -0.0122,
+    0.0482
+   ],
+   "diff": 0.0215,
+   "excludes_0": false,
+   "markets": [
+    13,
+    26
+   ]
+  },
+  "PRE_POOLED|lt35 - 35to65|mo300": {
+   "ci90": [
+    -0.0464,
+    0.0287
+   ],
+   "diff": -0.006,
+   "excludes_0": false,
+   "markets": [
+    13,
+    25
+   ]
+  },
+  "PRE_POOLED|lt35 - 35to65|settled": {
+   "ci90": [
+    -0.1711,
+    0.212
+   ],
+   "diff": 0.0175,
+   "excludes_0": false,
+   "markets": [
+    25,
+    61
+   ]
+  },
+  "PRE_POOLED|strengthening - stable|mo120": {
+   "ci90": [
+    -0.0231,
+    0.0476
+   ],
+   "diff": 0.0154,
+   "excludes_0": false,
+   "markets": [
+    28,
+    13
+   ]
+  },
+  "PRE_POOLED|strengthening - stable|mo300": {
+   "ci90": [
+    -0.0275,
+    0.0821
+   ],
+   "diff": 0.0268,
+   "excludes_0": false,
+   "markets": [
+    28,
+    13
+   ]
+  },
+  "PRE_POOLED|strengthening - stable|settled": {
+   "ci90": [
+    -0.0783,
+    0.4023
+   ],
+   "diff": 0.1517,
+   "excludes_0": false,
+   "markets": [
+    28,
+    13
+   ]
+  },
+  "REAL_22_27nov|gt65 - 35to65|mo120": null,
+  "REAL_22_27nov|gt65 - 35to65|mo300": null,
+  "REAL_22_27nov|gt65 - 35to65|settled": {
+   "ci90": [
+    -0.2112,
+    0.3719
+   ],
+   "diff": 0.0583,
+   "excludes_0": false,
+   "markets": [
+    10,
+    35
+   ]
+  },
+  "REAL_22_27nov|gt65 - lt35|mo120": null,
+  "REAL_22_27nov|gt65 - lt35|mo300": null,
+  "REAL_22_27nov|gt65 - lt35|settled": {
+   "ci90": [
+    -0.1493,
+    0.5002
+   ],
+   "diff": 0.1597,
+   "excludes_0": false,
+   "markets": [
+    10,
+    12
+   ]
+  },
+  "REAL_22_27nov|live - pregame|mo120": null,
+  "REAL_22_27nov|live - pregame|settled": {
+   "ci90": [
+    -0.214,
+    0.2821
+   ],
+   "diff": 0.0851,
+   "excludes_0": false,
+   "markets": [
+    34,
+    8
+   ]
+  },
+  "REAL_22_27nov|lt35 - 35to65|mo120": null,
+  "REAL_22_27nov|lt35 - 35to65|mo300": null,
+  "REAL_22_27nov|lt35 - 35to65|settled": {
+   "ci90": [
+    -0.2441,
+    0.0979
+   ],
+   "diff": -0.1014,
+   "excludes_0": false,
+   "markets": [
+    12,
+    35
+   ]
+  },
+  "TENNIS_30nov|deteriorating - (stable+strengthening)|mo120": {
+   "ci90": [
+    -0.1007,
+    -0.0031
+   ],
+   "diff": -0.0521,
+   "excludes_0": true,
+   "markets": [
+    4,
+    7
+   ]
+  },
+  "TENNIS_30nov|deteriorating - (stable+strengthening)|mo300": {
+   "ci90": [
+    0.014,
+    0.1042
+   ],
+   "diff": 0.0645,
+   "excludes_0": true,
+   "markets": [
+    4,
+    7
+   ]
+  },
+  "TENNIS_30nov|deteriorating - (stable+strengthening)|settled": {
+   "ci90": [
+    -0.3345,
+    0.5
+   ],
+   "diff": 0.084,
+   "excludes_0": false,
+   "markets": [
+    4,
+    7
+   ]
+  },
+  "TENNIS_30nov|gt65 - 35to65|mo120": {
+   "ci90": [
+    -0.019,
+    0.0934
+   ],
+   "diff": 0.0131,
+   "excludes_0": false,
+   "markets": [
+    5,
+    3
+   ]
+  },
+  "TENNIS_30nov|gt65 - 35to65|mo300": {
+   "ci90": [
+    -0.2872,
+    -0.0396
+   ],
+   "diff": -0.1251,
+   "excludes_0": true,
+   "markets": [
+    4,
+    2
+   ]
+  },
+  "TENNIS_30nov|gt65 - 35to65|settled": {
+   "ci90": [
+    -0.1988,
+    0.622
+   ],
+   "diff": 0.1371,
+   "excludes_0": false,
+   "markets": [
+    5,
+    3
+   ]
+  },
+  "TENNIS_30nov|gt65 - lt35|mo120": {
+   "ci90": [
+    -0.091,
+    -0.0135
+   ],
+   "diff": -0.0589,
+   "excludes_0": true,
+   "markets": [
+    5,
+    6
+   ]
+  },
+  "TENNIS_30nov|gt65 - lt35|mo300": {
+   "ci90": [
+    -0.1136,
+    -0.0054
+   ],
+   "diff": -0.0624,
+   "excludes_0": true,
+   "markets": [
+    4,
+    6
+   ]
+  },
+  "TENNIS_30nov|gt65 - lt35|settled": {
+   "ci90": [
+    0.0379,
+    0.4103
+   ],
+   "diff": 0.2933,
+   "excludes_0": true,
+   "markets": [
+    5,
+    6
+   ]
+  },
+  "TENNIS_30nov|live - pregame|mo120": null,
+  "TENNIS_30nov|live - pregame|settled": null,
+  "TENNIS_30nov|lt35 - 35to65|mo120": {
+   "ci90": [
+    0.0277,
+    0.1578
+   ],
+   "diff": 0.072,
+   "excludes_0": true,
+   "markets": [
+    6,
+    3
+   ]
+  },
+  "TENNIS_30nov|lt35 - 35to65|mo300": {
+   "ci90": [
+    -0.2341,
+    0.0199
+   ],
+   "diff": -0.0628,
+   "excludes_0": false,
+   "markets": [
+    6,
+    2
+   ]
+  },
+  "TENNIS_30nov|lt35 - 35to65|settled": {
+   "ci90": [
+    -0.3808,
+    0.2506
+   ],
+   "diff": -0.1562,
+   "excludes_0": false,
+   "markets": [
+    6,
+    3
+   ]
+  },
+  "TENNIS_30nov|strengthening - stable|mo120": {
+   "ci90": [
+    -0.0775,
+    0.0335
+   ],
+   "diff": -0.0247,
+   "excludes_0": false,
+   "markets": [
+    7,
+    2
+   ]
+  },
+  "TENNIS_30nov|strengthening - stable|mo300": {
+   "ci90": [
+    -0.0471,
+    0.2717
+   ],
+   "diff": 0.106,
+   "excludes_0": false,
+   "markets": [
+    7,
+    2
+   ]
+  },
+  "TENNIS_30nov|strengthening - stable|settled": {
+   "ci90": [
+    -0.2841,
+    0.1779
+   ],
+   "diff": -0.0464,
+   "excludes_0": false,
+   "markets": [
+    7,
+    2
+   ]
+  }
+ }
+}

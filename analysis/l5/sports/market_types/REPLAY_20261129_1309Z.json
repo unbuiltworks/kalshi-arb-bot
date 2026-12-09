@@ -1,0 +1,320 @@
+{
+ "ALL|prop": {
+  "queue": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "through": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "touch": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "ALL|spread": {
+  "queue": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "through": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "touch": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "ALL|total": {
+  "queue": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "through": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "touch": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "cbb|spread": {
+  "queue": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 4,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "through": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 4,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "touch": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 4,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "cbb|total": {
+  "queue": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 4,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "through": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 4,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "touch": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 4,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "cfb|spread": {
+  "queue": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 18,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "through": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 18,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "touch": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 18,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "cfb|total": {
+  "queue": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 19,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "through": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 19,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "touch": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 19,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "nba|prop": {
+  "queue": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 1,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "through": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 1,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "touch": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 1,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "nhl|spread": {
+  "queue": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 3,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "through": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 3,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "touch": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 3,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "nhl|total": {
+  "queue": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 4,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "through": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 4,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "touch": {
+   "fills": 0,
+   "marked_n": 0,
+   "marked_pnl": 0.0,
+   "markets": 4,
+   "matched": 0.0,
+   "residual": 0.0,
+   "se": NaN,
+   "settled_n": 0,
+   "settled_pnl": 0,
+   "traded": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ }
+}

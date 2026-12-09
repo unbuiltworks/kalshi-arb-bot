@@ -1,0 +1,327 @@
+{
+ "labels": "SIMULATED (no invention) / MODELED (queue model, exit model); nothing here is realized",
+ "params": {
+  "threshold": "0.02",
+  "max_age_s": "2",
+  "max_band": "0.06",
+  "exclude_sources": "market",
+  "full_mult": "2",
+  "conf_floor": "0.5",
+  "touch_mult": "2",
+  "reduce_margin": "0.01",
+  "reduce_edge": "0",
+  "fills_per_contract_h": "0.5",
+  "adverse_usd": "0.01",
+  "reward_q": "0.5",
+  "reward_offset_frac": "0.5",
+  "reward_led_max_loss_pc": "0.01",
+  "reward_led_min_p_clear": "0.6",
+  "exit_fill_p": "0.3",
+  "exit_as_usd": "0.01",
+  "exit_risk_lambda": "0.05",
+  "taker_slippage": "0.005",
+  "taker_theta": "0.0695"
+ },
+ "edge_mk30_corr": {
+  "U75": [
+   74,
+   0.7031302740721204
+  ],
+  "U43": [
+   43,
+   0.47363912670013164
+  ]
+ },
+ "U75_STRICT": {
+  "fills": 75,
+  "markets": 24,
+  "settled_old": -7.7204,
+  "SIMULATED_no_invention_settled_new": -7.7204,
+  "kept_fills": 75,
+  "avoided_fills": 0,
+  "accumulating_fills": 0,
+  "accumulating_settled_contracts_perc": [
+   0,
+   0,
+   null
+  ],
+  "accumulating_mk30_perc": null,
+  "accumulating_mk300_perc": null,
+  "avoided_settled_contracts_perc": [
+   0,
+   0,
+   null
+  ],
+  "avoided_mk30_perc": null,
+  "avoided_mk300_perc": null,
+  "kept_nonhedge_settled_contracts_perc": [
+   -8.4834,
+   67.22,
+   -0.1262
+  ],
+  "MODELED_queue_replenish_fills": 0,
+  "MODELED_queue_replenish_contracts": 0,
+  "MODELED_queue_replenish_settled": 0,
+  "MODELED_exit_evaluations": 0,
+  "MODELED_exit_decisions": {},
+  "MODELED_exit_best_incl_taker": {},
+  "MODELED_maker_exit_filled": 0,
+  "MODELED_exit_settled_delta": 0,
+  "total_with_MODELED": -7.7204,
+  "bootstrap_by_market_90": {
+   "sim_delta": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "sim_plus_modeled_delta": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "U75_ASSUMED_FRESH": {
+  "fills": 75,
+  "markets": 24,
+  "settled_old": -7.7204,
+  "SIMULATED_no_invention_settled_new": -6.9189,
+  "kept_fills": 19,
+  "avoided_fills": 56,
+  "accumulating_fills": 16,
+  "accumulating_settled_contracts_perc": [
+   -5.5046,
+   19.994,
+   -0.2753
+  ],
+  "accumulating_mk30_perc": 0.0252,
+  "accumulating_mk300_perc": -0.0314,
+  "avoided_settled_contracts_perc": [
+   -0.295,
+   64.4,
+   -0.0046
+  ],
+  "avoided_mk30_perc": -0.0092,
+  "avoided_mk300_perc": -0.0236,
+  "kept_nonhedge_settled_contracts_perc": [
+   -5.5046,
+   19.994,
+   -0.2753
+  ],
+  "MODELED_queue_replenish_fills": 0,
+  "MODELED_queue_replenish_contracts": 0,
+  "MODELED_queue_replenish_settled": 0,
+  "MODELED_exit_evaluations": 2,
+  "MODELED_exit_decisions": {
+   "maker_exit": 2
+  },
+  "MODELED_exit_best_incl_taker": {
+   "taker_exit": 1,
+   "maker_exit": 1
+  },
+  "MODELED_maker_exit_filled": 1,
+  "MODELED_exit_settled_delta": 0.472,
+  "total_with_MODELED": -6.4469,
+  "bootstrap_by_market_90": {
+   "sim_delta": [
+    0.8015,
+    -4.254,
+    5.8967
+   ],
+   "sim_plus_modeled_delta": [
+    1.2735,
+    -4.0027,
+    6.428
+   ]
+  }
+ },
+ "U75_per_campaign": {
+  "c04": {
+   "fills": 8,
+   "accum": 0,
+   "avoided": 8,
+   "old": 0.54,
+   "new": 0
+  },
+  "c05": {
+   "fills": 9,
+   "accum": 0,
+   "avoided": 9,
+   "old": 0.33,
+   "new": 0
+  },
+  "c06": {
+   "fills": 2,
+   "accum": 0,
+   "avoided": 2,
+   "old": 0.03,
+   "new": 0
+  },
+  "c09": {
+   "fills": 1,
+   "accum": 0,
+   "avoided": 1,
+   "old": 0.46,
+   "new": 0
+  },
+  "c10": {
+   "fills": 5,
+   "accum": 0,
+   "avoided": 5,
+   "old": 0.375,
+   "new": 0
+  },
+  "c11": {
+   "fills": 5,
+   "accum": 1,
+   "avoided": 3,
+   "old": 0.12,
+   "new": 0.0456
+  },
+  "c12": {
+   "fills": 2,
+   "accum": 1,
+   "avoided": 1,
+   "old": -1.19,
+   "new": -0.44
+  },
+  "c14": {
+   "fills": 20,
+   "accum": 13,
+   "avoided": 6,
+   "old": -6.2974,
+   "new": -6.5326
+  },
+  "d01": {
+   "fills": 3,
+   "accum": 0,
+   "avoided": 3,
+   "old": -1.42,
+   "new": 0
+  },
+  "d02": {
+   "fills": 20,
+   "accum": 1,
+   "avoided": 18,
+   "old": -0.668,
+   "new": 0.0081
+  }
+ },
+ "U43_STRICT": {
+  "fills": 43,
+  "markets": 18,
+  "settled_old": -7.9564,
+  "SIMULATED_no_invention_settled_new": -6.0424,
+  "kept_fills": 39,
+  "avoided_fills": 4,
+  "accumulating_fills": 0,
+  "accumulating_settled_contracts_perc": [
+   0,
+   0,
+   null
+  ],
+  "accumulating_mk30_perc": null,
+  "accumulating_mk300_perc": null,
+  "avoided_settled_contracts_perc": [
+   -2.292,
+   6.2,
+   -0.3697
+  ],
+  "avoided_mk30_perc": -0.0256,
+  "avoided_mk300_perc": -0.0815,
+  "kept_nonhedge_settled_contracts_perc": [
+   -8.5144,
+   35.82,
+   -0.2377
+  ],
+  "MODELED_queue_replenish_fills": 0,
+  "MODELED_queue_replenish_contracts": 0,
+  "MODELED_queue_replenish_settled": 0,
+  "MODELED_exit_evaluations": 0,
+  "MODELED_exit_decisions": {},
+  "MODELED_exit_best_incl_taker": {},
+  "MODELED_maker_exit_filled": 0,
+  "MODELED_exit_settled_delta": 0,
+  "total_with_MODELED": -6.0424,
+  "bootstrap_by_market_90": {
+   "sim_delta": [
+    1.914,
+    -0.432,
+    4.374
+   ],
+   "sim_plus_modeled_delta": [
+    1.914,
+    -0.392,
+    4.414
+   ]
+  }
+ },
+ "U43_ASSUMED_FRESH": {
+  "fills": 43,
+  "markets": 18,
+  "settled_old": -7.9564,
+  "SIMULATED_no_invention_settled_new": -3.1996,
+  "kept_fills": 7,
+  "avoided_fills": 36,
+  "accumulating_fills": 7,
+  "accumulating_settled_contracts_perc": [
+   -3.1996,
+   7.474,
+   -0.4281
+  ],
+  "accumulating_mk30_perc": 0.0099,
+  "accumulating_mk300_perc": 0.0134,
+  "avoided_settled_contracts_perc": [
+   -4.249,
+   41.2,
+   -0.1031
+  ],
+  "avoided_mk30_perc": -0.0094,
+  "avoided_mk300_perc": -0.0107,
+  "kept_nonhedge_settled_contracts_perc": [
+   -3.1996,
+   7.474,
+   -0.4281
+  ],
+  "MODELED_queue_replenish_fills": 0,
+  "MODELED_queue_replenish_contracts": 0,
+  "MODELED_queue_replenish_settled": 0,
+  "MODELED_exit_evaluations": 1,
+  "MODELED_exit_decisions": {
+   "maker_exit": 1
+  },
+  "MODELED_exit_best_incl_taker": {
+   "taker_exit": 1
+  },
+  "MODELED_maker_exit_filled": 1,
+  "MODELED_exit_settled_delta": 0.472,
+  "total_with_MODELED": -2.7276,
+  "bootstrap_by_market_90": {
+   "sim_delta": [
+    4.7568,
+    -0.3742,
+    10.024
+   ],
+   "sim_plus_modeled_delta": [
+    5.2288,
+    0.144,
+    10.369
+   ]
+  }
+ },
+ "MODELED_tape_scan": {
+  "label": "MODELED (queue model; bid = mid - 0.005 ASSUMED)",
+  "candidates_edge_active": 126,
+  "modeled_fills": 8,
+  "modeled_contracts": 1.93,
+  "modeled_settled": 0.0485,
+  "settled_per_contract": 0.0251,
+  "markets": 4,
+  "bootstrap_by_market_90": [
+   -0.1994,
+   0.286
+  ],
+  "edge_vs_mk30_corr_all_candidates": 0.6585561779403197,
+  "n_mk30": 110
+ }
+}

@@ -1,0 +1,439 @@
+{
+ "calibration": "event-split estimate x lognormal(mean 1/2.6, sd 0.48 dex) - applied once",
+ "runs": [
+  {
+   "n_matches": 0,
+   "crypto": "existing_clip2_cap$1",
+   "modeled_reward_mean": 0.021741237356663508,
+   "modeled_reward_p10_p50_p90": [
+    0.009154708931646431,
+    0.01805836543504402,
+    0.03772997347559164
+   ],
+   "payable_mean": 0.0,
+   "p_day_total_ge_1": 0.0,
+   "inventory_cost_mean": 0.0451505472941949,
+   "net_mean": -0.0451505472941949,
+   "net_p05": -0.07012308688202784,
+   "net_p95": -0.01957712773866952,
+   "p_net_positive": 0.0,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 0,
+   "crypto": "dollar1_per_leg",
+   "modeled_reward_mean": 0.15766434516119401,
+   "modeled_reward_p10_p50_p90": [
+    0.06519711567699535,
+    0.12899372607128318,
+    0.2764129982799614
+   ],
+   "payable_mean": 0.0021654760482702853,
+   "p_day_total_ge_1": 0.0016,
+   "inventory_cost_mean": 0.8237775822820925,
+   "net_mean": -0.8216121062338223,
+   "net_p05": -1.2001395677324198,
+   "net_p95": -0.4464542114998271,
+   "p_net_positive": 0.00155,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 4,
+   "crypto": null,
+   "modeled_reward_mean": 0.598224187668588,
+   "modeled_reward_p10_p50_p90": [
+    0.19500850029403954,
+    0.46363858455702023,
+    1.1339411787134648
+   ],
+   "payable_mean": 0.20920510676338167,
+   "p_day_total_ge_1": 0.1354,
+   "inventory_cost_mean": 3.2641439290058454,
+   "net_mean": -3.054938822242464,
+   "net_p05": -4.371148769100649,
+   "net_p95": -1.5114886664091955,
+   "p_net_positive": 0.0063,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 4,
+   "crypto": "existing_clip2_cap$1",
+   "modeled_reward_mean": 0.620081353541366,
+   "modeled_reward_p10_p50_p90": [
+    0.21804311521105219,
+    0.48449206279718304,
+    1.1587128146440664
+   ],
+   "payable_mean": 0.21656563900327533,
+   "p_day_total_ge_1": 0.139,
+   "inventory_cost_mean": 3.3072257313131463,
+   "net_mean": -3.090660092309871,
+   "net_p05": -4.405361048649501,
+   "net_p95": -1.4869955581323526,
+   "p_net_positive": 0.00565,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 4,
+   "crypto": "dollar1_per_leg",
+   "modeled_reward_mean": 0.753715404693215,
+   "modeled_reward_p10_p50_p90": [
+    0.32429688700740833,
+    0.6237109996412605,
+    1.308399351663306
+   ],
+   "payable_mean": 0.301085858770521,
+   "p_day_total_ge_1": 0.19955,
+   "inventory_cost_mean": 4.090826104480565,
+   "net_mean": -3.7897402457100444,
+   "net_p05": -5.215175402479084,
+   "net_p95": -2.049971206147461,
+   "p_net_positive": 0.00225,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 8,
+   "crypto": null,
+   "modeled_reward_mean": 1.1886693370288954,
+   "modeled_reward_p10_p50_p90": [
+    0.5413179755496711,
+    1.0196712736028606,
+    2.010881674239776
+   ],
+   "payable_mean": 0.8472053873875693,
+   "p_day_total_ge_1": 0.5157,
+   "inventory_cost_mean": 6.536807128105993,
+   "net_mean": -5.689601740718423,
+   "net_p05": -7.7681636671741785,
+   "net_p95": -3.4388256369970076,
+   "p_net_positive": 0.00155,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 8,
+   "crypto": "existing_clip2_cap$1",
+   "modeled_reward_mean": 1.2151638467418382,
+   "modeled_reward_p10_p50_p90": [
+    0.5661960843681921,
+    1.0461738131680147,
+    2.023797907354123
+   ],
+   "payable_mean": 0.8829310585946791,
+   "p_day_total_ge_1": 0.5374,
+   "inventory_cost_mean": 6.586658926502829,
+   "net_mean": -5.7037278679081505,
+   "net_p05": -7.8017592507684315,
+   "net_p95": -3.4395854487347854,
+   "p_net_positive": 0.00155,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 8,
+   "crypto": "dollar1_per_leg",
+   "modeled_reward_mean": 1.3620594159932369,
+   "modeled_reward_p10_p50_p90": [
+    0.6855987485239275,
+    1.188318663123857,
+    2.2150715479027236
+   ],
+   "payable_mean": 1.0955784688072787,
+   "p_day_total_ge_1": 0.65385,
+   "inventory_cost_mean": 7.372567996916903,
+   "net_mean": -6.276989528109625,
+   "net_p05": -8.469429813109036,
+   "net_p95": -3.9763931432282114,
+   "p_net_positive": 0.0006,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 16,
+   "crypto": null,
+   "modeled_reward_mean": 2.3726301280159054,
+   "modeled_reward_p10_p50_p90": [
+    1.3675607752566725,
+    2.1714152188069846,
+    3.586072092567994
+   ],
+   "payable_mean": 2.3579050540193314,
+   "p_day_total_ge_1": 0.9835,
+   "inventory_cost_mean": 13.072844679624222,
+   "net_mean": -10.71493962560489,
+   "net_p05": -13.388185981032077,
+   "net_p95": -7.97010865678287,
+   "p_net_positive": 0.0003,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 16,
+   "crypto": "existing_clip2_cap$1",
+   "modeled_reward_mean": 2.411940940918278,
+   "modeled_reward_p10_p50_p90": [
+    1.3994731759076173,
+    2.211049669678344,
+    3.627484680797652
+   ],
+   "payable_mean": 2.4000804797297857,
+   "p_day_total_ge_1": 0.98665,
+   "inventory_cost_mean": 13.121975236123625,
+   "net_mean": -10.721894756393839,
+   "net_p05": -13.412230825395495,
+   "net_p95": -7.92304546715032,
+   "p_net_positive": 0.0002,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 16,
+   "crypto": "dollar1_per_leg",
+   "modeled_reward_mean": 2.5305347565430756,
+   "modeled_reward_p10_p50_p90": [
+    1.5244119356766732,
+    2.341614660482408,
+    3.7396285519123063
+   ],
+   "payable_mean": 2.5262122671359726,
+   "p_day_total_ge_1": 0.9953,
+   "inventory_cost_mean": 13.894465487936845,
+   "net_mean": -11.368253220800872,
+   "net_p05": -14.072050030872182,
+   "net_p95": -8.538540140561913,
+   "p_net_positive": 0.00025,
+   "calibration_error": "independent per market"
+  },
+  {
+   "n_matches": 0,
+   "crypto": "existing_clip2_cap$1",
+   "modeled_reward_mean": 0.021609937118074386,
+   "modeled_reward_p10_p50_p90": [
+    0.0028476526630644744,
+    0.011721567458466768,
+    0.048573221074640544
+   ],
+   "payable_mean": 0.0,
+   "p_day_total_ge_1": 0.0,
+   "inventory_cost_mean": 0.04525089108601872,
+   "net_mean": -0.04525089108601872,
+   "net_p05": -0.07042409280289927,
+   "net_p95": -0.020200105578687528,
+   "p_net_positive": 0.0,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 0,
+   "crypto": "dollar1_per_leg",
+   "modeled_reward_mean": 0.1582592075463527,
+   "modeled_reward_p10_p50_p90": [
+    0.021154450278947023,
+    0.08701721015323766,
+    0.35593267671763573
+   ],
+   "payable_mean": 0.02025146966259979,
+   "p_day_total_ge_1": 0.0131,
+   "inventory_cost_mean": 0.8255791086149002,
+   "net_mean": -0.8053276389523005,
+   "net_p05": -1.19436171928682,
+   "net_p95": -0.4154257295187668,
+   "p_net_positive": 0.01225,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 4,
+   "crypto": null,
+   "modeled_reward_mean": 0.5936027954412954,
+   "modeled_reward_p10_p50_p90": [
+    0.07514579170377503,
+    0.3204094061313637,
+    1.33854441859105
+   ],
+   "payable_mean": 0.31805887100393293,
+   "p_day_total_ge_1": 0.15445,
+   "inventory_cost_mean": 3.269215484572602,
+   "net_mean": -2.951156613568669,
+   "net_p05": -4.351040437663508,
+   "net_p95": -1.013256889476817,
+   "p_net_positive": 0.02015,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 4,
+   "crypto": "existing_clip2_cap$1",
+   "modeled_reward_mean": 0.6271732809154829,
+   "modeled_reward_p10_p50_p90": [
+    0.07861248598161089,
+    0.3335538853822605,
+    1.4042866203951896
+   ],
+   "payable_mean": 0.3465108362245515,
+   "p_day_total_ge_1": 0.1597,
+   "inventory_cost_mean": 3.3143672714366033,
+   "net_mean": -2.967856435212052,
+   "net_p05": -4.407492996994487,
+   "net_p95": -0.9405155372955911,
+   "p_net_positive": 0.0245,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 4,
+   "crypto": "dollar1_per_leg",
+   "modeled_reward_mean": 0.753684260241425,
+   "modeled_reward_p10_p50_p90": [
+    0.09764503140458644,
+    0.40664602114932624,
+    1.693490806495027
+   ],
+   "payable_mean": 0.4679064774963776,
+   "p_day_total_ge_1": 0.2123,
+   "inventory_cost_mean": 4.089243835793257,
+   "net_mean": -3.621337358296879,
+   "net_p05": -5.214884430714368,
+   "net_p95": -1.324327902194642,
+   "p_net_positive": 0.0206,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 8,
+   "crypto": null,
+   "modeled_reward_mean": 1.1858574071526624,
+   "modeled_reward_p10_p50_p90": [
+    0.1522856703147225,
+    0.6289032971951709,
+    2.6765720460803797
+   ],
+   "payable_mean": 0.9038393743814107,
+   "p_day_total_ge_1": 0.34205,
+   "inventory_cost_mean": 6.542676579391884,
+   "net_mean": -5.638837205010473,
+   "net_p05": -7.927787259908071,
+   "net_p95": -2.2623753056492495,
+   "p_net_positive": 0.01885,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 8,
+   "crypto": "existing_clip2_cap$1",
+   "modeled_reward_mean": 1.2062127041939257,
+   "modeled_reward_p10_p50_p90": [
+    0.15816665708966798,
+    0.6569002369298003,
+    2.664782552809875
+   ],
+   "payable_mean": 0.9252462056950252,
+   "p_day_total_ge_1": 0.35265,
+   "inventory_cost_mean": 6.591620697329504,
+   "net_mean": -5.666374491634479,
+   "net_p05": -7.9877550318775965,
+   "net_p95": -2.29223039386975,
+   "p_net_positive": 0.0196,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 8,
+   "crypto": "dollar1_per_leg",
+   "modeled_reward_mean": 1.3478754212239927,
+   "modeled_reward_p10_p50_p90": [
+    0.17604647249181937,
+    0.7158484124600718,
+    3.008459199808306
+   ],
+   "payable_mean": 1.0715331070333982,
+   "p_day_total_ge_1": 0.38495,
+   "inventory_cost_mean": 7.357132071530642,
+   "net_mean": -6.285598964497244,
+   "net_p05": -8.741318873079846,
+   "net_p95": -2.59931910489327,
+   "p_net_positive": 0.01865,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 16,
+   "crypto": null,
+   "modeled_reward_mean": 2.3669150481616645,
+   "modeled_reward_p10_p50_p90": [
+    0.3124257848617788,
+    1.2956732498672183,
+    5.259868084776454
+   ],
+   "payable_mean": 2.1496578244074884,
+   "p_day_total_ge_1": 0.58975,
+   "inventory_cost_mean": 13.089797524589557,
+   "net_mean": -10.940139700182069,
+   "net_p05": -14.695834141159967,
+   "net_p95": -4.89265000421972,
+   "p_net_positive": 0.01795,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 16,
+   "crypto": "existing_clip2_cap$1",
+   "modeled_reward_mean": 2.4123831602571184,
+   "modeled_reward_p10_p50_p90": [
+    0.31739630574226074,
+    1.3066184553578815,
+    5.417972221606976
+   ],
+   "payable_mean": 2.1972160606033158,
+   "p_day_total_ge_1": 0.595,
+   "inventory_cost_mean": 13.103114986500344,
+   "net_mean": -10.905898925897029,
+   "net_p05": -14.74685214328408,
+   "net_p95": -4.8412278830784095,
+   "p_net_positive": 0.01835,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 16,
+   "crypto": "dollar1_per_leg",
+   "modeled_reward_mean": 2.551867912434362,
+   "modeled_reward_p10_p50_p90": [
+    0.3391449059870484,
+    1.37709021061854,
+    5.593890164408528
+   ],
+   "payable_mean": 2.3440726125286435,
+   "p_day_total_ge_1": 0.6132,
+   "inventory_cost_mean": 13.89039255013737,
+   "net_mean": -11.546319937608727,
+   "net_p05": -15.53045530735391,
+   "net_p95": -5.113156776494492,
+   "p_net_positive": 0.01935,
+   "calibration_error": "one factor per day"
+  },
+  {
+   "n_matches": 8,
+   "crypto": "existing_clip2_cap$1",
+   "modeled_reward_mean": 1.2038534711253488,
+   "modeled_reward_p10_p50_p90": [
+    0.5655483338161983,
+    1.0433149216280855,
+    2.006089159332474
+   ],
+   "payable_mean": 0.8702460491706109,
+   "p_day_total_ge_1": 0.5347,
+   "inventory_cost_mean": 2.1680304396842645,
+   "net_mean": -1.2977843905136537,
+   "net_p05": -2.5395268375728186,
+   "net_p95": 0.3509183981475321,
+   "p_net_positive": 0.08625,
+   "calibration_error": "independent per market",
+   "sports_cost": "LOW sensitivity: grouping-agent per-market cost"
+  },
+  {
+   "n_matches": 16,
+   "crypto": "existing_clip2_cap$1",
+   "modeled_reward_mean": 2.3977282273215015,
+   "modeled_reward_p10_p50_p90": [
+    1.384756504003434,
+    2.2003691632794453,
+    3.615243030250334
+   ],
+   "payable_mean": 2.3860408012643495,
+   "p_day_total_ge_1": 0.98685,
+   "inventory_cost_mean": 4.298283964653887,
+   "net_mean": -1.9122431633895378,
+   "net_p05": -3.3412057315003345,
+   "net_p95": 0.04432472524245562,
+   "p_net_positive": 0.0526,
+   "calibration_error": "independent per market",
+   "sports_cost": "LOW sensitivity: grouping-agent per-market cost"
+  }
+ ]
+}

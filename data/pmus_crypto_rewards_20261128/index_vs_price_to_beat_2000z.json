@@ -1,0 +1,38 @@
+{
+ "btc": {
+  "n": 60,
+  "avg_1s_closes": 59289.662833333336,
+  "priceToBeat": "59288.85",
+  "tickCounts": [
+   60
+  ],
+  "distinct_closes": 52
+ },
+ "eth": {
+  "n": 60,
+  "avg_1s_closes": 1645.712,
+  "priceToBeat": "1645.68",
+  "tickCounts": [
+   60
+  ],
+  "distinct_closes": 6
+ },
+ "sol": {
+  "n": 60,
+  "avg_1s_closes": 70.4894,
+  "priceToBeat": "70.4905",
+  "tickCounts": [
+   60
+  ],
+  "distinct_closes": 27
+ },
+ "xrp": {
+  "n": 60,
+  "avg_1s_closes": 0.9373636666666666,
+  "priceToBeat": "0.93738",
+  "tickCounts": [
+   60
+  ],
+  "distinct_closes": 9
+ }
+}

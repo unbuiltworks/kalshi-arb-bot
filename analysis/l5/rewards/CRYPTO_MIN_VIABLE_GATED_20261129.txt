@@ -1,0 +1,229 @@
+Daily-crypto reward lane - minimum viable size WITH the account's 10-contract touch gate (29 Nov 2026)
+Supersedes sections 1-2 of CRYPTO_MIN_VIABLE_20261129_RESULT.txt. MODELLED; nothing earned; no allocation verified.
+Produced by: TOUCH_GATE=1 python3 analysis/l5/rewards/crypto_min_viable.py <sample>
+Samples: 22 Nov 00:04-02:01Z (tape), 22 Nov 03:30-03:50Z (books), 29 Nov 02:20-02:34Z (books_daily_crypto_20261129_0220.jsonl.gz)
+
+sample: depth.jsonl.gz (with the 10-contract touch gate)
+  asset policy         qty     share    quot.   fills/d      cost  net whole / equal (reward under $1.00 = 0)
+  eth   1 tick back      1    0.021%      61%       0.0      0.05     -0.05 /    -0.05
+  eth   1 tick back      2    0.042%      61%       0.0      0.10     -0.10 /    -0.10
+  eth   1 tick back      5    0.104%      61%       0.0      0.26     -0.26 /    -0.26
+  eth   1 tick back     10    0.208%      61%       0.0      0.51     -0.51 /    -0.51
+  eth   1 tick back     25    0.516%      61%       0.0      1.27     -1.27 /    -1.27
+  eth   1 tick back     50    1.022%      61%       0.0      2.55     -1.02 /    -2.55
+  eth   1 tick back    100    2.005%      61%       0.0      5.10     -2.09 /    -4.10
+  eth   1 tick back    200    3.861%      61%       0.0     10.20     -4.41 /    -8.27
+  eth   1 tick back    400    7.199%      61%       0.0     20.40     -9.60 /   -16.80
+  eth   best price       1    0.080%      76%      24.7      0.05     -0.05 /    -0.05
+  eth   best price       2    0.160%      76%      49.4      0.10     -0.10 /    -0.10
+  eth   best price       5    0.399%      76%     123.6      0.26     -0.26 /    -0.26
+  eth   best price      10    0.793%      76%     231.6      0.52     +0.67 /    -0.52
+  eth   best price      25    1.944%      76%     231.6      1.30     +1.62 /    -1.30
+  eth   best price      50    3.768%      76%     231.6      2.60     +3.05 /    -0.72
+  eth   best price     100    7.107%      76%     231.6      5.20     +5.46 /    -1.65
+  eth   best price     200   12.810%      76%     231.6     10.40     +8.81 /    -4.00
+  eth   best price     400   21.536%      76%     231.6     20.80    +11.50 /   -10.03
+  sol   1 tick back      1    0.005%      15%       0.0      0.05     -0.05 /    -0.05
+  sol   1 tick back      2    0.011%      15%       0.0      0.10     -0.10 /    -0.10
+  sol   1 tick back      5    0.026%      15%       0.0      0.25     -0.25 /    -0.25
+  sol   1 tick back     10    0.052%      15%       0.0      0.50     -0.50 /    -0.50
+  sol   1 tick back     25    0.130%      15%       0.0      1.25     -1.25 /    -1.25
+  sol   1 tick back     50    0.258%      15%       0.0      2.50     -2.50 /    -2.50
+  sol   1 tick back    100    0.505%      15%       0.0      5.00     -5.00 /    -5.00
+  sol   1 tick back    200    0.972%      15%       0.0     10.00     -8.54 /   -10.00
+  sol   1 tick back    400    1.881%      15%       0.0     20.00    -17.18 /   -20.00
+  sol   best price       1    0.041%      50%      12.4      0.05     -0.05 /    -0.05
+  sol   best price       2    0.082%      50%      24.7      0.10     -0.10 /    -0.10
+  sol   best price       5    0.203%      50%      47.7      0.26     -0.26 /    -0.26
+  sol   best price      10    0.404%      50%      47.7      0.51     -0.51 /    -0.51
+  sol   best price      25    0.993%      50%      47.7      1.27     +0.21 /    -1.27
+  sol   best price      50    1.932%      50%      47.7      2.55     +0.35 /    -2.55
+  sol   best price     100    3.671%      50%      47.7      5.10     +0.41 /    -3.26
+  sol   best price     200    6.699%      50%      47.7     10.20     -0.15 /    -6.85
+  sol   best price     400   11.674%      51%      47.7     20.40     -2.89 /   -14.56
+  xrp   1 tick back      1    0.015%      24%       0.1      0.05     -0.05 /    -0.05
+  xrp   1 tick back      2    0.031%      24%       0.1      0.11     -0.11 /    -0.11
+  xrp   1 tick back      5    0.076%      24%       0.1      0.27     -0.27 /    -0.27
+  xrp   1 tick back     10    0.152%      24%       0.1      0.53     -0.53 /    -0.53
+  xrp   1 tick back     25    0.375%      24%       0.1      1.32     -1.32 /    -1.32
+  xrp   1 tick back     50    0.735%      24%       0.1      2.65     -1.55 /    -2.65
+  xrp   1 tick back    100    1.415%      24%       0.1      5.30     -3.18 /    -5.30
+  xrp   1 tick back    200    2.640%      24%       0.1     10.60     -6.64 /    -9.28
+  xrp   1 tick back    400    4.672%      24%       0.1     21.20    -14.19 /   -18.86
+  xrp   best price       1    0.122%      94%       0.1      0.05     -0.05 /    -0.05
+  xrp   best price       2    0.244%      94%       0.1      0.11     -0.11 /    -0.11
+  xrp   best price       5    0.606%      94%       0.1      0.27     -0.27 /    -0.27
+  xrp   best price      10    1.198%      94%       0.1      0.54     +1.26 /    -0.54
+  xrp   best price      25    2.901%      94%       0.1      1.35     +3.00 /    +0.10
+  xrp   best price      50    5.519%      94%       0.1      2.70     +5.58 /    +0.06
+  xrp   best price     100   10.105%      94%       0.1      5.40     +9.76 /    -0.35
+  xrp   best price     200   17.470%      94%       0.1     10.80    +15.40 /    -2.07
+  xrp   best price     400   28.026%      94%       0.1     21.60    +20.44 /    -7.59
+  minimum size with positive conservative net (market-scope floor):
+    eth  1 tick back  whole  none up to 400
+    eth  1 tick back  equal  none up to 400
+    eth  best price   whole  qty   10  capital $   9.90  worst leg $  5.20  reward $ 1.19/day
+    eth  best price   equal  none up to 400
+    sol  1 tick back  whole  none up to 400
+    sol  1 tick back  equal  none up to 400
+    sol  best price   whole  qty   25  capital $  24.25  worst leg $ 12.75  reward $ 1.49/day
+    sol  best price   equal  none up to 400
+    xrp  1 tick back  whole  none up to 400
+    xrp  1 tick back  equal  none up to 400
+    xrp  best price   whole  qty   10  capital $   9.80  worst leg $  5.40  reward $ 1.80/day
+    xrp  best price   equal  qty   25  capital $  24.50  worst leg $ 13.50  reward $ 1.45/day
+  programme-period floor (the three markets' rewards add up), same size in all three:
+    1 tick back  whole  none up to 400
+    1 tick back  equal  none up to 400
+    best price   whole  qty    5  capital $  14.70  worst $  7.85  reward $ 1.81  cost $ 0.79 /day
+    best price   equal  none up to 400
+
+sample: books_daily_crypto_20261122_live.jsonl.gz (with the 10-contract touch gate)
+  asset policy         qty     share    quot.   fills/d      cost  net whole / equal (reward under $1.00 = 0)
+  eth   1 tick back      1    0.041%      74%       0.0      0.07     -0.07 /    -0.07
+  eth   1 tick back      2    0.082%      74%       0.0      0.14     -0.14 /    -0.14
+  eth   1 tick back      5    0.205%      74%       0.0      0.36     -0.36 /    -0.36
+  eth   1 tick back     10    0.407%      74%       0.0      0.72     -0.72 /    -0.72
+  eth   1 tick back     25    1.006%      74%       0.0      1.80     -0.29 /    -1.80
+  eth   1 tick back     50    1.974%      74%       0.0      3.60     -0.64 /    -3.60
+  eth   1 tick back    100    3.803%      74%       0.0      7.20     -1.49 /    -5.30
+  eth   1 tick back    200    7.098%      74%       0.0     14.40     -3.75 /   -10.85
+  eth   1 tick back    400   12.582%      74%       0.0     28.80     -9.93 /   -22.51
+  eth   best price       1    0.158%      90%      72.0      0.07     -0.07 /    -0.07
+  eth   best price       2    0.315%      90%     144.1      0.15     -0.15 /    -0.15
+  eth   best price       5    0.782%      90%     360.1      0.38     +0.80 /    -0.38
+  eth   best price      10    1.544%      90%     720.3      0.75     +1.57 /    -0.75
+  eth   best price      25    3.720%      90%    1800.7      1.88     +3.71 /    -0.01
+  eth   best price      50    7.023%      90%    3601.4      3.75     +6.78 /    -0.24
+  eth   best price     100   12.667%      90%    7202.8      7.50    +11.50 /    -1.17
+  eth   best price     200   21.341%      90%   14405.6     15.00    +17.01 /    -4.33
+  eth   best price     400   32.947%      90%   22688.8     30.00    +19.42 /   -13.53
+  sol   1 tick back      1    0.067%      67%       0.0      0.07     -0.07 /    -0.07
+  sol   1 tick back      2    0.133%      67%       0.0      0.14     -0.14 /    -0.14
+  sol   1 tick back      5    0.332%      67%       0.0      0.35     -0.35 /    -0.35
+  sol   1 tick back     10    0.659%      67%       0.0      0.71     -0.71 /    -0.71
+  sol   1 tick back     25    1.616%      67%       0.0      1.77     +0.65 /    -1.77
+  sol   1 tick back     50    3.135%      67%       0.0      3.55     +1.15 /    -1.98
+  sol   1 tick back    100    5.921%      67%       0.0      7.10     +1.78 /    -4.14
+  sol   1 tick back    200   10.678%      67%       0.0     14.20     +1.82 /    -8.86
+  sol   1 tick back    400   17.956%      67%       0.0     28.40     -1.47 /   -19.42
+  sol   best price       1    0.254%      82%       0.0      0.07     -0.07 /    -0.07
+  sol   best price       2    0.506%      82%       0.0      0.14     -0.14 /    -0.14
+  sol   best price       5    1.248%      82%       0.0      0.36     +1.51 /    -0.36
+  sol   best price      10    2.444%      82%       0.0      0.72     +2.95 /    +0.50
+  sol   best price      25    5.756%      82%       0.0      1.80     +6.83 /    +1.08
+  sol   best price      50   10.521%      82%       0.0      3.60    +12.18 /    +1.66
+  sol   best price     100   18.046%      82%       0.0      7.20    +19.87 /    +1.82
+  sol   best price     200   28.396%      82%       0.0     14.40    +28.19 /    -0.20
+  sol   best price     400   40.507%      82%       0.0     28.80    +31.96 /    -8.55
+  xrp   1 tick back      1    0.006%      10%       0.0      0.07     -0.07 /    -0.07
+  xrp   1 tick back      2    0.012%      10%       0.0      0.13     -0.13 /    -0.13
+  xrp   1 tick back      5    0.030%      10%       0.0      0.34     -0.34 /    -0.34
+  xrp   1 tick back     10    0.059%      10%       0.0      0.67     -0.67 /    -0.67
+  xrp   1 tick back     25    0.146%      10%       0.0      1.68     -1.68 /    -1.68
+  xrp   1 tick back     50    0.286%      10%       0.0      3.35     -3.35 /    -3.35
+  xrp   1 tick back    100    0.550%      10%       0.0      6.70     -6.70 /    -6.70
+  xrp   1 tick back    200    1.028%      10%       0.0     13.40    -11.86 /   -13.40
+  xrp   1 tick back    400    1.826%      10%       0.0     26.80    -24.06 /   -26.80
+  xrp   best price       1    0.052%      23%       0.0      0.07     -0.07 /    -0.07
+  xrp   best price       2    0.104%      23%       0.0      0.14     -0.14 /    -0.14
+  xrp   best price       5    0.257%      23%       0.0      0.35     -0.35 /    -0.35
+  xrp   best price      10    0.503%      23%       0.0      0.71     -0.71 /    -0.71
+  xrp   best price      25    1.193%      23%       0.0      1.77     +0.01 /    -1.77
+  xrp   best price      50    2.199%      23%       0.0      3.55     -0.25 /    -2.45
+  xrp   best price     100    3.826%      23%       0.0      7.10     -1.36 /    -5.19
+  xrp   best price     200    6.157%      23%       0.0     14.20     -4.96 /   -11.12
+  xrp   best price     400    9.072%      23%       0.0     28.40    -14.79 /   -23.86
+  minimum size with positive conservative net (market-scope floor):
+    eth  1 tick back  whole  none up to 400
+    eth  1 tick back  equal  none up to 400
+    eth  best price   whole  qty    5  capital $   4.95  worst leg $  3.75  reward $ 1.17/day
+    eth  best price   equal  none up to 400
+    sol  1 tick back  whole  qty   25  capital $  24.25  worst leg $ 17.75  reward $ 2.42/day
+    sol  1 tick back  equal  none up to 400
+    sol  best price   whole  qty    5  capital $   4.95  worst leg $  3.60  reward $ 1.87/day
+    sol  best price   equal  qty   10  capital $   9.90  worst leg $  7.20  reward $ 1.22/day
+    xrp  1 tick back  whole  none up to 400
+    xrp  1 tick back  equal  none up to 400
+    xrp  best price   whole  qty   25  capital $  24.00  worst leg $ 17.75  reward $ 1.79/day
+    xrp  best price   equal  none up to 400
+  programme-period floor (the three markets' rewards add up), same size in all three:
+    1 tick back  whole  none up to 400
+    1 tick back  equal  none up to 400
+    best price   whole  qty    2  capital $   5.88  worst $  4.36  reward $ 1.39  cost $ 0.44 /day
+    best price   equal  qty    5  capital $  14.70  worst $ 10.90  reward $ 1.14  cost $ 1.09 /day
+
+sample: books_daily_crypto_20261129_0220.jsonl.gz (with the 10-contract touch gate)
+  asset policy         qty     share    quot.   fills/d      cost  net whole / equal (reward under $1.00 = 0)
+  eth   1 tick back      1    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   1 tick back      2    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   1 tick back      5    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   1 tick back     10    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   1 tick back     25    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   1 tick back     50    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   1 tick back    100    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   1 tick back    200    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   1 tick back    400    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   best price       1    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   best price       2    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   best price       5    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   best price      10    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   best price      25    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   best price      50    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   best price     100    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   best price     200    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  eth   best price     400    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  sol   1 tick back      1    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  sol   1 tick back      2    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  sol   1 tick back      5    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  sol   1 tick back     10    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  sol   1 tick back     25    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  sol   1 tick back     50    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  sol   1 tick back    100    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  sol   1 tick back    200    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  sol   1 tick back    400    0.000%       0%       0.0      0.00     +0.00 /    +0.00
+  sol   best price       1    0.017%      19%       0.0      0.05     -0.05 /    -0.05
+  sol   best price       2    0.033%      19%       0.0      0.11     -0.11 /    -0.11
+  sol   best price       5    0.082%      19%       0.0      0.27     -0.27 /    -0.27
+  sol   best price      10    0.164%      19%       0.0      0.53     -0.53 /    -0.53
+  sol   best price      25    0.401%      19%       0.0      1.32     -1.32 /    -1.32
+  sol   best price      50    0.778%      19%       0.0      2.65     -1.48 /    -2.65
+  sol   best price     100    1.469%      19%       0.0      5.30     -3.10 /    -5.30
+  sol   best price     200    2.645%      19%       0.0     10.60     -6.63 /    -9.28
+  sol   best price     400    4.439%      19%       0.0     21.20    -14.54 /   -18.98
+  xrp   1 tick back      1    0.008%      17%       0.0      0.05     -0.05 /    -0.05
+  xrp   1 tick back      2    0.015%      17%       0.0      0.10     -0.10 /    -0.10
+  xrp   1 tick back      5    0.038%      17%       0.0      0.24     -0.24 /    -0.24
+  xrp   1 tick back     10    0.075%      17%       0.0      0.49     -0.49 /    -0.49
+  xrp   1 tick back     25    0.186%      17%       0.0      1.23     -1.23 /    -1.23
+  xrp   1 tick back     50    0.366%      17%       0.0      2.45     -2.45 /    -2.45
+  xrp   1 tick back    100    0.712%      17%       0.0      4.90     -3.83 /    -4.90
+  xrp   1 tick back    200    1.350%      17%       0.0      9.80     -7.77 /    -9.80
+  xrp   1 tick back    400    2.456%      17%       0.0     19.60    -15.92 /   -18.37
+  xrp   best price       1    0.047%      37%     103.8      0.05     -0.05 /    -0.05
+  xrp   best price       2    0.093%      37%     207.6      0.10     -0.10 /    -0.10
+  xrp   best price       5    0.231%      37%     518.9      0.26     -0.26 /    -0.26
+  xrp   best price      10    0.457%      37%     692.2      0.51     -0.51 /    -0.51
+  xrp   best price      25    1.105%      37%     692.2      1.27     +0.38 /    -1.27
+  xrp   best price      50    2.102%      37%     692.2      2.55     +0.60 /    -1.50
+  xrp   best price     100    3.853%      37%     692.2      5.10     +0.68 /    -3.17
+  xrp   best price     200    6.698%      37%     692.2     10.20     -0.15 /    -6.85
+  xrp   best price     400   10.855%      37%     692.2     20.40     -4.12 /   -14.97
+  minimum size with positive conservative net (market-scope floor):
+    eth  1 tick back  whole  none up to 400
+    eth  1 tick back  equal  none up to 400
+    eth  best price   whole  none up to 400
+    eth  best price   equal  none up to 400
+    sol  1 tick back  whole  none up to 400
+    sol  1 tick back  equal  none up to 400
+    sol  best price   whole  none up to 400
+    sol  best price   equal  none up to 400
+    xrp  1 tick back  whole  none up to 400
+    xrp  1 tick back  equal  none up to 400
+    xrp  best price   whole  qty   25  capital $  24.50  worst leg $ 12.75  reward $ 1.66/day
+    xrp  best price   equal  none up to 400
+  programme-period floor (the three markets' rewards add up), same size in all three:
+    1 tick back  whole  none up to 400
+    1 tick back  equal  none up to 400
+    best price   whole  none up to 400
+    best price   equal  none up to 400

@@ -1,0 +1,242 @@
+{
+ "calibration": "event split x 1/2.6 (backtest median overstatement), applied once",
+ "pool": 175.0,
+ "M_event": 27,
+ "markets": {
+  "1520": {
+   "strike": 1520,
+   "snapshots": 124,
+   "hours": 1.5369811611043083,
+   "first_t": 1796223948.261119,
+   "last_t": 1796229481.3932989,
+   "one_side_empty_frac": 0.12096774193548387,
+   "book_qualifies_without_us_frac": 0.8467741935483871,
+   "mid_first_last": [
+    0.985,
+    0.985
+   ],
+   "queue_at_best_yes_bid_median": 0.25,
+   "queue_at_best_yes_offer_median": 1016.67,
+   "size_adj_gap_median": 0.020000000000000018,
+   "touch_changes_per_h": 1.301252123716999,
+   "traded_contracts": 0.0,
+   "traded_per_h": 0.0,
+   "lifetime_traded_last": 46.36,
+   "scenarios": {
+    "existing_clip2_cap$1": {
+     "avg_share": 0.0011304485403225816,
+     "pays_frac": 0.8467741935483871,
+     "yes_contracts_median": 1,
+     "no_contracts_median": 2,
+     "modeled_usd_day_event_split_uncal": 0.0073269812798685855,
+     "calibrated_usd_day": 0.0028180697230263787
+    },
+    "packet_clip10_cap$7": {
+     "avg_share": 0.006175737145161285,
+     "pays_frac": 0.8467741935483871,
+     "yes_contracts_median": 7,
+     "no_contracts_median": 10,
+     "modeled_usd_day_event_split_uncal": 0.04002792594086018,
+     "calibrated_usd_day": 0.015395356131100067
+    },
+    "dollar1_per_leg": {
+     "avg_share": 0.03880338204032254,
+     "pays_frac": 0.8467741935483871,
+     "yes_contracts_median": 1.0204081632653061,
+     "no_contracts_median": 100.0,
+     "modeled_usd_day_event_split_uncal": 0.25150340211320166,
+     "calibrated_usd_day": 0.09673207773584679
+    }
+   },
+   "label": "MODELED"
+  },
+  "1560": {
+   "strike": 1560,
+   "snapshots": 124,
+   "hours": 1.5366228595044877,
+   "first_t": 1796223950.3547075,
+   "last_t": 1796229482.1970017,
+   "one_side_empty_frac": 0.11290322580645161,
+   "book_qualifies_without_us_frac": 0.8467741935483871,
+   "mid_first_last": [
+    0.97,
+    0.975
+   ],
+   "queue_at_best_yes_bid_median": 8000.03,
+   "queue_at_best_yes_offer_median": 1.0,
+   "size_adj_gap_median": 0.030000000000000027,
+   "touch_changes_per_h": 3.2538888570305025,
+   "traded_contracts": 2.690000000000012,
+   "traded_per_h": 1.750592205082418,
+   "lifetime_traded_last": 79.4,
+   "scenarios": {
+    "existing_clip2_cap$1": {
+     "avg_share": 0.0020224767580645175,
+     "pays_frac": 0.8467741935483871,
+     "yes_contracts_median": 1.0,
+     "no_contracts_median": 2.0,
+     "modeled_usd_day_event_split_uncal": 0.013108645654121873,
+     "calibrated_usd_day": 0.005041786790046874
+    },
+    "packet_clip10_cap$7": {
+     "avg_share": 0.010144469983870962,
+     "pays_frac": 0.8467741935483871,
+     "yes_contracts_median": 7.0,
+     "no_contracts_median": 10.0,
+     "modeled_usd_day_event_split_uncal": 0.06575119433990438,
+     "calibrated_usd_day": 0.02528892089996322
+    },
+    "dollar1_per_leg": {
+     "avg_share": 0.033080986290322564,
+     "pays_frac": 0.8467741935483871,
+     "yes_contracts_median": 1.0416666666666667,
+     "no_contracts_median": 33.333333333333336,
+     "modeled_usd_day_event_split_uncal": 0.21441380002986848,
+     "calibrated_usd_day": 0.08246684616533402
+    }
+   },
+   "label": "MODELED"
+  },
+  "1660": {
+   "strike": 1660,
+   "snapshots": 124,
+   "hours": 1.536338776283794,
+   "first_t": 1796223952.4453185,
+   "last_t": 1796229483.264913,
+   "one_side_empty_frac": 0.0,
+   "book_qualifies_without_us_frac": 0.8387096774193549,
+   "mid_first_last": [
+    0.595,
+    0.6
+   ],
+   "queue_at_best_yes_bid_median": 110.0,
+   "queue_at_best_yes_offer_median": 100.0,
+   "size_adj_gap_median": 0.07999999999999996,
+   "touch_changes_per_h": 68.34430115340935,
+   "traded_contracts": 0.05000000000001137,
+   "traded_per_h": 0.032544905311154705,
+   "lifetime_traded_last": 387.29,
+   "scenarios": {
+    "existing_clip2_cap$1": {
+     "avg_share": 0.0033780094758064515,
+     "pays_frac": 0.8387096774193549,
+     "yes_contracts_median": 1.0,
+     "no_contracts_median": 2.0,
+     "modeled_usd_day_event_split_uncal": 0.021894505861708484,
+     "calibrated_usd_day": 0.008420963792964802
+    },
+    "packet_clip10_cap$7": {
+     "avg_share": 0.015020426483870966,
+     "pays_frac": 0.8387096774193549,
+     "yes_contracts_median": 10.0,
+     "no_contracts_median": 10.0,
+     "modeled_usd_day_event_split_uncal": 0.09735461609916367,
+     "calibrated_usd_day": 0.03744408311506295
+    },
+    "dollar1_per_leg": {
+     "avg_share": 0.004190052879032258,
+     "pays_frac": 0.8387096774193549,
+     "yes_contracts_median": 1.8518518518518516,
+     "no_contracts_median": 2.5,
+     "modeled_usd_day_event_split_uncal": 0.02715775014187575,
+     "calibrated_usd_day": 0.010445288516106056
+    }
+   },
+   "label": "MODELED"
+  },
+  "1680": {
+   "strike": 1680,
+   "snapshots": 124,
+   "hours": 1.5360449094242519,
+   "first_t": 1796223954.5462523,
+   "last_t": 1796229484.3079262,
+   "one_side_empty_frac": 0.4032258064516129,
+   "book_qualifies_without_us_frac": 0.5725806451612904,
+   "mid_first_last": [
+    0.27,
+    0.225
+   ],
+   "queue_at_best_yes_bid_median": 5000.0,
+   "queue_at_best_yes_offer_median": 5000.0,
+   "size_adj_gap_median": 0.08000000000000002,
+   "touch_changes_per_h": 70.9614669019384,
+   "traded_contracts": 0.0,
+   "traded_per_h": 0.0,
+   "lifetime_traded_last": 523.43,
+   "scenarios": {
+    "existing_clip2_cap$1": {
+     "avg_share": 0.00020080675806451601,
+     "pays_frac": 0.5725806451612904,
+     "yes_contracts_median": 2.0,
+     "no_contracts_median": 1.0,
+     "modeled_usd_day_event_split_uncal": 0.0013015252837514928,
+     "calibrated_usd_day": 0.000500586647596728
+    },
+    "packet_clip10_cap$7": {
+     "avg_share": 0.0012945773870967736,
+     "pays_frac": 0.5725806451612904,
+     "yes_contracts_median": 10.0,
+     "no_contracts_median": 9.0,
+     "modeled_usd_day_event_split_uncal": 0.008390779360812423,
+     "calibrated_usd_day": 0.0032272228310817005
+    },
+    "dollar1_per_leg": {
+     "avg_share": 0.00042822269354838714,
+     "pays_frac": 0.5725806451612904,
+     "yes_contracts_median": 5.0,
+     "no_contracts_median": 1.3888888888888888,
+     "modeled_usd_day_event_split_uncal": 0.002775517458183991,
+     "calibrated_usd_day": 0.0010675067146861503
+    }
+   },
+   "label": "MODELED"
+  },
+  "1700": {
+   "strike": 1700,
+   "snapshots": 124,
+   "hours": 1.5357437000009748,
+   "first_t": 1796223956.6732497,
+   "last_t": 1796229485.3505697,
+   "one_side_empty_frac": 0.0,
+   "book_qualifies_without_us_frac": 0.9758064516129032,
+   "mid_first_last": [
+    0.15000000000000002,
+    0.07500000000000001
+   ],
+   "queue_at_best_yes_bid_median": 39.5,
+   "queue_at_best_yes_offer_median": 100.0,
+   "size_adj_gap_median": 0.06,
+   "touch_changes_per_h": 33.85981658265438,
+   "traded_contracts": 0.5799999999999983,
+   "traded_per_h": 0.37766718496037466,
+   "lifetime_traded_last": 85.34,
+   "scenarios": {
+    "existing_clip2_cap$1": {
+     "avg_share": 0.005075651056451611,
+     "pays_frac": 0.9758064516129032,
+     "yes_contracts_median": 2.0,
+     "no_contracts_median": 1.0,
+     "modeled_usd_day_event_split_uncal": 0.03289773832885304,
+     "calibrated_usd_day": 0.01265297628032809
+    },
+    "packet_clip10_cap$7": {
+     "avg_share": 0.025257014750000015,
+     "pays_frac": 0.9758064516129032,
+     "yes_contracts_median": 10.0,
+     "no_contracts_median": 7.0,
+     "modeled_usd_day_event_split_uncal": 0.16370287337962974,
+     "calibrated_usd_day": 0.0629626436075499
+    },
+    "dollar1_per_leg": {
+     "avg_share": 0.023142487250000007,
+     "pays_frac": 0.9758064516129032,
+     "yes_contracts_median": 14.285714285714285,
+     "no_contracts_median": 1.1111111111111112,
+     "modeled_usd_day_event_split_uncal": 0.14999760254629635,
+     "calibrated_usd_day": 0.05769138559472936
+    }
+   },
+   "label": "MODELED"
+  }
+ }
+}

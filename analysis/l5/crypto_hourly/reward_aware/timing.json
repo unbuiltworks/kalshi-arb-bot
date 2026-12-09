@@ -1,0 +1,837 @@
+{
+ "query_listing": {
+  "cpc-btc-updown-1d-2026-11-27-2200z": {
+   "first_seen": "20:29:36",
+   "first_seen_min_after_window_start": 1349.6,
+   "last_seen": "22:44:51",
+   "last_seen_min_after_window_end": 44.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 76,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_btc_updown_1d_20261110",
+     400,
+     10000,
+     0.03,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:17Z",
+     1
+    ]
+   ]
+  },
+  "cpceth-eth-updown-1d-2026-11-27-2200z": {
+   "first_seen": "20:29:36",
+   "first_seen_min_after_window_start": 1349.6,
+   "last_seen": "22:44:51",
+   "last_seen_min_after_window_end": 44.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 76,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1d_20261110",
+     150,
+     2000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:19Z",
+     1
+    ]
+   ]
+  },
+  "cpcsol-sol-updown-1d-2026-11-27-2200z": {
+   "first_seen": "20:29:36",
+   "first_seen_min_after_window_start": 1349.6,
+   "last_seen": "22:44:51",
+   "last_seen_min_after_window_end": 44.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 76,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1d_20261110",
+     150,
+     2000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:19Z",
+     1
+    ]
+   ]
+  },
+  "cpcxrp-xrp-updown-1d-2026-11-27-2200z": {
+   "first_seen": "20:29:36",
+   "first_seen_min_after_window_start": 1349.6,
+   "last_seen": "22:44:51",
+   "last_seen_min_after_window_end": 44.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 76,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1d_20261110",
+     150,
+     2000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:19Z",
+     1
+    ]
+   ]
+  },
+  "cpc-btc-updown-1d-2026-11-28-2200z": {
+   "first_seen": "22:44:06",
+   "first_seen_min_after_window_start": 44.1,
+   "last_seen": "22:55:51",
+   "last_seen_min_after_window_end": -1384.1,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 22,
+   "states_seen": [
+    "CLOSED/active",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_btc_updown_1d_20261110",
+     400,
+     10000,
+     0.03,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:17Z",
+     1
+    ]
+   ]
+  },
+  "cpceth-eth-updown-1d-2026-11-28-2200z": {
+   "first_seen": "22:44:06",
+   "first_seen_min_after_window_start": 44.1,
+   "last_seen": "22:55:51",
+   "last_seen_min_after_window_end": -1384.1,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 22,
+   "states_seen": [
+    "CLOSED/active",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1d_20261110",
+     150,
+     2000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:19Z",
+     1
+    ]
+   ]
+  },
+  "cpcsol-sol-updown-1d-2026-11-28-2200z": {
+   "first_seen": "22:44:06",
+   "first_seen_min_after_window_start": 44.1,
+   "last_seen": "22:55:51",
+   "last_seen_min_after_window_end": -1384.1,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 22,
+   "states_seen": [
+    "CLOSED/active",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1d_20261110",
+     150,
+     2000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:19Z",
+     1
+    ]
+   ]
+  },
+  "cpcxrp-xrp-updown-1d-2026-11-28-2200z": {
+   "first_seen": "22:44:06",
+   "first_seen_min_after_window_start": 44.1,
+   "last_seen": "22:55:51",
+   "last_seen_min_after_window_end": -1384.1,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 22,
+   "states_seen": [
+    "CLOSED/active",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1d_20261110",
+     150,
+     2000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:19Z",
+     1
+    ]
+   ]
+  },
+  "cpc-btc-updown-1h-2026-11-28-1900z": {
+   "first_seen": "20:29:36",
+   "first_seen_min_after_window_start": 89.6,
+   "last_seen": "20:44:36",
+   "last_seen_min_after_window_end": 44.6,
+   "first_state": [
+    "EXPIRED",
+    "closed"
+   ],
+   "state_flips": 31,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed"
+   ],
+   "row_terms": [
+    [
+     "crypto_btc_updown_1h_20261110",
+     25,
+     5000,
+     0.03,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:24:51Z",
+     1
+    ]
+   ]
+  },
+  "cpceth-eth-updown-1h-2026-11-28-1900z": {
+   "first_seen": "20:29:36",
+   "first_seen_min_after_window_start": 89.6,
+   "last_seen": "20:44:36",
+   "last_seen_min_after_window_end": 44.6,
+   "first_state": [
+    "EXPIRED",
+    "closed"
+   ],
+   "state_flips": 31,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpcsol-sol-updown-1h-2026-11-28-1900z": {
+   "first_seen": "20:29:36",
+   "first_seen_min_after_window_start": 89.6,
+   "last_seen": "20:44:36",
+   "last_seen_min_after_window_end": 44.6,
+   "first_state": [
+    "EXPIRED",
+    "closed"
+   ],
+   "state_flips": 31,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpcxrp-xrp-updown-1h-2026-11-28-1900z": {
+   "first_seen": "20:29:36",
+   "first_seen_min_after_window_start": 89.6,
+   "last_seen": "20:44:36",
+   "last_seen_min_after_window_end": 44.6,
+   "first_state": [
+    "EXPIRED",
+    "closed"
+   ],
+   "state_flips": 31,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpc-btc-updown-1h-2026-11-28-2000z": {
+   "first_seen": "20:44:06",
+   "first_seen_min_after_window_start": 44.1,
+   "last_seen": "21:43:51",
+   "last_seen_min_after_window_end": 43.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 88,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_btc_updown_1h_20261110",
+     25,
+     5000,
+     0.03,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:24:51Z",
+     1
+    ]
+   ]
+  },
+  "cpceth-eth-updown-1h-2026-11-28-2000z": {
+   "first_seen": "20:44:06",
+   "first_seen_min_after_window_start": 44.1,
+   "last_seen": "21:43:51",
+   "last_seen_min_after_window_end": 43.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 88,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpcsol-sol-updown-1h-2026-11-28-2000z": {
+   "first_seen": "20:44:06",
+   "first_seen_min_after_window_start": 44.1,
+   "last_seen": "21:43:51",
+   "last_seen_min_after_window_end": 43.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 88,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpcxrp-xrp-updown-1h-2026-11-28-2000z": {
+   "first_seen": "20:44:06",
+   "first_seen_min_after_window_start": 44.1,
+   "last_seen": "21:43:51",
+   "last_seen_min_after_window_end": 43.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 88,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpc-btc-updown-1h-2026-11-28-2100z": {
+   "first_seen": "21:42:51",
+   "first_seen_min_after_window_start": 42.9,
+   "last_seen": "22:45:36",
+   "last_seen_min_after_window_end": 45.6,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 105,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_btc_updown_1h_20261110",
+     25,
+     5000,
+     0.03,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:24:51Z",
+     1
+    ]
+   ]
+  },
+  "cpceth-eth-updown-1h-2026-11-28-2100z": {
+   "first_seen": "21:42:51",
+   "first_seen_min_after_window_start": 42.9,
+   "last_seen": "22:44:51",
+   "last_seen_min_after_window_end": 44.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 104,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpcsol-sol-updown-1h-2026-11-28-2100z": {
+   "first_seen": "21:42:51",
+   "first_seen_min_after_window_start": 42.9,
+   "last_seen": "22:44:51",
+   "last_seen_min_after_window_end": 44.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 104,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpcxrp-xrp-updown-1h-2026-11-28-2100z": {
+   "first_seen": "21:42:51",
+   "first_seen_min_after_window_start": 42.9,
+   "last_seen": "22:44:51",
+   "last_seen_min_after_window_end": 44.9,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 104,
+   "states_seen": [
+    "CLOSED/active",
+    "EXPIRED/closed",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpc-btc-updown-1h-2026-11-28-2200z": {
+   "first_seen": "22:44:51",
+   "first_seen_min_after_window_start": 44.9,
+   "last_seen": "22:55:51",
+   "last_seen_min_after_window_end": -4.1,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 10,
+   "states_seen": [
+    "CLOSED/active",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_btc_updown_1h_20261110",
+     25,
+     5000,
+     0.03,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:24:51Z",
+     1
+    ]
+   ]
+  },
+  "cpceth-eth-updown-1h-2026-11-28-2200z": {
+   "first_seen": "22:44:51",
+   "first_seen_min_after_window_start": 44.9,
+   "last_seen": "22:55:51",
+   "last_seen_min_after_window_end": -4.1,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 10,
+   "states_seen": [
+    "CLOSED/active",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpcsol-sol-updown-1h-2026-11-28-2200z": {
+   "first_seen": "22:44:51",
+   "first_seen_min_after_window_start": 44.9,
+   "last_seen": "22:55:51",
+   "last_seen_min_after_window_end": -4.1,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 10,
+   "states_seen": [
+    "CLOSED/active",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  },
+  "cpcxrp-xrp-updown-1h-2026-11-28-2200z": {
+   "first_seen": "22:44:51",
+   "first_seen_min_after_window_start": 44.9,
+   "last_seen": "22:55:51",
+   "last_seen_min_after_window_end": -4.1,
+   "first_state": [
+    "OPEN",
+    "active"
+   ],
+   "state_flips": 10,
+   "states_seen": [
+    "CLOSED/active",
+    "OPEN/active"
+   ],
+   "row_terms": [
+    [
+     "crypto_alt_updown_1h_20261110",
+     8,
+     1000,
+     0.05,
+     0.3,
+     "daily_event",
+     "2026-11-10T16:00:00Z",
+     null,
+     "2026-11-10T15:25:10Z",
+     1
+    ]
+   ]
+  }
+ },
+ "poll_span": [
+  "20:29:36",
+  "22:55:51"
+ ],
+ "polls": 1172,
+ "symbols_filter_first_seen": {
+  "cpc-btc-updown-1d-2026-11-27-2200z": {
+   "batch_all": "20:25:14",
+   "batch_dcur": "20:25:14",
+   "single": "20:25:14"
+  },
+  "cpc-btc-updown-1d-2026-11-28-2200z": {
+   "batch_all": "22:45:14",
+   "batch_dcur": "22:44:14",
+   "single": "22:45:14"
+  },
+  "cpc-btc-updown-1h-2026-11-28-1900z": {
+   "batch_all": "20:25:14",
+   "single_prev": "20:25:14"
+  },
+  "cpc-btc-updown-1h-2026-11-28-2000z": {
+   "batch_all": "20:44:14",
+   "batch_hcur": "20:44:14",
+   "single": "20:44:14",
+   "single_prev": "21:00:14"
+  },
+  "cpc-btc-updown-1h-2026-11-28-2100z": {
+   "batch_all": "21:43:14",
+   "batch_hcur": "21:43:14",
+   "single": "21:43:14",
+   "single_prev": "22:00:14"
+  },
+  "cpc-btc-updown-1h-2026-11-28-2200z": {
+   "batch_all": "22:45:14",
+   "batch_hcur": "22:45:14",
+   "single": "22:45:14"
+  },
+  "cpceth-eth-updown-1d-2026-11-27-2200z": {
+   "batch_all": "20:25:14",
+   "batch_dcur": "20:25:14",
+   "single": "20:25:14"
+  },
+  "cpceth-eth-updown-1d-2026-11-28-2200z": {
+   "batch_all": "22:45:14",
+   "batch_dcur": "22:44:14",
+   "single": "22:45:14"
+  },
+  "cpceth-eth-updown-1h-2026-11-28-1900z": {
+   "batch_all": "20:25:14",
+   "single_prev": "20:25:14"
+  },
+  "cpceth-eth-updown-1h-2026-11-28-2000z": {
+   "batch_all": "20:44:14",
+   "batch_hcur": "20:44:14",
+   "single": "20:44:14",
+   "single_prev": "21:00:14"
+  },
+  "cpceth-eth-updown-1h-2026-11-28-2100z": {
+   "batch_all": "21:43:14",
+   "batch_hcur": "21:43:14",
+   "single": "21:43:14",
+   "single_prev": "22:00:14"
+  },
+  "cpceth-eth-updown-1h-2026-11-28-2200z": {
+   "batch_all": "22:45:14",
+   "batch_hcur": "22:45:14",
+   "single": "22:44:14"
+  },
+  "cpcsol-sol-updown-1d-2026-11-27-2200z": {
+   "batch_all": "20:25:14",
+   "batch_dcur": "20:25:14",
+   "single": "20:25:14"
+  },
+  "cpcsol-sol-updown-1d-2026-11-28-2200z": {
+   "batch_all": "22:45:14",
+   "batch_dcur": "22:44:14",
+   "single": "22:45:14"
+  },
+  "cpcsol-sol-updown-1h-2026-11-28-1900z": {
+   "batch_all": "20:25:14"
+  },
+  "cpcsol-sol-updown-1h-2026-11-28-2000z": {
+   "batch_all": "20:44:14",
+   "batch_hcur": "20:44:14",
+   "single": "20:44:14"
+  },
+  "cpcsol-sol-updown-1h-2026-11-28-2100z": {
+   "batch_all": "21:43:14",
+   "batch_hcur": "21:43:14",
+   "single": "21:43:14"
+  },
+  "cpcsol-sol-updown-1h-2026-11-28-2200z": {
+   "batch_all": "22:45:14",
+   "batch_hcur": "22:45:14",
+   "single": "22:45:14"
+  },
+  "cpcxrp-xrp-updown-1d-2026-11-27-2200z": {
+   "batch_all": "20:25:14",
+   "batch_dcur": "20:25:14",
+   "single": "20:25:14"
+  },
+  "cpcxrp-xrp-updown-1d-2026-11-28-2200z": {
+   "batch_all": "22:45:14",
+   "batch_dcur": "22:44:14",
+   "single": "22:45:14"
+  },
+  "cpcxrp-xrp-updown-1h-2026-11-28-1900z": {
+   "batch_all": "20:25:14"
+  },
+  "cpcxrp-xrp-updown-1h-2026-11-28-2000z": {
+   "batch_all": "20:44:14",
+   "batch_hcur": "20:44:14",
+   "single": "20:44:14"
+  },
+  "cpcxrp-xrp-updown-1h-2026-11-28-2100z": {
+   "batch_all": "21:43:14",
+   "batch_hcur": "21:43:14",
+   "single": "21:43:14"
+  },
+  "cpcxrp-xrp-updown-1h-2026-11-28-2200z": {
+   "batch_all": "22:45:14",
+   "batch_hcur": "22:45:14",
+   "single": "22:45:14"
+  }
+ }
+}

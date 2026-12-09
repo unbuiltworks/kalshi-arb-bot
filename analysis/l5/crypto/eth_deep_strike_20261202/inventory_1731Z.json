@@ -1,0 +1,945 @@
+{
+ "spot": 1664.76,
+ "spot_t": 1796232631.881679,
+ "hours_to_fix": 4.491143978039424,
+ "sigma_hourly": 0.0063823669645376386,
+ "strikes": {
+  "1420": {
+   "strike": 1420,
+   "dist_pct": -14.70241956798578,
+   "best_bid": 0.98,
+   "best_ask": null,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 20.0,
+   "lifetime_traded_per_h": 0.9791527314035723,
+   "legs": {
+    "YES_bid": {
+     "price": 0.98,
+     "queue_ahead": 24.0,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9999695220126195,
+      "day_empirical": 1.0,
+      "day_t4": 0.9996105682573029
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.01996952201261948,
+      "day_empirical": 0.020000000000000018,
+      "day_t4": 0.019610568257302896
+     },
+     "max_loss_per_contract": 0.98
+    },
+    "NO_bid": null
+   }
+  },
+  "1440": {
+   "strike": 1440,
+   "dist_pct": -13.501045195703886,
+   "best_bid": 0.97,
+   "best_ask": null,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 73.1,
+   "lifetime_traded_per_h": 3.578749172769185,
+   "legs": {
+    "YES_bid": {
+     "price": 0.97,
+     "queue_ahead": 40.0,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9999561416588519,
+      "day_empirical": 1.0,
+      "day_t4": 0.9994479415743441
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.030000000000000027,
+      "now_t4": 0.029956141658851965,
+      "day_empirical": 0.030000000000000027,
+      "day_t4": 0.02944794157434416
+     },
+     "max_loss_per_contract": 0.97
+    },
+    "NO_bid": null
+   }
+  },
+  "1460": {
+   "strike": 1460,
+   "dist_pct": -12.299670823421993,
+   "best_bid": 0.98,
+   "best_ask": null,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 1089.0,
+   "lifetime_traded_per_h": 53.313239668546636,
+   "legs": {
+    "YES_bid": {
+     "price": 0.98,
+     "queue_ahead": 580.0,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9999349552487216,
+      "day_empirical": 1.0,
+      "day_t4": 0.9991969670749334
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.019934955248721575,
+      "day_empirical": 0.020000000000000018,
+      "day_t4": 0.019196967074933458
+     },
+     "max_loss_per_contract": 0.98
+    },
+    "NO_bid": null
+   }
+  },
+  "1480": {
+   "strike": 1480,
+   "dist_pct": -11.098296451140099,
+   "best_bid": 0.98,
+   "best_ask": null,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 1094.0,
+   "lifetime_traded_per_h": 53.55725830824518,
+   "legs": {
+    "YES_bid": {
+     "price": 0.98,
+     "queue_ahead": 509.01,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9998999885611277,
+      "day_empirical": 0.9999418393234673,
+      "day_t4": 0.9987964076187944
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.019899988561127735,
+      "day_empirical": 0.01994183932346727,
+      "day_t4": 0.01879640761879442
+     },
+     "max_loss_per_contract": 0.98
+    },
+    "NO_bid": null
+   }
+  },
+  "1500": {
+   "strike": 1500,
+   "dist_pct": -9.896922078858218,
+   "best_bid": 0.98,
+   "best_ask": 0.99,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 2.0,
+   "lifetime_traded_per_h": 0.097909419687108,
+   "legs": {
+    "YES_bid": {
+     "price": 0.98,
+     "queue_ahead": 80.03,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9998393201782232,
+      "day_empirical": 0.9990686620362403,
+      "day_t4": 0.9981318391704486
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.019839320178223208,
+      "day_empirical": 0.019068662036240358,
+      "day_t4": 0.018131839170448583
+     },
+     "max_loss_per_contract": 0.98
+    },
+    "NO_bid": {
+     "price": 0.01,
+     "queue_ahead": 84.0,
+     "p_win": {
+      "now_empirical": 0.0,
+      "now_t4": 0.00016067982177686568,
+      "day_empirical": 0.0009313379637596475,
+      "day_t4": 0.0018681608295514796
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": -0.01,
+      "now_t4": -0.009839320178223135,
+      "day_empirical": -0.009068662036240353,
+      "day_t4": -0.00813183917044852
+     },
+     "max_loss_per_contract": 0.01
+    }
+   }
+  },
+  "1520": {
+   "strike": 1520,
+   "dist_pct": -8.695547706576324,
+   "best_bid": 0.99,
+   "best_ask": null,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 46.36,
+   "lifetime_traded_per_h": 2.2695066307717022,
+   "legs": {
+    "YES_bid": {
+     "price": 0.99,
+     "queue_ahead": 8.0,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9997274004046028,
+      "day_empirical": 0.9977584122537315,
+      "day_t4": 0.9969787370041718
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.010000000000000009,
+      "now_t4": 0.009727400404602848,
+      "day_empirical": 0.007758412253731528,
+      "day_t4": 0.006978737004171842
+     },
+     "max_loss_per_contract": 0.99
+    },
+    "NO_bid": null
+   }
+  },
+  "1540": {
+   "strike": 1540,
+   "dist_pct": -7.4941733342944294,
+   "best_bid": 0.98,
+   "best_ask": 0.99,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 93.35,
+   "lifetime_traded_per_h": 4.569785205341791,
+   "legs": {
+    "YES_bid": {
+     "price": 0.98,
+     "queue_ahead": 89.37,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9995044516321727,
+      "day_empirical": 0.991360647282776,
+      "day_t4": 0.9948719339110742
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.019504451632172737,
+      "day_empirical": 0.01136064728277597,
+      "day_t4": 0.01487193391107422
+     },
+     "max_loss_per_contract": 0.98
+    },
+    "NO_bid": {
+     "price": 0.01,
+     "queue_ahead": 22.0,
+     "p_win": {
+      "now_empirical": 0.0,
+      "now_t4": 0.000495548367827281,
+      "day_empirical": 0.008639352717224073,
+      "day_t4": 0.0051280660889257805
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": -0.01,
+      "now_t4": -0.00950445163217272,
+      "day_empirical": -0.0013606472827759272,
+      "day_t4": -0.00487193391107422
+     },
+     "max_loss_per_contract": 0.01
+    }
+   }
+  },
+  "1560": {
+   "strike": 1560,
+   "dist_pct": -6.292798962012547,
+   "best_bid": 0.99,
+   "best_ask": null,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 79.4,
+   "lifetime_traded_per_h": 3.886829370916852,
+   "legs": {
+    "YES_bid": {
+     "price": 0.99,
+     "queue_ahead": 1.0,
+     "p_win": {
+      "now_empirical": 0.9978417266187051,
+      "now_t4": 0.9990143727733798,
+      "day_empirical": 0.9806436616965325,
+      "day_t4": 0.9907894193654783
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.00784172661870508,
+      "now_t4": 0.009014372773379797,
+      "day_empirical": -0.009356338303467493,
+      "day_t4": 0.0007894193654782722
+     },
+     "max_loss_per_contract": 0.99
+    },
+    "NO_bid": null
+   }
+  },
+  "1580": {
+   "strike": 1580,
+   "dist_pct": -5.091424589730654,
+   "best_bid": 0.98,
+   "best_ask": null,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 102.07,
+   "lifetime_traded_per_h": 4.996508006195662,
+   "legs": {
+    "YES_bid": {
+     "price": 0.98,
+     "queue_ahead": 20.0,
+     "p_win": {
+      "now_empirical": 0.9949640287769784,
+      "now_t4": 0.997788103071442,
+      "day_empirical": 0.9671550555149339,
+      "day_t4": 0.9823480136441213
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.014964028776978444,
+      "now_t4": 0.017788103071441963,
+      "day_empirical": -0.012844944485066123,
+      "day_t4": 0.002348013644121294
+     },
+     "max_loss_per_contract": 0.98
+    },
+    "NO_bid": null
+   }
+  },
+  "1600": {
+   "strike": 1600,
+   "dist_pct": -3.8900502174487595,
+   "best_bid": 0.95,
+   "best_ask": null,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 29.72,
+   "lifetime_traded_per_h": 1.4548252481590964,
+   "legs": {
+    "YES_bid": {
+     "price": 0.95,
+     "queue_ahead": 7000.0,
+     "p_win": {
+      "now_empirical": 0.9848920863309353,
+      "now_t4": 0.994135622129869,
+      "day_empirical": 0.9336209604281427,
+      "day_t4": 0.9636980827531859
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.034892086330935324,
+      "now_t4": 0.04413562212986899,
+      "day_empirical": -0.016379039571857268,
+      "day_t4": 0.013698082753185958
+     },
+     "max_loss_per_contract": 0.95
+    },
+    "NO_bid": null
+   }
+  },
+  "1620": {
+   "strike": 1620,
+   "dist_pct": -2.6886758451668658,
+   "best_bid": 0.95,
+   "best_ask": 0.97,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 59.78,
+   "lifetime_traded_per_h": 2.926250500042417,
+   "legs": {
+    "YES_bid": {
+     "price": 0.95,
+     "queue_ahead": 2132.63,
+     "p_win": {
+      "now_empirical": 0.9647482014388489,
+      "now_t4": 0.9804102955597302,
+      "day_empirical": 0.8810440291622201,
+      "day_t4": 0.9201429569891597
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.014748201438848918,
+      "now_t4": 0.030410295559730294,
+      "day_empirical": -0.06895597083777982,
+      "day_t4": -0.029857043010840245
+     },
+     "max_loss_per_contract": 0.95
+    },
+    "NO_bid": {
+     "price": 0.03,
+     "queue_ahead": 77.0,
+     "p_win": {
+      "now_empirical": 0.03525179856115108,
+      "now_t4": 0.01958970444026975,
+      "day_empirical": 0.11895597083777983,
+      "day_t4": 0.07985704301084026
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.005251798561151079,
+      "now_t4": -0.010410295559730248,
+      "day_empirical": 0.08895597083777983,
+      "day_t4": 0.04985704301084026
+     },
+     "max_loss_per_contract": 0.03
+    }
+   }
+  },
+  "1640": {
+   "strike": 1640,
+   "dist_pct": -1.4873014728849832,
+   "best_bid": null,
+   "best_ask": 0.93,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 353.78,
+   "lifetime_traded_per_h": 17.3173871931007,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.07,
+     "queue_ahead": 100.0,
+     "p_win": {
+      "now_empirical": 0.08848920863309352,
+      "now_t4": 0.0861090235372296,
+      "day_empirical": 0.21981326650122973,
+      "day_t4": 0.1837733944638929
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.018489208633093515,
+      "now_t4": 0.016109023537229594,
+      "day_empirical": 0.14981326650122972,
+      "day_t4": 0.1137733944638929
+     },
+     "max_loss_per_contract": 0.07
+    }
+   }
+  },
+  "1660": {
+   "strike": 1660,
+   "dist_pct": -0.28592710060308946,
+   "best_bid": 0.57,
+   "best_ask": 0.6,
+   "traded_per_h_sample": 0.12285455505335267,
+   "lifetime_traded": 387.49,
+   "lifetime_traded_per_h": 18.967190804774848,
+   "legs": {
+    "YES_bid": {
+     "price": 0.57,
+     "queue_ahead": 1110.0,
+     "p_win": {
+      "now_empirical": 0.6302158273381295,
+      "now_t4": 0.6165328373404437,
+      "day_empirical": 0.5381746820700055,
+      "day_t4": 0.580555033210983
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.06021582733812958,
+      "now_t4": 0.04653283734044378,
+      "day_empirical": -0.031825317929994434,
+      "day_t4": 0.010555033210983056
+     },
+     "max_loss_per_contract": 0.57
+    },
+    "NO_bid": {
+     "price": 0.4,
+     "queue_ahead": 0.05,
+     "p_win": {
+      "now_empirical": 0.3697841726618705,
+      "now_t4": 0.3834671626595562,
+      "day_empirical": 0.46182531792999454,
+      "day_t4": 0.41944496678901694
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": -0.030215827338129497,
+      "now_t4": -0.016532837340443807,
+      "day_empirical": 0.06182531792999452,
+      "day_t4": 0.019444966789016915
+     },
+     "max_loss_per_contract": 0.4
+    }
+   }
+  },
+  "1680": {
+   "strike": 1680,
+   "dist_pct": 0.9154472716788042,
+   "best_bid": 0.2,
+   "best_ask": null,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 523.43,
+   "lifetime_traded_per_h": 25.62092004087693,
+   "legs": {
+    "YES_bid": {
+     "price": 0.2,
+     "queue_ahead": 34.0,
+     "p_win": {
+      "now_empirical": 0.11654676258992802,
+      "now_t4": 0.18489619322820383,
+      "day_empirical": 0.18674641979767714,
+      "day_t4": 0.275529279913711
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": -0.08345323741007199,
+      "now_t4": -0.01510380677179618,
+      "day_empirical": -0.013253580202322868,
+      "day_t4": 0.075529279913711
+     },
+     "max_loss_per_contract": 0.2
+    },
+    "NO_bid": null
+   }
+  },
+  "1700": {
+   "strike": 1700,
+   "dist_pct": 2.116821643960698,
+   "best_bid": 0.03,
+   "best_ask": 0.05,
+   "traded_per_h_sample": 1.3104498910524325,
+   "lifetime_traded": 86.04,
+   "lifetime_traded_per_h": 4.211434002011072,
+   "legs": {
+    "YES_bid": {
+     "price": 0.03,
+     "queue_ahead": 360.0,
+     "p_win": {
+      "now_empirical": 0.03669064748201434,
+      "now_t4": 0.04053437422723516,
+      "day_empirical": 0.07502013219640757,
+      "day_t4": 0.12202515706018602
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.006690647482014339,
+      "now_t4": 0.01053437422723516,
+      "day_empirical": 0.045020132196407575,
+      "day_t4": 0.09202515706018602
+     },
+     "max_loss_per_contract": 0.03
+    },
+    "NO_bid": {
+     "price": 0.95,
+     "queue_ahead": 0.03,
+     "p_win": {
+      "now_empirical": 0.9633093525179857,
+      "now_t4": 0.9594656257727648,
+      "day_empirical": 0.9249798678035924,
+      "day_t4": 0.877974842939814
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.013309352517985706,
+      "now_t4": 0.009465625772764885,
+      "day_empirical": -0.02502013219640753,
+      "day_t4": -0.07202515706018597
+     },
+     "max_loss_per_contract": 0.95
+    }
+   }
+  },
+  "1720": {
+   "strike": 1720,
+   "dist_pct": 3.3181960162425916,
+   "best_bid": null,
+   "best_ask": 0.05,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 81.16,
+   "lifetime_traded_per_h": 3.972510766614521,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.95,
+     "queue_ahead": 8000.01,
+     "p_win": {
+      "now_empirical": 0.9884892086330935,
+      "now_t4": 0.9887873793135529,
+      "day_empirical": 0.968059701857041,
+      "day_t4": 0.9437592943376323
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.038489208633093575,
+      "now_t4": 0.03878737931355292,
+      "day_empirical": 0.01805970185704109,
+      "day_t4": -0.006240705662367674
+     },
+     "max_loss_per_contract": 0.95
+    }
+   }
+  },
+  "1740": {
+   "strike": 1740,
+   "dist_pct": 4.519570388524463,
+   "best_bid": null,
+   "best_ask": 0.02,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 11.92,
+   "lifetime_traded_per_h": 0.5834353105973564,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.98,
+     "queue_ahead": 0.01,
+     "p_win": {
+      "now_empirical": 0.9964028776978417,
+      "now_t4": 0.9959705024797288,
+      "day_empirical": 0.9872495670479251,
+      "day_t4": 0.9722532761988095
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.016402877697841767,
+      "now_t4": 0.015970502479728865,
+      "day_empirical": 0.007249567047925121,
+      "day_t4": -0.007746723801190458
+     },
+     "max_loss_per_contract": 0.98
+    }
+   }
+  },
+  "1760": {
+   "strike": 1760,
+   "dist_pct": 5.720944760806357,
+   "best_bid": null,
+   "best_ask": 0.01,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 35.23,
+   "lifetime_traded_per_h": 1.7243393970672432,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.99,
+     "queue_ahead": 2.0,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9982413857059635,
+      "day_empirical": 0.9946214339838004,
+      "day_t4": 0.9852555573797088
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.010000000000000009,
+      "now_t4": 0.008241385705963555,
+      "day_empirical": 0.004621433983800438,
+      "day_t4": -0.004744442620291167
+     },
+     "max_loss_per_contract": 0.99
+    }
+   }
+  },
+  "1780": {
+   "strike": 1780,
+   "dist_pct": 6.9223191330882505,
+   "best_bid": 0.01,
+   "best_ask": 0.02,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 23.13,
+   "lifetime_traded_per_h": 1.1320854803193086,
+   "legs": {
+    "YES_bid": {
+     "price": 0.01,
+     "queue_ahead": 6018.0,
+     "p_win": {
+      "now_empirical": 0.0,
+      "now_t4": 0.0008823955503260983,
+      "day_empirical": 0.002353217736292601,
+      "day_t4": 0.008397916708696052
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": -0.01,
+      "now_t4": -0.009117604449673902,
+      "day_empirical": -0.007646782263707399,
+      "day_t4": -0.0016020832913039487
+     },
+     "max_loss_per_contract": 0.01
+    },
+    "NO_bid": {
+     "price": 0.98,
+     "queue_ahead": 2080.04,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9991176044496739,
+      "day_empirical": 0.9976467822637074,
+      "day_t4": 0.991602083291304
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.01911760444967392,
+      "day_empirical": 0.017646782263707417,
+      "day_t4": 0.011602083291303966
+     },
+     "max_loss_per_contract": 0.98
+    }
+   }
+  },
+  "1800": {
+   "strike": 1800,
+   "dist_pct": 8.123693505370145,
+   "best_bid": null,
+   "best_ask": 0.01,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 76.61,
+   "lifetime_traded_per_h": 3.749578886078719,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.99,
+     "queue_ahead": 2.0,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9995094665378288,
+      "day_empirical": 0.9996520843709079,
+      "day_t4": 0.9949171612717136
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.010000000000000009,
+      "now_t4": 0.009509466537828803,
+      "day_empirical": 0.00965208437090792,
+      "day_t4": 0.004917161271713599
+     },
+     "max_loss_per_contract": 0.99
+    }
+   }
+  },
+  "1820": {
+   "strike": 1820,
+   "dist_pct": 9.325067877652039,
+   "best_bid": 0.01,
+   "best_ask": 0.02,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 55.03,
+   "lifetime_traded_per_h": 2.6933331769530366,
+   "legs": {
+    "YES_bid": {
+     "price": 0.01,
+     "queue_ahead": 18.0,
+     "p_win": {
+      "now_empirical": 0.0,
+      "now_t4": 0.00029471889068111157,
+      "day_empirical": 0.0,
+      "day_t4": 0.0032403114657538756
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": -0.01,
+      "now_t4": -0.009705281109318889,
+      "day_empirical": -0.01,
+      "day_t4": -0.006759688534246125
+     },
+     "max_loss_per_contract": 0.01
+    },
+    "NO_bid": {
+     "price": 0.98,
+     "queue_ahead": 80.01,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9997052811093189,
+      "day_empirical": 1.0,
+      "day_t4": 0.9967596885342461
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.019705281109318906,
+      "day_empirical": 0.020000000000000018,
+      "day_t4": 0.016759688534246142
+     },
+     "max_loss_per_contract": 0.98
+    }
+   }
+  },
+  "1840": {
+   "strike": 1840,
+   "dist_pct": 10.526442249933933,
+   "best_bid": null,
+   "best_ask": 0.01,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 82.54,
+   "lifetime_traded_per_h": 4.039694656991909,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.99,
+     "queue_ahead": 2.0,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9998118731391417,
+      "day_empirical": 1.0,
+      "day_t4": 0.9978413183411824
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.010000000000000009,
+      "now_t4": 0.00981187313914167,
+      "day_empirical": 0.010000000000000009,
+      "day_t4": 0.007841318341182402
+     },
+     "max_loss_per_contract": 0.99
+    }
+   }
+  },
+  "1860": {
+   "strike": 1860,
+   "dist_pct": 11.727816622215826,
+   "best_bid": null,
+   "best_ask": 0.02,
+   "traded_per_h_sample": 206.8042485091176,
+   "lifetime_traded": 104.0,
+   "lifetime_traded_per_h": 5.089918917670963,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.98,
+     "queue_ahead": 80.01,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9998739591565726,
+      "day_empirical": 1.0,
+      "day_t4": 0.9985071136097281
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.01987395915657264,
+      "day_empirical": 0.020000000000000018,
+      "day_t4": 0.01850711360972812
+     },
+     "max_loss_per_contract": 0.98
+    }
+   }
+  },
+  "1880": {
+   "strike": 1880,
+   "dist_pct": 12.929190994497697,
+   "best_bid": null,
+   "best_ask": 0.01,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 11.52,
+   "lifetime_traded_per_h": 0.5637976112736479,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.99,
+     "queue_ahead": 2.0,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9999121550293602,
+      "day_empirical": 1.0,
+      "day_t4": 0.9989340882374959
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.010000000000000009,
+      "now_t4": 0.009912155029360159,
+      "day_empirical": 0.010000000000000009,
+      "day_t4": 0.008934088237495863
+     },
+     "max_loss_per_contract": 0.99
+    }
+   }
+  },
+  "1900": {
+   "strike": 1900,
+   "dist_pct": 14.13056536677959,
+   "best_bid": null,
+   "best_ask": 0.02,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 1320.87,
+   "lifetime_traded_per_h": 64.64346738005574,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.98,
+     "queue_ahead": 203.01,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9999367361597447,
+      "day_empirical": 1.0,
+      "day_t4": 0.9992177952110284
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.019936736159744672,
+      "day_empirical": 0.020000000000000018,
+      "day_t4": 0.0192177952110284
+     },
+     "max_loss_per_contract": 0.98
+    }
+   }
+  },
+  "1920": {
+   "strike": 1920,
+   "dist_pct": 15.331939739061484,
+   "best_bid": null,
+   "best_ask": 0.02,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 1522.5,
+   "lifetime_traded_per_h": 74.51012300341087,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.98,
+     "queue_ahead": 498.51,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9999531632057295,
+      "day_empirical": 1.0,
+      "day_t4": 0.999412210348014
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.019953163205729485,
+      "day_empirical": 0.020000000000000018,
+      "day_t4": 0.019412210348013992
+     },
+     "max_loss_per_contract": 0.98
+    }
+   }
+  },
+  "1940": {
+   "strike": 1940,
+   "dist_pct": 16.53331411134338,
+   "best_bid": null,
+   "best_ask": 0.02,
+   "traded_per_h_sample": 0.0,
+   "lifetime_traded": 526.0,
+   "lifetime_traded_per_h": 25.741706788978632,
+   "legs": {
+    "YES_bid": null,
+    "NO_bid": {
+     "price": 0.98,
+     "queue_ahead": 100.0,
+     "p_win": {
+      "now_empirical": 1.0,
+      "now_t4": 0.9999644978838801,
+      "day_empirical": 1.0,
+      "day_t4": 0.9995490758957489
+     },
+     "ev_per_filled_contract": {
+      "now_empirical": 0.020000000000000018,
+      "now_t4": 0.019964497883880106,
+      "day_empirical": 0.020000000000000018,
+      "day_t4": 0.019549075895748946
+     },
+     "max_loss_per_contract": 0.98
+    }
+   }
+  }
+ },
+ "correlated_tail_loss_usd_by_eth_move_to_fix": {
+  "existing_1c_per_leg_cap$1": {
+   "-15%": 9.55,
+   "-10%": 5.55,
+   "-8%": 3.55,
+   "-6%": 1.55,
+   "-4%": 0.55,
+   "+0%": -0.45,
+   "+4%": 0.55,
+   "+6%": 2.55,
+   "+8%": 3.55,
+   "+10%": 5.55
+  },
+  "existing_1c_per_leg_cap$1_3_strikes": {
+   "-15%": 2.93,
+   "-10%": 2.93,
+   "-8%": 1.93,
+   "-6%": 0.93,
+   "-4%": 0.93,
+   "+0%": -0.07
+  },
+  "packet_cap$7": {
+   "-15%": 66.85,
+   "-10%": 38.85,
+   "-8%": 24.85,
+   "-6%": 10.85,
+   "-4%": 3.85,
+   "+0%": -3.15,
+   "+4%": 3.85,
+   "+6%": 17.85,
+   "+8%": 24.85,
+   "+10%": 38.85
+  },
+  "packet_cap$7_3_strikes": {
+   "-15%": 20.51,
+   "-10%": 20.51,
+   "-8%": 13.51,
+   "-6%": 6.51,
+   "-4%": 6.51,
+   "+0%": -0.49
+  }
+ }
+}

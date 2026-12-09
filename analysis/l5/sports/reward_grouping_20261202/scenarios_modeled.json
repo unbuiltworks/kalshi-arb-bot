@@ -1,0 +1,1547 @@
+{
+"calibration": {
+"atp_wta_moneyline_live_20261018": {
+"n": 13,
+"p25_med_p75": [
+1.2852295727136431,
+1.9410542266041702,
+5.050635149292822
+]
+},
+"esports_moneyline_live_20261008": {
+"n": 30,
+"p25_med_p75": [
+0.18929790502793298,
+0.7385572931713131,
+2.472982819905213
+]
+},
+"doubles_moneyline_live_20261018": {
+"n": 12,
+"p25_med_p75": [
+0.23365240121580552,
+1.4967488297956288,
+3.063679331306991
+]
+},
+"table_tennis_moneyline_live_20261018": {
+"n": 18,
+"p25_med_p75": [
+0.03186261079774375,
+0.24868109803921568,
+1.0358742393509128
+]
+},
+"table_tennis_moneyline_day_of_20261018": {
+"n": 13,
+"p25_med_p75": [
+0.613348703170029,
+0.8606117647058824,
+1.0382582278481014
+]
+}
+},
+"competition": {
+"table_tennis_moneyline_day_of_20261018": [
+1.8,
+5.95,
+26.4
+],
+"table_tennis_moneyline_live_20261018": [
+1.8,
+5.95,
+26.4
+],
+"doubles_moneyline_day_of_20261018": [
+14.9,
+112.05000000000001,
+373.2
+],
+"doubles_moneyline_live_20261018": [
+14.9,
+112.05000000000001,
+373.2
+],
+"atp_wta_moneyline_day_of_20261018": [
+2023.2,
+3130.5,
+4918.9
+],
+"atp_wta_moneyline_live_20261018": [
+2023.2,
+3130.5,
+4918.9
+],
+"esports_moneyline_live_20261008": [
+18.6,
+185.75,
+428.3
+],
+"esports_moneyline_pre_game_20261008": [
+12.8,
+152.1,
+361.7
+],
+"nba_regular_moneyline_live_20261125": [
+178000.0,
+178000.0,
+178000.0
+]
+},
+"rows": [
+{
+"programId": "table_tennis_moneyline_live_20261018",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.0095,
+0.2659,
+2.3171
+],
+"reward_per_day": [
+0.076,
+2.127,
+18.537
+],
+"fills_per_market": 7.5,
+"inv_cost_per_day": [
+0.3,
+2.27
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_live_20261018",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.0381,
+1.0635,
+9.2683
+],
+"reward_per_day": [
+0.305,
+8.508,
+74.147
+],
+"fills_per_market": 29.8,
+"inv_cost_per_day": [
+1.19,
+5.31
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_live_20261018",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.0178,
+0.4249,
+3.0362
+],
+"reward_per_day": [
+0.143,
+3.399,
+24.289
+],
+"fills_per_market": 14.9,
+"inv_cost_per_day": [
+0.6,
+4.53
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_live_20261018",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.0713,
+1.6995,
+12.1447
+],
+"reward_per_day": [
+0.57,
+13.596,
+97.158
+],
+"fills_per_market": 59.6,
+"inv_cost_per_day": [
+2.39,
+10.62
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_live_20261018",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.0372,
+0.6626,
+3.7309
+],
+"reward_per_day": [
+0.298,
+5.301,
+29.847
+],
+"fills_per_market": 37.3,
+"inv_cost_per_day": [
+1.49,
+11.33
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_live_20261018",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.1488,
+2.6505,
+14.9236
+],
+"reward_per_day": [
+1.19,
+21.204,
+119.389
+],
+"fills_per_market": 149.1,
+"inv_cost_per_day": [
+5.96,
+26.54
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_live_20261018",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.0584,
+0.8146,
+4.039
+],
+"reward_per_day": [
+0.467,
+6.516,
+32.312
+],
+"fills_per_market": 74.5,
+"inv_cost_per_day": [
+2.98,
+22.67
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "table_tennis_moneyline_live_20261018",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.2335,
+3.2582,
+16.1558
+],
+"reward_per_day": [
+1.868,
+26.066,
+129.247
+],
+"fills_per_market": 298.2,
+"inv_cost_per_day": [
+11.93,
+53.08
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "table_tennis_moneyline_live_20261018",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.0886,
+0.9445,
+4.2495
+],
+"reward_per_day": [
+0.709,
+7.556,
+33.996
+],
+"fills_per_market": 186.4,
+"inv_cost_per_day": [
+7.46,
+56.67
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "table_tennis_moneyline_live_20261018",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.3545,
+3.778,
+16.9979
+],
+"reward_per_day": [
+2.836,
+30.224,
+135.983
+],
+"fills_per_market": 745.5,
+"inv_cost_per_day": [
+29.82,
+132.71
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "table_tennis_moneyline_day_of_20261018",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.054,
+0.2706,
+0.6831
+],
+"reward_per_day": [
+0.432,
+2.165,
+5.465
+],
+"fills_per_market": 11.4,
+"inv_cost_per_day": [
+0.46,
+2.8
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_day_of_20261018",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.216,
+1.0825,
+2.7323
+],
+"reward_per_day": [
+1.728,
+8.66,
+21.858
+],
+"fills_per_market": 45.6,
+"inv_cost_per_day": [
+1.82,
+7.45
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_day_of_20261018",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.1009,
+0.4325,
+0.8951
+],
+"reward_per_day": [
+0.807,
+3.46,
+7.16
+],
+"fills_per_market": 22.8,
+"inv_cost_per_day": [
+0.91,
+5.61
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_day_of_20261018",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.4035,
+1.7299,
+3.5802
+],
+"reward_per_day": [
+3.228,
+13.839,
+28.642
+],
+"fills_per_market": 91.2,
+"inv_cost_per_day": [
+3.65,
+14.91
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_day_of_20261018",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.2106,
+0.6745,
+1.0998
+],
+"reward_per_day": [
+1.685,
+5.396,
+8.799
+],
+"fills_per_market": 57.0,
+"inv_cost_per_day": [
+2.28,
+14.02
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_day_of_20261018",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.8425,
+2.6978,
+4.3994
+],
+"reward_per_day": [
+6.74,
+21.583,
+35.195
+],
+"fills_per_market": 228.0,
+"inv_cost_per_day": [
+9.12,
+37.27
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "table_tennis_moneyline_day_of_20261018",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.3305,
+0.8291,
+1.1907
+],
+"reward_per_day": [
+2.644,
+6.633,
+9.525
+],
+"fills_per_market": 114.0,
+"inv_cost_per_day": [
+4.56,
+28.03
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "table_tennis_moneyline_day_of_20261018",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 8,
+"reward_per_market": [
+1.3219,
+3.3164,
+4.7627
+],
+"reward_per_day": [
+10.575,
+26.531,
+38.101
+],
+"fills_per_market": 456.0,
+"inv_cost_per_day": [
+18.24,
+74.54
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "table_tennis_moneyline_day_of_20261018",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 8,
+"reward_per_market": [
+0.5018,
+0.9614,
+1.2527
+],
+"reward_per_day": [
+4.014,
+7.691,
+10.022
+],
+"fills_per_market": 285.0,
+"inv_cost_per_day": [
+11.4,
+70.08
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "table_tennis_moneyline_day_of_20261018",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 8,
+"reward_per_market": [
+2.007,
+3.8455,
+5.0109
+],
+"reward_per_day": [
+16.056,
+30.764,
+40.087
+],
+"fills_per_market": 1140.0,
+"inv_cost_per_day": [
+45.6,
+186.36
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "doubles_moneyline_live_20261018",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.0218,
+0.4593,
+6.3449
+],
+"reward_per_day": [
+0.131,
+2.756,
+38.069
+],
+"fills_per_market": 10.2,
+"inv_cost_per_day": [
+0.3,
+1.98
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "doubles_moneyline_live_20261018",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.0872,
+1.8373,
+25.3796
+],
+"reward_per_day": [
+0.523,
+11.024,
+152.278
+],
+"fills_per_market": 40.7,
+"inv_cost_per_day": [
+1.22,
+5.09
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "doubles_moneyline_live_20261018",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.0434,
+0.9028,
+11.347
+],
+"reward_per_day": [
+0.26,
+5.417,
+68.082
+],
+"fills_per_market": 20.3,
+"inv_cost_per_day": [
+0.61,
+3.95
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "doubles_moneyline_live_20261018",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.1734,
+3.6113,
+45.3878
+],
+"reward_per_day": [
+1.041,
+21.668,
+272.327
+],
+"fills_per_market": 81.3,
+"inv_cost_per_day": [
+2.44,
+10.18
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "doubles_moneyline_live_20261018",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.1067,
+2.1461,
+21.5319
+],
+"reward_per_day": [
+0.64,
+12.877,
+129.191
+],
+"fills_per_market": 50.8,
+"inv_cost_per_day": [
+1.53,
+9.88
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "doubles_moneyline_live_20261018",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.4268,
+8.5844,
+86.1275
+],
+"reward_per_day": [
+2.561,
+51.506,
+516.765
+],
+"fills_per_market": 203.3,
+"inv_cost_per_day": [
+6.1,
+25.44
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "doubles_moneyline_live_20261018",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.208,
+3.9671,
+30.7246
+],
+"reward_per_day": [
+1.248,
+23.803,
+184.347
+],
+"fills_per_market": 101.7,
+"inv_cost_per_day": [
+3.05,
+19.77
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "doubles_moneyline_live_20261018",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.8319,
+15.8686,
+122.8983
+],
+"reward_per_day": [
+4.992,
+95.212,
+737.39
+],
+"fills_per_market": 406.7,
+"inv_cost_per_day": [
+12.2,
+50.88
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "doubles_moneyline_live_20261018",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.4831,
+8.0818,
+41.3054
+],
+"reward_per_day": [
+2.899,
+48.491,
+247.832
+],
+"fills_per_market": 254.2,
+"inv_cost_per_day": [
+7.63,
+49.42
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "doubles_moneyline_live_20261018",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+1.9324,
+32.3272,
+165.2215
+],
+"reward_per_day": [
+11.594,
+193.963,
+991.329
+],
+"fills_per_market": 1016.7,
+"inv_cost_per_day": [
+30.5,
+127.19
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "atp_wta_moneyline_live_20261018",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.024,
+0.057,
+0.2294
+],
+"reward_per_day": [
+0.144,
+0.342,
+1.377
+],
+"fills_per_market": 43.0,
+"inv_cost_per_day": [
+1.29,
+5.33
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "atp_wta_moneyline_live_20261018",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.0961,
+0.228,
+0.9178
+],
+"reward_per_day": [
+0.577,
+1.368,
+5.507
+],
+"fills_per_market": 172.0,
+"inv_cost_per_day": [
+5.16,
+18.48
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "atp_wta_moneyline_live_20261018",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.048,
+0.1139,
+0.4584
+],
+"reward_per_day": [
+0.288,
+0.684,
+2.751
+],
+"fills_per_market": 86.0,
+"inv_cost_per_day": [
+2.58,
+10.65
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "atp_wta_moneyline_live_20261018",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.1921,
+0.4558,
+1.8337
+],
+"reward_per_day": [
+1.153,
+2.735,
+11.002
+],
+"fills_per_market": 344.0,
+"inv_cost_per_day": [
+10.32,
+36.97
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "atp_wta_moneyline_live_20261018",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.1199,
+0.2843,
+1.1427
+],
+"reward_per_day": [
+0.72,
+1.706,
+6.856
+],
+"fills_per_market": 215.0,
+"inv_cost_per_day": [
+6.45,
+26.63
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "atp_wta_moneyline_live_20261018",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.4798,
+1.1373,
+4.5707
+],
+"reward_per_day": [
+2.879,
+6.824,
+27.424
+],
+"fills_per_market": 860.0,
+"inv_cost_per_day": [
+25.8,
+92.42
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "atp_wta_moneyline_live_20261018",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.2394,
+0.5668,
+2.2742
+],
+"reward_per_day": [
+1.436,
+3.401,
+13.645
+],
+"fills_per_market": 430.0,
+"inv_cost_per_day": [
+12.9,
+53.26
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "atp_wta_moneyline_live_20261018",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.9576,
+2.2673,
+9.0967
+],
+"reward_per_day": [
+5.746,
+13.604,
+54.58
+],
+"fills_per_market": 1720.0,
+"inv_cost_per_day": [
+51.6,
+184.84
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "atp_wta_moneyline_live_20261018",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.5949,
+1.4037,
+5.6032
+],
+"reward_per_day": [
+3.569,
+8.422,
+33.619
+],
+"fills_per_market": 1075.0,
+"inv_cost_per_day": [
+32.25,
+133.14
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "atp_wta_moneyline_live_20261018",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+2.3796,
+5.6147,
+22.4126
+],
+"reward_per_day": [
+14.278,
+33.688,
+134.476
+],
+"fills_per_market": 4300.0,
+"inv_cost_per_day": [
+129.0,
+462.09
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "esports_moneyline_live_20261008",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.0176,
+0.1573,
+4.8019
+],
+"reward_per_day": [
+0.106,
+0.944,
+28.811
+],
+"fills_per_market": 11.0,
+"inv_cost_per_day": [
+0.33,
+2.06
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "esports_moneyline_live_20261008",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.0704,
+0.6294,
+19.2076
+],
+"reward_per_day": [
+0.422,
+3.776,
+115.246
+],
+"fills_per_market": 43.9,
+"inv_cost_per_day": [
+1.32,
+5.41
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "esports_moneyline_live_20261008",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.035,
+0.3114,
+8.7539
+],
+"reward_per_day": [
+0.21,
+1.868,
+52.524
+],
+"fills_per_market": 21.9,
+"inv_cost_per_day": [
+0.66,
+4.12
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "esports_moneyline_live_20261008",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.1401,
+1.2455,
+35.0157
+],
+"reward_per_day": [
+0.841,
+7.473,
+210.094
+],
+"fills_per_market": 87.7,
+"inv_cost_per_day": [
+2.63,
+10.83
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "esports_moneyline_live_20261008",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.0864,
+0.7546,
+17.2936
+],
+"reward_per_day": [
+0.518,
+4.528,
+103.762
+],
+"fills_per_market": 54.8,
+"inv_cost_per_day": [
+1.65,
+10.29
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "esports_moneyline_live_20261008",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.3455,
+3.0184,
+69.1743
+],
+"reward_per_day": [
+2.073,
+18.11,
+415.046
+],
+"fills_per_market": 219.3,
+"inv_cost_per_day": [
+6.58,
+27.07
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "esports_moneyline_live_20261008",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.1689,
+1.4358,
+25.6268
+],
+"reward_per_day": [
+1.013,
+8.615,
+153.761
+],
+"fills_per_market": 109.7,
+"inv_cost_per_day": [
+3.29,
+20.58
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "esports_moneyline_live_20261008",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.6756,
+5.7433,
+102.5071
+],
+"reward_per_day": [
+4.054,
+34.46,
+615.042
+],
+"fills_per_market": 438.7,
+"inv_cost_per_day": [
+13.16,
+54.14
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "esports_moneyline_live_20261008",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 6,
+"reward_per_market": [
+0.3958,
+3.1328,
+36.0493
+],
+"reward_per_day": [
+2.375,
+18.797,
+216.296
+],
+"fills_per_market": 274.2,
+"inv_cost_per_day": [
+8.22,
+51.45
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "esports_moneyline_live_20261008",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 6,
+"reward_per_market": [
+1.5831,
+12.5312,
+144.1972
+],
+"reward_per_day": [
+9.499,
+75.187,
+865.183
+],
+"fills_per_market": 1096.7,
+"inv_cost_per_day": [
+32.9,
+135.35
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "nba_regular_moneyline_live_20261125",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 5,
+"reward_per_market": [
+0.0001,
+0.0001,
+0.0001
+],
+"reward_per_day": [
+0.0,
+0.0,
+0.0
+],
+"fills_per_market": 15.5,
+"inv_cost_per_day": [
+0.39,
+2.1
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "nba_regular_moneyline_live_20261125",
+"usd_per_order": 1,
+"contracts_per_side": 2.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 5,
+"reward_per_market": [
+0.0003,
+0.0003,
+0.0003
+],
+"reward_per_day": [
+0.002,
+0.002,
+0.002
+],
+"fills_per_market": 62.0,
+"inv_cost_per_day": [
+1.55,
+6.05
+],
+"caps_ok": true,
+"per_market_cap_ok": true
+},
+{
+"programId": "nba_regular_moneyline_live_20261125",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 5,
+"reward_per_market": [
+0.0002,
+0.0002,
+0.0002
+],
+"reward_per_day": [
+0.001,
+0.001,
+0.001
+],
+"fills_per_market": 31.0,
+"inv_cost_per_day": [
+0.78,
+4.2
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "nba_regular_moneyline_live_20261125",
+"usd_per_order": 2,
+"contracts_per_side": 4.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 5,
+"reward_per_market": [
+0.0007,
+0.0007,
+0.0007
+],
+"reward_per_day": [
+0.003,
+0.003,
+0.003
+],
+"fills_per_market": 124.0,
+"inv_cost_per_day": [
+3.1,
+12.11
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "nba_regular_moneyline_live_20261125",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 5,
+"reward_per_market": [
+0.0004,
+0.0004,
+0.0004
+],
+"reward_per_day": [
+0.002,
+0.002,
+0.002
+],
+"fills_per_market": 77.5,
+"inv_cost_per_day": [
+1.94,
+10.5
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "nba_regular_moneyline_live_20261125",
+"usd_per_order": 5,
+"contracts_per_side": 10.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 5,
+"reward_per_market": [
+0.0017,
+0.0017,
+0.0017
+],
+"reward_per_day": [
+0.008,
+0.008,
+0.008
+],
+"fills_per_market": 310.0,
+"inv_cost_per_day": [
+7.75,
+30.27
+],
+"caps_ok": false,
+"per_market_cap_ok": true
+},
+{
+"programId": "nba_regular_moneyline_live_20261125",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 5,
+"reward_per_market": [
+0.0008,
+0.0008,
+0.0008
+],
+"reward_per_day": [
+0.004,
+0.004,
+0.004
+],
+"fills_per_market": 155.0,
+"inv_cost_per_day": [
+3.88,
+21.01
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "nba_regular_moneyline_live_20261125",
+"usd_per_order": 10,
+"contracts_per_side": 20.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 5,
+"reward_per_market": [
+0.0034,
+0.0034,
+0.0034
+],
+"reward_per_day": [
+0.017,
+0.017,
+0.017
+],
+"fills_per_market": 620.0,
+"inv_cost_per_day": [
+15.5,
+60.53
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "nba_regular_moneyline_live_20261125",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=0.25 (historical-like presence)",
+"markets_per_day": 5,
+"reward_per_market": [
+0.0021,
+0.0021,
+0.0021
+],
+"reward_per_day": [
+0.011,
+0.011,
+0.011
+],
+"fills_per_market": 387.5,
+"inv_cost_per_day": [
+9.69,
+52.51
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+},
+{
+"programId": "nba_regular_moneyline_live_20261125",
+"usd_per_order": 25,
+"contracts_per_side": 50.0,
+"presence": "u=1.0 (both sides at best whole period)",
+"markets_per_day": 5,
+"reward_per_market": [
+0.0084,
+0.0084,
+0.0084
+],
+"reward_per_day": [
+0.042,
+0.042,
+0.042
+],
+"fills_per_market": 1550.0,
+"inv_cost_per_day": [
+38.75,
+151.32
+],
+"caps_ok": false,
+"per_market_cap_ok": false
+}
+],
+"history_rates_usd_per_resting_contract_h": {
+"atp_wta_moneyline_live_20261018": 0.040989945862335654,
+"cfb_t?_ml_live": 0.05679129200189304,
+"doubles_moneyline_live_20261018": 0.23641304347826092,
+"esports_moneyline_live_20261008": 0.06789086485547119,
+"itf_ml_live_20261018": 0.007197696737044145,
+"nhl_regular_moneyline_live_20261018": 0.004640371229698376,
+"seriea_teamwin_live_20261018": 0.007863695937090432,
+"table_tennis_moneyline_day_of_20261018": 0.027681660899653984,
+"table_tennis_moneyline_live_20261018": 1.277522380837164,
+"utr_moneyline_day_of_20261008": 0.03517342452369321,
+"utr_moneyline_live_20261008": 0.014195583596214511
+},
+"label": "MODELED. Not money. Reward per market-period = pool x presence x 0.5 x sum_sides q/(q+S_side) x calibration(actual/model, per programme, history); S from a fresh public-book read 2 Dec 15:43Z (pregame)."
+}

@@ -1,0 +1,492 @@
+{
+ "timeline": {
+  "doubles_moneyline_day_of_20261018": {
+   "2026-11-27": {
+    "pool": 10,
+    "target": 6000,
+    "df": 0.3,
+    "maxSpread": null,
+    "start": "2026-10-18T18:00:00Z",
+    "end": null,
+    "createdAt": "2026-10-18T17:10:20Z",
+    "period": "day_of"
+   },
+   "2026-11-28": {
+    "pool": 10,
+    "target": 6000,
+    "df": 0.3,
+    "maxSpread": null,
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "day_of"
+   },
+   "2026-12-02": {
+    "pool": 10,
+    "target": 6000,
+    "df": 0.3,
+    "maxSpread": null,
+    "start": "2026-10-18T18:00:00Z",
+    "end": null,
+    "createdAt": "2026-10-18T17:10:20Z",
+    "period": "day_of",
+    "markets_seen": 13
+   }
+  },
+  "doubles_moneyline_live_20261018": {
+   "2026-11-27": {
+    "pool": 70,
+    "target": 4000,
+    "df": 0.3,
+    "maxSpread": null,
+    "start": "2026-10-18T18:00:00Z",
+    "end": null,
+    "createdAt": "2026-10-18T17:10:20Z",
+    "period": "live"
+   },
+   "2026-11-28": {
+    "pool": 70,
+    "target": 4000,
+    "df": 0.3,
+    "maxSpread": null,
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "live"
+   },
+   "2026-12-02": {
+    "pool": 70,
+    "target": 4000,
+    "df": 0.3,
+    "maxSpread": null,
+    "start": "2026-10-18T18:00:00Z",
+    "end": null,
+    "createdAt": "2026-10-18T17:10:20Z",
+    "period": "live",
+    "markets_seen": 13
+   }
+  },
+  "itf_ml_live_20261018": {
+   "2026-11-28": {
+    "pool": 52,
+    "target": 7500,
+    "df": 0.5,
+    "maxSpread": null,
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "live"
+   },
+   "2026-12-02": {
+    "pool": 52,
+    "target": 7500,
+    "df": 0.5,
+    "maxSpread": null,
+    "start": "2026-10-18T18:00:00Z",
+    "end": null,
+    "createdAt": "2026-10-18T17:10:20Z",
+    "period": "live",
+    "markets_seen": 46
+   }
+  },
+  "utr_moneyline_live_20261008": {
+   "2026-11-28": {
+    "pool": 50,
+    "target": 500,
+    "df": 0.3,
+    "maxSpread": "0.06",
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "live"
+   },
+   "2026-12-02": {
+    "pool": 50,
+    "target": 500,
+    "df": 0.3,
+    "maxSpread": 0.06,
+    "start": "2026-10-08T16:00:00Z",
+    "end": null,
+    "createdAt": "2026-10-08T15:13:34Z",
+    "period": "live",
+    "markets_seen": 50
+   }
+  },
+  "table_tennis_moneyline_live_20261018": {
+   "2026-11-28": {
+    "pool": 17,
+    "target": 4800,
+    "df": 0.5,
+    "maxSpread": null,
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "live"
+   },
+   "2026-12-02": {
+    "pool": 17,
+    "target": 4800,
+    "df": 0.5,
+    "maxSpread": null,
+    "start": "2026-10-18T18:00:00Z",
+    "end": null,
+    "createdAt": "2026-10-18T17:10:21Z",
+    "period": "live",
+    "markets_seen": 40
+   }
+  },
+  "itf_moneyline_dayof_20261018": {
+   "2026-11-28": {
+    "pool": 12,
+    "target": 7500,
+    "df": 0.35,
+    "maxSpread": null,
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "day_of"
+   },
+   "2026-12-02": {
+    "pool": 12,
+    "target": 7500,
+    "df": 0.35,
+    "maxSpread": null,
+    "start": "2026-10-18T18:00:00Z",
+    "end": null,
+    "createdAt": "2026-10-18T17:10:20Z",
+    "period": "day_of",
+    "markets_seen": 46
+   }
+  },
+  "utr_moneyline_day_of_20261008": {
+   "2026-11-28": {
+    "pool": 10,
+    "target": 250,
+    "df": 0.35,
+    "maxSpread": "0.07",
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "day_of"
+   },
+   "2026-12-02": {
+    "pool": 10,
+    "target": 250,
+    "df": 0.35,
+    "maxSpread": 0.07,
+    "start": "2026-10-08T16:00:00Z",
+    "end": null,
+    "createdAt": "2026-10-08T15:13:34Z",
+    "period": "day_of",
+    "markets_seen": 50
+   }
+  },
+  "setka_totals_live_20261018": {
+   "2026-11-28": {
+    "pool": 8,
+    "target": 3200,
+    "df": 0.5,
+    "maxSpread": null,
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "live"
+   }
+  },
+  "table_tennis_moneyline_day_of_20261018": {
+   "2026-11-28": {
+    "pool": 5,
+    "target": 3200,
+    "df": 0.5,
+    "maxSpread": null,
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "day_of"
+   },
+   "2026-12-02": {
+    "pool": 5,
+    "target": 3200,
+    "df": 0.5,
+    "maxSpread": null,
+    "start": "2026-10-18T18:00:00Z",
+    "end": null,
+    "createdAt": "2026-10-18T17:10:20Z",
+    "period": "day_of",
+    "markets_seen": 40
+   }
+  },
+  "table_tennis_set_winners_live_20261018": {
+   "2026-11-28": {
+    "pool": 4,
+    "target": 1500,
+    "df": 0.2,
+    "maxSpread": null,
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "live"
+   }
+  },
+  "table_tennis_set_winners_day_of_20261018": {
+   "2026-11-28": {
+    "pool": 2,
+    "target": 1500,
+    "df": 0.2,
+    "maxSpread": null,
+    "start": null,
+    "end": null,
+    "createdAt": null,
+    "period": "day_of"
+   }
+  }
+ },
+ "venue_rows": {
+  "itf_ml_live_20261018": {
+   "2026-11-14|PAID": {
+    "rows": 1,
+    "usd": 0.02,
+    "rest_contract_min": 152,
+    "usd_per_100_contract_min": 0.013,
+    "params": [
+     [
+      "52",
+      "7500",
+      "0.5"
+     ]
+    ]
+   },
+   "2026-11-18|PAID": {
+    "rows": 3,
+    "usd": 0.03,
+    "rest_contract_min": 264,
+    "usd_per_100_contract_min": 0.011,
+    "params": [
+     [
+      "52",
+      "7500",
+      "0.5"
+     ]
+    ]
+   }
+  },
+  "doubles_moneyline_live_20261018": {
+   "2026-11-14|PAID": {
+    "rows": 1,
+    "usd": 0.06,
+    "rest_contract_min": 72,
+    "usd_per_100_contract_min": 0.083,
+    "params": [
+     [
+      "70",
+      "4000",
+      "0.3"
+     ]
+    ]
+   },
+   "2026-11-15|PAID": {
+    "rows": 1,
+    "usd": 0.01,
+    "rest_contract_min": 16,
+    "usd_per_100_contract_min": 0.062,
+    "params": [
+     [
+      "70",
+      "4000",
+      "0.3"
+     ]
+    ]
+   },
+   "2026-11-17|SKIPPED": {
+    "rows": 1,
+    "usd": 0.01,
+    "rest_contract_min": 25,
+    "usd_per_100_contract_min": 0.04,
+    "params": [
+     [
+      "70",
+      "4000",
+      "0.3"
+     ]
+    ]
+   },
+   "2026-11-26|PAID": {
+    "rows": 2,
+    "usd": 0.89,
+    "rest_contract_min": 148,
+    "usd_per_100_contract_min": 0.602,
+    "params": [
+     [
+      "70",
+      "4000",
+      "0.3"
+     ]
+    ]
+   },
+   "2026-11-27|SKIPPED": {
+    "rows": 6,
+    "usd": 0.37,
+    "rest_contract_min": 94,
+    "usd_per_100_contract_min": 0.392,
+    "params": [
+     [
+      "70",
+      "4000",
+      "0.3"
+     ]
+    ]
+   },
+   "2026-11-28|SKIPPED": {
+    "rows": 1,
+    "usd": 0.11,
+    "rest_contract_min": 12,
+    "usd_per_100_contract_min": 0.88,
+    "params": [
+     [
+      "70",
+      "4000",
+      "0.3"
+     ]
+    ]
+   }
+  },
+  "table_tennis_moneyline_live_20261018": {
+   "2026-11-15|PAID": {
+    "rows": 3,
+    "usd": 0.81,
+    "rest_contract_min": 66,
+    "usd_per_100_contract_min": 1.237,
+    "params": [
+     [
+      "17",
+      "4800",
+      "0.5"
+     ]
+    ]
+   },
+   "2026-11-18|PAID": {
+    "rows": 14,
+    "usd": 7.98,
+    "rest_contract_min": 325,
+    "usd_per_100_contract_min": 2.457,
+    "params": [
+     [
+      "17",
+      "4800",
+      "0.5"
+     ]
+    ]
+   },
+   "2026-11-25|SKIPPED": {
+    "rows": 1,
+    "usd": 0.01,
+    "rest_contract_min": 23,
+    "usd_per_100_contract_min": 0.043,
+    "params": [
+     [
+      "17",
+      "4800",
+      "0.5"
+     ]
+    ]
+   }
+  },
+  "utr_moneyline_live_20261008": {
+   "2026-11-18|PAID": {
+    "rows": 1,
+    "usd": 0.01,
+    "rest_contract_min": 82,
+    "usd_per_100_contract_min": 0.012,
+    "params": [
+     [
+      "50",
+      "500",
+      "0.3"
+     ]
+    ]
+   },
+   "2026-11-25|SKIPPED": {
+    "rows": 1,
+    "usd": 0.02,
+    "rest_contract_min": 45,
+    "usd_per_100_contract_min": 0.045,
+    "params": [
+     [
+      "50",
+      "500",
+      "0.3"
+     ]
+    ]
+   }
+  },
+  "table_tennis_moneyline_day_of_20261018": {
+   "2026-11-26|PAID": {
+    "rows": 2,
+    "usd": 0.11,
+    "rest_contract_min": 146,
+    "usd_per_100_contract_min": 0.075,
+    "params": [
+     [
+      "5",
+      "3200",
+      "0.5"
+     ]
+    ]
+   },
+   "2026-11-27|SKIPPED": {
+    "rows": 3,
+    "usd": 0.07,
+    "rest_contract_min": 79,
+    "usd_per_100_contract_min": 0.088,
+    "params": [
+     [
+      "5",
+      "3200",
+      "0.5"
+     ]
+    ]
+   },
+   "2026-11-28|SKIPPED": {
+    "rows": 6,
+    "usd": 0.19,
+    "rest_contract_min": 152,
+    "usd_per_100_contract_min": 0.125,
+    "params": [
+     [
+      "5",
+      "3200",
+      "0.5"
+     ]
+    ]
+   },
+   "2026-11-30|SKIPPED": {
+    "rows": 2,
+    "usd": 0.11,
+    "rest_contract_min": 662,
+    "usd_per_100_contract_min": 0.017,
+    "params": [
+     [
+      "5",
+      "3200",
+      "0.5"
+     ]
+    ]
+   }
+  },
+  "utr_moneyline_day_of_20261008": {
+   "2026-11-25|SKIPPED": {
+    "rows": 4,
+    "usd": 0.12,
+    "rest_contract_min": 205,
+    "usd_per_100_contract_min": 0.059,
+    "params": [
+     [
+      "10",
+      "250",
+      "0.35"
+     ]
+    ]
+   }
+  }
+ }
+}

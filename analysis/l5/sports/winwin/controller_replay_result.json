@@ -1,0 +1,211 @@
+{
+ "max_loss_usd=1": {
+  "by_historical_cause": {
+   "AVG_DOWN": {
+    "avoided_settled_replay": 10.737,
+    "fills": 53,
+    "hist_settled": -11.098,
+    "not_kept": 46
+   },
+   "COMPLETE": {
+    "avoided_settled_replay": 0.2686,
+    "fills": 92,
+    "hist_settled": -1.2153,
+    "not_kept": 15
+   },
+   "EXTEND": {
+    "avoided_settled_replay": 2.3931,
+    "fills": 17,
+    "hist_settled": -3.8951,
+    "not_kept": 5
+   },
+   "OPEN": {
+    "avoided_settled_replay": -1.9816,
+    "fills": 71,
+    "hist_settled": -5.1047,
+    "not_kept": 16
+   }
+  },
+  "completion_proposals": {
+   "had_evidence_not_credited": 76,
+   "refused_never_executable": 82,
+   "wanted": 158
+  },
+  "controller_replay": {
+   "matched": 2.1327757575757578,
+   "net": -9.896,
+   "residual": -12.028775757575758
+  },
+  "decisions": {
+   "KEEP": 151,
+   "REFUSE": 81,
+   "SHRINK": 1
+  },
+  "fills": 233,
+  "historical": {
+   "matched": 4.835662606811987,
+   "net": -21.3131,
+   "residual": -26.148762606811985
+  },
+  "label": "REPLAY (not realized); recorded fills only; no invented fills",
+  "markets": 71,
+  "refusal_reasons": {
+   "avg_down:avgdown:payoff_not_improved": 4,
+   "avg_down:avgdown_unproven:no_fair": 33,
+   "avg_down:limit:max_loss_usd": 17,
+   "complete:complete:floor_up;excess:avgdown_unproven:no_fair": 1,
+   "extend:limit:max_loss_usd": 7,
+   "open:limit:max_loss_usd": 18,
+   "open:open:ev": 2
+  },
+  "split_by_market_first_fill_time": {
+   "first_half": {
+    "ctrl": -7.1368,
+    "hist": -11.2979,
+    "markets": 37
+   },
+   "second_half": {
+    "ctrl": -2.7592,
+    "hist": -10.0152,
+    "markets": 34
+   }
+  }
+ },
+ "max_loss_usd=2": {
+  "by_historical_cause": {
+   "AVG_DOWN": {
+    "avoided_settled_replay": 10.642,
+    "fills": 53,
+    "hist_settled": -11.098,
+    "not_kept": 49
+   },
+   "COMPLETE": {
+    "avoided_settled_replay": -0.105,
+    "fills": 92,
+    "hist_settled": -1.2153,
+    "not_kept": 7
+   },
+   "EXTEND": {
+    "avoided_settled_replay": 1.39,
+    "fills": 17,
+    "hist_settled": -3.8951,
+    "not_kept": 2
+   },
+   "OPEN": {
+    "avoided_settled_replay": -1.06,
+    "fills": 71,
+    "hist_settled": -5.1047,
+    "not_kept": 3
+   }
+  },
+  "completion_proposals": {
+   "had_evidence_not_credited": 90,
+   "refused_never_executable": 80,
+   "wanted": 170
+  },
+  "controller_replay": {
+   "matched": 2.639442424242424,
+   "net": -10.4461,
+   "residual": -13.085542424242425
+  },
+  "decisions": {
+   "KEEP": 172,
+   "REFUSE": 61
+  },
+  "fills": 233,
+  "historical": {
+   "matched": 4.835662606811987,
+   "net": -21.3131,
+   "residual": -26.148762606811985
+  },
+  "label": "REPLAY (not realized); recorded fills only; no invented fills",
+  "markets": 71,
+  "refusal_reasons": {
+   "avg_down:avgdown:payoff_not_improved": 4,
+   "avg_down:avgdown_unproven:no_fair": 47,
+   "avg_down:limit:max_loss_usd": 5,
+   "extend:limit:max_loss_usd": 2,
+   "open:limit:max_loss_usd": 1,
+   "open:open:ev": 2
+  },
+  "split_by_market_first_fill_time": {
+   "first_half": {
+    "ctrl": -8.5999,
+    "hist": -11.2979,
+    "markets": 37
+   },
+   "second_half": {
+    "ctrl": -1.8462,
+    "hist": -10.0152,
+    "markets": 34
+   }
+  }
+ },
+ "max_loss_usd=5": {
+  "by_historical_cause": {
+   "AVG_DOWN": {
+    "avoided_settled_replay": 10.642,
+    "fills": 53,
+    "hist_settled": -11.098,
+    "not_kept": 49
+   },
+   "COMPLETE": {
+    "avoided_settled_replay": -0.105,
+    "fills": 92,
+    "hist_settled": -1.2153,
+    "not_kept": 7
+   },
+   "EXTEND": {
+    "avoided_settled_replay": 0.0,
+    "fills": 17,
+    "hist_settled": -3.8951,
+    "not_kept": 0
+   },
+   "OPEN": {
+    "avoided_settled_replay": 1.09,
+    "fills": 71,
+    "hist_settled": -5.1047,
+    "not_kept": 2
+   }
+  },
+  "completion_proposals": {
+   "had_evidence_not_credited": 91,
+   "refused_never_executable": 79,
+   "wanted": 170
+  },
+  "controller_replay": {
+   "matched": 2.8394424242424243,
+   "net": -9.6861,
+   "residual": -12.525542424242424
+  },
+  "decisions": {
+   "KEEP": 175,
+   "REFUSE": 58
+  },
+  "fills": 233,
+  "historical": {
+   "matched": 4.835662606811987,
+   "net": -21.3131,
+   "residual": -26.148762606811985
+  },
+  "label": "REPLAY (not realized); recorded fills only; no invented fills",
+  "markets": 71,
+  "refusal_reasons": {
+   "avg_down:avgdown:payoff_not_improved": 4,
+   "avg_down:avgdown_unproven:no_fair": 52,
+   "open:open:ev": 2
+  },
+  "split_by_market_first_fill_time": {
+   "first_half": {
+    "ctrl": -6.9199,
+    "hist": -11.2979,
+    "markets": 37
+   },
+   "second_half": {
+    "ctrl": -2.7662,
+    "hist": -10.0152,
+    "markets": 34
+   }
+  }
+ }
+}

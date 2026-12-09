@@ -1,0 +1,550 @@
+{
+ "label": "REPLAY / SIMULATED queue fills; settled = recorded settlement of simulated fills; rewards $0 (none verified); NOT realized",
+ "rows": [
+  {
+   "pnl": 0.0,
+   "matched": 0.0,
+   "residual": 0.0,
+   "fills": 0,
+   "spend": 0.0,
+   "orders": 108,
+   "traded": 0,
+   "worst": 0.0,
+   "cap_tw": 8.4179,
+   "unp_tw": 0.0,
+   "unp_peak": 0.0,
+   "commit_peak": 14.74,
+   "slots": 2.983,
+   "stale": 0,
+   "hours": 3.77,
+   "fills_per_h": 0.0,
+   "contracts": 0.0,
+   "cancels": 92,
+   "cancel_rate": 0.852,
+   "cancel_reasons": {},
+   "limits": {
+    "paced": 1976
+   },
+   "qual_contract_h": 0.0,
+   "reward_usd": 0.0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "120s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "300s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "fair_minus_px_at_fill_c": null
+   },
+   "fill_levels": {},
+   "set": "IS_21nov",
+   "variant": "PROD"
+  },
+  {
+   "pnl": 4.96,
+   "matched": 1.3716666666666666,
+   "residual": 3.5883333333333334,
+   "fills": 28,
+   "spend": 25.04,
+   "orders": 284,
+   "traded": 4,
+   "worst": -1.77,
+   "cap_tw": 8.1567,
+   "unp_tw": 2.0701,
+   "unp_peak": 7.422666666666666,
+   "commit_peak": 27.2,
+   "slots": 2.472,
+   "stale": 0,
+   "hours": 3.77,
+   "fills_per_h": 7.42,
+   "contracts": 54.0,
+   "cancels": 256,
+   "cancel_rate": 0.901,
+   "cancel_reasons": {
+    "safety:guard": 78,
+    "safety:no_fair": 155,
+    "economic:admission_fails": 23
+   },
+   "limits": {
+    "paced": 565,
+    "bb_market_caps": 53,
+    "bb_pair_cap": 272
+   },
+   "qual_contract_h": 4.76,
+   "reward_usd": 0.0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 2.81,
+     "fills": 28
+    },
+    "120s": {
+     "mean_c_per_contract": 3.52,
+     "fills": 26
+    },
+    "300s": {
+     "mean_c_per_contract": 3.32,
+     "fills": 26
+    },
+    "fair_minus_px_at_fill_c": 3.2
+   },
+   "fill_levels": {
+    "L0": 28
+   },
+   "set": "IS_21nov",
+   "variant": "A_touch"
+  },
+  {
+   "pnl": 0.0,
+   "matched": 0.0,
+   "residual": 0.0,
+   "fills": 0,
+   "spend": 0.0,
+   "orders": 106,
+   "traded": 0,
+   "worst": 0.0,
+   "cap_tw": 3.4715,
+   "unp_tw": 0.0,
+   "unp_peak": 0.0,
+   "commit_peak": 4.97,
+   "slots": 2.984,
+   "stale": 0,
+   "hours": 3.77,
+   "fills_per_h": 0.0,
+   "contracts": 0.0,
+   "cancels": 103,
+   "cancel_rate": 0.972,
+   "cancel_reasons": {
+    "safety:guard": 20,
+    "economic:progressive_step": 72,
+    "safety:no_fair": 10,
+    "economic:admission_fails": 1
+   },
+   "limits": {
+    "paced": 947
+   },
+   "qual_contract_h": 18.32,
+   "reward_usd": 0.0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "120s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "300s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "fair_minus_px_at_fill_c": null
+   },
+   "fill_levels": {},
+   "set": "IS_21nov",
+   "variant": "B_progressive"
+  },
+  {
+   "pnl": 0.0,
+   "matched": 0.0,
+   "residual": 0.0,
+   "fills": 0,
+   "spend": 0.0,
+   "orders": 91,
+   "traded": 0,
+   "worst": 0.0,
+   "cap_tw": 7.1792,
+   "unp_tw": 0.0,
+   "unp_peak": 0.0,
+   "commit_peak": 12.42,
+   "slots": 2.983,
+   "stale": 0,
+   "hours": 3.77,
+   "fills_per_h": 0.0,
+   "contracts": 0.0,
+   "cancels": 79,
+   "cancel_rate": 0.868,
+   "cancel_reasons": {
+    "safety:guard": 50,
+    "economic:admission_fails": 8,
+    "safety:no_fair": 21
+   },
+   "limits": {
+    "paced": 2144
+   },
+   "qual_contract_h": 37.66,
+   "reward_usd": 0.0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "120s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "300s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "fair_minus_px_at_fill_c": null
+   },
+   "fill_levels": {},
+   "set": "IS_21nov",
+   "variant": "C_ladder_123"
+  },
+  {
+   "pnl": 5.17,
+   "matched": 0.0,
+   "residual": 5.17,
+   "fills": 10,
+   "spend": 10.83,
+   "orders": 100,
+   "traded": 3,
+   "worst": 0.32,
+   "cap_tw": 7.4846,
+   "unp_tw": 0.4016,
+   "unp_peak": 10.83,
+   "commit_peak": 19.95,
+   "slots": 2.978,
+   "stale": 1,
+   "hours": 3.77,
+   "fills_per_h": 2.65,
+   "contracts": 16.0,
+   "cancels": 80,
+   "cancel_rate": 0.8,
+   "cancel_reasons": {
+    "safety:guard": 49,
+    "economic:admission_fails": 10,
+    "safety:no_fair": 21
+   },
+   "limits": {
+    "paced": 3080,
+    "bb_pair_cap": 1,
+    "bb_market_caps": 418
+   },
+   "qual_contract_h": 37.18,
+   "reward_usd": 0.0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 2.62,
+     "fills": 10
+    },
+    "120s": {
+     "mean_c_per_contract": 4.38,
+     "fills": 10
+    },
+    "300s": {
+     "mean_c_per_contract": 0.44,
+     "fills": 10
+    },
+    "fair_minus_px_at_fill_c": 3.3
+   },
+   "fill_levels": {
+    "L0": 5,
+    "L1": 3,
+    "L2": 1,
+    "L3": 1
+   },
+   "set": "IS_21nov",
+   "variant": "D_ladder_0123"
+  },
+  {
+   "pnl": -1.44,
+   "matched": 0.15,
+   "residual": -1.59,
+   "fills": 3,
+   "spend": 3.44,
+   "orders": 448,
+   "traded": 2,
+   "worst": -1.59,
+   "cap_tw": 5.1669,
+   "unp_tw": 0.4255,
+   "unp_peak": 2.89,
+   "commit_peak": 9.96,
+   "slots": 2.949,
+   "stale": 1,
+   "hours": 5.71,
+   "fills_per_h": 0.53,
+   "contracts": 6.0,
+   "cancels": 438,
+   "cancel_rate": 0.978,
+   "cancel_reasons": {},
+   "limits": {
+    "paced": 4420
+   },
+   "qual_contract_h": 0.0,
+   "reward_usd": 0.0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 0.83,
+     "fills": 3
+    },
+    "120s": {
+     "mean_c_per_contract": -2.17,
+     "fills": 3
+    },
+    "300s": {
+     "mean_c_per_contract": -2.17,
+     "fills": 3
+    },
+    "fair_minus_px_at_fill_c": 0.0
+   },
+   "fill_levels": {
+    "L0": 3
+   },
+   "set": "OOS_28nov",
+   "variant": "PROD"
+  },
+  {
+   "pnl": -0.61,
+   "matched": -0.0025,
+   "residual": -0.6075,
+   "fills": 6,
+   "spend": 4.61,
+   "orders": 310,
+   "traded": 3,
+   "worst": -0.94,
+   "cap_tw": 2.972,
+   "unp_tw": 1.7565,
+   "unp_peak": 3.6075,
+   "commit_peak": 8.11,
+   "slots": 2.502,
+   "stale": 1,
+   "hours": 5.71,
+   "fills_per_h": 1.05,
+   "contracts": 11.0,
+   "cancels": 305,
+   "cancel_rate": 0.984,
+   "cancel_reasons": {
+    "safety:no_fair": 167,
+    "safety:guard": 109,
+    "economic:admission_fails": 29
+   },
+   "limits": {
+    "paced": 116,
+    "bb_pair_cap": 85
+   },
+   "qual_contract_h": 4.63,
+   "reward_usd": 0.0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 1.77,
+     "fills": 6
+    },
+    "120s": {
+     "mean_c_per_contract": 3.91,
+     "fills": 6
+    },
+    "300s": {
+     "mean_c_per_contract": 6.45,
+     "fills": 6
+    },
+    "fair_minus_px_at_fill_c": 3.08
+   },
+   "fill_levels": {
+    "L0": 6
+   },
+   "set": "OOS_28nov",
+   "variant": "A_touch"
+  },
+  {
+   "pnl": 0.0,
+   "matched": 0.0,
+   "residual": 0.0,
+   "fills": 0,
+   "spend": 0.0,
+   "orders": 568,
+   "traded": 0,
+   "worst": 0.0,
+   "cap_tw": 1.4779,
+   "unp_tw": 0.0,
+   "unp_peak": 0.0,
+   "commit_peak": 4.98,
+   "slots": 2.791,
+   "stale": 0,
+   "hours": 5.71,
+   "fills_per_h": 0.0,
+   "contracts": 0.0,
+   "cancels": 563,
+   "cancel_rate": 0.991,
+   "cancel_reasons": {
+    "economic:progressive_step": 354,
+    "safety:no_fair": 79,
+    "safety:guard": 96,
+    "economic:admission_fails": 34
+   },
+   "limits": {
+    "paced": 3423
+   },
+   "qual_contract_h": 15.36,
+   "reward_usd": 0.0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "120s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "300s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "fair_minus_px_at_fill_c": null
+   },
+   "fill_levels": {},
+   "set": "OOS_28nov",
+   "variant": "B_progressive"
+  },
+  {
+   "pnl": 0.0,
+   "matched": 0.0,
+   "residual": 0.0,
+   "fills": 0,
+   "spend": 0.0,
+   "orders": 551,
+   "traded": 0,
+   "worst": 0.0,
+   "cap_tw": 3.3427,
+   "unp_tw": 0.0,
+   "unp_peak": 0.0,
+   "commit_peak": 11.73,
+   "slots": 2.931,
+   "stale": 0,
+   "hours": 5.71,
+   "fills_per_h": 0.0,
+   "contracts": 0.0,
+   "cancels": 543,
+   "cancel_rate": 0.985,
+   "cancel_reasons": {
+    "safety:guard": 327,
+    "safety:no_fair": 200,
+    "economic:admission_fails": 16
+   },
+   "limits": {
+    "paced": 11545
+   },
+   "qual_contract_h": 32.35,
+   "reward_usd": 0.0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "120s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "300s": {
+     "mean_c_per_contract": null,
+     "fills": 0
+    },
+    "fair_minus_px_at_fill_c": null
+   },
+   "fill_levels": {},
+   "set": "OOS_28nov",
+   "variant": "C_ladder_123"
+  },
+  {
+   "pnl": 2.42,
+   "matched": -0.065,
+   "residual": 2.485,
+   "fills": 6,
+   "spend": 7.58,
+   "orders": 535,
+   "traded": 2,
+   "worst": 1.12,
+   "cap_tw": 5.3326,
+   "unp_tw": 1.0784,
+   "unp_peak": 5.515,
+   "commit_peak": 14.53,
+   "slots": 2.937,
+   "stale": 2,
+   "hours": 5.71,
+   "fills_per_h": 1.05,
+   "contracts": 12.0,
+   "cancels": 523,
+   "cancel_rate": 0.978,
+   "cancel_reasons": {
+    "safety:guard": 287,
+    "safety:no_fair": 211,
+    "economic:admission_fails": 25
+   },
+   "limits": {
+    "paced": 12289,
+    "bb_pair_cap": 448,
+    "bb_market_caps": 58
+   },
+   "qual_contract_h": 32.17,
+   "reward_usd": 0.0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 1.25,
+     "fills": 6
+    },
+    "120s": {
+     "mean_c_per_contract": 3.42,
+     "fills": 6
+    },
+    "300s": {
+     "mean_c_per_contract": 4.08,
+     "fills": 6
+    },
+    "fair_minus_px_at_fill_c": 2.25
+   },
+   "fill_levels": {
+    "L0": 2,
+    "L1": 1,
+    "L2": 2,
+    "L3": 1
+   },
+   "set": "OOS_28nov",
+   "variant": "D_ladder_0123"
+  }
+ ],
+ "paired": {
+  "PROD_minus_A": {
+   "diff": -5.79,
+   "ci90": [
+    -14.59,
+    2.48
+   ],
+   "p_le_0": 0.858,
+   "markets": 9
+  },
+  "B_progressive_minus_A": {
+   "diff": -4.35,
+   "ci90": [
+    -13.17,
+    3.88
+   ],
+   "p_le_0": 0.794,
+   "markets": 7
+  },
+  "C_ladder_123_minus_A": {
+   "diff": -4.35,
+   "ci90": [
+    -13.17,
+    3.88
+   ],
+   "p_le_0": 0.794,
+   "markets": 7
+  },
+  "D_ladder_0123_minus_A": {
+   "diff": 3.24,
+   "ci90": [
+    -8.38,
+    13.89
+   ],
+   "p_le_0": 0.306,
+   "markets": 10
+  }
+ }
+}

@@ -1,0 +1,88 @@
+Task 1: where opportunity is lost under the live trading-first policy
+(release 010af772) on the recorded two-venue tapes. Time-weighted market- and
+side-seconds (frame gaps capped at 5 s). THEORETICAL / diagnostic only.
+
+### IS_21nov — live policy, 2 market slots (as deployed)
+orders 25, fills 0, stale(latency) fills 0, slot occupancy 1.998
+| sport | market-h open | fair any | fair settled (valid) | paused (of valid) | mkt with a side passing 2c (of valid) | side-h passing | of which paused | of which no slot | side-h bid wanted | side-h resting |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| cfb | 97.9 | 100% | 91% | 12% | 42.65% | 117.7 | 40.60 | 21% | 88% | 4.86 | 4.85 |
+| nba | 5.6 | 100% | 99% | 1% | 46.18% | 9.2 | 2.56 | 1% | 100% | 0.00 | 0.00 |
+| nhl | 22.9 | 100% | 99% | 1% | 59.18% | 44.7 | 13.45 | 0% | 82% | 2.37 | 2.37 |
+| ALL | 126.5 | 100% | 92% | 9% | 46.03% | 171.6 | 56.61 | 15% | 87% | 7.23 | 7.22 |
+
+Where a bid AT floor(conservative fair - 2c) would sit vs the venue touch (share of side-seconds with a valid fair):
+| sport | crosses ask | inside spread | at touch | <=1c behind | 1-2c behind | 2-3c behind | >3c behind | live quote: mean gap behind touch |
+|---|---|---|---|---|---|---|---|---|
+| cfb | 1.3% | 4.4% | 1.4% | 12.3% | 64.5% | 13.6% | 2.4% | 0.96c |
+| nba | 0.0% | 0.0% | 0.3% | 23.1% | 54.6% | 21.9% | 0.2% | 1.00c |
+| nhl | 0.0% | 0.0% | 0.0% | 29.6% | 40.4% | 29.8% | 0.1% | 1.00c |
+| ALL | 1.0% | 3.4% | 1.1% | 16.2% | 59.3% | 17.1% | 1.9% | 0.97c |
+
+Opening/extension orders: count, filled share, median rest (s), resting hours of never-filled orders
+  cfb: 21 orders, filled 0 (0.0%), median rest 51 s, never-filled resting 6.83 h
+  nhl: 4 orders, filled 0 (0.0%), median rest 1305 s, never-filled resting 4.34 h
+  ALL: 25 orders, filled 0 (0.0%), median rest 72 s, never-filled resting 11.17 h
+
+### IS_21nov — live policy, every market may quote (opportunity universe)
+orders 1573, fills 2, stale(latency) fills 1, slot occupancy 0.0
+| sport | market-h open | fair any | fair settled (valid) | paused (of valid) | mkt with a side passing 2c (of valid) | side-h passing | of which paused | of which no slot | side-h bid wanted | side-h resting |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| cfb | 97.9 | 100% | 91% | 12% | 42.64% | 117.7 | 40.60 | 21% | 0% | 26.97 | 25.92 |
+| nba | 5.6 | 100% | 99% | 1% | 46.18% | 9.2 | 2.56 | 1% | 0% | 2.52 | 2.51 |
+| nhl | 22.9 | 100% | 99% | 1% | 59.18% | 44.7 | 13.45 | 0% | 0% | 13.35 | 13.33 |
+| ALL | 126.5 | 100% | 92% | 9% | 46.02% | 171.6 | 56.61 | 15% | 0% | 42.83 | 41.75 |
+
+Where a bid AT floor(conservative fair - 2c) would sit vs the venue touch (share of side-seconds with a valid fair):
+| sport | crosses ask | inside spread | at touch | <=1c behind | 1-2c behind | 2-3c behind | >3c behind | live quote: mean gap behind touch |
+|---|---|---|---|---|---|---|---|---|
+| cfb | 1.3% | 4.4% | 1.4% | 12.3% | 64.5% | 13.6% | 2.4% | 0.96c |
+| nba | 0.0% | 0.0% | 0.3% | 23.1% | 54.6% | 21.9% | 0.2% | 1.00c |
+| nhl | 0.0% | 0.0% | 0.0% | 29.6% | 40.4% | 29.8% | 0.1% | 1.00c |
+| ALL | 1.0% | 3.4% | 1.1% | 16.2% | 59.3% | 17.1% | 1.9% | 0.97c |
+
+Opening/extension orders: count, filled share, median rest (s), resting hours of never-filled orders
+  cfb: 1531 orders, filled 1 (0.1%), median rest 15 s, never-filled resting 35.73 h
+  nba: 7 orders, filled 0 (0.0%), median rest 657 s, never-filled resting 2.51 h
+  nhl: 34 orders, filled 0 (0.0%), median rest 50 s, never-filled resting 21.22 h
+  ALL: 1572 orders, filled 1 (0.1%), median rest 15 s, never-filled resting 59.46 h
+
+### OOS_28nov — live policy, 2 market slots (as deployed)
+orders 302, fills 1, stale(latency) fills 1, slot occupancy 1.995
+| sport | market-h open | fair any | fair settled (valid) | paused (of valid) | mkt with a side passing 2c (of valid) | side-h passing | of which paused | of which no slot | side-h bid wanted | side-h resting |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| cfb | 108.5 | 100% | 88% | 17% | 46.60% | 125.5 | 44.92 | 21% | 87% | 4.76 | 4.62 |
+| cbb | 90.7 | 99% | 85% | 19% | 36.65% | 105.3 | 29.50 | 23% | 92% | 2.05 | 1.99 |
+| ALL | 199.2 | 100% | 87% | 18% | 42.15% | 230.8 | 74.42 | 22% | 89% | 6.81 | 6.61 |
+
+Where a bid AT floor(conservative fair - 2c) would sit vs the venue touch (share of side-seconds with a valid fair):
+| sport | crosses ask | inside spread | at touch | <=1c behind | 1-2c behind | 2-3c behind | >3c behind | live quote: mean gap behind touch |
+|---|---|---|---|---|---|---|---|---|
+| cfb | 1.0% | 1.4% | 1.2% | 8.8% | 71.0% | 14.2% | 2.3% | 1.03c |
+| cbb | 0.9% | 0.8% | 2.3% | 22.1% | 60.0% | 12.0% | 1.9% | 1.00c |
+| ALL | 1.0% | 1.1% | 1.7% | 14.8% | 66.1% | 13.2% | 2.1% | 1.01c |
+
+Opening/extension orders: count, filled share, median rest (s), resting hours of never-filled orders
+  cfb: 202 orders, filled 1 (0.5%), median rest 15 s, never-filled resting 14.83 h
+  cbb: 100 orders, filled 0 (0.0%), median rest 12 s, never-filled resting 2.06 h
+  ALL: 302 orders, filled 1 (0.3%), median rest 15 s, never-filled resting 16.89 h
+
+### OOS_28nov — live policy, every market may quote (opportunity universe)
+orders 2952, fills 13, stale(latency) fills 6, slot occupancy 0.0
+| sport | market-h open | fair any | fair settled (valid) | paused (of valid) | mkt with a side passing 2c (of valid) | side-h passing | of which paused | of which no slot | side-h bid wanted | side-h resting |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| cfb | 108.5 | 100% | 88% | 17% | 49.01% | 126.1 | 47.75 | 21% | 0% | 31.75 | 30.45 |
+| cbb | 90.7 | 99% | 85% | 19% | 37.68% | 105.4 | 30.44 | 24% | 0% | 21.26 | 20.53 |
+| ALL | 199.2 | 100% | 87% | 18% | 43.95% | 231.6 | 78.19 | 22% | 0% | 53.01 | 50.99 |
+
+Where a bid AT floor(conservative fair - 2c) would sit vs the venue touch (share of side-seconds with a valid fair):
+| sport | crosses ask | inside spread | at touch | <=1c behind | 1-2c behind | 2-3c behind | >3c behind | live quote: mean gap behind touch |
+|---|---|---|---|---|---|---|---|---|
+| cfb | 1.0% | 1.4% | 1.2% | 8.8% | 71.0% | 14.2% | 2.3% | 1.83c |
+| cbb | 0.9% | 0.8% | 2.3% | 22.1% | 60.0% | 12.0% | 1.9% | 1.18c |
+| ALL | 1.0% | 1.1% | 1.7% | 14.8% | 66.1% | 13.2% | 2.1% | 1.53c |
+
+Opening/extension orders: count, filled share, median rest (s), resting hours of never-filled orders
+  cfb: 1846 orders, filled 6 (0.3%), median rest 15 s, never-filled resting 82.64 h
+  cbb: 1086 orders, filled 1 (0.1%), median rest 9 s, never-filled resting 26.21 h
+  ALL: 2932 orders, filled 7 (0.2%), median rest 12 s, never-filled resting 108.85 h

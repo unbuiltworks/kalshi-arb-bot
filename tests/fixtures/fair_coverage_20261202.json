@@ -1,0 +1,271 @@
+{
+ "_source": "read-only public GETs 2026-12-02 ~17:10-17:30Z: gamma /public-search, gateway.polymarket.us /v1/events?live=true, Kalshi /markets?series_ticker=KXATPCHALLENGERDOUBLES; trimmed to used fields",
+ "intl_search": {
+  "Zaika": [
+   {
+    "slug": "setkameua-bohd-tymofee-2026-12-02",
+    "title": "Zaika Bohdan vs. Tymofeev Oleksandr",
+    "startTime": "2026-12-02T18:00:00Z",
+    "closed": false,
+    "markets": [
+     {
+      "slug": "setkameua-bohd-tymofee-2026-12-02",
+      "outcomes": "[\"Zaika Bohdan\", \"Tymofeev Oleksandr\"]",
+      "clobTokenIds": "[\"482770046103937816874288685969917397295600850257935005165642199604756742144\", \"482770046103937816874288685969917397295600850257935005165642199604756742145\"]",
+      "closed": false,
+      "sportsMarketType": "moneyline",
+      "gameStartTime": "2026-12-02 18:00:00+00"
+     }
+    ]
+   },
+   {
+    "slug": "setkameua-bohd-volynet-2026-12-02",
+    "title": "Zaika Bohdan vs. Volynets Oleh",
+    "startTime": "2026-12-02T17:00:00Z",
+    "closed": false,
+    "markets": [
+     {
+      "slug": "setkameua-bohd-volynet-2026-12-02",
+      "outcomes": "[\"Zaika Bohdan\", \"Volynets Oleh\"]",
+      "clobTokenIds": "[\"773182128018866479944864058130496644804936363780595243942944170713360105472\", \"773182128018866479944864058130496644804936363780595243942944170713360105473\"]",
+      "closed": false,
+      "sportsMarketType": "moneyline",
+      "gameStartTime": "2026-12-02 17:00:00+00"
+     }
+    ]
+   },
+   {
+    "slug": "setkameua-bohd-shyshma-2026-12-02",
+    "title": "Zaika Bohdan vs. Shyshman Oleksandr",
+    "startTime": "2026-12-02T15:30:00Z",
+    "closed": false,
+    "markets": [
+     {
+      "slug": "setkameua-bohd-shyshma-2026-12-02",
+      "outcomes": "[\"Zaika Bohdan\", \"Shyshman Oleksandr\"]",
+      "clobTokenIds": "[\"493312828337654935623313753951120979918726789342968586471187462804599734272\", \"493312828337654935623313753951120979918726789342968586471187462804599734273\"]",
+      "closed": false,
+      "sportsMarketType": "moneyline",
+      "gameStartTime": "2026-12-02 15:30:00+00"
+     }
+    ]
+   },
+   {
+    "slug": "setkameua-kotiash-bohd-2026-12-02",
+    "title": "Kotiash Andrii vs. Zaika Bohdan",
+    "startTime": "2026-12-02T19:00:00Z",
+    "closed": false,
+    "markets": [
+     {
+      "slug": "setkameua-kotiash-bohd-2026-12-02",
+      "outcomes": "[\"Kotiash Andrii\", \"Zaika Bohdan\"]",
+      "clobTokenIds": "[\"658721778010086228562462233250056356308114404192740863759602406326896951296\", \"658721778010086228562462233250056356308114404192740863759602406326896951297\"]",
+      "closed": false,
+      "sportsMarketType": "moneyline",
+      "gameStartTime": "2026-12-02 19:00:00+00"
+     }
+    ]
+   }
+  ],
+  "Chacon": [
+   {
+    "slug": "utr-chacon-santos-2026-12-01",
+    "title": "UTR: Andrea Chacon vs. Lillian Santos",
+    "startTime": "2026-12-01T22:40:00Z",
+    "closed": false,
+    "markets": [
+     {
+      "slug": "utr-chacon-santos-2026-12-01",
+      "outcomes": "[\"Andrea Chacon\", \"Lillian Santos\"]",
+      "clobTokenIds": "[\"52846602583767863983958224940615971256968506337007356656818608196671162833476\", \"24153848050555806550909198607663475134282693169743975923246592653064083261620\"]",
+      "closed": false,
+      "sportsMarketType": "moneyline",
+      "gameStartTime": "2026-12-01 22:40:00+00"
+     }
+    ]
+   },
+   {
+    "slug": "utr-chacon-lacy-2026-12-01",
+    "title": "UTR: Andrea Chacon vs. Isabelle Lacy",
+    "startTime": "2026-12-02T17:00:00Z",
+    "closed": false,
+    "markets": [
+     {
+      "slug": "utr-chacon-lacy-2026-12-01",
+      "outcomes": "[\"Andrea Chacon\", \"Isabelle Lacy\"]",
+      "clobTokenIds": "[\"83945608487108507568607180510188633272279465534401156298452546477882557908942\", \"113552221096283629507227772860735439521040206237083274766383721792418979942479\"]",
+      "closed": false,
+      "sportsMarketType": "moneyline",
+      "gameStartTime": "2026-12-02 17:00:00+00"
+     }
+    ]
+   },
+   {
+    "slug": "utr-chacon-greer-2026-12-01",
+    "title": "UTR: Andrea Chacon vs. Kaiden Greer",
+    "startTime": "2026-12-03T17:00:00Z",
+    "closed": false,
+    "markets": [
+     {
+      "slug": "utr-chacon-greer-2026-12-01",
+      "outcomes": "[\"Andrea Chacon\", \"Kaiden Greer\"]",
+      "clobTokenIds": "[\"74252957242246668039776671147292805762139660362641840696481881083369406046991\", \"82006756569806196218772619830199852674933965876347533194199923392961836385975\"]",
+      "closed": false,
+      "sportsMarketType": "moneyline",
+      "gameStartTime": "2026-12-03 17:00:00+00"
+     }
+    ]
+   }
+  ],
+  "Ambrogi": [
+   {
+    "slug": "atp-doubles-ambrfar-olivrod-2026-12-01",
+    "title": "Bogota 2 (Doubles): Ambrogi/Farjat vs Oliveira/Rodrigues",
+    "startTime": "2026-12-02T16:20:00Z",
+    "closed": false,
+    "markets": [
+     {
+      "slug": "atp-doubles-ambrfar-olivrod-2026-12-01",
+      "outcomes": "[\"Ambrogi/Farjat\", \"Oliveira/Rodrigues\"]",
+      "clobTokenIds": "[\"36251840389602366767836223063617088910413461368173122190573579537768278765767\", \"86156769638154362923906089239771021921339743506210165855453182321429021694714\"]",
+      "closed": false,
+      "sportsMarketType": "moneyline",
+      "gameStartTime": "2026-12-02 16:20:00+00"
+     }
+    ]
+   }
+  ]
+ },
+ "pmus": {
+  "aec-utr-chaand-lacisa-2026-12-01": {
+   "slug": "aec-utr-chaand-lacisa-2026-12-01",
+   "outcomes": "[\"Chacon, Andrea\",\"Lacy, Isabelle\"]",
+   "marketSides": [
+    {
+     "identifier": "aec-utr-chaand-lacisa-2026-12-01",
+     "description": "Chacon, Andrea",
+     "long": true,
+     "team": {
+      "name": "Chacon, Andrea",
+      "abbreviation": "chaand",
+      "alias": "Chacon, Andrea",
+      "safeName": "Chacon, Andrea",
+      "displayAbbreviation": "Chacon",
+      "league": "utr"
+     }
+    },
+    {
+     "identifier": "aec-utr-chaand-lacisa-2026-12-01",
+     "description": "Lacy, Isabelle",
+     "long": false,
+     "team": {
+      "name": "Lacy, Isabelle",
+      "abbreviation": "lacisa",
+      "alias": "Lacy, Isabelle",
+      "safeName": "Lacy, Isabelle",
+      "displayAbbreviation": "Lacy",
+      "league": "utr"
+     }
+    }
+   ],
+   "gameStartTime": "2026-12-02T17:00:00Z",
+   "sportsMarketType": "tennis_match_winner",
+   "closed": false,
+   "question": "Who will win in the upcoming tennis event Andrea Chacon vs Isabelle Lacy scheduled for December 1, 2026 at 5:00 PM UTC?"
+  },
+  "aec-atpdb-ambrogfarjat-oli200rodrig-2026-11-29": {
+   "slug": "aec-atpdb-ambrogfarjat-oli200rodrig-2026-11-29",
+   "outcomes": "[\"Ambrogi L E / Farjat T\",\"Oliveira B (2002) / Rodrigues N\"]",
+   "marketSides": [
+    {
+     "identifier": "aec-atpdb-ambrogfarjat-oli200rodrig-2026-11-29",
+     "description": "Ambrogi L E / Farjat T",
+     "long": true,
+     "team": {
+      "name": "Ambrogi L E / Farjat T",
+      "abbreviation": "ambrogfarjat",
+      "alias": "Ambrogi L E / Farjat T",
+      "safeName": "Ambrogi L E / Farjat T",
+      "displayAbbreviation": "Ambrogi / Farjat",
+      "league": "atpdb"
+     }
+    },
+    {
+     "identifier": "aec-atpdb-ambrogfarjat-oli200rodrig-2026-11-29",
+     "description": "Oliveira B (2002) / Rodrigues N",
+     "long": false,
+     "team": {
+      "name": "Oliveira B (2002) / Rodrigues N",
+      "abbreviation": "oli200rodrig",
+      "alias": "Oliveira B (2002) / Rodrigues N",
+      "safeName": "Oliveira B (2002) / Rodrigues N",
+      "displayAbbreviation": "Oliveira B (2002) / Rodrigues",
+      "league": "atpdb"
+     }
+    }
+   ],
+   "gameStartTime": "2026-12-02T16:00:00Z",
+   "sportsMarketType": "tennis_match_winner",
+   "closed": false,
+   "question": "Who will win in the upcoming atpdb event Ambrogi / Farjat vs Oliveira B (2002) / Rodrigues scheduled for November 29, 2026 at 3:00 PM UTC?"
+  },
+  "aec-setkameua-zaiboh-volole-2026-12-02": {
+   "slug": "aec-setkameua-zaiboh-volole-2026-12-02",
+   "outcomes": "[\"Zaika Bohdan\",\"Volynets Oleh\"]",
+   "marketSides": [
+    {
+     "identifier": "aec-setkameua-zaiboh-volole-2026-12-02",
+     "description": "Zaika Bohdan",
+     "long": true,
+     "team": {
+      "name": "Zaika Bohdan",
+      "abbreviation": "zaiboh",
+      "alias": "Zaika Bohdan",
+      "safeName": "Zaika Bohdan",
+      "displayAbbreviation": "Bohdan",
+      "league": "setkameua"
+     }
+    },
+    {
+     "identifier": "aec-setkameua-zaiboh-volole-2026-12-02",
+     "description": "Volynets Oleh",
+     "long": false,
+     "team": {
+      "name": "Volynets Oleh",
+      "abbreviation": "volole",
+      "alias": "Volynets Oleh",
+      "safeName": "Volynets Oleh",
+      "displayAbbreviation": "Oleh",
+      "league": "setkameua"
+     }
+    }
+   ],
+   "gameStartTime": "2026-12-02T17:00:00Z",
+   "sportsMarketType": "table_tennis_match_winner",
+   "closed": false,
+   "question": "Who will win in the upcoming table-tennis event Zaika Bohdan vs Volynets Oleh scheduled for December 2, 2026 at 5:00 PM UTC?"
+  }
+ },
+ "kalshi_atpchdb": [
+  {
+   "ticker": "KXATPCHALLENGERDOUBLES-26DEC02AMBFAROLIROD-OLIROD",
+   "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02AMBFAROLIROD",
+   "yes_sub_title": "Bruno (2002) Oliveira / Natan Rodrigues",
+   "yes_bid_dollars": "0.0300",
+   "yes_ask_dollars": "0.1000",
+   "status": "active",
+   "market_type": "binary",
+   "rules_primary": "If Bruno (2002) Oliveira / Natan Rodrigues wins the Ambrogi L / Farjat vs Oliveira B (2002) / Rodrigues professional tennis match in the 2026 ATP Challenger Bogota (Los Lagartos) Round Of 16 after a ball has been played, then the market resolves to Yes."
+  },
+  {
+   "ticker": "KXATPCHALLENGERDOUBLES-26DEC02AMBFAROLIROD-AMBFAR",
+   "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC02AMBFAROLIROD",
+   "yes_sub_title": "Luciano Emanuel Ambrogi / Tomas Farjat",
+   "yes_bid_dollars": "0.8900",
+   "yes_ask_dollars": "0.9500",
+   "status": "active",
+   "market_type": "binary",
+   "rules_primary": "If Luciano Emanuel Ambrogi / Tomas Farjat wins the Ambrogi L / Farjat vs Oliveira B (2002) / Rodrigues professional tennis match in the 2026 ATP Challenger Bogota (Los Lagartos) Round Of 16 after a ball has been played, then the market resolves to Yes."
+  }
+ ]
+}

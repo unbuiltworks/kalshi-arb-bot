@@ -1,0 +1,294 @@
+{
+ "label": "REPLAY / SIMULATED queue fills; settled = recorded settlement of simulated fills; rewards $0; NOT realized",
+ "rows": [
+  {
+   "orders": 100,
+   "fills": 10,
+   "contracts": 16.0,
+   "cancels": 80,
+   "pnl_simulated_usd": 5.17,
+   "matched": 0.0,
+   "residual": 5.17,
+   "worst": 0.32,
+   "brain_dropped": 0,
+   "brain_shrunk": 0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 2.62,
+     "fills": 10
+    },
+    "120s": {
+     "mean_c_per_contract": 4.38,
+     "fills": 10
+    },
+    "300s": {
+     "mean_c_per_contract": 0.44,
+     "fills": 10
+    },
+    "fair_minus_px_at_fill_c": 3.3
+   },
+   "set": "IS_21nov",
+   "variant": "D",
+   "vs_D": {
+    "orders": 0,
+    "fills": 0,
+    "cancels": 0,
+    "pnl_simulated_usd": 0.0
+   }
+  },
+  {
+   "orders": 100,
+   "fills": 10,
+   "contracts": 16.0,
+   "cancels": 80,
+   "pnl_simulated_usd": 5.17,
+   "matched": 0.0,
+   "residual": 5.17,
+   "worst": 0.32,
+   "brain_dropped": 0,
+   "brain_shrunk": 0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 2.62,
+     "fills": 10
+    },
+    "120s": {
+     "mean_c_per_contract": 4.38,
+     "fills": 10
+    },
+    "300s": {
+     "mean_c_per_contract": 0.44,
+     "fills": 10
+    },
+    "fair_minus_px_at_fill_c": 3.3
+   },
+   "set": "IS_21nov",
+   "variant": "ACT_prior",
+   "vs_D": {
+    "orders": 0,
+    "fills": 0,
+    "cancels": 0,
+    "pnl_simulated_usd": 0.0
+   }
+  },
+  {
+   "orders": 100,
+   "fills": 10,
+   "contracts": 16.0,
+   "cancels": 80,
+   "pnl_simulated_usd": 5.17,
+   "matched": 0.0,
+   "residual": 5.17,
+   "worst": 0.32,
+   "brain_dropped": 0,
+   "brain_shrunk": 0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 2.62,
+     "fills": 10
+    },
+    "120s": {
+     "mean_c_per_contract": 4.38,
+     "fills": 10
+    },
+    "300s": {
+     "mean_c_per_contract": 0.44,
+     "fills": 10
+    },
+    "fair_minus_px_at_fill_c": 3.3
+   },
+   "set": "IS_21nov",
+   "variant": "ACT_learned",
+   "vs_D": {
+    "orders": 0,
+    "fills": 0,
+    "cancels": 0,
+    "pnl_simulated_usd": 0.0
+   }
+  },
+  {
+   "orders": 382,
+   "fills": 25,
+   "contracts": 46.0,
+   "cancels": 358,
+   "pnl_simulated_usd": 7.72,
+   "matched": 0.91,
+   "residual": 6.81,
+   "worst": -3.43,
+   "brain_dropped": 74065,
+   "brain_shrunk": 84,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 3.28,
+     "fills": 25
+    },
+    "120s": {
+     "mean_c_per_contract": 3.0,
+     "fills": 24
+    },
+    "300s": {
+     "mean_c_per_contract": 3.16,
+     "fills": 24
+    },
+    "fair_minus_px_at_fill_c": 3.24
+   },
+   "set": "IS_21nov",
+   "variant": "ACT_risk",
+   "vs_D": {
+    "orders": 282,
+    "fills": 15,
+    "cancels": 278,
+    "pnl_simulated_usd": 2.55
+   }
+  },
+  {
+   "orders": 535,
+   "fills": 6,
+   "contracts": 12.0,
+   "cancels": 523,
+   "pnl_simulated_usd": 2.42,
+   "matched": -0.065,
+   "residual": 2.485,
+   "worst": 1.12,
+   "brain_dropped": 0,
+   "brain_shrunk": 0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 1.25,
+     "fills": 6
+    },
+    "120s": {
+     "mean_c_per_contract": 3.42,
+     "fills": 6
+    },
+    "300s": {
+     "mean_c_per_contract": 4.08,
+     "fills": 6
+    },
+    "fair_minus_px_at_fill_c": 2.25
+   },
+   "set": "OOS_28nov",
+   "variant": "D",
+   "vs_D": {
+    "orders": 0,
+    "fills": 0,
+    "cancels": 0,
+    "pnl_simulated_usd": 0.0
+   }
+  },
+  {
+   "orders": 535,
+   "fills": 6,
+   "contracts": 12.0,
+   "cancels": 523,
+   "pnl_simulated_usd": 2.42,
+   "matched": -0.065,
+   "residual": 2.485,
+   "worst": 1.12,
+   "brain_dropped": 0,
+   "brain_shrunk": 0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 1.25,
+     "fills": 6
+    },
+    "120s": {
+     "mean_c_per_contract": 3.42,
+     "fills": 6
+    },
+    "300s": {
+     "mean_c_per_contract": 4.08,
+     "fills": 6
+    },
+    "fair_minus_px_at_fill_c": 2.25
+   },
+   "set": "OOS_28nov",
+   "variant": "ACT_prior",
+   "vs_D": {
+    "orders": 0,
+    "fills": 0,
+    "cancels": 0,
+    "pnl_simulated_usd": 0.0
+   }
+  },
+  {
+   "orders": 535,
+   "fills": 6,
+   "contracts": 12.0,
+   "cancels": 523,
+   "pnl_simulated_usd": 2.42,
+   "matched": -0.065,
+   "residual": 2.485,
+   "worst": 1.12,
+   "brain_dropped": 0,
+   "brain_shrunk": 0,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 1.25,
+     "fills": 6
+    },
+    "120s": {
+     "mean_c_per_contract": 3.42,
+     "fills": 6
+    },
+    "300s": {
+     "mean_c_per_contract": 4.08,
+     "fills": 6
+    },
+    "fair_minus_px_at_fill_c": 2.25
+   },
+   "set": "OOS_28nov",
+   "variant": "ACT_learned",
+   "vs_D": {
+    "orders": 0,
+    "fills": 0,
+    "cancels": 0,
+    "pnl_simulated_usd": 0.0
+   }
+  },
+  {
+   "orders": 409,
+   "fills": 16,
+   "contracts": 30.0,
+   "cancels": 399,
+   "pnl_simulated_usd": -0.355,
+   "matched": 0.9916666666666667,
+   "residual": -1.3466666666666667,
+   "worst": -2.22,
+   "brain_dropped": 51477,
+   "brain_shrunk": 54,
+   "markouts": {
+    "30s": {
+     "mean_c_per_contract": 1.45,
+     "fills": 16
+    },
+    "120s": {
+     "mean_c_per_contract": 4.05,
+     "fills": 16
+    },
+    "300s": {
+     "mean_c_per_contract": 6.58,
+     "fills": 16
+    },
+    "fair_minus_px_at_fill_c": 2.97
+   },
+   "set": "OOS_28nov",
+   "variant": "ACT_risk",
+   "vs_D": {
+    "orders": -126,
+    "fills": 10,
+    "cancels": -124,
+    "pnl_simulated_usd": -2.77
+   }
+  }
+ ],
+ "learned_from_IS_21nov_D": {
+  "cfb": {
+   "fills": 10,
+   "n_eff": 4.0,
+   "mean_obs": -0.06625,
+   "est": 0.01,
+   "weight": 0.0
+  }
+ }
+}

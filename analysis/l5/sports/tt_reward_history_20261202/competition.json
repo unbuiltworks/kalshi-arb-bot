@@ -1,0 +1,27 @@
+{
+ "2026-11-18_logged_depth3": {
+  "sides": 82,
+  "mean_share": 0.2102,
+  "median_share": 0.01835,
+  "share_gt_half": 0.195,
+  "zero_share": 0.0,
+  "implied_competing_score_median": 33.8
+ },
+ "2026-12-02_books_depth3": {
+  "sides": 322,
+  "mean_share": 0.0128,
+  "median_share": 0.0,
+  "share_gt_half": 0.006,
+  "zero_share": 0.531,
+  "implied_competing_score_median": 465.7
+ },
+ "2026-12-02_books_touch": {
+  "sides": 322,
+  "mean_share": 0.0456,
+  "median_share": 0.00173,
+  "share_gt_half": 0.031,
+  "zero_share": 0.009,
+  "implied_competing_score_median": 2869.1
+ },
+ "label": "MODELED shares of a 5-contract YES+NO quote (TT live 17 / 4800 / 0.5, no maxSpread). 18 Nov: the bot's own logged estimate (pre-correction scorer, markets it selected); 2 Dec: corrected scorer on sampled books (5 live markets)."
+}

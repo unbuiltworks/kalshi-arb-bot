@@ -1,0 +1,327 @@
+# Sentinel watched by pmus-spring-l5-probe. Touching this file is the ONLY
+# thing that fires a probe deploy; a code push alone deploys nothing.
+#
+# 2026-09-14T14:13Z -- CUTOVER: matched-pair-ceiling HALT fix.
+#
+# WHY: live HALT 2026-09-14T13:26:52Z on aec-wta-ararus-samste-2026-09-14,
+#   UnboundLocalError: cannot access local variable 'dec'
+#   stop_reason matched_pair_ceiling:1.000326530612244897959183674>1.00
+# The refusal was CORRECT; the refusal path could not write its own
+# telemetry because `dec` is bound only in other branches. One-line fix,
+# +12/-0, no threshold/gate/size/cap/concurrency change.
+#
+# PRE-DEPLOY STATE READ 2026-09-14T14:13:41Z: serving 75edc4bd, held 1
+# (aec-wta-ararus-samste-2026-09-14), CAMPAIGN_RESUMING:SPRING_RESIDUAL_HOLD,
+# matched capital 2.4642, unmatched 3.1006, combined_loss -6.8957 against the
+# unchanged -30.00 daily stop.
+#
+# ROLLBACK: deployment fd496caf-1d11-4423-bf23-547618bf4699 serving 75edc4bd.
+
+# CUTOVER 2026-09-14T21:40Z -- OBSERVABILITY ONLY, no money-moving change.
+# Pre-deploy state read 2026-09-14T21:40:23Z: serving d108c54a, uptime 26,549s,
+# 187 sessions, held 0, CAMPAIGN_RESELECTING, no HALT. Flat was the trigger:
+# the owner waived the <60s state-age rule as impossible against a ~5.5 min
+# heartbeat cadence, and a flat observation replaces it.
+#
+# Diff vs d108c54a is +244/-0 across 5 files: the new stdlib-only module
+# src/l5_decision_observability.py, its COPY into the image, its watchPattern,
+# one import and one try/except-wrapped call in pmus_spring_l5_session.py, and
+# tests. ZERO deleted or modified lines in either production file.
+#
+# UNCHANGED: residual cap 6, pair ceiling, size, concurrency, maker-only,
+# timing, cancellation, daily stop, settlement behaviour, entry logic and
+# action selection. The decision dict gains exactly one key, "observability".
+#
+# ROLLBACK: deployment a3b6ec92-9cb1-45af-99c9-a1f202c0c3fe serving
+# d108c54a614afba0df05f97a25a9ca0be5bb891b.
+
+# CUTOVER 2026-09-15T11:57Z -- P0 SAFETY: ACCOUNTING INVARIANT. This one DOES
+# change money-moving behaviour, deliberately, in the FAIL-CLOSED direction:
+# it is expected to stop the probe opening new exposure.
+#
+# PRE-DEPLOY STATE, read 2026-09-15T11:54:33Z: serving 3ec9e1cd996c, uptime
+# 42,685s, 261 sessions, held 1 (aec-atp-blaell-hirmor-2026-09-13), status
+# CAMPAIGN_RESUMING:SPRING_RESIDUAL_HOLD, no HALT. Last published
+# combined_loss -23.2786 against the unchanged -30.00 stop.
+#
+# ROLLBACK REFERENCE: deployment e926e286-ebaa-4842-b101-d9567bdc5e9a serving
+# 3ec9e1cd996c6fdb9cd03310da4611e9a828989f.
+#   BUT READ THIS BEFORE USING IT. That build UNDER-COUNTS the daily stop by
+#   $7.78 and will open new exposure while doing so. Rolling back to make the
+#   service look healthy is the one response this cutover exists to prevent.
+#   If the new build misbehaves, FAIL CLOSED instead (PMUS_SPRING_SHUTDOWN).
+#
+# WHY. unsettled_slugs() closed a market on `kind in ("settled","realized")`,
+# but pmus_settlement_auditor writes `settled` ALWAYS and `realized` ONLY when
+# the venue confirmed a number, while pmus_q1_executor.realized_today sums ONLY
+# `realized`. A settlement the venue would not number therefore removed the
+# market's guaranteed-loss floor from combined_loss AND contributed nothing
+# back: the dollars left both terms and were in neither. Because
+# pmus_settlement_sweep.pending_slugs() reads the same set, those markets also
+# stopped being POLLED -- which is why UNCONFIRMED -> CONFIRMED has happened
+# zero times and nicpar-gabpen was audited once, 2026-09-14T11:53:58Z, never
+# again.
+#
+# MEASURED: executor -23.2786 vs an independent conservative reconstruction
+# from immutable fills and confirmed cashflows of -31.0612. Difference -7.7826,
+# made entirely of cribuc-biaand (-4.0686), andfen-ryaseg (-2.1404),
+# kanpet-zijcui (-0.9976) and nicpar-gabpen (-0.5760) -- four markets with no
+# venue-confirmed terminal state that had stopped being charged. The
+# conservative figure has ALREADY BREACHED the unchanged -30.00 stop.
+#
+# THE DIFF IS ONE PREDICATE AND ONE READ-ONLY REPORTER. Code-only, docstrings
+# excluded:
+#     -  elif kind in ('settled', 'realized'):
+#     +  elif kind == 'realized':
+#     +  def unsettled_detail() -> dict:   (pure read; no mutation, no order)
+# Nothing else is bundled. Verified by AST-stripped diff against 3ec9e1cd.
+#
+# EXPECTED BEHAVIOUR AFTER CUTOVER, and it is the POINT, not a regression:
+#   * the four markets return to unsettled_slugs(), so combined_loss charges
+#     their floors and reconciles with the conservative figure;
+#   * combined_budget_tripped() becomes true -> risk-reduction-only: no new
+#     OPEN/EXTEND, COMPLETE only where reduces_risk_only() holds under the
+#     <=1.00 pair ceiling, otherwise hold to settlement;
+#   * boot check combined_loss_above_stop FAILS -> rearm_refused -> the
+#     container HOLDS HALTED rather than exiting, so Railway does not read it
+#     as a crash and does not roll back;
+#   * pending_slugs() resumes polling them until a venue-confirmed terminal
+#     cashflow exists.
+#
+# NO P&L IS MANUFACTURED for an unconfirmed settlement. The fix refuses to STOP
+# CHARGING; it never invents a number.
+#
+# UNCHANGED: the -30.00 daily stop, residual cap 6, pair ceiling, size, band,
+# admission, concurrency, maker-only, NO TAKER, timing, cancellation, entry
+# logic, action selection. No position is force-closed. Existing exposure is
+# still managed through permitted risk-reducing and settlement paths.
+
+# CUTOVER 2026-09-15T13:0xZ -- SETTLEMENT LIVENESS. Strictly settlement/
+# accounting liveness. No trading-policy change of any kind.
+#
+# PRE-DEPLOY STATE: serving 54d1c75da707 (deployment 72f2aebd), HALTED on the
+# pre-existing PMUS_SPRING_SHUTDOWN latch since 12:07:00Z, held 1
+# (aec-atp-blaell-hirmor-2026-09-13), 0 open orders. The latch is NOT cleared
+# by this cutover and must not be.
+#
+# ROLLBACK REFERENCE: deployment 72f2aebd-7678-4f2c-a2e2-4f30adf612eb serving
+# 54d1c75da707db699f290c6367f6ee6b6ad764d3. That build is SAFE (it carries the
+# accounting fix) but its shutdown settle pass does not complete, so rolling
+# back restores a probe that reports no settlement progress at all.
+#
+# WHY. shutdown_settle_pass walked EVERY pending market in one unbounded pass.
+# Fine at ~1 market; the accounting fix correctly returned ~38 to that set (70
+# filled, only 32 with a venue-confirmed `realized` row) and the first pass
+# stopped completing -- 23+ minutes with zero shutdown_idle rows, CPU 0,
+# network 0. One slow market blocked every market behind it.
+#
+# THE FIX REUSES THE CAMPAIGN LOOP'S OWN MECHANISM rather than adding a second
+# settlement implementation: the bounded round-robin is extracted to
+# settle_batch() and BOTH paths call it, carrying that loop's modular-indexing
+# fix (never a concatenated slice, which double-audited one market per pass
+# when fewer markets were pending than the batch).
+#
+#   * bounded to SETTLE_AUDIT_BATCH (5) per cycle;
+#   * cursor is DURABLE -- in memory it resets to 0 each restart, so a process
+#     restarting faster than it drains re-audits the head forever;
+#   * per-market try/except + elapsed_s, so ONE hang cannot take a cycle down;
+#   * a failed audit leaves the market PENDING: a failed audit is not evidence
+#     that a market settled;
+#   * the budget is re-priced over the FULL unsettled set, never the batch;
+#   * every cycle logs pending_total/pending_after/audited/cursor/settled_now/
+#     settle_errors -- a stuck cycle and an idle one must not look the same.
+#
+# SCOPE, verified by AST-stripped diff vs 54d1c75d: 61 functional lines, and
+# ZERO occurrences of place_order, submit_order, cancel_order, daily_loss_stop,
+# residual_cap, max_actions, pair_ceiling, SPRING_BAND or entry_ok. The Gemini
+# fee/mapping work on the development branch is deliberately NOT included.
+#
+# UNCHANGED: the -30.00 stop, restart ALWAYS, the deadman/shutdown latch,
+# risk-reduction lanes, crash recovery, position limits, order logic, the L5
+# model and the router. shutdown mode remains structurally incapable of
+# OPEN/EXTEND/submission, and held inventory stays preserved.
+#
+# Tests: 3940 passed / 27 skipped / 1 xfailed on this artifact; 17 new tests
+# pin every required property.
+
+# ---------------------------------------------------------------------------
+# DEPLOY 2026-10-26: settlement reconciliation recovery + tested R5FB code.
+#
+# PRE-DEPLOY STATE. Serving 6adcc4c43e67 (deployment 952ae54f), HALTED on the
+# PMUS_SPRING_SHUTDOWN latch, held_preserved [], still_open_ours [],
+# foreign_open [], open_orders_at_venue 0. THE LATCH IS NOT CLEARED HERE.
+#
+# WHAT WAS ALREADY FIXED, and is not this deploy: the probe's 401. Its
+# PMUS_API_KEY_ID/PMUS_API_SECRET_KEY are now Railway references to
+# l5-pmus-live's. Proof on the unchanged 6adcc4c4 build: the orphan sweep's
+# authenticated GET /v1/orders/open returned errors:[] after twelve days of
+# 401s, and qty_evidence.available flipped false -> true.
+#
+# WHY THIS DEPLOY. With auth restored, the settle cycle surfaced the blocker
+# underneath, and it is one this branch already fixes:
+#   429 Too Many Requests on 4 of 5 markets -- the auditor walked
+#     /v1/portfolio/activities up to 25 pages PER MARKET, and that module's own
+#     comment predicted it: "93 markets x 25 pages is ~2,300 requests, which
+#     the venue answers with HTTP 429".
+#   activity_walk_short_of_since: ended=max_pages; oldest=2026-09-27 -- 25
+#     pages reaches only to Sept 27 while these markets are Sept 6-15, so the
+#     walk cannot see their trades at all.
+# a514309b fixes both: ONE bounded shared activity walk per settle cycle
+# instead of one per market, and traded_qty_with_evidence returns None when the
+# walk does not cover a market's `since` rather than reporting a confident
+# undercount. The n_trades:0 readings in the 01:11:28Z row are artifacts of the
+# short walk, not real discrepancies, and that second fix stops them.
+#
+# ALSO CARRIED, both inert without an owner action:
+#   * the COMPLETE re-quote cancel guard (0068c52e): a complement is never
+#     cancelled for repricing without a legal replacement priced first. Dead
+#     code until PMUS_SPRING_COMPLETE_REQUOTE is armed; it is unset.
+#   * R5FB (195f3678): the owner-approved bounded rung, $1.50/market x 3 =
+#     $4.50 inside the $5 envelope, stop -$5.00, l5_touch and the par ceiling
+#     unchanged from R5FT. Inert until PMUS_SPRING_RUNG=R5FB; it is unset, so
+#     R1 stays active and the rung boot assertion mismatches.
+#
+# CANNOT TRADE AFTER THIS DEPLOY. PMUS_SPRING_SHUTDOWN set; PMUS_SPRING_RUNG
+# unset (R1, not R5FB); PMUS_SPRING_COMPLETE_REQUOTE unset so
+# requote_relations() is ("open","extend"); the PMUS_SPRING_LIVE /
+# PMUS_SPRING_ARM / PMUS_SPRING_SESSION_ID arming triple is not set by this
+# image. Shutdown mode is asserted over source to be structurally incapable of
+# OPEN/EXTEND/submission.
+#
+# UNCHANGED: $5 envelope, $1.50 per-market cap, 3-market maximum, -$5.00 stop,
+# l5_touch pricing, par pair ceiling, combined_loss_above_stop. R5FT itself is
+# untouched at $30.00/-$30.00 -- a copy was bounded, the canary was not
+# weakened. No new service, branch, strategy, credential or capital.
+#
+# ROLLBACK: deployment 952ae54f serving 6adcc4c43e67 -- safe, and it keeps the
+# credential fix, but it restores the per-market walk that 429s and cannot
+# reach September.
+#
+# Tests: branch suite 22 failed / 4,293 passed / 27 skipped / 1 xfailed against
+# the documented 22 / 4,258 baseline -- ZERO new failures. The 22 are
+# test_spread_scanner (9), test_pmus_spring_probe_readiness (6),
+# test_orderbook (5) and test_deploy_fallthrough_guard (2), none in a file
+# these commits touch.
+
+# 2026-11-14 — OWNER-APPROVED (in session: "Approve all three steps") deploy of
+# the SETTLEMENT-ONLY fix b803b0011: second settlement-evidence path (public
+# settlementPx exactly 0/1 + zero venue position and no open order + coherent
+# ledger), used only for activity_walk_short_of_since; rows are
+# `realized_derived`, venue_confirmed false. Deployed with PMUS_SPRING_SHUTDOWN=YES
+# still set. Follow-on owner-approved steps, each verified separately: rung
+# R5FT -> R5FB ($1.50/market x 3, $4.50, -$5.00 stop), then clear the shutdown
+# latch only after the 96-market September backlog has drained.
+
+# 2026-11-14 — owner "live trades asap": SHUTDOWN-pass settlement batch 5 -> 24
+# (SHUTDOWN_SETTLE_BATCH; the campaign loop's SETTLE_AUDIT_BATCH stays 5) so the
+# 96-market backlog drains in ~4 cycles. Settlement-only; still latched; rung R5FB.
+
+# 2026-11-14 — owner approval R5FB-SPORTS-LIVE-2026-11-14 added to
+# analysis/l5/l5_campaign_approvals.json (R5FB, rung_markets, $4.50, -$5 stop).
+# Latch already cleared (PMUS_SPRING_SHUTDOWN=NO) on owner instruction.
+
+# 2026-11-14 — owner "get me live trades": on boot the CONFIGURED rung
+# (PMUS_SPRING_RUNG) beats a stale restored campaign's rung. The September
+# R5FT canary is archived and the owner's R5FB-SPORTS-LIVE-2026-11-14 approval
+# starts under R5FB caps; with no approval for the configured rung the probe
+# goes to safe shutdown instead of trading. Latch cleared with this deploy.
+
+# 2026-11-14 — sports live (branch fix/pmus-spring-sports-live-20261114):
+# (1) LANE ISOLATION, image ENV PMUS_SPRING_LANE_ISOLATION=1 (code default off):
+#     held/resumable = markets with a `submitted` row in this probe's own ledger;
+#     BTC5m/BTC15m/manual positions+orders never resumed, cancelled, counted or
+#     blocking; a market carrying foreign position/orders is never selected and
+#     refused at preflight (foreign_position: / foreign_open_orders:). Foreign
+#     slugs restored into campaign filled/settled sets are dropped.
+# (2) PMUS_SPRING_CANDIDATES=gateway (default unset = recorder URL unchanged):
+#     probe builds its own status doc from the public gateway live sports slate
+#     (<=2 rps, 24 req/build). Provenance is declared INFERRED; admission also
+#     needs PMUS_SPRING_ACCEPT_INFERRED_PROVENANCE=1 (owner decision).
+# (3) PMUS_SPRING_DEPTH_TICKS (default 0): OPEN/EXTEND rest N ticks under the
+#     touch; COMPLETE pricing (l5_touch) unchanged.
+2026-11-14T15:20Z gateway feed: reserve request budget for market-state reads (LIVE 15:12Z 22/30 rows refused strict_evidence_market_state_missing); state TTL 120s -> 300s.
+2026-11-14T15:35Z OWNER "Place orders 2 ticks below the price on both sides": src/pmus_sports_two_sided.py, selected by PMUS_SPORTS_MODE=two_sided (else the L5 probe as before). R5FB budget: $1.50/market, 3 markets, $4.50 total lone-leg cost, pair <= 0.98, post-only, foreign-exposure markets skipped.
+2026-11-14T15:31Z copy src/l5_order_body.py (two-sided order body; ImportError at 15:30Z, no order placed)
+2026-11-14T15:45Z OWNER 'Pairs should be set simultaneously': requote pulls and re-sets both legs together; after a fill the partner stays at its price.
+2026-11-14T16:35Z two-sided: release a flat market that stays out of band/too wide for 2 min, freeing the slot.
+2026-11-14T16:50Z two-sided publishes its own-order registry at :8090/l5/live_orders.json (watchdog ownership + managed-lane attestation).
+2026-11-14T17:25Z OWNER 'cancel and resubmit closer': unfilled pair/completion steps 1 tick closer every 60s (pair <= 0.98, never above own bid).
+2026-11-14T17:30Z registry: bind-family log, private-DNS self-test, rate-limited read log (watchdog reachability).
+2026-11-14T18:30Z OWNER-APPROVED two-sided liquidity-reward mode (src/pmus_sports_rewards.py), DEFAULT OFF behind PMUS_TWO_SIDED_REWARDS=1: rewarded live sports markets ranked first; there both legs join the touch (shallowest pair-cap-legal depth inside maxSpread of mid) at PMUS_TWO_SIDED_REWARD_QTY=10, per-market cap PMUS_TWO_SIDED_REWARD_PER_MARKET_USD=7.50 on worst lone-leg cost; in reward mode every new pair needs total unmatched + resting pairs' worst lone legs + its own worst lone leg <= TOTAL_CAP. Rewards THEORETICAL, never P&L.
+2026-11-14T18:45Z OWNER 'close out single-side fills early': lone leg unpaired >= 180s is completed by taking the complement at its ask when pair <= 1.03.
+2026-11-14T19:00Z OWNER-APPROVED two-sided realtime reaction, DEFAULT OFF behind PMUS_TWO_SIDED_WS=1 (src/pmus_two_sided_ws.py, websockets>=14): read-only market-data socket feeds BBO (fresh <=3s else gateway poll); a >=1-tick touch move pulls both legs of an unfilled pair at once and re-sets them; a >=2-tick jump (PMUS_TWO_SIDED_JUMP_TICKS) pulls opening legs and pauses re-open 15s (PMUS_TWO_SIDED_JUMP_PAUSE_S); completion legs never pulled by the jump.
+2026-11-14T19:15Z heartbeat locked_edge = latest cumulative row per market (no double count); jump pause also needs >= 2c move (CFB 0.005 ticks were pausing on 1c noise).
+2026-11-14T19:55Z CFB lone legs exit after 60s with pair <= 1.05 (others unchanged 180s / 1.03).
+2026-11-14T20:40Z REWARD_CHECK: hourly venue /v1/incentives/earnings (credited vs pending), rows on our markets.
+2026-11-15T03:10Z REWARD_CHECK logs earnings rows (scalar fields) to attribute the PAID/SKIPPED rows.
+2026-11-15T03:25Z late-game cutoff: no new pairs in Q4/OT, CBB last 10m, P3, soccer 70'+, tennis S3+, table tennis S4+, UFC final round; late games not selected.
+2026-11-15T03:50Z hourly ACCOUNT_AUDIT (venue realizedPnl per market/sport, our-side fees); tennis pair cap 0.96.
+2026-11-15T04:30Z fee-aware lone-leg exit (default on: fee in cap, >2-lot no taker exit); PMUS_TWO_SIDED_REWARD_FIRST mode (default off).
+2026-11-15T04:45Z SOL/ETH 1d reward trial: PMUS_TWO_SIDED_CRYPTO_PREFIXES discovery (never cpc-btc-), no new pairs in last 2h before endDate.
+2026-11-15T12:15Z cap counts OPEN lone legs only (closed markets were pinning it at 11.999/12).
+2026-11-15T12:25Z OWNER: no cricket (league tag ending 'cr': testcr/odicr/t20icr...).
+2026-11-15T12:45Z parallel exact-id cancels (no pre-read) for pulls and requotes; stale step 10s (env).
+2026-11-15T12:55Z OWNER: openings stay 2 ticks under the touch (PMUS_TWO_SIDED_OPEN_LADDER=0); stranded-leg completions still step.
+2026-11-15T13:05Z cancel_fast returns the terminal read (no second status GET); reactive_pull logs queue_ms vs cancel_ms.
+2026-11-15T13:20Z OWNER 'it keeps reopening the same pair': pull only on adverse moves; 1-tick hysteresis on resting openings.
+2026-11-15T13:30Z log order_closed_by_venue (state) for own orders closed without our cancel.
+2026-11-15T13:45Z orphan sweep every 30s: venue-open AUTOMATIC orders in our markets missing from the book are adopted and cancelled (watchdog latch 09:12Z on DQX6ACVG13ZK).
+2026-11-15 cents offset (2c) + patient maker completion
+2026-11-15T13:50Z lone-leg markets free their opening slot; reward size shrinks to fit TOTAL_CAP instead of idling.
+2026-11-15T14:25Z stranded legs: exit windows 30s (CFB 20s), no taker size gate, multi-contract lone legs join the bid at once.
+2026-11-15T14:35Z OWNER 'focus on liquidity rewards': reward-only selection; every slot may be rewarded.
+2026-11-15T15:35Z restart after losses: reward quotes rest 2c under the touch (not at it) and the adverse-move pull applies to them; 1-contract reward size via env.
+2026-11-15T15:45Z OWNER abandon switch: PMUS_TWO_SIDED_ABANDON (Zimbabwe cricket completion kept coming back).
+2026-11-15T18:00Z OWNER 'NO cricket trades at all': hard cricket ban (select + abandon existing).
+2026-11-15T18:15Z daily loss stop: -$3/UTC day mark-to-market (per-market day baseline); blocks new openings, completions continue.
+2026-11-15T18:30Z settled realized from afterPosition.realized; seven-metric report in ACCOUNT_AUDIT (reporting only).
+2026-11-15T18:40Z recovery reprice hysteresis (2 ticks; keep while within 1 tick of the bid) after a live 0.46<->0.47 cancel/re-place loop.
+2026-11-15T19:10Z opening EV gate (default off) + uncapped paced settlement lookups.
+2026-11-15T19:30Z market+execution tape (recording only) for out-of-sample entry testing.
+2026-11-15T20:50Z market-closed path confirms cancels before closing (live latch 20:03:39Z on DR6AT7TG14EX).
+2026-11-15T21:20Z pre-game quoting mode (default off): select unstarted games, pull openings 5 min before start.
+2026-11-22T04:15Z submission window lock (window:<start>/<end>, auto-relock, fail-closed), window start = campaign marker, every-step book loss check.
+2026-11-22T04:25Z intl guard: name-based resolver for tennis (atp, wta); exact-slug leagues unchanged.
+2026-11-22T12:30Z esports fail-closed late rule; soccer 2H fail-closed; min 10-contract touch gate for new exposure; Serie A three-outcome resolver; one market per game.
+2026-11-22T12:20Z esports block keyed on the league code as well as match state (CS2 events arrive with no state).
+2026-11-22T15:40Z in-bot safety latch (position mismatch, cap breach, oversize order, loop errors); campaign marker kept across relock.
+2026-11-22T16:20Z registry freshness follows the trading loop's own progress (a wedged loop goes STALE to the watchdog).
+2026-11-22T16:45Z RN1 reward-aware selection ranking; marginal-edge test for adding to an unpaired side.
+2026-11-22T17:05Z stalled loop reports manages_own_resting=false with a fresh stamp, so the watchdog both latches and can cancel the listed orders.
+2026-11-25T23:55Z as 7a0535450 plus: with net ranking on, no opening in any market whose fresh net is not positive.
+2026-11-26T00:45Z as afd8a611d plus reward-scoring corrections (dev/chatgpt-rn1-net-read-guard 16aecb0fb) and own-order book-lag guard.
+2026-11-26T01:55Z as b8693dcf4 plus full-ladder reward scoring (dev/chatgpt-rn1-ladder-score 8137a82eb) and hold-through-a-dip (off by default).
+release candidate for 9b28e6bfe (RN1 marginal EV and fit-every-level, both off by default)
+release candidate for f956b2d6a (final-gate loss stops; in-flight orders across markets)
+release candidate for cf19ef86a (RN1 marginal EV without a fair value; off by default)
+release candidate for ad7cd6237 (integrated: live-first, touch EV, calibration, marginal EV no-fair, duration, economics report; all off by default)
+release candidate for 8e6366786 (integrated release a17a9c978 + enabled-mode safety fixtures; src unchanged)
+release candidate for 1c1d546b6 + image fix (Dockerfile COPY for duration_rank, reward_calibration, campaign_economics; src unchanged)
+release candidate for f185c712b (directional allocation, PMUS_RN1_DIRECTIONAL default off; not approved, not deployed)
+release candidate for 495e139b5 (hybrid allocator v2; all flags default off; not approved, not deployed)
+release candidate for 2e7dd4bdf (integrated hybrid: qualification scope, feasible ladder, allocator, pause options; all flags default off; not approved, not deployed)
+release candidate for f4dfe9226 (integrated hybrid v2: program_period qualification, feasible ladder, allocator, pause options; all flags default off; not approved, not deployed)
+release candidate for 87e348730 (integrated hybrid v3: contract_period qualification, unknown programme terms fail closed, feasible ladder, allocator, pause options; all flags default off; not approved, not deployed)
+release candidate for 52bec8021 (reward economics: paid_fraction rule, pregame fill rate, release balanced; on hybrid v3; all flags default off; not approved, not deployed)
+release candidate for e3ef7eb79 (reward economics v2: paid_fraction, per-sport pregame fill rates, rank by net per slot, release balanced; all flags default off; not approved, not deployed)
+release candidate for cc0a222c9 (integrated: threshold reward rule, live slot cap, completion hold, completion safety class (capped wait), fair-feed freshness, provider coverage report; all flags default off; not approved, not deployed)
+release candidate for a3e27b21d (trading-first: pre-reward edge vs independent fair for openings/additions/ladder, favourite-only and falling-side options; on ac1c1bbaf; all flags default off; not approved, not deployed)
+release candidate for f33b3da15 (trading-first v2: hybrid admission, economical hedge, fair-first selection, sharp nickname matching and on-demand refresh, coverage diagnostics; on 8f7cb2c36; all flags default off; not approved, not deployed)
+release candidate for 0cc2f30ea (expanded integrated: PR #253 pricing reviewed and fixed, line-market adapter and shadow pricing, line slate, independent combo legs, trading-first v2; on 8f7cb2c36; all flags default off; not approved, not deployed)
+release candidate for 046a63775 (expanded integrated + trading-first net bypass; all flags default off; not approved, not deployed)
+release candidate for 646d591d3 (soccer three-way: intl + sportsbook 3-way fair, club aliases, match-level risk, cross-outcome hedge, coverage verification; on 9e6c2039f; all flags default off; not approved, not deployed)
+release candidate for 738af20f3 (trading-first eviction fix + reselection backoff + soccer three-way, on 9e6c2039f; soccer flags default off; not approved, not deployed)
+release candidate for 1fb87a179 (request audit counters + four default-off request reductions, on 97a22688d; not approved, not deployed)
+release candidate for d29cac4d4 (trading-first selection ranking corrected + request counters/reductions, on 97a22688d; not approved, not deployed)
+release candidate for cf20b88ff (integrated: four-market sports + exact loss-stop valuation + NFL tests + crypto reward-aware lane with hard campaign bounds and portfolio stop + market types; crypto, portfolio stop and market types default off; not approved, not deployed)
+release candidate for 906a3f77e (integrated: 4a70bb96f contents + crypto lane window, scheduler atomic placement and adaptive rate, private stream subscribe fix, batch read-back, allocator fail-closed, public-read meter, spreads/totals shadow and probe controls, de-vig band; every new flag default off; decisions identical to the deployed tree with flags unset; not approved, not deployed)
+release candidate 2400c6cdc: source-aware intl guard (flag off; locked; not approved, not deployed)
+release candidate 5559d024d: integrated + restart tf fix (flags off; locked; not approved, not deployed)
+release candidate 47a5de592: Route B baseline, brain observing (all flags off; locked; not approved, not deployed)
+release candidate b33766fe1: edge-taker + persisted cumulative latch + exit-only SELL grace after window end; all behaviour flags off; DISARMED; not approved, not deployed
+release candidate cf25c6e74: 52f3acc81 + every taker entry decline logged with its gate + same-opportunity rule after an unfilled IOC; no limit or threshold change; DISARMED; not approved, not deployed
+release candidate 86601f8a8: 0dbd956cd + PMUS_EDGE_TAKER_IGNORE_VOL_PAUSE (default off; taker ENTRY ignores only vol_pause/jump_pause; maker pauses unchanged); no limit or threshold change; DISARMED; not approved, not deployed
+2026-12-07T03:22:12Z L5 hybrid shadow RC3 (e02c1f416)
+L5 sports hybrid RC4 (0bdcfc619): watch subscription, causal freshness, event risk cache, calibrated adverse, reward funnel; all RC4 flags default off
+release candidate adb00abce: RC5 sports baseline recovery (RC4 + PMUS_RC4_FUNNEL_FIX + PMUS_KALSHI_ATP_CHALLENGER; both default off; D parity); DISARMED; not approved, not deployed
+release candidate 8e7f18ac3: RC5 34c98d376 + PMUS_RC4_FV_RANK (default off) + shutdown settlement fallback bound (88befdd6b); image delta src/pmus_sports_two_sided.py, src/pmus_l5_continuous_session.py; DISARMED; not approved, not deployed

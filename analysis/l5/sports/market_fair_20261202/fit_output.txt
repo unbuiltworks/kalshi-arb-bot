@@ -1,0 +1,12 @@
+train samples 19417 markets 79
+h=30 n=19201 beta(hs*i1, hs*id, hs*flow, mom)=[0.0166, 0.4933, 0.0654, -0.0141]
+   hs*i1    slope 0.3120
+   hs*id    slope 0.5124
+   hs*flow  slope -0.0175
+   mom      slope -0.0122
+h=300 n=18865 beta(hs*i1, hs*id, hs*flow, mom)=[-0.5359, 1.4901, 0.0629, 0.0093]
+   hs*i1    slope 0.3484
+   hs*id    slope 0.9454
+   hs*flow  slope 0.0644
+   mom      slope 0.0086
+coverage of mid(+300s) by band x z: {0.5: 0.395, 1.0: 0.481, 1.5: 0.54, 2.0: 0.604} n 19097

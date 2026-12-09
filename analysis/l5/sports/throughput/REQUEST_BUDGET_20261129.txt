@@ -1,0 +1,28 @@
+
+--- cfb_sat_21nov: 32 slots place 402 opening orders/h; signed cost per order 7.3 as built, 5.5 with stream + batching; fixed 1356 / 456 req/h ---
+R req/s | orders/h that fit in 80% of R: as built / stream+batch | as a multiple of this slate's 32-slot order flow | live-scaled fills/h (x 5.2%)
+   1 |   208 /   437 | 0.5x / 1.1x | 11 / 23
+   2 |   602 /   956 | 1.5x / 2.4x | 31 / 50
+   5 |  1783 /  2513 | 4.4x / 6.3x | 93 / 131
+  10 |  3751 /  5109 | 9.3x / 12.7x | 195 / 266
+
+--- cfb_sat_28nov: 32 slots place 466 opening orders/h; signed cost per order 6.7 as built, 5.0 with stream + batching; fixed 1356 / 456 req/h ---
+R req/s | orders/h that fit in 80% of R: as built / stream+batch | as a multiple of this slate's 32-slot order flow | live-scaled fills/h (x 5.2%)
+   1 |   227 /   488 | 0.5x / 1.0x | 12 / 25
+   2 |   657 /  1068 | 1.4x / 2.3x | 34 / 56
+   5 |  1947 /  2808 | 4.2x / 6.0x | 101 / 146
+  10 |  4096 /  5708 | 8.8x / 12.3x | 213 / 297
+
+--- sunday_proxy_21nov_nba_nhl: 32 slots place 11 opening orders/h; signed cost per order 28.7 as built, 26.8 with stream + batching; fixed 1356 / 456 req/h ---
+R req/s | orders/h that fit in 80% of R: as built / stream+batch | as a multiple of this slate's 32-slot order flow | live-scaled fills/h (x 5.2%)
+   1 |    53 /    91 | 4.9x / 8.3x | 3 / 5
+   2 |   154 /   198 | 14.1x / 18.2x | 8 / 10
+   5 |   455 /   521 | 41.9x / 48.0x | 24 / 27
+  10 |   957 /  1059 | 88.1x / 97.5x | 50 / 55
+
+--- sunday_proxy_28nov_cbb: 32 slots place 203 opening orders/h; signed cost per order 6.9 as built, 5.1 with stream + batching; fixed 1356 / 456 req/h ---
+R req/s | orders/h that fit in 80% of R: as built / stream+batch | as a multiple of this slate's 32-slot order flow | live-scaled fills/h (x 5.2%)
+   1 |   222 /   476 | 1.1x / 2.3x | 12 / 25
+   2 |   643 /  1041 | 3.2x / 5.1x | 33 / 54
+   5 |  1903 /  2737 | 9.4x / 13.5x | 99 / 142
+  10 |  4005 /  5563 | 19.7x / 27.4x | 208 / 289

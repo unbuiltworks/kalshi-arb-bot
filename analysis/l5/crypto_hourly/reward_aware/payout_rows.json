@@ -1,0 +1,278 @@
+{
+ "rows": 135,
+ "paid": 86,
+ "scopes": {
+  "row": {
+   "at_1.00": {
+    "threshold": 1.0,
+    "rows_right": 53,
+    "rows_wrong": 82,
+    "usd_right_frac": 0.506
+   },
+   "best_threshold": {
+    "threshold": 0.5,
+    "rows_right": 60,
+    "rows_wrong": 75,
+    "usd_right_frac": 0.725
+   }
+  },
+  "competition_day": {
+   "at_1.00": {
+    "threshold": 1.0,
+    "rows_right": 77,
+    "rows_wrong": 58,
+    "usd_right_frac": 0.773
+   },
+   "best_threshold": {
+    "threshold": 0.5,
+    "rows_right": 98,
+    "rows_wrong": 37,
+    "usd_right_frac": 0.923
+   }
+  },
+  "family_day": {
+   "at_1.00": {
+    "threshold": 1.0,
+    "rows_right": 87,
+    "rows_wrong": 48,
+    "usd_right_frac": 0.837
+   },
+   "best_threshold": {
+    "threshold": 0.5,
+    "rows_right": 103,
+    "rows_wrong": 32,
+    "usd_right_frac": 0.942
+   }
+  },
+  "market_type_day": {
+   "at_1.00": {
+    "threshold": 1.0,
+    "rows_right": 126,
+    "rows_wrong": 9,
+    "usd_right_frac": 0.976
+   },
+   "best_threshold": {
+    "threshold": 0.75,
+    "rows_right": 128,
+    "rows_wrong": 7,
+    "usd_right_frac": 0.972
+   }
+  },
+  "account_day": {
+   "at_1.00": {
+    "threshold": 1.0,
+    "rows_right": 125,
+    "rows_wrong": 10,
+    "usd_right_frac": 0.977
+   },
+   "best_threshold": {
+    "threshold": 0.9,
+    "rows_right": 125,
+    "rows_wrong": 10,
+    "usd_right_frac": 0.977
+   }
+  }
+ },
+ "by_date_family": {
+  "2026-09-08": {
+   "account_total": 0.02,
+   "tennis": {
+    "PAID": 0.02
+   }
+  },
+  "2026-09-09": {
+   "account_total": 1.6,
+   "team:mlb": {
+    "PAID": 1.39
+   },
+   "table_tennis": {
+    "PAID": 0.12
+   },
+   "esports": {
+    "SKIPPED": 0.01
+   },
+   "tennis": {
+    "SKIPPED": 0.08
+   }
+  },
+  "2026-09-10": {
+   "account_total": 1.0,
+   "table_tennis": {
+    "PAID": 0.76
+   },
+   "tennis": {
+    "PAID": 0.16
+   },
+   "esports": {
+    "PAID": 0.08
+   }
+  },
+  "2026-09-11": {
+   "account_total": 0.35,
+   "esports": {
+    "SKIPPED": 0.29
+   },
+   "table_tennis": {
+    "SKIPPED": 0.01
+   },
+   "tennis": {
+    "SKIPPED": 0.05
+   }
+  },
+  "2026-09-12": {
+   "account_total": 0.14,
+   "tennis": {
+    "SKIPPED": 0.02
+   },
+   "table_tennis": {
+    "SKIPPED": 0.1
+   },
+   "team:mlb": {
+    "SKIPPED": 0.02
+   }
+  },
+  "2026-09-13": {
+   "account_total": 0.89,
+   "team:epl": {
+    "SKIPPED": 0.07
+   },
+   "team:nfl": {
+    "SKIPPED": 0.44
+   },
+   "team:lal": {
+    "SKIPPED": 0.03
+   },
+   "table_tennis": {
+    "SKIPPED": 0.19
+   },
+   "team:mlb": {
+    "SKIPPED": 0.13
+   },
+   "esports": {
+    "SKIPPED": 0.02
+   },
+   "tennis": {
+    "SKIPPED": 0.01
+   }
+  },
+  "2026-09-14": {
+   "account_total": 0.8,
+   "table_tennis": {
+    "SKIPPED": 0.45
+   },
+   "esports": {
+    "SKIPPED": 0.11
+   },
+   "team:nfl": {
+    "SKIPPED": 0.13
+   },
+   "tennis": {
+    "SKIPPED": 0.1
+   },
+   "team:mlb": {
+    "SKIPPED": 0.01
+   }
+  },
+  "2026-09-15": {
+   "account_total": 0.27,
+   "team:mlb": {
+    "SKIPPED": 0.02
+   },
+   "table_tennis": {
+    "SKIPPED": 0.1
+   },
+   "esports": {
+    "SKIPPED": 0.07
+   },
+   "tennis": {
+    "SKIPPED": 0.08
+   }
+  },
+  "2026-11-14": {
+   "account_total": 3.01,
+   "tennis": {
+    "PAID": 0.11
+   },
+   "esports": {
+    "PAID": 2.1
+   },
+   "team:cfb": {
+    "PAID": 0.8
+   }
+  },
+  "2026-11-15": {
+   "account_total": 2.95,
+   "tennis": {
+    "PAID": 0.15
+   },
+   "table_tennis": {
+    "PAID": 0.81
+   },
+   "esports": {
+    "PAID": 1.99
+   }
+  },
+  "2026-11-16": {
+   "account_total": 1.14,
+   "team:nhl": {
+    "SKIPPED": 0.01
+   },
+   "esports": {
+    "PAID": 1.13
+   }
+  },
+  "2026-11-17": {
+   "account_total": 0.88,
+   "tennis": {
+    "PAID": 0.4,
+    "SKIPPED": 0.01
+   },
+   "esports": {
+    "SKIPPED": 0.47
+   }
+  },
+  "2026-11-18": {
+   "account_total": 8.26,
+   "table_tennis": {
+    "PAID": 7.98
+   },
+   "esports": {
+    "PAID": 0.22
+   },
+   "tennis": {
+    "PAID": 0.06
+   }
+  },
+  "2026-11-21": {
+   "account_total": 0.04,
+   "esports": {
+    "SKIPPED": 0.04
+   }
+  },
+  "2026-11-22": {
+   "account_total": 1.3,
+   "team:sea": {
+    "PAID": 1.3
+   }
+  }
+ },
+ "skipped_rows_carry_amounts": true,
+ "skipped_amounts": [
+  0.01,
+  0.02,
+  0.03,
+  0.04,
+  0.05,
+  0.06,
+  0.07,
+  0.08,
+  0.1,
+  0.11,
+  0.13,
+  0.16,
+  0.19,
+  0.22,
+  0.27,
+  0.4
+ ]
+}
