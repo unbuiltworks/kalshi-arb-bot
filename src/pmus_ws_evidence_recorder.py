@@ -1317,9 +1317,21 @@ def dir_sizes(root: Path, max_files: int = DIR_SIZES_MAX_FILES) -> dict:
     return out
 
 
+#: PMUS_WS_RAW_SWEEP_DRY_RUN=1: the raw sweep computes and reports what it
+#: WOULD delete (`would_delete`) and unlinks nothing. Use it for the first
+#: deployment of any new retention margin (e.g. PMUS_WS_RAW_MIN_FREE_BYTES).
+#: Unset = today's behaviour (the existing 20 GiB budget keeps acting).
+RAW_SWEEP_DRY_RUN_ENV = "PMUS_WS_RAW_SWEEP_DRY_RUN"
+
+
+def raw_sweep_dry_run() -> bool:
+    return str(os.getenv(RAW_SWEEP_DRY_RUN_ENV, "")).strip() == "1"
+
+
 def sweep_raw_tapes(root: Path, max_bytes: Optional[int] = None,
                     now: Optional[datetime] = None,
-                    usage: Optional[Mapping[str, Any]] = None) -> dict:
+                    usage: Optional[Mapping[str, Any]] = None,
+                    dry_run: Optional[bool] = None) -> dict:
     """Delete the OLDEST tape parts until the raw directory fits
     `max_bytes`; the part being written now is never deleted. Returns an
     audit row (deleted parts, bytes freed, bytes kept). Errors never
@@ -1332,7 +1344,12 @@ def sweep_raw_tapes(root: Path, max_bytes: Optional[int] = None,
         not sit at the budget between sweeps;
       * PMUS_WS_RAW_MIN_FREE_BYTES > 0: when the VOLUME has less free
         space than that (whoever filled it), oldest parts go until it does.
-    A part being gzipped right now is skipped, never deleted mid-copy."""
+    A part being gzipped right now is skipped, never deleted mid-copy.
+    Only `<root>/raw/pmus_ws_*.jsonl[.gz]` is ever touched: ledgers, fills,
+    settlements, shadow/campaign evidence and md parts are out of scope.
+    dry_run (default: PMUS_WS_RAW_SWEEP_DRY_RUN) reports without deleting."""
+    if dry_run is None:
+        dry_run = raw_sweep_dry_run()
     budget = raw_max_bytes() if max_bytes is None else int(max_bytes)
     current = daily_path(root, now)
     parts = tape_parts(root)
@@ -1359,7 +1376,8 @@ def sweep_raw_tapes(root: Path, max_bytes: Optional[int] = None,
         if p == current or p.name in GZIP_BUSY:
             continue
         try:
-            p.unlink()
+            if not dry_run:
+                p.unlink()
             deleted.append(p.name)
             freed += sizes[p]
             total -= sizes[p]
@@ -1370,6 +1388,16 @@ def sweep_raw_tapes(root: Path, max_bytes: Optional[int] = None,
     out = {"budget_bytes": budget, "parts_before": len(parts),
            "deleted": deleted, "freed_bytes": freed, "kept_bytes": total,
            "kept_parts": len(parts) - len(deleted), "errors": errors}
+    if dry_run:
+        # nothing was unlinked: report the plan under its own key so no
+        # consumer mistakes it for a deletion.
+        out["dry_run"] = True
+        out["would_delete"] = out.pop("deleted")
+        out["deleted"] = []
+        out["would_free_bytes"] = out.pop("freed_bytes")
+        out["freed_bytes"] = 0
+        out["kept_bytes"] = total + out["would_free_bytes"]
+        out["kept_parts"] = len(parts)
     if target != budget:
         out["sweep_to_bytes"] = target
     if min_free > 0:

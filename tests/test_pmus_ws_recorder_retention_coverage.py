@@ -178,3 +178,84 @@ def test_dir_sizes_reads_and_deletes_nothing(tmp_path, monkeypatch):
     assert R.dir_sizes(tmp_path, max_files=1).get("_truncated") is True
     monkeypatch.setenv(R.DIR_SIZES_ENV, "1")
     assert R.dir_sizes_enabled()
+
+
+# ------------------------------------------- cleanup: dry-run and scope
+def _tree(root):
+    """A volume layout with closed raw parts plus essential records."""
+    raw = root / "raw"
+    raw.mkdir(parents=True)
+    for h in ("00", "01", "02"):
+        (raw / f"pmus_ws_20261208_{h}.jsonl").write_bytes(b"x" * 1000)
+    (raw / "pmus_ws_20261207_23.jsonl.gz").write_bytes(b"z" * 1000)
+    essential = {
+        "l5_shadow_decisions.jsonl": b"d", "l5_shadow_policy.jsonl": b"p",
+        "fills.jsonl": b"f", "settlements.jsonl": b"s",
+        "campaigns/btc5m-campaign-20261204-1505z/evidence.jsonl": b"c",
+        "md/pmus_md_0001.jsonl.gz": b"m",
+        "raw/settlement_audit.jsonl": b"a",   # in raw/, but not a tape part
+    }
+    for rel, data in essential.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+    return essential
+
+
+def _snapshot(root):
+    return {str(p.relative_to(root)): p.read_bytes()
+            for p in root.rglob("*") if p.is_file()}
+
+
+def _no_margins(mp):
+    for k in ("PMUS_WS_RAW_SWEEP_TO_PCT", "PMUS_WS_RAW_MIN_FREE_BYTES",
+              R.RAW_SWEEP_DRY_RUN_ENV):
+        mp.delenv(k, raising=False)
+
+
+def test_sweep_dry_run_deletes_nothing_and_reports_plan(tmp_path, monkeypatch):
+    _no_margins(monkeypatch)
+    monkeypatch.setenv(R.RAW_SWEEP_DRY_RUN_ENV, "1")
+    _tree(tmp_path)
+    before = _snapshot(tmp_path)
+    out = R.sweep_raw_tapes(tmp_path, max_bytes=1500, now=NOW)
+    assert _snapshot(tmp_path) == before
+    assert out["dry_run"] is True and out["deleted"] == []
+    assert out["freed_bytes"] == 0
+    assert out["would_delete"] == ["pmus_ws_20261207_23.jsonl.gz",
+                                   "pmus_ws_20261208_00.jsonl",
+                                   "pmus_ws_20261208_01.jsonl"]
+    assert out["would_free_bytes"] == 3000 and out["kept_bytes"] == 4000
+
+
+def test_sweep_dry_run_min_free_floor(tmp_path, monkeypatch):
+    _no_margins(monkeypatch)
+    monkeypatch.setenv("PMUS_WS_RAW_MIN_FREE_BYTES", "2500")
+    _tree(tmp_path)
+    before = _snapshot(tmp_path)
+    out = R.sweep_raw_tapes(tmp_path, max_bytes=0, now=NOW,
+                            usage={"free": 1000, "used": 1, "total": 2},
+                            dry_run=True)
+    assert _snapshot(tmp_path) == before
+    assert len(out["would_delete"]) == 2
+
+
+def test_dry_run_off_by_default(monkeypatch):
+    _no_margins(monkeypatch)
+    assert R.raw_sweep_dry_run() is False
+    monkeypatch.setenv(R.RAW_SWEEP_DRY_RUN_ENV, "yes")
+    assert R.raw_sweep_dry_run() is False     # only "1" arms it
+
+
+def test_real_sweep_never_touches_essential_records(tmp_path, monkeypatch):
+    _no_margins(monkeypatch)
+    monkeypatch.setenv("PMUS_WS_RAW_MIN_FREE_BYTES", str(10 ** 15))
+    essential = _tree(tmp_path)
+    cur = R.daily_path(tmp_path, NOW)          # the part being written now
+    cur.write_bytes(b"now")
+    out = R.sweep_raw_tapes(tmp_path, max_bytes=1, now=NOW,
+                            usage={"free": 0, "used": 1, "total": 1})
+    assert len(out["deleted"]) == 4            # every closed tape part
+    assert cur.exists()
+    for rel, data in essential.items():
+        assert (tmp_path / rel).read_bytes() == data, rel

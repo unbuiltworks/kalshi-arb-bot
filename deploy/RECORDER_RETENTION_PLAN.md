@@ -70,6 +70,7 @@ uncapped ledger, it does not.
 | variable | value | effect | deletes? |
 |---|---|---|---|
 | `PMUS_WS_RAW_MIN_FREE_BYTES` (exists) | `5368709120` (5 GiB) | **free-space floor**: when volume free < 5 GiB, the raw sweep removes the oldest closed tape parts until it is not. Never touches md, ledgers, shadow, status. | raw tape parts only, oldest first, the same mechanism as the existing 20 GiB budget |
+| `PMUS_WS_RAW_SWEEP_DRY_RUN` (new, `dev/l5-recorder-retention-verify`) | `1` for the FIRST deploy of the floor, removed after one hourly row shows a sane `would_delete` | the sweep reports `would_delete` / `would_free_bytes` and unlinks nothing (this also pauses the existing 20 GiB budget sweep while set, so keep the dry-run window to ~1-2 h and watch free space) | no |
 | `PMUS_WS_FREE_ALARM_BYTES` (new, this branch) | `8589934592` (8 GiB) | **alarm**: `PMUS_WS_ALARM {"kind":"volume_low_free",...}` on the hourly retention row when free < 8 GiB, i.e. 3 GiB before the floor acts | no |
 | `PMUS_WS_DIR_SIZES` (new, this branch) | `1` | per-directory sizes in the hourly row | no |
 | `PMUS_MD_MAX_TOTAL_BYTES` (exists) | `8589934592` typed explicitly (= current default) | makes the md cap visible; no behaviour change | no change from today |
