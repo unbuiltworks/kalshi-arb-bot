@@ -21,7 +21,7 @@ The consolidated package is on #251 (comment 7536030251). Account figures are ke
 7. **BTC5m submit-evidence logging (default off, logging only; disarmed deploy):** 2c252665 on dev/l5-btc5m-submit-evidence-log (supersedes 104ced89).
    - Sets L5_BTC5M_SUBMIT_EVIDENCE_LOG=YES.
    - Logs every submit outcome (ACCEPTED, VENUE_REJECTED, EXCEPTION, TIMEOUT, GUARD_REFUSED), adds STEP/evidence sequence numbers, and adds tools/check_btc5m_log_continuity.py.
-   - Targeted tests: 362 passed. Full-suite failure-identity diff vs 7c53618e is PENDING.
+   - Targeted tests: 362 passed. Full suite: 26 failed, 14 errors; same tests by name as the 7c53618e baseline (no new failures or errors); 19 more passed.
 
 #251 7539146182 recommends 2(b) e3e31a5b, 3 and 7, subject to owner approval. The combined release stays held. Traceability: analysis/l5/TRACEABILITY.md (2388801e).
 
