@@ -1,4 +1,4 @@
-# Owner approval queue (consolidated) — updated 2026-12-09 02:45Z
+# Owner approval queue (consolidated) — updated 2026-12-09 03:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 The consolidated package is on #251 (comment 7536030251). Account figures are kept out of this public file.
@@ -18,6 +18,12 @@ The consolidated package is on #251 (comment 7536030251). Account figures are ke
 4. **Combined BTC5m release:** dcac069b (7c53618e + resident arming + runtime attestation, with the campaign-file hash). Cannot arm until the owner key is registered. Steps: the owner posts the public key hex and fingerprint, then approves the one-line registration commit, then approves the deploy of THAT new SHA.
 5. **Fresh-book check (default off):** 6cb0e555. Timing logs and a shadow run come first.
 6. **Midpoint fair value (default off):** bcb35c21. No net improvement shown.
+7. **BTC5m submit-evidence logging (default off, logging only; disarmed deploy):** 2c252665 on dev/l5-btc5m-submit-evidence-log (supersedes 104ced89).
+   - Sets L5_BTC5M_SUBMIT_EVIDENCE_LOG=YES.
+   - Logs every submit outcome (ACCEPTED, VENUE_REJECTED, EXCEPTION, TIMEOUT, GUARD_REFUSED), adds STEP/evidence sequence numbers, and adds tools/check_btc5m_log_continuity.py.
+   - Targeted tests: 362 passed. Full-suite failure-identity diff vs 7c53618e is PENDING.
+
+#251 7539146182 recommends 2(b) e3e31a5b, 3 and 7, subject to owner approval. The combined release stays held. Traceability: analysis/l5/TRACEABILITY.md (2388801e).
 
 ## Research concluded (no-go, analysis only)
 - Completion: 4345c4b5.
@@ -32,10 +38,11 @@ The consolidated package is on #251 (comment 7536030251). Account figures are ke
 - Replay parity: 87f9c37a (order-level parity reached).
 - Frozen-controller replay: 0383c14a (controller parity not reached on recorder tape; 34/34 on lane inputs).
 - Sports fill calibration: bf59d71f (undecidable, no Sports coverage).
-- Wallet cohort: 9743143c (audit in progress).
+- Wallet cohort: 9743143c (no validated wallet-derived rule).
+- Lane-tape parity: f4091539 (openings 36/36; P&L +$0.0148 vs $0.010 tolerance: FAIL; strategy ranking stopped).
+- Sports cross-market arb: 5ae44708 (NO-GO standalone, ~$1/day modeled).
 
 ## In progress
-- Sports cross-market arbitrage scanner.
 - Wallet cohort (100+ wallets).
 
 ---
