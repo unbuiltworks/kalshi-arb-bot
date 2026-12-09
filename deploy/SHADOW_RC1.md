@@ -131,3 +131,9 @@ Metrics (all labelled SHADOW, never P&L):
 Success criterion for any further step: positive shadow settlement value
 per contract under the strict bound on >= 30 settled markets with the
 pre-registered filter; otherwise the two-tick line stays closed.
+
+Finalised in `deploy/SPORTS_SHADOW_APPROVAL.md` (2026-12-09): independent
+audit of `PMUS_L5_HYBRID_SHADOW` and `PMUS_SPORTS_WINWIN_CONTROLLER`
+(`tests/test_sports_shadow_flags_audit.py`), exact definitions of the two
+pre-registered filters, opening-price bucket reporting, deploy steps with
+locks unchanged, stop conditions and rollback.
