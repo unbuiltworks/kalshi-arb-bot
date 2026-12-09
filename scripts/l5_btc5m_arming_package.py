@@ -117,14 +117,22 @@ def loss_limits(loss_usd):
     return str(v), str(w)
 
 
-def _taker_allowed(accumulation: bool, selective_taker: bool) -> bool:
-    return bool(selective_taker or (TAKER_ALLOWED and not accumulation))
+def _taker_allowed(accumulation: bool, selective_taker: bool,
+                   maker_only: bool = False) -> bool:
+    """Envelope taker grant. MAKER-ONLY (accumulation, or --maker-only for
+    the baseline campaign) never grants it; --selective-taker is its own,
+    separately approved config and cannot be combined with --maker-only."""
+    if maker_only and selective_taker:
+        raise SystemExit("--maker-only and --selective-taker are exclusive")
+    return bool(selective_taker
+                or (TAKER_ALLOWED and not accumulation and not maker_only))
 
 
 def build(t0: dt.datetime, campaign_id: str, deployment: str,
           issued: dt.datetime, n: int = N_WINDOWS,
           completion: bool = True, accumulation: bool = False,
-          selective_taker: bool = False, loss_usd=None) -> dict:
+          selective_taker: bool = False, loss_usd=None,
+          maker_only: bool = False, recorder_url: str = None) -> dict:
     loss, wloss = loss_limits(loss_usd)
     if t0.minute % 5 or t0.second or t0.microsecond:
         raise SystemExit("T0 must be a 5-minute window start")
@@ -136,7 +144,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "approved": True, "mode": "PERSISTENT", "deployment": deployment,
         "strategies": [STRATEGY] + (["ACCUMULATE"] if accumulation else []),
         "series": [SERIES],
-        "taker_allowed": _taker_allowed(accumulation, selective_taker),
+        "taker_allowed": _taker_allowed(accumulation, selective_taker,
+                                        maker_only),
         "max_aggregate_usd": CAMPAIGN_EXPOSURE_USD,
         "max_per_market_usd": CAMPAIGN_EXPOSURE_USD,
         "max_daily_loss_usd": loss,
@@ -184,6 +193,10 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "L5_BTC5M_DYNAMIC_SIZING": "ON",
         **(TAKER_COMPLETION_VARS if selective_taker else
            {"L5_BTC5M_TAKER_COMPLETION": "NO"}),
+        # the mechanical recorder prerequisite (owner #251 15:31Z)
+        **({"L5_BTC5M_RECORDER_GATE": "ON",
+            "L5_BTC5M_RECORDER_FRESHNESS_URL": recorder_url}
+           if recorder_url else {}),
     }
 
 
@@ -217,7 +230,8 @@ def window_count_failures(pkg: dict, n: int,
 def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
              issued: dt.datetime, n: int = N_WINDOWS,
              accumulation: bool = False,
-             selective_taker: bool = False, loss_usd=None) -> list:
+             selective_taker: bool = False, loss_usd=None,
+             maker_only: bool = False, recorder_url: str = None) -> list:
     loss, wloss = loss_limits(loss_usd)
     """Every document through the release's own parsers. Returns a list of
     failures (empty = valid)."""
@@ -242,7 +256,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
         else:
             s = e["scope"]
             if not (s["taker_allowed"] is _taker_allowed(accumulation,
-                                                         selective_taker)
+                                                         selective_taker,
+                                                         maker_only)
                     and s["strategies"] == ((STRATEGY, "ACCUMULATE")
                                             if accumulation else (STRATEGY,))
                     and s["series"] == (SERIES,)
@@ -286,7 +301,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
         if not PRE._is_pass(row):
             bad.append(("self_closing", row.get("name"), row.get("why")))
     if env_doc["taker_allowed"] is not _taker_allowed(accumulation,
-                                                      selective_taker):
+                                                      selective_taker,
+                                                      maker_only):
         bad.append(("envelope_taker", None, "TAKER_FLAG_DIFFERS"))
     if pkg.get("L5_BTC5M_DYNAMIC_SIZING") != "ON":
         bad.append(("dynamic_sizing", None, "NOT_ON"))
@@ -295,6 +311,12 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
         bad.append(("taker_completion", None, "VARS_DIFFER"))
     if not selective_taker and pkg.get("L5_BTC5M_TAKER_COMPLETION") != "NO":
         bad.append(("taker_completion", None, "NOT_NO_IN_MAKER_ONLY"))
+    if maker_only and env_doc["taker_allowed"] is not False:
+        bad.append(("maker_only", None, "ENVELOPE_GRANTS_TAKER"))
+    if recorder_url and (pkg.get("L5_BTC5M_RECORDER_GATE") != "ON"
+                         or pkg.get("L5_BTC5M_RECORDER_FRESHNESS_URL")
+                         != recorder_url):
+        bad.append(("recorder_gate", None, "VARS_DIFFER"))
     if accumulation:
         arms = [PROBE.accumulation_arm(
             slug(t), {"ok": True, "market": slug(t)},
@@ -333,6 +355,12 @@ def main(argv=None) -> int:
     ap.add_argument("--campaign-loss-usd", default=None,
                     help="REQUIRED: campaign loss cap = fresh remaining "
                          "loss room (e.g. 0.2566); no default")
+    ap.add_argument("--maker-only", action="store_true",
+                    help="baseline campaign with the envelope taker grant "
+                         "OFF (accumulation is always maker-only)")
+    ap.add_argument("--recorder-url", default=None,
+                    help="recorder /freshness URL; emits "
+                         "L5_BTC5M_RECORDER_GATE=ON with it")
     ap.add_argument("--selective-taker", action="store_true",
                     help="separately-authorized config: envelope "
                          "taker_allowed + completion-only taker vars")
@@ -354,11 +382,13 @@ def main(argv=None) -> int:
                 n=a.windows, completion=not a.no_completion,
                 accumulation=a.accumulation,
                 selective_taker=a.selective_taker,
-                loss_usd=a.campaign_loss_usd)
+                loss_usd=a.campaign_loss_usd,
+                maker_only=a.maker_only, recorder_url=a.recorder_url)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
-                   loss_usd=a.campaign_loss_usd)
+                   loss_usd=a.campaign_loss_usd,
+                   maker_only=a.maker_only, recorder_url=a.recorder_url)
     if a.live_max_windows not in (None, "unset"):
         bad += window_count_failures(pkg, a.windows,
                                      live_env_max_windows=a.live_max_windows)
