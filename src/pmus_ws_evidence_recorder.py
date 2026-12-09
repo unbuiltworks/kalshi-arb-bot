@@ -105,7 +105,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Callable, Iterable, Mapping, Optional
 
 WS_URL = "wss://api.polymarket.us/v1/ws/markets"
 WS_PATH = "/v1/ws/markets"
@@ -1457,7 +1457,7 @@ def start_gzip_worker(root: Path) -> bool:
     return True
 
 
-def append(root: Path, row: Mapping[str, Any]) -> None:
+def append(root: Path, row: Mapping[str, Any]) -> bool:
     """Append one tape row. Fail-SOFT: on a full volume (ENOSPC) the
     sweep runs once and the write is retried; a second failure is
     counted and alarmed (PMUS_WS_ALARM tape_write_failed, at most once a
@@ -1470,7 +1470,7 @@ def append(root: Path, row: Mapping[str, Any]) -> None:
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("a", encoding="utf-8") as sink:
                 sink.write(line)
-            return
+            return True
         except OSError as exc:
             if attempt == 0:
                 sw = sweep_raw_tapes(root)
@@ -1490,6 +1490,7 @@ def append(root: Path, row: Mapping[str, Any]) -> None:
                      "part": path.name,
                      "labels": "tape row dropped; stream/status unaffected; logging only"},
                     separators=(",", ":"), default=str), flush=True)
+    return False
 
 
 # The status document the spring probe's admission guard reads
@@ -2014,36 +2015,39 @@ def live_trades_bytes() -> Optional[bytes]:
 # ---------------------------------------------------------------------------
 # RECORDER FRESHNESS (BTC5m lane recorder gate, issue #251, 2026-12-09).
 #
-# GET-only, OFF by default, served on the existing status port (Railway
-# private network; this service has no public domain). It exposes ONLY
-# timestamps, ages, counts and slugs -- no order, account, price-level,
-# inventory or credential data.
+# GET-only, OFF by default (PMUS_WS_FRESHNESS_HTTP=ON), on the existing
+# status port (Railway private network; the service has no public domain).
+# Exposes ONLY slugs, timestamps, ages and counts -- no order, account,
+# price-level, inventory or credential data.
 #
-# CONTRACT (exactly what src/l5_btc5m_recorder_gate.py on
-# dev/l5-btc5m-accum-postcampaign parses):
+# SOURCE OF TRUTH: an in-memory per-market record updated by the recording
+# loop right AFTER each tape write of a frame carrying that market's book,
+# with the write's outcome. No snapshot cache, no disk scan, no network read.
+# Ages are computed at REQUEST time from the server clock. All access is
+# under one lock; the handler reads a copy.
+#
+# CONTRACT (what src/l5_btc5m_recorder_gate.py, e5f637c6, parses):
 #   GET /freshness[?market=<slug>]
-#   200 {"markets": {slug: [{"t": <epoch of LAST ladder row>}]},
-#        "forced_window_subscribe": [subscribed slugs],
-#        "now": <server epoch>, "connected": true, "published_age_s": ..,
-#        "per_market": {slug: {...diagnostics...}}, ...}
-#   A market appears in "markets" only if it has ladder rows, and in
-#   "forced_window_subscribe" only if it is in the live subscription.
+#   200 {"markets": {slug: [{"t": <epoch of last ladder row>}]},
+#        "forced_window_subscribe": [slugs],
+#        "now", "connected": true, "per_market": {slug: {...}}}
+#   A slug is in "markets" only when it has ladder rows AND its last book
+#   write succeeded; in "forced_window_subscribe" only when it is subscribed
+#   AND fresh (successful book write within FRESHNESS_BOOK_HORIZON_S).
+#   per_market[slug]: market, subscribed, fresh, why, last_book_t,
+#   last_book_age_s, last_ladder_t, last_ladder_age_s, ladder_rows,
+#   book_updates, last_trade_age_s, trade_rows, write_ok, write_failures.
 #
-# FAIL CLOSED. Not connected, no snapshot yet, a snapshot older than
-# FRESHNESS_MAX_PUBLISH_AGE_S, or any internal error -> HTTP 503 (the client's
-# urlopen raises -> FETCH_FAILED). An unknown market is absent from both
-# "markets" and "forced_window_subscribe" -> MARKET_NOT_ON_TAPE. An old last
-# ladder row is served as-is -> TAPE_STALE. Nothing is ever synthesised.
+# FAIL CLOSED: disconnected or any internal error -> 503 (client: FETCH_FAILED);
+# unknown / no book yet / failed last write -> absent (MARKET_NOT_ON_TAPE);
+# old timestamps are served as-is (TAPE_STALE) and per_market.fresh=false.
 #
-# AUTH. If L5_RECORDER_FRESHNESS_TOKEN is set, a constant-time
-# "Authorization: Bearer <token>" is REQUIRED (401 otherwise). Unset, the path
-# relies on the private network, exactly like /status and /trades.
+# AUTH: if L5_RECORDER_FRESHNESS_TOKEN is set, a constant-time
+# "Authorization: Bearer <token>" is REQUIRED (401 otherwise).
 FRESHNESS_HTTP_PATH = "/freshness"
 FRESHNESS_ENV = "PMUS_WS_FRESHNESS_HTTP"
 FRESHNESS_TOKEN_ENV = "L5_RECORDER_FRESHNESS_TOKEN"
-#: 1.5x the default 60 s status cadence the snapshot is published on
-FRESHNESS_MAX_PUBLISH_AGE_S = 90.0
-_LIVE_FRESHNESS: dict = {"snap": None}
+FRESHNESS_BOOK_HORIZON_S = 120.0
 
 
 def freshness_http_enabled() -> bool:
@@ -2063,97 +2067,131 @@ def freshness_authorized(header: Any) -> bool:
     return hmac.compare_digest(got[len("Bearer "):], tok)
 
 
-def freshness_snapshot(state: Mapping[str, Any], subscribed: Any,
-                       connected: bool, now: float) -> dict:
-    """Reduce live state to timestamps and counts only. Pure."""
-    per: dict = {}
-    for slug, s in (state or {}).items():
-        if not isinstance(s, Mapping):
-            continue
-        lad = list(s.get("ladder_history") or [])
-        bbo = list(s.get("bbo_history") or [])
-        trs = list(s.get("trades") or [])
-        lt = [h.get("t") for h in lad if isinstance(h, Mapping)
-              and isinstance(h.get("t"), (int, float))]
-        per[str(slug)] = {
-            "last_ladder_t": max(lt) if lt else None,
-            "ladder_rows": len(lt),
-            "last_book_t": (bbo[-1].get("t") if bbo
-                            and isinstance(bbo[-1], Mapping) else None),
-            "book_updates": int(s.get("book_updates") or 0),
-            "last_trade_t": (trs[-1].get("t") if trs
-                             and isinstance(trs[-1], Mapping) else None),
-            "trade_rows": len(trs),
-        }
-    return {"published_at": float(now), "connected": bool(connected),
-            "subscribed": sorted({str(x) for x in (subscribed or [])}),
-            "per_market": per}
+class FreshnessTracker:
+    """Per-market recording freshness. Thread-safe; O(markets) memory."""
+
+    def __init__(self, clock: Callable[[], float] = time.time):
+        import threading
+        self._lock = threading.Lock()
+        self.clock = clock
+        self._connected = False
+        self._subscribed: frozenset = frozenset()
+        self._m: dict = {}
+
+    def set_connected(self, connected: bool) -> None:
+        with self._lock:
+            self._connected = bool(connected)
+
+    def set_subscribed(self, slugs: Any) -> None:
+        with self._lock:
+            self._subscribed = frozenset(str(x) for x in (slugs or []))
+
+    def _rec(self, slug: str) -> dict:
+        return self._m.setdefault(slug, {
+            "last_book_t": None, "last_ladder_t": None, "ladder_rows": 0,
+            "book_updates": 0, "last_trade_t": None, "trade_rows": 0,
+            "write_ok": None, "write_failures": 0})
+
+    def note_frame(self, msg: Any, write_ok: bool,
+                   state: Optional[Mapping[str, Any]] = None) -> None:
+        """Call AFTER the tape write of `msg`, with its outcome. Never raises."""
+        try:
+            evs: list = []
+            _walk_market_events(msg, evs)
+            if not evs:
+                return
+            now = self.clock()
+            with self._lock:
+                for ev in evs:
+                    slug = str(ev.get("slug"))
+                    r = self._rec(slug)
+                    if not write_ok:
+                        r["write_ok"] = False
+                        r["write_failures"] += 1
+                        continue
+                    r["write_ok"] = True
+                    if ev.get("kind") == "book":
+                        r["last_book_t"] = now
+                        r["book_updates"] += 1
+                        hist = ((state or {}).get(slug) or {}).get(
+                            "ladder_history") or []
+                        if hist and isinstance(hist[-1], Mapping) and \
+                                isinstance(hist[-1].get("t"), (int, float)):
+                            r["last_ladder_t"] = hist[-1]["t"]
+                            r["ladder_rows"] = len(hist)
+                    else:
+                        r["last_trade_t"] = now
+                        r["trade_rows"] += 1
+        except Exception:                                # noqa: BLE001
+            pass
+
+    def view(self) -> dict:
+        with self._lock:
+            return {"connected": self._connected,
+                    "subscribed": set(self._subscribed),
+                    "per_market": {k: dict(v) for k, v in self._m.items()}}
 
 
-def publish_live_freshness(state: Mapping[str, Any], subscribed: Any,
-                           connected: bool, now: float) -> None:
-    """Never raises. Disabled -> nothing kept."""
-    if not freshness_http_enabled():
-        return
-    try:
-        _LIVE_FRESHNESS["snap"] = freshness_snapshot(
-            state, subscribed, connected, now)
-    except Exception:                                    # noqa: BLE001
-        _LIVE_FRESHNESS["snap"] = None
+FRESHNESS = FreshnessTracker()
 
 
 def _age(now: float, t: Any) -> Optional[float]:
     return round(now - float(t), 1) if isinstance(t, (int, float)) else None
 
 
-def freshness_response(snap: Any, now: float,
-                       market: Optional[str] = None) -> tuple:
+def freshness_response(view: Any, now: float,
+                       market: Optional[str] = None,
+                       horizon_s: float = FRESHNESS_BOOK_HORIZON_S) -> tuple:
     """(http_status, body dict). Fail closed on every doubtful input."""
     base = {"now": now, "kind": "recorder_freshness",
             "labels": "read-only freshness; timestamps and counts only"}
-    if not isinstance(snap, Mapping):
-        return 503, {**base, "fresh": False, "why": "NO_SNAPSHOT"}
-    pub = snap.get("published_at")
-    if not isinstance(pub, (int, float)):
-        return 503, {**base, "fresh": False, "why": "NO_SNAPSHOT"}
-    pub_age = now - float(pub)
-    if not snap.get("connected"):
-        return 503, {**base, "fresh": False, "why": "RECORDER_NOT_CONNECTED",
-                     "published_age_s": round(pub_age, 1)}
-    if pub_age > FRESHNESS_MAX_PUBLISH_AGE_S or pub_age < -5.0:
-        return 503, {**base, "fresh": False, "why": "SNAPSHOT_STALE",
-                     "published_age_s": round(pub_age, 1)}
-    per = snap.get("per_market") or {}
-    subs = list(snap.get("subscribed") or [])
+    if not isinstance(view, Mapping):
+        return 503, {**base, "fresh": False, "why": "NO_TRACKER"}
+    if not view.get("connected"):
+        return 503, {**base, "fresh": False, "why": "RECORDER_NOT_CONNECTED"}
+    per = dict(view.get("per_market") or {})
+    subs = set(view.get("subscribed") or ())
+    slugs = set(per) | subs
     if market is not None:
-        per = {market: per[market]} if market in per else {}
-        subs = [x for x in subs if x == market]
+        slugs = {market} & slugs
     markets: dict = {}
+    forced: list = []
     diag: dict = {}
-    for slug, m in per.items():
-        lt = m.get("last_ladder_t")
-        if isinstance(lt, (int, float)):
+    for slug in sorted(slugs):
+        m = per.get(slug) or {}
+        bt, lt = m.get("last_book_t"), m.get("last_ladder_t")
+        bage = _age(now, bt)
+        sub = slug in subs
+        if m.get("write_ok") is False:
+            why = "WRITE_FAILED"
+        elif bt is None:
+            why = "NO_BOOK"
+        elif bage is None or bage > horizon_s or bage < -5.0:
+            why = "BOOK_STALE"
+        elif not sub:
+            why = "NOT_SUBSCRIBED"
+        else:
+            why = None
+        if m.get("write_ok") is not False and isinstance(lt, (int, float)):
             markets[slug] = [{"t": lt}]
+        if why is None:
+            forced.append(slug)
         diag[slug] = {
-            "market": slug, "subscribed": slug in subs,
+            "market": slug, "subscribed": sub, "fresh": why is None,
+            "why": why, "last_book_t": bt, "last_book_age_s": bage,
             "last_ladder_t": lt, "last_ladder_age_s": _age(now, lt),
-            "ladder_rows": m.get("ladder_rows", 0),
-            "last_book_t": m.get("last_book_t"),
-            "last_book_age_s": _age(now, m.get("last_book_t")),
-            "book_updates": m.get("book_updates", 0),
+            "ladder_rows": int(m.get("ladder_rows") or 0),
+            "book_updates": int(m.get("book_updates") or 0),
             "last_trade_age_s": _age(now, m.get("last_trade_t")),
-            "trade_rows": m.get("trade_rows", 0)}
-    for slug in subs:
-        diag.setdefault(slug, {"market": slug, "subscribed": True,
-                               "last_ladder_t": None, "ladder_rows": 0})
-    return 200, {**base, "connected": True,
-                 "published_age_s": round(pub_age, 1),
-                 "markets": markets, "forced_window_subscribe": subs,
-                 "per_market": diag}
+            "trade_rows": int(m.get("trade_rows") or 0),
+            "write_ok": m.get("write_ok"),
+            "write_failures": int(m.get("write_failures") or 0)}
+    return 200, {**base, "connected": True, "markets": markets,
+                 "forced_window_subscribe": forced, "per_market": diag}
 
 
 def freshness_http(path_qs: str, auth_header: Any,
-                   now: Optional[float] = None) -> tuple:
+                   tracker: Optional[FreshnessTracker] = None) -> tuple:
     """(status, body bytes or None) for the handler. Never raises."""
     try:
         if not freshness_http_enabled():
@@ -2164,15 +2202,13 @@ def freshness_http(path_qs: str, auth_header: Any,
         q = _up.parse_qs((path_qs.split("?", 1) + [""])[1])
         mk = (q.get("market") or [None])[0]
         mk = str(mk).strip() if mk else None
-        code, body = freshness_response(
-            _LIVE_FRESHNESS.get("snap"),
-            time.time() if now is None else now, mk)
+        tr = FRESHNESS if tracker is None else tracker
+        code, body = freshness_response(tr.view(), tr.clock(), mk)
     except Exception as exc:                             # noqa: BLE001
         code, body = 503, {"fresh": False, "why": "INTERNAL_ERROR:%s"
                            % type(exc).__name__}
     return code, json.dumps(body, separators=(",", ":"),
                             default=str).encode()
-
 
 # Read-only status handoff over Railway's private network. The spring
 # probe and the recorder sit on different volumes, so the status document
@@ -3619,7 +3655,7 @@ async def run(minutes: Optional[float]) -> int:
 
     def _status_job(snap: dict, connected: bool, msgs_now: int,
                     n_slugs: int, disc: dict, alloc: Optional[set],
-                    sh: dict, subs: Optional[list] = None) -> None:
+                    sh: dict) -> None:
         """Runs on the worker thread over a snapshot: the reader never
         waits for the status build, the report or the gateway check."""
         try:
@@ -3631,7 +3667,6 @@ async def run(minutes: Optional[float]) -> int:
                     st, separators=(",", ":"), default=str), flush=True)
                 write_status_doc(root, st)
                 publish_live_trades(snap, time.time())
-                publish_live_freshness(snap, subs, connected, time.time())
                 emit_new_trades(snap)
                 emit_new_books(snap, connected=connected)
                 emit_new_ladders(snap, connected=connected)
@@ -3688,7 +3723,7 @@ async def run(minutes: Optional[float]) -> int:
         loop.run_in_executor(
             worker, _status_job, snap, connected, msgs,
             len(side_state["slugs"]), dict(side_state["discovery"]),
-            side_state["l5_alloc"], sh, list(side_state["slugs"]))
+            side_state["l5_alloc"], sh)
         return True
 
     def schedule_settlement(spl: Any) -> None:
@@ -3928,6 +3963,7 @@ async def run(minutes: Optional[float]) -> int:
             print("PMUS_WS_STATUS " + json.dumps(
                 {"state_prune": {"error": f"{type(exc).__name__}:{str(exc)[:120]}"}}),
                 flush=True)
+        FRESHNESS.set_subscribed(slugs)
         side_state.update({"slugs": list(slugs), "discovery": dict(discovery_diag),
                            "l5_alloc": l5_alloc})
         append(root, {"kind": "recorder_start",
@@ -4061,6 +4097,8 @@ async def run(minutes: Optional[float]) -> int:
                 if persist and frames:
                     note_sent("subscribe")
                 session_start = time.monotonic()
+                FRESHNESS.set_subscribed(slugs)
+                FRESHNESS.set_connected(True)
                 health.new_session(time.time())
                 if md_cap is not None:
                     md_cap.mark_session("connect", {"subscribed": len(slugs)})
@@ -4333,7 +4371,7 @@ async def run(minutes: Optional[float]) -> int:
                             {"kind": kind, "n": msgs + 1,
                              "frame": json.dumps(msg, default=str)[:600]},
                             separators=(",", ":")), flush=True)
-                    append(root, {"kind": "ws",
+                    _wrote = append(root, {"kind": "ws",
                                   "t": datetime.now(timezone.utc).isoformat(),
                                   "msg": msg})
                     msgs += 1
@@ -4398,6 +4436,9 @@ async def run(minutes: Optional[float]) -> int:
                             break
                     proc_t0 = time.monotonic()
                     apply_events(mstate, msg, time.time())
+                    # after the tape write (and the ladder fold): freshness
+                    # advances only on a SUCCESSFUL write; in-memory only
+                    FRESHNESS.note_frame(msg, _wrote is not False, mstate)
                     schedule_shadow_tick()
                     if msgs % 200 == 0:
                         heartbeat_file(root, messages=msgs,
@@ -4455,9 +4496,11 @@ async def run(minutes: Optional[float]) -> int:
                      "md_capture": md_cap.stats() if md_cap is not None else None,
                      "starved_reconnects": starved_reconnects},
                     separators=(",", ":"), default=str), flush=True)
+                FRESHNESS.set_connected(False)
                 if persist:
                     open_gap(session_reason)
         except Exception as exc:
+            FRESHNESS.set_connected(False)
             if persist:
                 open_gap(f"error:{type(exc).__name__}:{str(exc)[:100]}")
                 if carry is None and plan_at and \
