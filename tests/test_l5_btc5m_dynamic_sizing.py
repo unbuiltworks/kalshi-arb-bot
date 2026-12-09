@@ -99,7 +99,7 @@ def test_asymmetric_inventory_allowed_no_forced_pairing():
     held = {"UP": {"qty": "0.30", "cost": "0.09"}, "DOWN": {"qty": "0", "cost": "0"}}
     out = run(res(pl("UP", "0.30", "0.10", C.ACCUM_REASON)), p="0.60", inv=held,
               room="0.50")
-    assert q(out) == [("UP", D("0.20"))]      # grows on robust edge, unpaired
+    assert q(out) and q(out)[0][1] > 0        # allowed unpaired, inventory-scaled
 
 
 # ---------------------------------------------------------------- loss room
@@ -390,3 +390,61 @@ def test_executor_order_construction_both_directions(tmp_path, armed,
         assert sent == [("UP", D("0.58"), D("0.11"))]   # thin: smaller
     else:
         assert sent == [("UP", D("0.58"), want)]
+
+
+
+# ---------------------------------------------------------------- owner acceptance (16:5xZ)
+R0 = res(pl("UP", "0.40", "0.20"))
+
+
+def test_decrease_when_uncertainty_rises():
+    lo = q(run(R0, p="0.55", room="1", sp=DS.SizingParams(uncertainty=D("0.05"))))[0][1]
+    hi = q(run(R0, p="0.55", room="1", sp=DS.SizingParams(uncertainty=D("0.20"))))[0][1]
+    assert hi < lo
+
+
+def test_decrease_when_adverse_selection_allowance_rises():
+    lo = q(run(R0, p="0.55", room="1", sp=DS.SizingParams(adverse_allowance=D("0.01"))))[0][1]
+    hi = q(run(R0, p="0.55", room="1", sp=DS.SizingParams(adverse_allowance=D("0.06"))))[0][1]
+    assert hi < lo
+
+
+def test_decrease_as_same_side_inventory_rises():
+    sizes = []
+    for held in ("0", "0.10", "0.20", "0.40"):
+        inv = {"UP": {"qty": held, "cost": str(D(held) * D("0.40"))},
+               "DOWN": {"qty": "0", "cost": "0"}}
+        sizes.append(q(run(R0, p="0.70", inv=inv, room="5"))[0][1])
+    assert sizes == sorted(sizes, reverse=True) and sizes[0] > sizes[-1]
+    # the OTHER side is not penalised by this inventory
+    inv = {"UP": {"qty": "0.40", "cost": "0.16"}, "DOWN": {"qty": "0", "cost": "0"}}
+    down = q(run(res(pl("DOWN", "0.20", "0.20")), p="0.70", inv=inv, room="5"))
+    assert down and down[0][1] >= D("0.20")
+
+
+def test_replenish_after_partial_and_full_fill():
+    # step 1: resting 0.20 UP; step 2: 0.12 of it filled, remainder resting
+    rest = [{"id": "a", "side": "UP", "price": "0.40", "qty": "0.08", "age_s": 3}]
+    inv = {"UP": {"qty": "0.12", "cost": "0.048"}, "DOWN": {"qty": "0", "cost": "0"}}
+    part = q(run(R0, p="0.70", inv=inv, rest=rest, room="5"))
+    assert part and D("0") < part[0][1]          # a fresh clip is quoted
+    # full fill: nothing resting, inventory 0.20 -> fresh, inventory-scaled
+    inv = {"UP": {"qty": "0.20", "cost": "0.08"}, "DOWN": {"qty": "0", "cost": "0"}}
+    full = q(run(R0, p="0.70", inv=inv, room="5"))
+    flat = q(run(R0, p="0.70", room="5"))
+    assert full and full[0][1] < flat[0][1]
+
+
+def test_requote_size_tracks_market_change():
+    a = q(run(R0, p="0.70", room="5"))[0][1]
+    b = q(run(R0, p="0.52", room="5"))[0][1]
+    c = q(run(R0, p="0.44", room="5"))
+    assert a > b and c == []
+
+
+def test_low_room_never_overcommitted_on_replenish():
+    rest = [{"id": "a", "side": "UP", "price": "0.40", "qty": "0.30", "age_s": 1}]
+    inv = {"UP": {"qty": "0.20", "cost": "0.08"}, "DOWN": {"qty": "0", "cost": "0"}}
+    out = q(run(R0, p="0.90", inv=inv, rest=rest, room="0.2566"))
+    used = D("0.08") + D("0.12") + (out[0][1] * D("0.40") if out else 0)
+    assert used <= D("0.2566")

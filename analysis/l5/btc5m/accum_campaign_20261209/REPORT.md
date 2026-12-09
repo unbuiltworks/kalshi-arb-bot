@@ -124,6 +124,55 @@ corrected, 95% CI of the improvement [-0.142, -0.079].
 
 **Not supported, and not implemented.**
 
+## C3. Improved controller vs actual campaign (COUNTERFACTUAL)
+
+This applies the dynamic score to every actual fill, at its own q and price.
+Assumptions:
+- completion fills keep their clip;
+- the inventory factor, slots and fill dependence are ignored;
+- net is provisional settlement arithmetic.
+
+| | BASE actual | BASE dynamic | ACC actual | ACC dynamic |
+|---|---|---|---|---|
+| fills (kept) | 11 | 9 | 48 | 27 |
+| winning fills kept / enlarged / cut | | 4 / 0 / 1 | | 4 / 0 / 11 |
+| losing fills avoided / kept / enlarged | | 1 / 4 / 1 | | 12 / 18 / 3 |
+| deployed $ (per window) | 0.432 (0.072) | 0.290 (0.048) | 1.400 (0.233) | 0.738 (0.123) |
+| net P&L | -0.0120 | +0.0403 | -0.1097 | **-0.2483** |
+
+Held-out (`selection.py`, BRTI and recorder quotes 2026-11-17..20, 1,093
+windows, assumed maker fills at the bid, COUNTERFACTUAL):
+
+| rule | trades | net per ct |
+|---|---|---|
+| lane's accumulation rule | 2,240 | -0.0145 |
+| dynamic score | 1,732 | -0.0118 |
+
+- Relative to the lane rule, the dynamic score avoided 317 losing trades
+  and also gave up 191 winning ones.
+- It enlarged 154 winners and 502 losers.
+- 95% CI of the net difference: [-12.2, +29.9] clip-units, i.e. **not
+  significant**.
+
+### Why this should improve realized profitability: it does not, on this evidence
+
+The score avoids some underdog EXTEND losers and halves capital
+deployed.
+
+On the campaign, though, it **cuts the accumulation arm's winning opening
+fills** and keeps the losing completion fills. The accumulation arm's net
+gets worse (-0.248 vs -0.110).
+
+On held-out data, both rules lose per contract, and the difference is not
+distinguishable from zero.
+
+The sizing layer is mechanically correct and tested: bidirectional, capped
+and fail-closed. **There is no evidence that it improves selection or
+realized profit.** The loss comes from which inventory is bought, and the
+p_up model's edge over the venue price is not shown to be positive out of
+sample. A selection rule that would improve profit has not been found, and
+none is claimed.
+
 ## D. Operational fixes
 
 1. **Recorder gate** (`src/l5_btc5m_recorder_gate.py`).

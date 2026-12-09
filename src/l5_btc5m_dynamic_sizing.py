@@ -155,6 +155,10 @@ class SizingParams:
     #: per-side/unmatched/window/account/campaign caps, order budgets and
     #: the 2-live-order limit in the executor, unchanged).
     max_mult: Decimal = D("2")
+    #: INVENTORY: an add on the side we are already long unmatched is
+    #: scaled by 1 / (1 + inventory_k * unmatched_same_side / clip), so a
+    #: growing one-sided position takes smaller and smaller clips
+    inventory_k: Decimal = D("0.5")
     maker_fee_per_ct: Decimal = ZERO
     taker_fee_rate: Decimal = D("0.07")
 
@@ -293,7 +297,10 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
             # a completion's floor credit may keep it at the clip, never
             # grow it: growth needs positive robust edge of its own
             ratio = ONE
-        tq = fixed * ratio * tfac
+        same = inv[side][0] - inv[C.DOWN if side == C.UP else C.UP][0] + sum(
+            (f[2] for f in rest_fills if f[0] == side), ZERO)
+        ifac = ONE / (ONE + sp.inventory_k * max(ZERO, same) / fixed)
+        tq = fixed * ratio * tfac * ifac
         # depth: our own side's resting depth at the touch
         dep = _d(bk.get("bid_shares") if side == C.UP else bk.get("ask_shares"))
         if dep is not None and dep > 0:
@@ -312,6 +319,7 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                   hedge_per_ct=str(hedge.quantize(D("0.0001"))),
                   score_per_ct=str(score.quantize(D("0.0001"))),
                   qty=str(tq), time_factor=str(tfac.quantize(D("0.01"))),
+                  inventory_factor=str(ifac.quantize(D("0.01"))),
                   taker_eval={"label": "EVALUATION_ONLY_NOT_SENT",
                               "px": str(tpx),
                               "ev_per_ct": str((q - tpx - tfee - sp.adverse_allowance)
