@@ -1,0 +1,2454 @@
+{
+ "p_source": {
+  "btc5m_wallets": "pooled pseudo-tape: last print strictly BEFORE the purchase by any of the five BTC5m reference wallets (bosona, momoney, almach, plypm0, bonereaper), side-0 equivalent (side-1 print q -> 1-q). Sparse; a trade price, not a mid.",
+  "rn1": "RN1's own last print strictly before the purchase on either side of the condition (side-0 equivalent); no public mid series was pulled. A trade price, not a mid.",
+  "ours_btc5m": "book mid at decision (recorded with the order)",
+  "ours_sports": "own last fill strictly before the purchase (no mid logged); same caveat as rn1"
+ },
+ "traders": {
+  "bosona_btc5m": {
+   "markets": 3553,
+   "fills_per_market_median": 9,
+   "fills_per_market_p90": 28,
+   "interval_s_median": 0.0,
+   "interval_s_p90": 33,
+   "cost": 1069754.13,
+   "net": 26015.71,
+   "roi": 0.0243,
+   "net_per_market": 7.3222,
+   "net_per_market_se": 3.1411,
+   "matched": 22551.95,
+   "residual": 3463.76,
+   "both_sided": 0.654,
+   "pair_cost_median": 0.9511,
+   "final_floor_pos_share": 0.202,
+   "ever_floor_pos_share": 0.278,
+   "final_floor_mean": -106.3379,
+   "capital_usd_s_per_market": 50380.3841,
+   "capital_usd_s_per_dollar_net": 6880.5,
+   "stop_vs_continue": {
+    "markets_reaching_pos_floor": 986,
+    "share_with_adds_after": 0.8,
+    "adds_after_median": 4.0,
+    "cost_after_share": 0.398,
+    "continue_net": 80504.71,
+    "stop_net": 77753.96,
+    "continue_minus_stop_per_market": 2.7898,
+    "se": 3.9957,
+    "all_markets_continue": 26015.71,
+    "all_markets_stop": 23264.97,
+    "stop_cost": 942629.87
+   },
+   "post_pos_floor": {
+    "all": {
+     "n": 7420,
+     "cost": 127124.26,
+     "settled": 2750.74,
+     "expected": 2090.39,
+     "dfloor": -12330.7,
+     "raised_floor": 0.388,
+     "vwap": 0.3554
+    },
+    "time_remaining_frac": {
+     "0-0.1": {
+      "n": 549,
+      "cost": 19280.67,
+      "settled": -291.46,
+      "expected": -177.18,
+      "dfloor": -2409.98,
+      "raised_floor": 0.545,
+      "vwap": 0.5725
+     },
+     "0.1-0.25": {
+      "n": 1855,
+      "cost": 39187.76,
+      "settled": -281.62,
+      "expected": 716.63,
+      "dfloor": 2540.71,
+      "raised_floor": 0.478,
+      "vwap": 0.4299
+     },
+     "0.25-0.5": {
+      "n": 3005,
+      "cost": 34100.65,
+      "settled": 1117.63,
+      "expected": 960.98,
+      "dfloor": 2456.2,
+      "raised_floor": 0.358,
+      "vwap": 0.2539
+     },
+     "0.5-0.75": {
+      "n": 1501,
+      "cost": 23946.65,
+      "settled": 1464.54,
+      "expected": 490.07,
+      "dfloor": -6794.0,
+      "raised_floor": 0.348,
+      "vwap": 0.3245
+     },
+     "0.75-1.01": {
+      "n": 510,
+      "cost": 10608.55,
+      "settled": 741.66,
+      "expected": 99.88,
+      "dfloor": -8123.62,
+      "raised_floor": 0.178,
+      "vwap": 0.4274
+     }
+    },
+    "price": {
+     "0-0.1": {
+      "n": 3358,
+      "cost": 5522.53,
+      "settled": -1031.25,
+      "expected": 3475.72,
+      "dfloor": 35155.47,
+      "raised_floor": 0.42,
+      "vwap": 0.0367
+     },
+     "0.1-0.3": {
+      "n": 1654,
+      "cost": 11027.78,
+      "settled": -1256.93,
+      "expected": 1239.46,
+      "dfloor": 4517.84,
+      "raised_floor": 0.319,
+      "vwap": 0.1793
+     },
+     "0.3-0.5": {
+      "n": 744,
+      "cost": 12129.44,
+      "settled": 3381.82,
+      "expected": 208.55,
+      "dfloor": -6098.78,
+      "raised_floor": 0.27,
+      "vwap": 0.3943
+     },
+     "0.5-0.7": {
+      "n": 600,
+      "cost": 13409.12,
+      "settled": -794.55,
+      "expected": -935.4,
+      "dfloor": -8367.97,
+      "raised_floor": 0.373,
+      "vwap": 0.5959
+     },
+     "0.7-0.9": {
+      "n": 577,
+      "cost": 23890.45,
+      "settled": 1376.82,
+      "expected": -1199.52,
+      "dfloor": -11700.11,
+      "raised_floor": 0.395,
+      "vwap": 0.8074
+     },
+     "0.9-1.01": {
+      "n": 487,
+      "cost": 61144.95,
+      "settled": 1074.83,
+      "expected": -698.41,
+      "dfloor": -25837.14,
+      "raised_floor": 0.581,
+      "vwap": 0.969
+     }
+    },
+    "imbalance_before": {
+     "0-0.1": {
+      "n": 2506,
+      "cost": 45351.97,
+      "settled": 2001.19,
+      "expected": 952.46,
+      "dfloor": -28256.74,
+      "raised_floor": 0.384,
+      "vwap": 0.3501
+     },
+     "0.1-0.3": {
+      "n": 2213,
+      "cost": 29286.05,
+      "settled": 82.49,
+      "expected": 1143.97,
+      "dfloor": 11543.43,
+      "raised_floor": 0.489,
+      "vwap": 0.3122
+     },
+     "0.3-0.6": {
+      "n": 1573,
+      "cost": 31403.3,
+      "settled": -681.54,
+      "expected": 85.86,
+      "dfloor": 6507.56,
+      "raised_floor": 0.394,
+      "vwap": 0.3999
+     },
+     "0.6-1.01": {
+      "n": 1128,
+      "cost": 21082.94,
+      "settled": 1348.6,
+      "expected": -91.9,
+      "dfloor": -2124.94,
+      "raised_floor": 0.187,
+      "vwap": 0.3773
+     }
+    },
+    "side": {
+     "balanced": {
+      "n": 61,
+      "cost": 2776.67,
+      "settled": 406.94,
+      "expected": 65.29,
+      "dfloor": -2776.67,
+      "raised_floor": 0.0,
+      "vwap": 0.3486
+     },
+     "light": {
+      "n": 3235,
+      "cost": 73664.2,
+      "settled": -319.74,
+      "expected": 868.25,
+      "dfloor": 41129.37,
+      "raised_floor": 0.889,
+      "vwap": 0.4228
+     },
+     "heavy": {
+      "n": 4124,
+      "cost": 50683.39,
+      "settled": 2663.55,
+      "expected": 1156.85,
+      "dfloor": -50683.39,
+      "raised_floor": 0.0,
+      "vwap": 0.2887
+     }
+    },
+    "move_60s_for_bought_side": {
+     "side_fell": {
+      "n": 5052,
+      "cost": 33169.63,
+      "settled": 480.8,
+      "expected": 1876.3,
+      "dfloor": 32331.09,
+      "raised_floor": 0.405,
+      "vwap": 0.1505
+     },
+     "side_rose": {
+      "n": 1497,
+      "cost": 77232.86,
+      "settled": 1078.5,
+      "expected": 217.77,
+      "dfloor": -35705.58,
+      "raised_floor": 0.401,
+      "vwap": 0.7882
+     },
+     "no_60s_history": {
+      "n": 763,
+      "cost": 12952.26,
+      "settled": 1209.98,
+      "expected": 5.41,
+      "dfloor": -8955.51,
+      "raised_floor": 0.233,
+      "vwap": 0.3884
+     },
+     "flat": {
+      "n": 108,
+      "cost": 3769.52,
+      "settled": -18.54,
+      "expected": -9.09,
+      "dfloor": -0.71,
+      "raised_floor": 0.481,
+      "vwap": 0.6351
+     }
+    }
+   },
+   "adds_all": {
+    "n": 41408,
+    "cost": 880409.85,
+    "settled": 8096.97,
+    "expected": -1376.97,
+    "dfloor": -188474.27,
+    "raised_floor": 0.361,
+    "vwap": 0.4496
+   },
+   "adds_by_effect": {
+    "raised_floor": {
+     "n": 14940,
+     "cost": 304417.69,
+     "settled": -6494.51,
+     "expected": -2877.99,
+     "dfloor": 369153.58,
+     "raised_floor": 1.0,
+     "vwap": 0.4331
+    },
+    "lowered_or_kept_floor": {
+     "n": 26468,
+     "cost": 575992.16,
+     "settled": 14591.48,
+     "expected": 1501.03,
+     "dfloor": -557627.85,
+     "raised_floor": 0.0,
+     "vwap": 0.4589
+    }
+   },
+   "trajectory_by_elapsed_decile": {
+    "cost_frac": [
+     0.1326,
+     0.2448,
+     0.354,
+     0.4586,
+     0.5673,
+     0.6764,
+     0.7758,
+     0.8788,
+     0.9585,
+     1.0
+    ],
+    "imbalance": [
+     0.3349,
+     0.4692,
+     0.5495,
+     0.5906,
+     0.616,
+     0.6266,
+     0.6231,
+     0.6054,
+     0.5714,
+     0.5545
+    ],
+    "floor_pos": [
+     0.0095,
+     0.0277,
+     0.0405,
+     0.0652,
+     0.0847,
+     0.1158,
+     0.1392,
+     0.1681,
+     0.1958,
+     0.2024
+    ],
+    "floor_over_cost": [
+     -0.9448,
+     -0.887,
+     -0.8351,
+     -0.7735,
+     -0.7161,
+     -0.6561,
+     -0.5927,
+     -0.5268,
+     -0.463,
+     -0.4405
+    ]
+   }
+  },
+  "momoney_btc5m": {
+   "markets": 3419,
+   "fills_per_market_median": 9,
+   "fills_per_market_p90": 26,
+   "interval_s_median": 0.0,
+   "interval_s_p90": 33,
+   "cost": 1009329.97,
+   "net": 27703.28,
+   "roi": 0.0274,
+   "net_per_market": 8.1027,
+   "net_per_market_se": 3.1436,
+   "matched": 19952.78,
+   "residual": 7750.51,
+   "both_sided": 0.632,
+   "pair_cost_median": 0.9579,
+   "final_floor_pos_share": 0.199,
+   "ever_floor_pos_share": 0.264,
+   "final_floor_mean": -106.434,
+   "capital_usd_s_per_market": 48938.7249,
+   "capital_usd_s_per_dollar_net": 6039.8,
+   "stop_vs_continue": {
+    "markets_reaching_pos_floor": 901,
+    "share_with_adds_after": 0.781,
+    "adds_after_median": 4,
+    "cost_after_share": 0.406,
+    "continue_net": 70813.97,
+    "stop_net": 68150.49,
+    "continue_minus_stop_per_market": 2.9561,
+    "se": 3.7856,
+    "all_markets_continue": 27703.28,
+    "all_markets_stop": 25039.8,
+    "stop_cost": 889262.21
+   },
+   "post_pos_floor": {
+    "all": {
+     "n": 6184,
+     "cost": 120067.76,
+     "settled": 2663.48,
+     "expected": 2397.46,
+     "dfloor": -13427.88,
+     "raised_floor": 0.414,
+     "vwap": 0.365
+    },
+    "time_remaining_frac": {
+     "0-0.1": {
+      "n": 452,
+      "cost": 22694.11,
+      "settled": -430.99,
+      "expected": -462.81,
+      "dfloor": -4567.42,
+      "raised_floor": 0.584,
+      "vwap": 0.6129
+     },
+     "0.1-0.25": {
+      "n": 1547,
+      "cost": 31756.96,
+      "settled": 1189.64,
+      "expected": 1320.77,
+      "dfloor": 2650.85,
+      "raised_floor": 0.478,
+      "vwap": 0.389
+     },
+     "0.25-0.5": {
+      "n": 2736,
+      "cost": 38747.88,
+      "settled": 551.57,
+      "expected": 1021.05,
+      "dfloor": 825.12,
+      "raised_floor": 0.414,
+      "vwap": 0.2854
+     },
+     "0.5-0.75": {
+      "n": 1134,
+      "cost": 17002.82,
+      "settled": 979.25,
+      "expected": 569.5,
+      "dfloor": -5591.93,
+      "raised_floor": 0.317,
+      "vwap": 0.325
+     },
+     "0.75-1.01": {
+      "n": 315,
+      "cost": 9866.0,
+      "settled": 374.01,
+      "expected": -51.06,
+      "dfloor": -6744.51,
+      "raised_floor": 0.203,
+      "vwap": 0.4455
+     }
+    },
+    "price": {
+     "0-0.1": {
+      "n": 3158,
+      "cost": 5128.69,
+      "settled": -1085.87,
+      "expected": 2984.56,
+      "dfloor": 32269.02,
+      "raised_floor": 0.411,
+      "vwap": 0.0373
+     },
+     "0.1-0.3": {
+      "n": 1068,
+      "cost": 8901.38,
+      "settled": 547.13,
+      "expected": 1800.59,
+      "dfloor": 4274.97,
+      "raised_floor": 0.422,
+      "vwap": 0.1777
+     },
+     "0.3-0.5": {
+      "n": 581,
+      "cost": 10774.34,
+      "settled": 2248.61,
+      "expected": -234.76,
+      "dfloor": -3936.54,
+      "raised_floor": 0.339,
+      "vwap": 0.3905
+     },
+     "0.5-0.7": {
+      "n": 529,
+      "cost": 17462.92,
+      "settled": -1701.84,
+      "expected": -422.28,
+      "dfloor": -8182.0,
+      "raised_floor": 0.401,
+      "vwap": 0.6007
+     },
+     "0.7-0.9": {
+      "n": 447,
+      "cost": 19107.17,
+      "settled": 1208.95,
+      "expected": -958.69,
+      "dfloor": -11254.85,
+      "raised_floor": 0.389,
+      "vwap": 0.7963
+     },
+     "0.9-1.01": {
+      "n": 401,
+      "cost": 58693.26,
+      "settled": 1446.5,
+      "expected": -771.96,
+      "dfloor": -26598.49,
+      "raised_floor": 0.574,
+      "vwap": 0.9684
+     }
+    },
+    "imbalance_before": {
+     "0-0.1": {
+      "n": 2085,
+      "cost": 43091.98,
+      "settled": 1857.0,
+      "expected": 1597.51,
+      "dfloor": -27752.22,
+      "raised_floor": 0.39,
+      "vwap": 0.3615
+     },
+     "0.1-0.3": {
+      "n": 1939,
+      "cost": 26594.26,
+      "settled": 1504.21,
+      "expected": 773.58,
+      "dfloor": 12146.35,
+      "raised_floor": 0.52,
+      "vwap": 0.3047
+     },
+     "0.3-0.6": {
+      "n": 1300,
+      "cost": 30817.39,
+      "settled": -536.45,
+      "expected": 137.81,
+      "dfloor": 3362.48,
+      "raised_floor": 0.405,
+      "vwap": 0.4399
+     },
+     "0.6-1.01": {
+      "n": 860,
+      "cost": 19564.12,
+      "settled": -161.28,
+      "expected": -111.44,
+      "dfloor": -1184.5,
+      "raised_floor": 0.25,
+      "vwap": 0.3736
+     }
+    },
+    "side": {
+     "light": {
+      "n": 2885,
+      "cost": 69576.78,
+      "settled": 660.58,
+      "expected": 1410.45,
+      "dfloor": 37063.09,
+      "raised_floor": 0.888,
+      "vwap": 0.4284
+     },
+     "heavy": {
+      "n": 3240,
+      "cost": 47236.99,
+      "settled": 1539.77,
+      "expected": 956.91,
+      "dfloor": -47236.99,
+      "raised_floor": 0.0,
+      "vwap": 0.2972
+     },
+     "balanced": {
+      "n": 59,
+      "cost": 3253.99,
+      "settled": 463.13,
+      "expected": 30.1,
+      "dfloor": -3253.99,
+      "raised_floor": 0.0,
+      "vwap": 0.432
+     }
+    },
+    "move_60s_for_bought_side": {
+     "no_60s_history": {
+      "n": 609,
+      "cost": 14328.27,
+      "settled": 861.18,
+      "expected": 501.24,
+      "dfloor": -7941.8,
+      "raised_floor": 0.302,
+      "vwap": 0.41
+     },
+     "side_fell": {
+      "n": 4300,
+      "cost": 29054.98,
+      "settled": 1947.59,
+      "expected": 1572.1,
+      "dfloor": 30389.01,
+      "raised_floor": 0.426,
+      "vwap": 0.1506
+     },
+     "side_rose": {
+      "n": 1204,
+      "cost": 72193.9,
+      "settled": -263.01,
+      "expected": 452.27,
+      "dfloor": -34007.81,
+      "raised_floor": 0.429,
+      "vwap": 0.7648
+     },
+     "flat": {
+      "n": 71,
+      "cost": 4490.61,
+      "settled": 117.72,
+      "expected": -128.15,
+      "dfloor": -1867.28,
+      "raised_floor": 0.394,
+      "vwap": 0.6802
+     }
+    }
+   },
+   "adds_all": {
+    "n": 36774,
+    "cost": 818650.24,
+    "settled": 24037.33,
+    "expected": 2058.26,
+    "dfloor": -173218.16,
+    "raised_floor": 0.361,
+    "vwap": 0.4508
+   },
+   "adds_by_effect": {
+    "raised_floor": {
+     "n": 13259,
+     "cost": 290280.1,
+     "settled": -1182.92,
+     "expected": -92.62,
+     "dfloor": 338543.26,
+     "raised_floor": 1.0,
+     "vwap": 0.4401
+    },
+    "lowered_or_kept_floor": {
+     "n": 23515,
+     "cost": 528370.15,
+     "settled": 25220.25,
+     "expected": 2150.88,
+     "dfloor": -511761.42,
+     "raised_floor": 0.0,
+     "vwap": 0.4569
+    }
+   },
+   "trajectory_by_elapsed_decile": {
+    "cost_frac": [
+     0.126,
+     0.237,
+     0.3443,
+     0.4448,
+     0.5535,
+     0.6544,
+     0.7722,
+     0.876,
+     0.9561,
+     1.0
+    ],
+    "imbalance": [
+     0.309,
+     0.4376,
+     0.53,
+     0.5753,
+     0.6146,
+     0.6329,
+     0.6319,
+     0.6161,
+     0.5791,
+     0.562
+    ],
+    "floor_pos": [
+     0.0054,
+     0.0313,
+     0.0379,
+     0.0581,
+     0.0782,
+     0.1087,
+     0.1399,
+     0.1676,
+     0.1952,
+     0.1992
+    ],
+    "floor_over_cost": [
+     -0.9475,
+     -0.8823,
+     -0.8444,
+     -0.7898,
+     -0.7404,
+     -0.6857,
+     -0.6148,
+     -0.5452,
+     -0.4743,
+     -0.4533
+    ]
+   }
+  },
+  "almach_btc5m": {
+   "markets": 3385,
+   "fills_per_market_median": 8,
+   "fills_per_market_p90": 25,
+   "interval_s_median": 0,
+   "interval_s_p90": 34,
+   "cost": 1007783.43,
+   "net": 20963.94,
+   "roi": 0.0208,
+   "net_per_market": 6.1932,
+   "net_per_market_se": 3.2098,
+   "matched": 19540.88,
+   "residual": 1423.06,
+   "both_sided": 0.63,
+   "pair_cost_median": 0.9536,
+   "final_floor_pos_share": 0.198,
+   "ever_floor_pos_share": 0.26,
+   "final_floor_mean": -107.3495,
+   "capital_usd_s_per_market": 49623.0817,
+   "capital_usd_s_per_dollar_net": 8012.5,
+   "stop_vs_continue": {
+    "markets_reaching_pos_floor": 879,
+    "share_with_adds_after": 0.766,
+    "adds_after_median": 4,
+    "cost_after_share": 0.375,
+    "continue_net": 73773.72,
+    "stop_net": 70067.77,
+    "continue_minus_stop_per_market": 4.2161,
+    "se": 3.7895,
+    "all_markets_continue": 20963.94,
+    "all_markets_stop": 17257.99,
+    "stop_cost": 900743.2
+   },
+   "post_pos_floor": {
+    "all": {
+     "n": 5699,
+     "cost": 107040.23,
+     "settled": 3705.94,
+     "expected": 3052.24,
+     "dfloor": -12841.09,
+     "raised_floor": 0.391,
+     "vwap": 0.3576
+    },
+    "time_remaining_frac": {
+     "0-0.1": {
+      "n": 496,
+      "cost": 20167.27,
+      "settled": -687.97,
+      "expected": 192.44,
+      "dfloor": -3734.28,
+      "raised_floor": 0.587,
+      "vwap": 0.5602
+     },
+     "0.1-0.25": {
+      "n": 1487,
+      "cost": 33121.25,
+      "settled": 280.2,
+      "expected": 1315.15,
+      "dfloor": 715.3,
+      "raised_floor": 0.477,
+      "vwap": 0.4171
+     },
+     "0.25-0.5": {
+      "n": 2341,
+      "cost": 31748.27,
+      "settled": -41.76,
+      "expected": 1132.24,
+      "dfloor": -1235.36,
+      "raised_floor": 0.363,
+      "vwap": 0.2633
+     },
+     "0.5-0.75": {
+      "n": 1055,
+      "cost": 16610.33,
+      "settled": 2722.4,
+      "expected": 323.47,
+      "dfloor": -4616.32,
+      "raised_floor": 0.314,
+      "vwap": 0.3356
+     },
+     "0.75-1.01": {
+      "n": 320,
+      "cost": 5393.11,
+      "settled": 1433.07,
+      "expected": 88.94,
+      "dfloor": -3970.43,
+      "raised_floor": 0.156,
+      "vwap": 0.3903
+     }
+    },
+    "price": {
+     "0-0.1": {
+      "n": 2869,
+      "cost": 4573.53,
+      "settled": 223.11,
+      "expected": 3134.62,
+      "dfloor": 29964.97,
+      "raised_floor": 0.389,
+      "vwap": 0.0355
+     },
+     "0.1-0.3": {
+      "n": 1023,
+      "cost": 8391.64,
+      "settled": 2029.06,
+      "expected": 1173.7,
+      "dfloor": 2679.05,
+      "raised_floor": 0.346,
+      "vwap": 0.1862
+     },
+     "0.3-0.5": {
+      "n": 539,
+      "cost": 10833.05,
+      "settled": 2650.87,
+      "expected": -5.8,
+      "dfloor": -4627.44,
+      "raised_floor": 0.325,
+      "vwap": 0.3969
+     },
+     "0.5-0.7": {
+      "n": 457,
+      "cost": 13399.43,
+      "settled": -982.58,
+      "expected": -486.35,
+      "dfloor": -6576.22,
+      "raised_floor": 0.394,
+      "vwap": 0.6044
+     },
+     "0.7-0.9": {
+      "n": 459,
+      "cost": 17832.55,
+      "settled": 424.05,
+      "expected": -8.11,
+      "dfloor": -10584.91,
+      "raised_floor": 0.41,
+      "vwap": 0.8037
+     },
+     "0.9-1.01": {
+      "n": 352,
+      "cost": 52010.03,
+      "settled": -638.57,
+      "expected": -755.82,
+      "dfloor": -23696.54,
+      "raised_floor": 0.614,
+      "vwap": 0.968
+     }
+    },
+    "imbalance_before": {
+     "0-0.1": {
+      "n": 2013,
+      "cost": 39980.89,
+      "settled": 751.02,
+      "expected": 849.06,
+      "dfloor": -25404.42,
+      "raised_floor": 0.393,
+      "vwap": 0.3475
+     },
+     "0.1-0.3": {
+      "n": 1660,
+      "cost": 26476.68,
+      "settled": 1670.87,
+      "expected": 712.84,
+      "dfloor": 6905.78,
+      "raised_floor": 0.482,
+      "vwap": 0.3433
+     },
+     "0.3-0.6": {
+      "n": 1206,
+      "cost": 23210.06,
+      "settled": 1165.52,
+      "expected": 1308.29,
+      "dfloor": 6518.31,
+      "raised_floor": 0.378,
+      "vwap": 0.354
+     },
+     "0.6-1.01": {
+      "n": 820,
+      "cost": 17372.6,
+      "settled": 118.55,
+      "expected": 182.04,
+      "dfloor": -860.75,
+      "raised_floor": 0.223,
+      "vwap": 0.4179
+     }
+    },
+    "side": {
+     "light": {
+      "n": 2526,
+      "cost": 62065.24,
+      "settled": -1691.72,
+      "expected": 2030.59,
+      "dfloor": 32133.91,
+      "raised_floor": 0.883,
+      "vwap": 0.4195
+     },
+     "heavy": {
+      "n": 3099,
+      "cost": 39895.57,
+      "settled": 5224.59,
+      "expected": 961.07,
+      "dfloor": -39895.57,
+      "raised_floor": 0.0,
+      "vwap": 0.2845
+     },
+     "balanced": {
+      "n": 74,
+      "cost": 5079.42,
+      "settled": 173.08,
+      "expected": 60.58,
+      "dfloor": -5079.42,
+      "raised_floor": 0.0,
+      "vwap": 0.4558
+     }
+    },
+    "move_60s_for_bought_side": {
+     "side_rose": {
+      "n": 1141,
+      "cost": 66972.9,
+      "settled": -1470.89,
+      "expected": 707.38,
+      "dfloor": -31302.15,
+      "raised_floor": 0.447,
+      "vwap": 0.7709
+     },
+     "side_fell": {
+      "n": 3898,
+      "cost": 26082.82,
+      "settled": 3852.35,
+      "expected": 2431.44,
+      "dfloor": 26386.28,
+      "raised_floor": 0.402,
+      "vwap": 0.1456
+     },
+     "no_60s_history": {
+      "n": 604,
+      "cost": 11136.53,
+      "settled": 1582.96,
+      "expected": -168.81,
+      "dfloor": -7419.08,
+      "raised_floor": 0.207,
+      "vwap": 0.4032
+     },
+     "flat": {
+      "n": 56,
+      "cost": 2847.98,
+      "settled": -258.48,
+      "expected": 82.23,
+      "dfloor": -506.13,
+      "raised_floor": 0.518,
+      "vwap": 0.5056
+     }
+    }
+   },
+   "adds_all": {
+    "n": 35487,
+    "cost": 806899.36,
+    "settled": 15612.71,
+    "expected": 84.34,
+    "dfloor": -162494.08,
+    "raised_floor": 0.363,
+    "vwap": 0.4496
+   },
+   "adds_by_effect": {
+    "raised_floor": {
+     "n": 12884,
+     "cost": 281208.54,
+     "settled": -3775.52,
+     "expected": 548.88,
+     "dfloor": 344999.6,
+     "raised_floor": 1.0,
+     "vwap": 0.4308
+    },
+    "lowered_or_kept_floor": {
+     "n": 22603,
+     "cost": 525690.82,
+     "settled": 19388.24,
+     "expected": -464.54,
+     "dfloor": -507493.68,
+     "raised_floor": 0.0,
+     "vwap": 0.4604
+    }
+   },
+   "trajectory_by_elapsed_decile": {
+    "cost_frac": [
+     0.1299,
+     0.2418,
+     0.3436,
+     0.4483,
+     0.5573,
+     0.6608,
+     0.7799,
+     0.8819,
+     0.9589,
+     1.0
+    ],
+    "imbalance": [
+     0.2982,
+     0.4388,
+     0.522,
+     0.5828,
+     0.6153,
+     0.6311,
+     0.6367,
+     0.6175,
+     0.5812,
+     0.5652
+    ],
+    "floor_pos": [
+     0.0065,
+     0.0187,
+     0.0356,
+     0.0563,
+     0.0798,
+     0.1077,
+     0.1308,
+     0.161,
+     0.1917,
+     0.1976
+    ],
+    "floor_over_cost": [
+     -0.9384,
+     -0.8947,
+     -0.8486,
+     -0.7975,
+     -0.7417,
+     -0.6846,
+     -0.6214,
+     -0.5464,
+     -0.4701,
+     -0.4405
+    ]
+   }
+  },
+  "plypm0_btc5m": {
+   "markets": 3791,
+   "fills_per_market_median": 40,
+   "fills_per_market_p90": 111,
+   "interval_s_median": 0.0,
+   "interval_s_p90": 12,
+   "cost": 1644255.61,
+   "net": 13844.32,
+   "roi": 0.0084,
+   "net_per_market": 3.6519,
+   "net_per_market_se": 2.3664,
+   "matched": 110386.88,
+   "residual": -96542.56,
+   "both_sided": 0.988,
+   "pair_cost_median": 0.9499,
+   "final_floor_pos_share": 0.354,
+   "ever_floor_pos_share": 0.676,
+   "final_floor_mean": -13.7119,
+   "capital_usd_s_per_market": 62295.4318,
+   "capital_usd_s_per_dollar_net": 17058.4,
+   "stop_vs_continue": {
+    "markets_reaching_pos_floor": 2564,
+    "share_with_adds_after": 0.987,
+    "adds_after_median": 32.0,
+    "cost_after_share": 0.728,
+    "continue_net": 64082.9,
+    "stop_net": 53209.64,
+    "continue_minus_stop_per_market": 4.2407,
+    "se": 2.755,
+    "all_markets_continue": 13844.32,
+    "all_markets_stop": 2971.06,
+    "stop_cost": 744817.78
+   },
+   "post_pos_floor": {
+    "all": {
+     "n": 115010,
+     "cost": 899437.83,
+     "settled": 10873.26,
+     "expected": 96058.01,
+     "dfloor": 11856.21,
+     "raised_floor": 0.476,
+     "vwap": 0.4246
+    },
+    "time_remaining_frac": {
+     "0-0.1": {
+      "n": 9048,
+      "cost": 90758.85,
+      "settled": 1117.65,
+      "expected": 15706.88,
+      "dfloor": 16926.97,
+      "raised_floor": 0.527,
+      "vwap": 0.3473
+     },
+     "0.1-0.25": {
+      "n": 27827,
+      "cost": 264367.29,
+      "settled": -720.35,
+      "expected": 28625.17,
+      "dfloor": 26597.55,
+      "raised_floor": 0.541,
+      "vwap": 0.4344
+     },
+     "0.25-0.5": {
+      "n": 37402,
+      "cost": 278172.92,
+      "settled": 5961.94,
+      "expected": 25236.21,
+      "dfloor": 3261.06,
+      "raised_floor": 0.475,
+      "vwap": 0.4376
+     },
+     "0.5-0.75": {
+      "n": 27851,
+      "cost": 181845.13,
+      "settled": 3146.78,
+      "expected": 17370.32,
+      "dfloor": -14535.41,
+      "raised_floor": 0.441,
+      "vwap": 0.4336
+     },
+     "0.75-1.01": {
+      "n": 12882,
+      "cost": 84293.64,
+      "settled": 1367.24,
+      "expected": 9119.43,
+      "dfloor": -20393.97,
+      "raised_floor": 0.373,
+      "vwap": 0.436
+     }
+    },
+    "price": {
+     "0-0.1": {
+      "n": 7980,
+      "cost": 10923.74,
+      "settled": 647.91,
+      "expected": 17100.83,
+      "dfloor": 51324.74,
+      "raised_floor": 0.395,
+      "vwap": 0.0393
+     },
+     "0.1-0.3": {
+      "n": 34712,
+      "cost": 107562.99,
+      "settled": 4735.89,
+      "expected": 44156.76,
+      "dfloor": 45760.76,
+      "raised_floor": 0.329,
+      "vwap": 0.2015
+     },
+     "0.3-0.5": {
+      "n": 36000,
+      "cost": 219500.79,
+      "settled": 5738.63,
+      "expected": 35606.9,
+      "dfloor": 10171.25,
+      "raised_floor": 0.47,
+      "vwap": 0.3941
+     },
+     "0.5-0.7": {
+      "n": 17195,
+      "cost": 192058.98,
+      "settled": 754.24,
+      "expected": 8793.07,
+      "dfloor": -23514.87,
+      "raised_floor": 0.573,
+      "vwap": 0.5866
+     },
+     "0.7-0.9": {
+      "n": 10120,
+      "cost": 170276.74,
+      "settled": -2771.43,
+      "expected": -2932.38,
+      "dfloor": -46545.74,
+      "raised_floor": 0.588,
+      "vwap": 0.7961
+     },
+     "0.9-1.01": {
+      "n": 9003,
+      "cost": 199114.6,
+      "settled": 1768.03,
+      "expected": -6667.16,
+      "dfloor": -25339.93,
+      "raised_floor": 0.821,
+      "vwap": 0.9555
+     }
+    },
+    "imbalance_before": {
+     "0-0.1": {
+      "n": 56491,
+      "cost": 419637.49,
+      "settled": 6056.71,
+      "expected": 43695.05,
+      "dfloor": -26275.1,
+      "raised_floor": 0.445,
+      "vwap": 0.4162
+     },
+     "0.1-0.3": {
+      "n": 42311,
+      "cost": 329539.59,
+      "settled": 10151.23,
+      "expected": 36245.44,
+      "dfloor": 53279.01,
+      "raised_floor": 0.525,
+      "vwap": 0.4296
+     },
+     "0.3-0.6": {
+      "n": 14020,
+      "cost": 124971.28,
+      "settled": -1032.64,
+      "expected": 13772.91,
+      "dfloor": -4918.68,
+      "raised_floor": 0.472,
+      "vwap": 0.4464
+     },
+     "0.6-1.01": {
+      "n": 2188,
+      "cost": 25289.48,
+      "settled": -4302.04,
+      "expected": 2344.61,
+      "dfloor": -10229.03,
+      "raised_floor": 0.335,
+      "vwap": 0.401
+     }
+    },
+    "side": {
+     "light": {
+      "n": 58493,
+      "cost": 544666.06,
+      "settled": 8831.74,
+      "expected": 45607.05,
+      "dfloor": 366627.98,
+      "raised_floor": 0.935,
+      "vwap": 0.5229
+     },
+     "heavy": {
+      "n": 56419,
+      "cost": 353985.6,
+      "settled": 1997.42,
+      "expected": 50455.12,
+      "dfloor": -353985.6,
+      "raised_floor": 0.0,
+      "vwap": 0.3294
+     },
+     "balanced": {
+      "n": 98,
+      "cost": 786.17,
+      "settled": 44.1,
+      "expected": -4.16,
+      "dfloor": -786.17,
+      "raised_floor": 0.0,
+      "vwap": 0.4105
+     }
+    },
+    "move_60s_for_bought_side": {
+     "no_60s_history": {
+      "n": 11170,
+      "cost": 73907.53,
+      "settled": 1211.33,
+      "expected": 7916.45,
+      "dfloor": -19943.28,
+      "raised_floor": 0.358,
+      "vwap": 0.4386
+     },
+     "side_fell": {
+      "n": 57006,
+      "cost": 293174.05,
+      "settled": 2855.43,
+      "expected": 27521.52,
+      "dfloor": 51699.12,
+      "raised_floor": 0.389,
+      "vwap": 0.273
+     },
+     "side_rose": {
+      "n": 45304,
+      "cost": 519260.91,
+      "settled": 6824.67,
+      "expected": 59025.81,
+      "dfloor": -18617.88,
+      "raised_floor": 0.613,
+      "vwap": 0.6146
+     },
+     "flat": {
+      "n": 1530,
+      "cost": 13095.33,
+      "settled": -18.17,
+      "expected": 1594.23,
+      "dfloor": -1281.75,
+      "raised_floor": 0.477,
+      "vwap": 0.4206
+     }
+    }
+   },
+   "adds_all": {
+    "n": 198370,
+    "cost": 1613412.28,
+    "settled": 13119.37,
+    "expected": 125572.42,
+    "dfloor": -21138.44,
+    "raised_floor": 0.481,
+    "vwap": 0.4479
+   },
+   "adds_by_effect": {
+    "raised_floor": {
+     "n": 95416,
+     "cost": 836945.81,
+     "settled": 3152.66,
+     "expected": 60817.19,
+     "dfloor": 700471.07,
+     "raised_floor": 1.0,
+     "vwap": 0.5151
+    },
+    "lowered_or_kept_floor": {
+     "n": 102954,
+     "cost": 776466.47,
+     "settled": 9966.71,
+     "expected": 64755.22,
+     "dfloor": -721609.52,
+     "raised_floor": 0.0,
+     "vwap": 0.3927
+    }
+   },
+   "trajectory_by_elapsed_decile": {
+    "cost_frac": [
+     0.146,
+     0.2615,
+     0.3719,
+     0.4749,
+     0.577,
+     0.675,
+     0.7759,
+     0.8785,
+     0.9699,
+     1.0
+    ],
+    "imbalance": [
+     0.7021,
+     0.5472,
+     0.428,
+     0.3546,
+     0.2962,
+     0.2546,
+     0.2233,
+     0.1977,
+     0.1799,
+     0.1787
+    ],
+    "floor_pos": [
+     0.0468,
+     0.0906,
+     0.1352,
+     0.1715,
+     0.2143,
+     0.2387,
+     0.2678,
+     0.2999,
+     0.3411,
+     0.3543
+    ],
+    "floor_over_cost": [
+     -0.75,
+     -0.5184,
+     -0.3786,
+     -0.2945,
+     -0.2271,
+     -0.1825,
+     -0.145,
+     -0.1177,
+     -0.0899,
+     -0.0845
+    ]
+   }
+  },
+  "bonereaper_btc5m": {
+   "markets": 1104,
+   "fills_per_market_median": 52.0,
+   "fills_per_market_p90": 84,
+   "interval_s_median": 3.0,
+   "interval_s_p90": 10,
+   "cost": 2692002.51,
+   "net": -12813.74,
+   "roi": -0.0048,
+   "net_per_market": -11.6066,
+   "net_per_market_se": 9.9337,
+   "matched": -163385.08,
+   "residual": 150571.34,
+   "both_sided": 0.995,
+   "pair_cost_median": 1.1263,
+   "final_floor_pos_share": 0.027,
+   "ever_floor_pos_share": 0.221,
+   "final_floor_mean": -1303.8312,
+   "capital_usd_s_per_market": 412645.0927,
+   "capital_usd_s_per_dollar_net": -35552.5,
+   "stop_vs_continue": {
+    "markets_reaching_pos_floor": 244,
+    "share_with_adds_after": 0.992,
+    "adds_after_median": 33.0,
+    "cost_after_share": 0.784,
+    "continue_net": 10481.01,
+    "stop_net": 9141.9,
+    "continue_minus_stop_per_market": 5.4882,
+    "se": 18.7711,
+    "all_markets_continue": -12813.74,
+    "all_markets_stop": -14152.85,
+    "stop_cost": 2281406.56
+   },
+   "post_pos_floor": {
+    "all": {
+     "n": 9172,
+     "cost": 410595.95,
+     "settled": 1339.11,
+     "expected": -12778.24,
+     "dfloor": -226540.79,
+     "raised_floor": 0.383,
+     "vwap": 0.6631
+    },
+    "time_remaining_frac": {
+     "0-0.1": {
+      "n": 210,
+      "cost": 10943.78,
+      "settled": -26.0,
+      "expected": -510.6,
+      "dfloor": -6849.37,
+      "raised_floor": 0.324,
+      "vwap": 0.6918
+     },
+     "0.1-0.25": {
+      "n": 1317,
+      "cost": 60646.39,
+      "settled": 256.1,
+      "expected": -2534.42,
+      "dfloor": -30935.93,
+      "raised_floor": 0.399,
+      "vwap": 0.6733
+     },
+     "0.25-0.5": {
+      "n": 2939,
+      "cost": 148097.46,
+      "settled": 1853.47,
+      "expected": -3566.49,
+      "dfloor": -90012.16,
+      "raised_floor": 0.38,
+      "vwap": 0.7267
+     },
+     "0.5-0.75": {
+      "n": 2837,
+      "cost": 124224.55,
+      "settled": 23.96,
+      "expected": -3703.99,
+      "dfloor": -65085.63,
+      "raised_floor": 0.41,
+      "vwap": 0.6656
+     },
+     "0.75-1.01": {
+      "n": 1869,
+      "cost": 66683.78,
+      "settled": -768.43,
+      "expected": -2462.74,
+      "dfloor": -33657.7,
+      "raised_floor": 0.344,
+      "vwap": 0.5428
+     }
+    },
+    "price": {
+     "0-0.1": {
+      "n": 214,
+      "cost": 1349.93,
+      "settled": -89.7,
+      "expected": 356.19,
+      "dfloor": 8343.51,
+      "raised_floor": 0.621,
+      "vwap": 0.083
+     },
+     "0.1-0.3": {
+      "n": 1904,
+      "cost": 22388.71,
+      "settled": 3566.17,
+      "expected": 139.13,
+      "dfloor": 25259.06,
+      "raised_floor": 0.503,
+      "vwap": 0.2098
+     },
+     "0.3-0.5": {
+      "n": 1828,
+      "cost": 37463.36,
+      "settled": -17.34,
+      "expected": -1178.29,
+      "dfloor": -2049.31,
+      "raised_floor": 0.428,
+      "vwap": 0.4099
+     },
+     "0.5-0.7": {
+      "n": 1643,
+      "cost": 51753.01,
+      "settled": 1732.81,
+      "expected": -2364.17,
+      "dfloor": -18769.95,
+      "raised_floor": 0.444,
+      "vwap": 0.6178
+     },
+     "0.7-0.9": {
+      "n": 1599,
+      "cost": 74366.24,
+      "settled": -2484.33,
+      "expected": -3730.92,
+      "dfloor": -43119.98,
+      "raised_floor": 0.376,
+      "vwap": 0.8116
+     },
+     "0.9-1.01": {
+      "n": 1984,
+      "cost": 223274.71,
+      "settled": -1368.49,
+      "expected": -6000.18,
+      "dfloor": -196204.11,
+      "raised_floor": 0.157,
+      "vwap": 0.9734
+     }
+    },
+    "imbalance_before": {
+     "0-0.1": {
+      "n": 2685,
+      "cost": 94649.67,
+      "settled": -696.45,
+      "expected": -3517.43,
+      "dfloor": -47062.03,
+      "raised_floor": 0.365,
+      "vwap": 0.5964
+     },
+     "0.1-0.3": {
+      "n": 3779,
+      "cost": 144702.56,
+      "settled": 2498.51,
+      "expected": -4877.91,
+      "dfloor": -58161.86,
+      "raised_floor": 0.432,
+      "vwap": 0.623
+     },
+     "0.3-0.6": {
+      "n": 2284,
+      "cost": 133707.44,
+      "settled": -2599.1,
+      "expected": -3643.53,
+      "dfloor": -89254.37,
+      "raised_floor": 0.352,
+      "vwap": 0.735
+     },
+     "0.6-1.01": {
+      "n": 424,
+      "cost": 37536.29,
+      "settled": 2136.16,
+      "expected": -739.37,
+      "dfloor": -32062.54,
+      "raised_floor": 0.233,
+      "vwap": 0.8113
+     }
+    },
+    "side": {
+     "light": {
+      "n": 3846,
+      "cost": 119294.11,
+      "settled": -3844.01,
+      "expected": -4464.55,
+      "dfloor": 64761.05,
+      "raised_floor": 0.914,
+      "vwap": 0.5501
+     },
+     "heavy": {
+      "n": 5325,
+      "cost": 291296.17,
+      "settled": 5178.79,
+      "expected": -8313.22,
+      "dfloor": -291296.17,
+      "raised_floor": 0.0,
+      "vwap": 0.724
+     },
+     "balanced": {
+      "n": 1,
+      "cost": 5.67,
+      "settled": 4.33,
+      "expected": -0.47,
+      "dfloor": -5.67,
+      "raised_floor": 0.0,
+      "vwap": 0.5673
+     }
+    },
+    "move_60s_for_bought_side": {
+     "side_fell": {
+      "n": 3573,
+      "cost": 67740.22,
+      "settled": 2530.91,
+      "expected": -4669.3,
+      "dfloor": 14885.49,
+      "raised_floor": 0.468,
+      "vwap": 0.3558
+     },
+     "side_rose": {
+      "n": 4756,
+      "cost": 314811.77,
+      "settled": -1655.0,
+      "expected": -7123.95,
+      "dfloor": -227942.69,
+      "raised_floor": 0.327,
+      "vwap": 0.8404
+     },
+     "flat": {
+      "n": 119,
+      "cost": 2850.35,
+      "settled": -35.01,
+      "expected": -154.48,
+      "dfloor": -131.09,
+      "raised_floor": 0.454,
+      "vwap": 0.4938
+     },
+     "no_60s_history": {
+      "n": 724,
+      "cost": 25193.62,
+      "settled": 498.22,
+      "expected": -830.51,
+      "dfloor": -13352.51,
+      "raised_floor": 0.327,
+      "vwap": 0.5202
+     }
+    }
+   },
+   "adds_all": {
+    "n": 59504,
+    "cost": 2671844.24,
+    "settled": -12379.73,
+    "expected": -89073.18,
+    "dfloor": -1419271.35,
+    "raised_floor": 0.394,
+    "vwap": 0.6649
+   },
+   "adds_by_effect": {
+    "raised_floor": {
+     "n": 23474,
+     "cost": 621184.87,
+     "settled": -12673.91,
+     "expected": -28077.26,
+     "dfloor": 570245.96,
+     "raised_floor": 1.0,
+     "vwap": 0.511
+    },
+    "lowered_or_kept_floor": {
+     "n": 36030,
+     "cost": 2050659.37,
+     "settled": 294.18,
+     "expected": -60995.92,
+     "dfloor": -1989517.31,
+     "raised_floor": 0.0,
+     "vwap": 0.7317
+    }
+   },
+   "trajectory_by_elapsed_decile": {
+    "cost_frac": [
+     0.1436,
+     0.2669,
+     0.3798,
+     0.4864,
+     0.5996,
+     0.7125,
+     0.837,
+     0.9298,
+     0.9808,
+     1.0
+    ],
+    "imbalance": [
+     0.458,
+     0.4014,
+     0.3616,
+     0.3454,
+     0.3399,
+     0.3468,
+     0.3581,
+     0.3682,
+     0.3671,
+     0.3718
+    ],
+    "floor_pos": [
+     0.0209,
+     0.0181,
+     0.019,
+     0.0281,
+     0.0281,
+     0.019,
+     0.0254,
+     0.0263,
+     0.0272,
+     0.0272
+    ],
+    "floor_over_cost": [
+     -0.4729,
+     -0.4249,
+     -0.3941,
+     -0.3829,
+     -0.3855,
+     -0.4021,
+     -0.4262,
+     -0.4465,
+     -0.4527,
+     -0.4603
+    ]
+   }
+  },
+  "rn1_sports": {
+   "markets": 31443,
+   "fills_per_market_median": 3,
+   "fills_per_market_p90": 16,
+   "interval_s_median": 32.0,
+   "interval_s_p90": 1063,
+   "cost": 56861334.27,
+   "net": 358249.43,
+   "roi": 0.0063,
+   "net_per_market": 11.3936,
+   "net_per_market_se": 10.0501,
+   "matched": 810212.58,
+   "residual": -451963.15,
+   "both_sided": 0.441,
+   "pair_cost_median": 0.9866,
+   "final_floor_pos_share": 0.046,
+   "ever_floor_pos_share": 0.088,
+   "final_floor_mean": -704.4632,
+   "capital_usd_s_per_market": 12760016.3938,
+   "capital_usd_s_per_dollar_net": 1119927.0,
+   "stop_vs_continue": {
+    "markets_reaching_pos_floor": 2757,
+    "share_with_adds_after": 0.808,
+    "adds_after_median": 4,
+    "cost_after_share": 0.528,
+    "continue_net": 1532047.84,
+    "stop_net": 1546248.35,
+    "continue_minus_stop_per_market": -5.1507,
+    "se": 47.866,
+    "all_markets_continue": 358249.43,
+    "all_markets_stop": 372449.94,
+    "stop_cost": 47793735.97
+   },
+   "post_pos_floor": {
+    "all": {
+     "n": 34507,
+     "cost": 9067598.29,
+     "settled": -14200.52,
+     "expected": 152792.25,
+     "dfloor": -1832433.18,
+     "raised_floor": 0.42,
+     "vwap": 0.4529
+    },
+    "time_remaining_frac": {
+     "0-0.1": {
+      "n": 428,
+      "cost": 141336.71,
+      "settled": 4714.79,
+      "expected": -4830.04,
+      "dfloor": -24819.91,
+      "raised_floor": 0.509,
+      "vwap": 0.458
+     },
+     "0.1-0.25": {
+      "n": 6432,
+      "cost": 1754704.55,
+      "settled": -68570.36,
+      "expected": 42525.44,
+      "dfloor": 86064.98,
+      "raised_floor": 0.502,
+      "vwap": 0.4182
+     },
+     "0.25-0.5": {
+      "n": 11871,
+      "cost": 3411992.56,
+      "settled": 142430.74,
+      "expected": 38517.52,
+      "dfloor": -494057.04,
+      "raised_floor": 0.466,
+      "vwap": 0.4807
+     },
+     "0.5-0.75": {
+      "n": 10611,
+      "cost": 2534565.5,
+      "settled": -3918.29,
+      "expected": 43968.21,
+      "dfloor": -807036.86,
+      "raised_floor": 0.374,
+      "vwap": 0.4491
+     },
+     "0.75-1.01": {
+      "n": 5165,
+      "cost": 1224998.97,
+      "settled": -88857.39,
+      "expected": 32611.12,
+      "dfloor": -592584.36,
+      "raised_floor": 0.3,
+      "vwap": 0.441
+     }
+    },
+    "price": {
+     "0-0.1": {
+      "n": 4246,
+      "cost": 96730.41,
+      "settled": -6955.92,
+      "expected": 91430.79,
+      "dfloor": 792657.64,
+      "raised_floor": 0.445,
+      "vwap": 0.0417
+     },
+     "0.1-0.3": {
+      "n": 7155,
+      "cost": 841761.38,
+      "settled": -17505.11,
+      "expected": 128903.12,
+      "dfloor": 547050.44,
+      "raised_floor": 0.397,
+      "vwap": 0.1968
+     },
+     "0.3-0.5": {
+      "n": 8685,
+      "cost": 1934771.1,
+      "settled": -41286.84,
+      "expected": 74349.4,
+      "dfloor": -383825.2,
+      "raised_floor": 0.394,
+      "vwap": 0.4041
+     },
+     "0.5-0.7": {
+      "n": 7187,
+      "cost": 2550179.29,
+      "settled": 21353.36,
+      "expected": -18569.56,
+      "dfloor": -897609.87,
+      "raised_floor": 0.413,
+      "vwap": 0.5896
+     },
+     "0.7-0.9": {
+      "n": 4922,
+      "cost": 2217432.14,
+      "settled": 41404.61,
+      "expected": -71514.9,
+      "dfloor": -1125795.06,
+      "raised_floor": 0.447,
+      "vwap": 0.7895
+     },
+     "0.9-1.01": {
+      "n": 2312,
+      "cost": 1426723.97,
+      "settled": -11210.62,
+      "expected": -51806.61,
+      "dfloor": -764911.12,
+      "raised_floor": 0.507,
+      "vwap": 0.9475
+     }
+    },
+    "imbalance_before": {
+     "0-0.1": {
+      "n": 11159,
+      "cost": 2978230.57,
+      "settled": 13801.14,
+      "expected": 43618.13,
+      "dfloor": -1163056.3,
+      "raised_floor": 0.406,
+      "vwap": 0.4613
+     },
+     "0.1-0.3": {
+      "n": 12965,
+      "cost": 3433527.41,
+      "settled": -58600.87,
+      "expected": 42916.27,
+      "dfloor": -117327.65,
+      "raised_floor": 0.468,
+      "vwap": 0.4572
+     },
+     "0.3-0.6": {
+      "n": 7491,
+      "cost": 1961091.04,
+      "settled": 18939.49,
+      "expected": 35140.61,
+      "dfloor": -298614.02,
+      "raised_floor": 0.408,
+      "vwap": 0.4508
+     },
+     "0.6-1.01": {
+      "n": 2892,
+      "cost": 694749.28,
+      "settled": 11659.73,
+      "expected": 31117.24,
+      "dfloor": -253435.22,
+      "raised_floor": 0.291,
+      "vwap": 0.4069
+     }
+    },
+    "side": {
+     "heavy": {
+      "n": 18799,
+      "cost": 4850793.89,
+      "settled": -174017.43,
+      "expected": 77214.35,
+      "dfloor": -4850793.89,
+      "raised_floor": 0.0,
+      "vwap": 0.4379
+     },
+     "light": {
+      "n": 15564,
+      "cost": 4168381.92,
+      "settled": 178089.44,
+      "expected": 72788.8,
+      "dfloor": 3066783.19,
+      "raised_floor": 0.931,
+      "vwap": 0.4715
+     },
+     "balanced": {
+      "n": 144,
+      "cost": 48422.49,
+      "settled": -18272.53,
+      "expected": 2789.1,
+      "dfloor": -48422.49,
+      "raised_floor": 0.0,
+      "vwap": 0.4637
+     }
+    },
+    "move_60s_for_bought_side": {
+     "side_fell": {
+      "n": 15582,
+      "cost": 3226704.9,
+      "settled": -74076.5,
+      "expected": 62871.72,
+      "dfloor": -189871.96,
+      "raised_floor": 0.41,
+      "vwap": 0.354
+     },
+     "flat": {
+      "n": 6374,
+      "cost": 1970980.15,
+      "settled": -6473.62,
+      "expected": 32100.12,
+      "dfloor": -375073.15,
+      "raised_floor": 0.415,
+      "vwap": 0.4684
+     },
+     "side_rose": {
+      "n": 12484,
+      "cost": 3864314.19,
+      "settled": 66268.59,
+      "expected": 57771.03,
+      "dfloor": -1263321.73,
+      "raised_floor": 0.435,
+      "vwap": 0.5774
+     },
+     "no_60s_history": {
+      "n": 67,
+      "cost": 5599.06,
+      "settled": 81.01,
+      "expected": 49.38,
+      "dfloor": -4166.34,
+      "raised_floor": 0.433,
+      "vwap": 0.7044
+     }
+    }
+   },
+   "adds_all": {
+    "n": 206632,
+    "cost": 49930208.38,
+    "settled": 250514.28,
+    "expected": 728837.72,
+    "dfloor": -15219310.84,
+    "raised_floor": 0.375,
+    "vwap": 0.4775
+   },
+   "adds_by_effect": {
+    "raised_floor": {
+     "n": 77500,
+     "cost": 15979772.86,
+     "settled": -40393.16,
+     "expected": 391535.77,
+     "dfloor": 16966112.28,
+     "raised_floor": 1.0,
+     "vwap": 0.4583
+    },
+    "lowered_or_kept_floor": {
+     "n": 129132,
+     "cost": 33950435.52,
+     "settled": 290907.44,
+     "expected": 337301.95,
+     "dfloor": -32185423.11,
+     "raised_floor": 0.0,
+     "vwap": 0.487
+    }
+   },
+   "trajectory_by_elapsed_decile": {
+    "cost_frac": [
+     0.6533,
+     0.7225,
+     0.7791,
+     0.8293,
+     0.8628,
+     0.8899,
+     0.9166,
+     0.939,
+     0.95,
+     1.0
+    ],
+    "imbalance": [
+     0.9322,
+     0.895,
+     0.8674,
+     0.8443,
+     0.8295,
+     0.8167,
+     0.8056,
+     0.797,
+     0.7942,
+     0.7939
+    ],
+    "floor_pos": [
+     0.0081,
+     0.0152,
+     0.0212,
+     0.0277,
+     0.0323,
+     0.036,
+     0.0398,
+     0.044,
+     0.0461,
+     0.0461
+    ],
+    "floor_over_cost": [
+     -0.9257,
+     -0.8835,
+     -0.8516,
+     -0.8231,
+     -0.8054,
+     -0.7907,
+     -0.7781,
+     -0.7671,
+     -0.7633,
+     -0.7629
+    ]
+   }
+  },
+  "ours_btc5m_exp40": {
+   "markets": 36,
+   "fills_per_market_median": 2.0,
+   "fills_per_market_p90": 2,
+   "interval_s_median": 7.98,
+   "interval_s_p90": 41.07,
+   "cost": 2.56,
+   "net": -0.02,
+   "roi": -0.0072,
+   "net_per_market": -0.0005,
+   "net_per_market_se": 0.0017,
+   "matched": 0.11,
+   "residual": -0.13,
+   "both_sided": 0.861,
+   "pair_cost_median": 0.96,
+   "final_floor_pos_share": 0.861,
+   "ever_floor_pos_share": 0.861,
+   "final_floor_mean": -0.0005,
+   "capital_usd_s_per_market": 18.9738,
+   "capital_usd_s_per_dollar_net": -37325.6,
+   "stop_vs_continue": {
+    "markets_reaching_pos_floor": 31,
+    "share_with_adds_after": 0.0,
+    "adds_after_median": 0,
+    "cost_after_share": 0.0,
+    "continue_net": 0.11,
+    "stop_net": 0.11,
+    "continue_minus_stop_per_market": 0.0,
+    "se": 0.0,
+    "all_markets_continue": -0.02,
+    "all_markets_stop": -0.02,
+    "stop_cost": 2.56
+   },
+   "post_pos_floor": {
+    "all": {
+     "n": 0,
+     "cost": 0,
+     "settled": 0,
+     "expected": 0,
+     "dfloor": 0,
+     "raised_floor": null,
+     "vwap": null
+    },
+    "time_remaining_frac": {},
+    "price": {},
+    "imbalance_before": {},
+    "side": {},
+    "move_60s_for_bought_side": {}
+   },
+   "adds_all": {
+    "n": 31,
+    "cost": 1.25,
+    "settled": 0.44,
+    "expected": 0.01,
+    "dfloor": 1.29,
+    "raised_floor": 1.0,
+    "vwap": 0.4941
+   },
+   "adds_by_effect": {
+    "raised_floor": {
+     "n": 31,
+     "cost": 1.25,
+     "settled": 0.44,
+     "expected": 0.01,
+     "dfloor": 1.29,
+     "raised_floor": 1.0,
+     "vwap": 0.4941
+    },
+    "lowered_or_kept_floor": {
+     "n": 0,
+     "cost": 0,
+     "settled": 0,
+     "expected": 0,
+     "dfloor": 0,
+     "raised_floor": null,
+     "vwap": null
+    }
+   },
+   "trajectory_by_elapsed_decile": {
+    "cost_frac": [
+     0.5456,
+     0.9329,
+     0.9826,
+     0.9826,
+     0.9826,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "imbalance": [
+     0.3889,
+     0.2222,
+     0.1667,
+     0.1667,
+     0.1667,
+     0.1389,
+     0.1389,
+     0.1389,
+     0.1389,
+     0.1389
+    ],
+    "floor_pos": [
+     0.44,
+     0.7714,
+     0.8333,
+     0.8333,
+     0.8333,
+     0.8611,
+     0.8611,
+     0.8611,
+     0.8611,
+     0.8611
+    ],
+    "floor_over_cost": [
+     -0.5385,
+     -0.1926,
+     -0.1282,
+     -0.1282,
+     -0.1282,
+     -0.0993,
+     -0.0993,
+     -0.0993,
+     -0.0993,
+     -0.0993
+    ]
+   }
+  },
+  "ours_sports_c02_c0x": {
+   "markets": 71,
+   "fills_per_market_median": 2,
+   "fills_per_market_p90": 6,
+   "interval_s_median": 154.8203204870224,
+   "interval_s_p90": 2637.267961025238,
+   "cost": 129.53,
+   "net": -21.31,
+   "roi": -0.1645,
+   "net_per_market": -0.3002,
+   "net_per_market_se": 0.1152,
+   "matched": 4.84,
+   "residual": -26.15,
+   "both_sided": 0.662,
+   "pair_cost_median": 0.9614,
+   "final_floor_pos_share": 0.549,
+   "ever_floor_pos_share": 0.606,
+   "final_floor_mean": -0.4591,
+   "capital_usd_s_per_market": 3612.3575,
+   "capital_usd_s_per_dollar_net": -12033.8,
+   "stop_vs_continue": {
+    "markets_reaching_pos_floor": 43,
+    "share_with_adds_after": 0.209,
+    "adds_after_median": 0,
+    "cost_after_share": 0.194,
+    "continue_net": 3.74,
+    "stop_net": 3.37,
+    "continue_minus_stop_per_market": 0.0087,
+    "se": 0.0259,
+    "all_markets_continue": -21.31,
+    "all_markets_stop": -21.69,
+    "stop_cost": 112.66
+   },
+   "post_pos_floor": {
+    "all": {
+     "n": 45,
+     "cost": 16.88,
+     "settled": 0.37,
+     "expected": 2.19,
+     "dfloor": -0.52,
+     "raised_floor": 0.356,
+     "vwap": 0.4616
+    },
+    "time_remaining_frac": {
+     "0-0.1": {
+      "n": 20,
+      "cost": 6.33,
+      "settled": -3.08,
+      "expected": 0.68,
+      "dfloor": 2.03,
+      "raised_floor": 0.5,
+      "vwap": 0.4666
+     },
+     "0.1-0.25": {
+      "n": 6,
+      "cost": 1.47,
+      "settled": 0.53,
+      "expected": 0.2,
+      "dfloor": -0.47,
+      "raised_floor": 0.167,
+      "vwap": 0.4089
+     },
+     "0.25-0.5": {
+      "n": 4,
+      "cost": 1.74,
+      "settled": 2.26,
+      "expected": 0.62,
+      "dfloor": 0.26,
+      "raised_floor": 0.5,
+      "vwap": 0.348
+     },
+     "0.5-0.75": {
+      "n": 15,
+      "cost": 7.34,
+      "settled": 0.66,
+      "expected": 0.69,
+      "dfloor": -2.34,
+      "raised_floor": 0.2,
+      "vwap": 0.5094
+     }
+    },
+    "price": {
+     "0.1-0.3": {
+      "n": 1,
+      "cost": 0.46,
+      "settled": 1.54,
+      "expected": 0.34,
+      "dfloor": -0.46,
+      "raised_floor": 0.0,
+      "vwap": 0.23
+     },
+     "0.3-0.5": {
+      "n": 18,
+      "cost": 7.58,
+      "settled": 3.42,
+      "expected": 0.95,
+      "dfloor": 2.53,
+      "raised_floor": 0.5,
+      "vwap": 0.3966
+     },
+     "0.5-0.7": {
+      "n": 25,
+      "cost": 8.7,
+      "settled": -4.45,
+      "expected": 0.9,
+      "dfloor": -2.45,
+      "raised_floor": 0.28,
+      "vwap": 0.5703
+     },
+     "0.7-0.9": {
+      "n": 1,
+      "cost": 0.14,
+      "settled": -0.14,
+      "expected": -0.0,
+      "dfloor": -0.14,
+      "raised_floor": 0.0,
+      "vwap": 0.7
+     }
+    },
+    "imbalance_before": {
+     "0-0.1": {
+      "n": 15,
+      "cost": 7.37,
+      "settled": -0.12,
+      "expected": 1.09,
+      "dfloor": -6.55,
+      "raised_floor": 0.133,
+      "vwap": 0.4541
+     },
+     "0.1-0.3": {
+      "n": 16,
+      "cost": 5.36,
+      "settled": -0.36,
+      "expected": 0.64,
+      "dfloor": 3.18,
+      "raised_floor": 0.5,
+      "vwap": 0.4903
+     },
+     "0.3-0.6": {
+      "n": 9,
+      "cost": 3.33,
+      "settled": 0.67,
+      "expected": 0.36,
+      "dfloor": 2.67,
+      "raised_floor": 0.556,
+      "vwap": 0.4379
+     },
+     "0.6-1.01": {
+      "n": 5,
+      "cost": 0.82,
+      "settled": 0.18,
+      "expected": 0.1,
+      "dfloor": 0.18,
+      "raised_floor": 0.2,
+      "vwap": 0.4544
+     }
+    },
+    "side": {
+     "balanced": {
+      "n": 10,
+      "cost": 6.03,
+      "settled": -0.03,
+      "expected": 1.01,
+      "dfloor": -6.03,
+      "raised_floor": 0.0,
+      "vwap": 0.4567
+     },
+     "light": {
+      "n": 16,
+      "cost": 7.48,
+      "settled": 1.77,
+      "expected": 1.05,
+      "dfloor": 8.88,
+      "raised_floor": 1.0,
+      "vwap": 0.4573
+     },
+     "heavy": {
+      "n": 19,
+      "cost": 3.37,
+      "settled": -1.37,
+      "expected": 0.13,
+      "dfloor": -3.37,
+      "raised_floor": 0.0,
+      "vwap": 0.4809
+     }
+    },
+    "move_60s_for_bought_side": {
+     "side_rose": {
+      "n": 27,
+      "cost": 11.09,
+      "settled": 0.91,
+      "expected": 1.52,
+      "dfloor": 2.02,
+      "raised_floor": 0.407,
+      "vwap": 0.48
+     },
+     "side_fell": {
+      "n": 18,
+      "cost": 5.78,
+      "settled": -0.53,
+      "expected": 0.66,
+      "dfloor": -2.53,
+      "raised_floor": 0.278,
+      "vwap": 0.4299
+     }
+    }
+   },
+   "adds_all": {
+    "n": 162,
+    "cost": 79.08,
+    "settled": -16.21,
+    "expected": 5.84,
+    "dfloor": 17.86,
+    "raised_floor": 0.568,
+    "vwap": 0.4621
+   },
+   "adds_by_effect": {
+    "raised_floor": {
+     "n": 92,
+     "cost": 45.84,
+     "settled": -1.22,
+     "expected": 3.98,
+     "dfloor": 51.1,
+     "raised_floor": 1.0,
+     "vwap": 0.4728
+    },
+    "lowered_or_kept_floor": {
+     "n": 70,
+     "cost": 33.24,
+     "settled": -14.99,
+     "expected": 1.87,
+     "dfloor": -33.24,
+     "raised_floor": 0.0,
+     "vwap": 0.4481
+    }
+   },
+   "trajectory_by_elapsed_decile": {
+    "cost_frac": [
+     0.6278,
+     0.6409,
+     0.648,
+     0.6724,
+     0.6959,
+     0.7113,
+     0.717,
+     0.7254,
+     0.7521,
+     1.0
+    ],
+    "imbalance": [
+     0.9482,
+     0.9388,
+     0.9151,
+     0.8779,
+     0.8805,
+     0.8443,
+     0.8358,
+     0.8273,
+     0.7727,
+     0.3822
+    ],
+    "floor_pos": [
+     0.0423,
+     0.0423,
+     0.0563,
+     0.0704,
+     0.0704,
+     0.0704,
+     0.0563,
+     0.0563,
+     0.0563,
+     0.5493
+    ],
+    "floor_over_cost": [
+     -0.946,
+     -0.9349,
+     -0.9105,
+     -0.87,
+     -0.8733,
+     -0.8369,
+     -0.8267,
+     -0.8181,
+     -0.7615,
+     -0.3434
+    ]
+   }
+  }
+ },
+ "incentives_wallet_wide": {
+  "bosona": {
+   "MAKER_REBATE": 5630.205099999999,
+   "TAKER_REBATE": 515.357,
+   "REWARD": 0.2962
+  },
+  "momoney": {
+   "MAKER_REBATE": 5237.416700000001,
+   "TAKER_REBATE": 464.1562,
+   "REWARD": 0.2027
+  },
+  "almach": {
+   "MAKER_REBATE": 5146.386699999999,
+   "TAKER_REBATE": 507.93460000000005,
+   "REWARD": 0.3132
+  },
+  "plypm0": {
+   "MAKER_REBATE": 7060.028,
+   "TAKER_REBATE": 3869.2318999999998
+  },
+  "bonereaper": {
+   "TAKER_REBATE": 13457.643900000001,
+   "MAKER_REBATE": 91.0747
+  },
+  "rn1": {
+   "MAKER_REBATE": 128696.04789999999,
+   "REWARD": 49975.390999999996,
+   "TAKER_REBATE": 65018.1222
+  }
+ },
+ "drops": {
+  "rn1": {
+   "outside_window": 5285,
+   "two_sided_no_redeem": 25
+  }
+ }
+}
