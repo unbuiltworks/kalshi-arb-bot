@@ -488,6 +488,17 @@ def last_traded_orders(ex: Any) -> Dict[str, Any]:
             "orders": rows}
 
 
+_STEP_LOG_SEQ_LOCK = threading.Lock()
+_STEP_LOG_SEQ = [0]
+
+
+def next_step_log_seq() -> int:
+    """Per-process monotonic number of the next L5_BTC5M_STEP line."""
+    with _STEP_LOG_SEQ_LOCK:
+        _STEP_LOG_SEQ[0] += 1
+        return _STEP_LOG_SEQ[0]
+
+
 def emit(kind: str, doc: Mapping[str, Any]) -> None:
     print("%s %s" % (kind, json.dumps(dict(doc), sort_keys=True,
                                       default=str)), flush=True)
@@ -4163,6 +4174,16 @@ class Session:
 
     def _log(self, kind: str, doc: Mapping[str, Any]) -> None:
         rec = dict(doc, market=self.market, utc=self._now().isoformat())
+        if kind == "L5_BTC5M_STEP" and X.submit_evidence_log_on():
+            #: LOG-LOSS DETECTION (logging only): a per-process monotonic
+            #: STEP number, and the executor step id the submit-evidence
+            #: lines of this step carry. A gap within one proc = lost line.
+            try:
+                rec.update(step_seq=next_step_log_seq(),
+                           step_id=getattr(self.ex, "_step_id", None),
+                           proc=X.EVIDENCE_PROC)
+            except Exception:                                  # noqa: BLE001
+                pass
         self.events.append(dict(rec, kind=kind))
         emit(kind, rec)
 

@@ -1072,6 +1072,89 @@ def submit_evidence_doc(market: Any, coid: Any, intent: Mapping[str, Any], book:
                 if isinstance(ack, Mapping) and isinstance(ack.get("order"), Mapping) else {}}
     except Exception as exc:                                   # noqa: BLE001
         return {"market": market, "error": type(exc).__name__}
+
+
+#: PER-PROCESS MONOTONIC SEQUENCES for log-loss detection (logging only).
+#: `_SUBMIT_EVIDENCE_SEQ` numbers every L5_BTC5M_SUBMIT_EVIDENCE line and
+#: `_STEP_ID_SEQ` numbers every executor step while the flag is on; the
+#: runner numbers its STEP lines separately. A gap in any of them, within
+#: one `proc`, means a line was lost. `proc` is a random per-process tag so
+#: a restart's reset sequence is not read as a gap. No decision reads them.
+#: stdlib only, imported where used so the module's import list (pinned by
+#: its isolation test) is unchanged. next() on itertools.count is atomic
+#: under the GIL, so concurrent steps cannot hand out one number twice.
+EVIDENCE_PROC = os.urandom(6).hex()
+_SEQS: Dict[str, Any] = {}
+
+SUBMIT_OUTCOME_ACCEPTED = "ACCEPTED"
+SUBMIT_OUTCOME_VENUE_REJECTED = "VENUE_REJECTED"
+SUBMIT_OUTCOME_EXCEPTION = "EXCEPTION"
+SUBMIT_OUTCOME_TIMEOUT = "TIMEOUT"
+SUBMIT_OUTCOME_GUARD_REFUSED = "GUARD_REFUSED"
+
+
+def _next(name: str) -> int:
+    import itertools
+    return next(_SEQS.setdefault(name, itertools.count(1)))
+
+
+def next_step_id() -> int:
+    return _next("step_id")
+
+
+def _next_submit_seq() -> int:
+    return _next("submit_evidence")
+
+
+#: what an exception message must never carry into a log line
+_REDACT_PATTERNS = (
+    r"(?i)(authorization|bearer|api[-_ ]?key|secret|token|"
+    r"signature|passw(or)?d|cookie|x-[a-z-]+)\s*[:=]?\s*\S+",
+    r"0x[0-9a-fA-F]{8,}",                                     # wallet / hex ids
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",                         # uuids (accounts)
+    r"[A-Za-z0-9+/_=-]{32,}",                                  # keys, sigs, b64
+    r"\d{8,}",                                                 # account numbers
+)
+
+
+def safe_exception_text(exc: BaseException, limit: int = 160) -> str:
+    """Exception message with anything credential- or identity-shaped
+    redacted. Never raises."""
+    try:
+        import re
+        msg = str(exc)
+        for rx in _REDACT_PATTERNS:
+            msg = re.sub(rx, "<redacted>", msg)
+        return msg[:limit]
+    except Exception:                                          # noqa: BLE001
+        return "<unprintable>"
+
+
+def _is_timeout(exc: BaseException) -> bool:
+    try:
+        import socket
+        if isinstance(exc, (TimeoutError, socket.timeout)):
+            return True
+    except Exception:                                          # noqa: BLE001
+        pass
+    return "timeout" in type(exc).__name__.lower() \
+        or "timed out" in str(exc).lower()
+
+
+def emit_submit_evidence(outcome: str, doc: Mapping[str, Any],
+                         step_id: Any) -> None:
+    """Print one L5_BTC5M_SUBMIT_EVIDENCE line. Never raises."""
+    try:
+        line = dict(doc)
+        line.update({"outcome": outcome, "seq": _next_submit_seq(),
+                     "step_id": step_id, "proc": EVIDENCE_PROC})
+        print("L5_BTC5M_SUBMIT_EVIDENCE %s" % json.dumps(
+            line, sort_keys=True, default=str), flush=True)
+    except Exception:                                          # noqa: BLE001
+        pass
+
+
 _COMPLETION_VERDICT_KEYS = (
     "why", "side", "price", "qty", "pair_cost", "cross", "cross_why",
     "cross_ask", "cross_limit", "cross_fee_per_share",
@@ -3698,6 +3781,19 @@ class Btc5mExecutor:
                now: Optional[dt.datetime], report: Dict[str, Any]) -> None:
         def refuse(why: str, **more: Any) -> None:
             report["refused"].append(dict(more, order=dict(order), reason=why))
+            #: SUBMIT_UNCERTAIN is logged at the venue call with its cause
+            if why != "SUBMIT_UNCERTAIN" and submit_evidence_log_on():
+                try:
+                    emit_submit_evidence(SUBMIT_OUTCOME_GUARD_REFUSED, {
+                        "market": market,
+                        "client_order_id": more.get("client_order_id"),
+                        "side": order.get("side"),
+                        "price": str(order.get("price")),
+                        "qty": str(order.get("qty")),
+                        "post_only": order.get("post_only"),
+                        "refusal": why}, getattr(self, "_step_id", None))
+                except Exception:                              # noqa: BLE001
+                    pass
 
         #: THE CROSSING PERMISSION, computed here and nowhere else. A
         #: maker order never reaches any of this. Held inventory comes
@@ -4088,28 +4184,43 @@ class Btc5mExecutor:
             return refuse("LEDGER_WRITE_FAILED")
         _ev_on = submit_evidence_log_on()
         _t_send = dt.datetime.now(dt.timezone.utc).timestamp() if _ev_on else 0.0
+
+        def _evidence(outcome: str, ack: Any, **extra: Any) -> None:
+            if not _ev_on:
+                return
+            try:
+                doc = submit_evidence_doc(
+                    market, coid, intent, getattr(self, "_step_book", None),
+                    _t_send, dt.datetime.now(dt.timezone.utc).timestamp(), ack)
+                doc.update(extra)
+                emit_submit_evidence(outcome, doc,
+                                     getattr(self, "_step_id", None))
+            except Exception:                                  # noqa: BLE001
+                pass
+
         try:
             ack = self.transport.submit(dict(intent))
         except Exception as exc:                               # noqa: BLE001
             # sent or not, we cannot tell. Never sent again.
+            if _ev_on:
+                _evidence(SUBMIT_OUTCOME_TIMEOUT if _is_timeout(exc)
+                          else SUBMIT_OUTCOME_EXCEPTION, None,
+                          exc_type=type(exc).__name__,
+                          exc_message=safe_exception_text(exc))
             self._uncertain(coid, "SUBMIT_RAISED:%s" % type(exc).__name__)
             self._save_or_halt()
             return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
                           detail=type(exc).__name__)
-        if _ev_on:
-            try:
-                print("L5_BTC5M_SUBMIT_EVIDENCE %s" % json.dumps(
-                    submit_evidence_doc(market, coid, intent,
-                                        getattr(self, "_step_book", None),
-                                        _t_send, dt.datetime.now(dt.timezone.utc).timestamp(), ack),
-                    sort_keys=True, default=str), flush=True)
-            except Exception:                                  # noqa: BLE001
-                pass
         vid = None
         if isinstance(ack, Mapping):
             vid = _first(ack, ("order_id", "id", "orderId"))
             if vid is None and isinstance(ack.get("order"), Mapping):
                 vid = _first(ack["order"], ("id", "order_id", "orderId"))
+        if _ev_on:
+            _evidence(SUBMIT_OUTCOME_ACCEPTED if vid
+                      else SUBMIT_OUTCOME_VENUE_REJECTED, ack,
+                      venue_order_id=str(vid) if vid else None,
+                      ack_type=type(ack).__name__)
         if not vid:
             self._uncertain(coid, "SUBMIT_RETURNED_NO_ORDER_ID")
             self._save_or_halt()
@@ -4483,6 +4594,8 @@ class Btc5mExecutor:
              exposure_ceiling_usd: Any = None) -> Dict[str, Any]:
         """Poll, decide, cancel, place. One pass; returns what happened."""
         now = self._now()
+        #: logging only: the id every evidence line of this step carries
+        self._step_id = next_step_id() if submit_evidence_log_on() else None
         report: Dict[str, Any] = {
             "market": market, "action": None, "why": None, "placed": [],
             "cancelled": [], "refused": [], "would_submit": [], "fills": [],
