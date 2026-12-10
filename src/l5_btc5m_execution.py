@@ -911,6 +911,42 @@ CAMPAIGN_LOSS_BASIS = "GROSS_LOSSES"
 #: campaign in this process: gross losses never shrink, so the room it
 #: measured cannot come back without a new owner document and a restart.
 CAMPAIGN_TERMINAL_REFUSAL = "CAMPAIGN_LOSS_HALT:CAMPAIGN_LOSS_EXHAUSTED"
+#: THE CONSECUTIVE-LOSS STOP (larger-package, 2026-12-10). Optional halt
+#: document fields `stop_consecutive_losses` (int K, 2..CONSEC_STOP_MAX_K)
+#: and `stop_loss_per_window_usd` (positive, <= CAMPAIGN_LOSS_MAX_USD):
+#: when K consecutive SETTLED campaign windows (settlement order, from the
+#: durable ledger) each resulted <= -stop_loss_per_window_usd, the verdict
+#: refuses CONSECUTIVE_LOSS_STOP. Any such run anywhere in the campaign
+#: counts, so a later result can never clear it; being recomputed from the
+#: durable ledger it holds across a restart. It latches the same terminal
+#: as CAMPAIGN_LOSS_EXHAUSTED (submit pause + exact-id cancel of our own
+#: resting orders). Only a new owner document can lift it. Both fields
+#: absent: no stop (legacy documents unchanged); one without the other, or
+#: out of range: the document is refused.
+CONSEC_STOP_K_FIELD = "stop_consecutive_losses"
+CONSEC_STOP_USD_FIELD = "stop_loss_per_window_usd"
+CONSEC_STOP_MAX_K = 24
+CONSEC_STOP_REASON = "CONSECUTIVE_LOSS_STOP"
+CAMPAIGN_CONSEC_TERMINAL_REFUSAL = "CAMPAIGN_LOSS_HALT:%s" % CONSEC_STOP_REASON
+CAMPAIGN_TERMINAL_REFUSALS = (CAMPAIGN_TERMINAL_REFUSAL,
+                              CAMPAIGN_CONSEC_TERMINAL_REFUSAL)
+
+
+def consecutive_stop_params(doc: Any) -> Any:
+    """(K, usd) when the document configures the stop, None when it does
+    not, "UNREADABLE" when it does so incompletely or out of range."""
+    if not isinstance(doc, Mapping):
+        return None
+    k, u = doc.get(CONSEC_STOP_K_FIELD), doc.get(CONSEC_STOP_USD_FIELD)
+    if k is None and u is None:
+        return None
+    if isinstance(k, bool) or not isinstance(k, int) \
+            or not (2 <= k <= CONSEC_STOP_MAX_K):
+        return "UNREADABLE"
+    usd = _dec(u) if isinstance(u, str) else None
+    if usd is None or not (ZERO < usd <= CAMPAIGN_LOSS_MAX_USD):
+        return "UNREADABLE"
+    return (k, usd)
 
 
 def campaign_loss_halt_doc() -> Any:
@@ -956,10 +992,15 @@ def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
         return no("CAMPAIGN_LOSS_HALT_NOT_YET_VALID", **out)
     if at >= exp:
         return no("CAMPAIGN_LOSS_HALT_EXPIRED", **out)
+    stop = consecutive_stop_params(doc)
+    if stop == "UNREADABLE":
+        return no("CAMPAIGN_LOSS_HALT_STOP_UNREADABLE", **out)
     if not isinstance(history, Mapping):
         return no("CAMPAIGN_HISTORY_UNREADABLE", **out)
     lost = ZERO
     counted: Dict[str, str] = {}
+    #: (settled at, market, result) of every campaign window, for the stop
+    seq: list = []
     for market in sorted(venue):
         v = _dec(venue[market])
         if v is None:
@@ -975,6 +1016,7 @@ def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
         loss = min(ZERO, o, v)
         lost -= loss
         counted[str(market)] = _s(loss)
+        seq.append((own.get("at"), str(market), min(o, v)))
     for market, row in sorted(history.items()):
         if market in venue or not isinstance(row, Mapping):
             continue
@@ -991,7 +1033,25 @@ def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
         loss = min(ZERO, o)
         lost -= loss
         counted[str(market)] = _s(loss)
+        seq.append((when, str(market), o))
     room = cap - lost
+    if stop is not None:
+        k, usd = stop
+        if any(not isinstance(w, dt.datetime) for w, _m, _o in seq):
+            return no("CAMPAIGN_HISTORY_UNREADABLE", **out)
+        run, worst = [], []
+        for _w, m, o in sorted(seq, key=lambda r: (r[0], r[1])):
+            run = run + [m] if o <= -usd else []
+            if len(run) >= k and not worst:
+                worst = list(run)
+        out.update(stop_consecutive_losses=k,
+                   stop_loss_per_window_usd=_s(usd),
+                   consecutive_losses_now=len(run))
+        if worst:
+            return no(CONSEC_STOP_REASON, lost_usd=_s(lost),
+                      room_usd=_s(room), gross_lost_usd=_s(lost),
+                      gross_room_usd=_s(room), loss_basis=CAMPAIGN_LOSS_BASIS,
+                      stop_markets=worst, **out)
     #: THE BASIS IS NAMED, not changed: only losing windows count (a
     #: winning window does not give room back), so `lost_usd` is GROSS.
     out.update(lost_usd=_s(lost), room_usd=_s(room), markets=counted,
@@ -3850,7 +3910,7 @@ class Btc5mExecutor:
                now: Optional[dt.datetime], report: Dict[str, Any]) -> None:
         def refuse(why: str, **more: Any) -> None:
             report["refused"].append(dict(more, order=dict(order), reason=why))
-            if why == CAMPAIGN_TERMINAL_REFUSAL \
+            if why in CAMPAIGN_TERMINAL_REFUSALS \
                     and getattr(self, "_campaign_terminal", None) is None:
                 _d = more.get("detail") if isinstance(
                     more.get("detail"), Mapping) else {}
@@ -4783,6 +4843,25 @@ class Btc5mExecutor:
             except Exception as exc:                           # noqa: BLE001
                 _sync = {"ok": False, "reason": type(exc).__name__}
             report["exposure"]["reservation_sync"] = _sync
+        #: THE CONSECUTIVE-LOSS STOP is checked every step, not only when
+        #: an order is attempted: after a restart with resting orders and
+        #: no new decision it must still pause and cancel.
+        if getattr(self, "_campaign_terminal", None) is None:
+            _hd = campaign_loss_halt_doc()
+            if consecutive_stop_params(_hd) not in (None, "UNREADABLE"):
+                _cv = campaign_loss_verdict(_hd, self.settled_history(), now)
+                if _cv.get("reason") == CONSEC_STOP_REASON:
+                    self._campaign_terminal = {
+                        "reason": CAMPAIGN_CONSEC_TERMINAL_REFUSAL,
+                        "campaign_id": _cv.get("campaign_id"),
+                        "loss_basis": _cv.get("loss_basis"),
+                        "gross_lost_usd": _cv.get("gross_lost_usd"),
+                        "gross_room_usd": _cv.get("gross_room_usd"),
+                        "max_loss_usd": _cv.get("max_loss_usd"),
+                        "stop_markets": _cv.get("stop_markets"),
+                        "market": market,
+                        "at": now.isoformat() if now is not None else None,
+                        "logged": False}
         #: CAMPAIGN TERMINAL: once the campaign loss halt has refused as
         #: exhausted, nothing is decided or submitted again by this
         #: process. Our resting orders are withdrawn by exact id and the
@@ -5106,11 +5185,12 @@ class Btc5mExecutor:
             try:
                 print("L5_BTC5M_CAMPAIGN_TERMINAL %s" % json.dumps(dict(
                     report["campaign_terminal"],
-                    note=("campaign loss halt exhausted (gross losses); "
+                    note=("campaign loss halt terminal (%s); "
                           "no further submissions in this process, resting "
                           "orders cancelled by exact id, process stays up "
                           "disarmed for the watchdog registry; nothing "
-                          "rearms")), sort_keys=True, default=str),
+                          "rearms" % term.get("reason"))),
+                    sort_keys=True, default=str),
                       flush=True)
             except Exception:                                  # noqa: BLE001
                 pass

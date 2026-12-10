@@ -1,0 +1,35 @@
+{
+  "campaign_id": "btc5m-larger-20261210-2200z",
+  "t0_utc": "2026-12-10T22:00:00Z",
+  "windows": 24,
+  "campaign_document_sha256": "9a85a1254a368fcbdb492ed9b6f6933015a00f5380c8c0bf0eac5ad01fe870cf",
+  "variables": {
+    "L5_BTC5M_ACCUMULATION_DOC_SHA256": "9a85a1254a368fcbdb492ed9b6f6933015a00f5380c8c0bf0eac5ad01fe870cf",
+    "L5_PERSISTENT_ENVELOPE": "{\"approved\":true,\"mode\":\"PERSISTENT\",\"deployment\":\"<L5_DEPLOYMENT_ID>\",\"strategies\":[\"STRADDLE\",\"ACCUMULATE\"],\"series\":[\"cpc-btc-updown-5m-\"],\"taker_allowed\":false,\"max_aggregate_usd\":\"2.00\",\"max_per_market_usd\":\"2.00\",\"max_daily_loss_usd\":\"5.00\",\"expires_utc\":\"2026-12-11T00:00:00Z\",\"nonce\":\"btc5m-larger-20261210-2200z-env-4f77d56a\"}",
+    "L5_CAMPAIGN_APPROVAL_BTC5M": "{\"approved\":true,\"nonce\":\"btc5m-larger-20261210-2200z-appr-47372f5f\",\"series\":\"cpc-btc-updown-5m-\",\"issued_utc\":\"2026-12-10T21:40:00Z\",\"expires_utc\":\"2026-12-11T00:00:00Z\",\"starts_utc\":\"2026-12-10T22:00:00Z\",\"last_open_utc\":\"2026-12-10T23:55:00Z\",\"window_starts\":[\"2026-12-10T22:00:00Z\",\"2026-12-10T22:05:00Z\",\"2026-12-10T22:10:00Z\",\"2026-12-10T22:15:00Z\",\"2026-12-10T22:20:00Z\",\"2026-12-10T22:25:00Z\",\"2026-12-10T22:30:00Z\",\"2026-12-10T22:35:00Z\",\"2026-12-10T22:40:00Z\",\"2026-12-10T22:45:00Z\",\"2026-12-10T22:50:00Z\",\"2026-12-10T22:55:00Z\",\"2026-12-10T23:00:00Z\",\"2026-12-10T23:05:00Z\",\"2026-12-10T23:10:00Z\",\"2026-12-10T23:15:00Z\",\"2026-12-10T23:20:00Z\",\"2026-12-10T23:25:00Z\",\"2026-12-10T23:30:00Z\",\"2026-12-10T23:35:00Z\",\"2026-12-10T23:40:00Z\",\"2026-12-10T23:45:00Z\",\"2026-12-10T23:50:00Z\",\"2026-12-10T23:55:00Z\"],\"max_windows\":24,\"max_total_exposure_usd\":\"2.00\",\"max_daily_loss_usd\":\"5.00\"}",
+    "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN": "{\"class\":\"BEHAVIOUR_PROBE_CAMPAIGN_EV_UNPROVEN\",\"acknowledgement\":\"ENTRY EV IS UNPROVEN. NO PAIRING RATE HAS BEEN MEASURED OR IS ASSERTED. EVERY LISTED WINDOW IS EXPECTED TO LOSE MONEY, UP TO max_window_loss_usd EACH AND max_campaign_loss_usd IN TOTAL.\",\"entry_ev\":\"UNPROVEN\",\"markets\":[\"cpc-btc-updown-5m-2026-12-10-2200z\",\"cpc-btc-updown-5m-2026-12-10-2205z\",\"cpc-btc-updown-5m-2026-12-10-2210z\",\"cpc-btc-updown-5m-2026-12-10-2215z\",\"cpc-btc-updown-5m-2026-12-10-2220z\",\"cpc-btc-updown-5m-2026-12-10-2225z\",\"cpc-btc-updown-5m-2026-12-10-2230z\",\"cpc-btc-updown-5m-2026-12-10-2235z\",\"cpc-btc-updown-5m-2026-12-10-2240z\",\"cpc-btc-updown-5m-2026-12-10-2245z\",\"cpc-btc-updown-5m-2026-12-10-2250z\",\"cpc-btc-updown-5m-2026-12-10-2255z\",\"cpc-btc-updown-5m-2026-12-10-2300z\",\"cpc-btc-updown-5m-2026-12-10-2305z\",\"cpc-btc-updown-5m-2026-12-10-2310z\",\"cpc-btc-updown-5m-2026-12-10-2315z\",\"cpc-btc-updown-5m-2026-12-10-2320z\",\"cpc-btc-updown-5m-2026-12-10-2325z\",\"cpc-btc-updown-5m-2026-12-10-2330z\",\"cpc-btc-updown-5m-2026-12-10-2335z\",\"cpc-btc-updown-5m-2026-12-10-2340z\",\"cpc-btc-updown-5m-2026-12-10-2345z\",\"cpc-btc-updown-5m-2026-12-10-2350z\",\"cpc-btc-updown-5m-2026-12-10-2355z\"],\"issued_utc\":\"2026-12-10T21:40:00Z\",\"expires_utc\":\"2026-12-11T00:00:00Z\",\"max_window_loss_usd\":\"0.50\",\"max_campaign_loss_usd\":\"2.00\",\"nonce\":\"btc5m-larger-20261210-2200z-probe-9456864f\",\"completion\":\"PAYOFF_AWARE_BOUNDED\",\"accumulation\":\"ALL_WINDOWS\"}",
+    "L5_BTC5M_CAMPAIGN_LOSS_HALT": "{\"campaign_id\":\"btc5m-larger-20261210-2200z\",\"started_utc\":\"2026-12-10T21:40:00Z\",\"issued_utc\":\"2026-12-10T21:40:00Z\",\"expires_utc\":\"2026-12-11T00:00:00Z\",\"max_loss_usd\":\"2.00\",\"venue_results\":{},\"stop_consecutive_losses\":3,\"stop_loss_per_window_usd\":\"0.15\"}",
+    "L5_BTC5M_NOT_AFTER": "2026-12-11T00:00:00Z",
+    "L5_LIVE_AUTH_NOT_AFTER": "2026-12-11T00:00:00Z",
+    "L5_LIVE_AUTH_MAX_WINDOWS": "24",
+    "L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD": "0.50",
+    "L5_WINDOW_BUDGET_EXACT": "ON",
+    "L5_BTC5M_DYNAMIC_SIZING": "OFF",
+    "L5_BTC5M_TAKER_COMPLETION": "NO",
+    "L5_BTC5M_DYNAMIC_ACCUM": "ON",
+    "L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD": "0.40",
+    "L5_BTC5M_MAX_ORDERS_PER_WINDOW": "40",
+    "L5_LIVE_AUTH_MAX_SUBMISSIONS": "960",
+    "L5_LIVE_AUTH_MAX_REPLACE": "960"
+  },
+  "also": {
+    "L5_BTC5M_CAMPAIGN": "ON",
+    "L5_BTC5M_ACCUMULATION": "ALL",
+    "PMUS_Q1_ARM": "owner sets it equal to the existing PMUS_Q1_SESSION_ID; never printed here",
+    "note": "generated offline; arms nothing. Owner approval for an exact SHA is required before any value is set."
+  },
+  "validation": {
+    "ok": true,
+    "failures": []
+  }
+}

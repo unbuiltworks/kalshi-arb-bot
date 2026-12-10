@@ -51,9 +51,30 @@ N_WINDOWS = 12
 #: NO DEFAULT (owner #251 16:37Z): the campaign loss cap is sized to the
 #: FRESH remaining room the owner supplies (--campaign-loss-usd). It may
 #: never exceed the previously approved ceiling below.
-CAMPAIGN_LOSS_CEILING_USD = "0.60"
+#:
+#: LARGER PACKAGE (2026-12-10, LARGER_PACKAGE.md): the HARD upper ceilings
+#: are raised to the owner's package (campaign loss 2.00, exposure 2.00,
+#: window loss 0.50). They are ceilings, not defaults: every value is still
+#: the owner's explicit flag, and the legacy defaults below are unchanged.
+CAMPAIGN_LOSS_CEILING_USD = "2.00"
+#: hard ceiling for --exposure-usd (envelope aggregate/per-market and the
+#: approval's max_total_exposure_usd)
+CAMPAIGN_EXPOSURE_CEILING_USD = "2.00"
+#: legacy default exposure when --exposure-usd is not given
 CAMPAIGN_EXPOSURE_USD = "0.60"
-MAX_WINDOW_LOSS_CEILING_USD = "0.20"
+#: hard ceiling for an EXPLICIT --window-loss-usd
+MAX_WINDOW_LOSS_CEILING_USD = "0.50"
+#: the per-window cap derived when --window-loss-usd is not given (legacy)
+DEFAULT_WINDOW_LOSS_USD = "0.20"
+#: hard ceiling for --daily-loss-usd: the envelope's own code ceiling (and
+#: never above the approval gate's)
+DAILY_LOSS_CEILING_USD = str(min(PMODE.MAX_DAILY_LOSS_USD,
+                                 CA.MAX_DAILY_LOSS_USD))
+#: hard ceilings for the per-window unmatched cap (never above the window
+#: loss cap; the lane clamps to its own ceiling as well)
+MAX_UNMATCHED_CEILING_USD = "0.40"
+#: consecutive-loss stop (X.CONSEC_STOP_*): K and the per-window loss
+STOP_K_RANGE = (2, 6)
 TAKER_ALLOWED = True
 WINDOW = dt.timedelta(seconds=300)
 
@@ -119,10 +140,11 @@ def loss_limits(loss_usd, window_loss_usd=None):
         raise SystemExit("--campaign-loss-usd above the approved ceiling "
                          "%s; a higher limit needs owner approval"
                          % CAMPAIGN_LOSS_CEILING_USD)
-    w = min(v, D(MAX_WINDOW_LOSS_CEILING_USD))
+    w = min(v, D(DEFAULT_WINDOW_LOSS_USD))
     if window_loss_usd is not None and str(window_loss_usd).strip():
-        #: an explicit, TIGHTER per-window cap (owner #251 21:30Z: no
-        #: looser than 0.0807); it can only lower the derived one
+        #: an explicit per-window cap: never above min(campaign, the hard
+        #: window ceiling); it is the owner's figure, never a default
+        w = min(v, D(MAX_WINDOW_LOSS_CEILING_USD))
         try:
             wv = D(str(window_loss_usd).strip())
         except Exception:                                  # noqa: BLE001
@@ -134,6 +156,73 @@ def loss_limits(loss_usd, window_loss_usd=None):
     if v != v.quantize(D("0.0001")):
         raise SystemExit("--campaign-loss-usd: at most 4 decimals")
     return str(v), str(w)
+
+
+def _usd(name, raw, ceiling, default=None):
+    """A positive dollar flag, at most 4 decimals, never above `ceiling`."""
+    if raw is None or str(raw).strip() == "":
+        if default is None:
+            raise SystemExit("%s is required" % name)
+        raw = default
+    try:
+        v = D(str(raw).strip())
+    except Exception:                                      # noqa: BLE001
+        raise SystemExit("%s unreadable" % name)
+    if not v.is_finite() or v <= 0 or v != v.quantize(D("0.0001")):
+        raise SystemExit("%s must be positive with at most 4 decimals"
+                         % name)
+    if v > D(ceiling):
+        raise SystemExit("%s above the code ceiling %s" % (name, ceiling))
+    return v
+
+
+def exposure_limit(exposure_usd=None) -> str:
+    """Envelope aggregate/per-market and approval exposure. Legacy default
+    0.60; never above CAMPAIGN_EXPOSURE_CEILING_USD."""
+    return str(_usd("--exposure-usd", exposure_usd,
+                    CAMPAIGN_EXPOSURE_CEILING_USD, CAMPAIGN_EXPOSURE_USD))
+
+
+def daily_limit(daily_usd, loss: str, exposure: str) -> str:
+    """The daily ceiling (envelope and approval max_daily_loss_usd).
+
+    Not given: the campaign loss (legacy). Given: at most the code ceiling
+    and AT LEAST campaign loss + exposure -- the envelope's
+    WORST_CASE_DAILY_LOSS is realized-today loss + at-risk exposure + the
+    order, so on a fresh day (realized 0) the campaign can lose its whole
+    allowance while still holding its whole exposure."""
+    if daily_usd is None or str(daily_usd).strip() == "":
+        return loss
+    v = _usd("--daily-loss-usd", daily_usd, DAILY_LOSS_CEILING_USD)
+    need = D(loss) + D(exposure) - D("0")
+    if v < need:
+        raise SystemExit("--daily-loss-usd %s below campaign loss %s + "
+                         "exposure %s = %s (envelope worst case)"
+                         % (v, loss, exposure, need))
+    return str(v)
+
+
+def _pos_int(name, raw, lo=1, hi=None):
+    try:
+        v = int(str(raw).strip())
+    except (TypeError, ValueError):
+        raise SystemExit("%s must be an integer" % name)
+    if v < lo or (hi is not None and v > hi):
+        raise SystemExit("%s out of range [%s, %s]" % (name, lo, hi))
+    return v
+
+
+def stop_fields(stop_k=None, stop_usd=None, wloss=None) -> dict:
+    """Consecutive-loss stop fields for the halt document, or {}."""
+    if stop_k is None and stop_usd is None:
+        return {}
+    if stop_k is None or stop_usd is None:
+        raise SystemExit("--stop-consecutive-losses and "
+                         "--stop-loss-per-window-usd go together")
+    k = _pos_int("--stop-consecutive-losses", stop_k, *STOP_K_RANGE)
+    u = _usd("--stop-loss-per-window-usd", stop_usd,
+             wloss if wloss is not None else MAX_WINDOW_LOSS_CEILING_USD)
+    return {X.CONSEC_STOP_K_FIELD: k, X.CONSEC_STOP_USD_FIELD: str(u)}
 
 
 def _taker_allowed(accumulation: bool, selective_taker: bool,
@@ -154,8 +243,24 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           maker_only: bool = False, recorder_url: str = None,
           window_loss_usd=None, accum_selection: bool = False,
           hybrid: str = None, accumulation_all: bool = False,
-          dynamic_accum: bool = False, dynamic_valuation: str = None) -> dict:
+          dynamic_accum: bool = False, dynamic_valuation: str = None,
+          exposure_usd=None, daily_loss_usd=None, unmatched_usd=None,
+          orders_per_window=None, max_submissions=None, max_replace=None,
+          stop_k=None, stop_usd=None) -> dict:
     loss, wloss = loss_limits(loss_usd, window_loss_usd)
+    expo = exposure_limit(exposure_usd)
+    daily = daily_limit(daily_loss_usd, loss, expo)
+    stop = stop_fields(stop_k, stop_usd, wloss)
+    unm = None
+    if unmatched_usd is not None:
+        unm = _usd("--unmatched-usd", unmatched_usd,
+                   min(D(MAX_UNMATCHED_CEILING_USD), D(wloss)))
+    budgets = {}
+    for env, raw in (("L5_BTC5M_MAX_ORDERS_PER_WINDOW", orders_per_window),
+                     ("L5_LIVE_AUTH_MAX_SUBMISSIONS", max_submissions),
+                     ("L5_LIVE_AUTH_MAX_REPLACE", max_replace)):
+        if raw is not None:
+            budgets[env] = str(_pos_int(env, raw, 1, 4000))
     if accumulation_all and not accumulation:
         raise SystemExit("accumulation_all needs accumulation")
     if dynamic_accum and not accumulation:
@@ -180,9 +285,9 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "series": [SERIES],
         "taker_allowed": _taker_allowed(accumulation, selective_taker,
                                         maker_only),
-        "max_aggregate_usd": CAMPAIGN_EXPOSURE_USD,
-        "max_per_market_usd": CAMPAIGN_EXPOSURE_USD,
-        "max_daily_loss_usd": loss,
+        "max_aggregate_usd": expo,
+        "max_per_market_usd": expo,
+        "max_daily_loss_usd": daily,
         "expires_utc": _z(end), "nonce": nonce("env")}
     approval = {
         "approved": True, "nonce": nonce("appr"), "series": SERIES,
@@ -190,8 +295,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "starts_utc": _z(t0), "last_open_utc": _z(starts[-1]),
         "window_starts": [_z(t) for t in starts],
         "max_windows": n,
-        "max_total_exposure_usd": CAMPAIGN_EXPOSURE_USD,
-        "max_daily_loss_usd": loss}
+        "max_total_exposure_usd": expo,
+        "max_daily_loss_usd": daily}
     probe = {
         "class": PROBE.CAMPAIGN_CLASS,
         "acknowledgement": PROBE.CAMPAIGN_ACKNOWLEDGEMENT,
@@ -207,7 +312,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
                                  PROBE.ACCUMULATION_SCHEDULE)
     halt = {"campaign_id": tag, "started_utc": _z(issued),
             "issued_utc": _z(issued), "expires_utc": _z(end),
-            "max_loss_usd": loss, "venue_results": {}}
+            "max_loss_usd": loss, "venue_results": {}, **stop}
     c = lambda d: json.dumps(d, separators=(",", ":"))  # noqa: E731
     extra = ({"L5_BTC5M_ACCUMULATION_DOC_SHA256":
               PROBE.campaign_document_sha256(c(probe))}
@@ -247,6 +352,9 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         **({"L5_BTC5M_RECORDER_GATE": "ON",
             "L5_BTC5M_RECORDER_FRESHNESS_URL": recorder_url}
            if recorder_url else {}),
+        **({"L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD": str(unm)}
+           if unm is not None else {}),
+        **budgets,
     }
 
 
@@ -282,8 +390,12 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
              accumulation: bool = False,
              selective_taker: bool = False, loss_usd=None,
              maker_only: bool = False, recorder_url: str = None,
-             window_loss_usd=None) -> list:
+             window_loss_usd=None, exposure_usd=None, daily_loss_usd=None,
+             stop_k=None, stop_usd=None) -> list:
     loss, wloss = loss_limits(loss_usd, window_loss_usd)
+    expo = exposure_limit(exposure_usd)
+    daily = daily_limit(daily_loss_usd, loss, expo)
+    stop = stop_fields(stop_k, stop_usd, wloss)
     """Every document through the release's own parsers. Returns a list of
     failures (empty = valid)."""
     bad = []
@@ -312,8 +424,9 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
                     and s["strategies"] == ((STRATEGY, "ACCUMULATE")
                                             if accumulation else (STRATEGY,))
                     and s["series"] == (SERIES,)
-                    and s["max_aggregate_usd"] == D(CAMPAIGN_EXPOSURE_USD)
-                    and s["max_daily_loss_usd"] == D(loss)):
+                    and s["max_aggregate_usd"] == D(expo)
+                    and s["max_per_market_usd"] == D(expo)
+                    and s["max_daily_loss_usd"] == D(daily)):
                 bad.append(("envelope_scope", _z(t), "LIMITS_DIFFER"))
         a = CA.ApprovalGate(_Store(), max_age_s=CA.MAX_CAMPAIGN_S,
                             now_fn=lambda at=at: at).state()
@@ -323,8 +436,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
             sc = a["scope"]
             if any(sc["clamped"].values()) or sc["max_windows"] != n \
                     or sc["series"] != X.MARKET_PREFIX \
-                    or D(sc["max_total_exposure_usd"]) != D(CAMPAIGN_EXPOSURE_USD) \
-                    or D(sc["max_daily_loss_usd"]) != D(loss):
+                    or D(sc["max_total_exposure_usd"]) != D(expo) \
+                    or D(sc["max_daily_loss_usd"]) != D(daily):
                 bad.append(("approval_scope", _z(t), "CLAMPED_OR_DIFFERS"))
         p = PROBE.read_campaign_document(slug(t), at, env=env)
         if not p.get("ok"):
@@ -335,7 +448,28 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
         h = X.campaign_loss_verdict(halt, {}, at)
         if not h.get("ok") or D(h["max_loss_usd"]) != D(loss):
             bad.append(("loss_halt", _z(t), h.get("reason")))
+        elif stop and (h.get("stop_consecutive_losses")
+                       != stop[X.CONSEC_STOP_K_FIELD]
+                       or D(h["stop_loss_per_window_usd"])
+                       != D(stop[X.CONSEC_STOP_USD_FIELD])):
+            bad.append(("loss_halt_stop", _z(t), "STOP_NOT_READ"))
     bad += window_count_failures(pkg, n)
+    if not stop and (X.CONSEC_STOP_K_FIELD in halt
+                     or X.CONSEC_STOP_USD_FIELD in halt):
+        bad.append(("loss_halt_stop", None, "UNEXPECTED_STOP_FIELDS"))
+    #: the envelope worst case and the code ceilings, re-checked on output
+    if D(env_doc["max_daily_loss_usd"]) > D(DAILY_LOSS_CEILING_USD) \
+            or D(env_doc["max_aggregate_usd"]) \
+            > D(CAMPAIGN_EXPOSURE_CEILING_USD) \
+            or D(str(halt["max_loss_usd"])) > D(CAMPAIGN_LOSS_CEILING_USD):
+        bad.append(("ceilings", None, "ABOVE_CODE_CEILING"))
+    if daily_loss_usd is not None and D(env_doc["max_daily_loss_usd"]) < \
+            D(str(halt["max_loss_usd"])) + D(env_doc["max_aggregate_usd"]):
+        bad.append(("envelope_worst_case", None, "DAILY_BELOW_LOSS_PLUS_EXPOSURE"))
+    unm = pkg.get("L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD")
+    if unm is not None and (D(unm) > D(wloss)
+                            or D(unm) > X.STRADDLE_MAX_UNMATCHED_USD_CEILING):
+        bad.append(("unmatched", unm, "ABOVE_WINDOW_LOSS_OR_CEILING"))
     # lane ceiling == document ceiling; halt max <= document campaign cap
     pdoc = json.loads(pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"])
     lane = pkg.get("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD")
@@ -425,7 +559,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     return bad
 
 
-def daily_headroom_failures(pkg: dict, day_realized_usd) -> list:
+def daily_headroom_failures(pkg: dict, day_realized_usd,
+                            worst_case: bool = False) -> list:
     """The daily ceiling must leave the WHOLE campaign allowance after the
     losses already realized today (UTC). 2026-12-10 18:10Z: a package with
     daily ceiling 0.087 was armed after -0.1757 had settled that day; every
@@ -448,12 +583,17 @@ def daily_headroom_failures(pkg: dict, day_realized_usd) -> list:
     for key in ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M"):
         cap = D(str(json.loads(pkg[key])["max_daily_loss_usd"]))
         room = cap - lost
-        if room < halt:
+        need = halt
+        if worst_case and key == "L5_PERSISTENT_ENVELOPE":
+            #: the envelope's WORST_CASE_DAILY_LOSS also holds the at-risk
+            #: exposure against the daily ceiling
+            need = halt + D(str(json.loads(pkg[key])["max_aggregate_usd"]))
+        if room < need:
             bad.append(("daily_headroom", key,
                         "DAILY_CEILING_EXHAUSTED: ceiling %s - realized "
-                        "today %s = room %s < campaign loss %s; needs "
+                        "today %s = room %s < required %s; needs "
                         "ceiling >= %s (owner approval)"
-                        % (cap, lost, room, halt, lost + halt)))
+                        % (cap, lost, room, need, lost + need)))
     return bad
 
 
@@ -493,7 +633,7 @@ def main(argv=None) -> int:
                          "L5_BTC5M_RECORDER_GATE=ON with it")
     ap.add_argument("--window-loss-usd", default=None,
                     help="explicit per-window loss cap, at most the derived "
-                         "min(campaign, 0.20); the lane ceiling is set equal")
+                         "min(campaign, %s); the lane ceiling is set equal" % MAX_WINDOW_LOSS_CEILING_USD)
     ap.add_argument("--accum-selection", action="store_true",
                     help="L5_BTC5M_ACCUM_SELECTION=FLOOR_NO_UNDERDOG_HEAVY")
     ap.add_argument("--hybrid", default=None, choices=["A", "C"],
@@ -507,6 +647,28 @@ def main(argv=None) -> int:
     ap.add_argument("--dynamic-valuation", default=None,
                     choices=list(DYNAMIC_VALUATIONS),
                     help="L5_BTC5M_DYNAMIC_ACCUM_VALUATION")
+    ap.add_argument("--exposure-usd", default=None,
+                    help="envelope aggregate/per-market + approval exposure "
+                         "(default %s, ceiling %s)"
+                         % (CAMPAIGN_EXPOSURE_USD,
+                            CAMPAIGN_EXPOSURE_CEILING_USD))
+    ap.add_argument("--daily-loss-usd", default=None,
+                    help="envelope + approval daily ceiling (default = "
+                         "campaign loss); must be >= campaign loss + "
+                         "exposure and <= %s" % DAILY_LOSS_CEILING_USD)
+    ap.add_argument("--unmatched-usd", default=None,
+                    help="L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD (<= window "
+                         "loss and <= %s)" % MAX_UNMATCHED_CEILING_USD)
+    ap.add_argument("--orders-per-window", default=None,
+                    help="L5_BTC5M_MAX_ORDERS_PER_WINDOW")
+    ap.add_argument("--max-submissions", default=None,
+                    help="L5_LIVE_AUTH_MAX_SUBMISSIONS")
+    ap.add_argument("--max-replace", default=None,
+                    help="L5_LIVE_AUTH_MAX_REPLACE")
+    ap.add_argument("--stop-consecutive-losses", default=None,
+                    help="halt doc: stop after K consecutive settled "
+                         "windows each <= -stop-loss-per-window-usd")
+    ap.add_argument("--stop-loss-per-window-usd", default=None)
     ap.add_argument("--selective-taker", action="store_true",
                     help="separately-authorized config: envelope "
                          "taker_allowed + completion-only taker vars")
@@ -543,14 +705,25 @@ def main(argv=None) -> int:
                 accum_selection=a.accum_selection, hybrid=a.hybrid,
                 accumulation_all=a.accumulation_all,
                 dynamic_accum=a.dynamic_accum,
-                dynamic_valuation=a.dynamic_valuation)
+                dynamic_valuation=a.dynamic_valuation,
+                exposure_usd=a.exposure_usd, daily_loss_usd=a.daily_loss_usd,
+                unmatched_usd=a.unmatched_usd,
+                orders_per_window=a.orders_per_window,
+                max_submissions=a.max_submissions, max_replace=a.max_replace,
+                stop_k=a.stop_consecutive_losses,
+                stop_usd=a.stop_loss_per_window_usd)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
                    loss_usd=a.campaign_loss_usd,
                    maker_only=a.maker_only, recorder_url=a.recorder_url,
-                   window_loss_usd=a.window_loss_usd)
-    bad += daily_headroom_failures(pkg, a.day_realized_usd)
+                   window_loss_usd=a.window_loss_usd,
+                   exposure_usd=a.exposure_usd,
+                   daily_loss_usd=a.daily_loss_usd,
+                   stop_k=a.stop_consecutive_losses,
+                   stop_usd=a.stop_loss_per_window_usd)
+    bad += daily_headroom_failures(pkg, a.day_realized_usd,
+                                   worst_case=a.daily_loss_usd is not None)
     if a.live_max_windows not in (None, "unset"):
         bad += window_count_failures(pkg, a.windows,
                                      live_env_max_windows=a.live_max_windows)

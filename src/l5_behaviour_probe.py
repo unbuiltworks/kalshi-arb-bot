@@ -243,7 +243,15 @@ MAX_CAMPAIGN_WINDOWS = 24
 MAX_CAMPAIGN_SPAN_S = 2 * 3600
 #: owner decision 2026-11-21: raised from 0.60 so a 24-window campaign is not
 #: stopped by its own ceiling part-way (observed loss 0.02-0.03 a window)
-MAX_CAMPAIGN_LOSS_USD = D("1.50")
+#: LARGER PACKAGE (owner #251, 2026-12-10, LARGER_PACKAGE.md): raised
+#: 1.50 -> 2.00 for the $2 campaign-loss development package. Still a hard
+#: ceiling; the document, the code-enforced loss halt (<= this document)
+#: and the arming package's own ceiling (2.00) all bind as before.
+MAX_CAMPAIGN_LOSS_USD = D("2.00")
+#: the CAMPAIGN document's per-window ceiling (the single-window document
+#: keeps MAX_WINDOW_LOSS_USD = 0.45). 0.50 for the larger package; the lane
+#: ceiling (L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD) must equal the document.
+CAMPAIGN_MAX_WINDOW_LOSS_USD = D("0.50")
 #: named here because this module may not import the executor; a test holds
 #: it equal to `l5_btc5m_execution.CAMPAIGN_LOSS_HALT_ENV`.
 LOSS_HALT_ENV = "L5_BTC5M_CAMPAIGN_LOSS_HALT"
@@ -378,9 +386,9 @@ def read_campaign_document(market: Any, now: dt.datetime,
     cap = _dec(doc["max_window_loss_usd"])
     if cap is None or cap <= 0:
         return _no("PROBE_LOSS_CEILING_UNREADABLE")
-    if cap > MAX_WINDOW_LOSS_USD:
+    if cap > CAMPAIGN_MAX_WINDOW_LOSS_USD:
         return _no("PROBE_LOSS_CEILING_ABOVE_CODE_MAXIMUM",
-                   asked=str(cap), maximum=str(MAX_WINDOW_LOSS_USD))
+                   asked=str(cap), maximum=str(CAMPAIGN_MAX_WINDOW_LOSS_USD))
     total = _dec(doc["max_campaign_loss_usd"])
     if total is None or total <= 0:
         return _no("PROBE_CAMPAIGN_LOSS_CEILING_UNREADABLE")

@@ -198,7 +198,7 @@ def test_loss_cap_is_required_and_sized_to_fresh_room():
     with pytest.raises(SystemExit):
         PKG.loss_limits(None)
     with pytest.raises(SystemExit):
-        PKG.loss_limits("0.61")            # never above the approved ceiling
+        PKG.loss_limits("2.01")            # never above the approved ceiling
     assert PKG.loss_limits("0.2566") == ("0.2566", "0.20")
     assert PKG.loss_limits("0.15") == ("0.15", "0.15")
     p = _pkg()

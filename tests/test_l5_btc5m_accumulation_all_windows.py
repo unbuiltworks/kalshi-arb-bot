@@ -145,7 +145,8 @@ def test_dynamic_flags_need_accumulation_and_known_valuation():
 
 def test_window_loss_above_derived_min_refused():
     with pytest.raises(SystemExit):
-        PKG.loss_limits("0.2878", "0.21")
+        PKG.loss_limits("2.00", "0.51")          # hard window ceiling 0.50
+    assert PKG.loss_limits("0.2878", "0.21") == ("0.2878", "0.21")
     assert PKG.loss_limits("0.2878", "0.20") == ("0.2878", "0.20")
     with pytest.raises(SystemExit):
         PKG.loss_limits("0.15", "0.20")          # min(campaign, 0.20)
