@@ -205,20 +205,20 @@ class TestTheProbability:
 class TestStaleAndMisalignedDataIsRejected:
     def test_a_stale_index_is_no_reference(self):
         s = flat(1200)
-        e = est(s, now=s[-1][0] + 1 + BR.MAX_AGE_S + 0.1)
+        e = est(s, now=s[-1][0] + BR.MAX_AGE_S + 0.1)
         assert e["ok"] is False and e["p_up"] is None
         assert e["reason"] == "INDEX_STALE"
         assert e["index_age_s"] == pytest.approx(BR.MAX_AGE_S + 0.1)
 
     def test_a_clock_that_disagrees_with_the_venues_is_no_reference(self):
         s = flat(1200)
-        e = est(s, now=s[-1][0] + 1 - BR.CLOCK_SKEW_S - 0.5)
+        e = est(s, now=s[-1][0] - BR.CLOCK_SKEW_S - 0.5)
         assert e["reason"] == "CLOCK_MISALIGNED" and e["p_up"] is None
 
     def test_just_inside_both_bounds_is_accepted(self):
         s = flat(1200)
-        assert est(s, now=s[-1][0] + 1 + BR.MAX_AGE_S - 0.1)["ok"]
-        assert est(s, now=s[-1][0] + 1 - BR.CLOCK_SKEW_S + 0.1)["ok"]
+        assert est(s, now=s[-1][0] + BR.MAX_AGE_S - 0.1)["ok"]
+        assert est(s, now=s[-1][0] - BR.CLOCK_SKEW_S + 0.1)["ok"]
 
     @pytest.mark.parametrize("kw,reason", [
         (dict(series=[]), "NO_INDEX"),
@@ -254,8 +254,8 @@ class TestStaleAndMisalignedDataIsRejected:
                 rtt_s=0.15)
         assert e["decision_t"] == s[-1][0] + 1.4
         assert e["bucket_t"] == s[-1][0]
-        assert e["index_age_s"] == pytest.approx(0.4)
-        assert e["receive_lag_s"] == pytest.approx(0.2)
+        assert e["index_age_s"] == pytest.approx(1.4)
+        assert e["receive_lag_s"] == pytest.approx(1.2)
         assert e["rtt_s"] == 0.15
         assert est(s, now=s[-1][0] + 99)["decision_t"] == s[-1][0] + 99
 
@@ -324,7 +324,7 @@ class TestTheFeed:
         e = r.estimate(SLUG, WS)
         assert e["ok"] and e["strike"] == 73118.92
         assert e["strike_source"] == "VENUE_PRICE_TO_BEAT"
-        assert e["index_age_s"] == pytest.approx(0.3)
+        assert e["index_age_s"] == pytest.approx(1.3)  # event-time age: now - T
 
     def test_later_polls_ask_only_for_what_is_new(self):
         r, venue, clock, s = feed()
