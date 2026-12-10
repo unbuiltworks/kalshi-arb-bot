@@ -111,7 +111,7 @@ def test_approved_package_validates(capsys):
     assert v["L5_BTC5M_TAKER_COMPLETION"] == "NO"
     assert v["L5_BTC5M_DYNAMIC_ACCUM"] == "ON"
     assert v["L5_BTC5M_DYNAMIC_ACCUM_VALUATION"] == "MODEL"
-    assert v["L5_BTC5M_DYNAMIC_SIZING"] == "ON"
+    assert v["L5_BTC5M_DYNAMIC_SIZING"] == "OFF"  # owner 12-10: core sizing off under dynamic accum
     assert v["L5_LIVE_AUTH_MAX_WINDOWS"] == "24"
     assert v["L5_BTC5M_HYBRID_EXEC"] == "C"
     assert v["L5_BTC5M_RECORDER_GATE"] == "ON"
