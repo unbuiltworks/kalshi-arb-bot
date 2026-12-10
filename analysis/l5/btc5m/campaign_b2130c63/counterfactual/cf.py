@@ -1,5 +1,6 @@
 import csv,json,math,random,statistics as st,datetime as dt
-S='/tmp/claude-0/s/528723647497/scratchpad/'
+import os
+S=os.environ.get('CF_INPUT_DIR','./')  # unpublished inputs carry raw order ids
 def ts(u): return dt.datetime.fromisoformat(u.replace('Z','')[:26].rstrip('+00:00') if False else u.replace('Z','+00:00')[:26]+'+00:00')
 def side(v,s): return v if s=='UP' else 1-v
 # ---------- Friday
