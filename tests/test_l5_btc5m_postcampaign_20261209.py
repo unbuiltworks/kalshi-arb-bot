@@ -109,7 +109,7 @@ def test_malformed_doc_refused():
 def test_runner_checks_recorder_before_the_claim():
     from src import l5_btc5m_runner as R
     src = inspect.getsource(R.arm_through_boundary)
-    assert src.index("RG.check(market)") < src.index("AUTH.authorize_arming(")
+    assert src.index("RG.check(market") < src.index("AUTH.authorize_arming(")
 
 
 # ------------------------------------------------------------- D2 windows

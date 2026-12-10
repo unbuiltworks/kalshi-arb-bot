@@ -2271,7 +2271,6 @@ def arm_through_boundary(session: "Session") -> Dict[str, Any]:
     A refusal raises `ArmingRefusal` and the transport stays disarmed."""
     from src import l5_campaign_approval as CA
     from src import pmus_auth as Q1
-    now = session._now()                                       # noqa: SLF001
     market = session.market
     h = session.halt_fn()
     scope = session.approved_scope()
@@ -2289,12 +2288,16 @@ def arm_through_boundary(session: "Session") -> Dict[str, Any]:
     # still before the claim, so retries never spend a window or any budget.
     from src import l5_btc5m_recorder_gate as RG
     _rg = recorder_gate_with_retry(
-        lambda: RG.check(market), market=market,
+        lambda: RG.check(market, now=session.clock()), market=market,
         clock=session.clock, sleep=session.sleep,
         log=getattr(session, "_log", None))
     if not _rg.get("ok"):
         raise AUTH.ArmingRefusal(RG.REFUSAL, {k: v for k, v in _rg.items()
                                               if k != "ok"})
+    # `now` is read AFTER the (possibly retried) gate, so the time spent
+    # retrying can never make the window, its bounds or the authorization's
+    # not_after look earlier/longer than they are at the moment of the claim.
+    now = session._now()                                       # noqa: SLF001
     rec = session.reconcile()
     claim = AUTH.authorize_arming(
         campaign=CA.campaign_decision(market, now=now, reserve=False),

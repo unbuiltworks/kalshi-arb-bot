@@ -2929,6 +2929,30 @@ class Btc5mExecutor:
                 out[side]["cost"] += fee
         return out
 
+    def _with_fill_lots(self, market: str, inv: Mapping[str, Any]
+                        ) -> Dict[str, Any]:
+        """A COPY of `inv` with each side's filled orders as lots
+        [[qty, cost], ...] in order of creation (fill order under the
+        one-outstanding-order discipline). Used only while
+        L5_BTC5M_PAIR_CAP_UNMATCHED_BASIS is ON; the controller fails
+        closed on lots that do not add up to the side's quantity."""
+        out = {k: (dict(v) if isinstance(v, Mapping) else v)
+               for k, v in inv.items()}
+        rows = sorted((r for r in self._ledger["orders"].values()
+                       if r.get("market") == market),
+                      key=lambda r: str(r.get("created_at") or ""))
+        for side in C.SIDES:
+            lots = []
+            for r in rows:
+                if r.get("side") != side:
+                    continue
+                q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
+                if q is not None and c is not None and q > 0:
+                    lots.append([str(q), str(c)])
+            if isinstance(out.get(side), dict):
+                out[side]["lots"] = lots
+        return out
+
     def _safe_inventory(self, market: str) -> Optional[Dict[str, Any]]:
         """`inventory` for reporting: None instead of raising."""
         try:
@@ -4781,7 +4805,8 @@ class Btc5mExecutor:
                     for s_ in C.SIDES)
             decision = C.decide(
                 book=book, t_in_window_s=t_in_window_s,
-                inventory=_inv_now,
+                inventory=(self._with_fill_lots(market, _inv_now)
+                           if C.unmatched_basis_on() else _inv_now),
                 resting=self._resting(market, now),
                 params=_params,
                 p_up=p_up, p_source=p_source,

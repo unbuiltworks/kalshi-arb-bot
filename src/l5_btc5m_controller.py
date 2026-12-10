@@ -2962,6 +2962,20 @@ def _decide_core(*, book, t_in_window_s, inventory, resting, params=Params(),
                     _lt = _other(_hv)
                     _havg = inv[_hv][1] / inv[_hv][0]
                     _cpx = _floor_to(_pc_cap - _havg, tick)
+                    _ub = None
+                    if unmatched_basis_on():
+                        #: ACCOUNTING FIX (opt-in): price the completion
+                        #: against the cost of the held side's UNMATCHED
+                        #: contracts only (FIFO lots), not the blended
+                        #: average that includes already-matched ones.
+                        _ub = unmatched_held_basis(inventory, inv, _hv)
+                        if _ub["basis"] is not None:
+                            _cpx = _floor_to(_pc_cap - _ub["basis"], tick)
+                        else:
+                            #: lots unreadable: fail closed to the tighter
+                            #: of the blended and whole-inventory prices
+                            _cpx = min(_cpx, inventory_pair_cap_price(
+                                inv, _hv, _pc_cap, tick))
                     if pair_cap_basis() == "INVENTORY":
                         #: the cap on the WHOLE inventory's pair cost, so
                         #: a cheap matched pair cannot subsidise a dear
@@ -2969,6 +2983,11 @@ def _decide_core(*, book, t_in_window_s, inventory, resting, params=Params(),
                         #: 1.02, window pair 0.97 > 0.96). Only lowers.
                         _cpx = min(_cpx, inventory_pair_cap_price(
                             inv, _hv, _pc_cap, tick))
+                    if _ub is not None:
+                        _pair_plan.update(
+                            unmatched_basis=(None if _ub["basis"] is None
+                                             else str(_ub["basis"])),
+                            unmatched_basis_why=_ub["why"])
                     _pair_plan.update(
                         held_side=_hv, completing_side=_lt,
                         held_avg=str(_havg), book_bid=str(_bk[_lt]),
@@ -4522,6 +4541,56 @@ def inventory_pair_cap_price(inv, held_side, cap, tick):
     if unm <= 0:
         return _floor_to(cap, tick)
     return _floor_to((cap * qh - ch - cl) / unm, tick)
+
+
+#: UNMATCHED-ONLY HELD BASIS (meas13, 2026-12-10; DEFAULT OFF; separate
+#: from L5_BTC5M_PAIR_CAP_BASIS). With L5_BTC5M_PAIR_CAP_UNMATCHED_BASIS=ON
+#: the completion cap price is `cap - avg cost of the held side's UNMATCHED
+#: contracts`, where the first `qty(lagging side)` held contracts (fill
+#: order, FIFO) are the matched ones. The held side's fill lots come from
+#: inventory[side]["lots"] = [[qty, cost], ...] in fill order (the
+#: execution layer attaches them only while this flag is ON). Fees booked
+#: on the side but missing from the lots are charged to the unmatched part
+#: (stricter). Lots absent or inconsistent -> fail closed to the tighter of
+#: the blended and whole-inventory prices. NOTE: unlike the INVENTORY cap,
+#: this can RAISE the completion price when the unmatched lot was cheaper
+#: than the matched one, so it is not risk-neutral and stays opt-in.
+UNMATCHED_BASIS_ENV = "L5_BTC5M_PAIR_CAP_UNMATCHED_BASIS"
+
+
+def unmatched_basis_on() -> bool:
+    return (os.environ.get(UNMATCHED_BASIS_ENV) or "").strip().upper() \
+        in ("ON", "1", "TRUE")
+
+
+def unmatched_held_basis(raw_inventory, inv, held_side):
+    """{"basis": avg cost per unmatched held contract or None, "why"}."""
+    lt = DOWN if held_side == UP else UP
+    qh, ch = inv[held_side]
+    ql = inv[lt][0]
+    unm = qh - ql
+    if unm <= 0:
+        return {"basis": None, "why": "NO_UNMATCHED"}
+    try:
+        lots = (raw_inventory.get(held_side) or {}).get("lots")
+        lots = [(_dec(q), _dec(c)) for q, c in lots]
+    except Exception:                                          # noqa: BLE001
+        return {"basis": None, "why": "LOTS_UNREADABLE"}
+    if not lots or any(q is None or c is None or q <= 0 or c < 0
+                       for q, c in lots):
+        return {"basis": None, "why": "LOTS_UNREADABLE"}
+    if sum(q for q, _ in lots) != qh:
+        return {"basis": None, "why": "LOTS_QTY_MISMATCH"}
+    lot_cost = sum(c for _, c in lots)
+    if lot_cost > ch:
+        return {"basis": None, "why": "LOTS_COST_MISMATCH"}
+    skip, cu = ql, ZERO
+    for q, c in lots:
+        take = min(q, skip)
+        skip -= take
+        cu += c * (q - take) / q
+    cu += ch - lot_cost                     # unbooked fees: on the unmatched
+    return {"basis": cu / unm, "why": "FIFO_LOTS"}
 
 
 ACCUM_BASELINE = "BASELINE"
