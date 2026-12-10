@@ -107,6 +107,28 @@ no taker, no cap or limit changes (every hard constraint above still binds).
       from the current per-side EV (a resting add whose EV fell below
       min_ev is requoted away). Adds continue after a pair completes,
       while EV and every cap allow.
+
+DETERIORATION CANDIDATE (owner #251, 2026-12-10). DEFAULT OFF.
+  L5_BTC5M_DACC_DETERIORATION=ON  src/l5_btc5m_deterioration.py: when a
+      side's midpoint fell >= 2 ticks within 30 s AND the controller's own
+      probability input for it fell too (causal), OPEN/EXTEND on that side
+      is refused (DACC_DETERIORATION) and our resting OPEN/EXTEND there is
+      cancelled by exact id; a cheapening with the probability holding is
+      TEMPORARY_WEAKNESS and changes nothing. Completion is never refused.
+      Only refuses/cancels; no cap, size or limit changes.
+
+MARKET-DOMINANCE CANDIDATE (owner #251 19:03Z+, offline arm X2 in
+analysis/l5/btc5m/econ2/arms_sim.py). DEFAULT OFF.
+  L5_BTC5M_DACC_MARKET_DOMINANCE=ON  replaces the valuation and forces the
+      hybrid cycle with at-touch post-only maker execution (passive offset 0;
+      never crosses, never takes). Before t=60 s: small two-sided presence
+      (value = px + min_ev, i.e. 0.2 clip). After: OPEN/EXTEND only on the
+      side the MARKET favours (book mid >= 0.5 and its mid not down >= 2
+      ticks within 30 s, causal), sized by mid dominance x elapsed time up to
+      the clip; the other side only through pair completion (<= 1 - min_ev),
+      repeatable, with adds continuing after pairing. Own inventory ratio is
+      never an input; (1 - price) is never EV. Every cap still binds.
+      Offline evidence: beats A only by losing less; net CI includes zero.
 """
 from __future__ import annotations
 
@@ -121,6 +143,7 @@ from src import l5_btc5m_controller as C
 from src import l5_btc5m_settle_filter as SF
 from src import l5_btc5m_fill_ev as FE
 from src import l5_btc5m_fill_prob as FP
+from src import l5_btc5m_deterioration as DET
 
 D = Decimal
 ZERO, ONE = D("0"), D("1")
@@ -137,6 +160,10 @@ EDGE_ENV = "L5_BTC5M_DACC_MAX_MODEL_MID_EDGE"
 #: "ON" (with EDGE_ENV set) = log would_block only, never refuse. Unset/
 #: empty = off; any other non-empty value fails closed like EDGE_ENV.
 EDGE_SHADOW_ENV = "L5_BTC5M_DACC_MAX_MODEL_MID_EDGE_SHADOW"
+DOM_ENV = "L5_BTC5M_DACC_MARKET_DOMINANCE"
+DOM_EARLY_S = 60.0
+DOM_RAMP_S = 180.0
+DOM_FULL_MID = 0.30          # mid - 0.5 at which dominance sizing is full
 
 #: measured fill-proxy conditional value shortfall per contract
 #: (DIAGNOSIS.md section 1: -0.042 [-0.067, -0.016] on filled rows); used as
@@ -250,6 +277,45 @@ class FillEvValuation(Valuation):
         own_bid = bid if side == C.UP else ONE - ask
         cls = "PASSIVE" if price < own_bid else "COMPETITIVE"
         return max(ZERO, ctx["mid"][side] - D(str(FE.DELTA[cls])))
+
+
+def dom_from_env(env: Optional[Mapping[str, str]] = None) -> bool:
+    """False when unset/empty; True on "ON"; ValueError otherwise."""
+    env = os.environ if env is None else env
+    raw = env.get(DOM_ENV)
+    if raw is None or raw.strip() == "":
+        return False
+    if raw != "ON":
+        raise ValueError(DOM_ENV)
+    return True
+
+
+class DominanceValuation(Valuation):
+    """MARKET_DOMINANCE (default off). Value = px + an edge that only sets
+    SIZE through the existing two-way sizing; None refuses the side (a
+    completion is still admitted on pair cost by the hybrid cycle)."""
+    name = "MARKET_DOMINANCE"
+
+    def __init__(self, *, t, mid_up, falling, min_ev, full_ev):
+        self.t, self.mid_up, self.falling = float(t), mid_up, falling
+        self.min_ev, self.full_ev = min_ev, full_ev
+
+    def value(self, side, price, ctx):
+        if price is None:
+            return None
+        m = self.mid_up if side == C.UP else ONE - self.mid_up
+        if self.t < DOM_EARLY_S:
+            return price + self.min_ev
+        if m < D("0.5") or self.falling.get(side):
+            return None
+        f = min(1.0, 2 * float(m - D("0.5")) / DOM_FULL_MID) \
+            * min(1.0, self.t / DOM_RAMP_S)
+        return price + self.min_ev + D(repr(round(f, 4))) * (
+            self.full_ev - self.min_ev)
+
+
+DOM_TRACKER = DET.Tracker()
+DOM_DET = DET.DetConfig(use_p=False)
 
 
 def valuation_from_env() -> Optional[Valuation]:
@@ -604,7 +670,12 @@ def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                flag_on: Optional[bool] = None,
                now_s: Optional[float] = None,
                tracker: Optional[MidTracker] = None,
-               integ: Optional[IntegConfig] = None) -> Dict[str, Any]:
+               integ: Optional[IntegConfig] = None,
+               deterioration: Any = "ENV",
+               det_tracker: Optional["DET.Tracker"] = None,
+               dominance: Any = "ENV",
+               dom_tracker: Optional["DET.Tracker"] = None
+               ) -> Dict[str, Any]:
     """`res` plus at most one maker accumulation PLACE (and requote /
     stop CANCELs of our own accumulation order by exact id). Never raises:
     any error withdraws our own order and adds nothing."""
@@ -617,7 +688,9 @@ def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                       p_age_s=p_age_s, loss_room_usd=loss_room_usd,
                       arm=accumulation, valuation=valuation, cfg=cfg,
                       guard=guard, flag_on=flag_on, now_s=now_s,
-                      tracker=tracker, integ=integ)
+                      tracker=tracker, integ=integ, det=deterioration,
+                      det_tracker=det_tracker, dom=dominance,
+                      dom_tracker=dom_tracker)
         ev["accumulation"] = trace
         out["evaluation"], out["orders"] = ev, orders
         if trace.get("action") == "PLACE" and out.get("action") == \
@@ -643,7 +716,8 @@ def _trace(**kw):
 
 def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
           loss_room_usd, arm, valuation, cfg, guard=None, flag_on=None,
-          now_s=None, tracker=None, integ=None):
+          now_s=None, tracker=None, integ=None, det="ENV",
+          det_tracker=None, dom="ENV", dom_tracker=None):
     inv, rest = C._read_inventory(inventory), C._read_resting(resting)  # noqa: SLF001
     raw_mine = C._own_accum_ids(resting)                      # noqa: SLF001
     queued_cancels = {o.get("id") for o in orders if o.get("op") == "CANCEL"}
@@ -674,6 +748,20 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             integ = integ_from_env()
         except ValueError:
             return stop("DACC_INTEG_CONFIG_INVALID")
+    if det == "ENV":
+        try:
+            det = DET.from_env()
+        except ValueError:
+            return stop("DACC_DETERIORATION_CONFIG_INVALID")
+    if dom == "ENV":
+        try:
+            dom = dom_from_env()
+        except ValueError:
+            return stop("DACC_DOMINANCE_CONFIG_INVALID")
+    if dom:
+        #: at-touch post-only maker + hybrid cycle (completion / repeat)
+        integ = replace(integ, cycle=True, passive_ticks=0)
+        valuation = valuation or Valuation()       # replaced below
     valuation = valuation or valuation_from_env()
     if valuation is None:
         return stop("DACC_VALUATION_INVALID")
@@ -748,9 +836,24 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         return filled_cost + committed + pend_fees + extra_cost \
             - min(qty_all[C.UP], qty_all[C.DOWN])
     mid_up = (bid + ask) / 2
+    dom_trace = None
+    if dom:
+        fall = (dom_tracker or DOM_TRACKER).observe(tt, mid_up, None, DOM_DET)
+        falling = {s_: fall[s_]["state"] == DET.DETERIORATION
+                   for s_ in C.SIDES}
+        valuation = DominanceValuation(t=tt, mid_up=mid_up, falling=falling,
+                                       min_ev=cfg.min_ev_per_ct,
+                                       full_ev=cfg.full_ev_per_ct)
+        dom_trace = {"falling": falling, "early": tt < DOM_EARLY_S}
     ctx = {"p_up": p, "bid": bid, "ask": ask,
            "mid": {C.UP: mid_up, C.DOWN: ONE - mid_up}}
 
+    detst = {}
+    if det is not None:
+        #: DEFAULT-OFF deterioration vs temporary weakness (causal mid +
+        #: probability trajectory); only refuses/cancels OPEN/EXTEND
+        detst = (det_tracker or DET.TRACKER).observe(
+            tt, mid_up, DET.p_input(arm, p, cfg.max_p_age_s), det)
     adverse = {}
     if guard.adverse_ticks is not None:
         trk = tracker or TRACKER
@@ -817,8 +920,22 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                 None if settle_bad else
                 (p_g if side == C.UP else ONE - p_g))
         own = [o for o in mine if o["side"] == side]
+        det_bad = guarded and (detst.get(side) or {}).get("state") \
+            == DET.DETERIORATION
+        if det is not None:
+            row["deterioration"] = (detst.get(side) or {}).get("state")
         if own and own[0]["id"] in queued_cancels and adverse.get(side):
             row["why"] = "DACC_ADVERSE_CANCEL"
+        elif own and det_bad:
+            o = own[0]
+            if o["id"] not in queued_cancels \
+                    and not o.get("cancel_pending"):
+                orders.append({"op": "CANCEL", "id": o["id"],
+                               "reason": "ACCUM_DETERIORATION"})
+                queued_cancels.add(o["id"])
+                row["why"] = "DACC_DETERIORATION_CANCEL"
+            else:
+                row["why"] = "DACC_RESTING"
         elif own:
             o = own[0]
             vo = valuation.value(side, o["price"], vctx)
@@ -856,6 +973,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             row["why"] = "DACC_CANDIDATE"
             if guarded and adverse.get(side):
                 row["why"] = "DACC_ADVERSE_MOVE"
+            elif det_bad:
+                row["why"] = "DACC_DETERIORATION"
             elif guarded and guard.conflict:
                 row["why"] = "DACC_GUARD_CONFIG_CONFLICT"
             elif shrink_bad:
@@ -910,6 +1029,11 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             committed=committed, fees=pend_fees)
     if integ.passive_ticks:
         base["passive_ticks"] = integ.passive_ticks
+    if dom_trace is not None:
+        base["market_dominance"] = dom_trace
+    if det is not None:
+        base["deterioration"] = {s_: {k: _s(v) for k, v in d.items()}
+                                 for s_, d in detst.items()}
     if not integ.off:
         base["integrated"] = {
             "settle_filter": integ.settle, "payoff_sizing": integ.payoff,
@@ -934,7 +1058,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             mine=mine, clip=clip, chosen_side=chosen_side,
             chosen_q=chosen_q, chosen_px=chosen_px)}
     acted = [c for c in cands if c["why"] in ("DACC_REQUOTE_CANCEL",
-                                              "DACC_ADVERSE_CANCEL")]
+                                              "DACC_ADVERSE_CANCEL",
+                                              "DACC_DETERIORATION_CANCEL")]
     best = [c for c in cands if c["why"] == "DACC_CANDIDATE"]
     if not best:
         return _trace(action="CANCEL" if acted else "NONE",
