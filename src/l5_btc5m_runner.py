@@ -712,6 +712,46 @@ def auth_priced_book(public: Mapping[str, Any], auth: Mapping[str, Any],
                  "bid_shares": None, "ask_shares": None}
 
 
+def step_book_reason(book: Mapping[str, Any], rep: Any) -> Any:
+    """Why the step's book was unusable. Never None on a BOOK_UNUSABLE
+    step: the read failure, the authenticated-quote refusal, or the
+    defect the controller's own test found in the quote. Reporting only."""
+    r = book.get("reason") or book.get("book_reason")
+    if r or not isinstance(rep, Mapping) or rep.get("why") != "BOOK_UNUSABLE":
+        return r
+    bid, ask = _dec(book.get("bid")), _dec(book.get("ask"))
+    age = _dec(book.get("age_s"))
+    if bid is None or ask is None:
+        return "QUOTE_MISSING:%s" % ("BID" if bid is None and ask is not None
+                                     else "ASK" if ask is None
+                                     and bid is not None else "BOTH")
+    if age is None or age < 0:
+        return "BOOK_AGE_UNREADABLE"
+    if bid <= 0:
+        return "BID_NOT_POSITIVE"
+    if ask <= bid:
+        return "CROSSED_OR_LOCKED"
+    if ask >= 1:
+        return "ASK_AT_OR_ABOVE_ONE"
+    return "BOOK_UNUSABLE_UNCLASSIFIED"
+
+
+def campaign_step_fields(rep: Any) -> Dict[str, Any]:
+    """The campaign loss check this step ran, when `_place` ran it, and the
+    terminal latch when set. Absent otherwise. Reporting only."""
+    if not isinstance(rep, Mapping):
+        return {}
+    out: Dict[str, Any] = {}
+    cl = (rep.get("exposure") or {}).get("campaign_loss_halt")
+    if isinstance(cl, Mapping):
+        out["campaign_loss"] = {k: cl.get(k) for k in (
+            "reason", "loss_basis", "gross_lost_usd", "gross_room_usd",
+            "max_loss_usd", "campaign_id")}
+    if isinstance(rep.get("campaign_terminal"), Mapping):
+        out["campaign_terminal"] = dict(rep["campaign_terminal"])
+    return out
+
+
 #: the venue-equity blocks the account-risk record must carry, and the
 #: prefix each one's refusal is reported under.
 EQUITY_BLOCKS = (("portfolio_drawdown", "ACCOUNT_DRAWDOWN"),
@@ -4743,6 +4783,10 @@ class Session:
                 if aq.get("ok"):
                     self._auth_prev_updates = aq.get("book_updates")
                 book, sized = auth_priced_book(book, depth, aq)
+                #: DECISION TIME, taken before `step` can send anything:
+                #: the STEP line's own timestamp is taken after the sends.
+                _decision_utc = dt.datetime.fromtimestamp(
+                    self.clock(), UTC).isoformat()
                 rep = self.ex.step(
                     market=self.market,
                     book=step_book(book, sized),
@@ -4835,8 +4879,11 @@ class Session:
                     "t_in_window_s": round(now - ws, 2),
                     "late": _late,
                     "bid": book.get("bid"), "ask": book.get("ask"),
-                    "book_reason": book.get("reason"),
+                    "book_reason": step_book_reason(book, rep),
+                    "decision_utc": _decision_utc,
                     "p_up": p_up, "p_reason": est.get("reason"),
+                    "p_age_s": est.get("index_age_s"),
+                    **campaign_step_fields(rep),
                     "action": rep.get("action"), "why": rep.get("why"),
                     "placed": [(p["side"], p["price"], p["qty"],
                                 p["venue_order_id"])

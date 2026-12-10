@@ -905,6 +905,12 @@ CAMPAIGN_LOSS_HALT_ENV = "L5_BTC5M_CAMPAIGN_LOSS_HALT"
 CAMPAIGN_LOSS_MAX_USD = D("5.00")
 CAMPAIGN_RESULT_TOLERANCE_USD = D("0.005")
 CAMPAIGN_MAX_LIFE_S = 36 * 3600.0
+#: what `campaign_loss_verdict` sums: the losing windows only
+CAMPAIGN_LOSS_BASIS = "GROSS_LOSSES"
+#: the refusal after which nothing more can be submitted under this
+#: campaign in this process: gross losses never shrink, so the room it
+#: measured cannot come back without a new owner document and a restart.
+CAMPAIGN_TERMINAL_REFUSAL = "CAMPAIGN_LOSS_HALT:CAMPAIGN_LOSS_EXHAUSTED"
 
 
 def campaign_loss_halt_doc() -> Any:
@@ -986,7 +992,11 @@ def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
         lost -= loss
         counted[str(market)] = _s(loss)
     room = cap - lost
-    out.update(lost_usd=_s(lost), room_usd=_s(room), markets=counted)
+    #: THE BASIS IS NAMED, not changed: only losing windows count (a
+    #: winning window does not give room back), so `lost_usd` is GROSS.
+    out.update(lost_usd=_s(lost), room_usd=_s(room), markets=counted,
+               loss_basis=CAMPAIGN_LOSS_BASIS, gross_lost_usd=_s(lost),
+               gross_room_usd=_s(room))
     if room <= ZERO:
         return no("CAMPAIGN_LOSS_EXHAUSTED", **out)
     return dict(out, ok=True, reason=None)
@@ -2560,6 +2570,8 @@ class Btc5mExecutor:
         #: it a function, the service entrypoint does, and with None --
         #: the default -- the hook does not exist.
         self._ev_waiver_fn = ev_waiver_fn
+        #: set once by a CAMPAIGN_LOSS_EXHAUSTED refusal; never cleared
+        self._campaign_terminal: Optional[Dict[str, Any]] = None
         self.transport = transport
         self.ledger_path = str(ledger_path)
         self.params = params if params is not None else C.Params()
@@ -3838,6 +3850,19 @@ class Btc5mExecutor:
                now: Optional[dt.datetime], report: Dict[str, Any]) -> None:
         def refuse(why: str, **more: Any) -> None:
             report["refused"].append(dict(more, order=dict(order), reason=why))
+            if why == CAMPAIGN_TERMINAL_REFUSAL \
+                    and getattr(self, "_campaign_terminal", None) is None:
+                _d = more.get("detail") if isinstance(
+                    more.get("detail"), Mapping) else {}
+                self._campaign_terminal = {
+                    "reason": why, "campaign_id": _d.get("campaign_id"),
+                    "loss_basis": _d.get("loss_basis"),
+                    "gross_lost_usd": _d.get("gross_lost_usd"),
+                    "gross_room_usd": _d.get("gross_room_usd"),
+                    "max_loss_usd": _d.get("max_loss_usd"),
+                    "market": market,
+                    "at": now.isoformat() if now is not None else None,
+                    "logged": False}
             #: SUBMIT_UNCERTAIN is logged at the venue call with its cause
             if why != "SUBMIT_UNCERTAIN" and submit_evidence_log_on():
                 try:
@@ -4083,21 +4108,6 @@ class Btc5mExecutor:
                 return refuse("ACCOUNT_AGGREGATE:%s" % _agg.get("reason"),
                               detail={k: v for k, v in _agg.items()
                                       if k not in ("ok", "reason")})
-        try:
-            claim = AUTH.claim_btc5m_submission(
-                market, coid,
-                {"side": side, "price": _s(price), "qty": _s(qty),
-                 "reason": order.get("reason")},
-                worst_case_usd=exp["total_exposure_usd"] + notional,
-                day_realized_usd=self.day_settled_pnl(now),
-                klass=klass, reducing=reducing, now=now)
-        except AUTH.Refused as exc:
-            return refuse("AUTHORIZATION:%s" % exc.reason,
-                          client_order_id=coid, klass=klass,
-                          detail=exc.detail)
-        except Exception as exc:                               # noqa: BLE001
-            return refuse("AUTHORIZATION_UNAVAILABLE", client_order_id=coid,
-                          detail=type(exc).__name__)
         #: THE STANDING ENVELOPE, when one is configured. Checked BEFORE
         #: the reservation because it has no side effect: a scope or
         #: daily-loss refusal then leaks no hold. It enforces what the
@@ -4205,6 +4215,29 @@ class Btc5mExecutor:
                     client_order_id=coid,
                     detail={"room_usd": _cl["room_usd"],
                             "pending_worst_case_usd": _s(_pw)})
+        #: THE CLAIM COMES AFTER EVERY SIDE-EFFECT-FREE GUARD (exec
+        #: hygiene, 2026-12-10). Observed live: once the campaign loss halt
+        #: was exhausted, each step's refused opening still consumed one
+        #: OPEN ticket (44->150 over 15 minutes) until
+        #: OPEN_BUDGET_EXHAUSTED, although nothing reached the venue. The
+        #: envelope, daily-loss and campaign checks above have no side
+        #: effect, so a refusal there now spends no ticket. The claim still
+        #: precedes the reservation, the ledger row and the POST.
+        try:
+            claim = AUTH.claim_btc5m_submission(
+                market, coid,
+                {"side": side, "price": _s(price), "qty": _s(qty),
+                 "reason": order.get("reason")},
+                worst_case_usd=exp["total_exposure_usd"] + notional,
+                day_realized_usd=self.day_settled_pnl(now),
+                klass=klass, reducing=reducing, now=now)
+        except AUTH.Refused as exc:
+            return refuse("AUTHORIZATION:%s" % exc.reason,
+                          client_order_id=coid, klass=klass,
+                          detail=exc.detail)
+        except Exception as exc:                               # noqa: BLE001
+            return refuse("AUTHORIZATION_UNAVAILABLE", client_order_id=coid,
+                          detail=type(exc).__name__)
         resv = RESV.reserve(lane=STRATEGY, key=coid, usd=notional,
                             now=now, cap_usd=_cap)
         report["exposure"]["reservation"] = {
@@ -4724,6 +4757,15 @@ class Btc5mExecutor:
             except Exception as exc:                           # noqa: BLE001
                 _sync = {"ok": False, "reason": type(exc).__name__}
             report["exposure"]["reservation_sync"] = _sync
+        #: CAMPAIGN TERMINAL: once the campaign loss halt has refused as
+        #: exhausted, nothing is decided or submitted again by this
+        #: process. Our resting orders are withdrawn by exact id and the
+        #: step reports the latch. Nothing here clears it.
+        if getattr(self, "_campaign_terminal", None) is not None:
+            report["action"], report["why"] = "CAMPAIGN_TERMINAL", \
+                self._campaign_terminal.get("reason")
+            self._campaign_terminal_unwind(now, report)
+            return done()
         # 2. the pure decision, on the ledger's inventory and resting orders
         try:
             self._step_ceiling = _dec(exposure_ceiling_usd)
@@ -4999,7 +5041,49 @@ class Btc5mExecutor:
                         open_after_reject_detail(op, _blk))
                     continue
             self._place(market, op, now, report)
+            if getattr(self, "_campaign_terminal", None) is not None:
+                #: the rest of this decision's orders would be refused on
+                #: the same verdict; they are not attempted
+                break
+        if getattr(self, "_campaign_terminal", None) is not None:
+            self._campaign_terminal_unwind(now, report)
         return done()
+
+    def _campaign_terminal_unwind(self, now: Optional[dt.datetime],
+                                  report: Dict[str, Any]) -> None:
+        """Cancel every resting order of ours, by exact id (`_cancel`), and
+        print ONE L5_BTC5M_CAMPAIGN_TERMINAL line per process. Sends no
+        order; never clears the latch."""
+        term = self._campaign_terminal
+        cancelled, unresolved = 0, 0
+        for coid in sorted(self.live_orders()):
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused") or res.get("read_error") \
+                    or not res.get("terminal"):
+                unresolved += 1
+            else:
+                cancelled += 1
+                report["cancelled"].append(res)
+        if cancelled:
+            self._refresh_halt()
+            self._save_or_halt()
+        report["campaign_terminal"] = {
+            k: v for k, v in term.items() if k != "logged"}
+        report["campaign_terminal"].update(
+            cancelled_now=cancelled, still_open=unresolved, can_submit=False)
+        if not term.get("logged"):
+            term["logged"] = True
+            try:
+                print("L5_BTC5M_CAMPAIGN_TERMINAL %s" % json.dumps(dict(
+                    report["campaign_terminal"],
+                    note=("campaign loss halt exhausted (gross losses); "
+                          "no further submissions in this process, resting "
+                          "orders cancelled by exact id, process stays up "
+                          "disarmed for the watchdog registry; nothing "
+                          "rearms")), sort_keys=True, default=str),
+                      flush=True)
+            except Exception:                                  # noqa: BLE001
+                pass
 
     def _accum_housekeeping(self, market, now, todo, arm_on, report):
         own = [o["id"] for o in self._resting(market, now)
