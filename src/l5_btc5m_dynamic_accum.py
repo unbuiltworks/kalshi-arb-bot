@@ -117,18 +117,29 @@ DETERIORATION CANDIDATE (owner #251, 2026-12-10). DEFAULT OFF.
       TEMPORARY_WEAKNESS and changes nothing. Completion is never refused.
       Only refuses/cancels; no cap, size or limit changes.
 
-MARKET-DOMINANCE CANDIDATE (owner #251 19:03Z+, offline arm X2 in
-analysis/l5/btc5m/econ2/arms_sim.py). DEFAULT OFF.
-  L5_BTC5M_DACC_MARKET_DOMINANCE=ON  replaces the valuation and forces the
-      hybrid cycle with at-touch post-only maker execution (passive offset 0;
-      never crosses, never takes). Before t=60 s: small two-sided presence
-      (value = px + min_ev, i.e. 0.2 clip). After: OPEN/EXTEND only on the
-      side the MARKET favours (book mid >= 0.5 and its mid not down >= 2
-      ticks within 30 s, causal), sized by mid dominance x elapsed time up to
-      the clip; the other side only through pair completion (<= 1 - min_ev),
-      repeatable, with adds continuing after pairing. Own inventory ratio is
-      never an input; (1 - price) is never EV. Every cap still binds.
-      Offline evidence: beats A only by losing less; net CI includes zero.
+MARKET-DOMINANCE CANDIDATE v3 (owner #251 decoupling + follow-up). OFF.
+  L5_BTC5M_DACC_MARKET_DOMINANCE=ON  forces the hybrid cycle; post-only
+      maker only (never crosses, never takes). Both sides are re-evaluated
+      every step with no anchoring to earlier purchase prices, and the
+      opposite side has TWO INDEPENDENT acquisition paths:
+    (a) PAIR COMPLETION: short side, average long cost + px + fee <= 1 -
+        min_ev; size = the deficit. Unchanged; DACC_PAIR_CEILING is reported
+        on the completion path only and never blocks (b).
+    (b) DIRECTIONAL ACCUMULATION: value of a MAKER fill = side mid at
+        decision time less the FILL_EV class delta only (COMPETITIVE at the
+        touch, PASSIVE one tick behind; no extra haircut, no own-model
+        calibration). Price = the touch when its EV >= 0, else one tick
+        behind. Accepted when the whole-inventory marginal EV >= 0
+        (payoff_table: hold/+1/+2/+3/+5); else DACC_NEGATIVE_MARGINAL_EV.
+        EV and market dominance are SIZING inputs, not vetoes: share of the
+        clip = max(0.2, dom_weight * max(0.5, EV/full_ev)); dom_weight is
+        0.2 for both sides before 60 s and for a non-favoured or falling
+        side, and grows with mid dominance x elapsed time for the favoured
+        side. Selection: completion inside the ceiling, then the favoured
+        side. A resting add on a falling long side is cancelled by exact id
+        (reversal), then the new favourite is accumulated. Stops only when
+        caps / room / cutoffs bind (DACC_ROOM_EXHAUSTED or the cap name).
+      Own inventory ratio is never a signal; (1 - price) is never EV.
 """
 from __future__ import annotations
 
@@ -291,27 +302,58 @@ def dom_from_env(env: Optional[Mapping[str, str]] = None) -> bool:
 
 
 class DominanceValuation(Valuation):
-    """MARKET_DOMINANCE (default off). Value = px + an edge that only sets
-    SIZE through the existing two-way sizing; None refuses the side (a
-    completion is still admitted on pair cost by the hybrid cycle)."""
+    """MARKET_DOMINANCE (default off). Value = CONSERVATIVE probability of
+    the side settling $1 given a fill: the side's book mid less the FILL_EV
+    class delta (src/l5_btc5m_fill_ev.DELTA). No own-model calibration (it
+    failed out of sample). Directional accumulation (path b) is offered only
+    for both sides before DOM_EARLY_S, and afterwards only for the side the
+    market favours (mid >= 0.5) whose mid is not falling; None otherwise.
+    Pair completion (path a) is decided separately on pair cost."""
     name = "MARKET_DOMINANCE"
 
-    def __init__(self, *, t, mid_up, falling, min_ev, full_ev):
+    def __init__(self, *, t, mid_up, falling, min_ev=None, full_ev=None):
         self.t, self.mid_up, self.falling = float(t), mid_up, falling
-        self.min_ev, self.full_ev = min_ev, full_ev
 
     def value(self, side, price, ctx):
         if price is None:
             return None
         m = self.mid_up if side == C.UP else ONE - self.mid_up
-        if self.t < DOM_EARLY_S:
-            return price + self.min_ev
-        if m < D("0.5") or self.falling.get(side):
-            return None
-        f = min(1.0, 2 * float(m - D("0.5")) / DOM_FULL_MID) \
-            * min(1.0, self.t / DOM_RAMP_S)
-        return price + self.min_ev + D(repr(round(f, 4))) * (
-            self.full_ev - self.min_ev)
+        bid, ask = ctx.get("bid"), ctx.get("ask")
+        own_bid = bid if side == C.UP else ONE - ask
+        cls = "PASSIVE" if price < own_bid else "COMPETITIVE"
+        return max(ZERO, m - D(str(FE.DELTA[cls])))
+
+
+DOM_MIN_SHARE = D("0.2")      # smallest presence, as a share of the clip
+
+
+def dom_weight(*, t, mid_side, falling) -> Decimal:
+    """Dominance SIZE weight in [DOM_MIN_SHARE, 1] (never a veto): both
+    sides small before DOM_EARLY_S; afterwards the market-favoured, non-
+    falling side scales with mid dominance x elapsed time; the other side
+    (or a falling one) keeps the minimum presence."""
+    if float(t) < DOM_EARLY_S or mid_side < D("0.5") or falling:
+        return DOM_MIN_SHARE
+    f = min(1.0, 2 * float(mid_side - D("0.5")) / DOM_FULL_MID) \
+        * min(1.0, float(t) / DOM_RAMP_S)
+    return max(DOM_MIN_SHARE, D(repr(round(f, 4))))
+
+
+def payoff_table(*, held, spend, side, price, fee, p_side,
+                 qtys=(0, 1, 2, 3, 5)):
+    """Settlement payoff vector of the WHOLE inventory after buying q more
+    of `side` at `price` (resting/queued orders charged as cost, never
+    payout), its worst case and its expected value under p_side."""
+    other = C._other(side)                                    # noqa: SLF001
+    rows = []
+    for q in qtys:
+        q = D(q)
+        vec = {s_: held[s_] + (q if s_ == side else ZERO) - spend
+               - (price + fee) * q for s_ in C.SIDES}
+        ev = p_side * vec[side] + (ONE - p_side) * vec[other]
+        rows.append({"q": q, "payoff": vec, "worst": min(vec.values()),
+                     "ev": ev})
+    return rows
 
 
 DOM_TRACKER = DET.Tracker()
@@ -878,6 +920,13 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
     for side in C.SIDES:
         own_bid = bid if side == C.UP else ONE - ask
         own_ask = ask if side == C.UP else ONE - bid
+        if dom:
+            #: maker price: the touch when its fill-conditioned EV (mid -
+            #: COMPETITIVE delta - px) is >= 0, else one tick behind it
+            #: (PASSIVE class). Never closer to the touch, never crossing.
+            vt = valuation.value(side, own_bid, ctx)
+            if vt is None or vt - own_bid - fee < 0:
+                own_bid = own_bid - (C._dec(params.tick) or D("0.01"))  # noqa: SLF001
         if integ.passive_ticks:
             #: only ever FURTHER from the touch than the own-side bid
             own_bid = own_bid - (C._dec(params.tick) or D("0.01")) \
@@ -915,6 +964,22 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             if settle_bad:
                 row["settle_why"] = ps_why
         vctxs[side] = vctx
+        if dom:
+            row["path_b_directional"] = e is not None and e >= 0
+            row["dom_weight"] = dom_weight(
+                t=tt, mid_side=ctx["mid"][side],
+                falling=dom_trace["falling"].get(side))
+            if not guarded:
+                row["path_a_completion"] = "OK" if _pair_ok(
+                    row, inv, side, own_bid, fee, cfg) else "DACC_PAIR_CEILING"
+            if v is not None and ZERO < own_bid < ONE:
+                row["payoff_table"] = [
+                    {"q": _s(r_["q"]), "payoff": {k: _s(x) for k, x in
+                                                   r_["payoff"].items()},
+                     "worst": _s(r_["worst"]), "ev": _s(r_["ev"])}
+                    for r_ in payoff_table(
+                        held=qty_all, spend=spend, side=side,
+                        price=own_bid, fee=fee, p_side=v)]
         if not integ.off:
             row["_guarded"], row["_p_side"] = guarded, (
                 None if settle_bad else
@@ -942,7 +1007,11 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             eo = None if vo is None else vo - o["price"] - fee
             pair_keep = integ.cycle and not guarded and _pair_ok(
                 {}, inv, side, o["price"], fee, cfg)
-            if ((not pair_keep and (eo is None or eo < cfg.min_ev_per_ct))
+            ev_low = (eo is None or eo < 0) if dom else (
+                eo is None or eo < cfg.min_ev_per_ct)
+            dom_rev = bool(dom and guarded
+                           and dom_trace["falling"].get(side))
+            if ((not pair_keep and ev_low) or dom_rev
                     or o["price"] != own_bid or settle_bad) \
                     and o["id"] not in queued_cancels \
                     and not o.get("cancel_pending"):
@@ -962,10 +1031,16 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             row["why"] = "DACC_BOUNDARY_PRICE"
         elif settle_bad:
             row["why"] = "DACC_SETTLE_UNAVAILABLE"
+        elif dom and v is None and not (not guarded and _pair_ok(
+                row, inv, side, own_bid, fee, cfg)):
+            row["why"] = "DACC_NOT_MARKET_FAVOURED"
+        elif dom and e is not None and e < 0 and not (
+                not guarded and _pair_ok(row, inv, side, own_bid, fee, cfg)):
+            row["why"] = "DACC_NEGATIVE_MARGINAL_EV"
         elif v is None and not (integ.cycle and not guarded and _pair_ok(
                 row, inv, side, own_bid, fee, cfg)):
             row["why"] = "DACC_VALUATION_UNAVAILABLE"
-        elif e is not None and e < cfg.min_ev_per_ct and not (
+        elif not dom and e is not None and e < cfg.min_ev_per_ct and not (
                 integ.cycle and not guarded and _pair_ok(
                     row, inv, side, own_bid, fee, cfg)):
             row["why"] = "DACC_EV_NOT_POSITIVE"
@@ -1065,7 +1140,15 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         return _trace(action="CANCEL" if acted else "NONE",
                       why=acted[0]["why"] if acted else "DACC_NO_CANDIDATE",
                       **base, **action_eval())
-    if integ.policy == "ECONOMIC_PAIRING" or integ.cycle:
+    if dom:
+        #: completion inside the pair ceiling first, then the side the
+        #: market favours (dominance weight), then EV; both sides are
+        #: re-evaluated every step, no anchoring to earlier prices
+        c = max(best, key=lambda r: (bool(r.get("pair_complete")),
+                                     r["dom_weight"], r["ev_per_ct"]
+                                     if r["ev_per_ct"] is not None else ZERO,
+                                     r["side"] == C.UP))
+    elif integ.policy == "ECONOMIC_PAIRING" or integ.cycle:
         #: a completion (short side) with positive EV is preferred
         c = max(best, key=lambda r: (not r["_guarded"], r["ev_per_ct"],
                                      r["side"] == C.UP))
@@ -1082,7 +1165,18 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                                  / cfg.taper_s))))
     want = C._floor_qty(clip * f_edge * max(f_time, D("0.25")) / px,  # noqa: SLF001
                         params)
-    if integ.cycle:
+    if dom:
+        #: path (b): EV-scaled up to the clip; path (a): the deficit. The
+        #: pair ceiling never limits (b); caps below bind both.
+        #: EV is a SIZING input, not a veto: ~0 EV -> minimum presence
+        share = max(DOM_MIN_SHARE, c["dom_weight"] * max(
+            D("0.5"), min(ONE, max(ZERO, f_edge))))
+        want_b = C._floor_qty(clip * share / px, params) \
+            if c["ev_per_ct"] is not None and c["ev_per_ct"] >= 0 else ZERO  # noqa: SLF001
+        want_a = C._floor_qty(qty_all[other] - qty_all[side], params) \
+            if not c.get("_guarded") and c.get("pair_complete") else ZERO  # noqa: SLF001
+        want = max(want_a, want_b)
+    elif integ.cycle:
         if not c.get("_guarded"):
             #: completion: exactly the deficit, never more (caps cut it)
             want = C._floor_qty(qty_all[other] - qty_all[side], params)  # noqa: SLF001
@@ -1125,6 +1219,11 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             q, lo = qq, mid + 1
         else:
             hi = mid - 1
+    if q is None and dom and want >= params.min_qty:
+        return _trace(action="CANCEL" if acted else "NONE",
+                      why="DACC_ROOM_EXHAUSTED", binding=first_bind,
+                      side=side, want_qty=want, ev_per_ct=e, **base,
+                      **action_eval())
     if q is None:
         return _trace(action="CANCEL" if acted else "NONE",
                       why=first_bind or "DACC_SIZE_BELOW_MIN", side=side,

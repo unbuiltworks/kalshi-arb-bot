@@ -247,3 +247,147 @@ The SRC row below is the `src` flag driven through the same harness (`arms_out.t
 | ALL (13) | 202 / 6.27 | +0.0020 [−0.0017, +0.0054] | +0.0126 [+0.0051, +0.0216] | −0.0005 | +0.0025 | 0.245 | −0.015 | +0.0042 | −0.0047 / −0.0030 / −0.0018 |
 
 **Honest label:** this is the best default-off candidate from this comparison. It beats A only on the paired difference, and A itself loses. The absolute net CI includes zero, the data is 13 simulated-fill windows from one day, and the replay has no live parity. It is not evidence of profitability and not a promotion. Any shadow or probe needs owner approval for an exact SHA.
+
+## MARKET_DOMINANCE v2: independent completion and directional paths (owner architectural correction, #251)
+
+**Problem fixed:** v1 reached the opposite side mainly through the short-side completion logic, so after a first leg (e.g. DOWN 1 @ 0.55) the pair ceiling anchored it. v2 keeps two independent acquisition paths behind the same flag. The flag is still default off and byte-identical when unset (tested).
+
+### The two paths
+
+| path | rule | size | refusal reason |
+|---|---|---|---|
+| (a) pair completion | Short side only. Long-side average cost + px + fee ≤ 1 − min_ev, the existing hybrid-cycle completion limit. | The deficit | `DACC_PAIR_CEILING`, on the completion path only |
+| (b) directional accumulation | Any side. Judged on the whole-inventory settlement payoff vector: `payoff_table` gives hold / +1 / +2 / +3 / +5 contracts, with every resting or queued order counted as cost. Uses a **conservative** probability: side mid − FILL_EV class delta (0.021 at the touch). The own-model calibration is not used, because it failed out of sample. | EV-scaled up to the clip, then every existing cap, reservation, window cap and campaign room | `DACC_NEGATIVE_MARGINAL_EV` when marginal EV ≤ 0; `DACC_ROOM_EXHAUSTED` when no allowed size fits |
+
+- **The pair ceiling never blocks (b).**
+- **Eligibility for (b):** before 60 s, both sides. After that, only the market-favoured side (mid ≥ 0.5) whose mid is not falling; otherwise `DACC_NOT_MARKET_FAVOURED`.
+- **Reversal:** a resting add on the side that stops qualifying is cancelled by exact id, and the new favourite is then accumulated at maker prices.
+- **Unchanged:** no taker, and the no-new-entry cutoff at t_left < 45 s.
+
+### Tests
+
+The tests are in `tests/test_l5_btc5m_deterioration.py`, all 25 passing.
+
+- **The 0.55 / 0.65 example:** UP @ 0.65 is placed on path (b) while path (a) reports `DACC_PAIR_CEILING`. The payoff table comes from the payoff-vector code:
+  - hold: UP −0.55 / DOWN +0.45;
+  - +1 UP: −0.20 / −0.20;
+  - +5 UP: UP +1.20.
+- **Reversal:** exact-id cancel of the DOWN add, then UP adds, continuing up to a 0.86 maker price.
+- **Inventory path:** DOWN-heavy → balanced → UP-heavy, with a profitable completion preferred when its pair cost is within the limit.
+- **Distinct refusals:** room exhausted vs negative EV.
+- **Completion:** the pair ceiling still governs it, and the deficit is never exceeded.
+- **Limits:** caps, the late cutoff and cancel-pending races are respected.
+
+### Held-out result: the new row in `arms_out.txt`
+
+| arm | window set | fills | net | diff vs A [CI] |
+|---|---|---|---|---|
+| SRC DOM v2 two-path | TEST (7) | **0** | 0.0000 | +0.0181 [+0.0063, +0.0299] |
+| SRC DOM v2 two-path | ALL (13) | **0** | 0.0000 | +0.0106 [+0.0027, +0.0199] |
+
+For comparison, v1 on TEST had 108 fills and a net of +0.0031 [−0.0004, +0.0065].
+
+v2 never trades on these windows. Under the mandated conservative probability, an at-touch maker buy has a per-contract EV of half-spread − 0.021, which is positive only when the spread is ≥ 5 ticks.
+
+| measure | value |
+|---|---|
+| book snapshots | 13,863 |
+| median spread | 1 tick |
+| 90th-percentile spread | 2 ticks |
+| snapshots with spread ≥ 5 ticks | 0.14 % |
+
+Completion (path a) never fires either, because no first leg is ever acquired. Its "diff vs A" is simply A's loss avoided.
+
+**Verdict on v2: no credible improvement, and in practice no trading.** The architecture is now what the owner specified, and it is tested. But with the conservative fill-conditioned probability, the replay finds no positive-EV maker add on real BTC5m books. v1's apparent edge came from its sizing pseudo-edge, not from a measured probability advantage.
+
+Loosening the delta would assume the edge we have not measured, so it was not done. Any change to the conservative probability needs new settled fill evidence and owner approval.
+
+## MARKET_DOMINANCE v3: the EV term sizes, it does not veto (owner follow-up, #251)
+
+v2's conservative gate (mid − COMPETITIVE delta at the touch) was as restrictive as the pair ceiling: 0 fills. v3 changes the valuation as the owner directed. It is still behind the same default-off flag. No cap, limit, reservation or cutoff changed, and there is no taker.
+
+### What changed from v2
+
+- **Maker fill value:** the side mid at decision time minus the fill-conditioned FILL_EV class delta only. That is COMPETITIVE 0.021 at the touch and PASSIVE 0.001 one tick behind. There are no other haircuts and no own-model calibration.
+- **Price:** the touch when its EV is ≥ 0, otherwise one tick behind (PASSIVE).
+- **Acceptance:** the whole-inventory marginal EV must be ≥ 0. The payoff vector still comes from `payoff_table`.
+- **Sizing (no veto):** share of clip = max(0.2, dominance weight × max(0.5, EV/full_ev)).
+  - The dominance weight is 0.2 for both sides before 60 s, and for the non-favoured or a falling side.
+  - For the favoured side it grows with mid dominance × elapsed time.
+  - So when EV is near zero the order is small but present, and the favoured side gets the size.
+- **Selection:** both sides are re-evaluated every step with no anchoring. A completion inside the ceiling comes first, then the market-favoured side.
+- **Reversal:** a resting add on a falling long side is cancelled by exact id.
+- **Stopping:** only when a cap, the loss room or a cutoff binds.
+
+### Recorded windows
+
+`dom_replay.py` → `dom_replay_out.txt`. All 13 eligible windows, BACK-queue simulated fills, same caps as every arm.
+
+```
+#   y   evalB  plcB  plcA fillO  rev  aftP     pair    resid      net  econ  room  ceil   cut   oth   idle
+1   UP     80    12     7    10    3     6  +0.0178  -0.0250  -0.0072     0     0    26    12     3    30%
+2   UP    102    25     6    20    4    18  +0.0103  +0.0043  +0.0146     0     0    18     9     1    18%
+3   UP    102    19    12    16    1    12  +0.0217  -0.0325  -0.0108     0     0    23     3     0     6%
+4   UP    102    13    14    17    7    15  +0.0070  -0.0097  -0.0027     0     0    32    14     1    27%
+5   UP    100    21     9    19    7    17  +0.0197  -0.0211  -0.0014     0     0    33     9     1    18%
+6   UP    102    20     8    17    5    13  +0.0083  +0.0000  +0.0083     0     0    13    10     2    20%
+7   DN    102    17     1    11    0     0  +0.0000  -0.0863  -0.0863     0    13    50    13     0    51%
+8   DN    102    20    16    22    2    19  +0.0027  -0.0398  -0.0371     0     0    41     0     0     0%
+9   UP    102    20    11    19    5    17  +0.0103  +0.0000  +0.0103     0     0    13     7     2    14%
+10  DN    102    14    11    11    2     7  +0.0035  -0.0022  +0.0013     0     0    30    11     2    22%
+11  DN    102    22    13    27    2    25  +0.0224  -0.0923  -0.0699     0     0    36     8     1    16%
+12  UP    102    16    10    12    3    10  +0.0012  +0.0000  +0.0012     0     0    13     9     5    18%
+13  DN    102    15    15    17    2    15  +0.0254  -0.0512  -0.0258     0     0    39     5     5    10%
+TOTAL    1302   234   133   218   43   174  +0.1502  -0.3557  -0.2055     0    13   367   110    23    19%
+```
+
+**Column key:**
+
+| column | meaning |
+|---|---|
+| evalB | side-steps where the directional path was evaluated |
+| plcB | directional PLACEs |
+| plcA | completion PLACEs |
+| fillO | distinct orders that filled under BACK |
+| rev | net-inventory sign flips |
+| aftP | fills while already paired |
+| econ | refusal steps: negative marginal EV |
+| room | refusal steps: room exhausted or a cap |
+| ceil | side-steps whose *completion* path was refused by the pair ceiling |
+| cut | both sides outside the existing 0.05–0.95 price boundary. The replay stops at t = 255 s, before the 45 s no-entry cutoff. |
+| oth | other refusal steps |
+| idle | share of steps with no resting order and no PLACE |
+
+**Behaviour now present on real books:**
+
+| behaviour | measured |
+|---|---|
+| two-sided presence | yes |
+| net-direction reversals | 43, in 12 of 13 windows |
+| fills after pairing | 174 |
+| completions placed | 133 |
+| directional placements | 234 |
+| orders that would fill | 218 |
+| idle share | 19 % |
+| economic refusals | 0 |
+
+- The pair ceiling refused the completion path on 367 side-steps, and the directional path was still evaluated on every one of those steps.
+- Most idle steps (110) are books outside the existing 0.05–0.95 price boundary.
+- Window 7 hit the room limit after one-sided DOWN-side loss: residual −0.086, which is within the window cap.
+
+### Held-out comparison row (`arms_out.txt`, "SRC DOM v2 two-path" label = this v3 code)
+
+| window set | fills / ct | net [CI] | diff vs A [CI] | pair | residual | capital | maxDD | settle − px per ct [CI] | markout 1 / 5 / 15 s |
+|---|---|---|---|---|---|---|---|---|---|
+| TEST (7) | 119 / 3.20 | −0.0295 [−0.0558, −0.0050] | −0.0113 [−0.0277, +0.0026] | +0.0094 | −0.0388 | 0.187 | −0.206 | −0.065 [−0.128, −0.009] | −0.008 / −0.014 / −0.012 |
+| ALL (13) | 218 / 5.66 | −0.0158 [−0.0336, −0.0013] | −0.0052 [−0.0153, +0.0031] | +0.0116 | −0.0274 | 0.186 | −0.213 | −0.036 [−0.075, −0.002] | −0.006 / −0.014 / −0.014 |
+
+**Verdict on v3: no improvement; it is likely worse than A.**
+
+- It now behaves as specified on real windows: present on both sides, switching, accumulating through balance, and refusing only for room and boundary reasons.
+- Its net is negative with a CI below zero, and its paired difference vs A is negative, with a CI that includes zero.
+- Pair economics are positive (+0.0116 per window). The residual directional inventory loses more than that (−0.0274 per window).
+- Fill-conditioned value is negative: −0.036 per contract, with markouts negative at every horizon. Fills accumulated on the market-favoured side are adversely selected.
+- Over 13 windows, following market dominance at maker prices does not pay for its residual.
+- This is the honest result of removing the veto. It is not a reason to add risk or loosen any cap.
+- Keep the flag OFF.

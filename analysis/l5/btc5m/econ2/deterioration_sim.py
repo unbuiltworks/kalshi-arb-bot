@@ -85,7 +85,7 @@ def mid_at(w, ts):
     return (float(v[0][0][0]) + float(v[1][0][0])) / 2
 
 
-def run_window(w, *, ticks, det, fillmode='BACK', shadow=None, val=None, integ=None, dom=None):
+def run_window(w, *, ticks, det, fillmode='BACK', shadow=None, val=None, integ=None, dom=None, log=None):
     integ = integ or DA.IntegConfig(passive_ticks=ticks, cycle=True)
     val = val or DA.FillEvValuation()
     trk = DET.Tracker(); shtrk = DET.Tracker(); domtrk = DET.Tracker()
@@ -123,7 +123,9 @@ def run_window(w, *, ticks, det, fillmode='BACK', shadow=None, val=None, integ=N
                     inv[o['side']][1] += take * o['price']
                     o['qty'] -= take
                     fills.append(dict(side=o['side'], px=float(o['price']), q=float(take),
-                                      ts=ts, tag=o['tag'], pcal=o.get('pcal')))
+                                      ts=ts, tag=o['tag'], pcal=o.get('pcal'),
+                                      oid=o['id'], pre=(inv['UP'][0] - take if o['side'] == 'UP' else inv['UP'][0],
+                                                        inv['DOWN'][0] - take if o['side'] == 'DOWN' else inv['DOWN'][0])))
         rest = [o for o in rest if o['qty'] > 0]
         while bi + 1 < len(w['books']) and w['books'][bi + 1][0] <= now:
             bi += 1
@@ -152,6 +154,9 @@ def run_window(w, *, ticks, det, fillmode='BACK', shadow=None, val=None, integ=N
             accumulation=arm, valuation=val, cfg=DA.DynAccumConfig(), flag_on=True,
             integ=integ, guard=DA.GuardConfig(), deterioration=det, det_tracker=trk,
             **({'dominance': True, 'dom_tracker': domtrk} if dom else {}))
+        if log is not None:
+            log.append(dict(t=t, had_rest=bool(rest), tr=r['evaluation'].get('accumulation') or {},
+                            orders=[dict(o) for o in r['orders']], seq0=seq))
         for o in r['orders']:
             if o['op'] == 'CANCEL':
                 rest = [x for x in rest if x['id'] != o['id']]

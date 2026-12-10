@@ -160,7 +160,7 @@ def main():
         ('X1 C-dom 2-tick both', lambda: Dom(), cyc, None),
         ('X1+DET requote', lambda: Dom(), cyc, DET.DetConfig()),
         ('X2 C-dom at-touch', lambda: Dom(True), touch, None),
-        ('SRC MARKET_DOMINANCE', lambda: DA.FillEvValuation(), cyc, 'DOM'),
+        ('SRC DOM v2 two-path', lambda: DA.FillEvValuation(), cyc, 'DOM'),
         ('X3 X2+DET requote', lambda: Dom(True), touch, DET.DetConfig()),
         ('DET (A+deterior.)', lambda: DA.FillEvValuation(), cyc, DET.DetConfig()),
         ('ctl FIXED', lambda: Admit(FULL_EV), cyc, None),

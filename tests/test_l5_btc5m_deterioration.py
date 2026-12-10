@@ -226,17 +226,24 @@ def test_caps_still_bind_under_temporary_weakness():
 
 
 # ------------------------------------------- MARKET_DOMINANCE (default off)
+# Conservative p = side mid - FILL_EV COMPETITIVE delta (0.021). Books use a
+# wide spread where the at-touch maker price is below that p (synthetic).
 
-def dom_run(*, bid, ask, t, trk, inv=None, rest=(), params=ROOMY):
+DN1 = {"DOWN": {"qty": "1", "cost": "0.55"}}           # DOWN 1 @ 0.55
+UP_RISE = dict(bid="0.65", ask="0.73")                 # UP mid 0.69
+
+
+def dom_run(*, bid, ask, t, trk=None, inv=None, rest=(), params=ROOMY,
+            room="5.00"):
     res = {"action": C.HOLD_OR_SKIP, "why": "CORE", "orders": [],
            "evaluation": {}}
     return DA.accumulate(res, book={"bid": bid, "ask": ask, "age_s": 0.1},
                          t_in_window_s=t, inventory=dict(inv or {}),
                          resting=list(rest), params=params, p_up="0.5",
-                         p_age_s=1.0, loss_room_usd="5.00", accumulation=ARM,
+                         p_age_s=1.0, loss_room_usd=room, accumulation=ARM,
                          valuation=None, integ=DA.IntegConfig(),
                          guard=DA.GuardConfig(), deterioration=None,
-                         dominance=True, dom_tracker=trk)
+                         dominance=True, dom_tracker=trk or DET.Tracker())
 
 
 def test_dominance_env_parsing_and_fail_closed(monkeypatch):
@@ -252,56 +259,133 @@ def test_dominance_env_parsing_and_fail_closed(monkeypatch):
 
 
 def test_dominance_off_unset_is_identical():
-    a = run(bid="0.60", ask="0.62", p="0.6", t=90.0, det=None)
-    assert "market_dominance" not in tr(a)
+    a = run(bid="0.60", ask="0.62", p="0.6", t=90.0, det="ENV")
+    b = run(bid="0.60", ask="0.62", p="0.6", t=90.0, det=None)
+    assert a == b and "market_dominance" not in tr(a)
 
 
-def test_dominance_early_two_sided_small_at_touch():
-    r = dom_run(bid="0.60", ask="0.62", t=30.0, trk=DET.Tracker())
+def test_opposite_side_bought_independently_of_pair_ceiling():
+    """DOWN 1@0.55 held, UP at 0.65: pair cost 1.20 fails the ceiling, but
+    the directional path decides on the payoff vector alone."""
+    r = dom_run(t=120.0, inv=DN1, **UP_RISE)
+    up = cand(r, "UP")
+    assert up["path_a_completion"] == "DACC_PAIR_CEILING"
+    assert up["path_b_directional"] is True
     p = places(r)
-    assert len(p) == 1 and p[0]["post_only"] is True
-    # at the touch (own-side bid), never crossing
-    assert D(str(p[0]["price"])) == (D("0.60") if p[0]["side"] == "UP"
-                                     else D("0.38"))
-    for c in tr(r)["candidates"]:
-        assert c["why"] in ("DACC_CANDIDATE", "DACC_CORE_ORDER_ON_SIDE") \
-            or c["side"] != p[0]["side"]
+    assert [(o["side"], D(str(o["price"]))) for o in p] == [("UP", D("0.65"))]
+    assert p[0]["post_only"] is True
+    tab = {D(x["q"]): x for x in up["payoff_table"]}
+    assert sorted(tab) == [0, 1, 2, 3, 5]
+    # hold: UP -0.55 / DOWN +0.45; +1 UP @0.65: UP -0.20 / DOWN -0.20
+    assert D(tab[D(0)]["payoff"]["UP"]) == D("-0.55")
+    assert D(tab[D(0)]["payoff"]["DOWN"]) == D("0.45")
+    assert D(tab[D(1)]["payoff"]["UP"]) == D("-0.20")
+    assert D(tab[D(1)]["payoff"]["DOWN"]) == D("-0.20")
+    assert D(tab[D(5)]["payoff"]["UP"]) == D("1.20")
+    # EV rises with q at the conservative p (0.669 > 0.65)
+    evs = [D(tab[D(q)]["ev"]) for q in (0, 1, 2, 3, 5)]
+    assert evs == sorted(evs) and evs[1] > evs[0]
 
 
-def test_dominance_adds_only_market_favoured_side_after_early():
+def test_switch_direction_after_reversal():
     trk = DET.Tracker()
-    r = dom_run(bid="0.65", ask="0.67", t=120.0, trk=trk)
+    dn_rest = {"id": "d1", "side": "DOWN", "price": "0.62", "qty": "0.2",
+               "reason": C.ACCUM_REASON, "age_s": 1}
+    # DOWN favoured (UP mid 0.33): we hold DOWN and rest a DOWN add
+    dom_run(bid="0.30", ask="0.36", t=100.0, trk=trk, inv=DN1,
+            rest=[dn_rest])
+    # reversal: UP mid 0.69 -> DOWN not favoured and falling
+    r = dom_run(t=110.0, trk=trk, inv=DN1, rest=[dn_rest], **UP_RISE)
+    assert [(o["id"], o["reason"]) for o in cancels(r)] == \
+        [("d1", "ACCUM_REQUOTE")]
+    assert not places(r)              # one accumulation order at a time
+    r2 = dom_run(t=115.0, trk=trk, inv=DN1, **UP_RISE)
+    assert [o["side"] for o in places(r2)] == ["UP"]
+    # dominance strengthens: keep accumulating UP at the maker price
+    inv = {"DOWN": {"qty": "1", "cost": "0.55"},
+           "UP": {"qty": "0.3", "cost": "0.195"}}
+    r3 = dom_run(bid="0.86", ask="0.94", t=150.0, trk=trk, inv=inv)
+    assert [(o["side"], D(str(o["price"]))) for o in places(r3)] == \
+        [("UP", D("0.86"))]
+
+
+def test_down_heavy_through_balanced_into_up_heavy():
+    trk = DET.Tracker()
+    r = dom_run(t=130.0, trk=trk, inv=DN1, **UP_RISE)        # DOWN-heavy
     assert [o["side"] for o in places(r)] == ["UP"]
-    assert cand(r, "DOWN")["why"] == "DACC_VALUATION_UNAVAILABLE"
-
-
-def test_dominance_reduces_into_deteriorating_side():
-    trk = DET.Tracker()
-    dom_run(bid="0.69", ask="0.71", t=100.0, trk=trk)
-    r = dom_run(bid="0.65", ask="0.67", t=110.0, trk=trk)   # fell 4 ticks
-    assert tr(r)["market_dominance"]["falling"]["UP"] is True
-    assert not places(r)
-
-
-def test_dominance_completion_and_asymmetric_after_pairing():
-    trk = DET.Tracker()
-    # long UP avg 0.30, UP favoured: DOWN completion at pair cost < 0.99
-    inv = {"UP": {"qty": "0.5", "cost": "0.15"}}
-    r = dom_run(bid="0.65", ask="0.67", t=120.0, trk=trk, inv=inv)
+    assert tr(r)["role"] in ("COMPLETE", "SWITCH")
+    bal = {"DOWN": {"qty": "1", "cost": "0.55"},
+           "UP": {"qty": "1", "cost": "0.65"}}
+    r = dom_run(t=135.0, trk=trk, inv=bal, **UP_RISE)        # balanced
+    assert [o["side"] for o in places(r)] == ["UP"]
+    assert tr(r)["role"] == "EXTEND"                         # after pairing
+    heavy = {"DOWN": {"qty": "1", "cost": "0.55"},
+             "UP": {"qty": "1.5", "cost": "1.05"}}           # UP avg 0.70
+    # UP-heavy; DOWN completion would cost 0.70+0.27 = 0.97 <= 0.99, so a
+    # profitable pair completion is preferred (repeated completion) ...
+    r = dom_run(t=140.0, trk=trk, inv=heavy, **UP_RISE)
     assert [o["side"] for o in places(r)] == ["DOWN"]
     assert tr(r)["role"] == "COMPLETE"
-    # paired: continue asymmetric accumulation on the favoured side
-    inv = {"UP": {"qty": "0.5", "cost": "0.15"},
-           "DOWN": {"qty": "0.5", "cost": "0.17"}}
-    r2 = dom_run(bid="0.65", ask="0.67", t=125.0, trk=trk, inv=inv)
-    assert [o["side"] for o in places(r2)] == ["UP"]
-    assert tr(r2)["role"] == "EXTEND"
+    # ... and when it is not, UP-heavy accumulation continues
+    heavier = {"DOWN": {"qty": "1", "cost": "0.55"},
+               "UP": {"qty": "1.5", "cost": "1.10"}}         # avg 0.733
+    r = dom_run(t=145.0, trk=trk, inv=heavier, **UP_RISE)
+    assert cand(r, "DOWN")["path_a_completion"] == "DACC_PAIR_CEILING"
+    assert [o["side"] for o in places(r)] == ["UP"]
+    assert tr(r)["role"] == "EXTEND"
 
 
-def test_dominance_caps_still_bind():
-    trk = DET.Tracker()
-    r = dom_run(bid="0.65", ask="0.67", t=240.0, trk=trk, params=TIGHT)
+def test_room_exhausted_and_negative_ev_are_distinct(monkeypatch):
+    room = dom_run(t=120.0, inv=DN1, room="0.553", **UP_RISE)
+    assert tr(room)["why"] == "DACC_ROOM_EXHAUSTED" and not places(room)
+    # unfavourable: a fill-conditioned shortfall larger than the spread
+    # (synthetic deltas) makes every maker add negative-EV
+    monkeypatch.setitem(DA.FE.DELTA, "PASSIVE", 0.08)
+    monkeypatch.setitem(DA.FE.DELTA, "COMPETITIVE", 0.08)
+    neg = dom_run(t=120.0, inv=DN1, **UP_RISE)
+    assert cand(neg, "UP")["why"] == "DACC_NEGATIVE_MARGINAL_EV"
+    assert tr(neg)["why"] != "DACC_ROOM_EXHAUSTED" and not places(neg)
+
+
+def test_near_zero_ev_sizes_small_but_stays_present():
+    # 1-tick book: the touch is negative-EV (COMPETITIVE delta), so the add
+    # rests one tick back (PASSIVE) at the minimum presence size
+    r = dom_run(bid="0.40", ask="0.41", t=30.0)          # early: min share
+    p = places(r)
+    assert len(p) == 1
+    px = D(str(p[0]["price"]))
+    own_bid = D("0.40") if p[0]["side"] == "UP" else D("0.59")
+    assert px == own_bid - D("0.01")
+    assert px * D(str(p[0]["qty"])) <= ROOMY.clip_usd * DA.DOM_MIN_SHARE
+
+
+def test_pair_ceiling_still_governs_completion():
+    # UP not favoured (mid 0.41): completion sized to the deficit
+    ok = dom_run(bid="0.40", ask="0.42", t=120.0,
+                 inv={"DOWN": {"qty": "1", "cost": "0.30"}})
+    assert cand(ok, "UP")["path_a_completion"] == "OK"
+    assert [o["side"] for o in places(ok)] == ["UP"]
+    assert tr(ok)["role"] == "COMPLETE"
+    assert D(str(places(ok)[0]["qty"])) <= D("1")       # never past deficit
+    bad = dom_run(bid="0.40", ask="0.42", t=120.0,
+                  inv={"DOWN": {"qty": "1", "cost": "0.62"}})
+    assert cand(bad, "UP")["path_a_completion"] == "DACC_PAIR_CEILING"
+    # the ceiling blocks the completion SIZE only; a directional presence
+    # (minimum share, not the deficit) is decided separately
+    p = [o for o in places(bad) if o["side"] == "UP"]
+    if p:
+        assert D(str(p[0]["qty"])) < D("1")
+        assert D(str(p[0]["price"])) * D(str(p[0]["qty"])) <= \
+            ROOMY.clip_usd * DA.DOM_MIN_SHARE
+
+
+def test_dominance_caps_cutoff_and_cancel_races():
+    r = dom_run(t=120.0, inv=DN1, params=TIGHT, **UP_RISE)
     for o in places(r):
         assert D(str(o["price"])) * D(str(o["qty"])) <= TIGHT.clip_usd
-    late = dom_run(bid="0.65", ask="0.67", t=270.0, trk=trk)
+    late = dom_run(t=270.0, inv=DN1, **UP_RISE)
     assert not places(late) and tr(late)["why"] == "DACC_TOO_LATE"
+    pend = {"id": "d1", "side": "DOWN", "price": "0.27", "qty": "0.2",
+            "reason": C.ACCUM_REASON, "age_s": 1, "cancel_pending": True}
+    r2 = dom_run(t=120.0, inv=DN1, rest=[pend], **UP_RISE)
+    assert not cancels(r2) and not places(r2)
