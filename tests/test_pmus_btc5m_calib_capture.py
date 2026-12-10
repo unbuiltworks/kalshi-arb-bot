@@ -172,3 +172,42 @@ def test_depth_throttle_keeps_touch_changes(tmp_path):
     cap.observe({}, 100.4, book("6", "0.51"))  # touch change: written
     cap.observe({}, 101.5, book("7", "0.51"))  # deeper churn >=1s: written
     assert sink.written == 3
+
+
+def test_depth_throttle_scoped_to_calib_depth_only(monkeypatch, tmp_path):
+    """Throttled depth bursts never drop trades, settle rows, the base
+    recorder's state (Sports/BTC5m markets, BBO, trades) or touch changes."""
+    monkeypatch.setenv(C.FLAG_ENV, "1")
+    monkeypatch.setenv("PMUS_WS_ROOT", str(tmp_path))
+    monkeypatch.setattr(C.Capture, "run_forever", lambda self: None)
+    fake = types.SimpleNamespace(apply_events=base.apply_events,
+                                 _walk_market_events=base._walk_market_events)
+    cap = C.install(fake)
+    sports = "aec-nba-lal-bos-2026-12-10"
+    s_on, s_off = {}, {}
+    t = 10.0
+    for i in range(50):                     # 50 deeper-only changes in 0.5s
+        for slug in (SLUG, sports):
+            msg = {"marketData": {"marketSlug": slug,
+                   "bids": [{"px": {"value": "0.48"}, "qty": "10"},
+                            {"px": {"value": "0.47"}, "qty": str(i + 1)}],
+                   "offers": [{"px": {"value": "0.52"}, "qty": "7"}]}}
+            fake.apply_events(s_on, msg, t)
+            base.apply_events(s_off, msg, t)
+        tr = {"marketSlug": SLUG, "price": "0.5", "qty": "1", "side": "BUY"}
+        fake.apply_events(s_on, tr, t)
+        base.apply_events(s_off, tr, t)
+        t += 0.01
+    assert s_on == s_off                    # base recorder streams unchanged
+    rows = _rows(tmp_path)
+    assert sum(r["kind"] == "depth" for r in rows) == 1
+    assert sum(r["kind"] == "trade" for r in rows) == 50
+    assert all(r["slug"] == SLUG for r in rows)
+    cap.observe({"marketSlug": SLUG,
+                 "bids": [{"px": "0.49", "qty": "1"}],
+                 "offers": [{"px": "0.52", "qty": "7"}]}, t, base._walk_market_events)
+    assert sum(r["kind"] == "depth" for r in _rows(tmp_path)) == 2
+    cap.http = _fake_http([], settled=True)
+    cap.clock = lambda: WE + 200
+    cap.poll_market(SLUG)
+    assert any(r["kind"] == "settle" for r in _rows(tmp_path))
