@@ -153,3 +153,22 @@ def test_status_reports_counts_without_ids(tmp_path):
     assert set(st) == {"written", "refused", "bytes", "max_bytes",
                        "free_bytes", "min_free", "strikes", "settled",
                        "index_points"}
+
+
+def test_depth_throttle_keeps_touch_changes(tmp_path):
+    from src import pmus_btc5m_calib_capture as c
+    sink = c.Sink(tmp_path, 10**9, 0, free_fn=lambda p: 10**12)
+    cap = c.Capture(sink, http=lambda p: ({}, None))
+    slug = "cpc-btc-updown-5m-2026-12-10-1430z"
+
+    def book(bid2, bid1="0.50"):
+        def walk(msg, events):
+            events.append({"kind": "book", "slug": slug,
+                           "bids": [[bid1, "10"], ["0.49", bid2]],
+                           "asks": [["0.52", "10"]]})
+        return walk
+    cap.observe({}, 100.0, book("5"))     # first: written
+    cap.observe({}, 100.2, book("6"))     # deeper churn <1s: skipped
+    cap.observe({}, 100.4, book("6", "0.51"))  # touch change: written
+    cap.observe({}, 101.5, book("7", "0.51"))  # deeper churn >=1s: written
+    assert sink.written == 3

@@ -53,6 +53,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 FLAG_ENV = "PMUS_BTC5M_CALIB"
 STATUS_EVERY_S = 60.0
+DEPTH_MIN_GAP_S = 1.0
 MAX_BYTES_ENV = "PMUS_BTC5M_CALIB_MAX_BYTES"
 MIN_FREE_ENV = "PMUS_BTC5M_CALIB_MIN_FREE_BYTES"
 DEFAULT_MAX_BYTES = 2 * 1024 ** 3          # this capture's own budget
@@ -196,6 +197,7 @@ class Capture:
         self.strikes: Dict[str, Dict[str, Any]] = {}
         self.settled: set = set()
         self.last_depth: Dict[str, Tuple] = {}
+        self.last_depth_meta: Dict[str, Tuple] = {}
         self.last_clock = 0.0
         self.lock = threading.Lock()
 
@@ -323,10 +325,18 @@ class Capture:
                        tuple(map(tuple, top_levels(ev.get("asks")))))
                 if not key[0] and not key[1]:
                     continue
+                top = (key[0][:1], key[1][:1])
                 with self.lock:
                     if self.last_depth.get(slug) == key:
                         continue
+                    # Throttle: a change at the touch is always written;
+                    # deeper-level churn at most once per DEPTH_MIN_GAP_S.
+                    prev_top, prev_t = self.last_depth_meta.get(
+                        slug, (None, -1e18))
+                    if top == prev_top and now - prev_t < DEPTH_MIN_GAP_S:
+                        continue
                     self.last_depth[slug] = key
+                    self.last_depth_meta[slug] = (top, now)
                 self.sink.write({"kind": "depth", "slug": slug,
                                  "bids": [list(x) for x in key[0]],
                                  "asks": [list(x) for x in key[1]],
