@@ -1,0 +1,104 @@
+# ECON2 output (offline; sanitized)
+## 1 fill-conditioned acquisition value (per contract, unweighted per fill; window-cluster 95% CI)
+fills 221 windows 33 FRI 194 B2130 27
+ALL maker                          n=202 win=0.490 px=0.488  settle-px +0.0021 [-0.0381, +0.0341]  mid-win(adverse) +0.0161 [-0.0156, +0.0564]  markout30 +0.0000 [-0.0233, +0.0229]
+TAKER (FRI)                        n= 19 win=0.211 px=0.194  settle-px +0.0168 [-0.1838, +0.3260]  mid-win(adverse) -0.0211 [-0.3278, +0.1807]  markout30 +0.0500 [-0.0350, +0.2410]
+FRI maker                          n=175 win=0.514 px=0.503  settle-px +0.0114 [-0.0202, +0.0404]  mid-win(adverse) +0.0064 [-0.0240, +0.0384]  markout30 -0.0089 [-0.0310, +0.0108]
+B2130 maker                        n= 27 win=0.333 px=0.391  settle-px -0.0581 [-0.2637, +0.0857]  mid-win(adverse) +0.0791 [-0.0538, +0.2832]  markout30 +0.0542 [-0.0197, +0.1158]
+maker COMPETITIVE                  n=164 win=0.463 px=0.479  settle-px -0.0152 [-0.0698, +0.0268]  mid-win(adverse) +0.0213 [-0.0227, +0.0808]  markout30 +0.0014 [-0.0250, +0.0276]
+maker PASSIVE                      n= 38 win=0.605 px=0.529  settle-px +0.0766 [-0.0439, +0.2107]  mid-win(adverse) -0.0066 [-0.1290, +0.1174]  markout30 -0.0059 [-0.0643, +0.0588]
+maker UNKNOWN                      n=  0 (too few)
+maker dt[0,1)s                     n= 99 win=0.495 px=0.469  settle-px +0.0262 [-0.0515, +0.0864]  mid-win(adverse) -0.0186 [-0.0778, +0.0518]  markout30 +0.0132 [-0.0169, +0.0442]
+maker dt[1,5)s                     n= 75 win=0.427 px=0.500  settle-px -0.0737 [-0.1678, +0.0206]  mid-win(adverse) +0.0868 [-0.0081, +0.1840]  markout30 -0.0248 [-0.0603, +0.0105]
+maker dt[5,30)s                    n= 23 win=0.652 px=0.527  settle-px +0.1257 [-0.0332, +0.2810]  mid-win(adverse) -0.0763 [-0.2410, +0.0811]  markout30 +0.0168 [-0.0638, +0.1130]
+maker dt[30,1e+09)s                n=  5 win=0.600 px=0.506  settle-px +0.0940 [-0.3480, +0.4860]  mid-win(adverse) +0.0680 [-0.3350, +0.5120]  markout30 +0.0700 [-0.1513, +0.2300]
+maker COMPETITIVE dt[0,1)          n= 95 win=0.484 px=0.465  settle-px +0.0193 [-0.0596, +0.0823]  mid-win(adverse) -0.0131 [-0.0773, +0.0672]  markout30 +0.0125 [-0.0200, +0.0503]
+maker COMPETITIVE dt[1,1e+09)      n= 69 win=0.435 px=0.497  settle-px -0.0626 [-0.1696, +0.0284]  mid-win(adverse) +0.0687 [-0.0219, +0.1824]  markout30 -0.0118 [-0.0550, +0.0302]
+maker PASSIVE dt[0,1)              n=  4 win=0.750 px=0.560  settle-px +0.1900 [-0.2025, +0.4400]  mid-win(adverse) -0.1512 [-0.4150, +0.2662]  markout30 +0.0275 [-0.0750, +0.1300]
+maker PASSIVE dt[1,1e+09)          n= 34 win=0.588 px=0.525  settle-px +0.0632 [-0.0706, +0.2059]  mid-win(adverse) +0.0104 [-0.1265, +0.1414]  markout30 -0.0102 [-0.0680, +0.0576]
+
+## 2 fill-conditioned value model: E[win | fill] = mid_side(insert) - delta[class,speed]
+pooled maker delta (mid - win | fill) = +0.0161
+delta COMPETITIVE  FAST n= 95 raw=-0.0131 shrunk=-0.0080 module=+0.0210
+delta COMPETITIVE  SLOW n= 69 raw=+0.0687 shrunk=+0.0569 module=+0.0210
+delta PASSIVE      FAST n=  4 raw=-0.1512 shrunk=-0.0118 module=+0.0010
+delta PASSIVE      SLOW n= 34 raw=+0.0104 shrunk=+0.0125 module=+0.0010
+
+resting orders scored 413 filled 202
+COMPETITIVE  n=340 obs fill rate=0.482 mean P(fill)=0.997  model EV(mid)=-0.0146  model EV(proxy)=+0.0020  realised/order -0.0073 [-0.0345, +0.0129]
+PASSIVE      n= 73 obs fill rate=0.521 mean P(fill)=0.548  model EV(mid)=+0.0429  model EV(proxy)=+0.0257  realised/order +0.0399 [-0.0272, +0.0964]
+EV(mid)>0: n=73 realised/order +0.0399 [-0.0258, +0.1030] | EV<=0: n=340 realised/order -0.0073 [-0.0323, +0.0134]
+EV(ps)>0: n=218 realised/order -0.0031 [-0.0592, +0.0499] | EV<=0: n=195 realised/order +0.0056 [-0.0424, +0.0465]
+
+## 3 marginal-sizing rule as a filter on our real maker fills (keep iff fill-conditioned EV > 0)
+p=ps  fills=202 kept=112  all $-0.0567  kept $-0.0153  dropped $-0.0414  random-thin mean $-0.0313 pct=0.54
+      per-ct settle-px: kept -0.0060 [-0.1107, +0.1016]  dropped +0.0121 [-0.0944, +0.0974]
+      OOS train=FRI test=B2130 delta={'COMPETITIVE': 0.0045, 'PASSIVE': 0.0128}: test fills=27 kept=22 all $-0.0851 kept $-0.0893 thin-pct=0.39
+      OOS train=B2130 test=FRI delta={'COMPETITIVE': 0.1175, 'PASSIVE': 0.0287}: test fills=175 kept=55 all $+0.0284 kept $-0.0465 thin-pct=0.35
+      first half: fills=123 kept=58 all $-0.0035 kept $-0.0815
+      second half: fills=79 kept=54 all $-0.0532 kept $+0.0662
+p=mid fills=202 kept=38  all $-0.0567  kept $+0.3453  dropped $-0.4020  random-thin mean $-0.0064 pct=0.99
+      per-ct settle-px: kept +0.0766 [-0.0473, +0.2032]  dropped -0.0152 [-0.0704, +0.0273]
+      OOS train=FRI test=B2130 delta={'COMPETITIVE': 0.0045, 'PASSIVE': 0.0128}: test fills=27 kept=27 all $-0.0851 kept $-0.0851 thin-pct=0.00
+      OOS train=B2130 test=FRI delta={'COMPETITIVE': 0.1175, 'PASSIVE': 0.0287}: test fills=175 kept=21 all $+0.0284 kept $+0.1614 thin-pct=0.94
+      first half: fills=123 kept=18 all $-0.0035 kept $+0.1537
+      second half: fills=79 kept=20 all $-0.0532 kept $+0.1916
+
+## 4 selective execution on our logged decision steps. TAKER realised = win-ask-fee(0.11); MAKER realised = P(fill)*(win-DELTA-px): uses the true outcome but the modelled P(fill) and DELTA (semi-modelled)
+windows 108 steps 4206 median step gap 5.16s p90 5.56s
+p=ps decisions(side-steps)=8394 chosen={'NONE': 3864, 'MAKER_PASSIVE': 4474, 'TAKER': 53, 'MAKER_COMPETITIVE': 3}
+   realised EV/ct-decision r_MAKER_PASSIVE      +0.0149 [+0.0143, +0.0153]
+   realised EV/ct-decision r_MAKER_COMPETITIVE  -0.0149 [-0.0150, -0.0147]
+   realised EV/ct-decision r_TAKER              -0.0222 [-0.0231, -0.0214]
+   realised EV/ct-decision r_ch                 +0.0071 [-0.0097, +0.0229]
+   when chosen=MAKER_PASSIVE      n=4474 modelled +0.1231 realised +0.0131 [-0.0192, +0.0443]
+   when chosen=MAKER_COMPETITIVE  n=   3 modelled +0.1524 realised +0.2231 [-0.0310, +0.5031]
+   when chosen=TAKER              n=  53 modelled +0.1330 realised -0.0030 [-0.0219, +0.0479]
+p=mid decisions(side-steps)=8394 chosen={'MAKER_PASSIVE': 8188, 'NONE': 206}
+   realised EV/ct-decision r_MAKER_PASSIVE      +0.0149 [+0.0143, +0.0153]
+   realised EV/ct-decision r_MAKER_COMPETITIVE  -0.0149 [-0.0150, -0.0148]
+   realised EV/ct-decision r_TAKER              -0.0222 [-0.0230, -0.0214]
+   realised EV/ct-decision r_ch                 +0.0145 [+0.0139, +0.0149]
+   when chosen=MAKER_PASSIVE      n=8188 modelled +0.0149 realised +0.0149 [+0.0143, +0.0153]
+
+## 5 proxy lead test (settle proxy ps and logged model pm vs PMUS mid)
+corr(dps[i], dmid[i-2]) = +0.231  (n=3882; lag>0 means proxy leads)
+corr(dps[i], dmid[i-1]) = +0.230  (n=3990; lag>0 means proxy leads)
+corr(dps[i], dmid[i+0]) = +0.122  (n=4098; lag>0 means proxy leads)
+corr(dps[i], dmid[i+1]) = -0.021  (n=3990; lag>0 means proxy leads)
+corr(dps[i], dmid[i+2]) = -0.020  (n=3882; lag>0 means proxy leads)
+ps: dmid(+1 steps) on (ps - mid): corr +0.017 beta +0.008 n=4098
+ps: dmid(+3 steps) on (ps - mid): corr +0.015 beta +0.011 n=3882
+ps: dmid(+6 steps) on (ps - mid): corr +0.014 beta +0.014 n=3558
+corr(dpm[i], dmid[i-2]) = +0.063  (n=3775; lag>0 means proxy leads)
+corr(dpm[i], dmid[i-1]) = +0.257  (n=3883; lag>0 means proxy leads)
+corr(dpm[i], dmid[i+0]) = +0.474  (n=3991; lag>0 means proxy leads)
+corr(dpm[i], dmid[i+1]) = -0.042  (n=3883; lag>0 means proxy leads)
+corr(dpm[i], dmid[i+2]) = -0.009  (n=3775; lag>0 means proxy leads)
+pm: dmid(+1 steps) on (pm - mid): corr +0.040 beta +0.032 n=3993
+pm: dmid(+3 steps) on (pm - mid): corr +0.059 beta +0.081 n=3777
+pm: dmid(+6 steps) on (pm - mid): corr +0.073 beta +0.142 n=3453
+ps-mid >= 0.05  TAKER_095       n=639 EV/ct -0.0332 [-0.0743, +0.0052]
+ps-mid >= 0.05  TAKER_011       n=639 EV/ct -0.0361 [-0.0797, +0.0058]
+ps-mid >= 0.05  TAKER_NEXT_095  n=634 EV/ct -0.0337 [-0.0751, +0.0059]
+ps-mid >= 0.05  MAKER           n=639 EV/ct -0.0350 [-0.0660, -0.0065] fill=0.69
+ps-mid >= 0.10  TAKER_095       n=473 EV/ct -0.0233 [-0.0739, +0.0223]
+ps-mid >= 0.10  TAKER_011       n=473 EV/ct -0.0263 [-0.0770, +0.0208]
+ps-mid >= 0.10  TAKER_NEXT_095  n=471 EV/ct -0.0268 [-0.0734, +0.0191]
+ps-mid >= 0.10  MAKER           n=473 EV/ct -0.0293 [-0.0635, +0.0031] fill=0.70
+ps-mid >= 0.15  TAKER_095       n=341 EV/ct -0.0349 [-0.0933, +0.0249]
+ps-mid >= 0.15  TAKER_011       n=341 EV/ct -0.0379 [-0.0972, +0.0215]
+ps-mid >= 0.15  TAKER_NEXT_095  n=335 EV/ct -0.0345 [-0.0939, +0.0237]
+ps-mid >= 0.15  MAKER           n=341 EV/ct -0.0299 [-0.0725, +0.0139] fill=0.71
+pm-mid >= 0.05  TAKER_095       n=600 EV/ct -0.0498 [-0.0858, -0.0116]
+pm-mid >= 0.05  TAKER_011       n=600 EV/ct -0.0525 [-0.0870, -0.0136]
+pm-mid >= 0.05  TAKER_NEXT_095  n=585 EV/ct -0.0574 [-0.0923, -0.0209]
+pm-mid >= 0.05  MAKER           n=600 EV/ct -0.0368 [-0.0661, -0.0079] fill=0.72
+pm-mid >= 0.10  TAKER_095       n=348 EV/ct -0.0307 [-0.0730, +0.0115]
+pm-mid >= 0.10  TAKER_011       n=348 EV/ct -0.0334 [-0.0761, +0.0098]
+pm-mid >= 0.10  TAKER_NEXT_095  n=338 EV/ct -0.0441 [-0.0855, +0.0001]
+pm-mid >= 0.10  MAKER           n=348 EV/ct -0.0392 [-0.0755, -0.0014] fill=0.74
+pm-mid >= 0.15  TAKER_095       n=171 EV/ct -0.0336 [-0.0873, +0.0247]
+pm-mid >= 0.15  TAKER_011       n=171 EV/ct -0.0362 [-0.0912, +0.0170]
+pm-mid >= 0.15  TAKER_NEXT_095  n=163 EV/ct -0.0408 [-0.0972, +0.0114]
+pm-mid >= 0.15  MAKER           n=171 EV/ct -0.0707 [-0.1089, -0.0326] fill=0.71

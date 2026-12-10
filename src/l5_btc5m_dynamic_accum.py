@@ -92,6 +92,8 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from src import l5_btc5m_controller as C
 from src import l5_btc5m_settle_filter as SF
+from src import l5_btc5m_fill_ev as FE
+from src import l5_btc5m_fill_prob as FP
 
 D = Decimal
 ZERO, ONE = D("0"), D("1")
@@ -285,6 +287,12 @@ SETTLE_ENV = SF.ENV                                # L5_BTC5M_VALUATION_SETTLE_F
 PAYOFF_ENV = "L5_BTC5M_DACC_PAYOFF_SIZING"
 ACTION_EVAL_ENV = "L5_BTC5M_ACTION_EVAL"
 POLICY_ENV = "L5_BTC5M_POLICY_VARIANT"
+#: ECON2 (owner #251, 2026-12-10), both DEFAULT OFF; see src/l5_btc5m_fill_ev.py
+MARGINAL_ENV = FE.MARGINAL_ENV                     # L5_BTC5M_DACC_MARGINAL_SIZING
+#: probability source for marginal sizing: SETTLE (default) or MID
+MARGINAL_P_ENV = "L5_BTC5M_DACC_MARGINAL_SIZING_P"
+MARGINAL_P_SOURCES = ("SETTLE", "MID")
+SELECTIVE_ENV = FE.SELECTIVE_ENV                   # L5_BTC5M_SELECTIVE_EXEC_EVAL
 POLICIES = ("EARLY_PROBE_LATE_RESIDUAL", "CLIPPED_REPEAT",
             "ECONOMIC_PAIRING", "LATE_HIGH_PROB", "SETTLE_HYBRID")
 #: taker fee for the COUNTERFACTUAL only (pmus_fees Tier 1 theta); the
@@ -308,6 +316,9 @@ class IntegConfig:
     payoff: bool = False
     action_eval: bool = False
     policy: Optional[str] = None
+    marginal: bool = False
+    marginal_p: str = "SETTLE"
+    selective: bool = False
 
     @property
     def off(self) -> bool:
@@ -335,7 +346,11 @@ def integ_from_env(env: Optional[Mapping[str, str]] = None) -> IntegConfig:
         payoff = True
         if pol == "SETTLE_HYBRID":
             settle = aev = True
-    return IntegConfig(settle, payoff, aev, pol)
+    marg, sel = flag(MARGINAL_ENV), flag(SELECTIVE_ENV)
+    msrc = (env.get(MARGINAL_P_ENV) or "").strip() or "SETTLE"
+    if msrc not in MARGINAL_P_SOURCES:
+        raise ValueError(MARGINAL_P_ENV)
+    return IntegConfig(settle, payoff, aev, pol, marg, msrc, sel)
 
 
 def _settle_p(arm, cfg):
@@ -631,7 +646,7 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
     if room <= 0:
         return stop("DACC_CAMPAIGN_LOSS_STOP", loss_room_usd=room)
     ps = ps_why = None
-    if integ.settle:
+    if integ.settle or integ.marginal or integ.selective:
         ps, ps_why = _settle_p(arm, cfg)
 
     # ---- hard constraints: min(this module, existing Params), never looser
@@ -817,6 +832,13 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         base["integrated"] = {
             "settle_filter": integ.settle, "payoff_sizing": integ.payoff,
             "action_eval": integ.action_eval, "policy": integ.policy}
+        if integ.marginal or integ.selective:
+            base["integrated"].update(marginal_sizing=integ.marginal,
+                                      marginal_p=integ.marginal_p,
+                                      selective_exec_eval=integ.selective)
+        if integ.selective:
+            base["selective_exec"] = _selective_eval(
+                bid=bid, ask=ask, t_left=t_left, ps=ps, mid_up=mid_up)
         if integ.settle:
             base["integrated"]["settle_p_up"] = _s(ps)
             base["integrated"]["settle_why"] = ps_why
@@ -949,6 +971,34 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                     px = px0
                 else:
                     e = vi - pi - fee
+    marginal_trace = None
+    if integ.marginal and c.get("_guarded"):
+        #: MARGINAL PORTFOLIO SIZING (OPEN/EXTEND only; completion is never
+        #: refused). Fill-conditioned payoff-vector EV; only shrinks/refuses.
+        own_bid_c = bid if side == C.UP else ONE - ask
+        own_ask_c = ask if side == C.UP else ONE - bid
+        sm = _side_mid(own_bid_c, own_ask_c)
+        p_set = None if ps is None else (ps if side == C.UP else ONE - ps)
+        p_src = p_set if integ.marginal_p == "SETTLE" else sm
+        fpe = FP.estimate(side, px, bid=bid, ask=ask, time_left_s=t_left)
+        cls = fpe.get("class") or "UNKNOWN"
+        got = FE.marginal_size(
+            held=qty_all, spend=spend, side=side, price=px, q_base=q,
+            p_side=p_src, p_fill=fpe.get("p_fill"), cls=cls, fee=fee,
+            loss_cap=loss_cap, min_qty=params.min_qty, p_side_mid=sm)
+        marginal_trace = {k: (_s(v) if not isinstance(v, dict) else
+                              {kk: _s(vv) for kk, vv in v.items()})
+                          for k, v in got.items()}
+        marginal_trace.update(p_source=integ.marginal_p, p_settle=_s(p_set),
+                              p_mid=_s(sm))
+        qm = got["q"]
+        if got.get("why") is not None or qm <= 0 or qm < params.min_qty:
+            return _trace(action="CANCEL" if acted else "NONE",
+                          why=got.get("why") or "DACC_MARGINAL_FLOOR",
+                          side=side, want_qty=want, ev_per_ct=e,
+                          marginal_sizing=marginal_trace,
+                          **base, **action_eval())
+        q = min(q, qm)
     held_after = qty_all[side] + q
     if qty_all[side] == 0 and qty_all[other] == 0:
         role = "OPEN"
@@ -978,7 +1028,34 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         worst_after=worst_loss((px + fee) * q),
         **({"payoff_sizing": {k: _s(v) for k, v in payoff_trace.items()}}
            if payoff_trace is not None else {}),
+        **({"marginal_sizing": marginal_trace}
+           if marginal_trace is not None else {}),
         **base, **action_eval(side, q, px))
+
+
+def _selective_eval(*, bid, ask, t_left, ps, mid_up):
+    """L5_BTC5M_SELECTIVE_EXEC_EVAL: per side, PASSIVE / COMPETITIVE maker
+    and TAKER counterfactual with fill-conditioned EV under the settle
+    filter p (when available) and under the mid. LOGGING ONLY."""
+    out = {"label": "MODELED; logging only; TAKER never executed",
+           "sides": []}
+    for side in C.SIDES:
+        ob = bid if side == C.UP else ONE - ask
+        oa = ask if side == C.UP else ONE - bid
+        row = {"side": side}
+        for name, pu in (("settle", ps), ("mid", mid_up)):
+            if pu is None:
+                row[name] = None
+                continue
+            p_s = pu if side == C.UP else ONE - pu
+            try:
+                row[name] = FE.selective_alternatives(
+                    p_side=float(p_s), own_bid=float(ob), own_ask=float(oa),
+                    time_left_s=t_left)
+            except Exception:                                  # noqa: BLE001
+                row[name] = None
+        out["sides"].append(row)
+    return out
 
 
 def _action_eval(cands, *, vctxs, valuation, qty_all, spend, fee, bid, ask,
