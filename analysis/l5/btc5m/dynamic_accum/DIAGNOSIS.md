@@ -36,6 +36,8 @@ The controller admits an add (`_accumulate`) when:
 | 30 s mid markout, conditional on fill | −0.039 [−0.046, −0.031] |
 | model error, win − q, conditional on fill | −0.148 [−0.173, −0.122] |
 
+**Correction (see FILL_CALIBRATION.md §3):** 0.116 is mean(q − q_cal) on the 1,777 admitted offline rows, a model-vs-calibrator gap of the offline BRTI-proxy q under selection; vs outcome it is q − win = 0.108 [0.083, 0.134]. It is not a measured overconfidence of the live controller q (Friday live fills: q − win = 0.000 [−0.042, +0.038]), and the fill-proxy figures are not bounds on true conditional-fill value.
+
 The raw "edge" that admits these rows is almost entirely model miscalibration: 0.116 of the 0.106. The calibrated q is essentially the market mid (see accum_selection §6). Once that is removed, the only genuine source of edge is the 0.006 half-spread. Conditioning on a fill then takes away about 0.04 more, which is adverse selection. The penalties are not double-counted against a real edge. Together they are still smaller than the measured shortfall: about 0.065 charged against about 0.15 between q and the realised outcome among filled rows.
 
 **Fill-proxy caveat.** A "filled" row here is one where the bid traded through within 30 s. By construction that selects downward moves, so the conditional figure is pessimistic. The true conditional-on-fill value lies between the unconditional −0.002 and the proxy's −0.042. **Neither bound is positive.** The live meas12 fills agree in direction: 2 of the 4 fills were negative at fill on the controller's own measure, and the marginal add contribution was +$0.0043 MODELED over 4 fills.
