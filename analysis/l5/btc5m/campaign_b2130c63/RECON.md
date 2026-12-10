@@ -1,4 +1,32 @@
-# BTC5m campaign recon, 1300z–1335z (lane b2130c63). OFFLINE, settled windows only
+# BTC5m campaign btc5m-dynaccum24-20261210-1300z recon, all 24 windows 1300z–1455z (lane b2130c63)
+
+## Venue reconciliation (sources: lane L5_BTC5M_SESSION_REPORT / PERSISTENT_WINDOW, publisher L5_LIVE_HB; Railway logs, read-only)
+Per-window figures are the lane's venue-confirmed order/fill reads (SESSION_REPORT "venue-confirmed orders and fills only"). Sequence numbers only; no order ids.
+
+| seq | win | submitted | filled | cancelled | fill qty | fill cost | venue fees | lane-vs-venue net position | venue settlement seen by lane | implied outcome | lane settled net |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+|1|1300z|12|8|4|0.62|0.2707|0.0000|agrees|no|n/a (matched)|+0.0393|
+|2|1305z|5|3|2|0.41|0.0727|0.0000|agrees|no|DOWN|−0.0727|
+|3|1310z|10|4|6|0.42|0.1999|0.0000|agrees|no|UP|−0.0099|
+|4|1315z|16|7|9|0.90|0.1857|0.0000|agrees|no|UP|+0.0443|
+|5|1320z|11|3|8|0.36|0.1014|0.0000|agrees|no|DOWN|−0.1014|
+|6|1325z|6|4|2|0.20|0.0986|0.0000|agrees|no|n/a (matched)|+0.0014|
+|7|1330z|3|2|1|0.10|0.0480|0.0000|agrees|no|n/a (matched)|+0.0020|
+|8|1335z|3|3|0|0.23|0.1003|0.0000|agrees|no|UP|−0.1003|
+|9|1340z|1|1|0|0.05|0.0035|0.0000|agrees|no|DOWN|−0.0035|
+|10–24|1345z–1455z|0|0|0|0|0|0|agrees (flat)|—|—|0|
+|Σ| |67|35|32|3.29|1.0808|0.0000|9/9 agree| | |−0.2008|
+
+- Fills: 35 filled orders in 9 windows; every window's venue_fees.complete=true, unreadable=0, submit_uncertain=0, close clean. The venue charged **0 fees** on all fills (maker).
+- Position reconcile: our UP/DOWN quantities agree with the venue's netted position rows in all 9 windows, both at close and after the settlement check (`reconcile.agrees` and `reconcile_after_settlement.agrees` true).
+- Settlement: the lane's in-window settlement read returned MARKET_STATE_OPEN / VENUE_SETTLEMENT_NOT_SEEN for all 9 traded windows (it reads once at close; no later PERSISTENT_WINDOW record settled them). So **no per-window venue settlement price or BRTI candle is in these logs**. The outcome column is implied by the lane's settlement arithmetic (cost vs payout), not read from venue BRTI candles; it matches the earlier recon table.
+- Equity (publisher L5_LIVE_HB, venue-read buying power + min(UP,DOWN)): baseline 293.675 (2026-12-03). Pre-campaign 293.3628 (12:30–12:55Z), i.e. −0.3122 pre-campaign drift, equal to the period measured_realized −0.3123 at 206 rows. Post-campaign 293.162 from 13:45Z through 15:24Z, transfers 0. **Campaign equity change −0.2008**, and measured_realized moved −0.3123 → −0.5131 (−0.2008) over 9 new rows (206→215). Both equal the lane's −0.2008 to the 4th decimal.
+
+### What is venue-confirmed vs lane-computed
+- Venue-confirmed: fill counts, quantities and costs per window; fees (0); net positions per window; aggregate account equity change −0.2008 (balance read; other services share the account, but none traded and transfers were 0 in the window).
+- Lane-computed: per-window settled net and outcome; per-window payout. Per-window settlement/redemption cash was not seen in logs (the publisher's settlement_cash check reports NOT_CHECKED). The per-window split is therefore settlement arithmetic, while the −0.2008 total is corroborated by the venue balance.
+
+## Earlier detail: 1300z–1335z (8 windows)
 | win | UP/DOWN qty | cost | matched | residual | settled | outcome |
 |---|---|---|---|---|---|---|
 |1300z|0.31/0.31|0.2707|0.31|0|+0.0393 (all matched)|n/a|
