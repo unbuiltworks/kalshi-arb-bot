@@ -4663,8 +4663,13 @@ class Btc5mExecutor:
     def step(self, *, market: str, book: Any, t_in_window_s: Any,
              p_up: Any = None, p_source: Any = None,
              p_age_s: Any = None, loss_room_usd: Any = None,
-             exposure_ceiling_usd: Any = None) -> Dict[str, Any]:
-        """Poll, decide, cancel, place. One pass; returns what happened."""
+             exposure_ceiling_usd: Any = None,
+             settle_est: Any = None) -> Dict[str, Any]:
+        """Poll, decide, cancel, place. One pass; returns what happened.
+
+        `settle_est` (default None) is the settlement-filter estimate
+        (L5_BTC5M_VALUATION_SETTLE_FILTER); it is handed to the dynamic
+        accumulation arm only, and only when given."""
         now = self._now()
         #: logging only: the id every evidence line of this step carries
         self._step_id = next_step_id() if submit_evidence_log_on() else None
@@ -4806,6 +4811,10 @@ class Btc5mExecutor:
                         _acc = dict(_acc, recorder={
                             "ok": False,
                             "why": "ERROR:%s" % type(_e).__name__})
+                if _acc.get("on") is True and settle_est is not None:
+                    _acc = dict(_acc, settle=(
+                        dict(settle_est) if isinstance(settle_est, Mapping)
+                        else {"ok": False, "reason": "UNREADABLE"}))
             self._accum_arm = (_acc or {}).get("arm")
             _inv_now = self.inventory(market)
             if isinstance(report.get("open_offset_arm"), dict):

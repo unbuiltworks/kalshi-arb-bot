@@ -4752,7 +4752,11 @@ class Session:
                     #: the account-wide loss room `gates()` already read
                     p_age_s=est.get("index_age_s"),
                     loss_room_usd=g.get("loss_room_usd"),
-                    exposure_ceiling_usd=g.get("binding_exposure_usd"))
+                    exposure_ceiling_usd=g.get("binding_exposure_usd"),
+                    #: settlement filter (default off): passed only when the
+                    #: estimator produced one, i.e. only with the flag set
+                    **({"settle_est": est["settle_filter"]}
+                       if "settle_filter" in est else {}))
                 self.would_submit += len(rep.get("would_submit") or ())
                 try:
                     LC.ECON.observe_step(self.market, now - ws, rep,

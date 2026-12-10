@@ -516,4 +516,25 @@ class Reference:
                              received_t=rcv, rtt_s=rtt)
         out["slug"] = str(slug)
         out["strike_source"] = k.get("source")
+        #: SETTLEMENT FILTER (L5_BTC5M_VALUATION_SETTLE_FILTER, default
+        #: off): unset -> nothing here runs and `out` is unchanged.
+        if (os.environ.get("L5_BTC5M_VALUATION_SETTLE_FILTER") or
+                "").strip():
+            try:
+                from src import l5_btc5m_settle_filter as SF
+                if SF.mode() != "ON":
+                    out["settle_filter"] = {"ok": False, "p_up": None,
+                                            "reason": "FLAG_INVALID"}
+                else:
+                    flt = getattr(self, "_settle_filter", None)
+                    if flt is None:
+                        flt = self._settle_filter = SF.SettleFilter()
+                    out["settle_filter"] = SF.estimate(
+                        flt, series=series, strike=k["strike"],
+                        window_end=k["window_end"], now=now,
+                        sigma_used=out.get("sigma_used"))
+            except Exception as exc:                       # noqa: BLE001
+                out["settle_filter"] = {"ok": False, "p_up": None,
+                                        "reason": "ERROR:%s"
+                                        % type(exc).__name__}
         return out

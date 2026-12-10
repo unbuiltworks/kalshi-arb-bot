@@ -33,6 +33,7 @@ COPY src/l5_btc5m_controller.py src/l5_btc5m_controller.py
 COPY src/l5_btc5m_dynamic_sizing.py src/l5_btc5m_dynamic_sizing.py
 COPY src/l5_btc5m_hybrid_exec.py src/l5_btc5m_hybrid_exec.py
 COPY src/l5_btc5m_dynamic_accum.py src/l5_btc5m_dynamic_accum.py
+COPY src/l5_btc5m_settle_filter.py src/l5_btc5m_settle_filter.py
 COPY src/l5_action_value.py src/l5_action_value.py
 COPY src/l5_behaviour_probe.py src/l5_behaviour_probe.py
 # the controller's two candidate generators. Pure, stdlib-only, and

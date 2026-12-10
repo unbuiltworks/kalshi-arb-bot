@@ -37,6 +37,49 @@ own-side bid, never crosses); the taker path is untouched.
 Repeated same-side adds and replenishment of filled rungs happen across
 steps: one accumulation order rests at a time; once it fills the next step
 may place another (on either side, whichever has the higher positive EV).
+
+INTEGRATED CONTROLLER LAYER (owner #251 14:11Z/14:23Z). ALL DEFAULT OFF;
+with every flag unset the step is byte-identical. Shared components, no
+second controller; every hard cap above still binds. Completion (a buy on
+the SHORT side) is never refused by any of them. Taker is never executed.
+
+  L5_BTC5M_VALUATION_SETTLE_FILTER=ON  OPEN/EXTEND are valued with the
+      settlement-filter P(UP) (src/l5_btc5m_settle_filter.py: exact 2-dp
+      rounding, >= tie rule) carried in the arm as `settle`. Missing, not
+      ok, unreadable or older than max_p_age_s -> DACC_SETTLE_UNAVAILABLE
+      (and our resting OPEN/EXTEND accumulation order is cancelled). A
+      valuation/refusal input, not an edge claim (still worse than mid).
+  L5_BTC5M_DACC_PAYOFF_SIZING=ON  OPEN/EXTEND size = min(baseline q,
+      half-Kelly of the remaining window loss room at the contemporaneous
+      value: 0.5*(v-px-fee)/(1-px) * (loss_cap - worst_now) / (px+fee)).
+      The post-fill payoff vector (filled inventory only; resting orders
+      are cost, never payout) must keep worst case within loss_cap and the
+      marginal expected value must be > 0. Maker fee 0 (pmus_fees Tier 1);
+      the taker reference fee 0.095*p*(1-p) is logged only.
+  L5_BTC5M_ACTION_EVAL=ON  logs, per side, HOLD / CANCEL / MAKER_JOIN /
+      MAKER_IMPROVE / TAKER_COUNTERFACTUAL with net EV and payoff vector
+      (taker fee at theta 0.095 and at the executor's 0.11 floor; never
+      executable), and lets IMPROVE replace JOIN only when its modelled
+      per-contract EV is strictly higher and every cap still holds.
+  L5_BTC5M_POLICY_VARIANT=<preset>  turns on payoff sizing (SETTLE_HYBRID
+      also the settle filter and action eval). Every preset, for OPEN/
+      EXTEND only: direction from the contemporaneous model/proxy p
+      (p_side >= 0.5), never from our inventory ratio; no lookahead; no
+      OPEN while a PLACE on the other side is queued in the same step from
+      flat (no unconditional both-side entry); no buys at >= 0.80 (no
+      favourite chasing / cheap insurance is never bought because p_side
+      < 0.5 is refused) except under LATE_HIGH_PROB.
+    EARLY_PROBE_LATE_RESIDUAL  t_left >= 180 s: half-size probes; later:
+        no new OPEN from flat, EXTEND only in the proxy direction.
+    CLIPPED_REPEAT  half-size clips, repeated while EV stays positive;
+        stops when EV deteriorates and resumes when it improves.
+    ECONOMIC_PAIRING  a positive-EV completion is preferred over any add;
+        OPEN/EXTEND need EV >= 2 * min_ev.
+    LATE_HIGH_PROB  OPEN/EXTEND only when t_left <= 150 s and p_side >=
+        0.80, with positive net EV after fees; tail check: the order's
+        adverse-outcome loss <= 50% of the remaining loss room.
+    SETTLE_HYBRID  settle filter + payoff sizing + action eval, no other
+        restriction beyond the common rules.
 """
 from __future__ import annotations
 
@@ -48,6 +91,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from src import l5_btc5m_controller as C
+from src import l5_btc5m_settle_filter as SF
 
 D = Decimal
 ZERO, ONE = D("0"), D("1")
@@ -232,6 +276,121 @@ ADVERSE_TICKS_ENV = "L5_BTC5M_DACC_ADVERSE_CANCEL_TICKS"
 ADVERSE_WINDOW_ENV = "L5_BTC5M_DACC_ADVERSE_WINDOW_S"
 
 
+# ------------------------------------------- integrated controller layer
+#: All four are DEFAULT OFF. Unset/empty = OFF and the step is byte-identical
+#: (no new trace keys, no new refusals). "ON" = on. Any other value fails
+#: closed (DACC_INTEG_CONFIG_INVALID: no add, own accumulation withdrawn).
+#: See the INTEGRATED CONTROLLER section of the module docstring.
+SETTLE_ENV = SF.ENV                                # L5_BTC5M_VALUATION_SETTLE_FILTER
+PAYOFF_ENV = "L5_BTC5M_DACC_PAYOFF_SIZING"
+ACTION_EVAL_ENV = "L5_BTC5M_ACTION_EVAL"
+POLICY_ENV = "L5_BTC5M_POLICY_VARIANT"
+POLICIES = ("EARLY_PROBE_LATE_RESIDUAL", "CLIPPED_REPEAT",
+            "ECONOMIC_PAIRING", "LATE_HIGH_PROB", "SETTLE_HYBRID")
+#: taker fee for the COUNTERFACTUAL only (pmus_fees Tier 1 theta); the
+#: executor's own taker gates floor the coefficient at 0.11 -- both logged
+TAKER_THETA = D("0.095")
+TAKER_THETA_EXEC_FLOOR = D("0.11")
+#: preset constants (documented in the module docstring)
+PROBE_FACTOR = D("0.5")
+EARLY_S = 180.0
+LATE_HIGH_T_LEFT_S = 150.0
+LATE_HIGH_MIN_P = D("0.80")
+LATE_HIGH_TAIL_SHARE = D("0.5")
+CHASE_PX = D("0.80")
+PAIRING_EV_MULT = D("2")
+KELLY_FRACTION = D("0.5")
+
+
+@dataclass(frozen=True)
+class IntegConfig:
+    settle: bool = False
+    payoff: bool = False
+    action_eval: bool = False
+    policy: Optional[str] = None
+
+    @property
+    def off(self) -> bool:
+        return self == IntegConfig()
+
+
+def integ_from_env(env: Optional[Mapping[str, str]] = None) -> IntegConfig:
+    """Raises ValueError on a present-but-invalid value (fail closed).
+    A preset turns on the shared components it is built from."""
+    env = os.environ if env is None else env
+
+    def flag(name):
+        raw = env.get(name)
+        if raw is None or raw.strip() == "":
+            return False
+        if raw != "ON":
+            raise ValueError(name)
+        return True
+    settle, payoff, aev = flag(SETTLE_ENV), flag(PAYOFF_ENV), \
+        flag(ACTION_EVAL_ENV)
+    pol = (env.get(POLICY_ENV) or "").strip() or None
+    if pol is not None and pol not in POLICIES:
+        raise ValueError(POLICY_ENV)
+    if pol is not None:
+        payoff = True
+        if pol == "SETTLE_HYBRID":
+            settle = aev = True
+    return IntegConfig(settle, payoff, aev, pol)
+
+
+def _settle_p(arm, cfg):
+    """(p_up or None, reason) from the arm's settlement-filter estimate."""
+    st = (arm or {}).get("settle") if isinstance(arm, Mapping) else None
+    if not isinstance(st, Mapping):
+        return None, "SETTLE_MISSING"
+    if st.get("ok") is not True:
+        return None, "SETTLE_%s" % (st.get("reason") or "NOT_OK")
+    ps, age = C._dec(st.get("p_up")), C._num(st.get("age_s"))  # noqa: SLF001
+    if ps is None or not (ZERO <= ps <= ONE):
+        return None, "SETTLE_UNREADABLE"
+    if age is None or age < 0 or age > cfg.max_p_age_s:
+        return None, "SETTLE_STALE"
+    return ps, None
+
+
+def _policy_refusal(pol, *, side, flat, p_side, px, e, t_left, cfg,
+                    orders):
+    """Why a preset refuses this OPEN/EXTEND candidate, or None. Direction
+    comes from the contemporaneous model/proxy probability `p_side`, never
+    from our own inventory ratio; nothing here reads the future."""
+    if pol is None:
+        return None
+    if p_side is None:
+        return "DACC_POLICY_NO_PROXY"
+    if flat and any(o.get("op") == "PLACE" and o.get("side") != side
+                    for o in orders):
+        return "DACC_POLICY_BOTH_SIDE"
+    if p_side < D("0.5"):
+        return "DACC_POLICY_AGAINST_PROXY"
+    if pol == "LATE_HIGH_PROB":
+        if t_left > LATE_HIGH_T_LEFT_S or p_side < LATE_HIGH_MIN_P:
+            return "DACC_POLICY_NOT_LATE_HIGH_PROB"
+        return None                      # tail check is in sizing
+    if px >= CHASE_PX:
+        return "DACC_POLICY_FAVOURITE_CHASE"
+    if pol == "EARLY_PROBE_LATE_RESIDUAL" and t_left < EARLY_S and flat:
+        return "DACC_POLICY_LATE_NO_OPEN"
+    if pol == "ECONOMIC_PAIRING" and e < PAIRING_EV_MULT * cfg.min_ev_per_ct:
+        return "DACC_POLICY_PAIRING_EV"
+    return None
+
+
+def _size_factor(pol, t_left):
+    if pol == "CLIPPED_REPEAT" or (pol == "EARLY_PROBE_LATE_RESIDUAL"
+                                  and t_left >= EARLY_S):
+        return PROBE_FACTOR
+    return ONE
+
+
+def taker_fee_per_ct(p, theta=TAKER_THETA):
+    return theta * p * (ONE - p)
+
+
 class MidTracker:
     """Per-side mid history (process-local; mutated only when ON)."""
 
@@ -362,7 +521,8 @@ def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                guard: Optional[GuardConfig] = None,
                flag_on: Optional[bool] = None,
                now_s: Optional[float] = None,
-               tracker: Optional[MidTracker] = None) -> Dict[str, Any]:
+               tracker: Optional[MidTracker] = None,
+               integ: Optional[IntegConfig] = None) -> Dict[str, Any]:
     """`res` plus at most one maker accumulation PLACE (and requote /
     stop CANCELs of our own accumulation order by exact id). Never raises:
     any error withdraws our own order and adds nothing."""
@@ -375,7 +535,7 @@ def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                       p_age_s=p_age_s, loss_room_usd=loss_room_usd,
                       arm=accumulation, valuation=valuation, cfg=cfg,
                       guard=guard, flag_on=flag_on, now_s=now_s,
-                      tracker=tracker)
+                      tracker=tracker, integ=integ)
         ev["accumulation"] = trace
         out["evaluation"], out["orders"] = ev, orders
         if trace.get("action") == "PLACE" and out.get("action") == \
@@ -401,7 +561,7 @@ def _trace(**kw):
 
 def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
           loss_room_usd, arm, valuation, cfg, guard=None, flag_on=None,
-          now_s=None, tracker=None):
+          now_s=None, tracker=None, integ=None):
     inv, rest = C._read_inventory(inventory), C._read_resting(resting)  # noqa: SLF001
     raw_mine = C._own_accum_ids(resting)                      # noqa: SLF001
     queued_cancels = {o.get("id") for o in orders if o.get("op") == "CANCEL"}
@@ -427,6 +587,11 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             return stop("DACC_EDGE_CONFIG_INVALID")
     edge_max, edge_shadow, shrink_w = guard.edge_max, guard.shadow, \
         guard.shrink_w
+    if integ is None:
+        try:
+            integ = integ_from_env()
+        except ValueError:
+            return stop("DACC_INTEG_CONFIG_INVALID")
     valuation = valuation or valuation_from_env()
     if valuation is None:
         return stop("DACC_VALUATION_INVALID")
@@ -465,6 +630,9 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         return stop("DACC_LOSS_ROOM_MISSING")
     if room <= 0:
         return stop("DACC_CAMPAIGN_LOSS_STOP", loss_room_usd=room)
+    ps = ps_why = None
+    if integ.settle:
+        ps, ps_why = _settle_p(arm, cfg)
 
     # ---- hard constraints: min(this module, existing Params), never looser
     clip = _tight(params.clip_usd, cfg.clip_usd)
@@ -519,18 +687,29 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                                "reason": "ACCUM_ADVERSE"})
                 queued_cancels.add(o["id"])
 
-    cands = []
+    cands, vctxs = [], {}
+    flat = qty_all[C.UP] == 0 and qty_all[C.DOWN] == 0 \
+        and not any(o["side"] for o in rest)
     for side in C.SIDES:
         own_bid = bid if side == C.UP else ONE - ask
         own_ask = ask if side == C.UP else ONE - bid
         guarded = inv[side][0] >= inv[C._other(side)][0]  # noqa: SLF001
         vctx, shrink_bad = ctx, False
+        p_g, settle_bad = p, False
+        if integ.settle and guarded:
+            #: OPEN/EXTEND valuation from the settlement filter; missing or
+            #: stale -> refuse (completion keeps the reference p)
+            if ps is None:
+                settle_bad = True
+            else:
+                p_g = ps
+                vctx = dict(ctx, p_up=ps)
         if shrink_w is not None and guarded and not guard.conflict:
             sm = _side_mid(own_bid, own_ask)
             if sm is None:
                 shrink_bad = True
             else:
-                q_side = p if side == C.UP else ONE - p
+                q_side = p_g if side == C.UP else ONE - p_g
                 q_s = sm + (ONE - shrink_w) * (q_side - sm)
                 vctx = dict(ctx, p_up=q_s if side == C.UP else ONE - q_s)
         v = valuation.value(side, own_bid, vctx)
@@ -539,9 +718,18 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         row = {"side": side, "maker_px": own_bid, "valuation":
                valuation.name, "value": v, "ev_per_ct": e,
                "held": inv[side][0], "other_held": inv[other][0]}
-        if vctx is not ctx:
+        if vctx is not ctx and shrink_w is not None and guarded:
             row["shrunk_p_up"] = vctx["p_up"]
             row["shrink_w"] = shrink_w
+        if integ.settle and guarded:
+            row["settle_p_up"] = ps
+            if settle_bad:
+                row["settle_why"] = ps_why
+        vctxs[side] = vctx
+        if not integ.off:
+            row["_guarded"], row["_p_side"] = guarded, (
+                None if settle_bad else
+                (p_g if side == C.UP else ONE - p_g))
         own = [o for o in mine if o["side"] == side]
         if own and own[0]["id"] in queued_cancels and adverse.get(side):
             row["why"] = "DACC_ADVERSE_CANCEL"
@@ -550,7 +738,7 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             vo = valuation.value(side, o["price"], vctx)
             eo = None if vo is None else vo - o["price"] - fee
             if (eo is None or eo < cfg.min_ev_per_ct
-                    or o["price"] != own_bid) \
+                    or o["price"] != own_bid or settle_bad) \
                     and o["id"] not in queued_cancels \
                     and not o.get("cancel_pending"):
                 orders.append({"op": "CANCEL", "id": o["id"],
@@ -567,6 +755,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                 or own_bid < C.PRICE_MIN or own_bid > C.PRICE_MAX \
                 or own_bid >= own_ask:
             row["why"] = "DACC_BOUNDARY_PRICE"
+        elif settle_bad:
+            row["why"] = "DACC_SETTLE_UNAVAILABLE"
         elif v is None:
             row["why"] = "DACC_VALUATION_UNAVAILABLE"
         elif e < cfg.min_ev_per_ct:
@@ -582,7 +772,7 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             elif edge_max is not None and guarded:
                 # OPEN/EXTEND on the unmatched (or would-be) residual side;
                 # completion on the short side is never guarded
-                q_side = p if side == C.UP else ONE - p
+                q_side = p_g if side == C.UP else ONE - p_g
                 m = _side_mid(own_bid, own_ask)
                 if m is None:
                     row["edge_guard"] = "DACC_MID_UNREADABLE"
@@ -599,6 +789,13 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                             row["would_block"] = "DACC_MODEL_MID_EDGE"
                         else:
                             row["why"] = "DACC_MODEL_MID_EDGE"
+            if row["why"] == "DACC_CANDIDATE" and guarded and integ.policy:
+                pr = _policy_refusal(integ.policy, side=side, flat=flat,
+                                     p_side=row["_p_side"], px=own_bid,
+                                     e=e, t_left=t_left, cfg=cfg,
+                                     orders=orders)
+                if pr is not None:
+                    row["why"] = pr
         cands.append(row)
 
     if mine:
@@ -612,17 +809,39 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             "imbalance": qty_all[C.UP] - qty_all[C.DOWN],
             "resting_qty": {k: _s(v) for k, v in pend_qty.items()},
             "worst_now": worst_loss(ZERO),
-            "candidates": [{k: _s(v) for k, v in c.items()} for c in cands]}
+            "candidates": [{k: _s(v) for k, v in c.items()
+                            if not k.startswith("_")} for c in cands]}
     if guard != GuardConfig():
         base["dacc_variant"] = guard.variant()
+    if not integ.off:
+        base["integrated"] = {
+            "settle_filter": integ.settle, "payoff_sizing": integ.payoff,
+            "action_eval": integ.action_eval, "policy": integ.policy}
+        if integ.settle:
+            base["integrated"]["settle_p_up"] = _s(ps)
+            base["integrated"]["settle_why"] = ps_why
+
+    def action_eval(chosen_side=None, chosen_q=None, chosen_px=None):
+        if not integ.action_eval:
+            return {}
+        return {"action_eval": _action_eval(
+            cands, vctxs=vctxs, valuation=valuation, qty_all=qty_all,
+            spend=spend, fee=fee, bid=bid, ask=ask, params=params, cfg=cfg,
+            mine=mine, clip=clip, chosen_side=chosen_side,
+            chosen_q=chosen_q, chosen_px=chosen_px)}
     acted = [c for c in cands if c["why"] in ("DACC_REQUOTE_CANCEL",
                                               "DACC_ADVERSE_CANCEL")]
     best = [c for c in cands if c["why"] == "DACC_CANDIDATE"]
     if not best:
         return _trace(action="CANCEL" if acted else "NONE",
                       why=acted[0]["why"] if acted else "DACC_NO_CANDIDATE",
-                      **base)
-    c = max(best, key=lambda r: (r["ev_per_ct"], r["side"] == C.UP))
+                      **base, **action_eval())
+    if integ.policy == "ECONOMIC_PAIRING":
+        #: a completion (short side) with positive EV is preferred
+        c = max(best, key=lambda r: (not r["_guarded"], r["ev_per_ct"],
+                                     r["side"] == C.UP))
+    else:
+        c = max(best, key=lambda r: (r["ev_per_ct"], r["side"] == C.UP))
     side, px, e = c["side"], c["maker_px"], c["ev_per_ct"]
     other = C._other(side)                                    # noqa: SLF001
 
@@ -632,6 +851,9 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                                  / cfg.taper_s))))
     want = C._floor_qty(clip * f_edge * max(f_time, D("0.25")) / px,  # noqa: SLF001
                         params)
+    if integ.policy is not None and c.get("_guarded"):
+        want = C._floor_qty(want * _size_factor(integ.policy, t_left),  # noqa: SLF001
+                            params)
     restp = rest + [{"side": s_, "price": pp, "qty": qq}
                     for s_, pp, qq in pending[len(rest):]]
     side_committed = C._side_committed_usd(side, inv, rest) + sum(  # noqa: SLF001
@@ -668,7 +890,65 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
     if q is None:
         return _trace(action="CANCEL" if acted else "NONE",
                       why=first_bind or "DACC_SIZE_BELOW_MIN", side=side,
-                      want_qty=want, ev_per_ct=e, **base)
+                      want_qty=want, ev_per_ct=e, **base, **action_eval())
+    payoff_trace = None
+    if integ.payoff and c.get("_guarded"):
+        #: PAYOFF-AWARE RESIDUAL SIZING (OPEN/EXTEND only; completion keeps
+        #: the baseline). Never larger than the baseline q.
+        q_base = q
+        headroom = loss_cap - worst_loss(ZERO)
+        v_side = c["value"]
+        f_k = KELLY_FRACTION * max(ZERO, v_side - px - fee) / (ONE - px) \
+            if px < ONE else ZERO
+        cap_usd = f_k * max(ZERO, headroom)
+        if integ.policy == "LATE_HIGH_PROB":
+            #: tail check: the adverse-outcome loss of this order may use
+            #: at most LATE_HIGH_TAIL_SHARE of the remaining loss room
+            cap_usd = min(cap_usd, LATE_HIGH_TAIL_SHARE * max(ZERO, headroom))
+        q_pay = C._floor_qty(cap_usd / (px + fee), params)   # noqa: SLF001
+        payoff_trace = {"q_base": q_base, "q_payoff": q_pay,
+                        "kelly_fraction": f_k, "loss_headroom_usd": headroom,
+                        "taker_fee_ref_per_ct": taker_fee_per_ct(v_side)}
+        q = min(q, q_pay)
+        if q < params.min_qty or q <= 0:
+            return _trace(action="CANCEL" if acted else "NONE",
+                          why="DACC_PAYOFF_SIZE_ZERO", side=side,
+                          want_qty=want, ev_per_ct=e,
+                          payoff_sizing={k: _s(v) for k, v in
+                                         payoff_trace.items()},
+                          **base, **action_eval())
+        v_post = {s_: qty_all[s_] + (q if s_ == side else ZERO) - spend
+                  - (px + fee) * q for s_ in C.SIDES}
+        p_s = v_side
+        ev_post = p_s * v_post[side] + (ONE - p_s) * v_post[other]
+        ev_pre = p_s * (qty_all[side] - spend) + (ONE - p_s) * (
+            qty_all[other] - spend)
+        payoff_trace.update(q=q, ev_marginal_usd=ev_post - ev_pre,
+                            worst_post_fill_usd=min(v_post.values()))
+        if ev_post - ev_pre <= 0 or -min(v_post.values()) > loss_cap:
+            return _trace(action="CANCEL" if acted else "NONE",
+                          why="DACC_PAYOFF_EV_NOT_POSITIVE", side=side,
+                          want_qty=want, ev_per_ct=e,
+                          payoff_sizing={k: _s(v) for k, v in
+                                         payoff_trace.items()},
+                          **base, **action_eval())
+    if integ.action_eval:
+        #: decision part of ACTION_EVAL: IMPROVE (+1 tick, still passive)
+        #: replaces JOIN only when its modelled per-contract net EV is
+        #: strictly higher and every hard constraint still holds at the
+        #: better price. Fill probability is not modelled, so this is rare.
+        tick = C._dec(params.tick) or D("0.01")               # noqa: SLF001
+        own_ask_c = ask if side == C.UP else ONE - bid
+        pi = px + tick
+        if pi < own_ask_c and pi <= cfg.px_hi and pi <= C.PRICE_MAX:
+            vi = valuation.value(side, pi, vctxs.get(side) or ctx)
+            if vi is not None and vi - pi - fee > e:
+                px0 = px
+                px = pi
+                if binding(q) is not None:
+                    px = px0
+                else:
+                    e = vi - pi - fee
     held_after = qty_all[side] + q
     if qty_all[side] == 0 and qty_all[other] == 0:
         role = "OPEN"
@@ -696,7 +976,71 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         payoff_before={k: _s(v) for k, v in v_before.items()},
         payoff_if_candidate_fills={k: _s(v) for k, v in v_if_fill.items()},
         worst_after=worst_loss((px + fee) * q),
-        **base)
+        **({"payoff_sizing": {k: _s(v) for k, v in payoff_trace.items()}}
+           if payoff_trace is not None else {}),
+        **base, **action_eval(side, q, px))
+
+
+def _action_eval(cands, *, vctxs, valuation, qty_all, spend, fee, bid, ask,
+                 params, cfg, mine, clip, chosen_side, chosen_q, chosen_px):
+    """UNIFIED ACTION EVALUATION (L5_BTC5M_ACTION_EVAL). Per side: passive
+    maker JOIN (own bid), competitive maker IMPROVE (+1 tick, still below
+    the own ask), CANCEL (own resting accumulation order), HOLD, and TAKER
+    (own ask, Tier-1 fee) as a COUNTERFACTUAL ONLY -- computed and logged,
+    never executed. Net EV = q * (value - price - fee) per alternative, with
+    the settlement payoff vector if it fills (resting orders are cost, never
+    payout). Fill probability is NOT modelled, so IMPROVE can only win if
+    the valuation rises by more than a tick at the better price. The
+    decision taken is the step's own (`chosen`); this records the menu."""
+    tick = C._dec(params.tick) or D("0.01")                   # noqa: SLF001
+    out = {"label": "MODELED alternatives; TAKER is counterfactual only "
+                    "(never executed)", "sides": []}
+
+    def vec(side, px, q, f):
+        return {s_: _s(qty_all[s_] + (q if s_ == side else ZERO) - spend
+                       - (px + f) * q) for s_ in C.SIDES}
+    for c in cands:
+        side = c["side"]
+        own_bid = c["maker_px"]
+        own_ask = ask if side == C.UP else ONE - bid
+        vctx = vctxs.get(side)
+        q = chosen_q if (chosen_side == side and chosen_q) else \
+            C._floor_qty(clip / own_bid, params) if own_bid > 0 else ZERO  # noqa: SLF001
+        alts = [{"action": "HOLD", "net_ev_usd": "0",
+                 "payoff_if_fill": vec(side, ZERO, ZERO, ZERO)}]
+        if any(o["side"] == side for o in mine):
+            alts.append({"action": "CANCEL", "net_ev_usd": "0",
+                         "payoff_if_fill": vec(side, ZERO, ZERO, ZERO)})
+        for name, px, f, execd in (
+                ("MAKER_JOIN", own_bid, fee, True),
+                ("MAKER_IMPROVE", own_bid + tick, fee,
+                 own_bid + tick < own_ask and own_bid + tick <= cfg.px_hi),
+                ("TAKER_COUNTERFACTUAL", own_ask, None, False)):
+            try:
+                v = valuation.value(side, px, vctx) if vctx else None
+            except Exception:                                  # noqa: BLE001
+                v = None
+            if f is None:
+                f = taker_fee_per_ct(v) if v is not None else None
+                f_floor = (taker_fee_per_ct(v, TAKER_THETA_EXEC_FLOOR)
+                           if v is not None else None)
+            else:
+                f_floor = None
+            row = {"action": name, "price": _s(px), "qty": _s(q),
+                   "value": _s(v), "fee_per_ct": _s(f),
+                   "executable": bool(execd) and name != "TAKER_COUNTERFACTUAL"}
+            if f_floor is not None:
+                row["fee_per_ct_exec_floor_0_11"] = _s(f_floor)
+            if v is not None and f is not None and q:
+                row["net_ev_usd"] = _s((v - px - f) * q)
+                row["payoff_if_fill"] = vec(side, px, q, f)
+            alts.append(row)
+        chosen = ("MAKER_JOIN" if chosen_side == side and chosen_px == own_bid
+                  else "MAKER_IMPROVE" if chosen_side == side
+                  else "HOLD")
+        out["sides"].append({"side": side, "why": c.get("why"),
+                             "chosen": chosen, "alternatives": alts})
+    return out
 
 
 def decide_logged_state(state: Mapping[str, Any],
@@ -708,7 +1052,15 @@ def decide_logged_state(state: Mapping[str, Any],
     keyword inputs (book, t_in_window_s, inventory, resting, params, p_up,
     p_age_s, loss_room_usd, accumulation, valuation, cfg). Guard options
     come from `env` (a mapping; never os.environ when given); the DACC flag
-    is taken as ON. An invalid guard config fails closed exactly as live."""
+    is taken as ON. An invalid guard config fails closed exactly as live.
+
+    The integrated-controller flags (L5_BTC5M_VALUATION_SETTLE_FILTER,
+    L5_BTC5M_DACC_PAYOFF_SIZING, L5_BTC5M_ACTION_EVAL,
+    L5_BTC5M_POLICY_VARIANT) are also read from `env` only, so one
+    chronological counterfactual can run every preset through the live
+    code. The settlement-filter estimate, when used, is
+    `state["accumulation"]["settle"]` (the executor puts it there live);
+    `SF.estimate` builds it offline from the logged 1-s series."""
     res = dict(res or {"action": C.HOLD_OR_SKIP, "why": "OFFLINE",
                        "orders": [], "evaluation": {}})
     try:
@@ -718,4 +1070,11 @@ def decide_logged_state(state: Mapping[str, Any],
                                     why="DACC_EDGE_CONFIG_INVALID")
         w["evaluation"]["accumulation"]["dynamic"] = True
         return w
-    return accumulate(res, **dict(state), guard=g, flag_on=True)
+    try:
+        ig = integ_from_env(env or {})
+    except ValueError:
+        w = C.accumulation_withdraw(res, resting=state.get("resting"),
+                                    why="DACC_INTEG_CONFIG_INVALID")
+        w["evaluation"]["accumulation"]["dynamic"] = True
+        return w
+    return accumulate(res, **dict(state), guard=g, flag_on=True, integ=ig)
