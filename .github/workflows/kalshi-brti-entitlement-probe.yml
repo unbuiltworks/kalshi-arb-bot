@@ -1,0 +1,51 @@
+name: Kalshi BRTI Entitlement Probe
+
+# Read-only. Owner-opened issue with the exact title only. Runs on the existing
+# self-hosted kalshi-bot runner, which already holds the Kalshi key (same as
+# kalshi-prod-auth-check). No Railway variables, no key material in output.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  probe:
+    if: ${{ github.event.issue.user.login == github.repository_owner && github.event.issue.title == '[kalshi-brti-entitlement-probe]' }}
+    runs-on: [self-hosted, kalshi-bot]
+    timeout-minutes: 5
+    steps:
+      - name: BRTI entitlement probe (GET only)
+        id: probe
+        shell: bash
+        env:
+          KALSHI_BRTI_PROBE: "1"
+          KALSHI_BRTI_PROBE_WS_SECONDS: "120"
+        run: |
+          set +e
+          OUT="$RUNNER_TEMP/kalshi-brti-probe.txt"
+          cd /home/ssm-user/kalshi-arb-bot || exit 66
+          git fetch -q origin dev/kalshi-brti-entitlement-probe || exit 67
+          git show FETCH_HEAD:src/kalshi_brti_entitlement_probe.py > "$RUNNER_TEMP/kalshi_brti_entitlement_probe.py" || exit 68
+          PYTHONPATH=. .venv/bin/python "$RUNNER_TEMP/kalshi_brti_entitlement_probe.py" > "$OUT" 2>/dev/null
+          rc=$?
+          cat "$OUT"
+          exit "$rc"
+
+      - name: Comment result
+        if: always()
+        uses: actions/github-script@v8
+        env:
+          OUTCOME: ${{ steps.probe.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = `${process.env.RUNNER_TEMP}/kalshi-brti-probe.txt`;
+            const text = fs.existsSync(path) ? fs.readFileSync(path, 'utf8') : 'No output.';
+            await github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `Kalshi BRTI read-only entitlement probe: **${process.env.OUTCOME}**\n\n\`\`\`json\n${text}\n\`\`\``
+            });
