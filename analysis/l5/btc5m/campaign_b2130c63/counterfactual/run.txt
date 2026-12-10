@@ -1,0 +1,83 @@
+baseline check FRI 0.0312 venue 0.0312 LIVE -0.1973
+n fills 228 acq maker 125 with q 111 windows 32 BW 65
+baseline|B_trimCMP {'refused': 0, 'pl': -0.166, 'fri': 0.031, 'live': -0.197, 'matched': 0.423, 'resid': -0.589, 'resid_per_ct': -0.197, 'acq_q': 0.001, 'mk10': 0.006, 'mk30': 0.024, 'win_kept': 1.0, 'win_kept_usd': 1.0, 'adverse_n': 44, 'adverse_usd': -0.278, 'adds': 125, 'addq': 7.6, 'eff_gross': -0.033, 'eff_worst': -0.494}
+baseline|A_dropOnly {'refused': 0, 'pl': -0.166, 'fri': 0.031, 'live': -0.197, 'matched': 0.423, 'resid': -0.589, 'resid_per_ct': -0.197, 'acq_q': 0.001, 'mk10': 0.006, 'mk30': 0.024, 'win_kept': 1.0, 'win_kept_usd': 1.0, 'adverse_n': 44, 'adverse_usd': -0.278, 'adds': 125, 'addq': 7.6, 'eff_gross': -0.033, 'eff_worst': -0.494}
+guard_E0.03|B_trimCMP {'refused': 52, 'pl': -0.071, 'fri': -0.031, 'live': -0.04, 'matched': 0.14, 'resid': -0.211, 'resid_per_ct': -0.209, 'acq_q': 0.05, 'mk10': -0.004, 'mk30': 0.025, 'win_kept': 0.692, 'win_kept_usd': 0.612, 'adverse_n': 26, 'adverse_usd': -0.154, 'adds': 73, 'addq': 3.62, 'eff_gross': -0.025, 'eff_worst': -0.354, 'thin_mean': -0.112, 'thin_pctile': 0.677}
+guard_E0.03|A_dropOnly {'refused': 52, 'pl': 0.003, 'fri': 0.021, 'live': -0.018, 'matched': 0.143, 'resid': -0.139, 'resid_per_ct': -0.053, 'acq_q': 0.05, 'mk10': -0.004, 'mk30': 0.025, 'win_kept': 0.692, 'win_kept_usd': 0.612, 'adverse_n': 26, 'adverse_usd': -0.154, 'adds': 73, 'addq': 3.62, 'eff_gross': 0.001, 'eff_worst': 0.003, 'thin_mean': -0.167, 'thin_pctile': 0.877}
+guard_E0.05|B_trimCMP {'refused': 40, 'pl': -0.124, 'fri': -0.019, 'live': -0.104, 'matched': 0.154, 'resid': -0.278, 'resid_per_ct': -0.222, 'acq_q': 0.038, 'mk10': -0.01, 'mk30': 0.011, 'win_kept': 0.738, 'win_kept_usd': 0.705, 'adverse_n': 33, 'adverse_usd': -0.199, 'adds': 85, 'addq': 4.24, 'eff_gross': -0.037, 'eff_worst': -0.487, 'thin_mean': -0.124, 'thin_pctile': 0.53}
+guard_E0.05|A_dropOnly {'refused': 40, 'pl': -0.015, 'fri': 0.052, 'live': -0.067, 'matched': 0.159, 'resid': -0.174, 'resid_per_ct': -0.072, 'acq_q': 0.038, 'mk10': -0.01, 'mk30': 0.011, 'win_kept': 0.738, 'win_kept_usd': 0.705, 'adverse_n': 33, 'adverse_usd': -0.199, 'adds': 85, 'addq': 4.24, 'eff_gross': -0.004, 'eff_worst': -0.017, 'thin_mean': -0.159, 'thin_pctile': 0.86}
+guard_E0.08|B_trimCMP {'refused': 25, 'pl': -0.06, 'fri': 0.008, 'live': -0.068, 'matched': 0.22, 'resid': -0.28, 'resid_per_ct': -0.21, 'acq_q': 0.029, 'mk10': 0.006, 'mk30': 0.022, 'win_kept': 0.862, 'win_kept_usd': 0.797, 'adverse_n': 37, 'adverse_usd': -0.225, 'adds': 100, 'addq': 4.95, 'eff_gross': -0.015, 'eff_worst': -0.285, 'thin_mean': -0.142, 'thin_pctile': 0.837}
+guard_E0.08|A_dropOnly {'refused': 25, 'pl': -0.03, 'fri': 0.007, 'live': -0.037, 'matched': 0.198, 'resid': -0.228, 'resid_per_ct': -0.113, 'acq_q': 0.029, 'mk10': 0.006, 'mk30': 0.022, 'win_kept': 0.862, 'win_kept_usd': 0.797, 'adverse_n': 37, 'adverse_usd': -0.225, 'adds': 100, 'addq': 4.95, 'eff_gross': -0.007, 'eff_worst': -0.05, 'thin_mean': -0.162, 'thin_pctile': 0.85}
+shrink_w0.5_m0|B_trimCMP {'refused': 40, 'pl': -0.189, 'fri': 0.008, 'live': -0.197, 'matched': 0.385, 'resid': -0.575, 'resid_per_ct': -0.219, 'acq_q': -0.023, 'mk10': 0.017, 'mk30': 0.03, 'win_kept': 0.554, 'win_kept_usd': 0.75, 'adverse_n': 31, 'adverse_usd': -0.226, 'adds': 85, 'addq': 6.11, 'eff_gross': -0.05, 'eff_worst': -0.593, 'thin_mean': -0.124, 'thin_pctile': 0.263}
+shrink_w0.5_m0|A_dropOnly {'refused': 40, 'pl': -0.319, 'fri': -0.122, 'live': -0.197, 'matched': 0.438, 'resid': -0.757, 'resid_per_ct': -0.224, 'acq_q': -0.023, 'mk10': 0.017, 'mk30': 0.03, 'win_kept': 0.554, 'win_kept_usd': 0.75, 'adverse_n': 31, 'adverse_usd': -0.226, 'adds': 85, 'addq': 6.11, 'eff_gross': -0.074, 'eff_worst': -0.592, 'thin_mean': -0.159, 'thin_pctile': 0.137}
+shrink_w0.5_m.01|B_trimCMP {'refused': 46, 'pl': -0.126, 'fri': 0.072, 'live': -0.197, 'matched': 0.38, 'resid': -0.506, 'resid_per_ct': -0.205, 'acq_q': -0.001, 'mk10': 0.022, 'mk30': 0.037, 'win_kept': 0.538, 'win_kept_usd': 0.739, 'adverse_n': 27, 'adverse_usd': -0.195, 'adds': 79, 'addq': 5.79, 'eff_gross': -0.035, 'eff_worst': -0.492, 'thin_mean': -0.119, 'thin_pctile': 0.47}
+shrink_w0.5_m.01|A_dropOnly {'refused': 46, 'pl': -0.183, 'fri': 0.014, 'live': -0.197, 'matched': 0.456, 'resid': -0.639, 'resid_per_ct': -0.189, 'acq_q': -0.001, 'mk10': 0.022, 'mk30': 0.037, 'win_kept': 0.538, 'win_kept_usd': 0.739, 'adverse_n': 27, 'adverse_usd': -0.195, 'adds': 79, 'addq': 5.79, 'eff_gross': -0.044, 'eff_worst': -0.343, 'thin_mean': -0.163, 'thin_pctile': 0.45}
+shrink_w1.0_m0|B_trimCMP {'refused': 1, 'pl': -0.17, 'fri': 0.031, 'live': -0.201, 'matched': 0.42, 'resid': -0.589, 'resid_per_ct': -0.197, 'acq_q': -0.005, 'mk10': 0.005, 'mk30': 0.02, 'win_kept': 0.985, 'win_kept_usd': 0.965, 'adverse_n': 44, 'adverse_usd': -0.278, 'adds': 124, 'addq': 7.53, 'eff_gross': -0.034, 'eff_worst': -0.499, 'thin_mean': -0.163, 'thin_pctile': 0.22}
+shrink_w1.0_m0|A_dropOnly {'refused': 1, 'pl': -0.212, 'fri': 0.031, 'live': -0.244, 'matched': 0.406, 'resid': -0.618, 'resid_per_ct': -0.202, 'acq_q': -0.005, 'mk10': 0.005, 'mk30': 0.02, 'win_kept': 0.985, 'win_kept_usd': 0.965, 'adverse_n': 44, 'adverse_usd': -0.278, 'adds': 124, 'addq': 7.53, 'eff_gross': -0.042, 'eff_worst': -0.555, 'thin_mean': -0.165, 'thin_pctile': 0.047}
+shrink_w1.0_m.01|B_trimCMP {'refused': 89, 'pl': 0.011, 'fri': 0.042, 'live': -0.032, 'matched': 0.11, 'resid': -0.1, 'resid_per_ct': -0.208, 'acq_q': 0.103, 'mk10': 0.028, 'mk30': 0.051, 'win_kept': 0.323, 'win_kept_usd': 0.476, 'adverse_n': 14, 'adverse_usd': -0.092, 'adds': 36, 'addq': 2.21, 'eff_gross': 0.006, 'eff_worst': 0.108, 'thin_mean': -0.056, 'thin_pctile': 0.797}
+shrink_w1.0_m.01|A_dropOnly {'refused': 89, 'pl': 0.052, 'fri': 0.007, 'live': 0.045, 'matched': 0.186, 'resid': -0.134, 'resid_per_ct': -0.049, 'acq_q': 0.103, 'mk10': 0.028, 'mk30': 0.051, 'win_kept': 0.323, 'win_kept_usd': 0.476, 'adverse_n': 14, 'adverse_usd': -0.092, 'adds': 36, 'addq': 2.21, 'eff_gross': 0.016, 'eff_worst': 0.046, 'thin_mean': -0.168, 'thin_pctile': 0.947}
+advcancel_k2|B_trimCMP {'refused': 56, 'pl': -0.185, 'fri': 0.023, 'live': -0.207, 'matched': 0.118, 'resid': -0.302, 'resid_per_ct': -0.18, 'acq_q': -0.006, 'mk10': -0.001, 'mk30': 0.023, 'win_kept': 0.585, 'win_kept_usd': 0.549, 'adverse_n': 22, 'adverse_usd': -0.175, 'adds': 69, 'addq': 4.2, 'eff_gross': -0.064, 'eff_worst': -0.627, 'thin_mean': -0.105, 'thin_pctile': 0.213}
+advcancel_k2|A_dropOnly {'refused': 56, 'pl': -0.203, 'fri': -0.071, 'live': -0.132, 'matched': 0.077, 'resid': -0.28, 'resid_per_ct': -0.088, 'acq_q': -0.006, 'mk10': -0.001, 'mk30': 0.023, 'win_kept': 0.585, 'win_kept_usd': 0.549, 'adverse_n': 22, 'adverse_usd': -0.175, 'adds': 69, 'addq': 4.2, 'eff_gross': -0.051, 'eff_worst': -0.196, 'thin_mean': -0.163, 'thin_pctile': 0.367}
+advcancel_k3|B_trimCMP {'refused': 51, 'pl': -0.261, 'fri': -0.003, 'live': -0.257, 'matched': 0.16, 'resid': -0.421, 'resid_per_ct': -0.196, 'acq_q': -0.012, 'mk10': -0.004, 'mk30': 0.021, 'win_kept': 0.615, 'win_kept_usd': 0.585, 'adverse_n': 24, 'adverse_usd': -0.184, 'adds': 74, 'addq': 4.78, 'eff_gross': -0.085, 'eff_worst': -0.703, 'thin_mean': -0.112, 'thin_pctile': 0.053}
+advcancel_k3|A_dropOnly {'refused': 51, 'pl': -0.231, 'fri': -0.094, 'live': -0.137, 'matched': 0.117, 'resid': -0.348, 'resid_per_ct': -0.099, 'acq_q': -0.012, 'mk10': -0.004, 'mk30': 0.021, 'win_kept': 0.615, 'win_kept_usd': 0.585, 'adverse_n': 24, 'adverse_usd': -0.184, 'adds': 74, 'addq': 4.78, 'eff_gross': -0.056, 'eff_worst': -0.218, 'thin_mean': -0.165, 'thin_pctile': 0.3}
+advcancel_k5|B_trimCMP {'refused': 41, 'pl': -0.259, 'fri': 0.011, 'live': -0.27, 'matched': 0.177, 'resid': -0.436, 'resid_per_ct': -0.196, 'acq_q': -0.005, 'mk10': -0.003, 'mk30': 0.014, 'win_kept': 0.677, 'win_kept_usd': 0.671, 'adverse_n': 30, 'adverse_usd': -0.21, 'adds': 84, 'addq': 5.24, 'eff_gross': -0.075, 'eff_worst': -0.666, 'thin_mean': -0.123, 'thin_pctile': 0.063}
+advcancel_k5|A_dropOnly {'refused': 41, 'pl': -0.2, 'fri': -0.051, 'live': -0.149, 'matched': 0.147, 'resid': -0.348, 'resid_per_ct': -0.105, 'acq_q': -0.005, 'mk10': -0.003, 'mk30': 0.014, 'win_kept': 0.677, 'win_kept_usd': 0.671, 'adverse_n': 30, 'adverse_usd': -0.21, 'adds': 84, 'addq': 5.24, 'eff_gross': -0.047, 'eff_worst': -0.218, 'thin_mean': -0.159, 'thin_pctile': 0.367}
+shrink0.5m0+adv3|B_trimCMP {'refused': 82, 'pl': -0.262, 'fri': -0.004, 'live': -0.257, 'matched': 0.124, 'resid': -0.385, 'resid_per_ct': -0.213, 'acq_q': -0.048, 'mk10': 0.012, 'mk30': 0.01, 'win_kept': 0.262, 'win_kept_usd': 0.398, 'adverse_n': 17, 'adverse_usd': -0.152, 'adds': 43, 'addq': 3.55, 'eff_gross': -0.125, 'eff_worst': -0.744, 'thin_mean': -0.07, 'thin_pctile': 0.01}
+shrink0.5m0+adv3|A_dropOnly {'refused': 82, 'pl': -0.348, 'fri': -0.211, 'live': -0.137, 'matched': 0.143, 'resid': -0.49, 'resid_per_ct': -0.124, 'acq_q': -0.048, 'mk10': 0.012, 'mk30': 0.01, 'win_kept': 0.262, 'win_kept_usd': 0.398, 'adverse_n': 17, 'adverse_usd': -0.152, 'adds': 43, 'addq': 3.55, 'eff_gross': -0.099, 'eff_worst': -0.268, 'thin_mean': -0.173, 'thin_pctile': 0.117}
+guard.05+adv3|B_trimCMP {'refused': 65, 'pl': -0.096, 'fri': -0.004, 'live': -0.092, 'matched': 0.107, 'resid': -0.203, 'resid_per_ct': -0.193, 'acq_q': 0.02, 'mk10': -0.014, 'mk30': 0.019, 'win_kept': 0.523, 'win_kept_usd': 0.506, 'adverse_n': 20, 'adverse_usd': -0.145, 'adds': 60, 'addq': 3.33, 'eff_gross': -0.038, 'eff_worst': -0.466, 'thin_mean': -0.094, 'thin_pctile': 0.5}
+guard.05+adv3|A_dropOnly {'refused': 65, 'pl': -0.109, 'fri': -0.055, 'live': -0.054, 'matched': 0.104, 'resid': -0.214, 'resid_per_ct': -0.082, 'acq_q': 0.02, 'mk10': -0.014, 'mk30': 0.019, 'win_kept': 0.523, 'win_kept_usd': 0.506, 'adverse_n': 20, 'adverse_usd': -0.145, 'adds': 60, 'addq': 3.33, 'eff_gross': -0.029, 'eff_worst': -0.111, 'thin_mean': -0.167, 'thin_pctile': 0.627}
+train_all {'n': 123, 'windows': 14, 'outcome': 0.463, 'mean_q': 0.487, 'mean_mid': 0.483, 'mean_px': 0.468, 'brier_q': 0.183, 'brier_mid': 0.171, 'brier_platt': 0.18, 'll_q': 0.54, 'll_mid': 0.51}
+test_all {'n': 86, 'windows': 15, 'outcome': 0.442, 'mean_q': 0.475, 'mean_mid': 0.457, 'mean_px': 0.436, 'brier_q': 0.254, 'brier_mid': 0.23, 'brier_platt': 0.258, 'll_q': 0.73, 'll_mid': 0.67}
+test_ACQ {'n': 50, 'windows': 15, 'outcome': 0.48, 'mean_q': 0.455, 'mean_mid': 0.44, 'mean_px': 0.433, 'brier_q': 0.249, 'brier_mid': 0.223, 'brier_platt': 0.258, 'll_q': 0.715, 'll_mid': 0.649}
+test_CMP {'n': 36, 'windows': 11, 'outcome': 0.389, 'mean_q': 0.501, 'mean_mid': 0.481, 'mean_px': 0.441, 'brier_q': 0.261, 'brier_mid': 0.239, 'brier_platt': 0.257, 'll_q': 0.752, 'll_mid': 0.699}
+LIVE_all {'n': 34, 'windows': 8, 'outcome': 0.324, 'mean_q': 0.456, 'mean_mid': 0.406, 'mean_px': 0.386, 'brier_q': 0.182, 'brier_mid': 0.17, 'brier_platt': 0.172, 'll_q': 0.534, 'll_mid': 0.502}
+ALL_q-mid>0.05 {'n': 62, 'windows': 22, 'outcome': 0.339, 'mean_q': 0.464, 'mean_mid': 0.346, 'mean_px': 0.343, 'brier_q': 0.197, 'brier_mid': 0.168, 'brier_platt': 0.188, 'll_q': 0.578, 'll_mid': 0.506}
+platt {'a': 1.534, 'b': -0.148, 'train_windows': 16}
+TAKER all 144 32 sum realized vs hold -0.3234 locked 96 depth_ok 143 mean lock value 0.0051
+TAKER ev_q>0 42 19 sum realized vs hold -0.2831 locked 38 depth_ok 42 mean lock value 0.0075
+TAKER ev_mid>0 0 0 sum realized vs hold 0 locked 0 depth_ok 0 mean lock value 0
+TAKER locked 96 22 sum realized vs hold -0.2882 locked 96 depth_ok 95 mean lock value 0.0108
+    ev_q>0 1204-1505z 50 lockv 0.0023 vs hold 0.0162
+    ev_q>0 1204-1510z 52 lockv 0.0084 vs hold 0.0129
+    ev_q>0 1204-1515z 254 lockv -0.0002 vs hold -0.0017
+    ev_q>0 1204-1525z 56 lockv 0.0015 vs hold 0.0187
+    ev_q>0 1204-1535z 60 lockv 0.0026 vs hold -0.0024
+    ev_q>0 1204-1540z 41 lockv 0.0001 vs hold -0.014
+    ev_q>0 1204-1555z 17 lockv 0.0002 vs hold 0.0191
+    ev_q>0 1204-1600z 35 lockv 0.0005 vs hold -0.0223
+    ev_q>0 1204-1605z 245 lockv 0.0212 vs hold -0.0066
+    ev_q>0 1204-1610z 207 lockv 0.0293 vs hold 0.0023
+    ev_q>0 1204-1625z 47 lockv 0.0001 vs hold -0.0146
+    ev_q>0 1204-1635z 251 lockv 0.0048 vs hold -0.0041
+    ev_q>0 1204-1645z 35 lockv -0.0022 vs hold -0.0366
+    ev_q>0 1204-1650z 257 lockv 0.0085 vs hold -0.0058
+    ev_q>0 1204-1655z 238 lockv 0.0043 vs hold -0.0169
+    ev_q>0 1204-1700z 49 lockv 0.0027 vs hold -0.0071
+    ev_q>0 1210-1300z 106 lockv 0.0389 vs hold 0.0226
+    ev_q>0 1210-1315z 87 lockv 0.0221 vs hold -0.064
+    ev_q>0 1210-1330z 68 lockv -0.0007 vs hold 0.0013
+TAKER first-per-window ev_q>0 19 -0.1029 (upper-ish: ignores later adds after completion)
+    locked 1204-1505z 18 lockv 0.0001 vs hold 0.0147
+    locked 1204-1510z 39 lockv 0.0016 vs hold -0.052
+    locked 1204-1515z 263 lockv 0.0002 vs hold 0.0023
+    locked 1204-1520z 78 lockv 0.0025 vs hold -0.0219
+    locked 1204-1525z 56 lockv 0.0015 vs hold 0.0187
+    locked 1204-1535z 60 lockv 0.0026 vs hold -0.0024
+    locked 1204-1540z 41 lockv 0.0001 vs hold -0.014
+    locked 1204-1555z 17 lockv 0.0002 vs hold 0.0191
+    locked 1204-1600z 35 lockv 0.0005 vs hold -0.0223
+    locked 1204-1605z 45 lockv 0.0111 vs hold -0.0247
+    locked 1204-1610z 207 lockv 0.0293 vs hold 0.0023
+    locked 1204-1615z 218 lockv 0.0056 vs hold 0.016
+    locked 1204-1625z 47 lockv 0.0001 vs hold -0.0146
+    locked 1204-1635z 50 lockv 0.0024 vs hold 0.0153
+    locked 1204-1645z 64 lockv 0.0012 vs hold -0.0119
+    locked 1204-1650z 257 lockv 0.0085 vs hold -0.0058
+    locked 1204-1655z 196 lockv 0.0034 vs hold 0.0176
+    locked 1204-1700z 49 lockv 0.0027 vs hold -0.0071
+    locked 1210-1300z 27 lockv 0.0037 vs hold -0.0382
+    locked 1210-1310z 100 lockv 0.0023 vs hold 0.0122
+    locked 1210-1315z 87 lockv 0.0221 vs hold -0.064
+    locked 1210-1325z 202 lockv 0.0038 vs hold -0.0024
+TAKER first-per-window locked 22 -0.1629 (upper-ish: ignores later adds after completion)
+TAKER first-per-window first_imbalance 32 -0.1617 (upper-ish: ignores later adds after completion)
