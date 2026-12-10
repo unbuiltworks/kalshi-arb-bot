@@ -420,6 +420,18 @@ def test_the_module_reads_and_nothing_else():
             mods.update(a.name for a in node.names)
         elif isinstance(node, ast.ImportFrom):
             mods.add(node.module or "")
+    # The only in-repo import is the pure-math settle filter (lazy, read-only).
+    if "src" in mods:
+        assert "from src import l5_btc5m_settle_filter as SF" in src
+        sf = open(BR.__file__.replace("l5_btc_reference", "l5_btc5m_settle_filter")).read()
+        sf_mods = set()
+        for node in ast.walk(ast.parse(sf)):
+            if isinstance(node, ast.Import):
+                sf_mods.update(a.name for a in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                sf_mods.add(node.module or "")
+        assert sf_mods <= {"__future__", "math", "os", "typing"}, sf_mods
+        mods.discard("src")
     assert mods <= {"__future__", "collections", "datetime", "json", "math",
                     "os", "threading", "time", "urllib.request", "typing"}
     code = src.split('"""', 2)[2]
