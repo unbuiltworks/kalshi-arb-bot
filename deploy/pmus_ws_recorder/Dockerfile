@@ -103,6 +103,8 @@ COPY src/l5_order_body.py src/l5_order_body.py
 COPY src/l5_preview_gate.py src/l5_preview_gate.py
 COPY src/l5_pmus_realtime_observer.py src/l5_pmus_realtime_observer.py
 COPY src/pmus_interaction_classifier.py src/pmus_interaction_classifier.py
+# BTC5m calibration capture (read-only, OFF unless PMUS_BTC5M_CALIB=1)
+COPY src/pmus_btc5m_calib_capture.py src/pmus_btc5m_calib_capture.py
 RUN touch src/__init__.py
 
 ENV PMUS_SERVICE_ROLE=ws-recorder \

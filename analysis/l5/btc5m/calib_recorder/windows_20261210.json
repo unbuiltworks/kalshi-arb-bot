@@ -1,0 +1,3410 @@
+[
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0000z",
+"strike": "50432.86",
+"cand_ws_m1": [
+"50432.86",
+60
+],
+"cand_ws": [
+"50432.37",
+60
+],
+"settle_px": "50222.60",
+"cand_we_m1": [
+"50222.60",
+60
+],
+"cand_we": [
+"50222.38",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0005z",
+"strike": "50222.60",
+"cand_ws_m1": [
+"50222.60",
+60
+],
+"cand_ws": [
+"50222.38",
+60
+],
+"settle_px": "50175.46",
+"cand_we_m1": [
+"50175.46",
+60
+],
+"cand_we": [
+"50176.30",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0010z",
+"strike": "50175.46",
+"cand_ws_m1": [
+"50175.46",
+60
+],
+"cand_ws": [
+"50176.30",
+60
+],
+"settle_px": "50179.95",
+"cand_we_m1": [
+"50179.95",
+60
+],
+"cand_we": [
+"50179.75",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0015z",
+"strike": "50179.95",
+"cand_ws_m1": [
+"50179.95",
+60
+],
+"cand_ws": [
+"50179.75",
+60
+],
+"settle_px": "50198.43",
+"cand_we_m1": [
+"50198.43",
+60
+],
+"cand_we": [
+"50197.68",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0020z",
+"strike": "50198.43",
+"cand_ws_m1": [
+"50198.43",
+60
+],
+"cand_ws": [
+"50197.68",
+60
+],
+"settle_px": "50062.81",
+"cand_we_m1": [
+"50062.81",
+60
+],
+"cand_we": [
+"50062.62",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0025z",
+"strike": "50062.81",
+"cand_ws_m1": [
+"50062.81",
+60
+],
+"cand_ws": [
+"50062.62",
+60
+],
+"settle_px": "50142.64",
+"cand_we_m1": [
+"50142.64",
+60
+],
+"cand_we": [
+"50141.90",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0030z",
+"strike": "50142.64",
+"cand_ws_m1": [
+"50142.64",
+60
+],
+"cand_ws": [
+"50141.90",
+60
+],
+"settle_px": "50002.49",
+"cand_we_m1": [
+"50002.49",
+60
+],
+"cand_we": [
+"50002.04",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0035z",
+"strike": "50002.49",
+"cand_ws_m1": [
+"50002.49",
+60
+],
+"cand_ws": [
+"50002.04",
+60
+],
+"settle_px": "50063.94",
+"cand_we_m1": [
+"50063.94",
+60
+],
+"cand_we": [
+"50062.87",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0040z",
+"strike": "50063.94",
+"cand_ws_m1": [
+"50063.94",
+60
+],
+"cand_ws": [
+"50062.87",
+60
+],
+"settle_px": "49935.52",
+"cand_we_m1": [
+"49935.52",
+60
+],
+"cand_we": [
+"49935.14",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0045z",
+"strike": "49935.52",
+"cand_ws_m1": [
+"49935.52",
+60
+],
+"cand_ws": [
+"49935.14",
+60
+],
+"settle_px": "49913.44",
+"cand_we_m1": [
+"49913.44",
+60
+],
+"cand_we": [
+"49913.55",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0050z",
+"strike": "49913.44",
+"cand_ws_m1": [
+"49913.44",
+60
+],
+"cand_ws": [
+"49913.55",
+60
+],
+"settle_px": "49776.97",
+"cand_we_m1": [
+"49776.97",
+60
+],
+"cand_we": [
+"49777.10",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0055z",
+"strike": "49776.97",
+"cand_ws_m1": [
+"49776.97",
+60
+],
+"cand_ws": [
+"49777.10",
+60
+],
+"settle_px": "49725.08",
+"cand_we_m1": [
+"49725.08",
+60
+],
+"cand_we": [
+"49725.14",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0100z",
+"strike": "49725.08",
+"cand_ws_m1": [
+"49725.08",
+60
+],
+"cand_ws": [
+"49725.14",
+60
+],
+"settle_px": "49685.22",
+"cand_we_m1": [
+"49685.22",
+60
+],
+"cand_we": [
+"49685.40",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0105z",
+"strike": "49685.22",
+"cand_ws_m1": [
+"49685.22",
+60
+],
+"cand_ws": [
+"49685.40",
+60
+],
+"settle_px": "49807.25",
+"cand_we_m1": [
+"49807.25",
+60
+],
+"cand_we": [
+"49807.08",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0110z",
+"strike": "49807.25",
+"cand_ws_m1": [
+"49807.25",
+60
+],
+"cand_ws": [
+"49807.08",
+60
+],
+"settle_px": "49608.06",
+"cand_we_m1": [
+"49608.06",
+60
+],
+"cand_we": [
+"49607.33",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0115z",
+"strike": "49608.06",
+"cand_ws_m1": [
+"49608.06",
+60
+],
+"cand_ws": [
+"49607.33",
+60
+],
+"settle_px": "49581.47",
+"cand_we_m1": [
+"49581.47",
+60
+],
+"cand_we": [
+"49582.45",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0120z",
+"strike": "49581.47",
+"cand_ws_m1": [
+"49581.47",
+60
+],
+"cand_ws": [
+"49582.45",
+60
+],
+"settle_px": "49685.91",
+"cand_we_m1": [
+"49685.91",
+60
+],
+"cand_we": [
+"49684.22",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0125z",
+"strike": "49685.91",
+"cand_ws_m1": [
+"49685.91",
+60
+],
+"cand_ws": [
+"49684.22",
+60
+],
+"settle_px": "49510.21",
+"cand_we_m1": [
+"49510.21",
+60
+],
+"cand_we": [
+"49509.97",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0130z",
+"strike": "49510.21",
+"cand_ws_m1": [
+"49510.21",
+60
+],
+"cand_ws": [
+"49509.97",
+60
+],
+"settle_px": "49428.20",
+"cand_we_m1": [
+"49428.20",
+60
+],
+"cand_we": [
+"49426.02",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0135z",
+"strike": "49428.20",
+"cand_ws_m1": [
+"49428.20",
+60
+],
+"cand_ws": [
+"49426.02",
+60
+],
+"settle_px": "49277.01",
+"cand_we_m1": [
+"49277.01",
+60
+],
+"cand_we": [
+"49276.69",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0140z",
+"strike": "49277.01",
+"cand_ws_m1": [
+"49277.01",
+60
+],
+"cand_ws": [
+"49276.69",
+60
+],
+"settle_px": "49226.37",
+"cand_we_m1": [
+"49226.37",
+60
+],
+"cand_we": [
+"49225.03",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0145z",
+"strike": "49226.37",
+"cand_ws_m1": [
+"49226.37",
+60
+],
+"cand_ws": [
+"49225.03",
+60
+],
+"settle_px": "48779.47",
+"cand_we_m1": [
+"48779.47",
+60
+],
+"cand_we": [
+"48780.75",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0150z",
+"strike": "48779.47",
+"cand_ws_m1": [
+"48779.47",
+60
+],
+"cand_ws": [
+"48780.75",
+60
+],
+"settle_px": "48841.19",
+"cand_we_m1": [
+"48841.19",
+60
+],
+"cand_we": [
+"48841.34",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0155z",
+"strike": "48841.19",
+"cand_ws_m1": [
+"48841.19",
+60
+],
+"cand_ws": [
+"48841.34",
+60
+],
+"settle_px": "48922.75",
+"cand_we_m1": [
+"48922.75",
+60
+],
+"cand_we": [
+"48921.94",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0200z",
+"strike": "48922.75",
+"cand_ws_m1": [
+"48922.75",
+60
+],
+"cand_ws": [
+"48921.94",
+60
+],
+"settle_px": "48915.08",
+"cand_we_m1": [
+"48915.08",
+60
+],
+"cand_we": [
+"48916.41",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0205z",
+"strike": "48915.08",
+"cand_ws_m1": [
+"48915.08",
+60
+],
+"cand_ws": [
+"48916.41",
+60
+],
+"settle_px": "48941.69",
+"cand_we_m1": [
+"48941.69",
+60
+],
+"cand_we": [
+"48941.92",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0210z",
+"strike": "48941.69",
+"cand_ws_m1": [
+"48941.69",
+60
+],
+"cand_ws": [
+"48941.92",
+60
+],
+"settle_px": "48992.30",
+"cand_we_m1": [
+"48992.30",
+60
+],
+"cand_we": [
+"48992.06",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0215z",
+"strike": "48992.30",
+"cand_ws_m1": [
+"48992.30",
+60
+],
+"cand_ws": [
+"48992.06",
+60
+],
+"settle_px": "49204.01",
+"cand_we_m1": [
+"49204.01",
+60
+],
+"cand_we": [
+"49203.97",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0220z",
+"strike": "49204.01",
+"cand_ws_m1": [
+"49204.01",
+60
+],
+"cand_ws": [
+"49203.97",
+60
+],
+"settle_px": "48945.19",
+"cand_we_m1": [
+"48945.19",
+60
+],
+"cand_we": [
+"48944.75",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0225z",
+"strike": "48945.19",
+"cand_ws_m1": [
+"48945.19",
+60
+],
+"cand_ws": [
+"48944.75",
+60
+],
+"settle_px": "48918.96",
+"cand_we_m1": [
+"48918.96",
+60
+],
+"cand_we": [
+"48918.98",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0230z",
+"strike": "48918.96",
+"cand_ws_m1": [
+"48918.96",
+60
+],
+"cand_ws": [
+"48918.98",
+60
+],
+"settle_px": "49114.35",
+"cand_we_m1": [
+"49114.35",
+60
+],
+"cand_we": [
+"49113.70",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0235z",
+"strike": "49114.35",
+"cand_ws_m1": [
+"49114.35",
+60
+],
+"cand_ws": [
+"49113.70",
+60
+],
+"settle_px": "48973.72",
+"cand_we_m1": [
+"48973.72",
+60
+],
+"cand_we": [
+"48974.58",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0240z",
+"strike": "48973.72",
+"cand_ws_m1": [
+"48973.72",
+60
+],
+"cand_ws": [
+"48974.58",
+60
+],
+"settle_px": "48940.09",
+"cand_we_m1": [
+"48940.09",
+60
+],
+"cand_we": [
+"48940.48",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0245z",
+"strike": "48940.09",
+"cand_ws_m1": [
+"48940.09",
+60
+],
+"cand_ws": [
+"48940.48",
+60
+],
+"settle_px": "48944.63",
+"cand_we_m1": [
+"48944.63",
+60
+],
+"cand_we": [
+"48944.36",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0250z",
+"strike": "48944.63",
+"cand_ws_m1": [
+"48944.63",
+60
+],
+"cand_ws": [
+"48944.36",
+60
+],
+"settle_px": "48885.56",
+"cand_we_m1": [
+"48885.56",
+60
+],
+"cand_we": [
+"48886.90",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0255z",
+"strike": "48885.56",
+"cand_ws_m1": [
+"48885.56",
+60
+],
+"cand_ws": [
+"48886.90",
+60
+],
+"settle_px": "48929.43",
+"cand_we_m1": [
+"48929.43",
+60
+],
+"cand_we": [
+"48929.45",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0300z",
+"strike": "48929.43",
+"cand_ws_m1": [
+"48929.43",
+60
+],
+"cand_ws": [
+"48929.45",
+60
+],
+"settle_px": "48962.60",
+"cand_we_m1": [
+"48962.60",
+60
+],
+"cand_we": [
+"48963.44",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0305z",
+"strike": "48962.60",
+"cand_ws_m1": [
+"48962.60",
+60
+],
+"cand_ws": [
+"48963.44",
+60
+],
+"settle_px": "49031.33",
+"cand_we_m1": [
+"49031.33",
+60
+],
+"cand_we": [
+"49031.21",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0310z",
+"strike": "49031.33",
+"cand_ws_m1": [
+"49031.33",
+60
+],
+"cand_ws": [
+"49031.21",
+60
+],
+"settle_px": "48904.93",
+"cand_we_m1": [
+"48904.93",
+60
+],
+"cand_we": [
+"48905.56",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0315z",
+"strike": "48904.93",
+"cand_ws_m1": [
+"48904.93",
+60
+],
+"cand_ws": [
+"48905.56",
+60
+],
+"settle_px": "48942.74",
+"cand_we_m1": [
+"48942.74",
+60
+],
+"cand_we": [
+"48943.47",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0320z",
+"strike": "48942.74",
+"cand_ws_m1": [
+"48942.74",
+60
+],
+"cand_ws": [
+"48943.47",
+60
+],
+"settle_px": "49094.64",
+"cand_we_m1": [
+"49094.64",
+60
+],
+"cand_we": [
+"49094.70",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0325z",
+"strike": "49094.64",
+"cand_ws_m1": [
+"49094.64",
+60
+],
+"cand_ws": [
+"49094.70",
+60
+],
+"settle_px": "49106.43",
+"cand_we_m1": [
+"49106.43",
+60
+],
+"cand_we": [
+"49106.68",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0330z",
+"strike": "49106.43",
+"cand_ws_m1": [
+"49106.43",
+60
+],
+"cand_ws": [
+"49106.68",
+60
+],
+"settle_px": "49097.18",
+"cand_we_m1": [
+"49097.18",
+60
+],
+"cand_we": [
+"49095.77",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0335z",
+"strike": "49097.18",
+"cand_ws_m1": [
+"49097.18",
+60
+],
+"cand_ws": [
+"49095.77",
+60
+],
+"settle_px": "49002.91",
+"cand_we_m1": [
+"49002.91",
+60
+],
+"cand_we": [
+"49002.66",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0340z",
+"strike": "49002.91",
+"cand_ws_m1": [
+"49002.91",
+60
+],
+"cand_ws": [
+"49002.66",
+60
+],
+"settle_px": "48979.00",
+"cand_we_m1": [
+"48979.00",
+60
+],
+"cand_we": [
+"48979.12",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0345z",
+"strike": "48979.00",
+"cand_ws_m1": [
+"48979.00",
+60
+],
+"cand_ws": [
+"48979.12",
+60
+],
+"settle_px": "48900.74",
+"cand_we_m1": [
+"48900.74",
+60
+],
+"cand_we": [
+"48900.20",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0350z",
+"strike": "48900.74",
+"cand_ws_m1": [
+"48900.74",
+60
+],
+"cand_ws": [
+"48900.20",
+60
+],
+"settle_px": "48831.03",
+"cand_we_m1": [
+"48831.03",
+60
+],
+"cand_we": [
+"48830.97",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0355z",
+"strike": "48831.03",
+"cand_ws_m1": [
+"48831.03",
+60
+],
+"cand_ws": [
+"48830.97",
+60
+],
+"settle_px": "48873.10",
+"cand_we_m1": [
+"48873.10",
+60
+],
+"cand_we": [
+"48873.21",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0400z",
+"strike": "48873.10",
+"cand_ws_m1": [
+"48873.10",
+60
+],
+"cand_ws": [
+"48873.21",
+60
+],
+"settle_px": "48843.61",
+"cand_we_m1": [
+"48843.61",
+60
+],
+"cand_we": [
+"48844.11",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0405z",
+"strike": "48843.61",
+"cand_ws_m1": [
+"48843.61",
+60
+],
+"cand_ws": [
+"48844.11",
+60
+],
+"settle_px": "48787.58",
+"cand_we_m1": [
+"48787.58",
+60
+],
+"cand_we": [
+"48786.36",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0410z",
+"strike": "48787.58",
+"cand_ws_m1": [
+"48787.58",
+60
+],
+"cand_ws": [
+"48786.36",
+60
+],
+"settle_px": "48850.58",
+"cand_we_m1": [
+"48850.58",
+60
+],
+"cand_we": [
+"48851.91",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0415z",
+"strike": "48850.58",
+"cand_ws_m1": [
+"48850.58",
+60
+],
+"cand_ws": [
+"48851.91",
+60
+],
+"settle_px": "48916.02",
+"cand_we_m1": [
+"48916.02",
+60
+],
+"cand_we": [
+"48915.76",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0420z",
+"strike": "48916.02",
+"cand_ws_m1": [
+"48916.02",
+60
+],
+"cand_ws": [
+"48915.76",
+60
+],
+"settle_px": "48884.24",
+"cand_we_m1": [
+"48884.24",
+60
+],
+"cand_we": [
+"48883.76",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0425z",
+"strike": "48884.24",
+"cand_ws_m1": [
+"48884.24",
+60
+],
+"cand_ws": [
+"48883.76",
+60
+],
+"settle_px": "48832.13",
+"cand_we_m1": [
+"48832.13",
+60
+],
+"cand_we": [
+"48830.99",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0430z",
+"strike": "48832.13",
+"cand_ws_m1": [
+"48832.13",
+60
+],
+"cand_ws": [
+"48830.99",
+60
+],
+"settle_px": "48905.82",
+"cand_we_m1": [
+"48905.82",
+60
+],
+"cand_we": [
+"48906.32",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0435z",
+"strike": "48905.82",
+"cand_ws_m1": [
+"48905.82",
+60
+],
+"cand_ws": [
+"48906.32",
+60
+],
+"settle_px": "48929.38",
+"cand_we_m1": [
+"48929.38",
+60
+],
+"cand_we": [
+"48930.03",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0440z",
+"strike": "48929.38",
+"cand_ws_m1": [
+"48929.38",
+60
+],
+"cand_ws": [
+"48930.03",
+60
+],
+"settle_px": "48940.02",
+"cand_we_m1": [
+"48940.02",
+60
+],
+"cand_we": [
+"48939.32",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0445z",
+"strike": "48940.02",
+"cand_ws_m1": [
+"48940.02",
+60
+],
+"cand_ws": [
+"48939.32",
+60
+],
+"settle_px": "48941.53",
+"cand_we_m1": [
+"48941.53",
+60
+],
+"cand_we": [
+"48941.35",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0450z",
+"strike": "48941.53",
+"cand_ws_m1": [
+"48941.53",
+60
+],
+"cand_ws": [
+"48941.35",
+60
+],
+"settle_px": "48913.24",
+"cand_we_m1": [
+"48913.24",
+60
+],
+"cand_we": [
+"48913.54",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0455z",
+"strike": "48913.24",
+"cand_ws_m1": [
+"48913.24",
+60
+],
+"cand_ws": [
+"48913.54",
+60
+],
+"settle_px": "48785.20",
+"cand_we_m1": [
+"48785.20",
+60
+],
+"cand_we": [
+"48784.76",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0500z",
+"strike": "48785.20",
+"cand_ws_m1": [
+"48785.20",
+60
+],
+"cand_ws": [
+"48784.76",
+60
+],
+"settle_px": "48776.08",
+"cand_we_m1": [
+"48776.08",
+60
+],
+"cand_we": [
+"48775.71",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0505z",
+"strike": "48776.08",
+"cand_ws_m1": [
+"48776.08",
+60
+],
+"cand_ws": [
+"48775.71",
+60
+],
+"settle_px": "48784.86",
+"cand_we_m1": [
+"48784.86",
+60
+],
+"cand_we": [
+"48783.33",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0510z",
+"strike": "48784.86",
+"cand_ws_m1": [
+"48784.86",
+60
+],
+"cand_ws": [
+"48783.33",
+60
+],
+"settle_px": "48746.13",
+"cand_we_m1": [
+"48746.13",
+60
+],
+"cand_we": [
+"48746.21",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0515z",
+"strike": "48746.13",
+"cand_ws_m1": [
+"48746.13",
+60
+],
+"cand_ws": [
+"48746.21",
+60
+],
+"settle_px": "48752.99",
+"cand_we_m1": [
+"48752.99",
+60
+],
+"cand_we": [
+"48751.86",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0520z",
+"strike": "48752.99",
+"cand_ws_m1": [
+"48752.99",
+60
+],
+"cand_ws": [
+"48751.86",
+60
+],
+"settle_px": "48748.81",
+"cand_we_m1": [
+"48748.81",
+60
+],
+"cand_we": [
+"48749.51",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0525z",
+"strike": "48748.81",
+"cand_ws_m1": [
+"48748.81",
+60
+],
+"cand_ws": [
+"48749.51",
+60
+],
+"settle_px": "48637.79",
+"cand_we_m1": [
+"48637.79",
+60
+],
+"cand_we": [
+"48637.10",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0530z",
+"strike": "48637.79",
+"cand_ws_m1": [
+"48637.79",
+60
+],
+"cand_ws": [
+"48637.10",
+60
+],
+"settle_px": "48620.81",
+"cand_we_m1": [
+"48620.81",
+60
+],
+"cand_we": [
+"48621.51",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0535z",
+"strike": "48620.81",
+"cand_ws_m1": [
+"48620.81",
+60
+],
+"cand_ws": [
+"48621.51",
+60
+],
+"settle_px": "48593.68",
+"cand_we_m1": [
+"48593.68",
+60
+],
+"cand_we": [
+"48592.65",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0540z",
+"strike": "48593.68",
+"cand_ws_m1": [
+"48593.68",
+60
+],
+"cand_ws": [
+"48592.65",
+60
+],
+"settle_px": "48574.96",
+"cand_we_m1": [
+"48574.96",
+60
+],
+"cand_we": [
+"48574.95",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0545z",
+"strike": "48574.96",
+"cand_ws_m1": [
+"48574.96",
+60
+],
+"cand_ws": [
+"48574.95",
+60
+],
+"settle_px": "48619.38",
+"cand_we_m1": [
+"48619.38",
+60
+],
+"cand_we": [
+"48619.44",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0550z",
+"strike": "48619.38",
+"cand_ws_m1": [
+"48619.38",
+60
+],
+"cand_ws": [
+"48619.44",
+60
+],
+"settle_px": "48693.41",
+"cand_we_m1": [
+"48693.41",
+60
+],
+"cand_we": [
+"48693.86",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0555z",
+"strike": "48693.41",
+"cand_ws_m1": [
+"48693.41",
+60
+],
+"cand_ws": [
+"48693.86",
+60
+],
+"settle_px": "48622.61",
+"cand_we_m1": [
+"48622.61",
+60
+],
+"cand_we": [
+"48622.84",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0600z",
+"strike": "48622.61",
+"cand_ws_m1": [
+"48622.61",
+60
+],
+"cand_ws": [
+"48622.84",
+60
+],
+"settle_px": "48789.29",
+"cand_we_m1": [
+"48789.29",
+60
+],
+"cand_we": [
+"48788.78",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0605z",
+"strike": "48789.29",
+"cand_ws_m1": [
+"48789.29",
+60
+],
+"cand_ws": [
+"48788.78",
+60
+],
+"settle_px": "48730.04",
+"cand_we_m1": [
+"48730.04",
+60
+],
+"cand_we": [
+"48729.73",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0610z",
+"strike": "48730.04",
+"cand_ws_m1": [
+"48730.04",
+60
+],
+"cand_ws": [
+"48729.73",
+60
+],
+"settle_px": "48663.44",
+"cand_we_m1": [
+"48663.44",
+60
+],
+"cand_we": [
+"48663.56",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0615z",
+"strike": "48663.44",
+"cand_ws_m1": [
+"48663.44",
+60
+],
+"cand_ws": [
+"48663.56",
+60
+],
+"settle_px": "48743.07",
+"cand_we_m1": [
+"48743.07",
+60
+],
+"cand_we": [
+"48743.00",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0620z",
+"strike": "48743.07",
+"cand_ws_m1": [
+"48743.07",
+60
+],
+"cand_ws": [
+"48743.00",
+60
+],
+"settle_px": "48720.59",
+"cand_we_m1": [
+"48720.59",
+60
+],
+"cand_we": [
+"48720.22",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0625z",
+"strike": "48720.59",
+"cand_ws_m1": [
+"48720.59",
+60
+],
+"cand_ws": [
+"48720.22",
+60
+],
+"settle_px": "48689.35",
+"cand_we_m1": [
+"48689.35",
+60
+],
+"cand_we": [
+"48689.15",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0630z",
+"strike": "48689.35",
+"cand_ws_m1": [
+"48689.35",
+60
+],
+"cand_ws": [
+"48689.15",
+60
+],
+"settle_px": "48676.92",
+"cand_we_m1": [
+"48676.92",
+60
+],
+"cand_we": [
+"48676.37",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0635z",
+"strike": "48676.92",
+"cand_ws_m1": [
+"48676.92",
+60
+],
+"cand_ws": [
+"48676.37",
+60
+],
+"settle_px": "48609.41",
+"cand_we_m1": [
+"48609.41",
+60
+],
+"cand_we": [
+"48609.71",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0640z",
+"strike": "48609.41",
+"cand_ws_m1": [
+"48609.41",
+60
+],
+"cand_ws": [
+"48609.71",
+60
+],
+"settle_px": "48706.40",
+"cand_we_m1": [
+"48706.40",
+60
+],
+"cand_we": [
+"48706.55",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0645z",
+"strike": "48706.40",
+"cand_ws_m1": [
+"48706.40",
+60
+],
+"cand_ws": [
+"48706.55",
+60
+],
+"settle_px": "48779.78",
+"cand_we_m1": [
+"48779.78",
+60
+],
+"cand_we": [
+"48779.54",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0650z",
+"strike": "48779.78",
+"cand_ws_m1": [
+"48779.78",
+60
+],
+"cand_ws": [
+"48779.54",
+60
+],
+"settle_px": "48735.54",
+"cand_we_m1": [
+"48735.54",
+60
+],
+"cand_we": [
+"48736.01",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0655z",
+"strike": "48735.54",
+"cand_ws_m1": [
+"48735.54",
+60
+],
+"cand_ws": [
+"48736.01",
+60
+],
+"settle_px": "48794.46",
+"cand_we_m1": [
+"48794.46",
+60
+],
+"cand_we": [
+"48795.25",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0700z",
+"strike": "48794.46",
+"cand_ws_m1": [
+"48794.46",
+60
+],
+"cand_ws": [
+"48795.25",
+60
+],
+"settle_px": "48813.81",
+"cand_we_m1": [
+"48813.81",
+60
+],
+"cand_we": [
+"48814.00",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0705z",
+"strike": "48813.81",
+"cand_ws_m1": [
+"48813.81",
+60
+],
+"cand_ws": [
+"48814.00",
+60
+],
+"settle_px": "48799.33",
+"cand_we_m1": [
+"48799.33",
+60
+],
+"cand_we": [
+"48798.65",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0710z",
+"strike": "48799.33",
+"cand_ws_m1": [
+"48799.33",
+60
+],
+"cand_ws": [
+"48798.65",
+60
+],
+"settle_px": "48616.35",
+"cand_we_m1": [
+"48616.35",
+60
+],
+"cand_we": [
+"48615.91",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0715z",
+"strike": "48616.35",
+"cand_ws_m1": [
+"48616.35",
+60
+],
+"cand_ws": [
+"48615.91",
+60
+],
+"settle_px": "48510.89",
+"cand_we_m1": [
+"48510.89",
+60
+],
+"cand_we": [
+"48511.12",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0720z",
+"strike": "48510.89",
+"cand_ws_m1": [
+"48510.89",
+60
+],
+"cand_ws": [
+"48511.12",
+60
+],
+"settle_px": "48502.47",
+"cand_we_m1": [
+"48502.47",
+60
+],
+"cand_we": [
+"48502.77",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0725z",
+"strike": "48502.47",
+"cand_ws_m1": [
+"48502.47",
+60
+],
+"cand_ws": [
+"48502.77",
+60
+],
+"settle_px": "48532.42",
+"cand_we_m1": [
+"48532.42",
+60
+],
+"cand_we": [
+"48532.80",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0730z",
+"strike": "48532.42",
+"cand_ws_m1": [
+"48532.42",
+60
+],
+"cand_ws": [
+"48532.80",
+60
+],
+"settle_px": "48504.05",
+"cand_we_m1": [
+"48504.05",
+60
+],
+"cand_we": [
+"48504.26",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0735z",
+"strike": "48504.05",
+"cand_ws_m1": [
+"48504.05",
+60
+],
+"cand_ws": [
+"48504.26",
+60
+],
+"settle_px": "48452.07",
+"cand_we_m1": [
+"48452.07",
+60
+],
+"cand_we": [
+"48451.50",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0740z",
+"strike": "48452.07",
+"cand_ws_m1": [
+"48452.07",
+60
+],
+"cand_ws": [
+"48451.50",
+60
+],
+"settle_px": "48479.93",
+"cand_we_m1": [
+"48479.93",
+60
+],
+"cand_we": [
+"48479.87",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0745z",
+"strike": "48479.93",
+"cand_ws_m1": [
+"48479.93",
+60
+],
+"cand_ws": [
+"48479.87",
+60
+],
+"settle_px": "48522.23",
+"cand_we_m1": [
+"48522.23",
+60
+],
+"cand_we": [
+"48521.95",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0750z",
+"strike": "48522.23",
+"cand_ws_m1": [
+"48522.23",
+60
+],
+"cand_ws": [
+"48521.95",
+60
+],
+"settle_px": "48513.40",
+"cand_we_m1": [
+"48513.40",
+60
+],
+"cand_we": [
+"48513.03",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0755z",
+"strike": "48513.40",
+"cand_ws_m1": [
+"48513.40",
+60
+],
+"cand_ws": [
+"48513.03",
+60
+],
+"settle_px": "48474.34",
+"cand_we_m1": [
+"48474.34",
+60
+],
+"cand_we": [
+"48473.98",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0800z",
+"strike": "48474.34",
+"cand_ws_m1": [
+"48474.34",
+60
+],
+"cand_ws": [
+"48473.98",
+60
+],
+"settle_px": "48443.49",
+"cand_we_m1": [
+"48443.49",
+60
+],
+"cand_we": [
+"48443.95",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0805z",
+"strike": "48443.49",
+"cand_ws_m1": [
+"48443.49",
+60
+],
+"cand_ws": [
+"48443.95",
+60
+],
+"settle_px": "48394.64",
+"cand_we_m1": [
+"48394.64",
+60
+],
+"cand_we": [
+"48394.41",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0810z",
+"strike": "48394.64",
+"cand_ws_m1": [
+"48394.64",
+60
+],
+"cand_ws": [
+"48394.41",
+60
+],
+"settle_px": "48143.26",
+"cand_we_m1": [
+"48143.26",
+60
+],
+"cand_we": [
+"48143.02",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0815z",
+"strike": "48143.26",
+"cand_ws_m1": [
+"48143.26",
+60
+],
+"cand_ws": [
+"48143.02",
+60
+],
+"settle_px": "48214.82",
+"cand_we_m1": [
+"48214.82",
+60
+],
+"cand_we": [
+"48214.14",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0820z",
+"strike": "48214.82",
+"cand_ws_m1": [
+"48214.82",
+60
+],
+"cand_ws": [
+"48214.14",
+60
+],
+"settle_px": "48247.74",
+"cand_we_m1": [
+"48247.74",
+60
+],
+"cand_we": [
+"48247.90",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0825z",
+"strike": "48247.74",
+"cand_ws_m1": [
+"48247.74",
+60
+],
+"cand_ws": [
+"48247.90",
+60
+],
+"settle_px": "48247.72",
+"cand_we_m1": [
+"48247.72",
+60
+],
+"cand_we": [
+"48248.25",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0830z",
+"strike": "48247.72",
+"cand_ws_m1": [
+"48247.72",
+60
+],
+"cand_ws": [
+"48248.25",
+60
+],
+"settle_px": "48201.74",
+"cand_we_m1": [
+"48201.74",
+60
+],
+"cand_we": [
+"48201.75",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0835z",
+"strike": "48201.74",
+"cand_ws_m1": [
+"48201.74",
+60
+],
+"cand_ws": [
+"48201.75",
+60
+],
+"settle_px": "48113.24",
+"cand_we_m1": [
+"48113.24",
+60
+],
+"cand_we": [
+"48113.08",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0840z",
+"strike": "48113.24",
+"cand_ws_m1": [
+"48113.24",
+60
+],
+"cand_ws": [
+"48113.08",
+60
+],
+"settle_px": "47995.11",
+"cand_we_m1": [
+"47995.11",
+60
+],
+"cand_we": [
+"47994.99",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0845z",
+"strike": "47995.11",
+"cand_ws_m1": [
+"47995.11",
+60
+],
+"cand_ws": [
+"47994.99",
+60
+],
+"settle_px": "47787.56",
+"cand_we_m1": [
+"47787.56",
+60
+],
+"cand_we": [
+"47785.10",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0850z",
+"strike": "47787.56",
+"cand_ws_m1": [
+"47787.56",
+60
+],
+"cand_ws": [
+"47785.10",
+60
+],
+"settle_px": "47601.02",
+"cand_we_m1": [
+"47601.02",
+60
+],
+"cand_we": [
+"47599.44",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0855z",
+"strike": "47601.02",
+"cand_ws_m1": [
+"47601.02",
+60
+],
+"cand_ws": [
+"47599.44",
+60
+],
+"settle_px": "47592.58",
+"cand_we_m1": [
+"47592.58",
+60
+],
+"cand_we": [
+"47592.94",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0900z",
+"strike": "47592.58",
+"cand_ws_m1": [
+"47592.58",
+60
+],
+"cand_ws": [
+"47592.94",
+60
+],
+"settle_px": "47518.59",
+"cand_we_m1": [
+"47518.59",
+60
+],
+"cand_we": [
+"47520.23",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0905z",
+"strike": "47518.59",
+"cand_ws_m1": [
+"47518.59",
+60
+],
+"cand_ws": [
+"47520.23",
+60
+],
+"settle_px": "47504.94",
+"cand_we_m1": [
+"47504.94",
+60
+],
+"cand_we": [
+"47504.65",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0910z",
+"strike": "47504.94",
+"cand_ws_m1": [
+"47504.94",
+60
+],
+"cand_ws": [
+"47504.65",
+60
+],
+"settle_px": "47595.65",
+"cand_we_m1": [
+"47595.65",
+60
+],
+"cand_we": [
+"47595.68",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0915z",
+"strike": "47595.65",
+"cand_ws_m1": [
+"47595.65",
+60
+],
+"cand_ws": [
+"47595.68",
+60
+],
+"settle_px": "47641.42",
+"cand_we_m1": [
+"47641.42",
+60
+],
+"cand_we": [
+"47642.37",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0920z",
+"strike": "47641.42",
+"cand_ws_m1": [
+"47641.42",
+60
+],
+"cand_ws": [
+"47642.37",
+60
+],
+"settle_px": "47780.72",
+"cand_we_m1": [
+"47780.72",
+60
+],
+"cand_we": [
+"47780.30",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0925z",
+"strike": "47780.72",
+"cand_ws_m1": [
+"47780.72",
+60
+],
+"cand_ws": [
+"47780.30",
+60
+],
+"settle_px": "47671.26",
+"cand_we_m1": [
+"47671.26",
+60
+],
+"cand_we": [
+"47671.97",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0930z",
+"strike": "47671.26",
+"cand_ws_m1": [
+"47671.26",
+60
+],
+"cand_ws": [
+"47671.97",
+60
+],
+"settle_px": "47641.42",
+"cand_we_m1": [
+"47641.42",
+60
+],
+"cand_we": [
+"47641.62",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0935z",
+"strike": "47641.42",
+"cand_ws_m1": [
+"47641.42",
+60
+],
+"cand_ws": [
+"47641.62",
+60
+],
+"settle_px": "47797.63",
+"cand_we_m1": [
+"47797.63",
+60
+],
+"cand_we": [
+"47799.09",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0940z",
+"strike": "47797.63",
+"cand_ws_m1": [
+"47797.63",
+60
+],
+"cand_ws": [
+"47799.09",
+60
+],
+"settle_px": "47921.59",
+"cand_we_m1": [
+"47921.59",
+60
+],
+"cand_we": [
+"47921.45",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0945z",
+"strike": "47921.59",
+"cand_ws_m1": [
+"47921.59",
+60
+],
+"cand_ws": [
+"47921.45",
+60
+],
+"settle_px": "47885.90",
+"cand_we_m1": [
+"47885.90",
+60
+],
+"cand_we": [
+"47886.30",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0950z",
+"strike": "47885.90",
+"cand_ws_m1": [
+"47885.90",
+60
+],
+"cand_ws": [
+"47886.30",
+60
+],
+"settle_px": "47780.16",
+"cand_we_m1": [
+"47780.16",
+60
+],
+"cand_we": [
+"47779.83",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-0955z",
+"strike": "47780.16",
+"cand_ws_m1": [
+"47780.16",
+60
+],
+"cand_ws": [
+"47779.83",
+60
+],
+"settle_px": "47743.77",
+"cand_we_m1": [
+"47743.77",
+60
+],
+"cand_we": [
+"47743.89",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1000z",
+"strike": "47743.77",
+"cand_ws_m1": [
+"47743.77",
+60
+],
+"cand_ws": [
+"47743.89",
+60
+],
+"settle_px": "47836.00",
+"cand_we_m1": [
+"47836.00",
+60
+],
+"cand_we": [
+"47836.50",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1005z",
+"strike": "47836.00",
+"cand_ws_m1": [
+"47836.00",
+60
+],
+"cand_ws": [
+"47836.50",
+60
+],
+"settle_px": "47897.99",
+"cand_we_m1": [
+"47897.99",
+60
+],
+"cand_we": [
+"47898.02",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1010z",
+"strike": "47897.99",
+"cand_ws_m1": [
+"47897.99",
+60
+],
+"cand_ws": [
+"47898.02",
+60
+],
+"settle_px": "47778.84",
+"cand_we_m1": [
+"47778.84",
+60
+],
+"cand_we": [
+"47778.70",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1015z",
+"strike": "47778.84",
+"cand_ws_m1": [
+"47778.84",
+60
+],
+"cand_ws": [
+"47778.70",
+60
+],
+"settle_px": "47783.77",
+"cand_we_m1": [
+"47783.77",
+60
+],
+"cand_we": [
+"47783.66",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1020z",
+"strike": "47783.77",
+"cand_ws_m1": [
+"47783.77",
+60
+],
+"cand_ws": [
+"47783.66",
+60
+],
+"settle_px": "47836.88",
+"cand_we_m1": [
+"47836.88",
+60
+],
+"cand_we": [
+"47837.21",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1025z",
+"strike": "47836.88",
+"cand_ws_m1": [
+"47836.88",
+60
+],
+"cand_ws": [
+"47837.21",
+60
+],
+"settle_px": "47829.91",
+"cand_we_m1": [
+"47829.91",
+60
+],
+"cand_we": [
+"47830.56",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1030z",
+"strike": "47829.91",
+"cand_ws_m1": [
+"47829.91",
+60
+],
+"cand_ws": [
+"47830.56",
+60
+],
+"settle_px": "47848.79",
+"cand_we_m1": [
+"47848.79",
+60
+],
+"cand_we": [
+"47849.04",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1035z",
+"strike": "47848.79",
+"cand_ws_m1": [
+"47848.79",
+60
+],
+"cand_ws": [
+"47849.04",
+60
+],
+"settle_px": "47813.62",
+"cand_we_m1": [
+"47813.62",
+60
+],
+"cand_we": [
+"47813.81",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1040z",
+"strike": "47813.62",
+"cand_ws_m1": [
+"47813.62",
+60
+],
+"cand_ws": [
+"47813.81",
+60
+],
+"settle_px": "47814.95",
+"cand_we_m1": [
+"47814.95",
+60
+],
+"cand_we": [
+"47814.72",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1045z",
+"strike": "47814.95",
+"cand_ws_m1": [
+"47814.95",
+60
+],
+"cand_ws": [
+"47814.72",
+60
+],
+"settle_px": "47787.58",
+"cand_we_m1": [
+"47787.58",
+60
+],
+"cand_we": [
+"47786.92",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1050z",
+"strike": "47787.58",
+"cand_ws_m1": [
+"47787.58",
+60
+],
+"cand_ws": [
+"47786.92",
+60
+],
+"settle_px": "47847.21",
+"cand_we_m1": [
+"47847.21",
+60
+],
+"cand_we": [
+"47847.07",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1055z",
+"strike": "47847.21",
+"cand_ws_m1": [
+"47847.21",
+60
+],
+"cand_ws": [
+"47847.07",
+60
+],
+"settle_px": "47893.63",
+"cand_we_m1": [
+"47893.63",
+60
+],
+"cand_we": [
+"47893.73",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1100z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1105z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1110z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1115z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1120z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1125z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1130z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1135z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1140z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1145z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1150z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1155z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1200z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1205z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1210z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1215z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1220z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1225z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1230z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1235z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1240z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1245z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1250z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1255z",
+"err": "HTTP Error 404: Not Found"
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1300z",
+"strike": "48221.52",
+"cand_ws_m1": [
+"48221.52",
+60
+],
+"cand_ws": [
+"48221.30",
+60
+],
+"settle_px": "48536.52",
+"cand_we_m1": [
+"48536.52",
+60
+],
+"cand_we": [
+"48539.08",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1305z",
+"strike": "48536.52",
+"cand_ws_m1": [
+"48536.52",
+60
+],
+"cand_ws": [
+"48539.08",
+60
+],
+"settle_px": "48339.72",
+"cand_we_m1": [
+"48339.72",
+60
+],
+"cand_we": [
+"48339.90",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1310z",
+"strike": "48339.72",
+"cand_ws_m1": [
+"48339.72",
+60
+],
+"cand_ws": [
+"48339.90",
+60
+],
+"settle_px": "48393.28",
+"cand_we_m1": [
+"48393.28",
+60
+],
+"cand_we": [
+"48393.15",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1315z",
+"strike": "48393.28",
+"cand_ws_m1": [
+"48393.28",
+60
+],
+"cand_ws": [
+"48393.15",
+60
+],
+"settle_px": "48503.01",
+"cand_we_m1": [
+"48503.01",
+60
+],
+"cand_we": [
+"48503.27",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1320z",
+"strike": "48503.01",
+"cand_ws_m1": [
+"48503.01",
+60
+],
+"cand_ws": [
+"48503.27",
+60
+],
+"settle_px": "48443.36",
+"cand_we_m1": [
+"48443.36",
+60
+],
+"cand_we": [
+"48444.09",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1325z",
+"strike": "48443.36",
+"cand_ws_m1": [
+"48443.36",
+60
+],
+"cand_ws": [
+"48444.09",
+60
+],
+"settle_px": "48482.82",
+"cand_we_m1": [
+"48482.82",
+60
+],
+"cand_we": [
+"48483.73",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1330z",
+"strike": "48482.82",
+"cand_ws_m1": [
+"48482.82",
+60
+],
+"cand_ws": [
+"48483.73",
+60
+],
+"settle_px": "48079.69",
+"cand_we_m1": [
+"48079.69",
+60
+],
+"cand_we": [
+"48078.75",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1335z",
+"strike": "48079.69",
+"cand_ws_m1": [
+"48079.69",
+60
+],
+"cand_ws": [
+"48078.75",
+60
+],
+"settle_px": "48085.48",
+"cand_we_m1": [
+"48085.48",
+60
+],
+"cand_we": [
+"48085.74",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1340z",
+"strike": "48085.48",
+"cand_ws_m1": [
+"48085.48",
+60
+],
+"cand_ws": [
+"48085.74",
+60
+],
+"settle_px": "48077.01",
+"cand_we_m1": [
+"48077.01",
+60
+],
+"cand_we": [
+"48076.62",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1345z",
+"strike": "48077.01",
+"cand_ws_m1": [
+"48077.01",
+60
+],
+"cand_ws": [
+"48076.62",
+60
+],
+"settle_px": "48059.73",
+"cand_we_m1": [
+"48059.73",
+60
+],
+"cand_we": [
+"48058.15",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1350z",
+"strike": "48059.73",
+"cand_ws_m1": [
+"48059.73",
+60
+],
+"cand_ws": [
+"48058.15",
+60
+],
+"settle_px": "48056.26",
+"cand_we_m1": [
+"48056.26",
+60
+],
+"cand_we": [
+"48056.32",
+60
+],
+"outcomePrices": "[\"0\",\"1\"]",
+"implied_up": false
+},
+{
+"slug": "cpc-btc-updown-5m-2026-12-10-1355z",
+"strike": "48056.26",
+"cand_ws_m1": [
+"48056.26",
+60
+],
+"cand_ws": [
+"48056.32",
+60
+],
+"settle_px": "48141.75",
+"cand_we_m1": [
+"48141.75",
+60
+],
+"cand_we": [
+"48141.41",
+60
+],
+"outcomePrices": "[\"1\",\"0\"]",
+"implied_up": true
+}
+]

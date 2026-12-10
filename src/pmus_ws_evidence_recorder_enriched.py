@@ -519,6 +519,9 @@ def preflight_on_start() -> Optional[Any]:
 def main() -> int:
     install()
     preflight_on_start()
+    # BTC5m calibration capture: OFF unless PMUS_BTC5M_CALIB=1 (no-op then)
+    from src import pmus_btc5m_calib_capture as calib
+    calib.install(base)
     return base.main()
 
 
