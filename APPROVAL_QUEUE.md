@@ -1,9 +1,24 @@
-# Owner approval queue (consolidated) — updated 2026-12-09 19:45Z
+# Owner approval queue (consolidated) — updated 2026-12-10 15:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 Account figures are kept out of this public file.
 
-## Current state (19:45Z)
+## Current state (2026-12-10 15:45Z)
+- The BTC5m lane runs b2130c63. Campaign btc5m-dynaccum24-20261210-1300z expired at 15:00Z, and the lane shows RESIDENT_DISARMED (ENVELOPE_EXPIRED, can_submit=false).
+  - It traded 9 of 24 windows for **−$0.2008**. Fills, fees ($0), positions and total equity change were confirmed against the venue; the 6 residual outcomes were confirmed against PMUS public market data.
+  - The recon branch is at 23119081.
+- The publisher equity-baseline room is **$0.087**.
+- The recorder runs **0e7513b9** (depth throttle, owner-approved 15:2xZ), with PMUS_BTC5M_CALIB=1.
+- Release candidate 3a4b7e5f and econ branch 7dce83fc: full regression passes except the known probe-import test.
+
+## Pending owner decisions (newest)
+1. **HELD by owner:** measurement package 7dce83fc ($0.087 room). The owner does not want to spend the room on the same strategy with extra logging. An economically differentiated release is in progress on dev/l5-btc5m-econ-controller.
+2. **Recorder calib copy:** no read-only path exists from the cloud session. Option A: the owner runs `railway ssh` and tars `$PMUS_WS_ROOT/calib`. Option B: a user-scoped Railway token through the secure credential form.
+3. **Kalshi BRTI:** this needs a read-only Kalshi key (id plus RSA private key) as environment variables, plus the CF Benchmarks entitlement. Data-use terms are unresolved, and CME blocks automated reads of its fee lists.
+4. **BRTI public-book approximation:** the CF Benchmarks methodology notice requires their consent. Owner call.
+
+## Previous state (2026-12-09 19:45Z, superseded)
+
 - BTC5m lane runs 4888d91b, PAUSED (L5_SUBMIT_PAUSE=1) and NOT_ARMED since the owner stop at 19:13Z. Watchdog: 0 open orders.
 - Campaign btc5m-baseline-dyn-20261209-1900z traded 3 windows. It is venue-settled at -$0.0145 (matched +0.0012, residual -0.0157, fees 0). Remaining room is $0.2421. Details: #251 7563111678.
 - Recorder runs 8b9ce170 (freshness endpoint). Subscribed 82, cap 160.
