@@ -1,9 +1,18 @@
-# Owner approval queue (consolidated) — updated 2026-12-10 17:45Z
+# Owner approval queue (consolidated) — updated 2026-12-10 23:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 Account figures are kept out of this public file.
 
-## Current state (2026-12-10 19:45Z)
+## Current state (2026-12-10 23:45Z)
+- l5-btc5m-live: running 49df6654 (pinned; var-triggered redeploys build branch head, so every change is pinned after setting vars with skipDeploys). Lane exposure cap 2.00, account-wide 3.00.
+- Owner-approved larger campaign btc5m-larger24-20261210-2325z armed 23:13Z: 24 windows 23:25Z-01:20Z, loss 2.00, window 0.50, exposure 2.00, unmatched 0.40, daily 5.00, maker-only, stop after 3 consecutive windows losing >= 0.15.
+- Fill-based, unsettled (not realized): 2325z matched 0.12 @ avg pair 0.92 (+0.0096); 2330z matched 0.23 (+0.0116); 2335z DOWN 0.08 residual, never completed (-0.0448 if UP). Fees 0.
+- Pre-arm audit: analysis/l5/btc5m/econ2/larger_package/PREARM_AUDIT.md (336deffc, docs only).
+
+## Pending owner decisions (23:45Z)
+1. After this campaign: sizing proposal (clip size) based on the settled campaign evidence. Not prepared until settlement.
+
+## Previous state (2026-12-10 19:45Z)
 - l5-btc5m-live: running 8fb20213, source pinned to that commit. Campaign btc5m-hybridcycle20 re-issued for 18:30-19:45Z (16 windows), ends 19:50Z. Settled through 1855z: -0.0762 of 0.087 campaign room.
 - Temporary owner-approved changes for this campaign only: daily ceiling 0.2627 (envelope + approval), L5_LIVE_AUTH_MAX_WINDOWS=16. Restore to 0.087 / 20 after 19:50Z (scheduled 19:56Z).
 - Incidents: 229c35f9 image missing two modules (no orders sent; fixed 8fb20213). Daily ceiling exhausted by earlier day losses (preflight fix b5f75e4e / c3c4a1a8). An unpinned var-triggered deploy of c3c4a1a8 started and was removed before running; service now pinned.
