@@ -27,8 +27,8 @@ jobs:
           set +e
           OUT="$RUNNER_TEMP/kalshi-brti-probe.txt"
           cd /home/ssm-user/kalshi-arb-bot || exit 66
-          git fetch -q origin dev/kalshi-brti-entitlement-probe || exit 67
-          git show FETCH_HEAD:src/kalshi_brti_entitlement_probe.py > "$RUNNER_TEMP/kalshi_brti_entitlement_probe.py" || exit 68
+          git fetch -q origin c4be1dba096276815628b910d47aab31ce31bccb || exit 67
+          git show c4be1dba096276815628b910d47aab31ce31bccb:src/kalshi_brti_entitlement_probe.py > "$RUNNER_TEMP/kalshi_brti_entitlement_probe.py" || exit 68
           PYTHONPATH=. .venv/bin/python "$RUNNER_TEMP/kalshi_brti_entitlement_probe.py" > "$OUT" 2>/dev/null
           rc=$?
           cat "$OUT"
