@@ -3,7 +3,16 @@
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 Account figures are kept out of this public file.
 
-## Current state (2026-12-10 16:45Z)
+## Current state (2026-12-10 19:45Z)
+- l5-btc5m-live: running 8fb20213, source pinned to that commit. Campaign btc5m-hybridcycle20 re-issued for 18:30-19:45Z (16 windows), ends 19:50Z. Settled through 1855z: -0.0762 of 0.087 campaign room.
+- Temporary owner-approved changes for this campaign only: daily ceiling 0.2627 (envelope + approval), L5_LIVE_AUTH_MAX_WINDOWS=16. Restore to 0.087 / 20 after 19:50Z (scheduled 19:56Z).
+- Incidents: 229c35f9 image missing two modules (no orders sent; fixed 8fb20213). Daily ceiling exhausted by earlier day losses (preflight fix b5f75e4e / c3c4a1a8). An unpinned var-triggered deploy of c3c4a1a8 started and was removed before running; service now pinned.
+
+## Pending owner decisions (19:45Z)
+1. Next bounded BTC5m measurement: candidate 6af51e8f (dev/l5-btc5m-deterioration-candidate), L5_BTC5M_DACC_MARKET_DOMINANCE=ON, all limits unchanged, maker-only. Replay: held-out -0.0022/window [-0.0070,+0.0024], +0.016 vs FILL_EV baseline; UNPROVEN, paid measurement only. Needs fresh reconciled room + exact package (after 19:50Z).
+2. Kalshi BRTI probe merge (held). 3. Owner runs calib copy command.
+
+## Previous state (2026-12-10 16:45Z)
 - The BTC5m lane runs b2130c63. It is expired and disarmed (ENVELOPE_EXPIRED, can_submit=false). Campaign 1300z is venue-reconciled at −$0.2008 (recon branch 23119081).
 - Fresh equity room is **$0.087**.
 - The recorder runs 0e7513b9 with PMUS_BTC5M_CALIB=1. Raw retention is **live** (dry run off, owner-approved, 20 GB budget; it deletes only raw/pmus_ws_*.jsonl[.gz], oldest first).
