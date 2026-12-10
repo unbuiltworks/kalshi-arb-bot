@@ -4266,6 +4266,21 @@ class Session:
         self.last_preflight: Any = None
         self.events: List[Dict[str, Any]] = []
         self.would_submit = 0
+        #: optional READ-ONLY venue settle-price check after close
+        #: (src/l5_btc5m_settle_recon.py). Never affects accounting.
+        self.settle_recon_fn: Optional[Callable[[str], Any]] = None
+
+    def _settle_recon(self) -> Optional[Dict[str, Any]]:
+        if self.settle_recon_fn is None:
+            return None
+        try:
+            return dict(self.settle_recon_fn(self.market))
+        except BaseException as e:                             # noqa: BLE001
+            rec = {"market": self.market, "status": "UNREADABLE",
+                   "agree": None, "settlement_verification": "UNVERIFIED",
+                   "error": type(e).__name__}
+            self._log("L5_BTC5M_SETTLE_RECON_UNVERIFIED", rec)
+            return rec
 
     def _now(self) -> dt.datetime:
         return dt.datetime.fromtimestamp(self.clock(), UTC)
@@ -5152,6 +5167,7 @@ class Session:
         note_close_verification(self.market, recon, _inv, self.clock(),
                                 matched=_mv)
         settled = self.settle()
+        settle_recon = self._settle_recon()
         #: the same read AFTER settlement, kept for the record. An empty
         #: venue here is expected -- the position has been redeemed -- so
         #: this one is never what `agrees` is judged on.
@@ -5181,6 +5197,7 @@ class Session:
             "submission_budget": submission_budget(),
             "close": closed, "settlement": settled, "reconcile": recon,
             "reconcile_after_settlement": recon_after,
+            "settle_recon": settle_recon,
             "venue_fees": fees,
             "settled_net_usd": (None if pnl is None or not fees["complete"]
                                 else str(pnl - fee_total)),
@@ -5232,6 +5249,22 @@ class Session:
             os.fsync(fh.fileno())
         self._log("L5_BTC5M_SESSION_REPORT", report)
         return report
+
+
+def _settle_recon_hook(sess: "Session", ref: Any,
+                       fetch: Callable[[str], Any]
+                       ) -> Callable[[str], Dict[str, Any]]:
+    """READ-ONLY venue settle/strike check (l5_btc5m_settle_recon) bound to
+    this session's clock, log and reference series. Check only."""
+    from src import l5_btc5m_settle_recon as SR
+
+    def run(market: str) -> Dict[str, Any]:
+        ws = window_start(market).timestamp()
+        return SR.reconcile(market, window_start=ws,
+                            window_end=ws + WINDOW_S, series=ref.series(),
+                            series_fn=ref.series, now=sess.clock(),
+                            fetch=fetch, sleep=sess.sleep, log=sess._log)
+    return run
 
 
 def main() -> int:            # pragma: no cover - the service entrypoint
@@ -5395,6 +5428,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                 (os.getenv(HALT_URL_ENV) or "").strip()),
             max_windows=max_windows,
             settle_wait_s=settle_wait_s)
+        sess.settle_recon_fn = _settle_recon_hook(sess, ref, REF._http_json)
         OSTREAM.attach(sess)          # no stream, or SHADOW: nothing
         try:
             return sess.run()

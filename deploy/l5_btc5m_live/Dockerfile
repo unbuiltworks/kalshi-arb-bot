@@ -61,6 +61,7 @@ COPY src/l5_5m_fleet.py src/l5_5m_fleet.py
 COPY src/l5_btc5m_runner.py src/l5_btc5m_runner.py
 COPY src/l5_btc5m_recorder_gate.py src/l5_btc5m_recorder_gate.py
 COPY src/l5_btc_reference.py src/l5_btc_reference.py
+COPY src/l5_btc5m_settle_recon.py src/l5_btc5m_settle_recon.py
 COPY src/l5_campaign_approval.py src/l5_campaign_approval.py
 COPY src/l5_defensive_completion.py src/l5_defensive_completion.py
 COPY src/l5_execution_translations.py src/l5_execution_translations.py

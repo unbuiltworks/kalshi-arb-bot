@@ -10,8 +10,8 @@ and unauthenticated, on the public gateway this engine already reads:
            with `windowStart`, `windowEnd` and `indexSymbol`;
   index    `GET /v1/asset-prices/history?assets=crypto:btc
            &bucket=ASSET_PRICE_BUCKET_1S&from=<epoch>` -> one value a second,
-           each ALREADY the 60-second average (`tickCount` 60). The value in
-           the bucket ending at the window start IS the strike (verified
+           each ALREADY the 60-second average (`tickCount` 60). The candle
+           stamped window_start - 1 IS the strike (verified
            2026-11-10: bucket 18:14:59Z 73118.92 == priceToBeat 73118.92).
 
 So the reference is the settlement series itself, not a proxy for it: no
@@ -67,11 +67,22 @@ INDEX_SYMBOL = "BRTI"
 WINDOW_S = 900
 AVERAGING_S = 60
 KEEP_S = 1200
-#: the newest bucket must have ENDED no longer ago than this, and must not
-#: end in our future by more than CLOCK_SKEW_S. Outside that the two clocks
+#: TIMESTAMP SEMANTICS (verified 2026-12-10 over 144 windows,
+#: analysis/l5/btc5m/calib_recorder/VERIFICATION_20261210.md): the candle
+#: stamped T IS the 60-s average taken AT T. It appears 0.07-0.4 s after T
+#: and is never revised. So the index age is `now - T` (event time), not
+#: `now - (T+1)` as this module used to compute, which read ~1 s young.
+#:
+#: The newest candle must be no older than MAX_AGE_S and must not lie in
+#: our future by more than CLOCK_SKEW_S. Outside that the two clocks
 #: disagree or the feed has stalled; either way there is no reference.
+#:
+#: Effective margins in event time (now - T), before -> after this fix:
+#:   stale       now - T > 4.0  ->  now - T > 3.0   (1 s STRICTER)
+#:   misaligned  now - T < -1.0 ->  now - T < -1.0  (unchanged)
+#: Neither guard is looser than before.
 MAX_AGE_S = 3.0
-CLOCK_SKEW_S = 2.0
+CLOCK_SKEW_S = 1.0
 MIN_HISTORY_S = 300
 #: per-second relative volatility is never taken below this (about 20%
 #: annualised) and the estimate is multiplied by VOL_INFLATION.
@@ -315,8 +326,8 @@ def probability_up(*, series: List[Tuple[int, float]], strike: float,
     a_now = _fin(a_now)
     if a_now is None or a_now <= 0:
         return no("INDEX_UNREADABLE")
-    # a bucket stamped t covers [t, t+1): it has ENDED at t+1
-    age = float(now) - (float(bucket) + 1.0)
+    # the candle stamped t is the 60-s average taken AT t (event time t)
+    age = float(now) - float(bucket)
     if age > MAX_AGE_S:
         return no("INDEX_STALE", index_age_s=age, bucket_t=bucket)
     if age < -CLOCK_SKEW_S:
@@ -346,7 +357,7 @@ def probability_up(*, series: List[Tuple[int, float]], strike: float,
         "decision_t": float(now), "bucket_t": int(bucket),
         "index_age_s": age, "received_t": received_t,
         "receive_lag_s": (None if received_t is None
-                          else float(received_t) - (float(bucket) + 1.0)),
+                          else float(received_t) - float(bucket)),
         "rtt_s": rtt_s, "index": a_now, "strike": k,
         "distance": a_now - k, "expected_settlement": dist["mean"],
         "raw_ahead_of_average": dist["raw_ahead_of_average"],
