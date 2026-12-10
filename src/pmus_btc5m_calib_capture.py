@@ -52,6 +52,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 FLAG_ENV = "PMUS_BTC5M_CALIB"
+STATUS_EVERY_S = 60.0
 MAX_BYTES_ENV = "PMUS_BTC5M_CALIB_MAX_BYTES"
 MIN_FREE_ENV = "PMUS_BTC5M_CALIB_MIN_FREE_BYTES"
 DEFAULT_MAX_BYTES = 2 * 1024 ** 3          # this capture's own budget
@@ -339,10 +340,32 @@ class Capture:
                                  "recv_t": now,
                                  "label": "PUBLIC market trade, not our fill"})
 
+    def status(self) -> Dict[str, Any]:
+        sink = self.sink
+        try:
+            free = int(sink.free_fn(sink.dir if sink.dir.exists()
+                                    else sink.dir.parent))
+        except Exception:                                   # noqa: BLE001
+            free = None
+        return {"written": sink.written, "refused": sink.refused,
+                "bytes": sink._used, "max_bytes": sink.max_bytes,
+                "free_bytes": free, "min_free": sink.min_free,
+                "strikes": len(self.strikes), "settled": len(self.settled),
+                "index_points": len(self.series)}
+
     def run_forever(self) -> None:
+        last_status = 0.0
         while True:
             self._safe(self.poll_index)
             self._safe(self.poll_markets)
+            if self.clock() - last_status >= STATUS_EVERY_S:
+                last_status = self.clock()
+                try:
+                    print("PMUS_BTC5M_CALIB_STATUS "
+                          + json.dumps(self.status(), sort_keys=True),
+                          flush=True)
+                except Exception:                           # noqa: BLE001
+                    pass
             time.sleep(POLL_S)
 
 

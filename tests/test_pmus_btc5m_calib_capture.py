@@ -140,3 +140,16 @@ def test_budget_and_free_floor_refuse(tmp_path):
 def test_dockerfile_ships_module():
     txt = open("deploy/pmus_ws_recorder/Dockerfile").read()
     assert "COPY src/pmus_btc5m_calib_capture.py" in txt
+
+
+def test_status_reports_counts_without_ids(tmp_path):
+    from src import pmus_btc5m_calib_capture as c
+    sink = c.Sink(tmp_path, 10_000, 0, free_fn=lambda p: 123)
+    cap = c.Capture(sink, http=lambda p: ({}, None))
+    assert sink.write({"k": 1})
+    st = cap.status()
+    assert st["written"] == 1 and st["refused"] == 0
+    assert st["free_bytes"] == 123 and st["max_bytes"] == 10_000
+    assert set(st) == {"written", "refused", "bytes", "max_bytes",
+                       "free_bytes", "min_free", "strikes", "settled",
+                       "index_points"}
