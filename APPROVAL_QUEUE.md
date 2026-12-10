@@ -136,3 +136,8 @@ Account figures are kept out of this public file and are in the private session 
 
 ## 5. Owner inputs
 - Kalshi export: fills, orders incl. cancelled, settlements, credited rewards.
+
+## 2026-12-10 20:45Z — 6af51e8f campaign BLOCKED on owner action
+- Approved package (6af51e8f, 20 windows, daily 0.3452) is not deployed. Lane still pinned 8fb20213, disarmed, 0 open orders.
+- Cumulative ceiling verified: $85 vs lifetime −$74.64 → $10.36 headroom; unchanged.
+- Blocker: equity_baseline room $0.0045. The approved max_drawdown_usd 0.60→1.00 lives inside the L5_EQUITY_BASELINE JSON on l5-pmus-live; it can't be edited without reading the variable value. Owner: edit that one field in Railway, or allow reading that one variable.
