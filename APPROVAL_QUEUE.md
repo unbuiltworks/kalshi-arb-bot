@@ -1,21 +1,22 @@
-# Owner approval queue (consolidated) — updated 2026-12-10 15:45Z
+# Owner approval queue (consolidated) — updated 2026-12-10 16:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 Account figures are kept out of this public file.
 
-## Current state (2026-12-10 15:45Z)
-- The BTC5m lane runs b2130c63. Campaign btc5m-dynaccum24-20261210-1300z expired at 15:00Z, and the lane shows RESIDENT_DISARMED (ENVELOPE_EXPIRED, can_submit=false).
-  - It traded 9 of 24 windows for **−$0.2008**. Fills, fees ($0), positions and total equity change were confirmed against the venue; the 6 residual outcomes were confirmed against PMUS public market data.
-  - The recon branch is at 23119081.
-- The publisher equity-baseline room is **$0.087**.
-- The recorder runs **0e7513b9** (depth throttle, owner-approved 15:2xZ), with PMUS_BTC5M_CALIB=1.
-- Release candidate 3a4b7e5f and econ branch 7dce83fc: full regression passes except the known probe-import test.
+## Current state (2026-12-10 16:45Z)
+- The BTC5m lane runs b2130c63. It is expired and disarmed (ENVELOPE_EXPIRED, can_submit=false). Campaign 1300z is venue-reconciled at −$0.2008 (recon branch 23119081).
+- Fresh equity room is **$0.087**.
+- The recorder runs 0e7513b9 with PMUS_BTC5M_CALIB=1. Raw retention is **live** (dry run off, owner-approved, 20 GB budget; it deletes only raw/pmus_ws_*.jsonl[.gz], oldest first).
+- The watchdog is OK, with 0 open orders.
 
 ## Pending owner decisions (newest)
-1. **HELD by owner:** measurement package 7dce83fc ($0.087 room). The owner does not want to spend the room on the same strategy with extra logging. An economically differentiated release is in progress on dev/l5-btc5m-econ-controller.
-2. **Recorder calib copy:** no read-only path exists from the cloud session. Option A: the owner runs `railway ssh` and tars `$PMUS_WS_ROOT/calib`. Option B: a user-scoped Railway token through the secure credential form.
-3. **Kalshi BRTI:** this needs a read-only Kalshi key (id plus RSA private key) as environment variables, plus the CF Benchmarks entitlement. Data-use terms are unresolved, and CME blocks automated reads of its fee lists.
-4. **BRTI public-book approximation:** the CF Benchmarks methodology notice requires their consent. Owner call.
+1. **BTC5m bounded maker-only measurement**, SHA **229c35f9** (dev/l5-btc5m-econ-controller). Flags: DYNAMIC_ACCUM=ON, VALUATION=FILL_EV, DACC_PASSIVE_TICKS=2, DACC_HYBRID_CYCLE=ON, DYNAMIC_SIZING=OFF.
+   - Campaign loss is min(0.087, fresh room); every other limit is unchanged; at most 20 windows.
+   - Regression: 3953 passed, plus the known failure. The cancel-race reservation fix is included.
+   - Label: paid measurement of execution parity. Package: #251 7593184798.
+2. **Kalshi BRTI probe**, 0a82f650 (pinned, GET-only, runs on the self-hosted kalshi-bot runner). It is held by the owner pending least-privilege credential and licensing review.
+3. **Recorder calib copy**: option A was chosen; the owner runs the `railway ssh` tar command locally.
+4. **BRTI public-book approximation**: needs CF Benchmarks consent. Owner call.
 
 ## Previous state (2026-12-09 19:45Z, superseded)
 
