@@ -425,6 +425,38 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     return bad
 
 
+def daily_headroom_failures(pkg: dict, day_realized_usd) -> list:
+    """The daily ceiling must leave the WHOLE campaign allowance after the
+    losses already realized today (UTC). 2026-12-10 18:10Z: a package with
+    daily ceiling 0.087 was armed after -0.1757 had settled that day; every
+    order was refused ENVELOPE:WORST_CASE_DAILY_LOSS. `day_realized_usd` is
+    the account publisher's `day_realized.utc_day_realized_usd` for the
+    campaign's UTC day (the same figure the execution guard sums). Absent
+    or unreadable FAILS; it is never read as zero."""
+    day = None
+    try:
+        day = D(str(day_realized_usd)) if day_realized_usd is not None \
+            else None
+    except Exception:
+        day = None
+    if day is None or not day.is_finite():
+        return [("daily_headroom", day_realized_usd,
+                 "DAY_REALIZED_NOT_SUPPLIED")]
+    lost = -day if day < 0 else D("0")
+    halt = D(str(json.loads(pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"])["max_loss_usd"]))
+    bad = []
+    for key in ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M"):
+        cap = D(str(json.loads(pkg[key])["max_daily_loss_usd"]))
+        room = cap - lost
+        if room < halt:
+            bad.append(("daily_headroom", key,
+                        "DAILY_CEILING_EXHAUSTED: ceiling %s - realized "
+                        "today %s = room %s < campaign loss %s; needs "
+                        "ceiling >= %s (owner approval)"
+                        % (cap, lost, room, halt, lost + halt)))
+    return bad
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--t0", required=True, help="first window start, UTC")
@@ -447,6 +479,12 @@ def main(argv=None) -> int:
     ap.add_argument("--campaign-loss-usd", default=None,
                     help="REQUIRED: campaign loss cap = fresh remaining "
                          "loss room (e.g. 0.2566); no default")
+    ap.add_argument("--day-realized-usd", default=None,
+                    help="REQUIRED: today's (UTC) realized result from the "
+                         "account publisher, day_realized."
+                         "utc_day_realized_usd; the package fails if the "
+                         "daily ceiling cannot hold the campaign loss on "
+                         "top of it")
     ap.add_argument("--maker-only", action="store_true",
                     help="baseline campaign with the envelope taker grant "
                          "OFF (accumulation is always maker-only)")
@@ -512,6 +550,7 @@ def main(argv=None) -> int:
                    loss_usd=a.campaign_loss_usd,
                    maker_only=a.maker_only, recorder_url=a.recorder_url,
                    window_loss_usd=a.window_loss_usd)
+    bad += daily_headroom_failures(pkg, a.day_realized_usd)
     if a.live_max_windows not in (None, "unset"):
         bad += window_count_failures(pkg, a.windows,
                                      live_env_max_windows=a.live_max_windows)
