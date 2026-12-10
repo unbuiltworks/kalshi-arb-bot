@@ -2603,10 +2603,20 @@ def _decide_fixed(*, book, t_in_window_s, inventory, resting, params=Params(),
                                        resting=resting, params=params)
         if blocked is not None:
             return accumulation_withdraw(base, resting=resting, why=blocked)
-        out = accumulate(base, book=book, t_in_window_s=t_in_window_s,
-                         inventory=inventory, resting=resting,
-                         params=params, p_up=p_up, p_age_s=p_age_s,
-                         loss_room_usd=loss_room_usd)
+        from src import l5_btc5m_dynamic_accum as DA
+        if DA.mode() == "OFF":
+            out = accumulate(base, book=book, t_in_window_s=t_in_window_s,
+                             inventory=inventory, resting=resting,
+                             params=params, p_up=p_up, p_age_s=p_age_s,
+                             loss_room_usd=loss_room_usd)
+        else:
+            #: L5_BTC5M_DYNAMIC_ACCUM (default off): portfolio marginal-EV
+            #: accumulation; INVALID fails closed inside (withdraw, no add)
+            out = DA.accumulate(base, book=book, t_in_window_s=t_in_window_s,
+                                inventory=inventory, resting=resting,
+                                params=params, p_up=p_up, p_age_s=p_age_s,
+                                loss_room_usd=loss_room_usd,
+                                accumulation=accumulation)
         if winwin_on():
             out = _winwin_narrow_accumulation(out, inventory=inventory,
                                               resting=resting, params=params,

@@ -4794,6 +4794,18 @@ class Btc5mExecutor:
                             "on": False,
                             "why": "ARM_ERROR:%s" % type(_e).__name__}
                 report["accumulation_arm"] = dict(_acc)
+                #: DYNAMIC ACCUMULATION (default off): its recorder-freshness
+                #: input. Only fetched with L5_BTC5M_DYNAMIC_ACCUM set and the
+                #: arm on; unset changes nothing here.
+                if _acc.get("on") is True and (os.environ.get(
+                        "L5_BTC5M_DYNAMIC_ACCUM") or "").strip():
+                    try:
+                        from src import l5_btc5m_recorder_gate as _RG
+                        _acc = dict(_acc, recorder=dict(_RG.check(market)))
+                    except Exception as _e:                # noqa: BLE001
+                        _acc = dict(_acc, recorder={
+                            "ok": False,
+                            "why": "ERROR:%s" % type(_e).__name__})
             self._accum_arm = (_acc or {}).get("arm")
             _inv_now = self.inventory(market)
             if isinstance(report.get("open_offset_arm"), dict):

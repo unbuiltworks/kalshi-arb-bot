@@ -1,0 +1,484 @@
+"""DYNAMIC ACCUMULATION CAPABILITY (owner #251, 2026-12-10). DEFAULT OFF.
+
+Functional capability only. It is NOT live economic eligibility: the held-out
+evidence (analysis/l5/btc5m/dynamic_accum/DIAGNOSIS.md, FILL_CALIBRATION.md)
+shows no positive conditional-on-fill acquisition edge, and the default
+valuation below (CONSERVATIVE) refuses essentially every add on real books.
+
+Runs only when BOTH
+  * L5_BTC5M_DYNAMIC_ACCUM is exactly "ON" (unset -> OFF, anything else ->
+    INVALID, which fails closed: no add, own accumulation order withdrawn),
+  * the executor handed `decide` an accumulation arm with `on` True (the
+    existing campaign-document ACCUMULATION windows, l5_behaviour_probe).
+It then replaces the single-clip `controller.accumulate` step with a
+portfolio-level marginal-EV step. Everything else is reused unchanged: the
+core decision, `accumulation_blocked/withdraw`, the Win-Win narrowing, the
+hybrid ladder, dynamic sizing, the executor gates (reservation, envelope,
+$ ceiling, max live orders, arming, watchdog, exact-order cancel).
+
+Decision (Win-Win engine, no pairing rule): every candidate maker BUY
+(either side; role OPEN / EXTEND / COMPLETE / SWITCH is a LABEL, never a
+rule) is judged against the settlement payoff vector of the actual filled
+inventory PLUS every resting order (cancel-pending included) PLUS every PLACE
+queued this step, all assumed able to fill. Marginal EV per contract is
+`value(side) - price - maker fee`, value = conditional-on-fill win
+probability from a pluggable VALUATION. EV <= min edge (> 0) is refused.
+Size scales with EV, then is cut by independent hard constraints that the
+valuation can never override:
+
+  per-order clip, gross window expenditure ceiling (filled cost + resting
+  commitments + queued + fees), side cap, unmatched notional, window
+  worst-case loss (also <= campaign loss room), total exposure.
+
+Each is min(this module's value, the existing Params value), so the existing
+caps stay binding at their current values. Maker-only (post_only, joins the
+own-side bid, never crosses); the taker path is untouched.
+
+Repeated same-side adds and replenishment of filled rungs happen across
+steps: one accumulation order rests at a time; once it fills the next step
+may place another (on either side, whichever has the higher positive EV).
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, replace
+from decimal import Decimal, InvalidOperation
+from typing import Any, Callable, Dict, List, Mapping, Optional
+
+from src import l5_btc5m_controller as C
+
+D = Decimal
+ZERO, ONE = D("0"), D("1")
+
+ENV = "L5_BTC5M_DYNAMIC_ACCUM"
+VALUATION_ENV = "L5_BTC5M_DYNAMIC_ACCUM_VALUATION"
+GROSS_ENV = "L5_BTC5M_DYNAMIC_ACCUM_GROSS_USD"
+CLIP_ENV = "L5_BTC5M_DYNAMIC_ACCUM_CLIP_USD"
+
+#: measured fill-proxy conditional value shortfall per contract
+#: (DIAGNOSIS.md section 1: -0.042 [-0.067, -0.016] on filled rows); used as
+#: the adverse-selection haircut of the market-mid valuation
+MID_FILL_HAIRCUT = D("0.042")
+
+
+def mode() -> str:
+    raw = os.environ.get(ENV)
+    if raw is None or raw.strip() == "":
+        return "OFF"
+    return "ON" if raw == "ON" else "INVALID"
+
+
+# ------------------------------------------------------------- valuation
+
+class Valuation:
+    """Replaceable: conditional-on-fill value of ONE more contract of `side`
+    bought at `price` (= its probability of settling $1, given that a
+    passive buy at that price fills). None = unavailable -> refuse."""
+    name = "ABSTRACT"
+
+    def value(self, side: str, price: Decimal, ctx: Mapping[str, Any]
+              ) -> Optional[Decimal]:
+        raise NotImplementedError
+
+
+class ModelValuation(Valuation):
+    """The controller's existing estimate: model q less its haircut."""
+    name = "MODEL"
+
+    def __init__(self, cfg: Optional[C.AccumConfig] = None):
+        self.cfg = cfg or C.AccumConfig()
+
+    def value(self, side, price, ctx):
+        return C.accumulation_economics(side=side, price=price,
+                                        p_up=ctx["p_up"],
+                                        cfg=self.cfg)["q_fill"]
+
+
+class MidValuation(Valuation):
+    """Market mid of the side, less the measured conditional-on-fill
+    shortfall (held-out calibration: calibrated q ~= mid)."""
+    name = "MID"
+
+    def __init__(self, haircut: Decimal = MID_FILL_HAIRCUT):
+        self.haircut = haircut
+
+    def value(self, side, price, ctx):
+        return max(ZERO, ctx["mid"][side] - self.haircut)
+
+
+class CalibratedValuation(Valuation):
+    """A fitted calibrator q -> q_cal, then the fill haircut. No calibrator
+    ships in src (none is validated on live fills), so by default this is
+    UNAVAILABLE and refuses."""
+    name = "CALIBRATED"
+
+    def __init__(self, calibrator: Optional[Callable[[Decimal], Decimal]]
+                 = None, haircut: Decimal = MID_FILL_HAIRCUT):
+        self.calibrator, self.haircut = calibrator, haircut
+
+    def value(self, side, price, ctx):
+        if self.calibrator is None:
+            return None
+        q = ctx["p_up"] if side == C.UP else ONE - ctx["p_up"]
+        qc = D(str(self.calibrator(q)))
+        if not (ZERO <= qc <= ONE):
+            return None
+        return max(ZERO, qc - self.haircut)
+
+
+class FixedValuation(Valuation):
+    """Test fixture: a fixed value per side. Never selectable by env."""
+    name = "FIXTURE"
+
+    def __init__(self, values: Mapping[str, Any]):
+        self.values = {k: D(str(v)) for k, v in values.items()}
+
+    def value(self, side, price, ctx):
+        return self.values.get(side)
+
+
+class ConservativeValuation(Valuation):
+    """DEFAULT: the minimum of every available estimate (model, mid and,
+    when supplied, calibrated). Any member unavailable -> it is skipped;
+    none available -> unavailable."""
+    name = "CONSERVATIVE"
+
+    def __init__(self, members: Optional[List[Valuation]] = None):
+        self.members = members or [ModelValuation(), MidValuation(),
+                                   CalibratedValuation()]
+
+    def value(self, side, price, ctx):
+        vs = [m.value(side, price, ctx) for m in self.members]
+        vs = [v for v in vs if v is not None]
+        return min(vs) if vs else None
+
+
+def valuation_from_env() -> Optional[Valuation]:
+    raw = (os.environ.get(VALUATION_ENV) or "").strip()
+    return {"": ConservativeValuation, "CONSERVATIVE": ConservativeValuation,
+            "MODEL": ModelValuation, "MID": MidValuation,
+            "CALIBRATED": CalibratedValuation}.get(raw, lambda: None)()
+
+
+# --------------------------------------------------------------- config
+
+@dataclass(frozen=True)
+class DynAccumConfig:
+    #: gross window expenditure ceiling: filled cost + resting commitments
+    #: + queued + fees (proposal $10; existing caps still bind on top)
+    gross_ceiling_usd: Decimal = D("10")
+    #: per-order clip; None = the existing Params.clip_usd. Never above it.
+    clip_usd: Optional[Decimal] = None
+    #: these may only TIGHTEN the existing Params caps; None = existing
+    unmatched_usd: Optional[Decimal] = None
+    window_loss_usd: Optional[Decimal] = None
+    exposure_usd: Optional[Decimal] = None
+    side_usd: Optional[Decimal] = None
+    min_ev_per_ct: Decimal = D("0.01")         # must be > 0
+    full_ev_per_ct: Decimal = D("0.05")
+    max_p_age_s: float = 5.0
+    max_book_age_s: float = 5.0
+    max_recorder_age_s: float = 30.0
+    min_t_left_s: float = 45.0
+    taper_s: float = 120.0
+    px_lo: Decimal = D("0.05")
+    px_hi: Decimal = D("0.95")
+    maker_fee_per_ct: Decimal = D("0")
+
+
+def config_from_env() -> Optional[DynAccumConfig]:
+    """None when an override is present but unreadable or not positive."""
+    cfg = DynAccumConfig()
+    for env, field in ((GROSS_ENV, "gross_ceiling_usd"),
+                       (CLIP_ENV, "clip_usd")):
+        raw = (os.environ.get(env) or "").strip()
+        if not raw:
+            continue
+        try:
+            v = D(raw)
+        except InvalidOperation:
+            return None
+        if not v.is_finite() or v <= 0:
+            return None
+        cfg = replace(cfg, **{field: v})
+    return cfg
+
+
+def _tight(existing: Optional[Decimal], mine: Optional[Decimal]
+           ) -> Decimal:
+    e = existing if existing is not None else ZERO
+    if mine is None:
+        return e
+    return min(e, mine)
+
+
+# -------------------------------------------------------------- step
+
+def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
+               inventory: Any, resting: Any, params: "C.Params", p_up: Any,
+               p_age_s: Any, loss_room_usd: Any = None,
+               accumulation: Any = None,
+               valuation: Optional[Valuation] = None,
+               cfg: Optional[DynAccumConfig] = None) -> Dict[str, Any]:
+    """`res` plus at most one maker accumulation PLACE (and requote /
+    stop CANCELs of our own accumulation order by exact id). Never raises:
+    any error withdraws our own order and adds nothing."""
+    try:
+        out = dict(res)
+        ev = dict(out.get("evaluation") or {})
+        orders = list(out.get("orders") or [])
+        trace = _step(orders, book=book, t=t_in_window_s, inventory=inventory,
+                      resting=resting, params=params, p_up=p_up,
+                      p_age_s=p_age_s, loss_room_usd=loss_room_usd,
+                      arm=accumulation, valuation=valuation, cfg=cfg)
+        ev["accumulation"] = trace
+        out["evaluation"], out["orders"] = ev, orders
+        if trace.get("action") == "PLACE" and out.get("action") == \
+                C.HOLD_OR_SKIP:
+            out["action"], out["why"] = C.ADD_FAVORITE, C.ACCUM_REASON
+        return out
+    except Exception as exc:                                   # noqa: BLE001
+        w = C.accumulation_withdraw(res, resting=resting,
+                                    why="DACC_ERROR:%s" % type(exc).__name__)
+        w["evaluation"]["accumulation"]["dynamic"] = True
+        return w
+
+
+def _s(v):
+    return str(v) if isinstance(v, Decimal) else v
+
+
+def _trace(**kw):
+    out = {"label": "MODELED marginal portfolio EV; not a fill",
+           "dynamic": True, **kw}
+    return {k: _s(v) for k, v in out.items()}
+
+
+def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
+          loss_room_usd, arm, valuation, cfg):
+    inv, rest = C._read_inventory(inventory), C._read_resting(resting)  # noqa: SLF001
+    raw_mine = C._own_accum_ids(resting)                      # noqa: SLF001
+    queued_cancels = {o.get("id") for o in orders if o.get("op") == "CANCEL"}
+    pend_cancel = {o["id"] for o in (rest or []) if o.get("cancel_pending")}
+
+    def stop(why, **kw):
+        ids = [i for i in raw_mine
+               if i not in queued_cancels and i not in pend_cancel]
+        for i in ids:
+            orders.append({"op": "CANCEL", "id": i, "reason": "ACCUM_STOP"})
+        return _trace(action="CANCEL" if ids else "NONE", why=why,
+                      cancelled=ids, **kw)
+
+    if mode() != "ON":
+        return stop("DACC_FLAG_INVALID")
+    cfg = cfg or config_from_env()
+    if cfg is None or cfg.min_ev_per_ct <= 0 or cfg.gross_ceiling_usd <= 0:
+        return stop("DACC_CONFIG_INVALID")
+    valuation = valuation or valuation_from_env()
+    if valuation is None:
+        return stop("DACC_VALUATION_INVALID")
+    if inv is None or rest is None:
+        return stop("DACC_STATE_UNREADABLE")
+    # ---- freshness: p, book, clock, recorder, loss room (fail closed)
+    p = C._dec(p_up)                                          # noqa: SLF001
+    age = C._num(p_age_s)                                     # noqa: SLF001
+    if p is None or not (ZERO <= p <= ONE):
+        return stop("DACC_P_UNREADABLE")
+    if age is None or age < 0 or age > cfg.max_p_age_s:
+        return stop("DACC_P_STALE", p_age_s=age)
+    bk = book if isinstance(book, dict) else {}
+    bid, ask = C._dec(bk.get("bid")), C._dec(bk.get("ask"))  # noqa: SLF001
+    bage = C._num(bk.get("age_s"))                            # noqa: SLF001
+    if bid is None or ask is None or not (ZERO < bid < ask < ONE):
+        return stop("DACC_BOOK_UNREADABLE")
+    if bage is None or bage < 0 or bage > min(cfg.max_book_age_s,
+                                              float(params.stale_book_s)):
+        return stop("DACC_BOOK_STALE", book_age_s=bage)
+    tt = C._num(t)                                            # noqa: SLF001
+    if tt is None or tt < 0:
+        return stop("DACC_CLOCK_UNREADABLE")
+    t_left = float(params.window_s) - tt
+    if t_left < cfg.min_t_left_s:
+        return stop("DACC_TOO_LATE", t_left_s=t_left)
+    rec = (arm or {}).get("recorder") if isinstance(arm, Mapping) else None
+    if not isinstance(rec, Mapping) or rec.get("gate") != "ON":
+        return stop("DACC_RECORDER_FRESHNESS_UNKNOWN")
+    rage = C._num(rec.get("age_s"))                           # noqa: SLF001
+    if rec.get("ok") is not True or rage is None or rage < 0 \
+            or rage > cfg.max_recorder_age_s:
+        return stop("DACC_RECORDER_STALE", recorder_age_s=rage)
+    room = C._dec(loss_room_usd)                              # noqa: SLF001
+    if room is None:
+        return stop("DACC_LOSS_ROOM_MISSING")
+    if room <= 0:
+        return stop("DACC_CAMPAIGN_LOSS_STOP", loss_room_usd=room)
+
+    # ---- hard constraints: min(this module, existing Params), never looser
+    clip = _tight(params.clip_usd, cfg.clip_usd)
+    side_cap = _tight(C._dec(params.straddle_max_side_usd), cfg.side_usd)  # noqa: SLF001
+    unm_cap = _tight(C._dec(params.straddle_max_unmatched_usd),  # noqa: SLF001
+                     cfg.unmatched_usd)
+    wl_cap = _tight(C._dec(params.straddle_max_window_loss_usd),  # noqa: SLF001
+                    cfg.window_loss_usd)
+    exp_cap = _tight(params.max_exposure_usd, cfg.exposure_usd)
+    if min(clip, side_cap, unm_cap, wl_cap, exp_cap) <= 0:
+        return stop("DACC_CAPS_UNSET")
+    loss_cap = min(wl_cap, room)
+    fee = cfg.maker_fee_per_ct
+
+    mine = [o for o in rest if o.get("reason") == C.ACCUM_REASON]
+    pending = [(o["side"], o["price"], o["qty"]) for o in rest] + [
+        (o["side"], C._dec(o["price"]), C._dec(o["qty"]))  # noqa: SLF001
+        for o in orders if o.get("op") == "PLACE"]
+    filled_cost = sum(inv[s][1] for s in C.SIDES)
+    committed = sum((pp * qq for _s_, pp, qq in pending), ZERO)
+    pend_fees = fee * sum((qq for _s_, _pp, qq in pending), ZERO)
+    spend = filled_cost + committed + pend_fees
+    #: RESTING IS NEVER INVENTORY (owner, 00:57Z): a resting/queued buy
+    #: counts toward spend and worst-case loss as COST, and contributes NO
+    #: settlement payout until it is actually filled.
+    qty_all = {s: inv[s][0] for s in C.SIDES}
+    pend_qty = {s: sum((qq for s_, _pp, qq in pending if s_ == s), ZERO)
+                for s in C.SIDES}
+
+    def worst_loss(extra_cost):
+        return filled_cost + committed + pend_fees + extra_cost \
+            - min(qty_all[C.UP], qty_all[C.DOWN])
+    mid_up = (bid + ask) / 2
+    ctx = {"p_up": p, "bid": bid, "ask": ask,
+           "mid": {C.UP: mid_up, C.DOWN: ONE - mid_up}}
+
+    cands = []
+    for side in C.SIDES:
+        own_bid = bid if side == C.UP else ONE - ask
+        own_ask = ask if side == C.UP else ONE - bid
+        v = valuation.value(side, own_bid, ctx)
+        e = None if v is None else v - own_bid - fee
+        other = C._other(side)                                # noqa: SLF001
+        row = {"side": side, "maker_px": own_bid, "valuation":
+               valuation.name, "value": v, "ev_per_ct": e,
+               "held": inv[side][0], "other_held": inv[other][0]}
+        own = [o for o in mine if o["side"] == side]
+        if own:
+            o = own[0]
+            vo = valuation.value(side, o["price"], ctx)
+            eo = None if vo is None else vo - o["price"] - fee
+            if (eo is None or eo < cfg.min_ev_per_ct
+                    or o["price"] != own_bid) \
+                    and o["id"] not in queued_cancels \
+                    and not o.get("cancel_pending"):
+                orders.append({"op": "CANCEL", "id": o["id"],
+                               "reason": "ACCUM_REQUOTE"})
+                row["why"] = "DACC_REQUOTE_CANCEL"
+            else:
+                row["why"] = "DACC_RESTING"
+        elif any(o.get("op") == "PLACE" and o.get("side") == side
+                 for o in orders):
+            row["why"] = "DACC_CORE_ORDER_ON_SIDE"
+        elif any(o["side"] == side for o in rest):
+            row["why"] = "DACC_SIDE_HAS_RESTING"
+        elif not (cfg.px_lo <= own_bid <= cfg.px_hi) \
+                or own_bid < C.PRICE_MIN or own_bid > C.PRICE_MAX \
+                or own_bid >= own_ask:
+            row["why"] = "DACC_BOUNDARY_PRICE"
+        elif v is None:
+            row["why"] = "DACC_VALUATION_UNAVAILABLE"
+        elif e < cfg.min_ev_per_ct:
+            row["why"] = "DACC_EV_NOT_POSITIVE"
+        else:
+            row["why"] = "DACC_CANDIDATE"
+        cands.append(row)
+
+    if mine:
+        for c in cands:
+            if c["why"] == "DACC_CANDIDATE":
+                c["why"] = "DACC_ONE_ORDER_AT_A_TIME"
+    base = {"p_up": p, "t_left_s": t_left, "valuation": valuation.name,
+            "spend_usd": spend, "filled_cost_usd": filled_cost,
+            "commitments_usd": committed, "gross_ceiling_usd":
+            cfg.gross_ceiling_usd, "loss_cap": loss_cap,
+            "imbalance": qty_all[C.UP] - qty_all[C.DOWN],
+            "resting_qty": {k: _s(v) for k, v in pend_qty.items()},
+            "worst_now": worst_loss(ZERO),
+            "candidates": [{k: _s(v) for k, v in c.items()} for c in cands]}
+    acted = [c for c in cands if c["why"] == "DACC_REQUOTE_CANCEL"]
+    best = [c for c in cands if c["why"] == "DACC_CANDIDATE"]
+    if not best:
+        return _trace(action="CANCEL" if acted else "NONE",
+                      why=acted[0]["why"] if acted else "DACC_NO_CANDIDATE",
+                      **base)
+    c = max(best, key=lambda r: (r["ev_per_ct"], r["side"] == C.UP))
+    side, px, e = c["side"], c["maker_px"], c["ev_per_ct"]
+    other = C._other(side)                                    # noqa: SLF001
+
+    # ---- size scales with marginal EV (and time left), then hard caps
+    f_edge = min(ONE, e / cfg.full_ev_per_ct)
+    f_time = min(ONE, D(repr(max(0.0, (t_left - cfg.min_t_left_s)
+                                 / cfg.taper_s))))
+    want = C._floor_qty(clip * f_edge * max(f_time, D("0.25")) / px,  # noqa: SLF001
+                        params)
+    restp = rest + [{"side": s_, "price": pp, "qty": qq}
+                    for s_, pp, qq in pending[len(rest):]]
+    side_committed = C._side_committed_usd(side, inv, rest) + sum(  # noqa: SLF001
+        (pp * qq for s_, pp, qq in pending[len(rest):] if s_ == side), ZERO)
+
+    def binding(q):
+        if px * q > clip:
+            return "DACC_CLIP"
+        if spend + (px + fee) * q > cfg.gross_ceiling_usd:
+            return "DACC_GROSS_CEILING"
+        if side_committed + px * q > side_cap:
+            return "DACC_SIDE_CAP"
+        if C._prospective_unmatched_usd(side, px, q, inv, restp) > unm_cap:  # noqa: SLF001
+            return "DACC_UNMATCHED_CAP"
+        if worst_loss((px + fee) * q) > loss_cap:
+            return "DACC_WINDOW_WORST_CASE"
+        if filled_cost + committed + px * q > exp_cap:
+            return "DACC_EXPOSURE_CAP"
+        return None
+
+    # largest q <= want on the min_qty grid that satisfies every constraint
+    step = params.min_qty
+    n_hi = int((want / step).to_integral_value(rounding="ROUND_FLOOR"))
+    first_bind = binding(want) if want >= params.min_qty else "DACC_SIZE_ZERO"
+    q = None
+    lo, hi = 1, n_hi
+    while lo <= hi:                       # constraints are monotone in q
+        mid = (lo + hi) // 2
+        qq = C._floor_qty(step * mid, params)                 # noqa: SLF001
+        if qq >= params.min_qty and binding(qq) is None:
+            q, lo = qq, mid + 1
+        else:
+            hi = mid - 1
+    if q is None:
+        return _trace(action="CANCEL" if acted else "NONE",
+                      why=first_bind or "DACC_SIZE_BELOW_MIN", side=side,
+                      want_qty=want, ev_per_ct=e, **base)
+    held_after = qty_all[side] + q
+    if qty_all[side] == 0 and qty_all[other] == 0:
+        role = "OPEN"
+    elif qty_all[side] >= qty_all[other]:
+        role = "EXTEND"
+    elif held_after > qty_all[other]:
+        role = "SWITCH"
+    else:
+        role = "COMPLETE"
+    #: payoff vector at settlement if NOTHING outstanding fills (payout of
+    #: filled inventory only; every commitment charged as cost) and, for
+    #: the candidate, IF it fills (its payout then counts)
+    v_before = {s: qty_all[s] - spend for s in C.SIDES}
+    v_if_fill = {s: qty_all[s] + (q if s == side else ZERO) - spend
+                 - (px + fee) * q for s in C.SIDES}
+    orders.append(dict(C._place(side, px, q, C.ACCUM_REASON,  # noqa: SLF001
+                                post_only=True),
+                       strategy=C.ACCUM_STRATEGY))
+    return _trace(
+        action="PLACE", why=C.ACCUM_REASON, side=side, price=px, qty=q,
+        role=role, want_qty=want, ev_per_ct=e, marginal_ev_usd=e * q,
+        binding=(first_bind if q < want else
+                 "DACC_CLIP" if f_edge >= 1 and f_time >= 1 else None),
+        spend_after_usd=spend + (px + fee) * q,
+        payoff_before={k: _s(v) for k, v in v_before.items()},
+        payoff_if_candidate_fills={k: _s(v) for k, v in v_if_fill.items()},
+        worst_after=worst_loss((px + fee) * q),
+        **base)
