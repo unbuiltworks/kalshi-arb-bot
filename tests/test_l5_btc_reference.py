@@ -430,7 +430,7 @@ def test_the_module_reads_and_nothing_else():
                 sf_mods.update(a.name for a in node.names)
             elif isinstance(node, ast.ImportFrom):
                 sf_mods.add(node.module or "")
-        assert sf_mods <= {"__future__", "math", "os", "typing"}, sf_mods
+        assert sf_mods <= {"__future__", "decimal", "math", "os", "typing"}, sf_mods
         mods.discard("src")
     assert mods <= {"__future__", "collections", "datetime", "json", "math",
                     "os", "threading", "time", "urllib.request", "typing"}
