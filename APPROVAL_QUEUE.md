@@ -1,4 +1,4 @@
-# Owner approval queue (consolidated) — updated 2026-12-10 16:45Z
+# Owner approval queue (consolidated) — updated 2026-12-10 17:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 Account figures are kept out of this public file.
@@ -10,10 +10,11 @@ Account figures are kept out of this public file.
 - The watchdog is OK, with 0 open orders.
 
 ## Pending owner decisions (newest)
-1. **BTC5m bounded maker-only measurement**, SHA **229c35f9** (dev/l5-btc5m-econ-controller). Flags: DYNAMIC_ACCUM=ON, VALUATION=FILL_EV, DACC_PASSIVE_TICKS=2, DACC_HYBRID_CYCLE=ON, DYNAMIC_SIZING=OFF.
-   - Campaign loss is min(0.087, fresh room); every other limit is unchanged; at most 20 windows.
-   - Regression: 3953 passed, plus the known failure. The cancel-race reservation fix is included.
-   - Label: paid measurement of execution parity. Package: #251 7593184798.
+1. **DONE, owner-approved in chat 17:3xZ:** BTC5m bounded maker-only measurement at SHA 229c35f9, deployed to l5-btc5m-live (deployment 7d56d359).
+   - Campaign btc5m-hybridcycle20-20261210-1810z: 20 windows, 18:10–19:50Z; campaign and window loss 0.087, exposure 0.60.
+   - Flags: FILL_EV, PASSIVE_TICKS=2, HYBRID_CYCLE=ON; taker off.
+   - Preflight PASSED at 17:38Z.
+   - The stop "3 consecutive windows each ≤ −0.03" is monitored manually (L5_SUBMIT_PAUSE=1 if it triggers).
 2. **Kalshi BRTI probe**, 0a82f650 (pinned, GET-only, runs on the self-hosted kalshi-bot runner). It is held by the owner pending least-privilege credential and licensing review.
 3. **Recorder calib copy**: option A was chosen; the owner runs the `railway ssh` tar command locally.
 4. **BRTI public-book approximation**: needs CF Benchmarks consent. Owner call.
