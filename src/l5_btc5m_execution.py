@@ -4610,15 +4610,36 @@ class Btc5mExecutor:
         """The most the unsettled markets (other than `exclude`) can still
         lose: for each, its filled cost less min(UP, DOWN) -- a matched pair
         redeems 1.00 whichever side wins, an unmatched share may redeem 0.
-        Never negative per market."""
+        Never negative per market.
+
+        AN ORDER NOT YET READ TERMINAL IS STILL RESERVED (owner 2026-12-10,
+        #251 7592640485). A NEW / LIVE / UNCERTAIN order in another market
+        -- a cancel requested but not confirmed, a timed-out submit -- may
+        still fill until the venue's own re-read says it ended, so its
+        unfilled remainder counts at full price (payout 0) on top of the
+        filled worst case, and its market counts even before any fill. It
+        can only lower the room."""
+        open_by_m: Dict[str, Decimal] = {}
+        for r in self._ledger["orders"].values():
+            if r.get("state") not in OPEN or not r.get("market"):
+                continue
+            left = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty"))
+                                                   or ZERO)
+            px = _dec(r.get("price"))
+            if left <= 0:
+                continue
+            if px is None:
+                raise PendingSettlementUnreadable("OPEN_ORDER_PRICE_UNREADABLE")
+            m = str(r["market"])
+            open_by_m[m] = open_by_m.get(m, ZERO) + left * px
         total = ZERO
-        for m in self.pending_settlement():
+        for m in sorted(set(self.pending_settlement()) | set(open_by_m)):
             if exclude is not None and str(m) == str(exclude):
                 continue
             legs = self.inventory(m)
             cost = legs[C.UP]["cost"] + legs[C.DOWN]["cost"]
             sure = min(legs[C.UP]["qty"], legs[C.DOWN]["qty"])
-            total += max(ZERO, cost - sure)
+            total += max(ZERO, cost - sure) + open_by_m.get(m, ZERO)
         return total
 
     def pending_settlement(self) -> List[str]:

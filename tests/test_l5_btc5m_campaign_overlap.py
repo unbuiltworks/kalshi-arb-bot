@@ -81,6 +81,8 @@ class _Inv:
 
     def __init__(self, book):
         self.book = book
+        #: no open orders: these tests cover filled worst case only
+        self._ledger = {"orders": {}}
 
     def pending_settlement(self):
         return list(self.book)
