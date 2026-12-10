@@ -41,6 +41,8 @@ may place another (on either side, whichever has the higher positive EV).
 from __future__ import annotations
 
 import os
+import time
+from collections import deque
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Mapping, Optional
@@ -54,6 +56,14 @@ ENV = "L5_BTC5M_DYNAMIC_ACCUM"
 VALUATION_ENV = "L5_BTC5M_DYNAMIC_ACCUM_VALUATION"
 GROSS_ENV = "L5_BTC5M_DYNAMIC_ACCUM_GROSS_USD"
 CLIP_ENV = "L5_BTC5M_DYNAMIC_ACCUM_CLIP_USD"
+#: DEFAULT-OFF model-minus-mid edge guard on OPEN/EXTEND (unmatched-side)
+#: candidates. Unset/empty/0 = OFF (byte-identical behaviour). Garbage,
+#: negative or non-finite values FAIL CLOSED (no adds, own order withdrawn,
+#: why DACC_EDGE_CONFIG_INVALID). Completion adds are never blocked.
+EDGE_ENV = "L5_BTC5M_DACC_MAX_MODEL_MID_EDGE"
+#: "ON" (with EDGE_ENV set) = log would_block only, never refuse. Unset/
+#: empty = off; any other non-empty value fails closed like EDGE_ENV.
+EDGE_SHADOW_ENV = "L5_BTC5M_DACC_MAX_MODEL_MID_EDGE_SHADOW"
 
 #: measured fill-proxy conditional value shortfall per contract
 #: (DIAGNOSIS.md section 1: -0.042 [-0.067, -0.016] on filled rows); used as
@@ -204,6 +214,135 @@ def config_from_env() -> Optional[DynAccumConfig]:
     return cfg
 
 
+#: DEFAULT-OFF alternative to the edge guard: weight w in [0,1]; the p used
+#: for OPEN/EXTEND valuation becomes mid + (1-w)*(p_model - mid) per side
+#: (w=1 -> pure midpoint). Unset/empty = OFF. Garbage / out of range fails
+#: closed (DACC_EDGE_CONFIG_INVALID). Setting BOTH this and EDGE_ENV (>0)
+#: is a conflict: OPEN/EXTEND candidates are refused with
+#: DACC_GUARD_CONFIG_CONFLICT; completion adds are still allowed.
+SHRINK_ENV = "L5_BTC5M_DACC_MODEL_MID_SHRINK"
+#: DEFAULT-OFF adverse-move cancel: k ticks (int; unset/empty/0 = OFF).
+#: When a side's mid FALLS (against our resting buy on that side) by >= k
+#: ticks from its max within the window, our resting OPEN/EXTEND accum
+#: order on that side is cancelled by exact id and new OPEN/EXTEND on that
+#: side refused (DACC_ADVERSE_MOVE) until a full window passes with no
+#: trigger. Completion orders are never cancelled. Composes with SHRINK and
+#: the edge guard. Garbage/negative fails closed (DACC_EDGE_CONFIG_INVALID).
+ADVERSE_TICKS_ENV = "L5_BTC5M_DACC_ADVERSE_CANCEL_TICKS"
+ADVERSE_WINDOW_ENV = "L5_BTC5M_DACC_ADVERSE_WINDOW_S"
+
+
+class MidTracker:
+    """Per-side mid history (process-local; mutated only when ON)."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.hist = {C.UP: deque(), C.DOWN: deque()}
+        self.last_trigger = {}
+
+    def observe(self, side, now, mid, window_s, move):
+        h = self.hist[side]
+        h.append((now, mid))
+        while h and now - h[0][0] > window_s:
+            h.popleft()
+        if max(m for _t, m in h) - mid >= move:
+            self.last_trigger[side] = now
+        lt = self.last_trigger.get(side)
+        return lt is not None and now - lt < window_s
+
+
+TRACKER = MidTracker()
+
+
+@dataclass(frozen=True)
+class GuardConfig:
+    edge_max: Optional[Decimal] = None
+    shadow: bool = False
+    shrink_w: Optional[Decimal] = None
+    adverse_ticks: Optional[int] = None
+    adverse_window_s: float = 20.0
+
+    def variant(self) -> str:
+        parts = []
+        if self.edge_max is not None:
+            parts.append("EDGE%s%s" % (self.edge_max,
+                                       "_SHADOW" if self.shadow else ""))
+        if self.shrink_w is not None:
+            parts.append("SHRINK%s" % self.shrink_w)
+        if self.adverse_ticks is not None:
+            parts.append("ADV%dT%gS" % (self.adverse_ticks,
+                                        self.adverse_window_s))
+        return "+".join(parts) or "BASE"
+
+    @property
+    def conflict(self) -> bool:
+        return self.edge_max is not None and self.shrink_w is not None
+
+
+def guard_from_env(env: Optional[Mapping[str, str]] = None) -> GuardConfig:
+    """Parse the guard options; raises ValueError on a present-but-invalid
+    value (the caller fails closed)."""
+    env = os.environ if env is None else env
+    raw = (env.get(EDGE_ENV) or "").strip()
+    sraw = (env.get(EDGE_SHADOW_ENV) or "").strip()
+    wraw = (env.get(SHRINK_ENV) or "").strip()
+    if sraw not in ("", "ON"):
+        raise ValueError("shadow")
+    edge = w = None
+    if raw:
+        try:
+            edge = D(raw)
+        except InvalidOperation:
+            raise ValueError("edge") from None
+        if not edge.is_finite() or edge < 0:
+            raise ValueError("edge")
+        if edge == 0:
+            edge = None
+    if wraw:
+        try:
+            w = D(wraw)
+        except InvalidOperation:
+            raise ValueError("shrink") from None
+        if not w.is_finite() or not (ZERO <= w <= ONE):
+            raise ValueError("shrink")
+    kraw = (env.get(ADVERSE_TICKS_ENV) or "").strip()
+    wsraw = (env.get(ADVERSE_WINDOW_ENV) or "").strip()
+    k, win = None, 20.0
+    if kraw:
+        try:
+            k = int(kraw)
+        except ValueError:
+            raise ValueError("adverse") from None
+        if k < 0:
+            raise ValueError("adverse")
+        k = k or None
+    if wsraw:
+        try:
+            win = float(wsraw)
+        except ValueError:
+            raise ValueError("adverse_window") from None
+        if not (0 < win < 1e6):
+            raise ValueError("adverse_window")
+    return GuardConfig(edge, sraw == "ON" and edge is not None, w, k, win)
+
+
+def edge_guard_from_env():
+    """Back-compat helper: (edge_max or None, shadow)."""
+    g = guard_from_env()
+    return g.edge_max, g.shadow
+
+
+def _side_mid(own_bid, own_ask) -> Optional[Decimal]:
+    try:
+        if not (ZERO < own_bid < own_ask < ONE):
+            return None
+        return (own_bid + own_ask) / 2
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
 def _tight(existing: Optional[Decimal], mine: Optional[Decimal]
            ) -> Decimal:
     e = existing if existing is not None else ZERO
@@ -219,7 +358,11 @@ def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                p_age_s: Any, loss_room_usd: Any = None,
                accumulation: Any = None,
                valuation: Optional[Valuation] = None,
-               cfg: Optional[DynAccumConfig] = None) -> Dict[str, Any]:
+               cfg: Optional[DynAccumConfig] = None,
+               guard: Optional[GuardConfig] = None,
+               flag_on: Optional[bool] = None,
+               now_s: Optional[float] = None,
+               tracker: Optional[MidTracker] = None) -> Dict[str, Any]:
     """`res` plus at most one maker accumulation PLACE (and requote /
     stop CANCELs of our own accumulation order by exact id). Never raises:
     any error withdraws our own order and adds nothing."""
@@ -230,7 +373,9 @@ def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
         trace = _step(orders, book=book, t=t_in_window_s, inventory=inventory,
                       resting=resting, params=params, p_up=p_up,
                       p_age_s=p_age_s, loss_room_usd=loss_room_usd,
-                      arm=accumulation, valuation=valuation, cfg=cfg)
+                      arm=accumulation, valuation=valuation, cfg=cfg,
+                      guard=guard, flag_on=flag_on, now_s=now_s,
+                      tracker=tracker)
         ev["accumulation"] = trace
         out["evaluation"], out["orders"] = ev, orders
         if trace.get("action") == "PLACE" and out.get("action") == \
@@ -255,7 +400,8 @@ def _trace(**kw):
 
 
 def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
-          loss_room_usd, arm, valuation, cfg):
+          loss_room_usd, arm, valuation, cfg, guard=None, flag_on=None,
+          now_s=None, tracker=None):
     inv, rest = C._read_inventory(inventory), C._read_resting(resting)  # noqa: SLF001
     raw_mine = C._own_accum_ids(resting)                      # noqa: SLF001
     queued_cancels = {o.get("id") for o in orders if o.get("op") == "CANCEL"}
@@ -269,11 +415,18 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         return _trace(action="CANCEL" if ids else "NONE", why=why,
                       cancelled=ids, **kw)
 
-    if mode() != "ON":
+    if not ((mode() == "ON") if flag_on is None else flag_on):
         return stop("DACC_FLAG_INVALID")
     cfg = cfg or config_from_env()
     if cfg is None or cfg.min_ev_per_ct <= 0 or cfg.gross_ceiling_usd <= 0:
         return stop("DACC_CONFIG_INVALID")
+    if guard is None:
+        try:
+            guard = guard_from_env()
+        except ValueError:
+            return stop("DACC_EDGE_CONFIG_INVALID")
+    edge_max, edge_shadow, shrink_w = guard.edge_max, guard.shadow, \
+        guard.shrink_w
     valuation = valuation or valuation_from_env()
     if valuation is None:
         return stop("DACC_VALUATION_INVALID")
@@ -348,20 +501,53 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
     ctx = {"p_up": p, "bid": bid, "ask": ask,
            "mid": {C.UP: mid_up, C.DOWN: ONE - mid_up}}
 
+    adverse = {}
+    if guard.adverse_ticks is not None:
+        trk = tracker or TRACKER
+        now = time.monotonic() if now_s is None else now_s
+        move = (C._dec(params.tick) or D("0.01")) * guard.adverse_ticks  # noqa: SLF001
+        for s_ in C.SIDES:
+            adverse[s_] = trk.observe(s_, now, ctx["mid"][s_],
+                                      guard.adverse_window_s, move)
+        for o in mine:
+            o_side = o["side"]
+            if adverse.get(o_side) and \
+                    inv[o_side][0] >= inv[C._other(o_side)][0] \
+                    and o["id"] not in queued_cancels \
+                    and not o.get("cancel_pending"):  # noqa: SLF001
+                orders.append({"op": "CANCEL", "id": o["id"],
+                               "reason": "ACCUM_ADVERSE"})
+                queued_cancels.add(o["id"])
+
     cands = []
     for side in C.SIDES:
         own_bid = bid if side == C.UP else ONE - ask
         own_ask = ask if side == C.UP else ONE - bid
-        v = valuation.value(side, own_bid, ctx)
+        guarded = inv[side][0] >= inv[C._other(side)][0]  # noqa: SLF001
+        vctx, shrink_bad = ctx, False
+        if shrink_w is not None and guarded and not guard.conflict:
+            sm = _side_mid(own_bid, own_ask)
+            if sm is None:
+                shrink_bad = True
+            else:
+                q_side = p if side == C.UP else ONE - p
+                q_s = sm + (ONE - shrink_w) * (q_side - sm)
+                vctx = dict(ctx, p_up=q_s if side == C.UP else ONE - q_s)
+        v = valuation.value(side, own_bid, vctx)
         e = None if v is None else v - own_bid - fee
         other = C._other(side)                                # noqa: SLF001
         row = {"side": side, "maker_px": own_bid, "valuation":
                valuation.name, "value": v, "ev_per_ct": e,
                "held": inv[side][0], "other_held": inv[other][0]}
+        if vctx is not ctx:
+            row["shrunk_p_up"] = vctx["p_up"]
+            row["shrink_w"] = shrink_w
         own = [o for o in mine if o["side"] == side]
-        if own:
+        if own and own[0]["id"] in queued_cancels and adverse.get(side):
+            row["why"] = "DACC_ADVERSE_CANCEL"
+        elif own:
             o = own[0]
-            vo = valuation.value(side, o["price"], ctx)
+            vo = valuation.value(side, o["price"], vctx)
             eo = None if vo is None else vo - o["price"] - fee
             if (eo is None or eo < cfg.min_ev_per_ct
                     or o["price"] != own_bid) \
@@ -387,6 +573,32 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             row["why"] = "DACC_EV_NOT_POSITIVE"
         else:
             row["why"] = "DACC_CANDIDATE"
+            if guarded and adverse.get(side):
+                row["why"] = "DACC_ADVERSE_MOVE"
+            elif guarded and guard.conflict:
+                row["why"] = "DACC_GUARD_CONFIG_CONFLICT"
+            elif shrink_bad:
+                row["why"] = "DACC_MID_UNREADABLE"
+            elif edge_max is not None and guarded:
+                # OPEN/EXTEND on the unmatched (or would-be) residual side;
+                # completion on the short side is never guarded
+                q_side = p if side == C.UP else ONE - p
+                m = _side_mid(own_bid, own_ask)
+                if m is None:
+                    row["edge_guard"] = "DACC_MID_UNREADABLE"
+                    if edge_shadow:
+                        row["would_block"] = "DACC_MID_UNREADABLE"
+                    else:
+                        row["why"] = "DACC_MID_UNREADABLE"
+                else:
+                    edge = q_side - m
+                    row["model_mid_edge"] = edge
+                    row["model_mid_edge_max"] = edge_max
+                    if edge > edge_max:
+                        if edge_shadow:
+                            row["would_block"] = "DACC_MODEL_MID_EDGE"
+                        else:
+                            row["why"] = "DACC_MODEL_MID_EDGE"
         cands.append(row)
 
     if mine:
@@ -401,7 +613,10 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             "resting_qty": {k: _s(v) for k, v in pend_qty.items()},
             "worst_now": worst_loss(ZERO),
             "candidates": [{k: _s(v) for k, v in c.items()} for c in cands]}
-    acted = [c for c in cands if c["why"] == "DACC_REQUOTE_CANCEL"]
+    if guard != GuardConfig():
+        base["dacc_variant"] = guard.variant()
+    acted = [c for c in cands if c["why"] in ("DACC_REQUOTE_CANCEL",
+                                              "DACC_ADVERSE_CANCEL")]
     best = [c for c in cands if c["why"] == "DACC_CANDIDATE"]
     if not best:
         return _trace(action="CANCEL" if acted else "NONE",
@@ -482,3 +697,25 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         payoff_if_candidate_fills={k: _s(v) for k, v in v_if_fill.items()},
         worst_after=worst_loss((px + fee) * q),
         **base)
+
+
+def decide_logged_state(state: Mapping[str, Any],
+                        env: Optional[Mapping[str, str]] = None,
+                        res: Optional[Dict[str, Any]] = None
+                        ) -> Dict[str, Any]:
+    """Pure entry point for offline counterfactuals: the exact live
+    `accumulate` decision for one logged state. `state` holds accumulate's
+    keyword inputs (book, t_in_window_s, inventory, resting, params, p_up,
+    p_age_s, loss_room_usd, accumulation, valuation, cfg). Guard options
+    come from `env` (a mapping; never os.environ when given); the DACC flag
+    is taken as ON. An invalid guard config fails closed exactly as live."""
+    res = dict(res or {"action": C.HOLD_OR_SKIP, "why": "OFFLINE",
+                       "orders": [], "evaluation": {}})
+    try:
+        g = guard_from_env(env or {})
+    except ValueError:
+        w = C.accumulation_withdraw(res, resting=state.get("resting"),
+                                    why="DACC_EDGE_CONFIG_INVALID")
+        w["evaluation"]["accumulation"]["dynamic"] = True
+        return w
+    return accumulate(res, **dict(state), guard=g, flag_on=True)
