@@ -191,3 +191,20 @@ def marginal_size(*, held: Mapping[str, Any], spend: Any, side: str,
         return dict(tr, q=D("0"), why="DACC_MARGINAL_FLOOR")
     tr.update(payoff_if_fill=vec(q), ev_marginal_usd=ev(q) - ev(D("0")))
     return dict(tr, q=q, why=None)
+
+
+def payoff_ledger(*, held: Mapping[str, Any], filled_cost: Any,
+                  committed: Any, fees: Any) -> Dict[str, Any]:
+    """Shared settlement payoff vector (HYBRID_CYCLE trace). Payout counts
+    FILLED inventory only; resting/queued orders and their fees are cost.
+    Strings out (trace-safe)."""
+    up, dn = Decimal(str(held.get("UP", 0))), Decimal(str(held.get("DOWN", 0)))
+    cost = Decimal(str(filled_cost)) + Decimal(str(committed)) \
+        + Decimal(str(fees))
+    vec = {"UP": up - cost, "DOWN": dn - cost}
+    return {"held": {"UP": str(up), "DOWN": str(dn)},
+            "matched": str(min(up, dn)), "filled_cost_usd": str(filled_cost),
+            "resting_cost_usd": str(committed), "fees_usd": str(fees),
+            "payoff": {k: str(v) for k, v in vec.items()},
+            "worst_usd": str(min(vec.values())),
+            "label": "payoff vector of FILLED inventory; resting = cost"}

@@ -80,6 +80,33 @@ the SHORT side) is never refused by any of them. Taker is never executed.
         adverse-outcome loss <= 50% of the remaining loss room.
     SETTLE_HYBRID  settle filter + payoff sizing + action eval, no other
         restriction beyond the common rules.
+
+HYBRID ACCUMULATION CYCLE (owner #251 16:00Z). DEFAULT OFF, maker only,
+no taker, no cap or limit changes (every hard constraint above still binds).
+
+  L5_BTC5M_DACC_PASSIVE_TICKS=1|2|3  the accumulation order rests k ticks
+      BEHIND the own-side bid (price = own_bid - k*tick; never closer to
+      the touch, never larger). A resting order whose price is no longer
+      the current target is requoted (cancel by exact id, re-place next
+      step), so it follows the book; a filled rung is replenished on the
+      next step. Action-eval IMPROVE is disabled under this flag.
+  L5_BTC5M_DACC_HYBRID_CYCLE=ON  three shared pieces in this one step:
+    * LEDGER: the trace carries the settlement payoff vector (UP/DOWN) of
+      the actual filled inventory, every resting/queued order charged as
+      cost (never payout) net of fees, and the worst case.
+    * PAIR COMPLETION ECONOMICS: a buy on the SHORT side is admitted when
+      the incremental pair cost (average filled cost of the long side +
+      this price + fee) <= 1 - min_ev, even if its standalone EV is not
+      positive: it locks 1 - pair_cost per pair and raises the worst case.
+      It is preferred over any add. Its size is the deficit (never more),
+      cut by every cap. No forced pairing: nothing completes at a pair
+      cost above that.
+    * TWO-WAY SIZING: OPEN/EXTEND want = clip * min(1, EV/full_ev) / px
+      with no time-taper floor, so it can size UP (to the clip) or DOWN
+      with EV, then every cap binds; direction is re-chosen every step
+      from the current per-side EV (a resting add whose EV fell below
+      min_ev is requoted away). Adds continue after a pair completes,
+      while EV and every cap allow.
 """
 from __future__ import annotations
 
@@ -209,11 +236,28 @@ class ConservativeValuation(Valuation):
         return min(vs) if vs else None
 
 
+class FillEvValuation(Valuation):
+    """Opt-in (VALUATION=FILL_EV): side mid less the measured fill-
+    conditioned shortfall of OUR maker fills of that class (ECON2 sec. 2,
+    src/l5_btc5m_fill_ev.DELTA): PASSIVE when the price is below the own-
+    side bid, else COMPETITIVE. A weak prior, not a validated edge."""
+    name = "FILL_EV"
+
+    def value(self, side, price, ctx):
+        bid, ask = ctx.get("bid"), ctx.get("ask")
+        if bid is None or ask is None or price is None:
+            return None
+        own_bid = bid if side == C.UP else ONE - ask
+        cls = "PASSIVE" if price < own_bid else "COMPETITIVE"
+        return max(ZERO, ctx["mid"][side] - D(str(FE.DELTA[cls])))
+
+
 def valuation_from_env() -> Optional[Valuation]:
     raw = (os.environ.get(VALUATION_ENV) or "").strip()
     return {"": ConservativeValuation, "CONSERVATIVE": ConservativeValuation,
             "MODEL": ModelValuation, "MID": MidValuation,
-            "CALIBRATED": CalibratedValuation}.get(raw, lambda: None)()
+            "CALIBRATED": CalibratedValuation,
+            "FILL_EV": FillEvValuation}.get(raw, lambda: None)()
 
 
 # --------------------------------------------------------------- config
@@ -292,6 +336,8 @@ MARGINAL_ENV = FE.MARGINAL_ENV                     # L5_BTC5M_DACC_MARGINAL_SIZI
 #: probability source for marginal sizing: SETTLE (default) or MID
 MARGINAL_P_ENV = "L5_BTC5M_DACC_MARGINAL_SIZING_P"
 MARGINAL_P_SOURCES = ("SETTLE", "MID")
+PASSIVE_TICKS_ENV = "L5_BTC5M_DACC_PASSIVE_TICKS"
+CYCLE_ENV = "L5_BTC5M_DACC_HYBRID_CYCLE"
 SELECTIVE_ENV = FE.SELECTIVE_ENV                   # L5_BTC5M_SELECTIVE_EXEC_EVAL
 POLICIES = ("EARLY_PROBE_LATE_RESIDUAL", "CLIPPED_REPEAT",
             "ECONOMIC_PAIRING", "LATE_HIGH_PROB", "SETTLE_HYBRID")
@@ -319,6 +365,8 @@ class IntegConfig:
     marginal: bool = False
     marginal_p: str = "SETTLE"
     selective: bool = False
+    passive_ticks: int = 0
+    cycle: bool = False
 
     @property
     def off(self) -> bool:
@@ -350,7 +398,26 @@ def integ_from_env(env: Optional[Mapping[str, str]] = None) -> IntegConfig:
     msrc = (env.get(MARGINAL_P_ENV) or "").strip() or "SETTLE"
     if msrc not in MARGINAL_P_SOURCES:
         raise ValueError(MARGINAL_P_ENV)
-    return IntegConfig(settle, payoff, aev, pol, marg, msrc, sel)
+    kraw = (env.get(PASSIVE_TICKS_ENV) or "").strip()
+    if kraw and kraw not in ("1", "2", "3"):
+        raise ValueError(PASSIVE_TICKS_ENV)
+    return IntegConfig(settle, payoff, aev, pol, marg, msrc, sel,
+                       int(kraw or "0"), flag(CYCLE_ENV))
+
+
+def _pair_ok(row, inv, side, px, fee, cfg):
+    """HYBRID_CYCLE completion test on the SHORT side: average filled cost
+    of the long side + px + fee <= 1 - min_ev (locked pair economics)."""
+    other = C._other(side)                                    # noqa: SLF001
+    q_o, c_o = inv[other]
+    if q_o <= 0 or inv[side][0] >= q_o or px is None:
+        return False
+    pc = c_o / q_o + px + fee
+    row["pair_cost"] = pc
+    ok = pc <= ONE - cfg.min_ev_per_ct
+    if ok:
+        row["pair_complete"] = True
+    return ok
 
 
 def _settle_p(arm, cfg):
@@ -708,6 +775,10 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
     for side in C.SIDES:
         own_bid = bid if side == C.UP else ONE - ask
         own_ask = ask if side == C.UP else ONE - bid
+        if integ.passive_ticks:
+            #: only ever FURTHER from the touch than the own-side bid
+            own_bid = own_bid - (C._dec(params.tick) or D("0.01")) \
+                * integ.passive_ticks                         # noqa: SLF001
         guarded = inv[side][0] >= inv[C._other(side)][0]  # noqa: SLF001
         vctx, shrink_bad = ctx, False
         p_g, settle_bad = p, False
@@ -752,7 +823,9 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             o = own[0]
             vo = valuation.value(side, o["price"], vctx)
             eo = None if vo is None else vo - o["price"] - fee
-            if (eo is None or eo < cfg.min_ev_per_ct
+            pair_keep = integ.cycle and not guarded and _pair_ok(
+                {}, inv, side, o["price"], fee, cfg)
+            if ((not pair_keep and (eo is None or eo < cfg.min_ev_per_ct))
                     or o["price"] != own_bid or settle_bad) \
                     and o["id"] not in queued_cancels \
                     and not o.get("cancel_pending"):
@@ -772,9 +845,12 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             row["why"] = "DACC_BOUNDARY_PRICE"
         elif settle_bad:
             row["why"] = "DACC_SETTLE_UNAVAILABLE"
-        elif v is None:
+        elif v is None and not (integ.cycle and not guarded and _pair_ok(
+                row, inv, side, own_bid, fee, cfg)):
             row["why"] = "DACC_VALUATION_UNAVAILABLE"
-        elif e < cfg.min_ev_per_ct:
+        elif e is not None and e < cfg.min_ev_per_ct and not (
+                integ.cycle and not guarded and _pair_ok(
+                    row, inv, side, own_bid, fee, cfg)):
             row["why"] = "DACC_EV_NOT_POSITIVE"
         else:
             row["why"] = "DACC_CANDIDATE"
@@ -828,6 +904,12 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                             if not k.startswith("_")} for c in cands]}
     if guard != GuardConfig():
         base["dacc_variant"] = guard.variant()
+    if integ.cycle:
+        base["ledger"] = FE.payoff_ledger(
+            held={s_: qty_all[s_] for s_ in C.SIDES}, filled_cost=filled_cost,
+            committed=committed, fees=pend_fees)
+    if integ.passive_ticks:
+        base["passive_ticks"] = integ.passive_ticks
     if not integ.off:
         base["integrated"] = {
             "settle_filter": integ.settle, "payoff_sizing": integ.payoff,
@@ -858,13 +940,15 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         return _trace(action="CANCEL" if acted else "NONE",
                       why=acted[0]["why"] if acted else "DACC_NO_CANDIDATE",
                       **base, **action_eval())
-    if integ.policy == "ECONOMIC_PAIRING":
+    if integ.policy == "ECONOMIC_PAIRING" or integ.cycle:
         #: a completion (short side) with positive EV is preferred
         c = max(best, key=lambda r: (not r["_guarded"], r["ev_per_ct"],
                                      r["side"] == C.UP))
     else:
         c = max(best, key=lambda r: (r["ev_per_ct"], r["side"] == C.UP))
     side, px, e = c["side"], c["maker_px"], c["ev_per_ct"]
+    if e is None:
+        e = ZERO          # cycle completion admitted on pair cost alone
     other = C._other(side)                                    # noqa: SLF001
 
     # ---- size scales with marginal EV (and time left), then hard caps
@@ -873,6 +957,13 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                                  / cfg.taper_s))))
     want = C._floor_qty(clip * f_edge * max(f_time, D("0.25")) / px,  # noqa: SLF001
                         params)
+    if integ.cycle:
+        if not c.get("_guarded"):
+            #: completion: exactly the deficit, never more (caps cut it)
+            want = C._floor_qty(qty_all[other] - qty_all[side], params)  # noqa: SLF001
+        else:
+            #: two-way: EV-scaled up to the clip, no time-taper floor
+            want = C._floor_qty(clip * max(ZERO, f_edge) / px, params)  # noqa: SLF001
     if integ.policy is not None and c.get("_guarded"):
         want = C._floor_qty(want * _size_factor(integ.policy, t_left),  # noqa: SLF001
                             params)
@@ -954,7 +1045,7 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                           payoff_sizing={k: _s(v) for k, v in
                                          payoff_trace.items()},
                           **base, **action_eval())
-    if integ.action_eval:
+    if integ.action_eval and not integ.passive_ticks:
         #: decision part of ACTION_EVAL: IMPROVE (+1 tick, still passive)
         #: replaces JOIN only when its modelled per-contract net EV is
         #: strictly higher and every hard constraint still holds at the
