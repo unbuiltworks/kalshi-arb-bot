@@ -1,0 +1,20 @@
+# Directional fill lifecycle (MARKET_DOMINANCE, recorded replay, SIMULATED BACK fills)
+directional fills 140 (completions excluded)
+
+## N = 5 s
+class         fills      ct    spend   matched  residual       net      mk1      mk5     mk15  rest_s
+1 WRONG_SIDE    115    3.44   0.9495   +0.0459   -0.2754   -0.2295  -0.0087  -0.0171  -0.0132     1.8
+2 STALE           0
+3 ADVERSE         2    0.02   0.0117   -0.0041   -0.0076   -0.0117  +0.0250  +0.0350  +0.0500     0.9
+4 GOOD           23    0.37   0.2819   +0.0871   +0.0010   +0.0881  +0.0074  +0.0185  +0.0327     2.0
+
+## N = 15 s
+class         fills      ct    spend   matched  residual       net      mk1      mk5     mk15  rest_s
+1 WRONG_SIDE    115    3.44   0.9495   +0.0459   -0.2754   -0.2295  -0.0087  -0.0171  -0.0132     1.8
+2 STALE           0
+3 ADVERSE         2    0.02   0.0117   -0.0041   -0.0076   -0.0117  +0.0250  +0.0350  +0.0500     0.9
+4 GOOD           23    0.37   0.2819   +0.0871   +0.0010   +0.0881  +0.0074  +0.0185  +0.0327     2.0
+
+## N = 30 s
+class         fills      ct    spend   matched  residual       net      mk1      mk5     mk15  rest_s
+1 WRONG_SIDE    115    3.44   0.9495   +0.0459   -0.2754   -0.2295  -0.0087  -0.0171  -0.0132     1.8

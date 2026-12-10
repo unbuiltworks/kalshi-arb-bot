@@ -1031,6 +1031,12 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             row["why"] = "DACC_BOUNDARY_PRICE"
         elif settle_bad:
             row["why"] = "DACC_SETTLE_UNAVAILABLE"
+        elif dom and dom_trace["falling"].get(side) and not (
+                not guarded and _pair_ok(row, inv, side, own_bid, fee, cfg)):
+            #: lifecycle fix: no DIRECTIONAL add into a side whose mid is
+            #: falling (fill_lifecycle.py: 95 of 140 directional fills were
+            #: submitted into a falling side); completion stays allowed
+            row["why"] = "DACC_SIDE_FALLING"
         elif dom and v is None and not (not guarded and _pair_ok(
                 row, inv, side, own_bid, fee, cfg)):
             row["why"] = "DACC_NOT_MARKET_FAVOURED"
@@ -1172,7 +1178,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         share = max(DOM_MIN_SHARE, c["dom_weight"] * max(
             D("0.5"), min(ONE, max(ZERO, f_edge))))
         want_b = C._floor_qty(clip * share / px, params) \
-            if c["ev_per_ct"] is not None and c["ev_per_ct"] >= 0 else ZERO  # noqa: SLF001
+            if c["ev_per_ct"] is not None and c["ev_per_ct"] >= 0 \
+            and not dom_trace["falling"].get(side) else ZERO  # noqa: SLF001
         want_a = C._floor_qty(qty_all[other] - qty_all[side], params) \
             if not c.get("_guarded") and c.get("pair_complete") else ZERO  # noqa: SLF001
         want = max(want_a, want_b)

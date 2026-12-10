@@ -1,0 +1,26 @@
+# Directional fill lifecycle (MARKET_DOMINANCE, recorded replay, SIMULATED BACK fills)
+directional fills 91 (completions excluded)
+
+## N = 5 s
+class         fills      ct    spend   matched  residual       net      mk1      mk5     mk15  rest_s
+1 WRONG_SIDE     37    1.28   0.3200   +0.0343   -0.0343   +0.0000  -0.0053  +0.0050  -0.0063     1.7
+2 STALE           2    0.04   0.0262   -0.0025   -0.0037   -0.0062  -0.0150  -0.0500  -0.0875     8.1
+3 ADVERSE         5    0.07   0.0435   -0.0408   -0.0028   -0.0435  +0.0193  +0.0379  +0.0479     0.9
+4 GOOD           47    0.72   0.5389   +0.1777   +0.0034   +0.1811  -0.0047  +0.0010  +0.0156     1.8
+
+## N = 15 s
+class         fills      ct    spend   matched  residual       net      mk1      mk5     mk15  rest_s
+1 WRONG_SIDE     37    1.28   0.3200   +0.0343   -0.0343   +0.0000  -0.0053  +0.0050  -0.0063     1.7
+2 STALE           0
+3 ADVERSE         6    0.09   0.0535   -0.0470   -0.0065   -0.0535  +0.0139  +0.0261  +0.0150     2.3
+4 GOOD           48    0.74   0.5551   +0.1815   +0.0034   +0.1849  -0.0052  -0.0013  +0.0131     1.9
+
+## N = 30 s
+class         fills      ct    spend   matched  residual       net      mk1      mk5     mk15  rest_s
+1 WRONG_SIDE     37    1.28   0.3200   +0.0343   -0.0343   +0.0000  -0.0053  +0.0050  -0.0063     1.7
+2 STALE           0
+3 ADVERSE         6    0.09   0.0535   -0.0470   -0.0065   -0.0535  +0.0139  +0.0261  +0.0150     2.3
+4 GOOD           48    0.74   0.5551   +0.1815   +0.0034   +0.1849  -0.0052  -0.0013  +0.0131     1.9
+
+fills where the side mid was >= 1 tick below submit mid just before the fill: 43 (rested <= 5 s: 41, i.e. inside one 5 s decision step)
+wrong-side split: mid<0.5 37, falling flag 0, early(<60 s) 9

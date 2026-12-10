@@ -391,3 +391,95 @@ TOTAL    1302   234   133   218   43   174  +0.1502  -0.3557  -0.2055     0    1
 - Over 13 windows, following market dominance at maker prices does not pay for its residual.
 - This is the honest result of removing the veto. It is not a reason to add risk or loosen any cap.
 - Keep the flag OFF.
+
+## Fill lifecycle classification and one lifecycle fix (owner #251 19:32Z)
+
+- **Script:** `fill_lifecycle.py`. **Output:** `fill_lifecycle_out.txt` (after the fix). The before-fix output is `lifecycle_before_fix.txt`.
+- **Fills:** the replay's directional fills, completions excluded. **No tuning** on the 13 windows.
+- **Matched/residual split per fill:** the fill's settled P&L is split by its side's end-of-window matched fraction.
+
+### Classes
+
+Each directional fill gets exactly one class:
+
+1. **WRONG-SIDE AT SUBMISSION:** at submit the side's mid was < 0.5, or the side was flagged falling.
+2. **STALE RESTING:** not class 1. The order rested more than N s, and before the fill the side mid was at least 1 tick below its mid at submit.
+3. **ADVERSE DESPITE A CORRECT, FRESH SUBMISSION:** neither 1 nor 2, and settle − px < 0.
+4. **GOOD:** neither 1 nor 2, and settle − px ≥ 0.
+
+### Before the fix (8c8a9dc8, 140 directional fill events)
+
+The table is identical for N = 5, 15 and 30.
+
+| class | fills | spend | matched | residual | net | markout 1 / 5 / 15 s |
+|---|---|---|---|---|---|---|
+| 1 WRONG-SIDE | 115 | 0.950 | +0.046 | −0.275 | −0.230 | −0.009 / −0.017 / −0.013 |
+| 2 STALE | 0 | – | – | – | – | – |
+| 3 ADVERSE (fresh, correct) | 2 | 0.012 | −0.004 | −0.008 | −0.012 | +0.025 / +0.035 / +0.050 |
+| 4 GOOD | 23 | 0.282 | +0.087 | +0.001 | +0.088 | +0.007 / +0.019 / +0.033 |
+
+Of the 115 WRONG-SIDE fills:
+
+- 95 were submitted into a side already flagged falling.
+- 90 had a mid below 0.5; only 30 of those came in the early two-sided phase.
+
+The STALE class is empty because every fill came within one 5 s decision step of submission (mean rest about 1.8 s). In 68 fills the mid had moved at least 1 tick against the order before it filled, all inside 5 s. The step cadence cannot cancel those, so this is a latency limit rather than a requote defect.
+
+### Concrete defect and fix
+
+**Defect:** v3's "minimum presence" let the controller submit directional adds into a side whose mid was already falling. Those fills carried almost all of the residual loss.
+
+**Fix (smallest, behind the same flag):** a directional (path b) add into a falling side is refused with `DACC_SIDE_FALLING`.
+
+- Completion into it, inside the pair ceiling and sized to the deficit, stays allowed.
+- Nothing else changed.
+- New test: `test_no_directional_add_into_falling_side_but_completion_allowed`.
+
+### After the fix (replay re-run once)
+
+| class | fills | spend | matched | residual | net | markout 1 / 5 / 15 s |
+|---|---|---|---|---|---|---|
+| 1 WRONG-SIDE | 37 | 0.320 | +0.034 | −0.034 | 0.000 | −0.005 / +0.005 / −0.006 |
+| 2 STALE (N = 5) | 2 | 0.026 | −0.003 | −0.004 | −0.006 | −0.015 / −0.050 / −0.088 |
+| 3 ADVERSE | 5 | 0.044 | −0.041 | −0.003 | −0.044 | +0.019 / +0.038 / +0.048 |
+| 4 GOOD | 47 | 0.539 | +0.178 | +0.003 | +0.181 | −0.005 / +0.001 / +0.016 |
+
+The remaining WRONG-SIDE fills are mid < 0.5 presence orders. They net to about zero.
+
+### Recorded-window totals (`dom_replay_out.txt`)
+
+| measure | value |
+|---|---|
+| directional placements | 153 |
+| completion placements | 134 |
+| filled orders | 174 |
+| reversals | 26 |
+| fills after pairing | 148 |
+| pair P&L | +0.0207 |
+| residual P&L | −0.0483 |
+| net | −0.0276 (was −0.2055) |
+| idle share | 36 % (was 19 %); the "oth" column now includes `DACC_SIDE_FALLING` refusals |
+
+### Held-out comparison row (the `arms_out.txt` row whose name starts with "SRC" is this fixed code)
+
+| window set | fills / ct | net [CI] | diff vs A [CI] | pair | residual | capital | maxDD | settle − px per ct | markout 1 / 5 / 15 s |
+|---|---|---|---|---|---|---|---|---|---|
+| TEST (7) | 92 / 2.02 | −0.0022 [−0.0070, +0.0024] | +0.0159 [+0.0037, +0.0286] | +0.0025 | −0.0047 | 0.127 | −0.018 | −0.008 | −0.003 / +0.005 / −0.008 |
+| ALL (13) | 174 / 3.60 | −0.0021 [−0.0061, +0.0016] | +0.0085 [−0.0006, +0.0180] | +0.0016 | −0.0037 | 0.128 | −0.032 | −0.008 | −0.005 / +0.002 / −0.017 |
+
+### Execution ablation, normalised per $1 of spend (from `arms_out.txt`; net / pair / residual)
+
+| arm | TEST | ALL |
+|---|---|---|
+| A FILL_EV | −0.058 / +0.030 / −0.088 | −0.040 / +0.013 / −0.053 |
+| X1 C-dom passive 2-tick (= C-dom) | +0.016 / +0.013 / +0.004 | +0.012 / +0.002 / +0.009 |
+| X1 + DET requote | +0.026 / +0.013 / +0.013 | −0.006 / +0.004 / −0.010 |
+| X2 C-dom at touch | +0.011 / 0.000 / +0.011 | +0.008 / −0.002 / +0.010 |
+| X3 X2 + DET requote | +0.010 / −0.001 / +0.011 | −0.008 / −0.009 / 0.000 |
+| v3 + falling fix (SRC) | −0.017 / +0.020 / −0.037 | −0.016 / +0.012 / −0.029 |
+
+### Verdict
+
+- **The defect was real.** Directional adds into a falling side were the dominant loss. The fix removes about 87 % of v3's replay loss (−0.2055 → −0.0276 over 13 windows).
+- **The fixed controller is still not profitable.** Net is about −0.002 per window, with CIs including zero. The residual is still negative, and per $1 it is below the simpler C-dom/X2 arms.
+- **No credible improvement over zero.** Keep OFF.

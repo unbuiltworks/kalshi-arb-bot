@@ -389,3 +389,22 @@ def test_dominance_caps_cutoff_and_cancel_races():
             "reason": C.ACCUM_REASON, "age_s": 1, "cancel_pending": True}
     r2 = dom_run(t=120.0, inv=DN1, rest=[pend], **UP_RISE)
     assert not cancels(r2) and not places(r2)
+
+
+def test_no_directional_add_into_falling_side_but_completion_allowed():
+    trk = DET.Tracker()
+    dom_run(bid="0.69", ask="0.73", t=100.0, trk=trk)
+    # UP mid falls 4 ticks within 30 s: no directional UP add
+    r = dom_run(bid="0.65", ask="0.69", t=110.0, trk=trk)
+    assert tr(r)["market_dominance"]["falling"]["UP"] is True
+    assert cand(r, "UP")["why"] == "DACC_SIDE_FALLING"
+    assert not [o for o in places(r) if o["side"] == "UP"]
+    # short UP inside the pair ceiling: completion, sized to the deficit
+    trk2 = DET.Tracker()
+    dom_run(bid="0.45", ask="0.47", t=100.0, trk=trk2)
+    inv = {"DOWN": {"qty": "1", "cost": "0.40"}}
+    r2 = dom_run(bid="0.41", ask="0.43", t=110.0, trk=trk2, inv=inv)
+    assert tr(r2)["market_dominance"]["falling"]["UP"] is True
+    up = [o for o in places(r2) if o["side"] == "UP"]
+    assert up and tr(r2)["role"] == "COMPLETE"
+    assert D(str(up[0]["qty"])) <= D("1")

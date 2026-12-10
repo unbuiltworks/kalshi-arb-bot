@@ -124,7 +124,8 @@ def run_window(w, *, ticks, det, fillmode='BACK', shadow=None, val=None, integ=N
                     o['qty'] -= take
                     fills.append(dict(side=o['side'], px=float(o['price']), q=float(take),
                                       ts=ts, tag=o['tag'], pcal=o.get('pcal'),
-                                      oid=o['id'], pre=(inv['UP'][0] - take if o['side'] == 'UP' else inv['UP'][0],
+                                      oid=o['id'], tp=o.get('tp'), mid0=o.get('mid0'), role=o.get('role'),
+                                      fav=o.get('fav'), falling=o.get('falling'), pre=(inv['UP'][0] - take if o['side'] == 'UP' else inv['UP'][0],
                                                         inv['DOWN'][0] - take if o['side'] == 'DOWN' else inv['DOWN'][0])))
         rest = [o for o in rest if o['qty'] > 0]
         while bi + 1 < len(w['books']) and w['books'][bi + 1][0] <= now:
@@ -169,7 +170,11 @@ def run_window(w, *, ticks, det, fillmode='BACK', shadow=None, val=None, integ=N
                 rest.append(dict(id='s%d' % seq, side=s, price=p, qty=D(str(o['qty'])),
                                  queue=disp,
                                  tag=(tag.get(s, {}).get('state') if long_ else 'COMPLETE'),
-                                 pcal=(None if ps is None else (ps if s == 'UP' else 1 - ps))))
+                                 pcal=(None if ps is None else (ps if s == 'UP' else 1 - ps)),
+                                 tp=now, role=(r['evaluation'].get('accumulation') or {}).get('role'),
+                                 mid0=float(mid if s == 'UP' else 1 - mid),
+                                 falling=(((r['evaluation'].get('accumulation') or {}).get('market_dominance') or {})
+                                          .get('falling') or {}).get(s)))
         t += STEP_S
     win = 'UP' if w['y'] == 1 else 'DOWN'
     cost = inv['UP'][1] + inv['DOWN'][1]
