@@ -2962,6 +2962,13 @@ def _decide_core(*, book, t_in_window_s, inventory, resting, params=Params(),
                     _lt = _other(_hv)
                     _havg = inv[_hv][1] / inv[_hv][0]
                     _cpx = _floor_to(_pc_cap - _havg, tick)
+                    if pair_cap_basis() == "INVENTORY":
+                        #: the cap on the WHOLE inventory's pair cost, so
+                        #: a cheap matched pair cannot subsidise a dear
+                        #: add (meas12 2345z: UP 0.74 add + DOWN 0.28 =
+                        #: 1.02, window pair 0.97 > 0.96). Only lowers.
+                        _cpx = min(_cpx, inventory_pair_cap_price(
+                            inv, _hv, _pc_cap, tick))
                     _pair_plan.update(
                         held_side=_hv, completing_side=_lt,
                         held_avg=str(_havg), book_bid=str(_bk[_lt]),
@@ -3555,9 +3562,11 @@ def _decide_core(*, book, t_in_window_s, inventory, resting, params=Params(),
                 #: so the achieved pair cost can only improve. It is not a
                 #: taker route: it never reaches the offer.
                 c_cap_px = None
-                _cap = _floor_to(c_ask - tick, tick)
-                if cprice >= c_ask and _cap > ZERO and _cap < cprice:
-                    c_cap_px = _cap
+                #: was `_cap`, which shadowed the exposure cap and leaked a
+                #: PRICE into STEP `entry.cap_usd` (0.60..0.91 in meas12)
+                _ask_in = _floor_to(c_ask - tick, tick)
+                if cprice >= c_ask and _ask_in > ZERO and _ask_in < cprice:
+                    c_cap_px = _ask_in
                 cx = _completion_cross(
                     ceiling=cprice, ask=c_ask, held_avg=cavg,
                     pair_target=_cpc, params=params, tick=tick)
@@ -4484,6 +4493,37 @@ def _winwin_narrow_accumulation(res, *, inventory, resting, params, p_up,
     ev["accumulation"] = acc_ev
     out["evaluation"] = ev
     return out
+#: COMPLETION PAIR-CAP BASIS (meas12 add audit, 2026-12-10; DEFAULT OFF).
+#: The maker completion cap is `max_completed_pair_cost - avg(held side)`,
+#: the held side's BLENDED average. After a same-side accumulation add on
+#: top of an already-matched pair, that lets the completing leg pay up to
+#: the cap against the cheap matched lot, so the add + its completion can
+#: lock a marginal pair above 1.00 and the window's pair cost above the cap.
+#: With L5_BTC5M_PAIR_CAP_BASIS=INVENTORY the completion price is also held
+#: so that the WHOLE inventory's pair cost stays <= the cap. It can only
+#: lower (never raise) the completion price. Unset: byte-identical. Any
+#: other non-empty value fails closed to INVENTORY (the tighter rule).
+PAIR_CAP_BASIS_ENV = "L5_BTC5M_PAIR_CAP_BASIS"
+
+
+def pair_cap_basis() -> str:
+    raw = (os.environ.get(PAIR_CAP_BASIS_ENV) or "").strip()
+    return "HELD_AVG" if not raw else "INVENTORY"
+
+
+def inventory_pair_cap_price(inv, held_side, cap, tick):
+    """Highest completion price x (floored to `tick`) such that completing
+    the held side's unmatched quantity at x keeps the whole inventory's pair
+    cost (total cost / held quantity) <= `cap`. Below 0 when no such price."""
+    lt = DOWN if held_side == UP else UP
+    qh, ch = inv[held_side]
+    ql, cl = inv[lt]
+    unm = qh - ql
+    if unm <= 0:
+        return _floor_to(cap, tick)
+    return _floor_to((cap * qh - ch - cl) / unm, tick)
+
+
 ACCUM_BASELINE = "BASELINE"
 ACCUM_ACCUMULATION = "ACCUMULATION"
 
