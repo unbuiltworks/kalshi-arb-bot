@@ -201,6 +201,23 @@ def _pfill(side: str, px: Optional[Decimal], bid: Decimal, ask: Decimal) -> Opti
     return P_FILL[r]
 
 
+def _fill_prob(side: str, px: Decimal, bk: Dict[str, Any], bid: Decimal,
+               ask: Decimal) -> Dict[str, Any]:
+    """PASSIVE/COMPETITIVE class and P(fill within 30 s) for a maker BUY
+    (src/l5_btc5m_fill_prob.py). Annotation only; failures are logged as
+    an error field, never raised."""
+    from src import l5_btc5m_fill_prob as FP
+    try:
+        tl = bk.get("time_left_s")
+        if tl is None and bk.get("t_in_window_s") is not None:
+            tl = 300.0 - float(bk["t_in_window_s"])
+        return FP.estimate(side, px, bid=bid, ask=ask,
+                           queue_ahead=bk.get("bid_shares") if side == "UP" else bk.get("ask_shares"),
+                           time_left_s=tl, touch_change_rate=bk.get("touch_change_rate"))
+    except Exception as exc:                                   # noqa: BLE001
+        return {"error": type(exc).__name__}
+
+
 def _fail(res: Dict[str, Any], why: str) -> Dict[str, Any]:
     out = dict(res)
     out["orders"] = [o for o in res.get("orders") or [] if o.get("op") != "PLACE"]
@@ -236,6 +253,8 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
     orders, trace, extra = [], [], []
     granted = bool(getattr(params, "taker_completion_only", False))
     policy = taker_policy(env)
+    from src import l5_btc5m_fill_prob as FP
+    fill_log = FP.enabled(env)
     for o in res.get("orders") or []:
         if (o.get("op") != "PLACE" or o.get("post_only") is not True
                 or o.get("intent", "BUY") != "BUY"):
@@ -277,6 +296,9 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
                     new = cur
                     tr["queue_kept"] = True
         tr["changed"] = new != px
+        if fill_log:
+            # logging only (L5_BTC5M_FILL_PROB_LOG): never changes the order
+            tr["fill_prob"] = _fill_prob(side, new, bk, bid, ask)
         trace.append(tr)
         orders.append(dict(o, price=_fmt(o.get("price"), new)))
     if m in ("B", "C"):

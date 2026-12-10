@@ -1,0 +1,8 @@
+n 54 fills 27
+full fit {'const': -1.0549, 'passive_dist': -3.0535, 'log_queue': -0.0297, 'spread_x': -0.1414, 'time_left': -0.8264, 'touch_rate': 0.2258}
+LOWO model  n=31 brier 0.0374 mean_p 0.868 obs 0.839
+LOWO const  n=31 brier 0.1675 mean_p 0.771 obs 0.839
+LOWO class  n=31 brier 0.1368 mean_p 0.770 obs 0.839
+COMPETITIVE n=34 fills=18 exposure 60s rate/s 0.3002 P30 1.000
+PASSIVE n=20 fills=9 exposure 482s rate/s 0.0187 P30 0.429
+fills <1s after insert: 10 of 27
