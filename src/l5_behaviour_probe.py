@@ -270,6 +270,16 @@ CAMPAIGN_OPTIONAL_FIELDS = ("completion", "accumulation")
 #: while L5_BTC5M_ACCUMULATION is exactly ALTERNATE.
 ACCUMULATION_SCHEDULE = "ALTERNATE_BASELINE_FIRST"
 ACCUMULATION_ENV = "L5_BTC5M_ACCUMULATION"
+#: THE SECOND EXACT MODE (owner #251, 24 consecutive windows with dynamic
+#: accumulation ON): L5_BTC5M_ACCUMULATION exactly ALL with the document
+#: carrying `accumulation: ALL_WINDOWS` -> every listed market (probe ok,
+#: document hash matches) is ACCUMULATION. Any mode/document mismatch ->
+#: BASELINE (fail closed). Moves no limit and arms nothing.
+ACCUMULATION_SCHEDULE_ALL = "ALL_WINDOWS"
+ACCUMULATION_MODE_ALL = "ALL"
+#: env mode -> the only document schedule it accepts
+ACCUMULATION_MODES = {"ALTERNATE": ACCUMULATION_SCHEDULE,
+                      ACCUMULATION_MODE_ALL: ACCUMULATION_SCHEDULE_ALL}
 #: the sha256 the owner approved, of `campaign_document_sha256(doc)`. Set by
 #: name from the generated package; unset or different -> BASELINE.
 ACCUMULATION_DOC_SHA256_ENV = "L5_BTC5M_ACCUMULATION_DOC_SHA256"
@@ -320,7 +330,8 @@ def read_campaign_document(market: Any, now: dt.datetime,
     completion = doc.get("completion")
     if "completion" in doc and completion != COMPLETION_PAYOFF_AWARE:
         return _no("PROBE_COMPLETION_SCOPE_UNKNOWN")
-    if "accumulation" in doc and doc["accumulation"] != ACCUMULATION_SCHEDULE:
+    if "accumulation" in doc and doc["accumulation"] not in (
+            ACCUMULATION_SCHEDULE, ACCUMULATION_SCHEDULE_ALL):
         return _no("PROBE_ACCUMULATION_SCHEDULE_UNKNOWN")
     if doc["class"] != CAMPAIGN_CLASS:
         return _no("PROBE_CLASS_MISMATCH")
@@ -547,11 +558,17 @@ def accumulation_arm(market: Any, probe: Any,
     else is BASELINE (fail closed: the experiment can only fall back to the
     unchanged lane). `document_sha256` is `campaign_document_sha256` of the
     document; it must equal L5_BTC5M_ACCUMULATION_DOC_SHA256, else
-    BASELINE. The document is never logged. Never raises."""
+    BASELINE. The document is never logged. Never raises.
+
+    L5_BTC5M_ACCUMULATION exactly ALL is the second mode: the document must
+    carry `accumulation: ALL_WINDOWS` and every listed market (probe ok)
+    is ACCUMULATION. A mode/document mismatch (ALL with ALTERNATE's
+    schedule, or the reverse) is BASELINE."""
     env = os.environ if env is None else env
-    if (env.get(ACCUMULATION_ENV) or "").strip() != "ALTERNATE":
+    mode = (env.get(ACCUMULATION_ENV) or "").strip()
+    if mode not in ACCUMULATION_MODES:
         return {"mode": "OFF", "arm": None, "on": False}
-    out: Dict[str, Any] = {"mode": "ALTERNATE", "arm": "BASELINE",
+    out: Dict[str, Any] = {"mode": mode, "arm": "BASELINE",
                            "on": False, "index": None,
                            "document_sha256": None, "why": None}
     try:
@@ -569,7 +586,7 @@ def accumulation_arm(market: Any, probe: Any,
             return out
         doc = json.loads(raw)
         if not isinstance(doc, dict) \
-                or doc.get("accumulation") != ACCUMULATION_SCHEDULE:
+                or doc.get("accumulation") != ACCUMULATION_MODES[mode]:
             out["why"] = "DOCUMENT_HAS_NO_ACCUMULATION_SCHEDULE"
             return out
         slugs = doc.get("markets")
@@ -583,7 +600,7 @@ def accumulation_arm(market: Any, probe: Any,
                 and probe.get("market") == str(market)):
             out["why"] = "PROBE_NOT_OK"
             return out
-        if idx % 2 == 1:
+        if mode == ACCUMULATION_MODE_ALL or idx % 2 == 1:
             out.update(arm="ACCUMULATION", on=True)
         return out
     except Exception as exc:                                   # noqa: BLE001

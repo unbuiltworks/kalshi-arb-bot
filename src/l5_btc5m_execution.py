@@ -4781,16 +4781,16 @@ class Btc5mExecutor:
             #: `accum_arm_fn`). Off: nothing here runs
             #: beyond one environment read, and nothing is reported.
             _acc = None
-            if (os.environ.get(ACCUMULATION_ENV) or "").strip() \
-                    == "ALTERNATE":
+            _accm = (os.environ.get(ACCUMULATION_ENV) or "").strip()
+            if _accm in ("ALTERNATE", "ALL"):
                 _pv = _probe if self._ev_waiver_fn is not None else None
                 try:
                     _acc = (dict(self._accum_arm_fn(market, _pv))
                             if self._accum_arm_fn is not None else
-                            {"mode": "ALTERNATE", "arm": "BASELINE",
+                            {"mode": _accm, "arm": "BASELINE",
                              "on": False, "why": "ARM_FN_NOT_WIRED"})
                 except Exception as _e:                    # noqa: BLE001
-                    _acc = {"mode": "ALTERNATE", "arm": "BASELINE",
+                    _acc = {"mode": _accm, "arm": "BASELINE",
                             "on": False,
                             "why": "ARM_ERROR:%s" % type(_e).__name__}
                 report["accumulation_arm"] = dict(_acc)

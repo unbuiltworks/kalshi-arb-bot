@@ -81,6 +81,14 @@ def slug(t: dt.datetime) -> str:
 #: same loss and exposure limits as above.
 ACCUM_WINDOWS = 24
 
+#: ALL-WINDOWS ACCUMULATION (owner #251: 24 CONSECUTIVE windows with
+#: dynamic accumulation ON): document `accumulation: ALL_WINDOWS`, env
+#: L5_BTC5M_ACCUMULATION=ALL, maker-only. Same limits as above.
+ACCUM_MODE_ENV = {PROBE.ACCUMULATION_SCHEDULE: "ALTERNATE",
+                  PROBE.ACCUMULATION_SCHEDULE_ALL: PROBE.ACCUMULATION_MODE_ALL}
+#: L5_BTC5M_DYNAMIC_ACCUM_VALUATION values the package may print
+DYNAMIC_VALUATIONS = ("CONSERVATIVE", "MODEL", "MID")
+
 
 #: SELECTIVE TAKER COMPLETION (owner #251 15:53Z): capability only. The
 #: envelope grants taker_allowed so the EXISTING completion-only grant can
@@ -145,8 +153,17 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           selective_taker: bool = False, loss_usd=None,
           maker_only: bool = False, recorder_url: str = None,
           window_loss_usd=None, accum_selection: bool = False,
-          hybrid: str = None) -> dict:
+          hybrid: str = None, accumulation_all: bool = False,
+          dynamic_accum: bool = False, dynamic_valuation: str = None) -> dict:
     loss, wloss = loss_limits(loss_usd, window_loss_usd)
+    if accumulation_all and not accumulation:
+        raise SystemExit("accumulation_all needs accumulation")
+    if dynamic_accum and not accumulation:
+        raise SystemExit("--dynamic-accum needs an accumulation campaign")
+    if dynamic_valuation is not None and (
+            not dynamic_accum or dynamic_valuation not in DYNAMIC_VALUATIONS):
+        raise SystemExit("--dynamic-valuation needs --dynamic-accum and is "
+                         "one of %s" % ", ".join(DYNAMIC_VALUATIONS))
     if accum_selection and not accumulation:
         raise SystemExit("--accum-selection needs --accumulation")
     if hybrid not in (None, "A", "C"):
@@ -185,7 +202,9 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
     if completion:
         probe["completion"] = PROBE.COMPLETION_PAYOFF_AWARE
     if accumulation:
-        probe["accumulation"] = PROBE.ACCUMULATION_SCHEDULE
+        probe["accumulation"] = (PROBE.ACCUMULATION_SCHEDULE_ALL
+                                 if accumulation_all else
+                                 PROBE.ACCUMULATION_SCHEDULE)
     halt = {"campaign_id": tag, "started_utc": _z(issued),
             "issued_utc": _z(issued), "expires_utc": _z(end),
             "max_loss_usd": loss, "venue_results": {}}
@@ -222,6 +241,9 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
            if accum_selection else {}),
         **({"L5_BTC5M_HYBRID_EXEC": hybrid,
             "L5_BTC5M_HYBRID_TAKER_POLICY": "LOCK"} if hybrid else {}),
+        **({"L5_BTC5M_DYNAMIC_ACCUM": "ON"} if dynamic_accum else {}),
+        **({"L5_BTC5M_DYNAMIC_ACCUM_VALUATION": dynamic_valuation}
+           if dynamic_valuation else {}),
         **({"L5_BTC5M_RECORDER_GATE": "ON",
             "L5_BTC5M_RECORDER_FRESHNESS_URL": recorder_url}
            if recorder_url else {}),
@@ -360,7 +382,25 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
                          or pkg.get("L5_BTC5M_RECORDER_FRESHNESS_URL")
                          != recorder_url):
         bad.append(("recorder_gate", None, "VARS_DIFFER"))
-    if accumulation:
+    if accumulation and pdoc.get("accumulation") \
+            == PROBE.ACCUMULATION_SCHEDULE_ALL:
+        def _arms(mode):
+            return [PROBE.accumulation_arm(
+                slug(t), {"ok": True, "market": slug(t)},
+                env={PROBE.ACCUMULATION_ENV: mode,
+                     PROBE.ACCUMULATION_DOC_SHA256_ENV:
+                         pkg["L5_BTC5M_ACCUMULATION_DOC_SHA256"],
+                     PROBE.CAMPAIGN_DOC_ENV:
+                         pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"]})["arm"]
+                for t in starts]
+        if _arms(PROBE.ACCUMULATION_MODE_ALL) != ["ACCUMULATION"] * n:
+            bad.append(("accumulation_schedule", None, "NOT_ALL_WINDOWS"))
+        if _arms("ALTERNATE") != ["BASELINE"] * n:
+            bad.append(("accumulation_schedule", None,
+                        "MODE_MISMATCH_NOT_FAIL_CLOSED"))
+        if env_doc["taker_allowed"] is not False:
+            bad.append(("maker_only", None, "ENVELOPE_GRANTS_TAKER"))
+    elif accumulation:
         arms = [PROBE.accumulation_arm(
             slug(t), {"ok": True, "market": slug(t)},
             env={PROBE.ACCUMULATION_ENV: "ALTERNATE",
@@ -373,6 +413,14 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
                 for i in range(n)]
         if arms != want:
             bad.append(("accumulation_schedule", None, "NOT_ALTERNATING"))
+    if pkg.get("L5_BTC5M_DYNAMIC_ACCUM") not in (None, "ON") \
+            or (pkg.get("L5_BTC5M_DYNAMIC_ACCUM") and not accumulation):
+        bad.append(("dynamic_accum", None, "INVALID"))
+    if pkg.get("L5_BTC5M_DYNAMIC_ACCUM_VALUATION") not in (
+            (None,) + DYNAMIC_VALUATIONS) or (
+            pkg.get("L5_BTC5M_DYNAMIC_ACCUM_VALUATION")
+            and pkg.get("L5_BTC5M_DYNAMIC_ACCUM") != "ON"):
+        bad.append(("dynamic_accum_valuation", None, "INVALID"))
     return bad
 
 
@@ -411,10 +459,27 @@ def main(argv=None) -> int:
                     help="L5_BTC5M_ACCUM_SELECTION=FLOOR_NO_UNDERDOG_HEAVY")
     ap.add_argument("--hybrid", default=None, choices=["A", "C"],
                     help="L5_BTC5M_HYBRID_EXEC for every window")
+    ap.add_argument("--accumulation-all", action="store_true",
+                    help="maker-only campaign, EVERY window ACCUMULATION: "
+                         "document accumulation ALL_WINDOWS, "
+                         "L5_BTC5M_ACCUMULATION=ALL")
+    ap.add_argument("--dynamic-accum", action="store_true",
+                    help="L5_BTC5M_DYNAMIC_ACCUM=ON (accumulation only)")
+    ap.add_argument("--dynamic-valuation", default=None,
+                    choices=list(DYNAMIC_VALUATIONS),
+                    help="L5_BTC5M_DYNAMIC_ACCUM_VALUATION")
     ap.add_argument("--selective-taker", action="store_true",
                     help="separately-authorized config: envelope "
                          "taker_allowed + completion-only taker vars")
     a = ap.parse_args(argv)
+    if a.accumulation_all:
+        if a.accumulation:
+            raise SystemExit("--accumulation and --accumulation-all are "
+                             "exclusive")
+        if a.selective_taker or a.accum_selection:
+            raise SystemExit("--accumulation-all is maker-only and takes "
+                             "no --selective-taker / --accum-selection")
+        a.accumulation = True
     if a.accumulation:
         if a.windows not in (N_WINDOWS, ACCUM_WINDOWS):
             raise SystemExit("the accumulation package is %d or %d "
@@ -436,7 +501,10 @@ def main(argv=None) -> int:
                 loss_usd=a.campaign_loss_usd,
                 maker_only=a.maker_only, recorder_url=a.recorder_url,
                 window_loss_usd=a.window_loss_usd,
-                accum_selection=a.accum_selection, hybrid=a.hybrid)
+                accum_selection=a.accum_selection, hybrid=a.hybrid,
+                accumulation_all=a.accumulation_all,
+                dynamic_accum=a.dynamic_accum,
+                dynamic_valuation=a.dynamic_valuation)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
@@ -453,7 +521,8 @@ def main(argv=None) -> int:
         "variables": pkg,
         "also": {
             "L5_BTC5M_CAMPAIGN": "ON",
-            **({"L5_BTC5M_ACCUMULATION": "ALTERNATE"}
+            **({"L5_BTC5M_ACCUMULATION": "ALL" if a.accumulation_all
+                else "ALTERNATE"}
                if a.accumulation else {}),
             "PMUS_Q1_ARM": ("owner sets it equal to the existing "
                             "PMUS_Q1_SESSION_ID; never printed here"),
