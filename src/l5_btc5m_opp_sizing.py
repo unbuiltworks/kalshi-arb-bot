@@ -128,6 +128,23 @@ def open_config(env: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Deci
     return cfg
 
 
+CLIP_ENV = "L5_BTC5M_DYN_CLIP_USD"
+
+
+def base_mult(params: Any, env: Optional[Dict[str, str]] = None) -> Decimal:
+    """Arm-B base-clip override: L5_BTC5M_DYN_CLIP_USD / params.clip_usd
+    for every OPEN/EXTEND (then every cap cuts it). Unset, unparsable,
+    <= the current clip or > 0.45 (the clip ceiling): 1 (off)."""
+    e = os.environ if env is None else env
+    raw = (e.get(CLIP_ENV) or "").strip()
+    if not raw:
+        return ONE
+    want, cur = _d(raw), _d(getattr(params, "clip_usd", None))
+    if want is None or cur is None or cur <= 0 or want > D("0.45"):
+        return ONE
+    return max(ONE, min(D("5"), want / cur))
+
+
 @dataclass(frozen=True)
 class OppParams:
     max_mult: Decimal = D("5")
@@ -164,6 +181,7 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
           env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     from src import l5_btc5m_controller as C
     ocfg = open_config(env)
+    bmult = base_mult(params, env)
     orders = res.get("orders") or []
     places = [o for o in orders if o.get("op") == "PLACE"]
     pids = {id(o) for o in places}
@@ -220,14 +238,14 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
                 kind = "OPEN" if inv[side][0] == inv[other][0] == 0 \
                     else "EXTEND"
                 tr["kind"] = kind
-                if kind == "OPEN" and ocfg is not None:
-                    qty = _opp_open(tr, side=side, px=px, q0=q0, inv=inv,
-                                    live=live, queued=queued, bk=bk,
-                                    room=room, step=step, cap=cap,
-                                    side_cap=side_cap, wl_cap=wl_cap,
-                                    params=params, op=op, C=C, ocfg=ocfg,
-                                    fee=fee, p_up=p_up,
-                                    t_in=t_in_window_s, bid=bid, ask=ask)
+                if ocfg is not None or bmult > ONE:
+                    qty = _new_add(tr, kind=kind, side=side, px=px, q0=q0,
+                                   inv=inv, live=live, queued=queued, bk=bk,
+                                   room=room, step=step, cap=cap,
+                                   side_cap=side_cap, wl_cap=wl_cap,
+                                   params=params, op=op, C=C, ocfg=ocfg,
+                                   bmult=bmult, fee=fee, p_up=p_up,
+                                   t_in=t_in_window_s, bid=bid, ask=ask)
                     continue
                 qty = _post_lock(tr, side=side, px=px, q0=q0, inv=inv,
                                  live=live, queued=queued, bk=bk, room=room,
@@ -329,36 +347,54 @@ def _post_lock(tr: Dict[str, Any], *, side, px, q0, inv, live, queued, bk,
                 wl_cap=wl_cap, params=params, op=op, C=C)
 
 
-def _opp_open(tr, *, side, px, q0, inv, live, queued, bk, room, step, cap,
-              side_cap, wl_cap, params, op, C, ocfg, fee, p_up, t_in, bid,
-              ask) -> Decimal:
-    """Enlarge the window's first leg only on a cheap side with FCV edge
-    and enough time left; then every cap binds (_cut). Else 1x."""
+def _new_add(tr, *, kind, side, px, q0, inv, live, queued, bk, room, step,
+             cap, side_cap, wl_cap, params, op, C, ocfg, bmult, fee, p_up,
+             t_in, bid, ask) -> Decimal:
+    """New modes (flags set). mult = base-clip mult x rule mult, where the
+    rule mult is the post-lock mult once a pair is locked, else (with
+    L5_BTC5M_DYN_OPEN) the opportunity mult for ANY pre-lock OPEN/EXTEND
+    whose standalone economics qualify (no lock required). Then _cut."""
+    locked = min(inv[C.UP][0], inv[C.DOWN][0])
+    tr.update(locked_pairs=str(locked), base_mult=_q(bmult))
+    if locked > 0:
+        rmult, why = op.post_lock_mult, "POST_LOCK"
+    elif ocfg is not None:
+        rmult, why = _opp_open(tr, side=side, px=px, ocfg=ocfg, fee=fee,
+                               p_up=p_up, t_in=t_in, bid=bid, ask=ask)
+    else:
+        rmult, why = ONE, "NO_LOCKED_PAIR"
+    m = max(ONE, rmult) * bmult
+    if m <= ONE:
+        tr["why"] = why
+        return q0
+    return _cut(tr, mult=m, why_ok="ENLARGED_%s%s" % (
+        why if rmult > ONE else "BASE", "+BASE" if bmult > ONE and
+        rmult > ONE else ""), side=side, px=px, q0=q0, inv=inv, live=live,
+        queued=queued, bk=bk, room=room, step=step, cap=cap,
+        side_cap=side_cap, wl_cap=wl_cap, params=params, op=op, C=C)
+
+
+def _opp_open(tr, *, side, px, ocfg, fee, p_up, t_in, bid, ask):
+    """Opportunity mult for a pre-lock OPEN/EXTEND: cheap side, FCV edge,
+    enough time left. Returns (mult, why)."""
     from src import l5_btc5m_fcv as FCV
     t = _d(t_in)
     t_left = None if t is None else WINDOW_S - t
     tr.update(open_rule={k: str(v) for k, v in ocfg.items()},
               t_left_s=_q(t_left))
     if px > ocfg["max_px"]:
-        tr["why"] = "OPEN_NOT_CHEAP"
-        return q0
+        return ONE, "OPEN_NOT_CHEAP"
     if t_left is None or t_left < ocfg["min_t_left_s"]:
-        tr["why"] = "OPEN_TOO_LATE"
-        return q0
+        return ONE, "OPEN_TOO_LATE"
     r = FCV.side_fair(side=side, px=px, p_up=p_up, bid=bid, ask=ask,
                       t_left_s=t_left, cfg=FCV.config())
     if r is None:
-        tr["why"] = "OPEN_FCV_UNREADABLE"
-        return q0
+        return ONE, "OPEN_FCV_UNREADABLE"
     edge = r["fair"] - px - fee
     tr.update(fcv_fair=_q(r["fair"]), fcv_edge=_q(edge))
     if edge < ocfg["min_edge"]:
-        tr["why"] = "OPEN_EDGE_BELOW_MIN"
-        return q0
-    return _cut(tr, mult=ocfg["mult"], why_ok="ENLARGED_OPEN", side=side,
-                px=px, q0=q0, inv=inv, live=live, queued=queued, bk=bk,
-                room=room, step=step, cap=cap, side_cap=side_cap,
-                wl_cap=wl_cap, params=params, op=op, C=C)
+        return ONE, "OPEN_EDGE_BELOW_MIN"
+    return ocfg["mult"], "OPEN"
 
 
 def _cut(tr, *, mult, why_ok, side, px, q0, inv, live, queued, bk, room,

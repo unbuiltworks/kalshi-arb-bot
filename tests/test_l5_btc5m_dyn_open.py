@@ -78,11 +78,42 @@ def test_conditions_gate():
             "qty"] == D("0.07")
 
 
-def test_only_first_leg():
-    inv = {"DOWN": {"qty": "0.10", "cost": "0.085"}}
-    out = run(res(place("DOWN", "0.15", "0.07", "ACCUMULATE")), inv=inv)
-    assert out["orders"][0]["qty"] == D("0.07")    # EXTEND pre-lock: 1x
+def test_prelock_extend_no_lock_required():
+    inv = {"UP": {"qty": "0.10", "cost": "0.015"}}
+    out = run(res(place("UP", "0.15", "0.07", "ACCUMULATE")), inv=inv)
+    t = out["opp_sizing"]["orders"][0]
+    assert t["kind"] == "EXTEND" and t["why"] == "ENLARGED_OPEN"
+    assert out["orders"][0]["qty"] == D("0.21")
+    # not cheap -> 1x, flag off -> the old NO_LOCKED_PAIR path
+    out = run(res(place("UP", "0.30", "0.07", "ACCUMULATE")), inv=inv)
+    assert out["orders"][0]["qty"] == D("0.07")
+    out = run(res(place("UP", "0.15", "0.07", "ACCUMULATE")), inv=inv, env={})
     assert out["opp_sizing"]["orders"][0]["why"] == "NO_LOCKED_PAIR"
+
+
+def test_base_clip_mult():
+    p = C.Params(clip_usd=D("0.05"), max_exposure_usd=D("2"),
+                 straddle_max_unmatched_usd=D("0.40"),
+                 straddle_max_window_loss_usd=D("0.50"))
+    assert OPS.base_mult(p, {}) == 1
+    assert OPS.base_mult(p, {"L5_BTC5M_DYN_CLIP_USD": "0.15"}) == 3
+    assert OPS.base_mult(p, {"L5_BTC5M_DYN_CLIP_USD": "0.03"}) == 1
+    assert OPS.base_mult(p, {"L5_BTC5M_DYN_CLIP_USD": "0.90"}) == 1
+    assert OPS.base_mult(p, {"L5_BTC5M_DYN_CLIP_USD": "x"}) == 1
+    env = {"L5_BTC5M_DYN_CLIP_USD": "0.15"}
+    out = run(res(place("UP", "0.40", "0.12")), env=env, params=p)
+    assert out["orders"][0]["qty"] == D("0.36")
+    assert out["opp_sizing"]["orders"][0]["why"] == "ENLARGED_BASE"
+    # completions untouched by the base clip
+    inv = {"DOWN": {"qty": "0.12", "cost": "0.054"}}
+    out = run(res(place("UP", "0.40", "0.12")), env=env, params=p, inv=inv)
+    assert out["orders"][0]["qty"] == D("0.12")
+    # caps still bind
+    p2 = C.Params(clip_usd=D("0.05"), max_exposure_usd=D("0.10"),
+                  straddle_max_unmatched_usd=D("0.40"),
+                  straddle_max_window_loss_usd=D("0.50"))
+    out = run(res(place("UP", "0.40", "0.12")), env=env, params=p2)
+    assert out["orders"][0]["qty"] * D("0.40") <= D("0.10")
 
 
 def test_no_taker():
