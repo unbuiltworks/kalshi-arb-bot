@@ -213,6 +213,137 @@ def dynamic_sizing_step_fields(rep: Any) -> Dict[str, Any]:
         return {"dynamic_sizing": {"error": type(exc).__name__}}
 
 
+#: the order reason adaptive completion stamps on its own completions
+#: (src/l5_btc5m_adaptive_completion.AC_REASON; pinned by a test so the
+#: runner's import surface stays unchanged).
+AC_ORDER_REASON = "ADAPTIVE_COMPLETION"
+
+_AC_TRACE_KEYS = ("action", "why", "target", "price", "qty", "p_up",
+                  "unmatched", "ev_inventory", "ev_hold", "ev_reprice",
+                  "payoff_hold", "hold_order")
+_AC_CAND_KEYS = ("price", "rung", "p_fill", "ev", "payoff_if_filled",
+                 "refused")
+
+
+def _ac_dec(v: Any) -> Optional[Decimal]:
+    try:
+        d = Decimal(str(v))
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+    return d if d.is_finite() else None
+
+
+def adaptive_completion_step_fields(rep: Any) -> Dict[str, Any]:
+    """ADAPTIVE COMPLETION (arm A/B) on the STEP line. LOGGING ONLY.
+
+    Present only when the executor reported `adaptive_completion_arm`
+    (L5_BTC5M_ADAPTIVE_COMPLETION set), so an unset build logs
+    byte-identically. The trace (arm B only) is copied field by field:
+    reason, action, proposed price/qty, hold EV vs reprice EV, each
+    candidate's fill probability and budget headroom, and the outcome of
+    this step's AC orders. Order ids are never copied -- cancels are
+    reported as reasons and counts. Never raises."""
+    try:
+        if not isinstance(rep, Mapping) or not isinstance(
+                rep.get("adaptive_completion_arm"), Mapping):
+            return {}
+        arm = _sle_plain(rep["adaptive_completion_arm"])
+        out: Dict[str, Any] = {"adaptive_completion_arm": arm}
+        tr = rep.get("adaptive_completion")
+        if not isinstance(tr, Mapping):
+            return out
+        t: Dict[str, Any] = {k: _sle_plain(tr.get(k)) for k in _AC_TRACE_KEYS
+                             if k in tr}
+        budget = _ac_dec(arm.get("budget_usd"))
+        t["budget_usd"] = arm.get("budget_usd")
+        cands = []
+        for c in tr.get("candidates") or ():
+            if not isinstance(c, Mapping):
+                continue
+            row = {k: _sle_plain(c.get(k)) for k in _AC_CAND_KEYS}
+            pay = c.get("payoff_if_filled")
+            worst = (min((d for d in (_ac_dec(v) for v in pay.values())
+                          if d is not None), default=None)
+                     if isinstance(pay, Mapping) else None)
+            #: how much of the per-completion loss budget is left if this
+            #: candidate fills: budget + worst settlement payoff
+            row["budget_remaining_usd"] = (
+                None if budget is None or worst is None
+                else str(budget + worst))
+            cands.append(row)
+        t["candidates"] = cands
+        cancels = [c for c in tr.get("cancels") or ()
+                   if isinstance(c, Mapping)]
+        t["cancels"] = [c.get("why") for c in cancels]
+        sent_ids = set()
+        for c in rep.get("cancelled") or ():
+            if isinstance(c, Mapping):
+                sent_ids.update(str(c.get(k)) for k in
+                                ("id", "client_order_id", "venue_order_id")
+                                if c.get(k) is not None)
+        t["cancels_sent"] = sum(1 for c in cancels
+                                if str(c.get("id")) in sent_ids)
+
+        def mine(o):
+            return isinstance(o, Mapping) and o.get("reason") == \
+                AC_ORDER_REASON
+
+        outcome = [{"side": o.get("side"), "price": o.get("price"),
+                    "qty": o.get("qty"), "outcome": "PLACED"}
+                   for o in rep.get("placed") or () if mine(o)]
+        outcome += [{"side": o.get("side"), "price": o.get("price"),
+                     "qty": o.get("qty"),
+                     "outcome": "NOT_SENT:%s" % (o.get("blocked_by"),)}
+                    for o in rep.get("would_submit") or () if mine(o)]
+        for r in rep.get("refused") or ():
+            o = r.get("order") if isinstance(r, Mapping) else None
+            if mine(o):
+                outcome.append({"side": o.get("side"),
+                                "price": _sle_plain(o.get("price")),
+                                "qty": _sle_plain(o.get("qty")),
+                                "outcome": "REFUSED:%s" % (r.get("reason"),)})
+        t["orders"] = _sle_plain(outcome)
+        out["adaptive_completion"] = t
+        return out
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {"adaptive_completion_log_error": type(exc).__name__}
+
+
+def adaptive_completion_window_summary(events: Iterable[Mapping[str, Any]],
+                                       mine: Mapping[str, Mapping[str, Any]]
+                                       ) -> Dict[str, Any]:
+    """Per-window SESSION_REPORT summary. {} unless a STEP line of this
+    session carried `adaptive_completion_arm`. No ids. Never raises."""
+    try:
+        steps = [e for e in events if e.get("kind") == "L5_BTC5M_STEP"
+                 and isinstance(e.get("adaptive_completion_arm"), Mapping)]
+        if not steps:
+            return {}
+        actions: Dict[str, int] = {}
+        whys: Dict[str, int] = {}
+        for e in steps:
+            tr = e.get("adaptive_completion")
+            if isinstance(tr, Mapping):
+                a, w = str(tr.get("action")), str(tr.get("why"))
+                actions[a] = actions.get(a, 0) + 1
+                whys[w] = whys.get(w, 0) + 1
+        orders = [{"side": r.get("side"), "price": r.get("price"),
+                   "qty": r.get("qty"), "filled_qty": r.get("filled_qty"),
+                   "state": r.get("state")}
+                  for _, r in sorted(mine.items())
+                  if r.get("reason") == AC_ORDER_REASON]
+        return {"adaptive_completion": {
+            "arm": _sle_plain(steps[-1]["adaptive_completion_arm"]),
+            "steps": len(steps), "actions": actions, "whys": whys,
+            "orders": orders}}
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {"adaptive_completion": {"error": type(exc).__name__}}
+
+
 def step_log_eval_fields(rep: Any) -> Dict[str, Any]:
     """The extra STEP-log keys, or {} when the switch is off. Pure apart
     from the one environment read; never raises."""
@@ -5021,6 +5152,9 @@ class Session:
                     #: unresized fixed PLACE orders. Absent when the
                     #: sizing layer did not run (flag off: byte-identical).
                     **dynamic_sizing_step_fields(rep),
+                    #: ADAPTIVE COMPLETION arm and trace (logging only;
+                    #: absent when the flag is unset: byte-identical)
+                    **adaptive_completion_step_fields(rep),
                     **step_log_eval_fields(rep),
                     **wake_log_fields(self, _wk),
                     #: ACCUMULATION CAMPAIGN (logging only; present only
@@ -5321,6 +5455,9 @@ class Session:
             #: cross-lane allocation. A count near zero means arrival
             #: order never mattered and the work would be wasted.
             "budget_exhausted": _budget_exhausted(self.events),
+            #: ADAPTIVE COMPLETION per-window summary; absent unless the
+            #: window's STEP lines carried the arm (flag unset: unchanged).
+            **adaptive_completion_window_summary(self.events, mine),
             "labels": (
                 "venue-confirmed orders and fills only. settled_net_usd is "
                 "settlement arithmetic on confirmed fills minus the venue's "

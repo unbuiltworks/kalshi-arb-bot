@@ -361,7 +361,12 @@ def test_both_paths_share_one_cancel_implementation(tmp_path):
              if isinstance(n, ast.Call)
              and isinstance(n.func, ast.Attribute)
              and n.func.attr == "_cancel_targets"]
-    assert len(calls) == 2, "exactly two callers, one implementation"
+    #: THREE callers since the hard-expiry path (src/l5_btc5m_hard_expiry,
+    #: on ccd2b79e) began routing its forced cancels through the same
+    #: `_cancel_targets`: ageing, emergency cancel-all and hard expiry. The
+    #: invariant this test guards is unchanged -- one implementation, no
+    #: second cancel path that could drift on ownership or UNCERTAIN rows.
+    assert len(calls) == 3, "exactly three callers, one implementation"
     bodies = [n for n in ast.walk(tree)
               if isinstance(n, ast.FunctionDef)
               and n.name == "_cancel_targets"]
