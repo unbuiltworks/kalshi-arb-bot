@@ -5425,6 +5425,11 @@ class Session:
                     **({"opp_sizing": _sle_plain(rep.get("opp_sizing"))}
                        if isinstance(rep, Mapping) and isinstance(
                            rep.get("opp_sizing"), Mapping) else {}),
+                    #: MAKER-EXECUTION A/B cells and per-order arm trace
+                    #: (L5_BTC5M_MAKER_EXEC; absent when unset: byte-identical)
+                    **({"maker_exec": _sle_plain(rep.get("maker_exec"))}
+                       if isinstance(rep, Mapping) and isinstance(
+                           rep.get("maker_exec"), Mapping) else {}),
                     #: WIN-WIN per-candidate accumulation verdicts
                     #: (logging only; absent when Win-Win did not run)
                     **winwin_trace_step_fields(

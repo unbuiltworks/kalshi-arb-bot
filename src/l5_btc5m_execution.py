@@ -5228,6 +5228,30 @@ class Btc5mExecutor:
             for k, v in (_ev.get("arbiter") or {}).items()}
         if decision["action"] == C.DISABLED:
             return done()
+        #: MAKER-EXECUTION A/B (default off; src/l5_btc5m_maker_exec.py).
+        #: Unset: one environment read, the module is not imported and the
+        #: decision is untouched. Set: prices of post-only BUYs and exact-id
+        #: CANCELs only; every guard below runs unchanged on the result.
+        if (os.environ.get("L5_BTC5M_MAKER_EXEC") or "").strip().upper() \
+                not in ("", "OFF"):
+            try:
+                from src import l5_btc5m_maker_exec as _MX
+                if not hasattr(self, "_mx_state"):
+                    self._mx_state = {}
+                decision, _mxt = _MX.apply(
+                    decision, market=market, book=book,
+                    inventory=self.inventory(market),
+                    resting=self._resting(market, now), p_up=p_up,
+                    loss_room_usd=loss_room_usd, params=_params,
+                    state=self._mx_state)
+            except Exception as _e:                        # noqa: BLE001
+                #: fail closed: no PLACE leaves this step; CANCELs still do
+                decision = dict(decision, orders=[
+                    o for o in decision["orders"]
+                    if isinstance(o, Mapping) and o.get("op") == "CANCEL"])
+                _mxt = {"why": "MAKER_EXEC_ERROR:%s" % type(_e).__name__}
+            if _mxt is not None:
+                report["maker_exec"] = _mxt
         todo = [o for o in decision["orders"] if isinstance(o, Mapping)]
         #: ACCUMULATION HOUSEKEEPING. Only when the ledger holds one of our
         #: own accumulation orders, so a lane that never accumulated is
