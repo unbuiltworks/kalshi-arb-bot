@@ -5258,7 +5258,37 @@ class Btc5mExecutor:
                 _mxt = {"why": "MAKER_EXEC_ERROR:%s" % type(_e).__name__}
             if _mxt is not None:
                 report["maker_exec"] = _mxt
-        todo = [o for o in decision["orders"] if isinstance(o, Mapping)]
+        #: ACCUMULATION CONTROLLER (default off; src/l5_btc5m_accum_ctrl.py).
+        #: Unset/OFF: one environment read, the module is not imported and
+        #: the decision is untouched. On: reprices/sizes post-only BUYs,
+        #: exact-id CANCELs for requotes (replacement only after the cancel
+        #: is terminal), replenishment adds; every guard below runs
+        #: unchanged on the result. Any error: the decision as it was.
+        if (os.environ.get("L5_BTC5M_ACCUM_CTRL") or "").strip().upper() \
+                not in ("", "OFF"):
+            _axd = decision
+            try:
+                from src import l5_btc5m_accum_ctrl as _AX
+                if not hasattr(self, "_ax_state"):
+                    self._ax_state = {}
+                _wc, _ = window_order_cap()
+                decision, _axt = _AX.apply(
+                    decision, market=market, book=book,
+                    inventory=self._with_fill_lots(
+                        market, self.inventory(market)),
+                    resting=self._resting(market, now), p_up=p_up,
+                    loss_room_usd=loss_room_usd, params=_params,
+                    t_in_window_s=t_in_window_s, state=self._ax_state,
+                    window_sent=sum(
+                        1 for r in self._ledger["orders"].values()
+                        if r.get("market") == market),
+                    window_cap=_wc, max_live=self.max_live_orders)
+            except Exception as _e:                        # noqa: BLE001
+                decision = _axd
+                _axt = {"why": "ACCUM_CTRL_ERROR:%s" % type(_e).__name__}
+            if _axt is not None:
+                report["accum_ctrl"] = _axt
+        todo =[o for o in decision["orders"] if isinstance(o, Mapping)]
         #: ACCUMULATION HOUSEKEEPING. Only when the ledger holds one of our
         #: own accumulation orders, so a lane that never accumulated is
         #: untouched: (a) outside an ON arm every such order is withdrawn by

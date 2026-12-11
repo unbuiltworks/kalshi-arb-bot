@@ -33,6 +33,7 @@ COPY src/l5_btc5m_controller.py src/l5_btc5m_controller.py
 COPY src/l5_btc5m_dynamic_sizing.py src/l5_btc5m_dynamic_sizing.py
 COPY src/l5_btc5m_hybrid_exec.py src/l5_btc5m_hybrid_exec.py
 COPY src/l5_btc5m_maker_exec.py src/l5_btc5m_maker_exec.py
+COPY src/l5_btc5m_accum_ctrl.py src/l5_btc5m_accum_ctrl.py
 COPY src/l5_btc5m_adaptive_completion.py src/l5_btc5m_adaptive_completion.py
 COPY src/l5_btc5m_dynamic_accum.py src/l5_btc5m_dynamic_accum.py
 COPY src/l5_btc5m_settle_filter.py src/l5_btc5m_settle_filter.py
@@ -50,6 +51,7 @@ COPY src/l5_straddle_ev.py src/l5_straddle_ev.py
 COPY src/l5_winwin_decide.py src/l5_winwin_decide.py
 COPY src/l5_btc5m_fcv.py src/l5_btc5m_fcv.py
 COPY src/l5_btc5m_opp_sizing.py src/l5_btc5m_opp_sizing.py
+COPY src/l5_btc5m_acq_quality.py src/l5_btc5m_acq_quality.py
 COPY src/l5_payoff_optimizer.py src/l5_payoff_optimizer.py
 COPY src/pmus_l5_payoff.py src/pmus_l5_payoff.py
 COPY src/l5_venue_constraints.py src/l5_venue_constraints.py
