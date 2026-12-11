@@ -32,3 +32,15 @@ Result: no variant robustly beats the a6c3a24e behaviour at equal risk.
 * Residual-aware sizing is the protect-a family above.
 Not implemented: no variant improves total net robustly. The a6c3a24e windows after 16:05Z were not ingested: one STEP line is about 10 KB, so a window is about 600 KB of
 tool output, and the read-only log tool has no file sink.
+
+## Pass 3 (2026-12-11): staged accumulation on the real a6c3a24e 15x/9x arm-B windows - MODELLED
+Script `im_staged.py` (rerunnable over every file in fcvtape2/3/4; later dirs override a window), output `tables_staged.out`.
+New episodes 1605z/1615z/1625z/1635z (15x post-lock) and 1645z (9x pre-lock); 1610/1620/1630/1640/1650z have no enlarged
+extend fill or no outcome. Parity (model k=1 vs actual fills settled at inferred outcome): exact in 7/9 windows;
+1425z +0.10 (model completes, live did not), 1515z -0.057, 1605z -0.030.
+* Every staged variant (k=2/3/5 x release P, E, C and combinations, prec 1.0/0.6) beats the baseline total on fcvtape4 and on
+  the expanded n=9 (best k=5 P -0.165, k=3 P -0.242 vs -0.444), with a smaller worst window/floor and higher LOWO min.
+* But the gain is size, not staging: a single Q/3 clip with no later stage gives -0.178 (k=3 P -0.242), Q/5 -0.127 (k=5 P -0.165),
+  no add -0.053, at lower capital. Stages 2+ have negative marginal value in this sample. Release rules E and C release more
+  and lose more than P. Every variant is net negative: 7 of the 9 adds were on the losing side.
+* Not implemented: staging is dominated by plain size reduction. Changing the post-lock multiplier is a sizing change for the owner.
