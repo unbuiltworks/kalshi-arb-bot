@@ -34,6 +34,7 @@ COPY src/l5_btc5m_dynamic_sizing.py src/l5_btc5m_dynamic_sizing.py
 COPY src/l5_btc5m_hybrid_exec.py src/l5_btc5m_hybrid_exec.py
 COPY src/l5_btc5m_adaptive_completion.py src/l5_btc5m_adaptive_completion.py
 COPY src/l5_btc5m_dynamic_accum.py src/l5_btc5m_dynamic_accum.py
+COPY src/l5_btc5m_maker_exec.py src/l5_btc5m_maker_exec.py
 COPY src/l5_btc5m_settle_filter.py src/l5_btc5m_settle_filter.py
 COPY src/l5_btc5m_fill_ev.py src/l5_btc5m_fill_ev.py
 COPY src/l5_btc5m_fill_prob.py src/l5_btc5m_fill_prob.py
