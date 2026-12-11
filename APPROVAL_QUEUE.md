@@ -1,7 +1,18 @@
-# Owner approval queue (consolidated) — updated 2026-12-10 23:45Z
+# Owner approval queue (consolidated) — updated 2026-12-11 04:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 Account figures are kept out of this public file.
+
+## Current state (2026-12-11 04:45Z)
+- Owner-approved A/B campaign btc5m-acab24-20261211-0315z running on lane **ccd2b79e** (watchdog **6a38acb0**), 03:15Z-05:15Z, hard expiry 05:15Z; frozen (no change/redeploy/re-arm). Arms by UTC slug index (odd = B), so this campaign runs B,A,B,A. Settled A/B reconciliation scheduled 05:22Z.
+- Offline, pushed, not deployed:
+  - **5f002fcd** (dev/l5-btc5m-ac-steplog): logging-only; adaptive-completion arm + full B decision trace in STEP and SESSION_REPORT, no ids; decisions byte-identical; fixes emergency-cancel caller-count test. BTC5m 3F/4031P (same 3 stale failures as ccd2b79e), watchdog 276P, persistent 230P, package 55P; py3.11 image import OK.
+  - **eaabdc46 / 238e5109** (dev/l5-btc5m-size-bottleneck): analysis only. Size is bound by valuation/price, not the $2 cap or clip (Win-Win rejected 129/156 adds, median 8.7c above conservative fair; completions rest ~13.5c under bid). Fill-conditioned valuation evidence inconclusive (all 95% CIs include 0); no sizing or admission change recommended.
+  - In progress: Win-Win per-candidate trace logging on top of 5f002fcd (join keys to order lifecycle/fills/markouts, settlement joined post-resolution only), plus fixture fix for 3 stale package tests (missing --day-realized-usd).
+
+## Pending owner decisions (04:45Z)
+1. Next release = 5f002fcd + Win-Win trace (SHA pending), logging-only, no behaviour/limit change.
+2. Next bounded campaign package on that SHA after 05:22Z reconciliation, with predefined evidence criteria for valuation alternatives; start on an even 5-minute slot so slug and campaign-index arm rules agree; limits unchanged.
 
 ## Current state (2026-12-11 02:00Z)
 - Campaign btc5m-larger24-20261210-2325z complete: 21 traded windows venue-settled, **+$0.0107 realized net**, zero fees, no stop fired. 0100z/0105z traded past the owner's intended 01:00Z end (package carried 01:25Z; root cause in hard-expiry README).
