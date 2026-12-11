@@ -112,3 +112,32 @@ outcome, $0.40 unmatched cap):
 Both blocks are correct. Cheap falling sides fill almost surely and almost never win. The 1425z
 pattern cannot be reached more often by relaxing either gate. It depends on a cheap side that is
 not falling, which is already admitted, and on arm-B sizing. **No change implemented.**
+
+## 1515z/1605z pattern vs 1545z/1555z tails (fcvtape3: 1515, 1545, 1555, 1605, 1610z; `mx_trace.py`)
+
+| window | out | UP ct | DN ct | matched | residual | **total** |
+|---|---|---|---|---|---|---|
+| 1515z | UP | 0.46 | 0.46 | +0.0887 | 0 | **+0.0887** |
+| 1545z | UP | 0.08 | 0.43 | +0.0203 | −0.0688 | **−0.0485** |
+| 1555z | DOWN | 0.33 | 0.13 | +0.0290 | −0.0942 | **−0.0652** |
+| 1605z (a6c3 B) | UP | 1.23 | 1.23 | +0.0843 | 0 | **+0.0843** |
+| 1610z | DOWN | 0.15 | 0.08 | +0.0125 | −0.0170 | **−0.0045** |
+| sum | | | | +0.2349 | −0.1801 | **+0.0548** |
+
+All four big windows share the same sequence. At t = 141–168 s a cheap-side EXTEND (0.15–0.34) fills
+at size. Then a completion is quoted on the expensive side at the 0.96-pair-allowed price, which is
+5–9c below that side's ask in **every** case (gap 0.07/0.09 in the winners, 0.08/0.05 in the tails).
+The winners completed because the price reverted within 15–20 s (1515z DOWN 0.85→0.62, 1605z
+0.79→0.65). The tails did not revert (1545z UP 0.89→0.99, 1555z DOWN 0.67→0.94). Placement time, extend
+price and completion gap do not separate the two groups ex ante, so **no default-off tail cut was
+found that keeps the winners**. Shrinking the post-lock extend shrinks both groups in proportion. The
+arm-B ENLARGED_BASE OPEN did fill in 1605z (UP 0.24 @ 0.40 at t = 11–17 s).
+
+## CASH_STALE 15:28–15:37Z (lane logs, read-only)
+
+90 `L5_BTC5M_BLOCKED` steps with `ACCOUNT_RISK:VENUE_AUTHORITATIVE:CASH_STALE`. The lane does not read
+cash itself. It evaluates the published venue-authoritative block (`l5_venue_authoritative.compute`),
+which refuses when that block's `cash_read_utc` is older than `CASH_MAX_AGE_S = 300 s`. The producer
+of the block (the risk/watchdog publisher, a different service whose logs are outside this lane's
+read scope) did not refresh its cash read for about 9 minutes. The lane failed closed as designed.
+The root cause has to be read from the publisher's logs. **No lane change proposed.**
