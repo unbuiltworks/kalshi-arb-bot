@@ -1,4 +1,11 @@
-# Owner approval queue (consolidated) — updated 2026-12-11 20:45Z
+# Owner approval queue (consolidated) — updated 2026-12-11 21:45Z
+
+## Current state (2026-12-11 21:45Z)
+- Owner-approved campaign btc5m-integ24-20261211-2110z ARMED and running on e8fe8226 (lane deployment 05338ded, watchdog f0ef2186 redeployed alone first, expiry 23:10Z). Pre-arm gate ARM_OK first attempt; START preflight PASSED at 21:10Z; no halts; MAKER_EXEC FACTORIAL and SEG_SIZING active in STEP logs. Gross campaign losses $0.0059 of $2.00 at 21:22Z. Limits unchanged.
+
+## Pending owner decision
+1. Next campaign package (23:10Z start, same release/settings/limits) to be prepared by 22:50Z for approval before this campaign expires.
+
 
 ## Current state (2026-12-11 20:45Z)
 - Owner-approved 20:45Z campaign btc5m-integ24-20261211-2045z NOT started: a Railway call stalled 11 min, so watchdog/lane could not be verified before 20:45Z; no late start. Lane remains on a6c3a24e in MONITOR (envelope expired 20:30Z, not latched); arming variables reset to disarmed (L5_BTC5M_LIVE empty, L5_SHADOW_ONLY=1). Watchdog unchanged. Nothing deployed, armed or traded.
