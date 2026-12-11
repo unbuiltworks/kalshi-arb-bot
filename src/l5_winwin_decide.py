@@ -73,8 +73,11 @@ def _venue_valid(px, qty, tick, min_qty, qty_step, px_min):
 
 
 def decide(*, semantics, inventory, outstanding, candidates, fair_yes_lo=None, fair_yes_hi=None, tick='0.01',
-           min_qty='1', qty_step=None, px_min=None, maker_fee_rate='0', credited_reward_usd=None, cfg=None):
-    """inventory {side: (qty, all-in cost)}; outstanding [{side, px, qty[, uncertain]}] (remaining quantities);
+           min_qty='1', qty_step=None, px_min=None, maker_fee_rate='0', credited_reward_usd=None, cfg=None,
+           fair_fn=None):
+    """fair_fn (default None = unchanged): optional callable (side, px) -> (P(YES) or None, info) that replaces the
+    fair band for opening/extension candidates only, evaluated at each price tried (completions never use it).
+    inventory {side: (qty, all-in cost)}; outstanding [{side, px, qty[, uncertain]}] (remaining quantities);
     candidates [{side, px, qty, role, ...}]. -> dict(kept=[candidate copies, possibly shrunk/lower-priced],
     decisions=[...], semantics_ok, label)."""
     k = dict(DEFAULTS, **(cfg or {}))
@@ -139,16 +142,25 @@ def decide(*, semantics, inventory, outstanding, candidates, fair_yes_lo=None, f
             kept_orders.append(O.Order(cons[side], q2, 'maker', px))
             out['kept'].append(dict(c, px=px, qty=q2))
             continue
-        if lo is None or hi is None or not (ZERO < lo <= hi < ONE):
+        if fair_fn is None and (lo is None or hi is None or not (ZERO < lo <= hi < ONE)):
             rec.update(action='drop', why='no_conservative_fair')
             continue
-        p_yes = lo if side == 'YES' else hi
-        probs = _probs(semantics, p_yes, k['void_prob'])
+        if fair_fn is None:
+            p_yes = lo if side == 'YES' else hi
+            probs = _probs(semantics, p_yes, k['void_prob'])
         choice = None
         for j in range(int(k['max_reprice_ticks']) + 1):
             p2 = px - tick * j
             if p2 < px_min:
                 break
+            if fair_fn is not None:
+                p_yes, info = fair_fn(side, p2)
+                rec['fcv'] = info
+                if p_yes is None or not (ZERO < _d(p_yes) < ONE):
+                    p_yes = None
+                    break
+                p_yes = _d(p_yes)
+                probs = _probs(semantics, p_yes, k['void_prob'])
             order = O.Order(cons[side], qty, 'maker', p2)
             me = O.marginal_economics(legs, order, qty, fee_fn, state_probs=probs)
             if me['marginal_ev'] <= _d(k['min_ev_usd']):
@@ -167,6 +179,9 @@ def decide(*, semantics, inventory, outstanding, candidates, fair_yes_lo=None, f
         reward = (_d(credited_reward_usd) if credited_reward_usd is not None else ZERO) * rw
         rec['reward_term_usd'] = str(reward)
         rec['reward_label'] = 'credited-only, weight %s; NOT part of the decision EV' % rw
+        if fair_fn is not None and p_yes is None:
+            rec.update(action='drop', why='no_conservative_fair')
+            continue
         if choice is None:
             rec.update(action='drop', why='no_positive_conservative_ev' if 'floor_tried' not in rec
                        else 'floor_policy')

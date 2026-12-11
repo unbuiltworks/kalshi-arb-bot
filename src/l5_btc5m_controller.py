@@ -2646,7 +2646,8 @@ def _decide_fixed(*, book, t_in_window_s, inventory, resting, params=Params(),
         if winwin_on():
             out = _winwin_narrow_accumulation(out, inventory=inventory,
                                               resting=resting, params=params,
-                                              p_up=p_up, book=book)
+                                              p_up=p_up, book=book,
+                                              t_in_window_s=t_in_window_s)
         return out
     res = _decide_core(book=book, t_in_window_s=t_in_window_s,
                        inventory=inventory, resting=resting, params=params,
@@ -2660,7 +2661,8 @@ def _decide_fixed(*, book, t_in_window_s, inventory, resting, params=Params(),
                         params=params, p_up=p_up, book=book)
 
 
-def winwin_apply(res, *, inventory, resting, params, p_up, book=None):
+def winwin_apply(res, *, inventory, resting, params, p_up, book=None,
+                 fcv_ctx=None):
     """Narrow `res["orders"]` with src/l5_winwin_decide.py. Inventory and
     EVERY resting order (uncertain and cancel-pending included) may fill.
     Fair band = p_up +/- L5_BTC5M_WINWIN_FAIR_BAND (default 0.02); no p_up
@@ -2694,6 +2696,15 @@ def winwin_apply(res, *, inventory, resting, params, p_up, book=None):
         lo = hi = None
         if p is not None and band is not None and band >= 0:
             lo, hi = max(CENT, p - band), min(ONE - CENT, p + band)
+        fkw = {}
+        if fcv_ctx is not None:
+            #: L5_BTC5M_WINWIN_FCV=ON (accumulation adds only; default off):
+            #: fill-conditioned per-side fair replaces the p_up band.
+            from src import l5_btc5m_fcv as FCV
+            bk = book if isinstance(book, dict) else {}
+            fkw["fair_fn"] = FCV.fair_fn(
+                p_up=p_up, bid=bk.get("bid"), ask=bk.get("ask"),
+                t_left_s=fcv_ctx.get("t_left_s"), cfg=fcv_ctx.get("cfg"))
         r = WW.decide(
             semantics="binary",
             inventory={side_map[s]: inv[s] for s in SIDES},
@@ -2705,7 +2716,7 @@ def winwin_apply(res, *, inventory, resting, params, p_up, book=None):
             min_qty=params.min_qty, qty_step=params.min_qty,
             px_min=PRICE_MIN, maker_fee_rate="0", credited_reward_usd=None,
             cfg={"selective_completion": os.environ.get(
-                WINWIN_SELECTIVE_COMPLETION_ENV) == "ON"})
+                WINWIN_SELECTIVE_COMPLETION_ENV) == "ON"}, **fkw)
         kept = {c["_i"]: c for c in r["kept"]}
         trace.update(decisions=r["decisions"], vector_now=r.get("vector_now"),
                      secured_floor=r.get("secured_floor"))
@@ -4517,7 +4528,7 @@ def accumulation_withdraw(res: Dict[str, Any], *, resting: Any,
 
 
 def _winwin_narrow_accumulation(res, *, inventory, resting, params, p_up,
-                                book):
+                                book, t_in_window_s=None):
     """The Win-Win step, applied to the ACCUMULATION PLACE only (the core
     orders were already narrowed inside `decide`). The core PLACEs queued
     this step count as outstanding. It can only drop, shrink or lower."""
@@ -4531,10 +4542,17 @@ def _winwin_narrow_accumulation(res, *, inventory, resting, params, p_up,
     rest = list(resting or []) + [
         {"id": "queued-%d" % i, "side": o["side"], "price": o["price"],
          "qty": o["qty"], "age_s": 0} for i, o in enumerate(core)]
+    fcv_ctx = None
+    from src import l5_btc5m_fcv as FCV
+    if FCV.on():
+        t = _num(t_in_window_s)
+        fcv_ctx = {"cfg": FCV.config(),
+                   "t_left_s": (None if t is None
+                                else float(params.window_s) - t)}
     sub = winwin_apply({"action": res.get("action"), "why": res.get("why"),
                         "orders": acc, "evaluation": {}},
                        inventory=inventory, resting=rest, params=params,
-                       p_up=p_up, book=book)
+                       p_up=p_up, book=book, fcv_ctx=fcv_ctx)
     kept = [o for o in sub.get("orders") or [] if o.get("op") == "PLACE"]
     new = [o for o in orders if not (o.get("op") == "PLACE"
                                      and o.get("reason") == ACCUM_REASON)]
@@ -4632,6 +4650,11 @@ def winwin_candidate_trace(ww: Any, *, p_up: Any, book: Any, kept: Any = None,
                 row["own_bid"], row["own_ask"] = _r4(ob), _r4(oa)
                 if hc is not None:
                     row["mid_value"] = _r4(max(ZERO, (ob + oa) / 2 - hc))
+            fc = d.get("fcv")
+            if isinstance(fc, dict):
+                #: L5_BTC5M_WINWIN_FCV=ON only: the valuation actually used
+                row["fcv"] = {kk: (_r4(vv) if not isinstance(vv, str)
+                                   else vv) for kk, vv in fc.items()}
             va = d.get("vector_after_full")
             if isinstance(va, (list, tuple)) and len(va) >= 2:
                 row["payoff_after"] = {"UP": _r4(va[0]), "DOWN": _r4(va[1])}
