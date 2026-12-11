@@ -113,3 +113,45 @@ for _ in range(2000):
     s = [rnd.choice(ws) for _ in ws]
     bs.append(sum(pay(r)*(pol['B_mid'](r)-pol['A_current'](r)) for w in s for r in W[w]))
 bs.sort(); print('B-A window-bootstrap: median %.3f 5-95%% [%.3f, %.3f]' % (bs[1000], bs[100], bs[1900]))
+
+# ---------------- fill-conditioned toxicity (actual own fills only; matured horizons only) ----------------
+# adverse markout (buy) = fill px - same-side mid at t+h (positive = adverse). mid-to-mid = mid(t+h) - mid(at fill
+# step). settlement contribution = outcome payoff - mid(t+h). Role from the last prior ledger: 'complete' if the
+# fill side was the light side (locked complementary payout; NOT markout-deducted), else 'directional'.
+import datetime as _dt
+def _t(s): return _dt.datetime.fromisoformat(s)
+print('\n== own fills: markouts by role (matured only) ==')
+HZ = (10, 30, 60); M = collections.defaultdict(list); Sx = collections.defaultdict(list); seenf = set()
+for mk, js in by.items():
+    js = sorted(js, key=lambda j: j['utc']); held = {'UP': D(0), 'DOWN': D(0)}
+    for i, j in enumerate(js):
+        L = (j.get('accumulation_eval') or {}).get('ledger') or {}
+        for f in j.get('fills') or []:
+            if f[3] in seenf or not j.get('bid'): continue
+            seenf.add(f[3]); side, px = f[0], D(f[2]); oth = 'DOWN' if side == 'UP' else 'UP'
+            role = 'complete' if held[oth] > held[side] else 'directional'
+            m0 = (D(j['bid'])+D(j['ask']))/2; m0 = m0 if side == 'UP' else 1-m0
+            t0 = _t(j['utc']); late = (float(j.get('t_in_window_s') or 0) >= 150)
+            for h in HZ:
+                fut = [k for k in js[i+1:] if k.get('bid') and (_t(k['utc'])-t0).total_seconds() >= h]
+                if not fut: continue          # not matured in-window: excluded
+                mm = (D(fut[0]['bid'])+D(fut[0]['ask']))/2; mm = mm if side == 'UP' else 1-mm
+                M[(role, h)].append((float(px-mm), float(mm-m0)))
+                M[(role+(':late' if late else ':early'), h)].append((float(px-mm), float(mm-m0)))
+            if outcome.get(mk): Sx[role].append(((outcome[mk] == side) - float(px), role))
+        h2 = L.get('held')
+        if h2: held = {'UP': D(h2['UP']), 'DOWN': D(h2['DOWN'])}
+def _ci(xs):
+    n = len(xs); m = sum(xs)/n; sd = (sum((x-m)**2 for x in xs)/max(1, n-1))**.5
+    return m, 1.96*sd/n**.5
+print('%-22s %4s %3s %18s %18s' % ('role', 'h_s', 'n', 'adv_markout(+-95)', 'mid_to_mid'))
+for (r, h), v in sorted(M.items()):
+    if len(v) < 3: continue
+    a, ca = _ci([x[0] for x in v]); b, cb = _ci([x[1] for x in v])
+    print('%-22s %4d %3d %8.4f +-%7.4f %8.4f +-%7.4f' % (r, h, len(v), a, ca, b, cb))
+for r, v in Sx.items():
+    xs = [x[0] for x in v]; m, c = _ci(xs) if len(xs) > 1 else (xs[0], float('nan'))
+    print('settled payoff-px per ct, own fills, %-11s n=%d mean %.4f +-%.4f (shrink to 0 by n/(n+20): %.4f)' % (r, len(xs), m, c, m*len(xs)/(len(xs)+20)))
+# admit-side audit: admitted non-completion proposals whose mid valuation says negative marginal value
+adm = [r for r in recs if r['A'] and r['role'] != 'complete']
+print('admitted directional proposals', len(adm), 'with v_mid<=px (negative under mid valuation):', sum(r['v_mid'] <= r['px'] for r in adm))
