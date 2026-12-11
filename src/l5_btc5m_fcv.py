@@ -50,6 +50,25 @@ def on(env=None) -> bool:
     return env.get(ENV) == "ON"
 
 
+def arm(market_index, env=None):
+    """Pre-registered per-window A/B for FCV. `L5_BTC5M_WINWIN_FCV=ALTERNATE`:
+    odd 5-minute index since 00:00Z (from the slug) -> arm B (FCV on), even or
+    unparseable -> arm A (existing valuation). ON -> B every window. Anything
+    else -> OFF (no report, byte-identical)."""
+    env = os.environ if env is None else env
+    mode = (env.get(ENV) or "").strip()
+    if mode == "ON":
+        return {"mode": "ON", "arm": "B", "on": True}
+    if mode != "ALTERNATE":
+        return {"mode": "OFF", "arm": None, "on": False}
+    if market_index is None:
+        return {"mode": "ALTERNATE", "arm": "A", "on": False,
+                "why": "SLUG_UNPARSEABLE"}
+    on = market_index % 2 == 1
+    return {"mode": "ALTERNATE", "arm": "B" if on else "A", "on": on,
+            "window_index": market_index}
+
+
 def config(env=None):
     """dict of Decimals, or INVALID (fail closed)."""
     env = os.environ if env is None else env

@@ -254,3 +254,26 @@ def test_arm_is_stable_across_a_restart(tmp_path, monkeypatch, capsys):
     assert first == {"B"}
     assert second == {"B"}
     assert X.adaptive_completion_arm(slug("1155"))["arm"] == "B"
+
+
+# ------------------------------------- FCV per-window A/B through the real STEP line
+@pytest.mark.parametrize("hhmm,arm,idx", [("1200", "A", 144), ("1155", "B", 143)])
+def test_fcv_alternate_arm_on_every_step_line(tmp_path, monkeypatch, capsys,
+                                              hhmm, arm, idx):
+    monkeypatch.setenv("L5_BTC5M_WINWIN_FCV", "ALTERNATE")
+    monkeypatch.setenv(X.ADAPTIVE_COMPLETION_ENV, "ON")
+    run_session(tmp_path, monkeypatch, hhmm=hhmm)
+    steps = printed(capsys, "L5_BTC5M_STEP")
+    assert steps
+    for s in steps:
+        f = s["winwin_fcv_arm"]
+        assert f["arm"] == arm and f["window_index"] == idx
+        assert f["on"] is (arm == "B")
+        # adaptive completion is ON in both FCV arms
+        assert s["adaptive_completion_arm"]["on"] is True
+
+
+def test_fcv_unset_adds_no_key(tmp_path, monkeypatch, capsys):
+    run_session(tmp_path, monkeypatch, hhmm="1155")
+    for s in printed(capsys, "L5_BTC5M_STEP"):
+        assert "winwin_fcv_arm" not in s

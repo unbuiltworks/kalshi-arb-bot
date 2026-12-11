@@ -5002,6 +5002,13 @@ class Btc5mExecutor:
                     ac_loss_budget_usd=_ac["_budget"],
                     ac_min_dwell_s=_ac["_dwell"],
                     ac_ev_margin_usd=_ac["_margin"]))
+            from src import l5_btc5m_fcv as _FCV
+            _fa = _FCV.arm(_slug_window_index(market))
+            if _fa["mode"] == "ALTERNATE" and _fa["on"]:
+                _params = type(_params)(**dict(vars(_params),
+                                               winwin_fcv=True))
+            if _fa["mode"] != "OFF":
+                report["winwin_fcv_arm"] = dict(_fa)
             if _ac["mode"] != "OFF":
                 report["adaptive_completion_arm"] = {
                     k: v for k, v in _ac.items() if not k.startswith("_")}

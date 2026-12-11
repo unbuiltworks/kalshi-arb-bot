@@ -530,6 +530,9 @@ class Params:
     ac_loss_budget_usd: Decimal = D("0.05")
     ac_min_dwell_s: float = 20.0
     ac_ev_margin_usd: Decimal = D("0.002")
+    #: FILL-CONDITIONED VALUATION A/B (L5_BTC5M_WINWIN_FCV=ALTERNATE): set
+    #: per window by the executor. False -- the default -- is byte-identical.
+    winwin_fcv: bool = False
     #: ==================================================================
     #: THE WINDOW'S WORST-CASE SETTLEMENT LOSS, BOUNDED DIRECTLY.
     #:
@@ -4544,7 +4547,7 @@ def _winwin_narrow_accumulation(res, *, inventory, resting, params, p_up,
          "qty": o["qty"], "age_s": 0} for i, o in enumerate(core)]
     fcv_ctx = None
     from src import l5_btc5m_fcv as FCV
-    if FCV.on():
+    if FCV.on() or getattr(params, "winwin_fcv", False):
         t = _num(t_in_window_s)
         fcv_ctx = {"cfg": FCV.config(),
                    "t_left_s": (None if t is None

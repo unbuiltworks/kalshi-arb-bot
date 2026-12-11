@@ -191,3 +191,40 @@ def test_limits_never_exceeded_randomised(monkeypatch):
         for s in ("UP", "DOWN"):
             if roles[s]["role"] == "completion":
                 assert [x for x in on["orders"] if x["side"] == s] == [x for x in off["orders"] if x["side"] == s]
+
+
+# ---- FCV per-window A/B (L5_BTC5M_WINWIN_FCV=ALTERNATE) -------------------
+def test_fcv_arm_alternate_assignment():
+    from src import l5_btc5m_fcv as F
+    assert F.arm(39, {"L5_BTC5M_WINWIN_FCV": "ALTERNATE"})["arm"] == "B"
+    assert F.arm(70, {"L5_BTC5M_WINWIN_FCV": "ALTERNATE"})["arm"] == "A"
+    assert F.arm(None, {"L5_BTC5M_WINWIN_FCV": "ALTERNATE"})["on"] is False
+    assert F.arm(39, {})["mode"] == "OFF"
+    assert F.arm(70, {"L5_BTC5M_WINWIN_FCV": "ON"})["on"] is True
+    # ALTERNATE never turns the process-wide flag on
+    assert F.on({"L5_BTC5M_WINWIN_FCV": "ALTERNATE"}) is False
+
+
+def test_params_winwin_fcv_default_false():
+    from src import l5_btc5m_controller as C
+    assert C.Params().winwin_fcv is False
+
+
+def test_params_winwin_fcv_equals_flag_on_and_alternate_env_alone_is_off(monkeypatch):
+    orders = [_acc("UP", "0.55"), _acc("DOWN", "0.38")]
+    kw = dict(p_up="0.80", book={"bid": "0.56", "ask": "0.58"})
+    monkeypatch.setenv(FCV.PARAMS_ENV, "w=1,k=1")
+    off = _narrow(orders, **kw)
+    # ALTERNATE in the env without the per-window Params bit: existing valuation (arm A)
+    monkeypatch.setenv(FCV.ENV, "ALTERNATE")
+    arm_a = _narrow(orders, **kw)
+    assert arm_a == off
+    # arm B: executor sets Params.winwin_fcv=True -> identical to the ON flag
+    res = {"action": "PLACE", "why": C.ACCUM_REASON, "orders": [dict(o) for o in orders],
+           "evaluation": {"accumulation": {"action": "PLACE"}}}
+    pb = C.Params(winwin_fcv=True)
+    arm_b = C._winwin_narrow_accumulation(res, inventory=INV_UP, resting=[], params=pb,
+                                          p_up=kw["p_up"], book=kw["book"], t_in_window_s=100.0)
+    monkeypatch.setenv(FCV.ENV, "ON")
+    on = _narrow(orders, **kw)
+    assert arm_b == on and arm_b != off

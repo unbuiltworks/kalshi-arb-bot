@@ -5414,6 +5414,9 @@ class Session:
                     #: ADAPTIVE COMPLETION arm and trace (logging only;
                     #: absent when the flag is unset: byte-identical)
                     **adaptive_completion_step_fields(rep),
+                    **({"winwin_fcv_arm": _sle_plain(rep.get("winwin_fcv_arm"))}
+                       if isinstance(rep, Mapping) and isinstance(
+                           rep.get("winwin_fcv_arm"), Mapping) else {}),
                     #: WIN-WIN per-candidate accumulation verdicts
                     #: (logging only; absent when Win-Win did not run)
                     **winwin_trace_step_fields(
