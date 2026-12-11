@@ -1,0 +1,31 @@
+NEXT ECONOMIC IMPROVEMENT -- offline, base ccd2b79e (2026-12-11). No live action, no deploy.
+
+1) POST-CAMPAIGN A/B RECONCILIATION TOOL: tools/btc5m_ab_reconcile.py (tests/test_btc5m_ab_reconcile.py)
+   Run after btc5m-acab24-20261211-0245z on saved Railway log dumps:
+     python3 tools/btc5m_ab_reconcile.py DUMP1.json DUMP2.json ... \
+         --start 2026-12-11T02:45Z --windows 24 --json ab.json --markdown ab.md
+   Arm = the logged adaptive_completion_arm (what ran); fallback = the code rule (slug
+   5-minute index since 00:00Z, odd -> B). NOTE: for 02:45Z the slug index is 33 (odd -> B)
+   while accumulation_arm.index is 0 (even). Use --arm-rule accumulation only to cross-check;
+   disagreements are counted per arm. No order ids are written (asserted).
+   Validated on the 12-10/11 2315z-0040z live dumps (sample_live_20261210_2315z.md): the 16
+   traded windows' settled nets equal the prior study's venue values exactly; arithmetic minus
+   venue = 0.0000 in every window. (No adaptive completion ran then: AC columns are empty and arms
+   there are the slug rule applied retroactively, for tool testing only -- not an A/B result.)
+
+2) CANDIDATE IMPROVEMENT: NONE SUPPORTED -> NO CONTROLLER CODE ADDED.
+   Tested the only evidence-led residual candidate, CX = "no maker add that extends imbalance at
+   own px <= 0.12" (rule fixed in advance by 803e5650; untuned), held out per corpus
+   (cheap_extend_block_output.txt). Settled-P&L change, bounds (NOT realized):
+     Friday 12-04 (24 win): 5 fills blocked, optimistic +0.0277, pessimistic -0.0339
+     Live 12-10/11 (16 win): 5 fills blocked, optimistic +0.0535, pessimistic -0.0143
+   Optimistic = other fills unchanged. Pessimistic = the later completion fills sized off that
+   inventory shrink by the blocked qty. Sign flips on BOTH corpora and is decided by one
+   reversal window per corpus (Fri 1520z, live 0030z), where the cheap add's later completion
+   earned more than all the other blocked losses saved. The controller does size completions
+   off inventory, so the pessimistic case is plausible. Tail benefit is tiny (<= $0.012/window).
+   Completion-side changes cannot be evaluated offline beyond what arm B is now measuring live;
+   offline replay has no live parity. Adding a flag fit to n=2 reversal events would be overfitting.
+RECOMMENDATION: no new flag. After the campaign run the tool; decide B vs A on settled net per
+scheduled window, residual, AC reprice fill rate and tail, and keep "cheap extend -> later
+completion -> settled" as a tracked metric (tool column) so CX can be re-tested on new data.

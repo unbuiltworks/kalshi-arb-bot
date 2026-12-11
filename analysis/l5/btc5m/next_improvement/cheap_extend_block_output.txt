@@ -1,0 +1,13 @@
+fri 1515z: blocked=1 optimistic +0.0026 pessimistic +0.0026 (settled -0.0021)
+fri 1520z: blocked=1 optimistic +0.0198 pessimistic -0.0418 (settled +0.0510)
+fri 1535z: blocked=1 optimistic +0.0016 pessimistic +0.0016 (settled +0.0014)
+fri 1540z: blocked=1 optimistic +0.0011 pessimistic +0.0011 (settled +0.0133)
+fri 1610z: blocked=1 optimistic +0.0026 pessimistic +0.0026 (settled +0.0270)
+== fri: windows affected=5 fills blocked=5 optimistic +0.0277  pessimistic -0.0339  pessimistic<0 in ['1520z']
+
+live 0005z: blocked=1 optimistic +0.0120 pessimistic +0.0120 (settled -0.0079)
+live 0030z: blocked=2 optimistic +0.0199 pessimistic -0.0479 (settled +0.0436)
+live 0035z: blocked=1 optimistic +0.0096 pessimistic +0.0096 (settled -0.0086)
+live 2340z: blocked=1 optimistic +0.0120 pessimistic +0.0120 (settled -0.0094)
+== live: windows affected=4 fills blocked=5 optimistic +0.0535  pessimistic -0.0143  pessimistic<0 in ['0030z']
+
