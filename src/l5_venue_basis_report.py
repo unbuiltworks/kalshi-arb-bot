@@ -363,6 +363,83 @@ def resolution_check(rows: List[Mapping[str, Any]], result: Mapping[str, Any]
     return dict(out, state="AGREES" if ok else "DISAGREES")
 
 
+#: payload keys that, where the venue states them on a resolution row, name
+#: the market's settled YES value directly. Any one present must agree with
+#: the value implied by the venue's realized figure, or nothing is used.
+_OUTCOME_KEYS = ("settlementPx", "settlementPrice", "settlement_value",
+                 "yesValue", "yes_value")
+
+
+def _stated_outcome(body: Any) -> Tuple[List[D], bool]:
+    """Every 0/1 YES value the resolution payload states, and whether a
+    stated value could not be read as 0 or 1."""
+    found: List[D] = []
+    bad = False
+
+    def visit(obj: Any, depth: int) -> None:
+        nonlocal bad
+        if depth > 4 or not isinstance(obj, Mapping):
+            return
+        for k, v in obj.items():
+            if k in _OUTCOME_KEYS and v is not None:
+                x = CBA._d(v)
+                if x is None or x not in (D(0), D(1)):
+                    bad = True
+                else:
+                    found.append(x)
+            elif isinstance(v, Mapping):
+                visit(v, depth + 1)
+    visit(body, 0)
+    return found, bad
+
+
+def venue_yes_value(rows: List[Mapping[str, Any]],
+                    fills: List[Mapping[str, Any]], *,
+                    feed_complete: bool) -> Dict[str, Any]:
+    """The market's YES settlement value as the VENUE's own resolution row
+    implies it, or None. FAILS CLOSED: any ambiguity returns None, and the
+    caller keeps its existing worst case.
+
+    The venue's `afterPosition.realized` is compared against the result the
+    fills would give at YES=0 and at YES=1 (with and without the fees, since
+    the venue's fee convention on that line is not established). A value is
+    returned only when exactly one outcome matches within the tolerance,
+    the two outcomes are distinguishable, there is exactly one readable
+    resolution row, and no outcome the row states directly contradicts it.
+    """
+    res = [r for r in rows if _kind(r) in RESOLUTION_KINDS]
+    if not res:
+        return {"value": None, "state": "ABSENT"}
+    if len(res) > 1:
+        return {"value": None, "state": "MULTIPLE_ROWS"}
+    body = CBA._payload(res[0])
+    after = body.get("afterPosition") if isinstance(body, Mapping) else None
+    realized = CBA._d(after.get("realized")) \
+        if isinstance(after, Mapping) else None
+    if realized is None:
+        return {"value": None, "state": "UNREADABLE"}
+    pos = VB.position_from_fills(fills)
+    if not pos["readable"] or pos["sells"] or not fills:
+        return {"value": None, "state": "FILLS_UNREADABLE"}
+    if abs(pos["up_qty"] - pos["dn_qty"]) <= 2 * RESOLUTION_TOLERANCE:
+        return {"value": None, "state": "OUTCOME_INDISTINGUISHABLE"}
+    match: List[D] = []
+    for v in (D(0), D(1)):
+        r = VB.market_result(fills, v, feed_complete=feed_complete)
+        if r.get("pnl") is None:
+            return {"value": None, "state": "RESULT_INCOMPLETE"}
+        cands = (r["pnl"], r["pnl"] + pos["fees"])
+        if any(abs(realized - c) <= RESOLUTION_TOLERANCE for c in cands):
+            match.append(v)
+    if len(match) != 1:
+        return {"value": None, "state": "NO_UNIQUE_MATCH" if not match
+                else "BOTH_MATCH"}
+    stated, bad = _stated_outcome(body)
+    if bad or any(x != match[0] for x in stated):
+        return {"value": None, "state": "CONFLICTING_SOURCES"}
+    return {"value": match[0], "state": "VENUE_RESOLVED"}
+
+
 def scope(state: Mapping[str, Any]) -> Dict[str, Any]:
     """What a pass covers, read from the ledger. Writes nothing.
 
@@ -420,8 +497,11 @@ def build(state: Mapping[str, Any], rows_by_market: Mapping[str, List[Any]],
             continue
         rows = list(rows_by_market.get(m) or ())
         fills, why = normalise(rows, m)
-        res = VB.market_result(fills, CBA._d(row.get("yes_value")),
-                               feed_complete=feed_complete)
+        yv, src = CBA._d(row.get("yes_value")), "LEDGER"
+        if row.get("yes_value") is None and why is None:
+            vv = venue_yes_value(rows, fills, feed_complete=feed_complete)
+            yv, src = vv["value"], vv["state"]
+        res = VB.market_result(fills, yv, feed_complete=feed_complete)
         booked = row.get("settlement_pnl")
         cmp_ = VB.compare("unreadable" if booked is None else booked, res)
         at_bound = (row.get("pnl_provenance") == VCA.UPPER_BOUND
@@ -437,7 +517,8 @@ def build(state: Mapping[str, Any], rows_by_market: Mapping[str, List[Any]],
             "path": VB.correction_path(
                 cmp_["class"], res, ledger_up=row.get("up_qty"),
                 ledger_dn=row.get("dn_qty"), at_bound=at_bound),
-            "venue_resolution": resolution_check(rows, res)})
+            "venue_resolution": resolution_check(rows, res),
+            "settlement_value_source": src})
     for m in sorted(rows_by_market):
         if m in known:
             continue
@@ -457,13 +538,18 @@ def build(state: Mapping[str, Any], rows_by_market: Mapping[str, List[Any]],
         fills, why = normalise(rows, m)
         #: the ledger never saw this market, so it holds no settlement value
         #: for it. A matched pair needs none; anything else is incomplete.
-        res = VB.market_result(fills, None, feed_complete=feed_complete)
+        #: The venue's own resolution row may state it; fail closed.
+        vv = (venue_yes_value(rows, fills, feed_complete=feed_complete)
+              if why is None else {"value": None, "state": "FILLS_UNREADABLE"})
+        res = VB.market_result(fills, vv["value"],
+                               feed_complete=feed_complete)
         cmp_ = VB.compare(None, res)
         entries.append({
             "market": m, "result": res, "comparison": cmp_, "ledger": None,
             "venue_unreadable_reason": why, "phantom": None,
             "path": VB.correction_path(cmp_["class"], res),
-            "venue_resolution": resolution_check(rows, res)})
+            "venue_resolution": resolution_check(rows, res),
+            "settlement_value_source": vv["state"]})
     summary = VB.summarise(entries)
     resolution: Dict[str, int] = {}
     for e in entries:

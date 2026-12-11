@@ -975,10 +975,20 @@ def market_ledger(state: Mapping[str, Any],
                                  "reason": [str(bad or "FILLS_UNREADABLE")]})
             continue
         worst = min(pos["up_qty"], pos["dn_qty"]) - pos["cost"] - pos["fees"]
+        reason = "RECENT_UNBOOKED_WORST_CASE"
+        if pos["up_qty"] != pos["dn_qty"]:
+            #: the venue's own resolution row, when it names the outcome
+            #: unambiguously; otherwise the worst case stands
+            vv = VBR.venue_yes_value(rows, fills, feed_complete=feed_complete)
+            if vv["value"] is not None:
+                v = vv["value"]
+                worst = (pos["up_qty"] * v + pos["dn_qty"] * (D(1) - v)
+                         - pos["cost"] - pos["fees"])
+                reason = "RECENT_UNBOOKED_VENUE_RESOLVED"
         if worst < 0:
             auto[m] = {"market": m, "usd": worst,
                        "utc_day": _day_of(state, m, rows),
-                       "reason": "RECENT_UNBOOKED_WORST_CASE"}
+                       "reason": reason}
     #: a RESULT correction states the market's verified result. It replaces
     #: the automatic view of that market: delta = result - booked NOW, so a
     #: booking the ledger later fixes itself is not counted a second time.
@@ -1029,6 +1039,34 @@ def market_ledger(state: Mapping[str, Any],
 
 #: rows of the correction diff per log line
 DIFF_ROWS_PER_LINE = 20
+
+#: markets listed per reserve/unverified log line, and lines per emission
+RESERVE_LOG_ROWS_PER_LINE = 25
+RESERVE_LOG_MAX_LINES = 8
+
+
+def reserve_log_lines(ml: Mapping[str, Any]) -> List[Dict[str, Any]]:
+    """Every reserve item and every 'unverified' booking, one compact row
+    per market (market slug, category, amount, reason), split into capped
+    log lines. No order id, trade id or wallet: only the fields below."""
+    rows: List[Dict[str, Any]] = []
+    for i in sorted(ml.get("items") or (), key=lambda i: (i["usd"],
+                                                         str(i.get("market")))):
+        rows.append({"kind": "RESERVE", "market": i.get("market"),
+                     "category": series_of(i.get("market")),
+                     "usd": _s(i["usd"]), "reason": str(i["reason"])[:60]})
+    for u in sorted(ml.get("unverified") or (), key=lambda u: str(u["market"])):
+        rows.append({"kind": "UNVERIFIED", "market": u["market"],
+                     "category": series_of(u["market"]),
+                     "usd": _s(u.get("booked_usd")),
+                     "reason": ",".join(str(r) for r in u["reason"])[:60]})
+    cap = RESERVE_LOG_ROWS_PER_LINE * RESERVE_LOG_MAX_LINES
+    shown, omitted = rows[:cap], max(0, len(rows) - cap)
+    out = []
+    for k in range(0, len(shown), RESERVE_LOG_ROWS_PER_LINE):
+        out.append({"from": k, "total_rows": len(rows), "omitted": omitted,
+                    "rows": shown[k:k + RESERVE_LOG_ROWS_PER_LINE]})
+    return out or [{"from": 0, "total_rows": 0, "omitted": 0, "rows": []}]
 
 
 def correction_diff(state: Mapping[str, Any], journal: "Journal", *,
@@ -1553,7 +1591,8 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
                    position_mismatch_age_s: Any = None,
                    last_cash_verdict: Optional[Mapping[str, Any]] = None,
                    equity_net_of_flows: bool = False,
-                   lane_shares: Any = None
+                   lane_shares: Any = None,
+                   ledger_sink: Optional[Dict[str, Any]] = None
                    ) -> Dict[str, Any]:
     """The canonical snapshot. PURE given its arguments: it reads the
     journal's in-memory view and the store's state mapping and returns a new
@@ -1590,6 +1629,9 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
     open_markets = _open_markets(venue_positions)
     ml = market_ledger(state, by_market, feed_complete=feed_complete, now=now,
                        corrections=corr, open_markets=open_markets)
+    if ledger_sink is not None:
+        #: for the per-market log only; never part of the sealed block
+        ledger_sink["ml"] = ml
     flows = cash_flows(events, fixes)
     today = str(utc_day or now.strftime("%Y-%m-%d"))
     reserve = sum((i["usd"] for i in ml["items"]), D(0))
@@ -1942,7 +1984,9 @@ class Publisher:
                     "verdict": self._cash_verdict[1]}
         mm_age = (None if self._mismatch_since is None
                   else mono - self._mismatch_since)
+        sink: Dict[str, Any] = {}
         snap = build_snapshot(
+            ledger_sink=sink,
             sequence=self.sequence(), journal=self.journal,
             journal_age_s=j_age, full_pass_age_s=f_age,
             position_mismatch_age_s=mm_age if mm_age is not None else 0.0,
@@ -1960,6 +2004,7 @@ class Publisher:
         if rec["cash"].get("evaluated") and "carried_age_s" not in rec["cash"]:
             self._cash_verdict = (mono, dict(rec["cash"]))
         self.last = snap
+        self.last_ledger = sink.get("ml")
         self._built = (fp, mono)
         return snap
 
@@ -2107,6 +2152,11 @@ def step(runner: Any, now: float, *, emit: Any = None,
                 | {"reconciliation": {
                     k: snap["reconciliation"][k]
                     for k in ("status", "reasons", "alerts")}})
+            ml = getattr(pub, "last_ledger", None)
+            if ml is not None:
+                for ln in reserve_log_lines(ml):
+                    emit("L5_ACCOUNT_RESERVE_ITEMS",
+                         dict(ln, sequence=snap["sequence"]))
     except BaseException as exc:                               # noqa: BLE001
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
