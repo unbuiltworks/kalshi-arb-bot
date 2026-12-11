@@ -45,6 +45,8 @@ Capabilities:
     (1 - min_lock, from straddle_max_completed_pair_cost when set), so
     individually hedgeable lots complete even when the blended average
     would not.  Lots unreadable -> blended average (existing basis).
+    Per-lot pricing applies only with lot_completion=1 (default 0: the
+    window-average basis; offline evaluation only, see LOT_VS_AVG.md).
  3. DYNAMIC SIZING.  qty = base * clamp(score_per_ct / ref_edge, min_mult,
     max_mult), capped by depth_frac * visible touch depth, then reduced by
     qty_step until EVERY cap holds with all resting and queued orders:
@@ -94,6 +96,13 @@ DEFAULTS: Dict[str, Decimal] = {
     "hold_margin": D("0"), "max_reprices": D("6"), "min_reprice_s": D("5"),
     "max_age_s": D("20"), "max_adds": D("8"), "min_t_left_s": D("20"),
     "search_ticks": D("6"), "max_book_age_s": D("10"),
+    # OFFLINE-EVALUATION FLAGS, both OFF by default (owner #251, 2026-12-11):
+    # lot_completion=1  price COMPLETION per unmatched lot against the pair
+    #                   cap; 0 (default) -> window-average (blended) basis;
+    # open_from_flat=1  the layer may place ONE small maker OPEN from flat
+    #                   (best-scoring side, clip-sized, same caps); 0
+    #                   (default) -> openings stay with the controller.
+    "lot_completion": D("0"), "open_from_flat": D("0"),
 }
 BOUNDS: Dict[str, Tuple[Decimal, Decimal]] = {
     "adverse": (ZERO, D("0.2")), "p_touch": (D("0.01"), ONE),
@@ -106,6 +115,7 @@ BOUNDS: Dict[str, Tuple[Decimal, Decimal]] = {
     "min_reprice_s": (ZERO, D("300")), "max_age_s": (ONE, D("300")),
     "max_adds": (ZERO, D("50")), "min_t_left_s": (ZERO, D("300")),
     "search_ticks": (ONE, D("30")), "max_book_age_s": (ONE, D("120")),
+    "lot_completion": (ZERO, ONE), "open_from_flat": (ZERO, ONE),
 }
 
 
@@ -228,14 +238,15 @@ def unmatched_lots(raw_inv: Any, inv, heavy: str) -> Optional[List[Tuple[Decimal
 
 
 def completion_plan(raw_inv, inv, light: str, px: Decimal, pair_cap: Decimal,
-                    fee: Decimal) -> Tuple[Decimal, str, Optional[Decimal]]:
+                    fee: Decimal, use_lots: bool = True
+                    ) -> Tuple[Decimal, str, Optional[Decimal]]:
     """(completable qty at px, basis kind, marginal basis) using MARGINAL
     lots; blended average when lots are unreadable."""
     heavy = other(light)
     unm = inv[heavy][0] - inv[light][0]
     if unm <= 0:
         return ZERO, "NONE", None
-    lots = unmatched_lots(raw_inv, inv, heavy)
+    lots = unmatched_lots(raw_inv, inv, heavy) if use_lots else None
     if lots is None:
         avg = inv[heavy][1] / inv[heavy][0]
         return (unm if avg + px + fee <= pair_cap else ZERO), "BLENDED", avg
@@ -295,7 +306,7 @@ def fit_caps(side, px, qty, *, inv, base: List[tuple], room, params,
 
 # ---------------------------------------------------------------- pricing
 def best_price(side, qty, *, inv, raw_inv, bid, ask, p_up, t_in, cfg,
-               pair_cap, fee, completing: bool):
+               pair_cap, fee, completing: bool, use_lots: bool = True):
     """argmax score over the post-only grid (own ask - tick down
     search_ticks below the touch).  Completion prices are bounded by the
     marginal-lot pair cap.  Returns (px, score, qty_completable|None)."""
@@ -308,7 +319,8 @@ def best_price(side, qty, *, inv, raw_inv, bid, ask, p_up, t_in, cfg,
         q = qty
         cq = None
         if completing:
-            cq, _, _ = completion_plan(raw_inv, inv, side, px, pair_cap, fee)
+            cq, _, _ = completion_plan(raw_inv, inv, side, px, pair_cap, fee,
+                                       use_lots=use_lots)
             q = min(qty, cq)
         if q > 0:
             sc = score(side, px, q, inv=inv, bid=bid, ask=ask, p_up=p_up,
@@ -387,7 +399,10 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
     fee = _d(getattr(params, "completion_fee_per_share", ZERO)) or ZERO
     pcc = _d(getattr(params, "straddle_max_completed_pair_cost", ZERO)) or ZERO
     pair_cap = pcc if ZERO < pcc < ONE else D("0.96")
-    tr.update(pair_cap=str(pair_cap), t_in=_q(t_in))
+    ul = cfg["lot_completion"] == ONE
+    ofl = cfg["open_from_flat"] == ONE
+    tr.update(pair_cap=str(pair_cap), t_in=_q(t_in),
+              completion_basis="LOTS" if ul else "BLENDED")
     orders = list(decision.get("orders") or [])
     live_ids = {r["id"] for r in rest}
     cancelled = {o.get("id") for o in orders if isinstance(o, dict) and o.get("op") == "CANCEL"}
@@ -432,7 +447,7 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
                     p_up=pu, t_in=t_in, cfg=cfg)
         bp = best_price(side, r["qty"], inv=inv, raw_inv=raw_inv, bid=bid,
                         ask=ask, p_up=pu, t_in=t_in, cfg=cfg,
-                        pair_cap=pair_cap, fee=fee, completing=rl == "COMPLETE")
+                        pair_cap=pair_cap, fee=fee, completing=rl == "COMPLETE", use_lots=ul)
         if bp is None or bp[0] == r["price"] or bp[1] - cur < cfg["min_gain"]:
             tr["reprice"].append(dict(rec, act="KEEP", score=_q(cur)))
             continue
@@ -477,7 +492,7 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
         replace.pop(side, None)
         bp = best_price(side, q0, inv=inv, raw_inv=raw_inv, bid=bid, ask=ask,
                         p_up=pu, t_in=t_in, cfg=cfg, pair_cap=pair_cap,
-                        fee=fee, completing=rl == "COMPLETE")
+                        fee=fee, completing=rl == "COMPLETE", use_lots=ul)
         cur = score(side, px, q0, inv=inv, bid=bid, ask=ask, p_up=pu,
                     t_in=t_in, cfg=cfg)
         npx, sc = px, cur
@@ -489,7 +504,8 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
         if dep is not None and dep > 0 and mult > ONE:
             tgt = max(q0, min(tgt, cfg["depth_frac"] * dep))
         if rl == "COMPLETE":
-            cq, kind, mb = completion_plan(raw_inv, inv, side, npx, pair_cap, fee)
+            cq, kind, mb = completion_plan(raw_inv, inv, side, npx, pair_cap, fee,
+                                           use_lots=ul)
             rec.update(basis_kind=kind, marginal_basis=_q(mb), completable=str(cq))
             if cq > 0:
                 tgt = min(tgt, cq)
@@ -519,12 +535,12 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
     if heavy is not None:
         light = other(heavy)
         r_q = inv[heavy][0] - inv[light][0]
-        lots = unmatched_lots(raw_inv, inv, heavy)
+        lots = unmatched_lots(raw_inv, inv, heavy) if ul else None
         mb = lots[0][1] if lots else inv[heavy][1] / inv[heavy][0]
         hold_ev = r_q * (fair(heavy, pu, bid, ask) - mb)
         bpc = best_price(light, r_q, inv=inv, raw_inv=raw_inv, bid=bid, ask=ask,
                          p_up=pu, t_in=t_in, cfg=cfg, pair_cap=pair_cap,
-                         fee=fee, completing=True)
+                         fee=fee, completing=True, use_lots=ul)
         if bpc is not None and bpc[1] > cfg["hold_margin"]:
             pol = "WORK_COMPLETION"
         elif hold_ev > 0:
@@ -540,9 +556,23 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
     n_live = len(rest) - len(new_cancels)
     sides_busy = {s for s, _, _ in base_rest} | {s for s, _, _ in queued} | hold
     sent = (window_sent or 0) + sum(1 for o in out if isinstance(o, dict) and o.get("op") == "PLACE")
+    open_side = None
+    if ofl and inv[UP][0] == 0 and inv[DOWN][0] == 0 and not sides_busy \
+            and not replace and st.get("opens", 0) < 1:
+        clip0 = _d(getattr(params, "clip_usd", None)) or D("0.10")
+        cands = []
+        for s_ in SIDES:
+            q_ = _floor_step(clip0 / max(touch[s_][0], TICK), TICK)
+            b_ = best_price(s_, q_, inv=inv, raw_inv=raw_inv, bid=bid, ask=ask,
+                            p_up=pu, t_in=t_in, cfg=cfg, pair_cap=pair_cap,
+                            fee=fee, completing=False) if q_ > 0 else None
+            if b_ is not None:
+                cands.append((b_[1], s_))
+        if cands:
+            open_side = max(cands)[1]
     for side in SIDES:
         rl = role(side)
-        if rl == "OPEN" and side not in replace:
+        if rl == "OPEN" and side not in replace and side != open_side:
             continue                              # openings stay with the controller
         why = None
         if side in sides_busy:
@@ -575,7 +605,7 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
             continue
         bp = best_price(side, q0, inv=inv, raw_inv=raw_inv, bid=bid, ask=ask,
                         p_up=pu, t_in=t_in, cfg=cfg, pair_cap=pair_cap,
-                        fee=fee, completing=rl == "COMPLETE")
+                        fee=fee, completing=rl == "COMPLETE", use_lots=ul)
         rec = {"side": side, "role": rl, "replacement": side in replace}
         if bp is None or (bp[1] / q0 <= cfg["min_score"] and side not in replace):
             tr["adds"].append(dict(rec, act="NO_POSITIVE_SCORE",
@@ -610,6 +640,8 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
         sides_busy.add(side)
         if side not in replace and rl != "COMPLETE":
             st["adds"] += 1
+        if rl == "OPEN" and side not in replace:
+            st["opens"] = st.get("opens", 0) + 1
         tr["adds"].append(dict(rec, act="REPLACE" if side in replace else "ADD",
                                px=str(npx), qty=str(x), score=_q(sc), binding=bwhy))
     res = dict(decision)

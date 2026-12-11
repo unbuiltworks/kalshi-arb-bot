@@ -439,3 +439,19 @@ def test_replay_eval_runs_on_fixture():
         rows = mod.run(["tests/fixtures/l5_btc5m_capacity_sample.log"], model)
         assert rows and all({"base", "cand"} <= set(r) for r in rows)
         assert "MODELLED" in mod.summarize(rows, "F", model)
+
+
+def test_offline_flags_default_off_and_bounded():
+    cfg = AX.config({"L5_BTC5M_ACCUM_CTRL": "ON"})
+    assert cfg["lot_completion"] == 0 and cfg["open_from_flat"] == 0
+    assert AX.config({"L5_BTC5M_ACCUM_CTRL": "ON",
+                      "L5_BTC5M_ACCUM_CTRL_PARAMS": "lot_completion=2"}) is None
+
+
+def test_completion_plan_use_lots_false_is_blended():
+    lots = [["0.10", "0.070"], ["0.10", "0.030"]]
+    i = inv((D("0.20"), D("0.100")), (D("0.10"), D("0.025")), up_lots=lots)
+    ii = {"UP": (D("0.20"), D("0.100")), "DOWN": (D("0.10"), D("0.025"))}
+    q, kind, _ = AX.completion_plan(i, ii, "DOWN", D("0.60"), D("0.96"), D("0"),
+                                    use_lots=False)
+    assert kind == "BLENDED" and q == 0
