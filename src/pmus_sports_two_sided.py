@@ -6716,8 +6716,7 @@ class Engine:
                 self._cancel_legs(s, opn)
             flat = D(str(mk["pos"]["YES"])) == 0 and \
                 D(str(mk["pos"]["NO"])) == 0
-            if flat and not any(o.get("open")
-                                for o in mk["orders"].values()):
+            if flat and self.release_blocker(s) is None:
                 mk["done"] = True
                 mk["released_flat"] = now
                 # the live tag goes (reward_led_tags keep it for the
@@ -7051,7 +7050,7 @@ class Engine:
             mk = self.b.m(s)
             if D(str(mk["pos"]["YES"])) != 0 or \
                     D(str(mk["pos"]["NO"])) != 0 or \
-                    any(o.get("open") for o in mk["orders"].values()):
+                    self.release_blocker(s) is not None:
                 continue
             ts = self.rl_trading_score(s)
             if ts < rl_score:
@@ -7862,6 +7861,68 @@ class Engine:
     def full(self) -> bool:
         return self.slots_used() >= MAX_MARKETS or \
             len(self.sports_active()) >= MAX_TRACKED
+
+    def release_blocker(self, slug: str) -> Optional[str]:
+        """Why `slug` may NOT be released (marked done), or None. LIVE
+        2026-11-17 aec-itfwo-carlee-varpan: the market was released flat,
+        then a resting order of ours filled 5 contracts that never became a
+        FILL row (book $4.00 too high). A market is released only when no
+        order of ours can still fill in it: none open in the book (a cancel
+        the venue has accepted but not applied stays open, see
+        Venue.status_from) and no submission whose outcome is unknown."""
+        mk = self.b.m(slug)
+        if any(o.get("open") for o in (mk.get("orders") or {}).values()):
+            return "order_open_or_cancel_pending"
+        try:
+            if self.reserved_orders(slug):
+                return "submission_unresolved"
+        except Exception:                                 # noqa: BLE001
+            return "reservations_unreadable"
+        return None
+
+    def poll_released_orders(self) -> int:
+        """Fills on orders in markets already marked done. step_market runs
+        for active markets only, so before this an order still open in a
+        released market (an orphan adopted into it, a cancel still pending,
+        a cancel that raised) was never read again and a fill on it was
+        lost. Every such order is read exactly; a fill is recorded as any
+        other (FILL row, position, cost). A market that was released FLAT
+        and now holds contracts is made active again so its inventory is
+        managed and counted; a closed market stays closed. Returns the
+        number of late fills recorded."""
+        n = 0
+        for slug, mk in list((self.b.d.get("markets") or {}).items()):
+            if not mk.get("done"):
+                continue
+            opn = [(oid, o) for oid, o in (mk.get("orders") or {}).items()
+                   if o.get("open")]
+            if not opn:
+                continue
+            for oid, o in opn:
+                before = D(str(o.get("filled") or "0"))
+                try:
+                    st = self.v.status(oid)
+                except Exception as exc:                  # noqa: BLE001
+                    log("released_order_poll_error", slug=slug,
+                        order_id=oid, err=str(exc)[:160])
+                    continue
+                self._record_fill(slug, o["side"], oid, st)
+                o["open"] = st["open"]
+                if D(str(o.get("filled") or "0")) > before:
+                    n += 1
+                    reopen = mk.get("released_flat") is not None and \
+                        not mk.get("closed")
+                    log("LATE_FILL_AFTER_RELEASE", slug=slug, side=o["side"],
+                        qty=str(D(str(o.get("filled") or "0")) - before),
+                        pos=mk["pos"], reactivated=reopen,
+                        label="fill on an order of a market already marked "
+                              "done; recorded as a FILL")
+                    if reopen:
+                        mk["done"] = False
+                        mk.pop("released_flat", None)
+                        mk.pop("idle_since", None)
+            self.b.save()
+        return n
 
     def _record_fill(self, slug: str, side: str, oid: str, st: Dict) -> None:
         Engine._hs_risk_dirty(self, "fill")
@@ -11550,7 +11611,8 @@ class Engine:
                     any(o.get("open") for _oid, o in stale):
                 return       # a fill raced the cancel, or still pending
         if y == 0 and n == 0 and not keep and \
-                str(block or "").startswith("late:"):
+                str(block or "").startswith("late:") and \
+                self.release_blocker(slug) is None:
             mk["done"] = True
             self.b.save()
             log("released_flat_market", slug=slug, pos=mk["pos"],
@@ -15218,7 +15280,7 @@ class Engine:
                 # RN1_PAUSE_ROTATE_S: a paused flat market frees its slot
                 limit = max(15.0, min(limit, RN1_PAUSE_ROTATE_S))
             if now - float(idle) > limit and \
-                    not any(o.get("open") for o in mk["orders"].values()):
+                    self.release_blocker(slug) is None:
                 mk["done"] = True
                 mk["released_flat"] = now
                 self.b.save()
@@ -20509,7 +20571,7 @@ class Engine:
                               "idle; it is not released")
                 return
             if now - float(idle) > 120.0 and \
-                    not any(o.get("open") for o in mk["orders"].values()):
+                    self.release_blocker(slug) is None:
                 mk["done"] = True
                 mk["released_flat"] = now
                 self.b.save()
@@ -22283,7 +22345,7 @@ class Engine:
                 if _alt is not None:
                     _lim = min(_lim, max(0.0, L5_BRAIN_RELEASE_S))
             if now - float(idle) > _lim and \
-                    not any(o.get("open") for o in mk["orders"].values()):
+                    self.release_blocker(slug) is None:
                 if _alt is not None and now - float(idle) <= 120.0:
                     log("L5_BRAIN_RELEASE", slug=slug, alternative=_alt,
                         idle_s=round(now - float(idle), 1),
@@ -22621,7 +22683,8 @@ class Engine:
                 # flat and out of band/too wide: free the slot for another
                 # live market after 2 minutes (pairs already locked stay).
                 idle = mk.setdefault("idle_since", time.time())
-                if time.time() - float(idle) > 120:
+                if time.time() - float(idle) > 120 and \
+                        self.release_blocker(slug) is None:
                     mk["done"] = True
                     self.b.save()
                     log("released_flat_market", slug=slug, pos=mk["pos"],
@@ -23533,7 +23596,7 @@ class Engine:
                 err=str(exc)[:160])
             return None
         if D(str(mk["pos"]["YES"])) != 0 or D(str(mk["pos"]["NO"])) != 0 \
-                or any(o.get("open") for o in mk["orders"].values()):
+                or self.release_blocker(slug) is not None:
             log("live_first_yield_kept", slug=slug, for_slug=cand,
                 pos=mk["pos"], label="a fill raced the cancel or an order "
                                      "is still open: market kept")
@@ -25432,6 +25495,11 @@ class Engine:
                         err=type(exc).__name__)
             if latched:
                 self.enforce_lock()
+            try:
+                self.poll_released_orders()
+            except Exception as exc:                      # noqa: BLE001
+                log("released_order_poll_error", at="service_pass",
+                    err=f"{type(exc).__name__}:{str(exc)[:160]}")
             for slug in ([] if latched else list(self.active())):
                 if self.stop:
                     break
@@ -26084,6 +26152,11 @@ class Engine:
                 if latched:
                     self.enforce_lock()             # cancel what rests, now
                 EVC.set_active(self.active())       # evidence scope only
+                try:
+                    self.poll_released_orders()
+                except Exception as exc:              # noqa: BLE001
+                    log("released_order_poll_error",
+                        err=f"{type(exc).__name__}:{str(exc)[:160]}")
                 for slug in ([] if latched else self.active()):
                     if self.stop:
                         break
