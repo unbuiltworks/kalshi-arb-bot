@@ -1,4 +1,11 @@
-# Owner approval queue (consolidated) — updated 2026-12-11 20:30Z
+# Owner approval queue (consolidated) — updated 2026-12-11 20:45Z
+
+## Current state (2026-12-11 20:45Z)
+- Owner-approved 20:45Z campaign btc5m-integ24-20261211-2045z NOT started: a Railway call stalled 11 min, so watchdog/lane could not be verified before 20:45Z; no late start. Lane remains on a6c3a24e in MONITOR (envelope expired 20:30Z, not latched); arming variables reset to disarmed (L5_BTC5M_LIVE empty, L5_SHADOW_ONLY=1). Watchdog unchanged. Nothing deployed, armed or traded.
+
+## Pending owner decision (20:45Z)
+1. Replacement campaign btc5m-integ24-20261211-2105z on e8fe8226, 21:05-23:05Z, 24 windows, nonce btc5m-integ24-20261211-2105z-appr-6795ce1a; identical settings and limits to the approved 20:45Z package (SEG_SIZING ON, DYN_SIZE ON, MAKER_EXEC FACTORIAL, sequencing gate); only ids/nonces/expiry differ.
+
 
 ## Current state (2026-12-11 20:30Z)
 - Campaign btc5m-dsob24-20261211-1830z (release a6c3a24e, 18:30-20:30Z): every window closed with still_open []; no halt. Campaign-loss gate gross losses $0.0941 of $2.00 at 19:44Z (gross basis, losing rows only); UTC-day realized net +$0.1049 at 20:21Z (net basis, publisher). Gross vs net reported separately; final per-window settlement after all 24 resolve.
