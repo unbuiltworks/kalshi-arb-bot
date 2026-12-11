@@ -188,3 +188,11 @@ Account figures are kept out of this public file and are in the private session 
 - The gap is driven by A 0740z (−0.0624 one-sided residual), which FCV would not have prevented. B's top wins do not depend on FCV.
 - Status: FCV remains a default-off candidate. Not recommended for promotion on this evidence.
 - In progress offline: default-off Win-Win residual-stop gate (dev/l5-btc5m-resid-stop). No approval requested yet.
+
+## 2026-12-11 09:45Z — residual-stop gate (c7799e74, dev/l5-btc5m-resid-stop): NOT RECOMMENDED
+- Default-off flag L5_BTC5M_WINWIN_RESID_STOP_QTY.
+- Modelled replay on the FCV campaign, by threshold:
+  - 0.10: −0.0137, equal to random thinning.
+  - 0.20: −0.0144, worse than 95% of random draws.
+  - 0.30: never fires.
+- It trims profitable cheap pre-completion adds, e.g. 0725z. Kept as a shadow diagnostic only. No approval requested.
