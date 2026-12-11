@@ -75,6 +75,7 @@ from src import l5_origin as ORIGIN
 from src import l5_persistent_mode as PMODE
 from src import l5_shared_reservation as RESV
 from src import l5_btc5m_attribution as ATTR
+from src import l5_btc5m_hard_expiry as HX
 
 D = Decimal
 ZERO = D("0")
@@ -3423,6 +3424,12 @@ class Btc5mExecutor:
             return "NOW_UNREADABLE"
         if at > deadline:
             return "NOT_AFTER_PASSED"
+        #: HARD CAMPAIGN EXPIRY: the MIN of every configured deadline (env
+        #: and documents), and no order for a window that ends after it.
+        #: See src/l5_btc5m_hard_expiry.py (incident 2026-12-11).
+        hx = HX.refusal(market, at)
+        if hx:
+            return hx
         if live_halt_engaged():
             return HALT_ENV
         if shadow_only_engaged():
@@ -4894,6 +4901,14 @@ class Btc5mExecutor:
                         "market": market,
                         "at": now.isoformat() if now is not None else None,
                         "logged": False}
+        #: HARD CAMPAIGN EXPIRY, every step and independent of any order
+        #: attempt: past the effective expiry (or with an unreadable
+        #: deadline) our resting orders are cancelled by exact id and the
+        #: durable state leaves ARMED, so a restart cannot resume. Every
+        #: submit is refused by `arming_refusal` (the `_place` gate);
+        #: polling and reconciliation go on. Nothing here re-arms.
+        if now is not None and HX.passed(now):
+            self._hard_expiry_unwind(now, report)
         #: CAMPAIGN TERMINAL: once the campaign loss halt has refused as
         #: exhausted, nothing is decided or submitted again by this
         #: process. Our resting orders are withdrawn by exact id and the
@@ -5189,6 +5204,61 @@ class Btc5mExecutor:
         if getattr(self, "_campaign_terminal", None) is not None:
             self._campaign_terminal_unwind(now, report)
         return done()
+
+    def _hard_expiry_unwind(self, now: dt.datetime,
+                            report: Dict[str, Any]) -> None:
+        """Past the hard expiry: cancel every resting order of ours by
+        exact id (`_cancel`, which re-reads and books racing fills), latch
+        the durable state once per process, report it. Sends no order."""
+        why = HX.passed(now)
+        cancelled, unresolved = [], []
+        for coid in sorted(self.live_orders()):
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused") or res.get("read_error") \
+                    or not res.get("terminal"):
+                unresolved.append(coid)
+            else:
+                cancelled.append(coid)
+                report["cancelled"].append(res)
+        if cancelled:
+            self._refresh_halt()
+            self._save_or_halt()
+        latch = getattr(self, "_hard_expiry_state", None)
+        if latch is None:
+            latch = self._hard_expiry_state = self._hard_expiry_latch(now, why)
+            try:
+                print("L5_BTC5M_CAMPAIGN_HARD_EXPIRY %s" % json.dumps(
+                    dict(latch, cancelled_now=cancelled,
+                         still_open=unresolved),
+                    sort_keys=True, default=str), flush=True)
+            except Exception:                                  # noqa: BLE001
+                pass
+        report["hard_expiry"] = dict(latch, cancelled_now=cancelled,
+                                     still_open=unresolved, can_submit=False)
+
+    @staticmethod
+    def _hard_expiry_latch(now: dt.datetime, why: str) -> Dict[str, Any]:
+        """ARMED -> MONITOR, durably, at the hard expiry. A latch (HALTED /
+        STOPPED) is never overwritten; MONITOR re-arms only through a new
+        `enter_armed`, which itself refuses past the hard expiry."""
+        eff = HX.effective()
+        out: Dict[str, Any] = {
+            "reason": why, "binding": eff.get("binding"),
+            "expiry_utc": (eff["expiry"].isoformat()
+                           if eff.get("expiry") else None),
+            "state_before": None, "state_written": None}
+        try:
+            st = PMODE.read_state()
+            out["state_before"] = st.get("state")
+            if st.get("ok") and st.get("state") == PMODE.ARMED:
+                w = PMODE.write_state(
+                    PMODE.MONITOR, why="%s:%s" % (why, out["expiry_utc"]),
+                    now=now)
+                out["state_written"] = PMODE.MONITOR if w.get("ok") else (
+                    "WRITE_FAILED:%s" % w.get("reason"))
+        except Exception as exc:                               # noqa: BLE001
+            out["state_written"] = "ERROR:%s" % type(exc).__name__
+        return out
 
     def _campaign_terminal_unwind(self, now: Optional[dt.datetime],
                                   report: Dict[str, Any]) -> None:

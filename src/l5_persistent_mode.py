@@ -736,6 +736,21 @@ def enter_armed(*, raw_campaign: Any, first_window_utc: Any, not_after_utc: Any,
     if first < at:
         return no("CAMPAIGN_ALREADY_STARTED",
                   first_window_utc=first.isoformat(), now=at.isoformat())
+    #: HARD CAMPAIGN EXPIRY (src/l5_btc5m_hard_expiry.py): never arm past
+    #: it, never arm a campaign that outlives it. No auto-rearm.
+    from src import l5_btc5m_hard_expiry as HX
+    _hx = HX.effective()
+    if not _hx["ok"]:
+        return no(HX.UNREADABLE, why=_hx["why"])
+    if _hx["expiry"] is not None:
+        if at >= _hx["expiry"]:
+            return no(HX.EXPIRED, hard_expiry=_hx["expiry"].isoformat(),
+                      binding=_hx["binding"])
+        if end > _hx["expiry"]:
+            return no("CAMPAIGN_OUTLIVES_HARD_EXPIRY",
+                      campaign_end=end.isoformat(),
+                      hard_expiry=_hx["expiry"].isoformat(),
+                      binding=_hx["binding"])
     exp = scope.get("expires_utc")
     if exp:
         env_exp = _utc(exp)

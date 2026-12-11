@@ -1107,7 +1107,10 @@ class TestIsolationOfTheModule:
             # `l5_btc5m_attribution` is arithmetic on fills already booked:
             # it imports only `decimal` and `typing`, reads nothing and
             # decides nothing (pinned in test_l5_btc5m_attribution.py).
-            "l5_btc5m_attribution as ATTR"]
+            "l5_btc5m_attribution as ATTR",
+            # `l5_btc5m_hard_expiry` is stdlib-only date arithmetic over
+            # the lane's own env/documents; it can only REFUSE.
+            "l5_btc5m_hard_expiry as HX"]
 
     def test_it_calls_only_the_six_transport_methods(self):
         """Five since this module was written, plus `account` -- the cash

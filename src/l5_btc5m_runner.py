@@ -5893,7 +5893,14 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             #: exactly what MONITOR means, and because ARMED must keep
             #: its single writer. The latch states are untouched: this
             #: never runs over a HALT or a STOP, which exit earlier.
-            _na = (os.getenv(X.NOT_AFTER_ENV) or "").strip()
+            #: HARD CAMPAIGN EXPIRY: the loop ends at the EARLIEST
+            #: configured deadline (src/l5_btc5m_hard_expiry.py), not only
+            #: NOT_AFTER; an unreadable source reads as unreadable here.
+            from src import l5_btc5m_hard_expiry as _HX
+            _hxe = _HX.effective()
+            _na = ((_hxe["expiry"].isoformat() if _hxe["expiry"] else
+                    (os.getenv(X.NOT_AFTER_ENV) or "").strip())
+                   if _hxe["ok"] else _HX.UNREADABLE)
             if _na:
                 _end = _utc_or_none(_na)
                 if _end is None:

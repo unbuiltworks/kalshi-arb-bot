@@ -41,6 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src import l5_behaviour_probe as PROBE            # noqa: E402
 from src import l5_btc5m_campaign_preflight as PRE     # noqa: E402
 from src import l5_btc5m_execution as X                # noqa: E402
+from src import l5_btc5m_hard_expiry as HX             # noqa: E402
 from src import l5_campaign_approval as CA             # noqa: E402
 from src import l5_persistent_mode as PMODE            # noqa: E402
 
@@ -246,7 +247,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           dynamic_accum: bool = False, dynamic_valuation: str = None,
           exposure_usd=None, daily_loss_usd=None, unmatched_usd=None,
           orders_per_window=None, max_submissions=None, max_replace=None,
-          stop_k=None, stop_usd=None) -> dict:
+          stop_k=None, stop_usd=None, hard_expiry=None) -> dict:
     loss, wloss = loss_limits(loss_usd, window_loss_usd)
     expo = exposure_limit(exposure_usd)
     daily = daily_limit(daily_loss_usd, loss, expo)
@@ -277,6 +278,18 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         raise SystemExit("T0 must be a 5-minute window start")
     starts = [t0 + i * WINDOW for i in range(n)]
     end = starts[-1] + WINDOW
+    #: HARD EXPIRY (incident 2026-12-11: owner end 01:00Z, package
+    #: regenerated for a later T0 printed 01:25Z everywhere). The owner's
+    #: authorized end, when given, must be EXACTLY the package end: a
+    #: package that outlives it is refused, never silently truncated.
+    if hard_expiry is not None:
+        hx = hard_expiry if isinstance(hard_expiry, dt.datetime) \
+            else _parse_t(str(hard_expiry))
+        if hx != end:
+            raise SystemExit(
+                "OWNER_HARD_EXPIRY_DIFFERS_FROM_PACKAGE_END: owner %s, last "
+                "window ends %s; get a new owner approval for the new start"
+                % (_z(hx), _z(end)))
     tag = campaign_id.strip()
     nonce = lambda k: "%s-%s-%s" % (tag, k, secrets.token_hex(4))  # noqa: E731
     envelope = {
@@ -292,6 +305,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
     approval = {
         "approved": True, "nonce": nonce("appr"), "series": SERIES,
         "issued_utc": _z(issued), "expires_utc": _z(end),
+        "hard_expiry_utc": _z(end),
         "starts_utc": _z(t0), "last_open_utc": _z(starts[-1]),
         "window_starts": [_z(t) for t in starts],
         "max_windows": n,
@@ -325,6 +339,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "L5_BTC5M_CAMPAIGN_LOSS_HALT": c(halt),
         "L5_BTC5M_NOT_AFTER": _z(end),
         "L5_LIVE_AUTH_NOT_AFTER": _z(end),
+        HX.HARD_EXPIRY_ENV: _z(end),
         # D2: printed so the env budget can never silently differ from the
         # approved count (2026-12-09: a stale 12 bound a 24-window approval)
         "L5_LIVE_AUTH_MAX_WINDOWS": str(n),
@@ -486,6 +501,9 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     na = X._parse_utc(pkg["L5_BTC5M_NOT_AFTER"])
     if na != starts[-1] + WINDOW:
         bad.append(("not_after", None, "NOT_THE_LAST_WINDOW_END"))
+    #: one campaign, one end: every document's deadline, the owner's hard
+    #: expiry and the last window end must agree
+    bad += HX.package_failures(pkg)
     # the durable arming transition, against a throwaway state file
     with tempfile.TemporaryDirectory() as d:
         r = PMODE.enter_armed(
@@ -611,6 +629,10 @@ def main(argv=None) -> int:
     ap.add_argument("--accumulation", action="store_true",
                     help="24-window maker-only campaign alternating "
                          "BASELINE / ACCUMULATION, baseline first")
+    ap.add_argument("--hard-expiry", default=None,
+                    help="the OWNER-AUTHORIZED campaign end, UTC; the "
+                         "package is refused unless the last window ends "
+                         "exactly then")
     ap.add_argument("--live-max-windows", default=None,
                     help="the L5_LIVE_AUTH_MAX_WINDOWS value currently set "
                          "on the lane, as the operator reports it; the "
@@ -711,7 +733,8 @@ def main(argv=None) -> int:
                 orders_per_window=a.orders_per_window,
                 max_submissions=a.max_submissions, max_replace=a.max_replace,
                 stop_k=a.stop_consecutive_losses,
-                stop_usd=a.stop_loss_per_window_usd)
+                stop_usd=a.stop_loss_per_window_usd,
+                hard_expiry=a.hard_expiry)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
@@ -729,6 +752,10 @@ def main(argv=None) -> int:
                                      live_env_max_windows=a.live_max_windows)
     print(json.dumps({
         "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
+        "hard_expiry_utc": pkg[HX.HARD_EXPIRY_ENV],
+        "hard_expiry_source": ("OWNER (--hard-expiry)" if a.hard_expiry
+                               else "DERIVED FROM T0 -- NOT OWNER-CONFIRMED; "
+                                    "pass --hard-expiry"),
         "campaign_document_sha256": PROBE.campaign_document_sha256(
             pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"]),
         "variables": pkg,
