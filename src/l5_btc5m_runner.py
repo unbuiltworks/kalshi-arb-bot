@@ -805,6 +805,60 @@ def rearm_after_superseded(armed: Any, stale: Any, ceremony: Any
     return ceremony()
 
 
+def chain_handoff(*, armed: Any, predecessor_end: Optional[dt.datetime],
+                  ex: Any, emit: Callable[[str, Any], None],
+                  now: Optional[dt.datetime] = None,
+                  env: Optional[Mapping[str, str]] = None,
+                  execve: Optional[Callable[..., Any]] = None
+                  ) -> Dict[str, Any]:
+    """PRE-APPROVED SUCCESSOR HANDOFF (src/l5_btc5m_chain.py; default OFF).
+
+    Called ONLY from the clean CAMPAIGN_ENDED path, after MONITOR was
+    written. Re-executes this process with the successor's documents; the
+    new image arms only through the unchanged boot ceremony. Returns (if
+    it returns at all) the refusal, and the caller carries on exactly as
+    without the feature.
+    """
+    import sys
+    from src import l5_btc5m_chain as CH
+    e = dict(os.environ if env is None else env)
+    if not CH.enabled(e):
+        return {"go": False, "reason": "CHAIN_DISABLED"}
+    at = now or dt.datetime.now(UTC)
+    plan = CH.plan_handoff(
+        e, now=at, predecessor_end=predecessor_end,
+        armed_this_boot=bool(isinstance(armed, Mapping)
+                             and armed.get("ok") is True))
+    if plan.get("go"):
+        st = PMODE.read_state()
+        if not st.get("ok") or st.get("state") != PMODE.MONITOR:
+            plan = {"go": False, "reason": "STATE_NOT_MONITOR:%s"
+                    % (st.get("state") if st.get("ok") else st.get("reason"))}
+    emit("L5_BTC5M_CHAIN_HANDOFF", {
+        k: v for k, v in plan.items() if k != "env"} | {
+        "utc": at.isoformat(), "predecessor_end": (
+            predecessor_end.isoformat() if predecessor_end else None)})
+    if not plan.get("go"):
+        return plan
+    t = getattr(ex, "transport", None)
+    if t is not None:
+        try:
+            t.disarm("BTC5M_CHAIN_HANDOFF")
+        except Exception:                                      # noqa: BLE001
+            pass
+        if bool(getattr(t, "armed", False)):
+            return {"go": False, "reason": "TRANSPORT_STILL_ARMED"}
+    try:
+        sys.stdout.flush()
+        sys.stderr.flush()
+    except Exception:                                          # noqa: BLE001
+        pass
+    (execve or os.execve)(sys.executable,
+                          [sys.executable, "-u", "-m", "src.l5_btc5m_runner"],
+                          plan["env"])
+    return plan
+
+
 def resident_state_fields() -> Dict[str, Any]:
     """The stored state, for the resident line. Never raises.
 
@@ -6514,6 +6568,11 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                           "note": ("the campaign window has passed; the lane "
                                    "is DISARMED and stops rolling windows"),
                           "resident": resident_when_disarmed()})
+                    #: PRE-APPROVED SUCCESSOR (default OFF): re-exec into
+                    #: the successor's documents, which then go through
+                    #: the full boot ceremony. See src/l5_btc5m_chain.py.
+                    chain_handoff(armed=_armed, predecessor_end=_end,
+                                  ex=ex, emit=emit)
                     if not resident_when_disarmed():
                         return 0
                     #: STAY READABLE. See `resident_after_campaign`: no

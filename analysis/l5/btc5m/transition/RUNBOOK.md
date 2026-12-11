@@ -82,6 +82,36 @@ The watchdog is never redeployed while the predecessor is armed (step 2
 starts after its expiry), so with default margins a back-to-back successor
 starts no earlier than previous expiry + 10 minutes (e.g. 23:10Z -> 23:20Z).
 
+### Pre-approved successor chain (`--chain`, default OFF)
+
+Removes the redeploys between two campaigns **when both are owner-approved
+before the predecessor is deployed armed**. Gap: one window (T0 = previous
+expiry + 5 min). Not usable for a successor decided after the predecessor
+arms; that case keeps the timeline above (~10 min with default margins).
+
+Mechanism:
+- Lane: `L5_BTC5M_CHAIN_SUCCESSOR=ON` and `L5_BTC5M_SUCCESSOR_CAMPAIGN`
+  (JSON of the successor's envelope, approval, probe, loss halt, doc sha and
+  deadlines only) are staged with the predecessor. Only on the clean
+  `CAMPAIGN_ENDED` path (after the predecessor's hard expiry, MONITOR
+  written, and the predecessor armed in this same boot) the runner
+  `execve`s itself with the successor documents. The new image runs the
+  unchanged boot: STORED_STATE, PREARM_WATCHDOG, PREARM_HEADROOM,
+  `enter_armed`. One link only; a crash/restart never hands over.
+- Watchdog: `L5_WATCHDOG_BTC5M_SUCCESSOR={"start_utc":T0,"hard_expiry_utc":E2}`
+  next to the predecessor's `L5_WATCHDOG_BTC5M_HARD_EXPIRY_UTC=E1`. E1 is
+  enforced on every order until T0 and on every order created before T0
+  afterwards; E2 on everything from E2. Unreadable: ignored (E1 governs).
+- Successor loss halt: `started_utc = issued_utc = T0`, so predecessor
+  windows settled before T0 never count against it.
+
+Limits that still bind: the approval cap (`MAX_CAMPAIGN_S` = 4 h from
+`issued_utc` to hard expiry) means 24+24 windows cannot be chained (the
+successor would have to be issued after the predecessor arms); 12+24,
+24+12 and 12+12 fit. The tool refuses otherwise. A ceiling-allowance
+document naming the predecessor's campaign id makes the successor refuse.
+Run the tool with `--chain`; follow `checklist` in its output.
+
 ## Deploy sequencing (from deploy_sequencing/RUNBOOK.md)
 
 **Why this exists.** On 2026-12-11 at 18:09Z the BTC5m lane (`src/l5_btc5m_runner.py`, release `a6c3a24e`) and the halt watchdog (`scripts/l5_halt_watchdog.py`) were redeployed at the same moment. The lane booted and armed. It then read the watchdog's shared halt record while the watchdog was restarting, got `HALT:halt_state_unavailable`, and durably latched (`src/l5_persistent_mode.py`). A campaign was lost. The latch was the correct safety response and has not been weakened.

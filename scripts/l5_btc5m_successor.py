@@ -44,6 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import l5_btc5m_arming_package as A                     # noqa: E402
 from src import l5_btc5m_hard_expiry as HX              # noqa: E402
 from src import l5_watchdog as WD                       # noqa: E402
+from src import l5_btc5m_chain as CH                    # noqa: E402
 
 ENV_KEY = "L5_PERSISTENT_ENVELOPE"
 APPR_KEY = "L5_CAMPAIGN_APPROVAL_BTC5M"
@@ -78,6 +79,13 @@ DEFAULT_LANE_BUILD_S = 300      # lane build + boot + PREARM + ARM + PLAN
 DEFAULT_WATCHDOG_BUILD_S = 240  # watchdog build + boot + first fresh sweep
 DEFAULT_STAGE_S = 120           # stage + double-check variables
 DEFAULT_POST_EXPIRY_S = 60      # predecessor past hard expiry + grace
+
+
+#: --chain: the successor's first window is the window AFTER the
+#: predecessor's hard expiry (enter_armed refuses a first window that has
+#: already started, and the handoff runs only after the expiry).
+CHAIN_MIN_GAP_S = 300
+CHAIN_KEYS = (CH.FLAG_ENV, CH.BUNDLE_ENV, CH.CHAINED_FROM_ENV)
 
 
 class Refusal(SystemExit):
@@ -207,11 +215,64 @@ def checklist(t0, prev_expiry, issued, *, lane_build_s, watchdog_build_s,
     return steps, wd_earliest, wd_dl, earliest_t0
 
 
+def chain_package(prev, succ, *, t0, prev_expiry, expiry, campaign_id):
+    """The --chain deltas: staged WITH THE PREDECESSOR'S OWN DEPLOY.
+
+    Self-checked with the lane's own `plan_handoff` at the predecessor's
+    expiry and with the watchdog's own parser, so the tool can never emit
+    a bundle the lane or the watchdog would read differently.
+    """
+    z = A._z
+    bundle = {k: succ[k] for k in sorted(CH.ALLOWED) if k in succ}
+    wd = json.dumps({"start_utc": z(t0), "hard_expiry_utc": z(expiry)},
+                    separators=(",", ":"))
+    lane = {CH.FLAG_ENV: "ON",
+            CH.BUNDLE_ENV: json.dumps(bundle, separators=(",", ":"),
+                                      sort_keys=True)}
+    sim = {**prev, **ARMING_DELTA, **lane}
+    v = CH.plan_handoff(sim, now=prev_expiry, armed_this_boot=True,
+                        predecessor_end=prev_expiry)
+    if not v.get("go"):
+        _refuse("lane would refuse the successor bundle: %s %s"
+                % (v.get("reason"), v.get("keys") or v.get("key") or ""))
+    if WD.parse_btc5m_successor(wd, prev_expiry) != (t0, expiry):
+        _refuse("watchdog would not read the successor window")
+    steps = [
+        {"step": 1, "latest_utc": "before the PREDECESSOR is deployed armed",
+         "do": "Owner approves BOTH campaigns (each its own approval, "
+               "nonces and loss halt) and the exact SHA. Stage "
+               "chain.predecessor_lane_delta on the lane and "
+               "chain.watchdog_delta on the watchdog together with the "
+               "PREDECESSOR's own variables (skipDeploys), then follow the "
+               "mandatory order for the predecessor."},
+        {"step": 2, "latest_utc": z(prev_expiry),
+         "do": "Verify an L5_WATCHDOG_SWEEP: btc5m_hard_expiry.expiry_utc "
+               "== %s and .successor == {start %s, end %s}."
+               % (z(prev_expiry), z(t0), z(expiry))},
+        {"step": 3, "latest_utc": z(t0),
+         "do": "After %s: lane logs L5_BTC5M_CAMPAIGN_ENDED, "
+               "L5_BTC5M_CHAIN_HANDOFF go=true, then (new image) "
+               "STORED_STATE MONITOR, PREARM_WATCHDOG ARM_OK, "
+               "PREARM_HEADROOM ARM_OK, ARM ok with the nonce of %s, before "
+               "%s. Any refusal: the successor is NOT armed; it needs the "
+               "normal manual deploy (no retry happens by itself)."
+               % (z(prev_expiry), campaign_id, z(t0))},
+        {"step": 4, "latest_utc": z(expiry),
+         "do": "Watchdog: phase SUCCESSOR_ACTIVE from %s, then "
+               "SUCCESSOR_EXPIRED at %s." % (z(t0), z(expiry))},
+    ]
+    return {"predecessor_lane_delta": lane,
+            "watchdog_delta": {WD.BTC5M_SUCCESSOR_ENV: wd},
+            "gap_s": int((t0 - prev_expiry).total_seconds()),
+            "checklist": steps}
+
+
 def make(prev: dict, *, t0, prev_expiry, issued, campaign_id,
          day_realized_usd, windows=None, allow_change=(),
          lane_build_s=DEFAULT_LANE_BUILD_S,
          watchdog_build_s=DEFAULT_WATCHDOG_BUILD_S,
-         stage_s=DEFAULT_STAGE_S, post_expiry_s=DEFAULT_POST_EXPIRY_S):
+         stage_s=DEFAULT_STAGE_S, post_expiry_s=DEFAULT_POST_EXPIRY_S,
+         chain=False):
     z = A._z
     allow_change = tuple(allow_change or ())
     # --- refusals that need no generator run -------------------------------
@@ -248,7 +309,24 @@ def make(prev: dict, *, t0, prev_expiry, issued, campaign_id,
         watchdog_build_s=watchdog_build_s, stage_s=stage_s,
         post_expiry_s=post_expiry_s, campaign_id=tag,
         expiry=t0 + n * A.WINDOW)
-    if wd_earliest > wd_dl:
+    if chain:
+        if t0 < prev_expiry + dt.timedelta(seconds=CHAIN_MIN_GAP_S) or (
+                t0.minute % 5 or t0.second or t0.microsecond):
+            _refuse("--chain needs T0 on a window boundary at least %ds "
+                    "after the previous expiry %s (earliest %s)"
+                    % (CHAIN_MIN_GAP_S, z(prev_expiry), z(
+                        prev_expiry + dt.timedelta(seconds=CHAIN_MIN_GAP_S))))
+        from src import l5_campaign_approval as CA
+        _life = (t0 + n * A.WINDOW - issued).total_seconds()
+        if _life > CA.MAX_CAMPAIGN_S:
+            _refuse("--chain: successor approval issued %s to hard expiry "
+                    "%s exceeds the %ds approval cap; the earliest issue "
+                    "time is %s, which must still precede the predecessor's "
+                    "armed deploy (24+24 windows cannot be pre-approved)"
+                    % (z(issued), z(t0 + n * A.WINDOW), CA.MAX_CAMPAIGN_S,
+                       z(t0 + n * A.WINDOW - dt.timedelta(
+                           seconds=CA.MAX_CAMPAIGN_S))))
+    elif wd_earliest > wd_dl:
         _refuse("no room between previous expiry %s and T0 %s: watchdog "
                 "redeploy earliest %s > latest-safe %s; earliest feasible "
                 "T0 %s" % (z(prev_expiry), z(t0), z(wd_earliest), z(wd_dl),
@@ -290,15 +368,27 @@ def make(prev: dict, *, t0, prev_expiry, issued, campaign_id,
     bad += A.daily_headroom_failures(
         pkg, day_realized_usd, worst_case=f["daily_loss_usd"] is not None)
     bad += A.window_count_failures(pkg, n)
+    if chain:
+        #: SEPARATE LOSS HALT. The documents are issued before the
+        #: predecessor runs; with started_utc == issued the successor's
+        #: campaign-loss halt would count the predecessor's windows. Start
+        #: (and validate from) T0 instead: only markets settled at/after T0
+        #: count, and the document is not valid before T0.
+        h = _j(pkg[HALT_KEY])
+        h["started_utc"] = h["issued_utc"] = z(t0)
+        pkg[HALT_KEY] = json.dumps(h, separators=(",", ":"))
     # --- merge over the predecessor's full set ------------------------------
-    succ = {k: v for k, v in prev.items() if k not in ARMING_DELTA}
+    #: a predecessor's own chain keys never carry into its successor
+    succ = {k: v for k, v in prev.items()
+            if k not in ARMING_DELTA and k not in CHAIN_KEYS}
     succ.update(pkg)
     if _nonces(succ) & _nonces(prev):
         _refuse("nonce reused from predecessor: %s"
                 % sorted(_nonces(succ) & _nonces(prev)))
     if len(_nonces(succ)) != 3:
         _refuse("successor nonces not distinct")
-    d = diff({k: v for k, v in prev.items() if k not in ARMING_DELTA}, succ)
+    d = diff({k: v for k, v in prev.items()
+              if k not in ARMING_DELTA and k not in CHAIN_KEYS}, succ)
     unexplained = [k for k in d["disallowed"] if k not in allow_change]
     if unexplained:
         _refuse("diff vs predecessor changes non-campaign fields %s; pass "
@@ -306,6 +396,12 @@ def make(prev: dict, *, t0, prev_expiry, issued, campaign_id,
     watchdog = {WATCHDOG_EXPIRY_KEY: succ[HX.HARD_EXPIRY_ENV]}
     assert watchdog[WATCHDOG_EXPIRY_KEY] == z(expiry)
     halt = _j(succ[HALT_KEY])
+    chain_out = None
+    if chain:
+        chain_out = chain_package(prev, succ, t0=t0, prev_expiry=prev_expiry,
+                                  expiry=expiry, campaign_id=tag)
+        steps = chain_out.pop("checklist")
+        earliest_t0 = prev_expiry + dt.timedelta(seconds=CHAIN_MIN_GAP_S)
     return {
         "campaign_id": tag, "t0_utc": z(t0), "windows": n,
         "issued_utc": z(issued), "previous_expiry_utc": z(prev_expiry),
@@ -323,6 +419,7 @@ def make(prev: dict, *, t0, prev_expiry, issued, campaign_id,
         "checklist": steps,
         "earliest_feasible_t0_utc": z(earliest_t0),
         "validation": {"ok": not bad, "failures": bad},
+        "chain": chain_out,
         "note": "generated offline; arms nothing. Owner approval for an "
                 "exact SHA is required before any value is set.",
     }
@@ -348,6 +445,9 @@ def main(argv=None) -> int:
     ap.add_argument("--stage-s", type=int, default=DEFAULT_STAGE_S)
     ap.add_argument("--post-expiry-s", type=int,
                     default=DEFAULT_POST_EXPIRY_S)
+    ap.add_argument("--chain", action="store_true",
+                    help="pre-approved successor, staged with the "
+                         "predecessor's deploy (L5_BTC5M_CHAIN_SUCCESSOR)")
     a = ap.parse_args(argv)
     with open(a.predecessor) as fh:
         prev = json.load(fh)
@@ -359,7 +459,7 @@ def main(argv=None) -> int:
                day_realized_usd=a.day_realized_usd, windows=a.windows,
                allow_change=a.allow_change, lane_build_s=a.lane_build_s,
                watchdog_build_s=a.watchdog_build_s, stage_s=a.stage_s,
-               post_expiry_s=a.post_expiry_s)
+               post_expiry_s=a.post_expiry_s, chain=a.chain)
     for k in out["allow_change"]:
         print("ALLOW_CHANGE (owner-approved): %s" % k, file=sys.stderr)
     print(json.dumps(out, indent=2))

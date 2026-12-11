@@ -50,7 +50,7 @@ import json
 import os
 import re
 import time
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 # THE SIGNING MODULE IS OPTIONAL ON PURPOSE. The credential-free watchdog
 # image omits src/pmus_auth.py entirely, so this module must import without
@@ -371,6 +371,46 @@ def btc5m_hard_expiry_from_env() -> Optional[dt.datetime]:
     return t if t.tzinfo is not None else HARD_EXPIRY_UNREADABLE
 
 
+#: PRE-APPROVED SUCCESSOR WINDOW (default unset; see src/l5_btc5m_chain.py).
+#: JSON {"start_utc": T0, "hard_expiry_utc": E2}, staged with the
+#: predecessor's watchdog deploy so no redeploy is needed between the two
+#: campaigns. Each campaign's own end is still enforced:
+#:   now <  E1            nothing new;
+#:   E1 <= now < T0       exactly the existing E1 enforcement (every order);
+#:   T0 <= now < E2       E1 enforcement on every order created BEFORE T0
+#:                        (or of unknown age); orders created at/after T0
+#:                        belong to the successor and are allowed;
+#:   now >= E2            the existing enforcement with E2 (every order).
+#: Unreadable, T0 < E1, E2 <= T0, or no E1: ignored, so E1 alone governs
+#: and any successor order is a breach (fail closed).
+BTC5M_SUCCESSOR_ENV = "L5_WATCHDOG_BTC5M_SUCCESSOR"
+
+
+def btc5m_successor_from_env(
+        first: Optional[dt.datetime] = None
+        ) -> Optional[Tuple[dt.datetime, dt.datetime]]:
+    raw = str(os.getenv(BTC5M_SUCCESSOR_ENV, "") or "").strip()
+    first = first if first is not None else btc5m_hard_expiry_from_env()
+    return parse_btc5m_successor(raw, first)
+
+
+def parse_btc5m_successor(raw: str, first: Optional[dt.datetime]
+                          ) -> Optional[Tuple[dt.datetime, dt.datetime]]:
+    if not raw or first is None or first == HARD_EXPIRY_UNREADABLE:
+        return None
+    try:
+        d = json.loads(raw)
+        s = dt.datetime.fromisoformat(
+            str(d["start_utc"]).replace("Z", "+00:00"))
+        e = dt.datetime.fromisoformat(
+            str(d["hard_expiry_utc"]).replace("Z", "+00:00"))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return None
+    if s.tzinfo is None or e.tzinfo is None or s < first or e <= s:
+        return None
+    return (s, e)
+
+
 class RegistryOrderSource:
     """The executor's own GET-only report, shaped like `open_orders()`.
 
@@ -610,10 +650,13 @@ class Watchdog:
                  managed_lanes: Optional[List[str]] = None,
                  lane_opener: Any = None,
                  btc5m_hard_expiry: Optional[dt.datetime] = None,
-                 hard_expiry_grace_s: float = DEFAULT_HARD_EXPIRY_GRACE_S
+                 hard_expiry_grace_s: float = DEFAULT_HARD_EXPIRY_GRACE_S,
+                 btc5m_successor: Optional[
+                     Tuple[dt.datetime, dt.datetime]] = None
                  ) -> None:
         self.t = transport
         self.btc5m_hard_expiry = btc5m_hard_expiry
+        self.btc5m_successor = btc5m_successor
         self.hard_expiry_grace_s = float(hard_expiry_grace_s)
         #: OTHER LANES ON THE SHARED ACCOUNT that rest maker orders for
         #: minutes BY DESIGN and attest, freshly, that they are managing them
@@ -1004,8 +1047,27 @@ class Watchdog:
         exact id; latch the halt when that is not enough. True = the sweep
         ends here (halt asserted)."""
         exp = self.btc5m_hard_expiry
+        succ = self.btc5m_successor
         info: Dict[str, Any] = {"expiry_utc": exp.isoformat(),
                                 "passed": now >= exp, "targets": 0}
+        if succ is not None:
+            info["successor"] = {"start_utc": succ[0].isoformat(),
+                                 "hard_expiry_utc": succ[1].isoformat()}
+            if now >= succ[1]:
+                #: the successor's own end: every order, as before
+                exp = succ[1]
+                info.update(expiry_utc=exp.isoformat(), passed=True,
+                            phase="SUCCESSOR_EXPIRED")
+            elif now >= succ[0]:
+                #: successor active: only what predates its start is
+                #: enforced against the PREDECESSOR's expiry
+                cut = (now - succ[0]).total_seconds()
+                rows = [r for r in rows
+                        if (lambda a: a is None or a > cut)(
+                            order_age_s(r, now=now))]
+                info["phase"] = "SUCCESSOR_ACTIVE"
+            elif now >= exp:
+                info["phase"] = "BETWEEN_CAMPAIGNS"
         out["btc5m_hard_expiry"] = info
         if now < exp:
             return False
@@ -1199,7 +1261,8 @@ def from_env(*, transport: Any = None, store: Any = None) -> Watchdog:
             btc5m_hard_expiry=btc5m_hard_expiry_from_env(),
             hard_expiry_grace_s=float(os.getenv(
                 BTC5M_HARD_EXPIRY_GRACE_ENV,
-                str(DEFAULT_HARD_EXPIRY_GRACE_S))))
+                str(DEFAULT_HARD_EXPIRY_GRACE_S))),
+            btc5m_successor=btc5m_successor_from_env())
     return Watchdog(
         transport if transport is not None else CancelOnlyTransport(),
         asserter_for(st, who=os.getenv("L5_WATCHDOG_WHO", "l5-watchdog")),
@@ -1218,7 +1281,8 @@ def from_env(*, transport: Any = None, store: Any = None) -> Watchdog:
         managed_lanes=_managed_lanes_from_env(),
         btc5m_hard_expiry=btc5m_hard_expiry_from_env(),
         hard_expiry_grace_s=float(os.getenv(
-            BTC5M_HARD_EXPIRY_GRACE_ENV, str(DEFAULT_HARD_EXPIRY_GRACE_S))))
+            BTC5M_HARD_EXPIRY_GRACE_ENV, str(DEFAULT_HARD_EXPIRY_GRACE_S))),
+        btc5m_successor=btc5m_successor_from_env())
 
 
 def oracles_of(oracle: Any) -> List[Any]:
