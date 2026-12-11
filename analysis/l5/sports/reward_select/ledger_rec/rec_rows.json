@@ -1,0 +1,1738 @@
+{
+"aec-acb-flc-man-2026-11-15": [
+"settled",
+"-0.4900",
+"-0.4700",
+"2",
+"1"
+],
+"aec-atp-abeshe-danmil-2026-11-14": [
+"settled",
+"-0.3800",
+"-0.0900",
+"9",
+"10"
+],
+"aec-atp-aidmch-jerzha-2026-11-16": [
+"no_venue_row",
+"None",
+"-0.2000",
+"15",
+"15"
+],
+"aec-atp-alecan-robcat-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.0800",
+"7",
+"7"
+],
+"aec-atp-alvmez-stehai-2026-11-30": [
+"settled",
+"1.6000",
+"1.6000",
+"0",
+"2"
+],
+"aec-atp-axenef-alarub-2026-11-24": [
+"settled",
+"-0.4500",
+"-0.4500",
+"0",
+"1"
+],
+"aec-atp-buvgad-adrgob-2026-11-15": [
+"no_venue_row",
+"None",
+"0.010000",
+"2.00",
+"2"
+],
+"aec-atp-cescru-joagui-2026-11-23": [
+"no_venue_row",
+"None",
+"0.0300",
+"1",
+"1"
+],
+"aec-atp-colwel-zacste-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.0400",
+"3",
+"3"
+],
+"aec-atp-edwwin-enzagu-2026-11-17": [
+"no_venue_row",
+"None",
+"-1.207600",
+"40",
+"40.00"
+],
+"aec-atp-fedcar-fedzeb-2026-11-30": [
+"no_venue_row",
+"None",
+"0.1400",
+"2",
+"2"
+],
+"aec-atp-filmor-elicou-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0400",
+"2",
+"2"
+],
+"aec-atp-fralla-brufer-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0000",
+"2",
+"2"
+],
+"aec-atp-frarib-thicig-2026-11-15": [
+"no_venue_row",
+"None",
+"0.1700",
+"5",
+"5"
+],
+"aec-atp-fraron-nikizq-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.0300",
+"3",
+"3"
+],
+"aec-atp-gabdeb-sankop-2026-11-23": [
+"no_venue_row",
+"None",
+"0.1900",
+"4",
+"4"
+],
+"aec-atp-jaskub-carove-2026-11-25": [
+"settled",
+"-1.2500",
+"-1.2300",
+"4",
+"1"
+],
+"aec-atp-jaycla-arvnor-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.010000",
+"1.00",
+"1"
+],
+"aec-atp-jesflo-patalv-2026-11-30": [
+"settled",
+"-3.6400",
+"-3.6400",
+"8",
+"0"
+],
+"aec-atp-jiecui-benhas-2026-11-22": [
+"no_venue_row",
+"None",
+"0.0300",
+"1",
+"1"
+],
+"aec-atp-joagui-lucamb-2026-11-25": [
+"settled",
+"-0.8400",
+"-0.8400",
+"2",
+"0"
+],
+"aec-atp-juagom-bengeo-2026-11-23": [
+"settled",
+"-0.4400",
+"-0.4400",
+"0",
+"1"
+],
+"aec-atp-juaoso-olibon-2026-11-23": [
+"no_venue_row",
+"None",
+"0.0400",
+"1",
+"1"
+],
+"aec-atp-jurrod-nickja-2026-11-18": [
+"no_venue_row",
+"None",
+"0.1000",
+"10",
+"10"
+],
+"aec-atp-karpol-benwei-2026-11-23": [
+"no_venue_row",
+"None",
+"0.0400",
+"1",
+"1"
+],
+"aec-atp-lasdje-jacfea-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.6000",
+"5",
+"5"
+],
+"aec-atp-matalm-carzar-2026-11-22": [
+"no_venue_row",
+"None",
+"0.0300",
+"1",
+"1"
+],
+"aec-atp-matsca-wisabd-2026-11-24": [
+"no_venue_row",
+"None",
+"0.0600",
+"1",
+"1"
+],
+"aec-atp-maxgur-oribat-2026-11-17": [
+"no_venue_row",
+"None",
+"-0.7000",
+"5",
+"5"
+],
+"aec-atp-micrib-edabut-2026-11-16": [
+"no_venue_row",
+"None",
+"-0.0500",
+"5",
+"5"
+],
+"aec-atp-robstr-tiaper-2026-11-23": [
+"no_venue_row",
+"None",
+"0.1000",
+"2",
+"2"
+],
+"aec-atp-samher-yanale-2026-11-23": [
+"settled",
+"-0.6100",
+"-0.6100",
+"0",
+"1"
+],
+"aec-atp-timleg-karpol-2026-11-25": [
+"no_venue_row",
+"None",
+"0.1800",
+"4",
+"4"
+],
+"aec-atp-viggog-maxwis-2026-11-17": [
+"no_venue_row",
+"None",
+"0.1000",
+"10",
+"10"
+],
+"aec-atp-willei-dieflo-2026-11-30": [
+"settled",
+"1.1000",
+"1.1000",
+"0",
+"4"
+],
+"aec-atpdb-alvvalflores-alvesperez-2026-11-26": [
+"settled",
+"-0.5200",
+"-0.350000",
+"4.00",
+"6"
+],
+"aec-atpdb-aregonreyvar-ambroggomez-2026-11-27": [
+"no_venue_row",
+"None",
+"0.0300",
+"1",
+"1"
+],
+"aec-atpdb-arevalpavic-arribaolivet-2026-11-15": [
+"settled",
+"-0.5900",
+"-0.5900",
+"0",
+"1"
+],
+"aec-atpdb-barryingild-dominkplanin-2026-11-15": [
+"no_venue_row",
+"None",
+"0.150000",
+"5",
+"5.00"
+],
+"aec-atpdb-delanedelane-falcksuarez-2026-11-25": [
+"no_venue_row",
+"None",
+"0.047600",
+"0.34",
+"0.34"
+],
+"aec-atpdb-fominkrutyk-ovcharwhiteh-2026-11-27": [
+"no_venue_row",
+"None",
+"0.070000",
+"2",
+"2.00"
+],
+"aec-atpdb-liutarpieczo-paulvocel-2026-11-15": [
+"settled",
+"-0.4200",
+"-0.4200",
+"1",
+"0"
+],
+"aec-cbb-penn-stjoe-2026-11-14": [
+"settled",
+"-0.2600",
+"-0.2200",
+"3",
+"2"
+],
+"aec-cfb-applst-marsh-2026-11-14": [
+"settled",
+"-0.5500",
+"-0.6850",
+"11",
+"12"
+],
+"aec-cfb-arzst-ucf-2026-11-14": [
+"settled",
+"-0.4150",
+"-0.20350",
+"15",
+"16.0"
+],
+"aec-cfb-aubrn-mspst-2026-11-14": [
+"settled",
+"-0.5100",
+"-0.5100",
+"0",
+"1"
+],
+"aec-cfb-bryant-sacred-2026-11-14": [
+"settled",
+"-0.4250",
+"-0.3040",
+"4",
+"5"
+],
+"aec-cfb-cin-iowast-2026-11-14": [
+"settled",
+"-0.4150",
+"-0.4150",
+"1",
+"0"
+],
+"aec-cfb-cmich-ballst-2026-11-28": [
+"no_venue_row",
+"None",
+"0.2050",
+"3",
+"3"
+],
+"aec-cfb-ecar-charlt-2026-11-14": [
+"settled",
+"-0.4000",
+"-0.1500",
+"9",
+"10"
+],
+"aec-cfb-fl-uk-2026-11-14": [
+"no_venue_row",
+"None",
+"-0.022800",
+"5.00",
+"5"
+],
+"aec-cfb-flatl-tulsa-2026-11-14": [
+"no_venue_row",
+"None",
+"-0.14300",
+"7.0",
+"7.0"
+],
+"aec-cfb-flint-del-2026-11-14": [
+"no_venue_row",
+"None",
+"-0.0850",
+"8",
+"8"
+],
+"aec-cfb-frest-txst-2026-11-14": [
+"no_venue_row",
+"None",
+"-0.2100",
+"8",
+"8"
+],
+"aec-cfb-gas-gast-2026-11-14": [
+"settled",
+"-0.5300",
+"-0.5900",
+"3",
+"4"
+],
+"aec-cfb-jackst-alast-2026-11-14": [
+"no_venue_row",
+"None",
+"0.03950",
+"4.0",
+"4"
+],
+"aec-cfb-kan-okst-2026-11-28": [
+"no_venue_row",
+"None",
+"0.0300",
+"1",
+"1"
+],
+"aec-cfb-kan-wvir-2026-11-14": [
+"settled",
+"-0.4100",
+"-0.371400",
+"9.00",
+"10"
+],
+"aec-cfb-lehi-rich-2026-11-14": [
+"no_venue_row",
+"None",
+"0.000000",
+"2",
+"2.00"
+],
+"aec-cfb-lou-ncar-2026-11-14": [
+"no_venue_row",
+"None",
+"-0.0650",
+"11",
+"11"
+],
+"aec-cfb-ncst-ncar-2026-11-28": [
+"no_venue_row",
+"None",
+"0.0300",
+"1",
+"1"
+],
+"aec-cfb-nmxst-msrst-2026-11-14": [
+"no_venue_row",
+"None",
+"0.14600",
+"14.0",
+"14.0"
+],
+"aec-cfb-ntx-utsa-2026-11-14": [
+"settled",
+"-0.5850",
+"-0.5850",
+"1",
+"0"
+],
+"aec-cfb-okl-missr-2026-11-28": [
+"no_venue_row",
+"None",
+"0.0600",
+"2",
+"2"
+],
+"aec-cfb-presb-more-2026-11-14": [
+"settled",
+"-0.4550",
+"-0.4550",
+"1",
+"0"
+],
+"aec-cfb-pvam-arpb-2026-11-14": [
+"no_venue_row",
+"None",
+"0.018400",
+"6.00",
+"6"
+],
+"aec-cfb-sacst-hawaii-2026-11-28": [
+"no_venue_row",
+"None",
+"0.1200",
+"3",
+"3"
+],
+"aec-cfb-sc-ark-2026-11-14": [
+"settled",
+"-0.6300",
+"-0.3750",
+"13",
+"12"
+],
+"aec-cfb-sdst-washst-2026-11-28": [
+"no_venue_row",
+"None",
+"0.0600",
+"2",
+"2"
+],
+"aec-cfb-stan-vtech-2026-11-14": [
+"settled",
+"-0.2610",
+"-0.05300",
+"8.9",
+"9.8"
+],
+"aec-cfb-stnh-robms-2026-11-14": [
+"settled",
+"-0.0613",
+"-0.023900",
+"1.36",
+"1.11"
+],
+"aec-cfb-syra-ncst-2026-11-14": [
+"no_venue_row",
+"None",
+"0.05350",
+"3.2",
+"3.2"
+],
+"aec-cfb-tenn-txam-2026-11-14": [
+"settled",
+"-0.3750",
+"-0.3550",
+"12",
+"13"
+],
+"aec-cfb-troy-sala-2026-11-14": [
+"no_venue_row",
+"None",
+"-0.0150",
+"1",
+"1"
+],
+"aec-cfb-tulane-rice-2026-11-14": [
+"settled",
+"-0.5550",
+"-0.5750",
+"2",
+"3"
+],
+"aec-cfb-tulane-sfl-2026-11-28": [
+"no_venue_row",
+"None",
+"0.1000",
+"2",
+"2"
+],
+"aec-cfb-tx-lsu-2026-11-14": [
+"no_venue_row",
+"None",
+"0.0050",
+"16",
+"16"
+],
+"aec-cfb-utah-arz-2026-11-14": [
+"no_venue_row",
+"None",
+"-0.02450",
+"5.1",
+"5.1"
+],
+"aec-cfb-utahst-sdst-2026-11-14": [
+"no_venue_row",
+"None",
+"0.0250",
+"1",
+"1"
+],
+"aec-cfb-utsa-uab-2026-11-21": [
+"no_venue_row",
+"None",
+"0.1500",
+"5",
+"5"
+],
+"aec-cfb-vill-holy-2026-11-14": [
+"no_venue_row",
+"None",
+"0.0300",
+"3",
+"3"
+],
+"aec-cfb-wash-mst-2026-11-14": [
+"settled",
+"-0.5200",
+"-0.2450",
+"12",
+"13"
+],
+"aec-cfb-wcar-samf-2026-11-14": [
+"settled",
+"-0.4750",
+"-0.443500",
+"1.00",
+"2"
+],
+"aec-cfb-webst-narz-2026-11-14": [
+"no_venue_row",
+"None",
+"0.02900",
+"2",
+"2.0"
+],
+"aec-cs2-all-nvo-2026-11-14": [
+"settled",
+"3.1800",
+"4.32400",
+"74.0",
+"74"
+],
+"aec-cs2-arr-reda-2026-11-17": [
+"settled",
+"-2.1000",
+"-2.1000",
+"0",
+"5"
+],
+"aec-cs2-baks-ill-2026-11-14": [
+"no_venue_row",
+"None",
+"0.30000",
+"20.0",
+"20"
+],
+"aec-cs2-bar-eyx-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0500",
+"2",
+"2"
+],
+"aec-cs2-bca-big-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.740800",
+"5.92",
+"5.92"
+],
+"aec-cs2-brute-eid-2026-11-15": [
+"settled",
+"-6.0000",
+"-6.0000",
+"10",
+"0"
+],
+"aec-cs2-btf-baks-2026-11-15": [
+"no_venue_row",
+"None",
+"0.077000",
+"8.85",
+"8.85"
+],
+"aec-cs2-btf-ht-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.1500",
+"1",
+"1"
+],
+"aec-cs2-envy-mzp-2026-11-17": [
+"no_venue_row",
+"None",
+"-0.5600",
+"6",
+"6"
+],
+"aec-cs2-ep-ytigeres-2026-11-16": [
+"no_venue_row",
+"None",
+"0.0200",
+"1",
+"1"
+],
+"aec-cs2-forzer-nxs-2026-11-15": [
+"settled",
+"-0.5500",
+"-0.5500",
+"0",
+"1"
+],
+"aec-cs2-hero-prv-2026-11-16": [
+"no_venue_row",
+"None",
+"-0.010000",
+"5",
+"5.00"
+],
+"aec-cs2-mzp-aces-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0100",
+"1",
+"1"
+],
+"aec-cs2-priv-bca-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.1900",
+"3",
+"3"
+],
+"aec-cs2-prv-100t-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.0100",
+"8",
+"8"
+],
+"aec-cs2-sta-ttbs-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.1500",
+"5",
+"5"
+],
+"aec-cs2-unity-gl-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.040800",
+"0.51",
+"0.51"
+],
+"aec-cs2-vp-priv-2026-11-16": [
+"no_venue_row",
+"None",
+"0.0500",
+"3",
+"3"
+],
+"aec-cs2-ww-g2a-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.0100",
+"1",
+"1"
+],
+"aec-cs2-yl-bang-2026-11-15": [
+"settled",
+"-0.4800",
+"-0.4800",
+"1",
+"0"
+],
+"aec-cs2-ytigeres-jumbo-2026-11-16": [
+"no_venue_row",
+"None",
+"-0.1200",
+"1",
+"1"
+],
+"aec-dota2-1win-fro-2026-11-14": [
+"no_venue_row",
+"None",
+"-0.05800",
+"5.8",
+"5.8"
+],
+"aec-dota2-aur-konca-2026-11-15": [
+"no_venue_row",
+"None",
+"0.040000",
+"2.00",
+"2"
+],
+"aec-dota2-aur-pari-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.15000",
+"10.0",
+"10.0"
+],
+"aec-dota2-fro-leg-2026-11-15": [
+"no_venue_row",
+"None",
+"0.864000",
+"16.8",
+"16.80"
+],
+"aec-dota2-gl-lgd-2026-11-16": [
+"no_venue_row",
+"None",
+"0.0400",
+"3",
+"3"
+],
+"aec-dota2-hul-ch-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0100",
+"2",
+"2"
+],
+"aec-dota2-nemiga-iac-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0000",
+"2",
+"2"
+],
+"aec-dota2-xe-ch-2026-11-17": [
+"no_venue_row",
+"None",
+"-0.6500",
+"15",
+"15"
+],
+"aec-itfme-aargab-filalf-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.1000",
+"5",
+"5"
+],
+"aec-itfme-andbar-danreb-2026-11-15": [
+"settled",
+"-0.4100",
+"-0.3200",
+"3",
+"4"
+],
+"aec-itfme-danjad-pavlag-2026-11-15": [
+"no_venue_row",
+"None",
+"0.050000",
+"13.00",
+"13"
+],
+"aec-itfme-diomar-diomor-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.0500",
+"5",
+"5"
+],
+"aec-itfme-ivadre-marvan-2026-11-17": [
+"no_venue_row",
+"None",
+"-0.2000",
+"5",
+"5"
+],
+"aec-itfme-jacsec-dracaz-2026-11-14": [
+"settled",
+"-0.2600",
+"0.0200",
+"9",
+"10"
+],
+"aec-itfme-jesrui-thomir-2026-11-15": [
+"settled",
+"-0.5200",
+"-0.5200",
+"1",
+"0"
+],
+"aec-itfme-johmon-matrey-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.201900",
+"5.19",
+"5.19"
+],
+"aec-itfme-moualk-kylcol-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.6500",
+"5",
+"5"
+],
+"aec-itfme-rafluq-pabnav-2026-11-17": [
+"no_venue_row",
+"None",
+"-0.0500",
+"5",
+"5"
+],
+"aec-itfme-santav-livdam-2026-11-17": [
+"no_venue_row",
+"None",
+"-0.4500",
+"5",
+"5"
+],
+"aec-itfme-thopic-benjtor-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.2000",
+"5",
+"5"
+],
+"aec-itfme-vinrei-steago-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.3500",
+"5",
+"5"
+],
+"aec-itfme-wisabd-gabdeb-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.0500",
+"5",
+"5"
+],
+"aec-itfwo-alebio-henceh-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.3500",
+"5",
+"5"
+],
+"aec-itfwo-ambpru-julmaz-2026-11-15": [
+"settled",
+"-0.3800",
+"-0.3600",
+"2",
+"1"
+],
+"aec-itfwo-anasob-renjam-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.006000",
+"5.12",
+"5.12"
+],
+"aec-itfwo-aneolm-aliokt-2026-11-15": [
+"settled",
+"-0.4800",
+"-0.4800",
+"1",
+"0"
+],
+"aec-itfwo-annpet-hibsha-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.0500",
+"5",
+"5"
+],
+"aec-itfwo-avasch-jiaibr-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.3500",
+"5",
+"5"
+],
+"aec-itfwo-carans-miaris-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.5000",
+"5",
+"5"
+],
+"aec-itfwo-carlee-varpan-2026-11-17": [
+"settled",
+"-4.0000",
+"None",
+"0",
+"0"
+],
+"aec-itfwo-carpla-merezz-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.5500",
+"5",
+"5"
+],
+"aec-itfwo-dunvai-adakum-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.0500",
+"5",
+"5"
+],
+"aec-itfwo-eliyan-elemal-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.6000",
+"5",
+"5"
+],
+"aec-itfwo-fedurg-krinov-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.5000",
+"5",
+"5"
+],
+"aec-itfwo-flodek-madfra-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0400",
+"2",
+"2"
+],
+"aec-itfwo-julmya-madhag-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.1000",
+"5",
+"5"
+],
+"aec-itfwo-leyris-yayan-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.0300",
+"1",
+"1"
+],
+"aec-itfwo-marbol-lolrad-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.2000",
+"5",
+"5"
+],
+"aec-itfwo-marcid-eleber-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.2500",
+"5",
+"5"
+],
+"aec-itfwo-marcol-josest-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.3000",
+"5",
+"5"
+],
+"aec-itfwo-margol-tinsmi-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.2000",
+"5",
+"5"
+],
+"aec-itfwo-marren-katman-2026-11-15": [
+"no_venue_row",
+"None",
+"0.1000",
+"4",
+"4"
+],
+"aec-itfwo-miksto-petsed-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.0500",
+"5",
+"5"
+],
+"aec-itfwo-nincar-chahac-2026-11-15": [
+"settled",
+"-0.4000",
+"-0.300000",
+"5",
+"4.00"
+],
+"aec-itfwo-pialov-julstr-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.0500",
+"5",
+"5"
+],
+"aec-itfwo-vallos-katgar-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.148400",
+"1",
+"1.00"
+],
+"aec-itfwo-vikmor-enakoi-2026-11-17": [
+"settled",
+"-2.5000",
+"-4.1500",
+"35",
+"30"
+],
+"aec-nba-atl-mil-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.0300",
+"1",
+"1"
+],
+"aec-nba-chi-min-2026-11-14": [
+"no_venue_row",
+"None",
+"0.0200",
+"1",
+"1"
+],
+"aec-nba-den-tor-2026-11-29": [
+"no_venue_row",
+"None",
+"0.0300",
+"1",
+"1"
+],
+"aec-nba-det-atl-2026-11-22": [
+"no_venue_row",
+"None",
+"0.5400",
+"8",
+"8"
+],
+"aec-nba-det-mia-2026-11-14": [
+"trade_only",
+"1.64",
+"-0.3900",
+"3",
+"2"
+],
+"aec-nba-hou-mia-2026-11-16": [
+"no_venue_row",
+"None",
+"-0.1800",
+"5",
+"5"
+],
+"aec-nba-ind-cle-2026-12-01": [
+"settled",
+"-1.4200",
+"-1.42",
+"0",
+"3"
+],
+"aec-nba-lac-dal-2026-11-21": [
+"no_venue_row",
+"None",
+"0.2000",
+"5",
+"5"
+],
+"aec-nba-mem-was-2026-11-16": [
+"no_venue_row",
+"None",
+"0.0000",
+"5",
+"5"
+],
+"aec-nba-min-lac-2026-12-02": [
+"no_venue_row",
+"None",
+"0.014",
+"0.4",
+"0.4"
+],
+"aec-nba-min-por-2026-12-01": [
+"settled",
+"-0.7460",
+"-0.668",
+"2.2",
+"3.4"
+],
+"aec-nba-orl-bos-2026-11-16": [
+"no_venue_row",
+"None",
+"0.0200",
+"1",
+"1"
+],
+"aec-nba-por-min-2026-11-16": [
+"settled",
+"-0.6700",
+"-0.8700",
+"10",
+"8"
+],
+"aec-nfl-nyg-ind-2026-11-29": [
+"no_venue_row",
+"None",
+"0.0450",
+"1",
+"1"
+],
+"aec-nhl-col-mon-2026-11-14": [
+"settled",
+"-0.3700",
+"-0.3100",
+"3",
+"4"
+],
+"aec-nhl-fla-dal-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0600",
+"1",
+"1"
+],
+"aec-nhl-min-chi-2026-11-29": [
+"no_venue_row",
+"None",
+"0.0300",
+"1",
+"1"
+],
+"aec-nhl-mon-nyr-2026-11-16": [
+"no_venue_row",
+"None",
+"0.0800",
+"2",
+"2"
+],
+"aec-nhl-nyi-ana-2026-11-14": [
+"no_venue_row",
+"None",
+"0.01800",
+"0.9",
+"0.9"
+],
+"aec-setkamecz-chajos-heiluk-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.1200",
+"6",
+"6"
+],
+"aec-setkamecz-dufjak-sabdav-2026-11-30": [
+"settled",
+"-0.2173",
+"-0.217300",
+"0.53",
+"0"
+],
+"aec-setkamecz-kruluk-dufjak-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0000",
+"5",
+"5"
+],
+"aec-setkamecz-kucvik-skyant-2026-11-30": [
+"no_venue_row",
+"None",
+"0.064800",
+"1.68",
+"1.68"
+],
+"aec-setkamecz-lopvla-hajmir-2026-11-18": [
+"no_venue_row",
+"None",
+"0.3000",
+"5",
+"5"
+],
+"aec-setkamecz-mylmat-durrom-2026-11-30": [
+"settled",
+"-0.4324",
+"-0.432400",
+"0.92",
+"0"
+],
+"aec-setkamecz-mylmat-mardom-2026-11-30": [
+"settled",
+"-3.0800",
+"-3.08000",
+"0",
+"6.8"
+],
+"aec-setkamecz-vysmar-burvol-2026-11-30": [
+"settled",
+"0.0590",
+"0.05900",
+"0.1",
+"0"
+],
+"aec-setkamemd-cassta-uzunic-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.0400",
+"2",
+"2"
+],
+"aec-setkamemd-ciumir-melvla-2026-11-18": [
+"no_venue_row",
+"None",
+"0.1500",
+"5",
+"5"
+],
+"aec-setkamemd-cojdor-ursser-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.1500",
+"5",
+"5"
+],
+"aec-setkamemd-ghifio-chevic-2026-11-17": [
+"no_venue_row",
+"None",
+"0.3500",
+"5",
+"5"
+],
+"aec-setkamemd-iskchr-ciumir-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0000",
+"1",
+"1"
+],
+"aec-setkamemd-marant-pansvi-2026-11-15": [
+"no_venue_row",
+"None",
+"0.1100",
+"9",
+"9"
+],
+"aec-setkamemd-panhen-yavole-2026-11-17": [
+"no_venue_row",
+"None",
+"-0.7500",
+"5",
+"5"
+],
+"aec-setkameua-azaart-sydvit-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.1500",
+"5",
+"5"
+],
+"aec-setkameua-beldmy-kvaiho-2026-11-28": [
+"settled",
+"-0.6955",
+"-0.695500",
+"1.85",
+"0"
+],
+"aec-setkameua-bokrom-priser-2026-11-28": [
+"settled",
+"0.5200",
+"0.593800",
+"3.30",
+"2.30"
+],
+"aec-setkameua-cheart-kryyev-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0200",
+"1",
+"1"
+],
+"aec-setkameua-hreiur-chaboh-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.166400",
+"4.16",
+"4.16"
+],
+"aec-setkameua-kanden-kotand-2026-11-28": [
+"no_venue_row",
+"None",
+"0.0300",
+"1",
+"1"
+],
+"aec-setkameua-khevse-helval-2026-11-18": [
+"no_venue_row",
+"None",
+"0.10000",
+"5.0",
+"5"
+],
+"aec-setkameua-kobvit-hrykos-2026-11-17": [
+"no_venue_row",
+"None",
+"-0.4000",
+"5",
+"5"
+],
+"aec-setkameua-kobvit-khaser-2026-11-27": [
+"no_venue_row",
+"None",
+"0.2800",
+"1",
+"1"
+],
+"aec-setkameua-kohboh-zendmy-2026-11-27": [
+"no_venue_row",
+"None",
+"0.157500",
+"2.00",
+"2"
+],
+"aec-setkameua-kolval-volyur-2026-11-27": [
+"no_venue_row",
+"None",
+"0.0300",
+"1",
+"1"
+],
+"aec-setkameua-korvol-kozden-2026-11-25": [
+"settled",
+"-0.6300",
+"-0.6300",
+"1",
+"0"
+],
+"aec-setkameua-kotand-lipole-2026-11-18": [
+"no_venue_row",
+"None",
+"0.1500",
+"5",
+"5"
+],
+"aec-setkameua-kryser-helval-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.3000",
+"5",
+"5"
+],
+"aec-setkameua-kuzdmy-kurole-2026-11-27": [
+"no_venue_row",
+"None",
+"0.1900",
+"2",
+"2"
+],
+"aec-setkameua-lukval-serrus-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.3000",
+"5",
+"5"
+],
+"aec-setkameua-makyar-karole-2026-11-28": [
+"settled",
+"-1.7420",
+"-1.742000",
+"0",
+"3.55"
+],
+"aec-setkameua-masyev-cherom-2026-11-28": [
+"no_venue_row",
+"None",
+"0.202400",
+"3",
+"3.00"
+],
+"aec-setkameua-paryur-stoole-2026-11-27": [
+"settled",
+"-4.1221",
+"-4.122100",
+"0",
+"8.95"
+],
+"aec-setkameua-plivol-kovnaz-2026-11-28": [
+"no_venue_row",
+"None",
+"0.060000",
+"2",
+"2.00"
+],
+"aec-setkameua-pytiva-fasiva-2026-11-17": [
+"no_venue_row",
+"None",
+"0.1500",
+"5",
+"5"
+],
+"aec-setkameua-savvol-hryevh-2026-11-27": [
+"settled",
+"-2.5555",
+"-2.555500",
+"1",
+"6.69"
+],
+"aec-setkameua-shyole-tymole-2026-11-25": [
+"settled",
+"-0.3600",
+"-0.3600",
+"0",
+"1"
+],
+"aec-setkameua-skhser-konvas-2026-11-15": [
+"no_venue_row",
+"None",
+"-0.030000",
+"4.00",
+"4"
+],
+"aec-setkameua-slomyk-fasiva-2026-11-26": [
+"settled",
+"1.0900",
+"1.120000",
+"3.18",
+"1"
+],
+"aec-setkameua-soprus-zozart-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.7000",
+"5",
+"5"
+],
+"aec-setkameua-stemak-yakste-2026-11-18": [
+"settled",
+"-1.3000",
+"-1.3000",
+"0",
+"5"
+],
+"aec-setkameua-sukiho-hreiur-2026-11-17": [
+"no_venue_row",
+"None",
+"0.2000",
+"5",
+"5"
+],
+"aec-setkameua-sydvik-dunvol-2026-11-27": [
+"no_venue_row",
+"None",
+"0.134500",
+"3.45",
+"3.45"
+],
+"aec-setkameua-tebyar-malden-2026-11-17": [
+"no_venue_row",
+"None",
+"0.2000",
+"5",
+"5"
+],
+"aec-setkameua-tremyk-helval-2026-11-15": [
+"settled",
+"-2.4800",
+"-2.4800",
+"4",
+"0"
+],
+"aec-setkameua-vasivol-serrus-2026-11-15": [
+"settled",
+"-0.5500",
+"-0.5000",
+"3",
+"2"
+],
+"aec-setkameua-vivmyk-helval-2026-11-15": [
+"settled",
+"-0.4500",
+"-0.4500",
+"1",
+"0"
+],
+"aec-setkameua-zaiboh-popedu-2026-11-18": [
+"settled",
+"-0.2678",
+"-0.463100",
+"2.79",
+"3.82"
+],
+"aec-setkameua-zhavit-sukiho-2026-11-18": [
+"settled",
+"-1.8438",
+"-1.843800",
+"4.39",
+"0"
+],
+"aec-setkameua-zvoyur-soriho-2026-11-15": [
+"no_venue_row",
+"None",
+"0.2000",
+"11",
+"11"
+],
+"aec-testcr-afg-zim-2026-11-13": [
+"trade_only",
+"-0.21",
+"-0.3600",
+"1",
+"0"
+],
+"aec-utr-carjem-caltes-2026-11-23": [
+"settled",
+"-0.9000",
+"-0.9000",
+"0",
+"2"
+],
+"aec-utr-ciugab-mentad-2026-11-24": [
+"settled",
+"0.2200",
+"0.2200",
+"0",
+"2"
+],
+"aec-utr-dolhey-monmic-2026-11-24": [
+"settled",
+"-0.3000",
+"-0.2600",
+"2",
+"1"
+],
+"aec-utr-garcar-borvic-2026-11-23": [
+"settled",
+"-2.6000",
+"-2.6000",
+"4",
+"0"
+],
+"aec-utr-gaskan-hanbra-2026-11-17": [
+"settled",
+"5.0000",
+"1.5500",
+"5",
+"5"
+],
+"aec-utr-gubtri-mcdcia-2026-11-23": [
+"settled",
+"-0.3090",
+"-0.279900",
+"0.97",
+"2"
+],
+"aec-utr-quioli-kimeli-2026-11-23": [
+"no_venue_row",
+"None",
+"0.1400",
+"2",
+"2"
+],
+"aec-utr-timand-binmad-2026-11-15": [
+"settled",
+"-0.4400",
+"-0.4400",
+"0",
+"1"
+],
+"aec-utr-timand-poppat-2026-11-14": [
+"no_venue_row",
+"None",
+"0.0400",
+"1",
+"1"
+],
+"aec-utr-traemm-zylame-2026-11-23": [
+"no_venue_row",
+"None",
+"0.380000",
+"5.00",
+"5"
+],
+"aec-utr-viebru-jarnic-2026-11-24": [
+"no_venue_row",
+"None",
+"0.0400",
+"1",
+"1"
+],
+"aec-wta-darkho-jespon-2026-11-29": [
+"settled",
+"-0.5400",
+"-0.5400",
+"2",
+"0"
+],
+"aec-wta-guimar-sofcos-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.2000",
+"5",
+"5"
+],
+"aec-wta-manleo-teokos-2026-11-29": [
+"settled",
+"-0.9800",
+"-0.9800",
+"4",
+"0"
+],
+"aec-wta-zhikul-valstr-2026-11-15": [
+"no_venue_row",
+"None",
+"0.0700",
+"5",
+"5"
+],
+"aec-wtadb-brancaoz-mcgiffosborn-2026-11-27": [
+"no_venue_row",
+"None",
+"0.0600",
+"2",
+"2"
+],
+"aec-wtadb-samsonzidans-erjavekulamb-2026-11-14": [
+"settled",
+"-0.7200",
+"-0.623800",
+"3.31",
+"2.31"
+],
+"aec-wtt-elezah-chalut-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.550000",
+"5.18",
+"5.18"
+],
+"aec-wtt-ricwal-joesey-2026-11-18": [
+"no_venue_row",
+"None",
+"-0.045600",
+"6.36",
+"6.36"
+],
+"atc-engnl-efc-fyl-2026-11-14-fyl": [
+"settled",
+"-0.6000",
+"-0.5800",
+"1",
+"2"
+],
+"atc-lal-esp-get-2026-11-30-get": [
+"settled",
+"-0.8200",
+"-0.8200",
+"4",
+"0"
+],
+"atc-ligaf-mad-cde-2026-11-15-cde": [
+"trade_only",
+"-0.28",
+"-0.3900",
+"0",
+"1"
+],
+"atc-sea-bol-udi-2026-11-22-bol": [
+"no_venue_row",
+"None",
+"0.2800",
+"6",
+"6"
+],
+"atc-sea-lec-ata-2026-11-30-ata": [
+"settled",
+"-0.5000",
+"-0.5000",
+"0",
+"2"
+],
+"atc-sea-sas-gen-2026-11-22-gen": [
+"settled",
+"-2.6800",
+"-2.6800",
+"0",
+"4"
+]
+}

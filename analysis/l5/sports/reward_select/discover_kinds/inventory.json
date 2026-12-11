@@ -1,0 +1,2744 @@
+{
+ "inventory": {
+  "moneyline": {
+   "markets": 1490,
+   "eligible": 605,
+   "eligible_types": [
+    [
+     "table_tennis_match_winner",
+     217
+    ],
+    [
+     "tennis_match_winner",
+     181
+    ],
+    [
+     "soccer_team_full_time_winner",
+     57
+    ],
+    [
+     "basketball_team_full_game_winner",
+     46
+    ],
+    [
+     "esports_match_winner",
+     31
+    ],
+    [
+     "darts_match_winner",
+     31
+    ],
+    [
+     "efootball_team_full_time_winner",
+     30
+    ],
+    [
+     "hockey_team_full_game_winner",
+     6
+    ],
+    [
+     "football_team_full_game_winner",
+     5
+    ],
+    [
+     "cricket_match_winner",
+     1
+    ]
+   ],
+   "by_period": {
+    "day_of": {
+     "n": 595,
+     "pool_med": 5,
+     "pool_sum": 6167,
+     "target_med": 3200,
+     "maxSpread_med": 0.07,
+     "maxSpread_none": 450,
+     "df_med": 0.35
+    },
+    "live": {
+     "n": 605,
+     "pool_med": 20,
+     "pool_sum": 45536,
+     "target_med": 4800,
+     "maxSpread_med": 0.06,
+     "maxSpread_none": 460,
+     "df_med": 0.5
+    },
+    "early": {
+     "n": 46,
+     "pool_med": 40.0,
+     "pool_sum": 1505,
+     "target_med": 8000.0,
+     "maxSpread_med": null,
+     "maxSpread_none": 46,
+     "df_med": 0.4
+    }
+   },
+   "top_programs": [
+    [
+     "table_tennis_moneyline_day_of_20261205",
+     217
+    ],
+    [
+     "table_tennis_moneyline_live_20261205",
+     217
+    ],
+    [
+     "utr_moneyline_day_of_20261205",
+     100
+    ],
+    [
+     "utr_moneyline_live_20261205",
+     100
+    ],
+    [
+     "itf_ml_live_20261205",
+     51
+    ],
+    [
+     "itf_moneyline_dayof_20261205",
+     51
+    ],
+    [
+     "wcbb_moneyline_day_of_20261206",
+     45
+    ],
+    [
+     "wcbb_moneyline_live_20261206",
+     45
+    ]
+   ]
+  },
+  "other_derivative": {
+   "markets": 1708,
+   "eligible": 807,
+   "eligible_types": [
+    [
+     "table_tennis_set_3_winner",
+     208
+    ],
+    [
+     "table_tennis_set_2_winner",
+     207
+    ],
+    [
+     "table_tennis_set_1_winner",
+     203
+    ],
+    [
+     "esports_map_winner_2",
+     22
+    ],
+    [
+     "esports_map_winner_1",
+     20
+    ],
+    [
+     "hockey_team_regulation_winner",
+     18
+    ],
+    [
+     "hockey_team_third_period_winner",
+     18
+    ],
+    [
+     "hockey_team_second_period_winner",
+     18
+    ],
+    [
+     "hockey_team_first_period_winner",
+     18
+    ],
+    [
+     "tennis_set_1_winner",
+     15
+    ],
+    [
+     "tennis_set_2_winner",
+     15
+    ],
+    [
+     "basketball_game_winning_margin",
+     10
+    ]
+   ],
+   "by_period": {
+    "live": {
+     "n": 807,
+     "pool_med": 3,
+     "pool_sum": 7199,
+     "target_med": 1500,
+     "maxSpread_med": null,
+     "maxSpread_none": 807,
+     "df_med": 0.2
+    },
+    "day_of": {
+     "n": 759,
+     "pool_med": 2,
+     "pool_sum": 2950,
+     "target_med": 1500,
+     "maxSpread_med": null,
+     "maxSpread_none": 759,
+     "df_med": 0.2
+    }
+   },
+   "top_programs": [
+    [
+     "table_tennis_set_winners_day_of_20261018",
+     618
+    ],
+    [
+     "table_tennis_set_winners_live_20261205",
+     618
+    ],
+    [
+     "nhl_regular_team_props_day_of_20261205",
+     72
+    ],
+    [
+     "nhl_regular_team_props_live_20261205",
+     72
+    ],
+    [
+     "esports_props_live_20261008",
+     52
+    ],
+    [
+     "esports_props_pre_game_20261008",
+     52
+    ],
+    [
+     "atp_player_props_20261018",
+     30
+    ],
+    [
+     "cfb_t2_period_winners_live_20261205",
+     18
+    ]
+   ]
+  },
+  "total": {
+   "markets": 2918,
+   "eligible": 1466,
+   "eligible_types": [
+    [
+     "table_tennis_match_total_sets",
+     418
+    ],
+    [
+     "soccer_team_total_goals",
+     150
+    ],
+    [
+     "soccer_team_full_game_total",
+     150
+    ],
+    [
+     "soccer_team_first_half_total",
+     125
+    ],
+    [
+     "soccer_team_second_half_total",
+     125
+    ],
+    [
+     "soccer_team_total_goals_first_half",
+     100
+    ],
+    [
+     "basketball_team_full_game_total",
+     66
+    ],
+    [
+     "hockey_team_full_game_total",
+     48
+    ],
+    [
+     "basketball_team_total_points",
+     38
+    ],
+    [
+     "basketball_game_race_to_points",
+     29
+    ],
+    [
+     "football_team_full_game_total",
+     25
+    ],
+    [
+     "hockey_team_third_period_total",
+     24
+    ]
+   ],
+   "by_period": {
+    "day_of": {
+     "n": 1396,
+     "pool_med": 15.0,
+     "pool_sum": 40247,
+     "target_med": 5000.0,
+     "maxSpread_med": null,
+     "maxSpread_none": 1396,
+     "df_med": 0.35
+    },
+    "live": {
+     "n": 1438,
+     "pool_med": 130.0,
+     "pool_sum": 169215,
+     "target_med": 5000.0,
+     "maxSpread_med": null,
+     "maxSpread_none": 1438,
+     "df_med": 0.3
+    }
+   },
+   "top_programs": [
+    [
+     "soccer_spreads_totals_day_of_20261205",
+     650
+    ],
+    [
+     "soccer_spreads_totals_live_20261205",
+     650
+    ],
+    [
+     "table_tennis_moneyline_day_of_20261205",
+     418
+    ],
+    [
+     "setka_totals_live_20261205",
+     390
+    ],
+    [
+     "nhl_regular_totals_dayof_20261205",
+     120
+    ],
+    [
+     "nhl_regular_totals_live_20261205",
+     120
+    ],
+    [
+     "nba_regular_period_totals_day_of_20261205",
+     88
+    ],
+    [
+     "nba_regular_period_totals_live_20261205",
+     88
+    ]
+   ]
+  },
+  "spread": {
+   "markets": 1128,
+   "eligible": 564,
+   "eligible_types": [
+    [
+     "soccer_team_full_game_spread",
+     102
+    ],
+    [
+     "soccer_team_first_half_spread",
+     100
+    ],
+    [
+     "soccer_team_second_half_spread",
+     100
+    ],
+    [
+     "basketball_team_full_game_spread",
+     65
+    ],
+    [
+     "football_team_full_game_spread",
+     41
+    ],
+    [
+     "hockey_team_full_game_spread",
+     36
+    ],
+    [
+     "basketball_team_second_half_spread",
+     19
+    ],
+    [
+     "basketball_team_first_half_spread",
+     19
+    ],
+    [
+     "basketball_team_second_quarter_spread",
+     12
+    ],
+    [
+     "basketball_team_third_quarter_spread",
+     12
+    ],
+    [
+     "basketball_team_fourth_quarter_spread",
+     12
+    ],
+    [
+     "hockey_team_first_period_spread",
+     12
+    ]
+   ],
+   "by_period": {
+    "day_of": {
+     "n": 564,
+     "pool_med": 54.0,
+     "pool_sum": 18827,
+     "target_med": 5000.0,
+     "maxSpread_med": null,
+     "maxSpread_none": 564,
+     "df_med": 0.35
+    },
+    "live": {
+     "n": 564,
+     "pool_med": 130.0,
+     "pool_sum": 105687,
+     "target_med": 5000.0,
+     "maxSpread_med": null,
+     "maxSpread_none": 564,
+     "df_med": 0.25
+    }
+   },
+   "top_programs": [
+    [
+     "soccer_spreads_totals_day_of_20261205",
+     302
+    ],
+    [
+     "soccer_spreads_totals_live_20261205",
+     302
+    ],
+    [
+     "nba_regular_period_spreads_day_of_20261205",
+     84
+    ],
+    [
+     "nba_regular_period_spreads_live_20261205",
+     84
+    ],
+    [
+     "nhl_regular_spreads_dayof_20261018",
+     72
+    ],
+    [
+     "nhl_regular_spreads_live_20261205",
+     72
+    ],
+    [
+     "cfb_t2_spreads_day_of_20261118",
+     41
+    ],
+    [
+     "cfb_t2_spreads_live_20261125",
+     41
+    ]
+   ]
+  },
+  "prop": {
+   "markets": 965,
+   "eligible": 781,
+   "eligible_types": [
+    [
+     "hockey_player_points",
+     156
+    ],
+    [
+     "hockey_player_goals",
+     150
+    ],
+    [
+     "hockey_player_assists",
+     117
+    ],
+    [
+     "basketball_player_rebounds",
+     67
+    ],
+    [
+     "basketball_player_points",
+     61
+    ],
+    [
+     "basketball_player_threes",
+     58
+    ],
+    [
+     "basketball_player_points_rebounds_assists",
+     54
+    ],
+    [
+     "basketball_player_assists",
+     40
+    ],
+    [
+     "esports_game_player_kills_2",
+     20
+    ],
+    [
+     "esports_player_kills",
+     20
+    ],
+    [
+     "basketball_player_steals",
+     18
+    ],
+    [
+     "esports_game_player_kills_1",
+     10
+    ]
+   ],
+   "by_period": {
+    "live": {
+     "n": 781,
+     "pool_med": 26,
+     "pool_sum": 165198,
+     "target_med": 1600,
+     "maxSpread_med": null,
+     "maxSpread_none": 781,
+     "df_med": 0.3
+    },
+    "day_of": {
+     "n": 781,
+     "pool_med": 26,
+     "pool_sum": 14744,
+     "target_med": 2400,
+     "maxSpread_med": null,
+     "maxSpread_none": 781,
+     "df_med": 0.25
+    }
+   },
+   "top_programs": [
+    [
+     "nhl_regular_player_props_day_of_20261018",
+     423
+    ],
+    [
+     "nhl_regular_player_props_live_20261018",
+     423
+    ],
+    [
+     "nba_regular_player_props_live_20261125",
+     308
+    ],
+    [
+     "nba_regular_player_props_day_of_20261205",
+     308
+    ],
+    [
+     "esports_props_live_20261008",
+     50
+    ],
+    [
+     "esports_props_pre_game_20261008",
+     50
+    ]
+   ]
+  },
+  "futures": {
+   "markets": 13,
+   "eligible": 13,
+   "eligible_types": [
+    [
+     "futures",
+     13
+    ]
+   ],
+   "by_period": {
+    "daily_event": {
+     "n": 13,
+     "pool_med": 4,
+     "pool_sum": 208,
+     "target_med": 3800,
+     "maxSpread_med": null,
+     "maxSpread_none": 13,
+     "df_med": 0.9
+    }
+   },
+   "top_programs": [
+    [
+     "nba_other_futures_20261110",
+     9
+    ],
+    [
+     "mls_futures_20261205",
+     4
+    ]
+   ]
+  }
+ },
+ "books_sample": {
+  "moneyline": [
+   {
+    "slug": "aec-setkameua-kovnaz-romiva-2026-12-11",
+    "type": "table_tennis_match_winner",
+    "period": "day_of",
+    "pool": 4,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.7,
+    "best_ask_qty": 129.2,
+    "depth_in_range_bid": 4756.3,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.100297
+   },
+   {
+    "slug": "aec-setkameua-kovnaz-romiva-2026-12-11",
+    "type": "table_tennis_match_winner",
+    "period": "live",
+    "pool": 14,
+    "target": 4800.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.7,
+    "best_ask_qty": 129.2,
+    "depth_in_range_bid": 6288.3,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.702077
+   },
+   {
+    "slug": "aec-itfwo-lamazi-conma-2026-12-12",
+    "type": "tennis_match_winner",
+    "period": "live",
+    "pool": 40,
+    "target": 7500.0,
+    "maxSpread": null,
+    "spread": 0.6,
+    "best_bid_qty": 32.0,
+    "best_ask_qty": 187.0,
+    "depth_in_range_bid": 264.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "aec-itfwo-lamazi-conma-2026-12-12",
+    "type": "tennis_match_winner",
+    "period": "day_of",
+    "pool": 10,
+    "target": 7500.0,
+    "maxSpread": null,
+    "spread": 0.6,
+    "best_bid_qty": 32.0,
+    "best_ask_qty": 187.0,
+    "depth_in_range_bid": 264.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "aec-setkameua-sydole-kanden-2026-12-12",
+    "type": "table_tennis_match_winner",
+    "period": "day_of",
+    "pool": 4,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.23,
+    "best_bid_qty": 1.0,
+    "best_ask_qty": 1.0,
+    "depth_in_range_bid": 3496.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.02097
+   },
+   {
+    "slug": "aec-setkameua-sydole-kanden-2026-12-12",
+    "type": "table_tennis_match_winner",
+    "period": "live",
+    "pool": 14,
+    "target": 4800.0,
+    "maxSpread": null,
+    "spread": 0.23,
+    "best_bid_qty": 1.0,
+    "best_ask_qty": 1.0,
+    "depth_in_range_bid": 5314.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.146782
+   },
+   {
+    "slug": "aec-cfb-merc-monst-2026-12-11",
+    "type": "football_team_full_game_winner",
+    "period": "live",
+    "pool": 12,
+    "target": 4500.0,
+    "maxSpread": null,
+    "spread": 0.005,
+    "best_bid_qty": 16013.8,
+    "best_ask_qty": 10210.7,
+    "depth_in_range_bid": 16014.8,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.00016
+   },
+   {
+    "slug": "atc-ebfsa-bol-roma-2026-12-11-dh5-bol",
+    "type": "efootball_team_full_time_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 2000.0,
+    "maxSpread": null,
+    "spread": 0.12,
+    "best_bid_qty": 1.1,
+    "best_ask_qty": 27.1,
+    "depth_in_range_bid": 2164.6,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.000222
+   },
+   {
+    "slug": "atc-ebfsa-bol-roma-2026-12-11-dh5-bol",
+    "type": "efootball_team_full_time_winner",
+    "period": "live",
+    "pool": 5,
+    "target": 2000.0,
+    "maxSpread": null,
+    "spread": 0.12,
+    "best_bid_qty": 1.1,
+    "best_ask_qty": 27.1,
+    "depth_in_range_bid": 2164.6,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.001112
+   },
+   {
+    "slug": "aec-valorant-t1-fnc-2026-12-11",
+    "type": "esports_match_winner",
+    "period": "live",
+    "pool": 64,
+    "target": 7500.0,
+    "maxSpread": null,
+    "spread": 0.02,
+    "best_bid_qty": 121.0,
+    "best_ask_qty": 0.0,
+    "depth_in_range_bid": 28409.9,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.029957
+   },
+   {
+    "slug": "aec-valorant-t1-fnc-2026-12-11",
+    "type": "esports_match_winner",
+    "period": "day_of",
+    "pool": 8,
+    "target": 15000.0,
+    "maxSpread": null,
+    "spread": 0.02,
+    "best_bid_qty": 121.0,
+    "best_ask_qty": 0.0,
+    "depth_in_range_bid": 28409.9,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.002427
+   },
+   {
+    "slug": "atc-ebfsa-roma-nap-2026-12-11-dh5-draw",
+    "type": "efootball_team_full_time_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 2000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 0.8,
+    "depth_in_range_bid": 1502.0,
+    "qual_bid": false,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.044821
+   },
+   {
+    "slug": "atc-ebfsa-roma-nap-2026-12-11-dh5-draw",
+    "type": "efootball_team_full_time_winner",
+    "period": "live",
+    "pool": 5,
+    "target": 2000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 0.8,
+    "depth_in_range_bid": 1502.0,
+    "qual_bid": false,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.224103
+   },
+   {
+    "slug": "aec-setkameua-pakser-revvad-2026-12-11",
+    "type": "table_tennis_match_winner",
+    "period": "day_of",
+    "pool": 4,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.09,
+    "best_bid_qty": 1.1,
+    "best_ask_qty": 1.1,
+    "depth_in_range_bid": 3478.1,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.015538
+   },
+   {
+    "slug": "aec-setkameua-pakser-revvad-2026-12-11",
+    "type": "table_tennis_match_winner",
+    "period": "live",
+    "pool": 14,
+    "target": 4800.0,
+    "maxSpread": null,
+    "spread": 0.09,
+    "best_bid_qty": 1.1,
+    "best_ask_qty": 1.1,
+    "depth_in_range_bid": 4988.1,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.108769
+   },
+   {
+    "slug": "aec-wcbb-yale-neast-2026-12-12",
+    "type": "basketball_team_full_game_winner",
+    "period": "day_of",
+    "pool": 3,
+    "target": 1000.0,
+    "maxSpread": 0.03,
+    "spread": 0.04,
+    "best_bid_qty": 91.0,
+    "best_ask_qty": 1850.0,
+    "depth_in_range_bid": 1892.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": true,
+    "MODELLED_usd_per_contract_hour": 0.000265
+   },
+   {
+    "slug": "aec-wcbb-yale-neast-2026-12-12",
+    "type": "basketball_team_full_game_winner",
+    "period": "live",
+    "pool": 10,
+    "target": 1000.0,
+    "maxSpread": 0.03,
+    "spread": 0.04,
+    "best_bid_qty": 91.0,
+    "best_ask_qty": 1850.0,
+    "depth_in_range_bid": 1892.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": true,
+    "MODELLED_usd_per_contract_hour": 0.001769
+   },
+   {
+    "slug": "aec-cs2-ff-jumbo-2026-12-11",
+    "type": "esports_match_winner",
+    "period": "live",
+    "pool": 64,
+    "target": 7500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.1,
+    "best_ask_qty": 500.1,
+    "depth_in_range_bid": 4140.5,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "aec-cs2-ff-jumbo-2026-12-11",
+    "type": "esports_match_winner",
+    "period": "day_of",
+    "pool": 8,
+    "target": 15000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.1,
+    "best_ask_qty": 500.1,
+    "depth_in_range_bid": 4140.5,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "aec-utr-skrjan-juthrv-2026-12-12",
+    "type": "tennis_match_winner",
+    "period": "day_of",
+    "pool": 6,
+    "target": 250.0,
+    "maxSpread": 0.07,
+    "spread": 0.96,
+    "best_bid_qty": 203.0,
+    "best_ask_qty": 203.0,
+    "depth_in_range_bid": 1017.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": false,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "aec-utr-skrjan-juthrv-2026-12-12",
+    "type": "tennis_match_winner",
+    "period": "live",
+    "pool": 30,
+    "target": 500.0,
+    "maxSpread": 0.06,
+    "spread": 0.96,
+    "best_bid_qty": 203.0,
+    "best_ask_qty": 203.0,
+    "depth_in_range_bid": 1017.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": false,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "aec-pdcdarts-wesnij-jamher-2026-12-12",
+    "type": "darts_match_winner",
+    "period": "day_of",
+    "pool": 5,
+    "target": 2500.0,
+    "maxSpread": null,
+    "spread": 0.06,
+    "best_bid_qty": 263.0,
+    "best_ask_qty": 58.0,
+    "depth_in_range_bid": 3917.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.001027
+   },
+   {
+    "slug": "aec-pdcdarts-wesnij-jamher-2026-12-12",
+    "type": "darts_match_winner",
+    "period": "live",
+    "pool": 20,
+    "target": 2500.0,
+    "maxSpread": null,
+    "spread": 0.06,
+    "best_bid_qty": 263.0,
+    "best_ask_qty": 58.0,
+    "depth_in_range_bid": 3917.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.00822
+   },
+   {
+    "slug": "atc-bun-hsv-s04-2026-12-11-s04",
+    "type": "soccer_team_full_time_winner",
+    "period": "day_of",
+    "pool": 60,
+    "target": 10000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 24832.7,
+    "best_ask_qty": 17562.6,
+    "depth_in_range_bid": 24833.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.000243
+   },
+   {
+    "slug": "atc-bun-hsv-s04-2026-12-11-s04",
+    "type": "soccer_team_full_time_winner",
+    "period": "live",
+    "pool": 485,
+    "target": 10000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 24832.7,
+    "best_ask_qty": 17562.6,
+    "depth_in_range_bid": 24833.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.003929
+   },
+   {
+    "slug": "atc-ebfsa-nap-bol-2026-12-11-dh5-bol",
+    "type": "efootball_team_full_time_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 2000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 8.3,
+    "best_ask_qty": 0.0,
+    "depth_in_range_bid": 25111.3,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.089064
+   },
+   {
+    "slug": "atc-ebfsa-nap-bol-2026-12-11-dh5-bol",
+    "type": "efootball_team_full_time_winner",
+    "period": "live",
+    "pool": 5,
+    "target": 2000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 8.3,
+    "best_ask_qty": 0.0,
+    "depth_in_range_bid": 25111.3,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.445321
+   }
+  ],
+  "other_derivative": [
+   {
+    "slug": "astatc-setkameua-kotand-kozden-2026-12-12-sw3",
+    "type": "table_tennis_set_3_winner",
+    "empty": true
+   },
+   {
+    "slug": "astatc-setkameua-komvad-kiiser-2026-12-11-sw3",
+    "type": "table_tennis_set_3_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 151.7,
+    "best_ask_qty": 3.8,
+    "depth_in_range_bid": 2731.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.017643
+   },
+   {
+    "slug": "astatc-setkameua-komvad-kiiser-2026-12-11-sw3",
+    "type": "table_tennis_set_3_winner",
+    "period": "live",
+    "pool": 3,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 151.7,
+    "best_ask_qty": 3.8,
+    "depth_in_range_bid": 2731.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.05293
+   },
+   {
+    "slug": "astatc-dota2-icxi-kalmy-2026-12-11-game1",
+    "type": "esports_game_winner_1",
+    "period": "live",
+    "pool": 4,
+    "target": 800.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.1,
+    "best_ask_qty": 0.7,
+    "depth_in_range_bid": 27.1,
+    "qual_bid": false,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.03231
+   },
+   {
+    "slug": "astatc-dota2-icxi-kalmy-2026-12-11-game1",
+    "type": "esports_game_winner_1",
+    "period": "day_of",
+    "pool": 1,
+    "target": 1100.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.1,
+    "best_ask_qty": 0.7,
+    "depth_in_range_bid": 27.1,
+    "qual_bid": false,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.004039
+   },
+   {
+    "slug": "astatc-setkamemd-cassta-ungmax-2026-12-11-sw1",
+    "type": "table_tennis_set_1_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.04,
+    "best_bid_qty": 576.1,
+    "best_ask_qty": 0.7,
+    "depth_in_range_bid": 1553.8,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.048088
+   },
+   {
+    "slug": "astatc-setkamemd-cassta-ungmax-2026-12-11-sw1",
+    "type": "table_tennis_set_1_winner",
+    "period": "live",
+    "pool": 3,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.04,
+    "best_bid_qty": 576.1,
+    "best_ask_qty": 0.7,
+    "depth_in_range_bid": 1553.8,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.144265
+   },
+   {
+    "slug": "atc-nhl-cgy-phi-2026-12-11-p3-phi",
+    "type": "hockey_team_third_period_winner",
+    "period": "day_of",
+    "pool": 20,
+    "target": 2400.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.2,
+    "best_ask_qty": 1904.0,
+    "depth_in_range_bid": 2884.2,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.560161
+   },
+   {
+    "slug": "atc-nhl-cgy-phi-2026-12-11-p3-phi",
+    "type": "hockey_team_third_period_winner",
+    "period": "live",
+    "pool": 23,
+    "target": 1600.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.2,
+    "best_ask_qty": 1904.0,
+    "depth_in_range_bid": 2884.2,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.942077
+   },
+   {
+    "slug": "astatc-setkameua-misvla-mars-2026-12-11-sw2",
+    "type": "table_tennis_set_2_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 4.2,
+    "best_ask_qty": 3.7,
+    "depth_in_range_bid": 2731.4,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.032767
+   },
+   {
+    "slug": "astatc-setkameua-misvla-mars-2026-12-11-sw2",
+    "type": "table_tennis_set_2_winner",
+    "period": "live",
+    "pool": 3,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 4.2,
+    "best_ask_qty": 3.7,
+    "depth_in_range_bid": 2731.4,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.098301
+   },
+   {
+    "slug": "astatc-setkameua-konvas-mytole-2026-12-11-sw3",
+    "type": "table_tennis_set_3_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 2.1,
+    "best_ask_qty": 6.3,
+    "depth_in_range_bid": 2729.2,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.013313
+   },
+   {
+    "slug": "astatc-setkameua-konvas-mytole-2026-12-11-sw3",
+    "type": "table_tennis_set_3_winner",
+    "period": "live",
+    "pool": 3,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 2.1,
+    "best_ask_qty": 6.3,
+    "depth_in_range_bid": 2729.2,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.03994
+   },
+   {
+    "slug": "astatc-cs2-inf-ht-2026-12-11-map1",
+    "type": "esports_map_winner_1",
+    "period": "live",
+    "pool": 4,
+    "target": 800.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 1.6,
+    "best_ask_qty": 1.7,
+    "depth_in_range_bid": 26809.6,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.180672
+   },
+   {
+    "slug": "astatc-cs2-inf-ht-2026-12-11-map1",
+    "type": "esports_map_winner_1",
+    "period": "day_of",
+    "pool": 1,
+    "target": 1100.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 1.6,
+    "best_ask_qty": 1.7,
+    "depth_in_range_bid": 26809.6,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.022584
+   },
+   {
+    "slug": "astatc-setkameua-mosvas-sydole-2026-12-12-sw3",
+    "type": "table_tennis_set_3_winner",
+    "empty": true
+   },
+   {
+    "slug": "astatc-nhl-mon-cbj-2026-12-12-ot",
+    "type": "hockey_game_overtime",
+    "period": "day_of",
+    "pool": 26,
+    "target": 2400.0,
+    "maxSpread": null,
+    "spread": 0.08,
+    "best_bid_qty": 1130.0,
+    "best_ask_qty": 1136.0,
+    "depth_in_range_bid": 5163.3,
+    "qual_bid": true,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.000958
+   },
+   {
+    "slug": "astatc-nhl-mon-cbj-2026-12-12-ot",
+    "type": "hockey_game_overtime",
+    "period": "live",
+    "pool": 26,
+    "target": 1600.0,
+    "maxSpread": null,
+    "spread": 0.08,
+    "best_bid_qty": 1130.0,
+    "best_ask_qty": 1136.0,
+    "depth_in_range_bid": 5163.3,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.003821
+   },
+   {
+    "slug": "astatc-setkamecz-pavada-horond-2026-12-11-sw1",
+    "type": "table_tennis_set_1_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 308.9,
+    "best_ask_qty": 1.4,
+    "depth_in_range_bid": 2901.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.034704
+   },
+   {
+    "slug": "astatc-setkamecz-pavada-horond-2026-12-11-sw1",
+    "type": "table_tennis_set_1_winner",
+    "period": "live",
+    "pool": 3,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 308.9,
+    "best_ask_qty": 1.4,
+    "depth_in_range_bid": 2901.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.104113
+   },
+   {
+    "slug": "astatc-setkameua-serrus-revvad-2026-12-11-sw2",
+    "type": "table_tennis_set_2_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 814.8,
+    "best_ask_qty": 0.1,
+    "depth_in_range_bid": 2333.8,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.074507
+   },
+   {
+    "slug": "astatc-setkameua-serrus-revvad-2026-12-11-sw2",
+    "type": "table_tennis_set_2_winner",
+    "period": "live",
+    "pool": 3,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 814.8,
+    "best_ask_qty": 0.1,
+    "depth_in_range_bid": 2333.8,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.223521
+   },
+   {
+    "slug": "astatc-setkameua-romiva-necvad-2026-12-11-sw2",
+    "type": "table_tennis_set_2_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 31.2,
+    "best_ask_qty": 0.7,
+    "depth_in_range_bid": 2758.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.050082
+   },
+   {
+    "slug": "astatc-setkameua-romiva-necvad-2026-12-11-sw2",
+    "type": "table_tennis_set_2_winner",
+    "period": "live",
+    "pool": 3,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 31.2,
+    "best_ask_qty": 0.7,
+    "depth_in_range_bid": 2758.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.150245
+   },
+   {
+    "slug": "astatc-setkameua-pakser-sydvit-2026-12-11-sw3",
+    "type": "table_tennis_set_3_winner",
+    "period": "day_of",
+    "pool": 2,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 12.7,
+    "best_ask_qty": 0.4,
+    "depth_in_range_bid": 2731.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.063796
+   },
+   {
+    "slug": "astatc-setkameua-pakser-sydvit-2026-12-11-sw3",
+    "type": "table_tennis_set_3_winner",
+    "period": "live",
+    "pool": 3,
+    "target": 1500.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 12.7,
+    "best_ask_qty": 0.4,
+    "depth_in_range_bid": 2731.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.191387
+   }
+  ],
+  "total": [
+   {
+    "slug": "tsc-bun-scp-elv-2026-12-12-5pt5",
+    "type": "soccer_team_full_game_total",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 1320.0,
+    "best_ask_qty": 3168.6,
+    "depth_in_range_bid": 5064.8,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.001512
+   },
+   {
+    "slug": "tsc-bun-scp-elv-2026-12-12-5pt5",
+    "type": "soccer_team_full_game_total",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 1320.0,
+    "best_ask_qty": 3168.6,
+    "depth_in_range_bid": 5064.8,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.008168
+   },
+   {
+    "slug": "tsc-setkameua-cherom-rezrom-2026-12-12-st-4pt5",
+    "type": "table_tennis_match_total_sets",
+    "period": "live",
+    "pool": 7,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.77,
+    "best_bid_qty": 241.0,
+    "best_ask_qty": 259.0,
+    "depth_in_range_bid": 4809.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.004444
+   },
+   {
+    "slug": "tsc-setkameua-cherom-rezrom-2026-12-12-st-4pt5",
+    "type": "table_tennis_match_total_sets",
+    "period": "day_of",
+    "pool": 4,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.77,
+    "best_bid_qty": 241.0,
+    "best_ask_qty": 259.0,
+    "depth_in_range_bid": 4809.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.00127
+   },
+   {
+    "slug": "tsc-setkameua-gomole-kobvit-2026-12-12-st-4pt5",
+    "type": "table_tennis_match_total_sets",
+    "period": "live",
+    "pool": 7,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.82,
+    "best_bid_qty": 253.0,
+    "best_ask_qty": 244.0,
+    "depth_in_range_bid": 4825.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.003466
+   },
+   {
+    "slug": "tsc-setkameua-gomole-kobvit-2026-12-12-st-4pt5",
+    "type": "table_tennis_match_total_sets",
+    "period": "day_of",
+    "pool": 4,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.82,
+    "best_bid_qty": 253.0,
+    "best_ask_qty": 244.0,
+    "depth_in_range_bid": 4825.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.00099
+   },
+   {
+    "slug": "tsc-nba-sa-bos-2026-12-11-q4-40pt5",
+    "type": "basketball_team_fourth_quarter_total",
+    "period": "day_of",
+    "pool": 7,
+    "target": 700.0,
+    "maxSpread": null,
+    "spread": 0.96,
+    "best_bid_qty": 16.0,
+    "best_ask_qty": 16.0,
+    "depth_in_range_bid": 33.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "tsc-nba-sa-bos-2026-12-11-q4-40pt5",
+    "type": "basketball_team_fourth_quarter_total",
+    "period": "live",
+    "pool": 255,
+    "target": 2700.0,
+    "maxSpread": null,
+    "spread": 0.96,
+    "best_bid_qty": 16.0,
+    "best_ask_qty": 16.0,
+    "depth_in_range_bid": 33.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "tsc-bun-koe-rbl-2026-12-12-0pt5",
+    "type": "soccer_team_full_game_total",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.02,
+    "best_bid_qty": 3537.0,
+    "best_ask_qty": 3027.9,
+    "depth_in_range_bid": 5690.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.001101
+   },
+   {
+    "slug": "tsc-bun-koe-rbl-2026-12-12-0pt5",
+    "type": "soccer_team_full_game_total",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.02,
+    "best_bid_qty": 3537.0,
+    "best_ask_qty": 3027.9,
+    "depth_in_range_bid": 5690.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.005622
+   },
+   {
+    "slug": "tsc-lg1-aja-tou-2026-12-11-ttg-tou-2pt5",
+    "type": "soccer_team_total_goals",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 2070.8,
+    "best_ask_qty": 0.2,
+    "depth_in_range_bid": 5317.8,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.010922
+   },
+   {
+    "slug": "tsc-lg1-aja-tou-2026-12-11-ttg-tou-2pt5",
+    "type": "soccer_team_total_goals",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 2070.8,
+    "best_ask_qty": 0.2,
+    "depth_in_range_bid": 5317.8,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.09213
+   },
+   {
+    "slug": "tsc-bun-koe-rbl-2026-12-12-sh-2pt5",
+    "type": "soccer_team_second_half_total",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.15,
+    "best_bid_qty": 44.0,
+    "best_ask_qty": 857.0,
+    "depth_in_range_bid": 29232.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.007798
+   },
+   {
+    "slug": "tsc-bun-koe-rbl-2026-12-12-sh-2pt5",
+    "type": "soccer_team_second_half_total",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.15,
+    "best_bid_qty": 44.0,
+    "best_ask_qty": 857.0,
+    "depth_in_range_bid": 29232.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.054942
+   },
+   {
+    "slug": "tsc-setkamemd-schser-culdmi-2026-12-11-st-3pt5",
+    "type": "table_tennis_match_total_sets",
+    "period": "live",
+    "pool": 7,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.05,
+    "best_bid_qty": 1143.0,
+    "best_ask_qty": 3.2,
+    "depth_in_range_bid": 6470.1,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.001727
+   },
+   {
+    "slug": "tsc-setkamemd-schser-culdmi-2026-12-11-st-3pt5",
+    "type": "table_tennis_match_total_sets",
+    "period": "day_of",
+    "pool": 4,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.05,
+    "best_bid_qty": 1143.0,
+    "best_ask_qty": 3.2,
+    "depth_in_range_bid": 6470.1,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.000493
+   },
+   {
+    "slug": "tsc-epl-mnc-cfc-2026-12-12-sh-4pt5",
+    "type": "soccer_team_second_half_total",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.19,
+    "best_bid_qty": 66.0,
+    "best_ask_qty": 40.0,
+    "depth_in_range_bid": 67.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "tsc-epl-mnc-cfc-2026-12-12-sh-4pt5",
+    "type": "soccer_team_second_half_total",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.19,
+    "best_bid_qty": 66.0,
+    "best_ask_qty": 40.0,
+    "depth_in_range_bid": 67.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "tsc-lg1-sbr-tro-2026-12-12-ttg-fh-sbr-1pt5",
+    "type": "soccer_team_total_goals_first_half",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.98,
+    "best_bid_qty": 66.0,
+    "best_ask_qty": 67.0,
+    "depth_in_range_bid": 67.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "tsc-lg1-sbr-tro-2026-12-12-ttg-fh-sbr-1pt5",
+    "type": "soccer_team_total_goals_first_half",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.98,
+    "best_bid_qty": 66.0,
+    "best_ask_qty": 67.0,
+    "depth_in_range_bid": 67.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "tsc-nhl-la-sj-2026-12-11-p2-3pt5",
+    "type": "hockey_team_second_period_total",
+    "period": "day_of",
+    "pool": 14,
+    "target": 8000.0,
+    "maxSpread": null,
+    "spread": 0.32,
+    "best_bid_qty": 43751.0,
+    "best_ask_qty": 7.5,
+    "depth_in_range_bid": 43752.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.003252
+   },
+   {
+    "slug": "tsc-nhl-la-sj-2026-12-11-p2-3pt5",
+    "type": "hockey_team_second_period_total",
+    "period": "live",
+    "pool": 90,
+    "target": 6000.0,
+    "maxSpread": null,
+    "spread": 0.32,
+    "best_bid_qty": 43751.0,
+    "best_ask_qty": 7.5,
+    "depth_in_range_bid": 43752.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.034513
+   },
+   {
+    "slug": "tsc-eurolg-pan-opi-2026-12-11-176pt5",
+    "type": "basketball_team_full_game_total",
+    "period": "day_of",
+    "pool": 5,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.43,
+    "best_bid_qty": 4.0,
+    "best_ask_qty": 0.8,
+    "depth_in_range_bid": 45.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "tsc-eurolg-pan-opi-2026-12-11-176pt5",
+    "type": "basketball_team_full_game_total",
+    "period": "live",
+    "pool": 20,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.43,
+    "best_bid_qty": 4.0,
+    "best_ask_qty": 0.8,
+    "depth_in_range_bid": 45.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "tsc-setkamemd-demfio-buiedu-2026-12-11-st-4pt5",
+    "type": "table_tennis_match_total_sets",
+    "period": "live",
+    "pool": 7,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.02,
+    "best_bid_qty": 0.7,
+    "best_ask_qty": 3.7,
+    "depth_in_range_bid": 8134.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.246913
+   },
+   {
+    "slug": "tsc-setkamemd-demfio-buiedu-2026-12-11-st-4pt5",
+    "type": "table_tennis_match_total_sets",
+    "period": "day_of",
+    "pool": 4,
+    "target": 3200.0,
+    "maxSpread": null,
+    "spread": 0.02,
+    "best_bid_qty": 0.7,
+    "best_ask_qty": 3.7,
+    "depth_in_range_bid": 8134.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.070547
+   },
+   {
+    "slug": "tsc-epl-liv-lee-2026-12-12-ttg-fh-liv-0pt5",
+    "type": "soccer_team_total_goals_first_half",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 277.4,
+    "depth_in_range_bid": 7841.1,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.971092
+   },
+   {
+    "slug": "tsc-epl-liv-lee-2026-12-12-ttg-fh-liv-0pt5",
+    "type": "soccer_team_total_goals_first_half",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 277.4,
+    "depth_in_range_bid": 7841.1,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 8.748614
+   }
+  ],
+  "spread": [
+   {
+    "slug": "asc-lg1-sbr-tro-2026-12-12-fh-pos-2pt5",
+    "type": "soccer_team_first_half_spread",
+    "empty": true
+   },
+   {
+    "slug": "asc-eurolg-vib-mta-2026-12-11-pos-5pt5",
+    "type": "basketball_team_full_game_spread",
+    "period": "day_of",
+    "pool": 5,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.56,
+    "best_bid_qty": 2000.0,
+    "best_ask_qty": 40.0,
+    "depth_in_range_bid": 2041.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "asc-eurolg-vib-mta-2026-12-11-pos-5pt5",
+    "type": "basketball_team_full_game_spread",
+    "period": "live",
+    "pool": 20,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.56,
+    "best_bid_qty": 2000.0,
+    "best_ask_qty": 40.0,
+    "depth_in_range_bid": 2041.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "asc-cfb-navy-army-2026-12-12-neg-17pt5",
+    "type": "football_team_full_game_spread",
+    "period": "day_of",
+    "pool": 20,
+    "target": 23000.0,
+    "maxSpread": null,
+    "spread": 0.035,
+    "best_bid_qty": 26.0,
+    "best_ask_qty": 3050.0,
+    "depth_in_range_bid": 643991.8,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.001651
+   },
+   {
+    "slug": "asc-cfb-navy-army-2026-12-12-neg-17pt5",
+    "type": "football_team_full_game_spread",
+    "period": "live",
+    "pool": 630,
+    "target": 6000.0,
+    "maxSpread": null,
+    "spread": 0.035,
+    "best_bid_qty": 26.0,
+    "best_ask_qty": 3050.0,
+    "depth_in_range_bid": 6326.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.113888
+   },
+   {
+    "slug": "asc-eurolg-vib-mta-2026-12-11-pos-11pt5",
+    "type": "basketball_team_full_game_spread",
+    "period": "day_of",
+    "pool": 5,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.56,
+    "best_bid_qty": 2002.0,
+    "best_ask_qty": 42.0,
+    "depth_in_range_bid": 2045.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "asc-eurolg-vib-mta-2026-12-11-pos-11pt5",
+    "type": "basketball_team_full_game_spread",
+    "period": "live",
+    "pool": 20,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.56,
+    "best_bid_qty": 2002.0,
+    "best_ask_qty": 42.0,
+    "depth_in_range_bid": 2045.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "asc-nba-sa-bos-2026-12-11-q1-neg-2pt5",
+    "type": "basketball_team_first_quarter_spread",
+    "period": "day_of",
+    "pool": 6,
+    "target": 475.0,
+    "maxSpread": null,
+    "spread": 0.13,
+    "best_bid_qty": 28.0,
+    "best_ask_qty": 1.0,
+    "depth_in_range_bid": 1415.2,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.015105
+   },
+   {
+    "slug": "asc-nba-sa-bos-2026-12-11-q1-neg-2pt5",
+    "type": "basketball_team_first_quarter_spread",
+    "period": "live",
+    "pool": 255,
+    "target": 2025.0,
+    "maxSpread": null,
+    "spread": 0.13,
+    "best_bid_qty": 28.0,
+    "best_ask_qty": 1.0,
+    "depth_in_range_bid": 2677.2,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.909015
+   },
+   {
+    "slug": "asc-cfb-navy-army-2026-12-12-neg-8pt5",
+    "type": "football_team_full_game_spread",
+    "period": "day_of",
+    "pool": 20,
+    "target": 23000.0,
+    "maxSpread": null,
+    "spread": 0.015,
+    "best_bid_qty": 803.0,
+    "best_ask_qty": 150.0,
+    "depth_in_range_bid": 651444.6,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0016
+   },
+   {
+    "slug": "asc-cfb-navy-army-2026-12-12-neg-8pt5",
+    "type": "football_team_full_game_spread",
+    "period": "live",
+    "pool": 630,
+    "target": 6000.0,
+    "maxSpread": null,
+    "spread": 0.015,
+    "best_bid_qty": 803.0,
+    "best_ask_qty": 150.0,
+    "depth_in_range_bid": 7976.6,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.100819
+   },
+   {
+    "slug": "asc-sea-udi-fro-2026-12-11-sh-pos-2pt5",
+    "type": "soccer_team_second_half_spread",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.15,
+    "best_bid_qty": 268.1,
+    "best_ask_qty": 66.1,
+    "depth_in_range_bid": 5335.7,
+    "qual_bid": true,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.008359
+   },
+   {
+    "slug": "asc-sea-udi-fro-2026-12-11-sh-pos-2pt5",
+    "type": "soccer_team_second_half_spread",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.15,
+    "best_bid_qty": 268.1,
+    "best_ask_qty": 66.1,
+    "depth_in_range_bid": 5335.7,
+    "qual_bid": true,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.040251
+   },
+   {
+    "slug": "asc-bun-stu-unb-2026-12-12-fh-neg-1pt5",
+    "type": "soccer_team_first_half_spread",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.04,
+    "best_bid_qty": 81.0,
+    "best_ask_qty": 81.0,
+    "depth_in_range_bid": 6117.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.040172
+   },
+   {
+    "slug": "asc-bun-stu-unb-2026-12-12-fh-neg-1pt5",
+    "type": "soccer_team_first_half_spread",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.04,
+    "best_bid_qty": 81.0,
+    "best_ask_qty": 81.0,
+    "depth_in_range_bid": 6117.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.21066
+   },
+   {
+    "slug": "asc-bun-stu-unb-2026-12-12-sh-neg-2pt5",
+    "type": "soccer_team_second_half_spread",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.64,
+    "best_bid_qty": 66.0,
+    "best_ask_qty": 8.0,
+    "depth_in_range_bid": 67.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "asc-bun-stu-unb-2026-12-12-sh-neg-2pt5",
+    "type": "soccer_team_second_half_spread",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.64,
+    "best_bid_qty": 66.0,
+    "best_ask_qty": 8.0,
+    "depth_in_range_bid": 67.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "asc-lal-elc-sev-2026-12-11-sh-pos-2pt5",
+    "type": "soccer_team_second_half_spread",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.15,
+    "best_bid_qty": 125.8,
+    "best_ask_qty": 66.1,
+    "depth_in_range_bid": 193.4,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "asc-lal-elc-sev-2026-12-11-sh-pos-2pt5",
+    "type": "soccer_team_second_half_spread",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.15,
+    "best_bid_qty": 125.8,
+    "best_ask_qty": 66.1,
+    "depth_in_range_bid": 193.4,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "asc-nhl-nyr-det-2026-12-11-pos-2pt5",
+    "type": "hockey_team_full_game_spread",
+    "period": "day_of",
+    "pool": 13,
+    "target": 8000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 2596.2,
+    "depth_in_range_bid": 14489.2,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.001456
+   },
+   {
+    "slug": "asc-nhl-nyr-det-2026-12-11-pos-2pt5",
+    "type": "hockey_team_full_game_spread",
+    "period": "live",
+    "pool": 81,
+    "target": 6000.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 2596.2,
+    "depth_in_range_bid": 14489.2,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0123
+   },
+   {
+    "slug": "asc-sea-lec-sas-2026-12-12-pos-1pt5",
+    "type": "soccer_team_full_game_spread",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.02,
+    "best_bid_qty": 3238.7,
+    "best_ask_qty": 3187.3,
+    "depth_in_range_bid": 7785.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.001092
+   },
+   {
+    "slug": "asc-sea-lec-sas-2026-12-12-pos-1pt5",
+    "type": "soccer_team_full_game_spread",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.02,
+    "best_bid_qty": 3238.7,
+    "best_ask_qty": 3187.3,
+    "depth_in_range_bid": 7785.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.005656
+   },
+   {
+    "slug": "asc-nba-sa-bos-2026-12-11-q4-neg-2pt5",
+    "type": "basketball_team_fourth_quarter_spread",
+    "period": "day_of",
+    "pool": 6,
+    "target": 475.0,
+    "maxSpread": null,
+    "spread": 0.54,
+    "best_bid_qty": 9.0,
+    "best_ask_qty": 9.0,
+    "depth_in_range_bid": 30.0,
+    "qual_bid": false,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.012746
+   },
+   {
+    "slug": "asc-nba-sa-bos-2026-12-11-q4-neg-2pt5",
+    "type": "basketball_team_fourth_quarter_spread",
+    "period": "live",
+    "pool": 255,
+    "target": 2025.0,
+    "maxSpread": null,
+    "spread": 0.54,
+    "best_bid_qty": 9.0,
+    "best_ask_qty": 9.0,
+    "depth_in_range_bid": 30.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "asc-lg1-sbr-tro-2026-12-12-sh-pos-2pt5",
+    "type": "soccer_team_second_half_spread",
+    "period": "day_of",
+    "pool": 54,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.93,
+    "best_bid_qty": 36.0,
+    "best_ask_qty": 66.0,
+    "depth_in_range_bid": 103.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "asc-lg1-sbr-tro-2026-12-12-sh-pos-2pt5",
+    "type": "soccer_team_second_half_spread",
+    "period": "live",
+    "pool": 130,
+    "target": 5000.0,
+    "maxSpread": null,
+    "spread": 0.93,
+    "best_bid_qty": 36.0,
+    "best_ask_qty": 66.0,
+    "depth_in_range_bid": 103.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   }
+  ],
+  "prop": [
+   {
+    "slug": "astatc-nhl-la-sj-2026-12-11-pts-willsmi-gte1",
+    "type": "hockey_player_points",
+    "period": "day_of",
+    "pool": 26,
+    "target": 2400.0,
+    "maxSpread": null,
+    "spread": 0.04,
+    "best_bid_qty": 12.0,
+    "best_ask_qty": 20.0,
+    "depth_in_range_bid": 202.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "astatc-nhl-la-sj-2026-12-11-pts-willsmi-gte1",
+    "type": "hockey_player_points",
+    "period": "live",
+    "pool": 26,
+    "target": 1600.0,
+    "maxSpread": null,
+    "spread": 0.04,
+    "best_bid_qty": 12.0,
+    "best_ask_qty": 20.0,
+    "depth_in_range_bid": 202.0,
+    "qual_bid": false,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.010856
+   },
+   {
+    "slug": "astatc-nhl-nyi-car-2026-12-11-pts-matmac-gte1",
+    "type": "hockey_player_points",
+    "period": "day_of",
+    "pool": 26,
+    "target": 2400.0,
+    "maxSpread": null,
+    "spread": 0.03,
+    "best_bid_qty": 16.7,
+    "best_ask_qty": 13.0,
+    "depth_in_range_bid": 3587.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.053702
+   },
+   {
+    "slug": "astatc-nhl-nyi-car-2026-12-11-pts-matmac-gte1",
+    "type": "hockey_player_points",
+    "period": "live",
+    "pool": 26,
+    "target": 1600.0,
+    "maxSpread": null,
+    "spread": 0.03,
+    "best_bid_qty": 16.7,
+    "best_ask_qty": 13.0,
+    "depth_in_range_bid": 3587.7,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.085972
+   },
+   {
+    "slug": "astatc-nhl-cgy-phi-2026-12-11-goals-matmic-gte3",
+    "type": "hockey_player_goals",
+    "empty": true
+   },
+   {
+    "slug": "astatc-nhl-cgy-phi-2026-12-11-ast-trezeg-gte1",
+    "type": "hockey_player_assists",
+    "period": "day_of",
+    "pool": 26,
+    "target": 2400.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 12.0,
+    "best_ask_qty": 25.0,
+    "depth_in_range_bid": 2594.3,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.026271
+   },
+   {
+    "slug": "astatc-nhl-cgy-phi-2026-12-11-ast-trezeg-gte1",
+    "type": "hockey_player_assists",
+    "period": "live",
+    "pool": 26,
+    "target": 1600.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 12.0,
+    "best_ask_qty": 25.0,
+    "depth_in_range_bid": 2594.3,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.040708
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-3pm-paypri-gte6",
+    "type": "basketball_player_threes",
+    "period": "live",
+    "pool": 500,
+    "target": 400.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 2142.5,
+    "depth_in_range_bid": 2097.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 1.27177
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-3pm-paypri-gte6",
+    "type": "basketball_player_threes",
+    "period": "day_of",
+    "pool": 12,
+    "target": 75.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 2142.5,
+    "depth_in_range_bid": 2097.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.027208
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-3pm-defox-gte3",
+    "type": "basketball_player_threes",
+    "period": "live",
+    "pool": 500,
+    "target": 400.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 25.0,
+    "depth_in_range_bid": 5125.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 8.305989
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-3pm-defox-gte3",
+    "type": "basketball_player_threes",
+    "period": "day_of",
+    "pool": 12,
+    "target": 75.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 25.0,
+    "depth_in_range_bid": 393.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.338876
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-3pm-paypri-gte3",
+    "type": "basketball_player_threes",
+    "period": "live",
+    "pool": 500,
+    "target": 400.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 777.0,
+    "depth_in_range_bid": 617.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 1.44441
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-3pm-paypri-gte3",
+    "type": "basketball_player_threes",
+    "period": "day_of",
+    "pool": 12,
+    "target": 75.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 777.0,
+    "depth_in_range_bid": 617.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.02605
+   },
+   {
+    "slug": "astatc-nhl-nyr-det-2026-12-11-pts-mikzib-gte2",
+    "type": "hockey_player_points",
+    "period": "day_of",
+    "pool": 26,
+    "target": 2400.0,
+    "maxSpread": null,
+    "spread": 0.05,
+    "best_bid_qty": 25.0,
+    "best_ask_qty": 25.0,
+    "depth_in_range_bid": 3262.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.035921
+   },
+   {
+    "slug": "astatc-nhl-nyr-det-2026-12-11-pts-mikzib-gte2",
+    "type": "hockey_player_points",
+    "period": "live",
+    "pool": 26,
+    "target": 1600.0,
+    "maxSpread": null,
+    "spread": 0.05,
+    "best_bid_qty": 25.0,
+    "best_ask_qty": 25.0,
+    "depth_in_range_bid": 3262.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.061389
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-reb-defox-gte6",
+    "type": "basketball_player_rebounds",
+    "period": "live",
+    "pool": 500,
+    "target": 400.0,
+    "maxSpread": null,
+    "spread": 0.03,
+    "best_bid_qty": 25.0,
+    "best_ask_qty": 0.0,
+    "depth_in_range_bid": 703.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 1.264257
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-reb-defox-gte6",
+    "type": "basketball_player_rebounds",
+    "period": "day_of",
+    "pool": 12,
+    "target": 75.0,
+    "maxSpread": null,
+    "spread": 0.03,
+    "best_bid_qty": 25.0,
+    "best_ask_qty": 0.0,
+    "depth_in_range_bid": 107.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.024226
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-pts-vicwem-gte20",
+    "type": "basketball_player_points",
+    "period": "live",
+    "pool": 500,
+    "target": 400.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 2.0,
+    "depth_in_range_bid": 417.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 28.651833
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-pts-vicwem-gte20",
+    "type": "basketball_player_points",
+    "period": "day_of",
+    "pool": 12,
+    "target": 75.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 2.0,
+    "depth_in_range_bid": 114.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.475596
+   },
+   {
+    "slug": "astatc-nhl-nyi-car-2026-12-11-ast-shagos-gte1",
+    "type": "hockey_player_assists",
+    "period": "day_of",
+    "pool": 26,
+    "target": 2400.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 22.0,
+    "best_ask_qty": 549.2,
+    "depth_in_range_bid": 2828.6,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.00777
+   },
+   {
+    "slug": "astatc-nhl-nyi-car-2026-12-11-ast-shagos-gte1",
+    "type": "hockey_player_assists",
+    "period": "live",
+    "pool": 26,
+    "target": 1600.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 22.0,
+    "best_ask_qty": 549.2,
+    "depth_in_range_bid": 2828.6,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.013291
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-3pm-stecas-gte6",
+    "type": "basketball_player_threes",
+    "period": "live",
+    "pool": 500,
+    "target": 400.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 1063.4,
+    "depth_in_range_bid": 4163.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 1.685522
+   },
+   {
+    "slug": "astatc-nba-sa-bos-2026-12-11-3pm-stecas-gte6",
+    "type": "basketball_player_threes",
+    "period": "day_of",
+    "pool": 12,
+    "target": 75.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 0.0,
+    "best_ask_qty": 1063.4,
+    "depth_in_range_bid": 251.0,
+    "qual_bid": true,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.165214
+   },
+   {
+    "slug": "astatc-nhl-la-sj-2026-12-11-pts-micmis-gte2",
+    "type": "hockey_player_points",
+    "period": "day_of",
+    "pool": 26,
+    "target": 2400.0,
+    "maxSpread": null,
+    "spread": 0.07,
+    "best_bid_qty": 25.0,
+    "best_ask_qty": 56.0,
+    "depth_in_range_bid": 234.0,
+    "qual_bid": false,
+    "qual_ask": false,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.0
+   },
+   {
+    "slug": "astatc-nhl-la-sj-2026-12-11-pts-micmis-gte2",
+    "type": "hockey_player_points",
+    "period": "live",
+    "pool": 26,
+    "target": 1600.0,
+    "maxSpread": null,
+    "spread": 0.07,
+    "best_bid_qty": 25.0,
+    "best_ask_qty": 56.0,
+    "depth_in_range_bid": 234.0,
+    "qual_bid": false,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.008904
+   },
+   {
+    "slug": "astatc-nhl-la-sj-2026-12-11-goals-quibyf-gte1",
+    "type": "hockey_player_goals",
+    "period": "day_of",
+    "pool": 26,
+    "target": 2400.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 25.0,
+    "best_ask_qty": 222.6,
+    "depth_in_range_bid": 988.1,
+    "qual_bid": false,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.004091
+   },
+   {
+    "slug": "astatc-nhl-la-sj-2026-12-11-goals-quibyf-gte1",
+    "type": "hockey_player_goals",
+    "period": "live",
+    "pool": 26,
+    "target": 1600.0,
+    "maxSpread": null,
+    "spread": 0.01,
+    "best_bid_qty": 25.0,
+    "best_ask_qty": 222.6,
+    "depth_in_range_bid": 988.1,
+    "qual_bid": false,
+    "qual_ask": true,
+    "max_spread_ok": null,
+    "MODELLED_usd_per_contract_hour": 0.007788
+   }
+  ],
+  "futures": [
+   {
+    "slug": "aachc-nba-lead-3pm-2026-12-11-jaytat",
+    "type": "futures",
+    "empty": true
+   },
+   {
+    "slug": "aachc-nba-lead-pts-2026-12-11-paugeo",
+    "type": "futures",
+    "empty": true
+   },
+   {
+    "slug": "aachc-nba-lead-3pm-2026-12-11-stecas",
+    "type": "futures",
+    "empty": true
+   },
+   {
+    "slug": "aachc-nba-lead-3pm-2026-12-11-julcha",
+    "type": "futures",
+    "empty": true
+   },
+   {
+    "slug": "aachc-nba-lead-3pm-2026-12-11-paypri",
+    "type": "futures",
+    "empty": true
+   },
+   {
+    "slug": "aachc-nba-lead-3pm-2026-12-11-derwhi",
+    "type": "futures",
+    "empty": true
+   },
+   {
+    "slug": "aachc-nba-lead-pts-2026-12-11-jaytat",
+    "type": "futures",
+    "empty": true
+   },
+   {
+    "slug": "aachc-nba-lead-3pm-2026-12-11-paugeo",
+    "type": "futures",
+    "empty": true
+   },
+   {
+    "slug": "aachc-nba-lead-pts-2026-12-11-stecas",
+    "type": "futures",
+    "empty": true
+   }
+  ]
+ },
+ "note": "public GETs; usd_per_contract_hour MODELLED: pool/period_hours (live 3h, day_of 6h) x mean side share of 1 contract at each touch / 2 contracts; book snapshot only, pre-game for most markets"
+}

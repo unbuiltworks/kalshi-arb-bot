@@ -1,0 +1,6 @@
+add/live               n= 591 ct= 1119.7  E[win-px]=-0.040 (se~0.020)  E[win-mid_before]=-0.039 (n_mid=225)  mid-px=+0.001
+add/pregame            n=  45 ct=   51.3  E[win-px]=-0.182 (se~0.064)  E[win-mid_before]=-0.230 (n_mid=35)  mid-px=+0.005
+complete/live          n= 584 ct= 1004.6  E[win-px]=-0.008 (se~0.020)  E[win-mid_before]=-0.067 (n_mid=182)  mid-px=+0.000
+complete/pregame       n=  14 ct=   10.4  E[win-px]=+0.011 (se~0.122)  E[win-mid_before]=+nan (n_mid=0)  mid-px=+nan
+add/all                n= 636 ct= 1171.1  E[win-px]=-0.046 (se~0.019)  E[win-mid_before]=-0.057 (n_mid=260)  mid-px=+0.001
+all                    n=1234 ct= 2186.1  E[win-px]=-0.029 (se~0.014)  E[win-mid_before]=-0.061 (n_mid=442)  mid-px=+0.001
