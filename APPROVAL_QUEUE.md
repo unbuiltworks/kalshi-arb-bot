@@ -3,6 +3,17 @@
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 Account figures are kept out of this public file.
 
+## Current state (2026-12-11 02:00Z)
+- Campaign btc5m-larger24-20261210-2325z complete: 21 traded windows venue-settled, **+$0.0107 realized net**, zero fees, no stop fired. 0100z/0105z traded past the owner's intended 01:00Z end (package carried 01:25Z; root cause in hard-expiry README).
+- Lane l5-btc5m-live runs owner-approved safety release **077cf208** (deployed 01:19Z), disarmed: arming refused CAMPAIGN_ALREADY_STARTED, L5_SUBMIT_PAUSE=1, no exposure, no open orders.
+
+## Pending owner decisions (02:00Z)
+1. **A/B release `ccd2b79e3a85b70e321c90476acb0768da04d331`** (dev/l5-btc5m-release-ab) = 077cf208 + hard expiry (e84ef9c2) + adaptive completion B default-off (00696aa6).
+   - Regression (134 BTC5m/persistent/watchdog/package suites) vs 077cf208: same pre-existing package-CLI failures (DAY_REALIZED_NOT_SUPPLIED), one fewer failure; one test updated for the intended hard-expiry behaviour change (expired campaign-loss doc now latches MONITOR; still submits nothing). Py3.11 import smoke from Dockerfile COPY set passes.
+2. **Bounded A/B campaign** (needs owner start time, hard expiry and B loss budget): 24 windows, `L5_BTC5M_ADAPTIVE_COMPLETION=ALTERNATE` (odd = B, even = A), `--hard-expiry` = last window end, proposed `L5_BTC5M_AC_LOSS_BUDGET_USD=0.05` inside the existing $0.50 window cap. Unchanged: $2 campaign loss, $2 exposure, $0.50 window, $0.40 unmatched, $5 daily, 3×$0.15 consecutive-loss stop, maker-only, taker off.
+3. **Watchdog** l5_halt_watchdog redeploy from the same SHA with `L5_WATCHDOG_BTC5M_HARD_EXPIRY_UTC` = the campaign end (cancel needs existing L5_WATCHDOG_CANCEL=YES). Note the watchdog halt is account-wide (also stops sports).
+- Offline B vs A (modeled, not realized): Friday +0.0313, 12-10 live −0.0091, 4 windows changed. Not promotion evidence; the live A/B is the measurement.
+
 ## Current state (2026-12-10 23:45Z)
 - l5-btc5m-live: running 49df6654 (pinned; var-triggered redeploys build branch head, so every change is pinned after setting vars with skipDeploys). Lane exposure cap 2.00, account-wide 3.00.
 - Owner-approved larger campaign btc5m-larger24-20261210-2325z armed 23:13Z: 24 windows 23:25Z-01:20Z, loss 2.00, window 0.50, exposure 2.00, unmatched 0.40, daily 5.00, maker-only, stop after 3 consecutive windows losing >= 0.15.
