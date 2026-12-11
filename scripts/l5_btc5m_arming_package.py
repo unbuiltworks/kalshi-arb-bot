@@ -330,9 +330,15 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         probe["accumulation"] = (PROBE.ACCUMULATION_SCHEDULE_ALL
                                  if accumulation_all else
                                  PROBE.ACCUMULATION_SCHEDULE)
+    #: started_utc stays the build time (the verdict's date coherence and
+    #: the recovery guard read it), but `member_markets` -- this package's
+    #: own window tickers, identical to the probe's `markets` -- is the
+    #: attribution rule, so a previous campaign's windows settling after
+    #: this build are not charged to this campaign's allowance.
     halt = {"campaign_id": tag, "started_utc": _z(issued),
             "issued_utc": _z(issued), "expires_utc": _z(end),
-            "max_loss_usd": loss, "venue_results": {}, **stop}
+            "max_loss_usd": loss, "venue_results": {},
+            "member_markets": [slug(t) for t in starts], **stop}
     c = lambda d: json.dumps(d, separators=(",", ":"))  # noqa: E731
     extra = ({"L5_BTC5M_ACCUMULATION_DOC_SHA256":
               PROBE.campaign_document_sha256(c(probe))}

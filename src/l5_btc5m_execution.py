@@ -933,6 +933,23 @@ CONSEC_STOP_USD_FIELD = "stop_loss_per_window_usd"
 CONSEC_STOP_MAX_K = 24
 CONSEC_STOP_REASON = "CONSECUTIVE_LOSS_STOP"
 CAMPAIGN_CONSEC_TERMINAL_REFUSAL = "CAMPAIGN_LOSS_HALT:%s" % CONSEC_STOP_REASON
+#: CAMPAIGN MEMBERSHIP (loss attribution, 2026-12-11). Optional halt
+#: document field `member_markets`: the exact market tickers of THIS
+#: campaign (the probe document's `markets`, one per approval
+#: `window_starts`). When present it, not the settle time, decides what
+#: counts against `max_loss_usd`: a member's settled result counts whenever
+#: it settled (before issue it must be in `venue_results`, else
+#: NOT_RECONCILED); a non-member's never does, so a previous campaign's
+#: windows settling after this package was built are no longer charged to
+#: it. Unsettled markets of ANY campaign and every resting order stay fully
+#: reserved by `pending_worst_case_usd` and the account reservation, which
+#: are not campaign-scoped. Daily, lifetime, drawdown and equity accounting
+#: are untouched. Absent: the legacy time rule (settled after
+#: `started_utc`) exactly as before. Present but not a non-empty list of
+#: unique non-empty strings, or `venue_results` naming a non-member: the
+#: document is refused (CAMPAIGN_LOSS_HALT_MEMBERSHIP_MALFORMED).
+CAMPAIGN_MEMBERS_FIELD = "member_markets"
+CAMPAIGN_MEMBERS_MAX = 288
 CAMPAIGN_TERMINAL_REFUSALS = (CAMPAIGN_TERMINAL_REFUSAL,
                               CAMPAIGN_CONSEC_TERMINAL_REFUSAL)
 
@@ -952,6 +969,21 @@ def consecutive_stop_params(doc: Any) -> Any:
     if usd is None or not (ZERO < usd <= CAMPAIGN_LOSS_MAX_USD):
         return "UNREADABLE"
     return (k, usd)
+
+
+def campaign_members(doc: Any) -> Any:
+    """frozenset of member tickers, None when the document carries no
+    membership (legacy), "MALFORMED" when it carries a bad one."""
+    if not isinstance(doc, Mapping) or CAMPAIGN_MEMBERS_FIELD not in doc:
+        return None
+    raw = doc.get(CAMPAIGN_MEMBERS_FIELD)
+    if not isinstance(raw, list) or not raw \
+            or len(raw) > CAMPAIGN_MEMBERS_MAX:
+        return "MALFORMED"
+    if any(not isinstance(m, str) or not m.strip() or m != m.strip()
+           for m in raw) or len(set(raw)) != len(raw):
+        return "MALFORMED"
+    return frozenset(raw)
 
 
 def campaign_loss_halt_doc() -> Any:
@@ -1000,6 +1032,12 @@ def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
     stop = consecutive_stop_params(doc)
     if stop == "UNREADABLE":
         return no("CAMPAIGN_LOSS_HALT_STOP_UNREADABLE", **out)
+    members = campaign_members(doc)
+    if members == "MALFORMED" or (members is not None and any(
+            str(m) not in members for m in venue)):
+        return no("CAMPAIGN_LOSS_HALT_MEMBERSHIP_MALFORMED", **out)
+    if members is not None:
+        out.update(attribution="MEMBERSHIP", member_count=len(members))
     if not isinstance(history, Mapping):
         return no("CAMPAIGN_HISTORY_UNREADABLE", **out)
     lost = ZERO
@@ -1026,9 +1064,13 @@ def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
         if market in venue or not isinstance(row, Mapping):
             continue
         when, o = row.get("at"), _dec(row.get("pnl"))
+        if members is not None and str(market) not in members:
+            #: another campaign's window (settling now or earlier): not
+            #: charged here; while unsettled it stayed reserved elsewhere
+            continue
         if when is None or o is None:
             return no("CAMPAIGN_HISTORY_UNREADABLE", **out)
-        if when < start:
+        if members is None and when < start:
             continue
         if when <= issued:
             #: settled in this campaign before the owner wrote this
