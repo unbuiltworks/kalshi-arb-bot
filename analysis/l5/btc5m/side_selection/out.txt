@@ -1,0 +1,150 @@
+
+== Part 1: live fills (n_windows with outcome=21)
+ADD      fills  50  losing-side  30 (60%)  $ on losing side 1.366 of 2.180
+COMPLETE fills  29  losing-side  17 (59%)  $ on losing side 1.301 of 2.936
+
+ADD fills n=50 observed losing 30 (60%)
+ expected losing at market mid at DECISION  33.26 (67%)  <- side selection / pricing (market already judged it unlikely)
+ expected losing at market mid at FILL      34.16 (68%)  <- adds adverse move placement->fill
+ expected losing at controller fair value   31.11 (62%)  (model view at decision)
+ observed - expected@fill                   -4.16          <- post-fill drift/outcome noise
+
+$ decomposition of standalone ADD P&L  q*(Y-px) = spread-vs-mid@decision + drift placement->fill + fill->settlement
+set                     pricing  adverse postfill    total |   FV-mkt  size>1x
+all ADD                  +0.123   -0.231   +0.248   +0.140 |   +0.389   +0.058  n=50
+losing-side ADD          +0.100   -0.192   -1.274   -1.366 |   +0.243   -0.887  n=30
+winning-side ADD         +0.024   -0.039   +1.522   +1.506 |   +0.146   +0.945  n=20
+ADD mult>1               +0.101   -0.207   +0.113   +0.007 |   +0.311   +0.058  n=22
+ADD mult=1               +0.022   -0.025   +0.135   +0.133 |   +0.077   +0.000  n=28
+COMPLETE all             +0.284   -0.330   -0.620   -0.666 |   -0.235   +0.000  n=29
+COMPLETE losing          +0.186   -0.294   -1.193   -1.301 |   -0.144   +0.000  n=17
+
+Cause flags among losing-side ADD fills (n=30; flags overlap):
+  underdog at decision (mid<0.5)                 28 (93%)
+  cheap (mid<=0.25)                              16 (53%)
+  adverse: mid fell >=0.02 placement->fill       18 (60%)
+  falling before decision (mom30<=-0.02)         12 (40%)
+  FV>mid by >=0.03 (model optimism)              17 (57%)
+  FV age>2s                                       4 (13%)
+  enlarged (mult>1)                              16 (53%)
+  post-lock 5x/15x                               10 (33%)
+
+Per ADD fill (losing marked *):
+  1400z * UP   q 0.06 px0.250 mid_dec 0.255 fv 0.311 mid_fill 0.105 mid+30 0.215 mom30 +0.010 tl 287 mult   1 ?:STRADDLE_RESTING
+  1405z   DOWN q 0.09 px0.470 mid_dec 0.475 fv 0.571 mid_fill 0.540 mid+30 0.690 mom30 +0.000 tl 283 mult   1 OPEN:NO_LOCKED_PAIR
+  1410z * DOWN q 0.08 px0.360 mid_dec 0.375 fv 0.409 mid_fill 0.380 mid+30 0.315 mom30 -0.060 tl 278 mult   1 ?:STRADDLE_RESTING
+  1410z * DOWN q 0.02 px0.360 mid_dec 0.375 fv 0.390 mid_fill 0.355 mid+30 0.180 mom30 -0.060 tl 267 mult   1 ?:ACCUMULATE_EXTEND
+  1410z * DOWN q 0.09 px0.120 mid_dec 0.125 fv 0.171 mid_fill 0.115 mid+30 0.070 mom30 -0.030 tl 192 mult   1 ?:ACCUMULATE_EXTEND
+  1415z   UP   q 0.09 px0.460 mid_dec 0.475 fv 0.489 mid_fill 0.470 mid+30 0.650 mom30 +0.020 tl 286 mult   1 OPEN:NO_LOCKED_PAIR
+  1415z   UP   q 0.02 px0.460 mid_dec 0.470 fv 0.506 mid_fill 0.535 mid+30 0.685 mom30 +0.015 tl 279 mult   1 EXTEND:NO_LOCKED_PAIR
+  1420z * DOWN q 0.08 px0.560 mid_dec 0.580 fv 0.610 mid_fill 0.525 mid+30 0.350 mom30 -0.030 tl 278 mult   1 ?:STRADDLE_RESTING
+  1425z * UP   q 0.05 px0.110 mid_dec 0.115 fv 0.211 mid_fill 0.105 mid+30 0.075 mom30 -0.010 tl 281 mult   1 OPEN:NO_LOCKED_PAIR
+  1425z * UP   q 0.45 px0.110 mid_dec 0.125 fv 0.135 mid_fill 0.085 mid+30 0.090 mom30 +0.000 tl 263 mult   5 EXTEND:ENLARGED_POST_LOCK
+  1425z * UP   q 0.70 px0.080 mid_dec 0.090 fv 0.129 mid_fill 0.075 mid+30 0.135 mom30 +0.005 tl 229 mult   5 EXTEND:ENLARGED_POST_LOCK
+  1425z * UP   q 0.35 px0.140 mid_dec 0.155 fv 0.179 mid_fill 0.165 mid+30 0.065 mom30 +0.100 tl 207 mult   5 EXTEND:ENLARGED_POST_LOCK
+  1425z * UP   q 0.30 px0.150 mid_dec 0.165 fv 0.181 mid_fill 0.135 mid+30 0.095 mom30 +0.075 tl 202 mult   5 EXTEND:ENLARGED_POST_LOCK
+  1430z   DOWN q 0.07 px0.350 mid_dec 0.355 fv 0.431 mid_fill 0.285 mid+30 0.355 mom30 -0.210 tl 286 mult   1 ?:STRADDLE_RESTING
+  1430z   DOWN q 0.02 px0.750 mid_dec 0.755 fv 0.828 mid_fill 0.795 mid+30 0.880 mom30 +0.180 tl 189 mult   1 ?:ACCUMULATE_EXTEND
+  1430z   DOWN q 0.02 px0.780 mid_dec 0.795 fv 0.823 mid_fill 0.815 mid+30 0.865 mom30 +0.055 tl 183 mult   1 ?:PAYOFF_NO_QUANTITY
+  1430z   DOWN q 0.02 px0.870 mid_dec 0.890 fv 0.894 mid_fill 0.920 mid+30 0.650 mom30 -0.005 tl 127 mult   1 ?:ACCUMULATE_EXTEND
+  1435z * UP   q 0.07 px0.300 mid_dec 0.335 fv 0.330 mid_fill 0.275 mid+30 0.075 mom30 +0.065 tl 238 mult   1 OPEN:NO_LOCKED_PAIR
+  1515z   UP   q 0.08 px0.410 mid_dec 0.425 fv 0.428 mid_fill 0.415 mid+30 0.285 mom30 -0.035 tl 273 mult   1 OPEN:NO_LOCKED_PAIR
+  1515z   UP   q 0.03 px0.310 mid_dec 0.320 fv 0.413 mid_fill 0.265 mid+30 0.150 mom30 +0.015 tl 233 mult   1 EXTEND:NO_LOCKED_PAIR
+  1515z   UP   q 0.25 px0.180 mid_dec 0.185 fv 0.229 mid_fill 0.155 mid+30 0.375 mom30 -0.025 tl 142 mult   5 EXTEND:ENLARGED_POST_LOCK
+  1515z   UP   q 0.10 px0.370 mid_dec 0.405 fv 0.410 mid_fill 0.445 mid+30 0.965 mom30 +0.310 tl  98 mult   5 EXTEND:ENLARGED_POST_LOCK
+  1545z * DOWN q 0.08 px0.400 mid_dec 0.415 fv 0.451 mid_fill 0.435 mid+30 0.375 mom30 -0.065 tl 270 mult   1 OPEN:NO_LOCKED_PAIR
+  1545z * DOWN q 0.35 px0.150 mid_dec 0.155 fv 0.255 mid_fill 0.115 mid+30 0.015 mom30 -0.065 tl 151 mult   5 EXTEND:ENLARGED_POST_LOCK
+  1555z   DOWN q 0.07 px0.310 mid_dec 0.320 fv 0.408 mid_fill 0.320 mid+30 0.335 mom30 +0.005 tl 281 mult   1 OPEN:NO_LOCKED_PAIR
+  1555z   DOWN q 0.03 px0.310 mid_dec 0.320 fv 0.377 mid_fill 0.285 mid+30 0.380 mom30 +0.005 tl 275 mult   1 EXTEND:NO_LOCKED_PAIR
+  1555z   DOWN q 0.03 px0.290 mid_dec 0.305 fv 0.338 mid_fill 0.320 mid+30 0.500 mom30 -0.010 tl 262 mult   1 EXTEND:NO_LOCKED_PAIR
+  1555z * UP   q 0.10 px0.340 mid_dec 0.355 fv 0.392 mid_fill 0.335 mid+30 0.090 mom30 +0.005 tl 159 mult   5 EXTEND:ENLARGED_POST_LOCK
+  1555z * UP   q 0.10 px0.370 mid_dec 0.385 fv 0.406 mid_fill 0.325 mid+30 0.045 mom30 +0.055 tl 148 mult   5 EXTEND:ENLARGED_POST_LOCK
+  1605z   UP   q 0.24 px0.400 mid_dec 0.405 fv 0.484 mid_fill 0.410 mid+30 0.325 mom30 +0.010 tl 289 mult   3 OPEN:ENLARGED_BASE
+  1605z   UP   q 0.09 px0.320 mid_dec 0.325 fv 0.394 mid_fill 0.360 mid+30 0.460 mom30 -0.005 tl 249 mult   3 EXTEND:ENLARGED_BASE
+  1605z   UP   q 0.60 px0.260 mid_dec 0.265 fv 0.373 mid_fill 0.215 mid+30 0.290 mom30 +0.020 tl 132 mult  15 EXTEND:ENLARGED_POST_LOCK+BASE
+  1605z   UP   q 0.30 px0.360 mid_dec 0.380 fv 0.414 mid_fill 0.330 mid+30 0.885 mom30 +0.195 tl 110 mult  15 EXTEND:ENLARGED_POST_LOCK+BASE
+  1610z   DOWN q 0.08 px0.600 mid_dec 0.610 fv 0.664 mid_fill 0.625 mid+30 0.735 mom30 -0.070 tl 247 mult   1 ?:STRADDLE_RESTING
+  1610z * UP   q 0.07 px0.110 mid_dec 0.150 fv 0.151 mid_fill 0.095 mid+30 0.025 mom30 +0.045 tl 168 mult   1 ?:ACCUMULATE_EXTEND
+  1615z * DOWN q 0.27 px0.460 mid_dec 0.475 fv 0.494 mid_fill 0.445 mid+30 0.155 mom30 -0.100 tl 286 mult   3 OPEN:ENLARGED_BASE
+  1615z * DOWN q 1.35 px0.110 mid_dec 0.130 fv 0.144 mid_fill 0.145 mid+30 0.115 mom30 -0.035 tl 210 mult  15 EXTEND:ENLARGED_POST_LOCK+BASE
+  1620z * DOWN q 0.06 px0.260 mid_dec 0.260 fv 0.331 mid_fill 0.220 mid+30 0.105 mom30 -0.165 tl 252 mult   1 ?:STRADDLE_RESTING
+  1620z * DOWN q 0.04 px0.190 mid_dec 0.225 fv 0.223 mid_fill 0.230 mid+30 0.105 mom30 +0.080 tl 192 mult   1 ?:ACCUMULATE_EXTEND
+  1620z * DOWN q 0.07 px0.140 mid_dec 0.145 fv 0.246 mid_fill 0.145 mid+30 0.110 mom30 +0.000 tl 151 mult   1 ?:ACCUMULATE_EXTEND
+  1620z * DOWN q 0.11 px0.100 mid_dec 0.110 fv 0.176 mid_fill 0.115 mid+30 0.015 mom30 +0.035 tl 113 mult   1 ?:ACCUMULATE_EXTEND
+  1625z * UP   q 0.18 px0.240 mid_dec 0.250 fv 0.306 mid_fill 0.220 mid+30 0.210 mom30 +0.000 tl 286 mult   3 OPEN:ENLARGED_BASE
+  1625z * UP   q 0.45 px0.260 mid_dec 0.275 fv 0.293 mid_fill 0.235 mid+30 0.175 mom30 +0.025 tl 268 mult  15 EXTEND:ENLARGED_POST_LOCK+BASE
+  1635z * UP   q 0.21 px0.340 mid_dec 0.350 fv 0.436 mid_fill 0.285 mid+30 0.505 mom30 -0.115 tl 257 mult   3 OPEN:ENLARGED_BASE
+  1635z * UP   q 0.90 px0.160 mid_dec 0.170 fv 0.215 mid_fill 0.105 mid+30 0.065 mom30 +0.025 tl 140 mult  15 EXTEND:ENLARGED_POST_LOCK+BASE
+  1640z * UP   q 0.09 px0.530 mid_dec 0.535 fv 0.586 mid_fill 0.460 mid+30 0.275 mom30 -0.075 tl 286 mult   1 ?:STRADDLE_RESTING
+  1645z * UP   q 0.24 px0.400 mid_dec 0.415 fv 0.423 mid_fill 0.355 mid+30 0.155 mom30 -0.020 tl 281 mult   3 OPEN:ENLARGED_BASE
+  1645z * UP   q 0.18 px0.150 mid_dec 0.165 fv 0.181 mid_fill 0.125 mid+30 0.025 mom30 +0.010 tl 193 mult   3 EXTEND:ENLARGED_BASE
+  1655z * DOWN q 0.15 px0.050 mid_dec 0.055 fv 0.109 mid_fill 0.045 mid+30 0.025 mom30 -0.010 tl 274 mult   3 OPEN:ENLARGED_BASE
+  1700z   UP   q 0.09 px0.530 mid_dec 0.545 fv 0.540 mid_fill 0.580 mid+30 0.625 mom30 -0.120 tl 286 mult   1 ?:STRADDLE_RESTING
+
+Brier (ADD fills): market mid 0.1848  controller FV 0.1749
+
+== Part 2: placed resting bids: fill rate by eventual winner/loser (live placements, own fills matched by side+price)
+  ADD      WINNER  placed  36 filled  20 (56%)  mean mid move +30s +0.105  unfilled: mean mid+30s minus our bid +0.128
+  ADD      LOSER   placed  46 filled  32 (70%)  mean mid move +30s -0.085  unfilled: mean mid+30s minus our bid -0.062
+  COMPLETE WINNER  placed  33 filled  12 (36%)  mean mid move +30s +0.060  unfilled: mean mid+30s minus our bid +0.208
+  COMPLETE LOSER   placed  22 filled  15 (68%)  mean mid move +30s -0.139  unfilled: mean mid+30s minus our bid -0.140
+  ALL      WINNER  placed  69 filled  32 (46%)  mean mid move +30s +0.084  unfilled: mean mid+30s minus our bid +0.173
+  ALL      LOSER   placed  68 filled  47 (69%)  mean mid move +30s -0.102  unfilled: mean mid+30s minus our bid -0.088
+
+== Part 3: strategy replay, n=21 windows (1400z 1405z 1410z 1415z 1420z 1425z 1430z 1435z 1515z 1545z 1555z 1605z 1610z 1615z 1620z 1625z 1635z 1640z 1645z 1655z 1700z), limits exposure 2.00 unmatched 0.40 window loss 0.50, clip $0.10, maker at own bid
+LIVE actual fills settled at inferred outcome (fees 0): total -0.526; arm A -0.054 (n=8) arm B -0.472 (n=13); per window: 1400:+0.002 1405:+0.008 1410:-0.007 1415:+0.006 1420:-0.007 1425:-0.011 1430:+0.006 1435:-0.021 1515:+0.089 1545:-0.049 1555:-0.065 1605:+0.084 1610:-0.004 1615:-0.138 1620:-0.044 1625:-0.110 1635:-0.136 1640:-0.003 1645:-0.123 1655:-0.007 1700:+0.003
+LIVE matched +0.460 residual -0.986; windows >0: 7/21 sign p=0.19
+
+-- fill model through prec 1.0
+strat     total  matched    resid  maxcap  avgcap ROC/cost    eqcap   win% fillq30  worstW   dVsCUR boot95 / sign p | vs 0: wins/n
+CUR      -3.614   +0.398   -4.013    1.94    0.94   -0.545   -3.614    11%  -1.642  -0.345   +0.000 [+0.000,+0.000] p=1.00 | 3/21 p=0.00
+CUR1x    -1.680   +0.359   -2.039    1.60    0.55   -0.358   -2.893    20%  -0.850  -0.100   +1.935 [+0.975,+2.975] p=0.00 | 3/21 p=0.00
+FAV      -0.928   +0.118   -1.046    1.53    0.70   -0.070   -1.259    47%  -0.734  -0.300   +2.687 [+0.711,+4.567] p=0.03 | 13/21 p=0.26
+MOM      -0.792   +0.186   -0.978    1.37    0.67   -0.064   -1.110    46%  -0.918  -0.281   +2.823 [+1.539,+4.106] p=0.00 | 13/21 p=0.26
+HYB      -0.864   -0.685   -0.178    1.38    0.74   -0.060   -1.094    50%  -1.264  -0.173   +2.751 [+1.275,+4.232] p=0.01 | 8/21 p=0.50
+  per-window pnl:
+   1400z A DOWN CUR -0.100(cap 0.38) CUR1x -0.100(cap 0.38) FAV +0.033(cap 1.12) MOM +0.025(cap 0.76) HYB +0.034(cap 1.04)
+   1405z B DOWN CUR -0.100(cap 0.18) CUR1x -0.100(cap 0.18) FAV +0.011(cap 0.36) MOM +0.011(cap 0.36) HYB -0.047(cap 0.41)
+   1410z A UP   CUR -0.344(cap 1.61) CUR1x -0.094(cap 0.70) FAV +0.046(cap 0.85) MOM +0.040(cap 0.65) HYB +0.035(cap 0.51)
+   1415z B UP   CUR -0.236(cap 1.94) CUR1x -0.091(cap 0.88) FAV +0.018(cap 0.45) MOM +0.009(cap 0.66) HYB -0.011(cap 0.30)
+   1420z A UP   CUR -0.100(cap 0.17) CUR1x -0.100(cap 0.17) FAV -0.200(cap 0.33) MOM +0.030(cap 1.31) HYB -0.083(cap 1.06)
+   1425z B DOWN CUR -0.317(cap 1.76) CUR1x -0.067(cap 1.41) FAV +0.019(cap 0.33) MOM +0.005(cap 0.11) HYB +0.010(cap 0.31)
+   1430z A DOWN CUR +0.007(cap 0.17) CUR1x +0.007(cap 0.17) FAV -0.137(cap 1.33) MOM -0.200(cap 0.27) HYB -0.160(cap 1.06)
+   1435z B DOWN CUR -0.339(cap 1.62) CUR1x -0.089(cap 0.75) FAV +0.027(cap 0.56) MOM -0.200(cap 0.47) HYB +0.013(cap 0.32)
+   1515z B UP   CUR +0.009(cap 0.21) CUR1x +0.009(cap 0.21) FAV -0.281(cap 1.02) MOM +0.021(cap 1.37) HYB -0.083(cap 1.38)
+   1545z B UP   CUR -0.343(cap 1.71) CUR1x -0.093(cap 0.73) FAV +0.046(cap 1.23) MOM +0.038(cap 1.15) HYB +0.018(cap 1.08)
+   1555z B DOWN CUR -0.100(cap 0.14) CUR1x -0.100(cap 0.14) FAV -0.300(cap 0.41) MOM -0.087(cap 0.97) HYB -0.173(cap 0.70)
+   1605z B UP   CUR +0.010(cap 0.59) CUR1x +0.010(cap 0.34) FAV -0.277(cap 1.53) MOM -0.003(cap 1.18) HYB -0.121(cap 1.37)
+   1610z A DOWN CUR -0.344(cap 1.80) CUR1x -0.094(cap 0.76) FAV +0.013(cap 0.38) MOM -0.200(cap 0.45) HYB +0.015(cap 0.38)
+   1615z B UP   CUR -0.100(cap 0.17) CUR1x -0.100(cap 0.17) FAV -0.064(cap 0.53) MOM +0.011(cap 0.22) HYB -0.061(cap 0.65)
+   1620z A UP   CUR -0.345(cap 1.88) CUR1x -0.095(cap 0.63) FAV +0.023(cap 0.81) MOM +0.007(cap 0.59) HYB -0.051(cap 0.74)
+   1625z B DOWN CUR -0.100(cap 0.40) CUR1x -0.100(cap 0.40) FAV +0.027(cap 0.81) MOM +0.027(cap 0.81) HYB +0.021(cap 0.69)
+   1635z B DOWN CUR -0.236(cap 1.34) CUR1x -0.091(cap 0.65) FAV +0.047(cap 0.96) MOM -0.065(cap 1.25) HYB -0.072(cap 1.14)
+   1640z A DOWN CUR -0.100(cap 0.16) CUR1x -0.100(cap 0.16) FAV -0.049(cap 0.66) MOM +0.011(cap 0.35) HYB -0.058(cap 1.06)
+   1645z B DOWN CUR -0.100(cap 0.27) CUR1x -0.100(cap 0.27) FAV +0.010(cap 0.22) MOM +0.010(cap 0.22) HYB +0.013(cap 0.34)
+   1655z B UP   CUR -0.100(cap 1.60) CUR1x -0.100(cap 1.60) FAV +0.000(cap 0.00) MOM +0.000(cap 0.00) HYB +0.000(cap 0.00)
+   1700z A UP   CUR -0.236(cap 1.72) CUR1x -0.091(cap 0.80) FAV +0.060(cap 0.71) MOM -0.281(cap 0.98) HYB -0.102(cap 1.10)
+
+-- fill model touch prec 1.0
+strat     total  matched    resid  maxcap  avgcap ROC/cost    eqcap   win% fillq30  worstW   dVsCUR boot95 / sign p | vs 0: wins/n
+CUR      -3.209   +0.574   -3.783    1.97    1.03   -0.331   -3.209    19%  -0.920  -0.344   +0.000 [+0.000,+0.000] p=1.00 | 4/21 p=0.01
+CUR1x    -1.513   +0.466   -1.980    1.60    0.63   -0.255   -2.492    24%  -0.592  -0.100   +1.695 [+0.697,+2.758] p=0.11 | 4/21 p=0.01
+FAV      -0.763   +0.304   -1.067    1.98    0.93   -0.043   -0.853    48%  -0.731  -0.287   +2.445 [+0.412,+4.369] p=0.03 | 14/21 p=0.12
+MOM      -0.991   +0.061   -1.052    1.95    0.88   -0.060   -1.161    47%  -0.815  -0.281   +2.218 [+0.812,+3.666] p=0.08 | 12/21 p=0.50
+HYB      -0.755   -0.606   -0.150    1.66    0.85   -0.046   -0.921    50%  -1.101  -0.136   +2.453 [+0.951,+3.986] p=0.03 | 8/21 p=0.50
+
+-- fill model through1 prec 1.0
+strat     total  matched    resid  maxcap  avgcap ROC/cost    eqcap   win% fillq30  worstW   dVsCUR boot95 / sign p | vs 0: wins/n
+CUR      -2.880   +0.312   -3.192    1.80    0.67   -0.595   -2.880    11%  -1.317  -0.344   +0.000 [+0.000,+0.000] p=1.00 | 3/21 p=0.00
+CUR1x    -1.590   +0.273   -1.863    0.80    0.40   -0.447   -2.651    18%  -0.795  -0.100   +1.290 [+0.435,+2.225] p=0.03 | 3/21 p=0.00
+FAV      -0.923   +0.075   -0.997    1.01    0.53   -0.097   -1.179    46%  -0.972  -0.287   +1.957 [+0.094,+3.714] p=0.04 | 13/21 p=0.26
+MOM      -0.995   +0.038   -1.033    1.13    0.51   -0.114   -1.318    44%  -0.749  -0.281   +1.885 [+0.596,+3.155] p=0.04 | 10/21 p=1.00
+HYB      -0.982   -0.766   -0.216    1.14    0.57   -0.095   -1.166    49%  -1.171  -0.164   +1.898 [+0.578,+3.270] p=0.01 | 8/21 p=0.50
+
+-- fill model through prec 0.6
+strat     total  matched    resid  maxcap  avgcap ROC/cost    eqcap   win% fillq30  worstW   dVsCUR boot95 / sign p | vs 0: wins/n
+CUR      -1.432   +0.173   -1.605    1.61    0.47   -0.469   -1.432    14%  -0.737  -0.203   +0.000 [+0.000,+0.000] p=1.00 | 3/21 p=0.00
+CUR1x    -0.832   +0.163   -0.994    0.96    0.29   -0.339   -1.348    21%  -0.451  -0.060   +0.600 [+0.150,+1.200] p=0.12 | 3/21 p=0.00
+FAV      -0.408   +0.263   -0.671    0.94    0.50   -0.045   -0.379    48%  -0.653  -0.253   +1.023 [-0.310,+2.282] p=0.01 | 13/21 p=0.26
+MOM      -0.240   +0.141   -0.381    0.94    0.50   -0.027   -0.224    48%  -0.290  -0.190   +1.192 [+0.093,+2.243] p=0.19 | 13/21 p=0.26
+HYB      -0.381   -0.398   +0.017    0.64    0.32   -0.075   -0.564    50%  -0.519  -0.104   +1.050 [+0.250,+1.896] p=0.08 | 9/21 p=0.82
