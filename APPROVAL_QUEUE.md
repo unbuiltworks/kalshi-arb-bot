@@ -1,4 +1,15 @@
-# Owner approval queue (consolidated) — updated 2026-12-11 21:45Z
+# Owner approval queue (consolidated) — updated 2026-12-11 22:45Z
+
+## Current state (2026-12-11 22:45Z)
+- BTC5m lane PAUSED and DISARMED at owner request (22:11Z: L5_SUBMIT_PAUSE=1, L5_BTC5M_LIVE empty, L5_SHADOW_ONLY=1); watchdog 0 open orders. Campaign btc5m-integ24-20261211-2110z stopped after 2210z; provisional (lane own-oracle) 13 windows matched +0.0861 / residual -0.1622 / net -0.0761.
+- Publisher redeployed on owner-approved reconciliation fix ab6242f7 (deployment 60f615c7). Conservative lifetime headroom remains negative vs the unchanged $85 ceiling; status UNRECONCILED. Account figures are not recorded in this public file.
+- Offline, pushed, not deployed: capacity report 8f073948; successor tool + chained handover 8dd3426bf (includes headroom gate and its Dockerfile fix); lifetime headroom gate 6590fa0c (do NOT deploy alone: image misses its module); publisher fix ab6242f7 (deployed); acquisition-quality candidate 1a40b574 (default OFF; worse on held-out under conservative fills: do not enable).
+
+## Pending owner decisions (22:45Z)
+1. Book the 4 venue-verified BTC 2026-11-18 fee-gap corrections (one-off journal append + publisher restart). Other diff rows lack per-fill venue evidence.
+2. Lifetime ceiling: headroom is negative on verified figures; arming is blocked until it is positive. Owner-only decision; not proposed here.
+3. Chained successor handover (default OFF) vs CLAUDE.md no-relaunch rule.
+
 
 ## Current state (2026-12-11 21:45Z)
 - Owner-approved campaign btc5m-integ24-20261211-2110z ARMED and running on e8fe8226 (lane deployment 05338ded, watchdog f0ef2186 redeployed alone first, expiry 23:10Z). Pre-arm gate ARM_OK first attempt; START preflight PASSED at 21:10Z; no halts; MAKER_EXEC FACTORIAL and SEG_SIZING active in STEP logs. Gross campaign losses $0.0059 of $2.00 at 21:22Z. Limits unchanged.
