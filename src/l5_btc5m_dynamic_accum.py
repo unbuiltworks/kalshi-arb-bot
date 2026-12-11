@@ -301,6 +301,52 @@ def dom_from_env(env: Optional[Mapping[str, str]] = None) -> bool:
     return True
 
 
+FS_ENV = "L5_BTC5M_FALLING_SELECT"
+FS_MAX_ASK = D("0.20")      # cheap side only (own ask)
+FS_MIN_T_LEFT_S = 120.0     # analysis/l5/btc5m/falling_select/RESULT.md
+FS_MIN_IMB = D("-0.5")      # own-side depth imbalance (bid-ask)/(bid+ask)
+
+
+def fs_from_env(env: Optional[Mapping[str, str]] = None) -> str:
+    """FALLING-SIDE SELECTIVE ADMISSION (default OFF). "OFF" when unset or
+    empty; "SHADOW" or "ON"; ValueError otherwise (fails closed)."""
+    env = os.environ if env is None else env
+    raw = env.get(FS_ENV)
+    if raw is None or raw.strip() == "":
+        return "OFF"
+    if raw not in ("OFF", "SHADOW", "ON"):
+        raise ValueError(FS_ENV)
+    return raw
+
+
+def falling_select(*, side, own_ask, t_left, book) -> Dict[str, Any]:
+    """Would the DACC_SIDE_FALLING guard be waived for this side? Decision-
+    time inputs only: cheap own ask, time left, own-side depth imbalance.
+    No price-path (stabilisation) condition: it did not separate offline."""
+    bk = book if isinstance(book, dict) else {}
+    bs, as_ = C._dec(bk.get("bid_shares")), C._dec(bk.get("ask_shares"))  # noqa: SLF001
+    imb = None
+    if bs is not None and as_ is not None and bs >= 0 and as_ >= 0 \
+            and bs + as_ > 0:
+        imb = (bs - as_) / (bs + as_)
+        if side == C.DOWN:
+            imb = -imb
+    feats = {"own_ask": _s(own_ask), "t_left_s": t_left,
+             "imbalance": None if imb is None else _s(imb.quantize(D("0.001")))}
+    if own_ask > FS_MAX_ASK:
+        why = "FS_NOT_CHEAP"
+    elif t_left < FS_MIN_T_LEFT_S:
+        why = "FS_TOO_LATE"
+    elif imb is None:
+        why = "FS_DEPTH_UNAVAILABLE"
+    elif imb < FS_MIN_IMB:
+        why = "FS_BOOK_AGAINST"
+    else:
+        why = "FS_ADMIT"
+    return {"would_admit": why == "FS_ADMIT", "features": feats,
+            "reason": why}
+
+
 class DominanceValuation(Valuation):
     """MARKET_DOMINANCE (default off). Value = CONSERVATIVE probability of
     the side settling $1 given a fill: the side's book mid less the FILL_EV
@@ -795,6 +841,10 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             det = DET.from_env()
         except ValueError:
             return stop("DACC_DETERIORATION_CONFIG_INVALID")
+    try:
+        fs_mode = fs_from_env()
+    except ValueError:
+        return stop("DACC_FALLING_SELECT_CONFIG_INVALID")
     if dom == "ENV":
         try:
             dom = dom_from_env()
@@ -915,6 +965,7 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                 queued_cancels.add(o["id"])
 
     cands, vctxs = [], {}
+    fs_log, fs_admit = {}, {}
     flat = qty_all[C.UP] == 0 and qty_all[C.DOWN] == 0 \
         and not any(o["side"] for o in rest)
     for side in C.SIDES:
@@ -984,6 +1035,15 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             row["_guarded"], row["_p_side"] = guarded, (
                 None if settle_bad else
                 (p_g if side == C.UP else ONE - p_g))
+        if fs_mode != "OFF" and dom:
+            if dom_trace["falling"].get(side):
+                fs_log[side] = falling_select(
+                    side=side, own_ask=own_ask, t_left=t_left, book=book)
+            else:
+                fs_log[side] = {"would_admit": False, "features": None,
+                                "reason": "FS_NOT_FALLING"}
+            fs_admit[side] = fs_mode == "ON" and \
+                fs_log[side]["would_admit"]
         own = [o for o in mine if o["side"] == side]
         det_bad = guarded and (detst.get(side) or {}).get("state") \
             == DET.DETERIORATION
@@ -1010,7 +1070,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             ev_low = (eo is None or eo < 0) if dom else (
                 eo is None or eo < cfg.min_ev_per_ct)
             dom_rev = bool(dom and guarded
-                           and dom_trace["falling"].get(side))
+                           and dom_trace["falling"].get(side)
+                           and not fs_admit.get(side))
             if ((not pair_keep and ev_low) or dom_rev
                     or o["price"] != own_bid or settle_bad) \
                     and o["id"] not in queued_cancels \
@@ -1031,7 +1092,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             row["why"] = "DACC_BOUNDARY_PRICE"
         elif settle_bad:
             row["why"] = "DACC_SETTLE_UNAVAILABLE"
-        elif dom and dom_trace["falling"].get(side) and not (
+        elif dom and dom_trace["falling"].get(side) \
+                and not fs_admit.get(side) and not (
                 not guarded and _pair_ok(row, inv, side, own_bid, fee, cfg)):
             #: lifecycle fix: no DIRECTIONAL add into a side whose mid is
             #: falling (fill_lifecycle.py: 95 of 140 directional fills were
@@ -1102,6 +1164,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             "worst_now": worst_loss(ZERO),
             "candidates": [{k: _s(v) for k, v in c.items()
                             if not k.startswith("_")} for c in cands]}
+    if fs_log:
+        base["falling_select"] = {"mode": fs_mode, "sides": fs_log}
     if guard != GuardConfig():
         base["dacc_variant"] = guard.variant()
     if integ.cycle:
@@ -1179,7 +1243,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             D("0.5"), min(ONE, max(ZERO, f_edge))))
         want_b = C._floor_qty(clip * share / px, params) \
             if c["ev_per_ct"] is not None and c["ev_per_ct"] >= 0 \
-            and not dom_trace["falling"].get(side) else ZERO  # noqa: SLF001
+            and (not dom_trace["falling"].get(side)
+                 or fs_admit.get(side)) else ZERO  # noqa: SLF001
         want_a = C._floor_qty(qty_all[other] - qty_all[side], params) \
             if not c.get("_guarded") and c.get("pair_complete") else ZERO  # noqa: SLF001
         want = max(want_a, want_b)
