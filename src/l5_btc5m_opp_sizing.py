@@ -266,6 +266,8 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
     ocfg = open_config(env)
     bmult = base_mult(params, env)
     scfg = seg_config(env)
+    from src import l5_btc5m_acq_quality as ACQ
+    acfg = ACQ.config(env)
     if scfg is not None and (
             (os.environ if env is None else env).get(SEG_ENV) or ""
     ).strip().upper() == "ALTERNATE" and not getattr(params, "seg_sizing",
@@ -434,11 +436,44 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
         finally:
             if tr.get("qty") is None:
                 tr["qty"] = tr["fixed_qty"]
-            if side in C.SIDES and px is not None and qty is not None:
+            if acfg is not None and tr.get("kind") == "EXTEND" \
+                    and qty is not None:
+                qty = _acq_review(tr, side=side, px=px, q0=q0, qty=qty,
+                                  inv=inv, live=live, queued=queued, bid=bid,
+                                  ask=ask, op=op, fee=fee, cfg=acfg, C=C)
+            if qty is not None and side in C.SIDES and px is not None:
                 queued.append((side, px, qty))
-            new_orders.append(o if qty == q0 else dict(o, qty=qty))
+            if qty is not None or tr.get("dropped") is not True:
+                new_orders.append(o if qty == q0 else dict(o, qty=qty))
     out["orders"] = new_orders
     return out
+
+
+def _acq_review(tr, *, side, px, q0, qty, inv, live, queued, bid, ask, op,
+                fee, cfg, C) -> Optional[Decimal]:
+    """L5_BTC5M_ACQ_QUALITY (default OFF): may only cut an EXTEND back to
+    its fixed qty or drop it (src/l5_btc5m_acq_quality.py).  Any error ->
+    the fixed qty (never larger)."""
+    from src import l5_btc5m_acq_quality as ACQ
+    try:
+        same = [(p, q) for s, p, q in live + queued if s == side]
+        new, atr = ACQ.review(
+            kind="EXTEND", side=side, px=px, q0=q0, qty=qty,
+            held={C.UP: (inv[C.UP][0], inv[C.UP][1]),
+                  C.DOWN: (inv[C.DOWN][0], inv[C.DOWN][1])},
+            same_side_resting=(sum((q for _, q in same), ZERO),
+                               sum((p * q for p, q in same), ZERO)),
+            bid=bid, ask=ask, min_lock=op.min_lock, fee=fee, cfg=cfg)
+    except Exception as exc:                                   # noqa: BLE001
+        tr["acq"] = {"why": "ACQ_ERROR:%s" % type(exc).__name__}
+        return min(qty, q0)
+    tr["acq"] = atr
+    if new is None:
+        tr["qty"] = "0"
+        tr["dropped"] = True
+    elif new != qty:
+        tr["qty"] = str(new)
+    return new
 
 
 def _post_lock(tr: Dict[str, Any], *, side, px, q0, inv, live, queued, bk,
