@@ -1,13 +1,33 @@
-"""Opportunity-based sizing for pair-COMPLETING maker orders (BTC5m).
+"""Opportunity-based dynamic sizing for BTC5m maker orders.
 
-DEFAULT OFF. `L5_BTC5M_OPP_SIZING=ON` (every window) or `=ALTERNATE`
-(odd 5-minute slot since 00:00Z = arm B, as L5_BTC5M_WINWIN_FCV). Unset,
+DEFAULT OFF. `L5_BTC5M_DYN_SIZE=ON` (every window) or `=ALTERNATE`
+(odd 5-minute slot since 00:00Z = arm B, as L5_BTC5M_WINWIN_FCV; run the
+campaign with L5_BTC5M_WINWIN_FCV=ON so FCV is on in BOTH arms). Unset,
 OFF or anything else: `apply` is never called and every decision is
-byte-identical. Nothing here is deployed, armed or approved.
+byte-identical. Nothing here is deployed, armed or approved. The executor
+reports the arm as `dyn_size_arm`; the runner logs it on every STEP.
+
+Two parts (analysis/l5/btc5m/dyn_sizing/RESULT.md):
+
+1. POST-LOCK REPLENISH (the part that changes orders). Once the window
+   holds a locked pair (min(UP, DOWN) held > 0), a maker OPEN/EXTEND PLACE
+   the controller already built is enlarged to up to `post_lock_mult` x
+   its qty (default 5). Before any pair is locked the opening leg is never
+   touched (the 07:40Z loser had no lock: it stays at 1x). The enlarged
+   qty is then reduced until EVERY existing cap holds with everything
+   resting and queued: max_exposure_usd, loss_room_usd (both the added
+   cost and the added worst-case loss), the straddle side cap, the
+   unmatched-dollar cap (straddle_max_unmatched_usd, every same-side
+   order assumed filled) and the window worst-case-loss cap. Both of the
+   last two must be configured (> 0) or nothing is enlarged.
+
+2. COMPLETION sizing (the prior opp-sizing rule, kept; inert on the
+   2026-12-10/11 tapes because the controller already sizes completions
+   to the whole unmatched quantity):
 
 Applied once per decision, last, to the PLACE orders the controller
 already built (straddle, completion, accumulation, adaptive completion).
-It only ever ENLARGES an order, and only an order that COMPLETES a pair:
+It only ever ENLARGES a maker order. A completion qualifies when:
 
   * the order's side is the LIGHT side: unmatched = other_held -
     (own_held + own resting + own PLACEs queued earlier this step) > 0;
@@ -36,7 +56,7 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_FLOOR
 from typing import Any, Dict, List, Optional
 
-ENV = "L5_BTC5M_OPP_SIZING"
+ENV = "L5_BTC5M_DYN_SIZE"
 D = Decimal
 ZERO, ONE = D("0"), D("1")
 
@@ -65,7 +85,7 @@ def arm(market_index: Optional[int], env=None) -> Dict[str, Any]:
 
 @dataclass(frozen=True)
 class OppParams:
-    max_mult: Decimal = D("4")
+    max_mult: Decimal = D("5")
     min_lock: Decimal = D("0.04")       # pair cost <= 0.96
     adverse: Decimal = D("0.01")        # per-ct fill-conditioned haircut
     #: P(fill) of a maker completion: 73/124 completion orders filled in
@@ -74,6 +94,10 @@ class OppParams:
     ref_edge: Decimal = D("0.01")       # EV/ct at which the multiplier is 1
     depth_frac: Decimal = D("0.10")
     max_orders_for_worst: int = 12
+    #: OPEN/EXTEND multiplier once a pair is locked in the window. Owner
+    #: 2026-12-11: arm B up to 5x for a bounded live A/B at larger size
+    #: (offline, 2x was the smallest tested; RESULT.md). 1 disables it.
+    post_lock_mult: Decimal = D("5")
 
 
 def _d(x: Any) -> Optional[Decimal]:
@@ -145,8 +169,13 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
                                        if x[0] == side), ZERO)
             unm = inv[other][0] - mine
             if unm <= 0:
-                tr.update(kind="OPEN" if inv[side][0] == inv[other][0] == 0
-                          else "EXTEND", why="NOT_A_COMPLETION")
+                kind = "OPEN" if inv[side][0] == inv[other][0] == 0 \
+                    else "EXTEND"
+                tr["kind"] = kind
+                qty = _post_lock(tr, side=side, px=px, q0=q0, inv=inv,
+                                 live=live, queued=queued, bk=bk, room=room,
+                                 step=step, cap=cap, side_cap=side_cap,
+                                 wl_cap=wl_cap, params=params, op=op, C=C)
                 continue
             tr["kind"] = "COMPLETE"
             basis = inv[other][1] / inv[other][0]
@@ -223,3 +252,77 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
             new_orders.append(o if qty == q0 else dict(o, qty=qty))
     out["orders"] = new_orders
     return out
+
+
+def _post_lock(tr: Dict[str, Any], *, side, px, q0, inv, live, queued, bk,
+               room, step, cap, side_cap, wl_cap, params, op, C) -> Decimal:
+    """Enlarge an OPEN/EXTEND only once a pair is locked; every cap binds.
+    Returns the (possibly unchanged) qty and fills the trace row."""
+    locked = min(inv[C.UP][0], inv[C.DOWN][0])
+    um_cap = _d(getattr(params, "straddle_max_unmatched_usd", ZERO)) or ZERO
+    tr.update(locked_pairs=str(locked))
+    if op.post_lock_mult <= ONE:
+        tr["why"] = "POST_LOCK_OFF"
+        return q0
+    if locked <= 0:
+        tr["why"] = "NO_LOCKED_PAIR"
+        return q0
+    if um_cap <= 0 or wl_cap <= 0:
+        tr["why"] = "CAPS_NOT_CONFIGURED"          # fail closed: no enlarging
+        return q0
+    if room is None or room <= 0:
+        tr["why"] = "NO_LOSS_ROOM"
+        return q0
+    stages = [("multiplier", q0 * op.post_lock_mult)]
+    dep = _d(bk.get("bid_shares") if side == C.UP else bk.get("ask_shares"))
+    if dep is not None and dep > 0:
+        stages.append(("depth", op.depth_frac * dep))
+    tgt = min(v for _, v in stages)
+    binding = min(stages, key=lambda s: s[1])[0]
+    tgt = (tgt / step).to_integral_value(rounding=ROUND_FLOOR) * step
+    base = live + queued
+    rest_d = [{"side": s, "price": p, "qty": q} for s, p, q in base]
+    w0 = C.worst_case_loss_usd(inv, base + [(side, px, q0)]) \
+        if len(base) + 1 <= op.max_orders_for_worst else None
+
+    def ok(x: Decimal) -> Optional[str]:
+        if w0 is None:
+            return "too_many_orders"
+        tot = (inv[C.UP][1] + inv[C.DOWN][1]
+               + sum((p * qq for _, p, qq in base), ZERO) + px * x)
+        if cap is not None and tot > cap:
+            return "max_exposure"
+        if (x - q0) * px > room:
+            return "loss_room"
+        if side_cap > 0:
+            sc = inv[side][1] + sum((p * qq for s, p, qq in base
+                                     if s == side), ZERO) + px * x
+            if sc > side_cap:
+                return "side_cap"
+        if C._prospective_unmatched_usd(side, px, x, inv,   # noqa: SLF001
+                                        rest_d) > um_cap:
+            return "unmatched_cap"
+        w1 = C.worst_case_loss_usd(inv, base + [(side, px, x)])
+        if w1 > wl_cap:
+            return "window_loss_cap"
+        if w1 - w0 > room:
+            return "loss_room_worst"
+        return None
+    why = None
+    while tgt > q0:
+        why = ok(tgt)
+        if why is None:
+            break
+        binding = why
+        tgt -= step
+    if tgt <= q0:
+        tr.update(why="NO_ROOM:%s" % why, binding=binding)
+        return q0
+    tr.update(qty=str(tgt), mult=_q(op.post_lock_mult), binding=binding,
+              why="ENLARGED_POST_LOCK",
+              unmatched_usd_after=_q(C._prospective_unmatched_usd(  # noqa: SLF001
+                  side, px, tgt, inv, rest_d)),
+              worst_before=_q(w0),
+              worst_after=_q(C.worst_case_loss_usd(
+                  inv, base + [(side, px, tgt)])))
+    return tgt

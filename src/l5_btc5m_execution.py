@@ -5015,7 +5015,7 @@ class Btc5mExecutor:
                 _params = type(_params)(**dict(vars(_params),
                                                opp_sizing=True))
             if _op["mode"] != "OFF":
-                report["opp_sizing_arm"] = dict(_op)
+                report["dyn_size_arm"] = dict(_op)
             if _ac["mode"] != "OFF":
                 report["adaptive_completion_arm"] = {
                     k: v for k, v in _ac.items() if not k.startswith("_")}

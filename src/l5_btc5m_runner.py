@@ -5417,6 +5417,14 @@ class Session:
                     **({"winwin_fcv_arm": _sle_plain(rep.get("winwin_fcv_arm"))}
                        if isinstance(rep, Mapping) and isinstance(
                            rep.get("winwin_fcv_arm"), Mapping) else {}),
+                    #: DYNAMIC (post-lock) SIZING A/B arm and per-order trace
+                    #: (L5_BTC5M_DYN_SIZE; absent when unset: byte-identical)
+                    **({"dyn_size_arm": _sle_plain(rep.get("dyn_size_arm"))}
+                       if isinstance(rep, Mapping) and isinstance(
+                           rep.get("dyn_size_arm"), Mapping) else {}),
+                    **({"opp_sizing": _sle_plain(rep.get("opp_sizing"))}
+                       if isinstance(rep, Mapping) and isinstance(
+                           rep.get("opp_sizing"), Mapping) else {}),
                     #: WIN-WIN per-candidate accumulation verdicts
                     #: (logging only; absent when Win-Win did not run)
                     **winwin_trace_step_fields(
