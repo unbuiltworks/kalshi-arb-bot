@@ -1,0 +1,42 @@
+placements 137 fills 79 cancels 44
+
+## A. fill rate by placement price vs own-side best bid at decision (ticks), winner/loser
+improve (>best bid, alone at top)    n=  2 winner 0/0 (0%)       loser 1/2 (50%)
+join best bid                        n= 40 winner 13/16 (81%)    loser 13/24 (54%)
+below best bid                       n= 95 winner 19/53 (36%)    loser 33/42 (79%)
+no book                              n=  0 winner 0/0 (0%)       loser 0/0 (0%)
+
+## B. live fills by 5 s grid evidence between placement and fill detection
+winner 32 {'NO_GRID_EVIDENCE': 19, 'THROUGH': 9, 'TOUCH_ONLY': 4} {('below', 'NONE'): 13, ('join', 'NONE'): 6, ('below', 'THR'): 3, ('below', 'TCH'): 3, ('join', 'THR'): 6, ('join', 'TCH'): 1}
+   detected in first step after placement (age<=~5-6 s): 21  median age upper bound 5.7s lower 0.0s
+loser  47 {'THROUGH': 32, 'NO_GRID_EVIDENCE': 10, 'TOUCH_ONLY': 5} {('join', 'THR'): 9, ('below', 'THR'): 22, ('below', 'NONE'): 8, ('below', 'TCH'): 3, ('join', 'NONE'): 2, ('improve', 'THR'): 1, ('join', 'TCH'): 2}
+   detected in first step after placement (age<=~5-6 s): 36  median age upper bound 5.7s lower 0.0s
+
+## C. quote age (s, upper bound = fill-detect step) and cancel timing
+winner fills    n= 32 age p25/50/75 = 5.560806035995483 / 5.713779926300049 / 7.189098119735718
+loser fills     n= 47 age p25/50/75 = 5.521703004837036 / 5.669086933135986 / 5.972522974014282
+winner cancels  n= 32 age p25/50/75 = 5.554102897644043 / 32.753649950027466 / 65.03612017631531
+loser cancels   n= 12 age p25/50/75 = 5.53308892250061 / 5.560806035995483 / 21.64857292175293
+
+## D. adverse selection vs stale quote vs queue (fills; mids own-side; FV = controller p)
+winner n=32 mid drift place->fill mean -0.006; fill->+30s +0.103; FV<px at fill 8; age>20s 2; px-mid0 mean -0.027
+loser  n=47 mid drift place->fill mean -0.049; fill->+30s -0.100; FV<px at fill 5; age>20s 2; px-mid0 mean -0.028
+join-best-bid queue ahead (incl our size? no: snapshot BEFORE our order) median shares: winner fill 289.32 winner nofill 410.74 loser fill 1048.89 loser nofill 1144.82
+
+## E. conditional fill economics, chronological halves (per-contract settle value - px; real fills, inferred outcome, fee 0 maker)
+first half  improve  placed   0 fill 0/0 (0%)     winshare of fills 0/0  $ +0.000  per ct +0.000
+first half  join     placed  19 fill 13/19 (68%)  winshare of fills 7/13  $ +0.305  per ct +0.124
+first half  below    placed  48 fill 29/48 (60%)  winshare of fills 12/29  $ -0.287  per ct -0.086
+second half improve  placed   2 fill 1/2 (50%)    winshare of fills 0/1  $ -0.016  per ct -0.260
+second half join     placed  21 fill 13/21 (62%)  winshare of fills 6/13  $ +0.416  per ct +0.147
+second half below    placed  47 fill 23/47 (49%)  winshare of fills 7/23  $ -0.943  per ct -0.171
+
+## F. ticks below best bid at decision (rel) for fills with NO grid evidence vs non-fills
+winner NONE-fills [(-18, 1), (-9, 1), (-5, 1), (-4, 1), (-3, 1), (-1, 8), (0, 6)]  non-fills [(-29, 1), (-24, 1), (-22, 3), (-19, 1), (-17, 1), (-16, 1), (-13, 2), (-12, 1), (-10, 1), (-9, 1), (-7, 3), (-6, 3), (-4, 1), (-3, 7), (-1, 7), (0, 3)]
+loser  NONE-fills [(-1, 8), (0, 2)]  non-fills [(-14, 1), (-10, 1), (-1, 7), (0, 11), (1, 1)]
+STEP cadence median 5.28s p90 5.67s
+spread ticks at decision, winner NONE fills 1 winner nonfills 1
+
+## G. join-best-bid fills: per-window $ (real fills, inferred outcome), bootstrap
+join windows 16 >0 8 total +0.720 boot95 [-0.462,+2.278]
+below windows 20 >0 7 total -1.231 boot95 [-2.485,-0.293]
