@@ -4530,6 +4530,53 @@ def accumulation_withdraw(res: Dict[str, Any], *, resting: Any,
     return out
 
 
+#: RESIDUAL STOP (2026-12-11; DEFAULT OFF). L5_BTC5M_WINWIN_RESID_STOP_QTY=X
+#: refuses any Win-Win accumulation add (directional / open / extend) on a
+#: side whose unmatched quantity -- own side qty minus other side qty, both
+#: counting held inventory AND every resting order (queued core PLACEs too)
+#: -- is already >= X. A completion (the order's side is strictly behind)
+#: is never touched. Unset or empty: off, byte-identical. Garbage, 0,
+#: negative or non-finite: fail closed to 0 (no add on a side that is level
+#: or ahead; completions still pass). Distinct from
+#: L5_BTC5M_DACC_RESIDUAL_EXTEND_MAX_QTY (filled-only, DACC size cap).
+RESID_STOP_ENV = "L5_BTC5M_WINWIN_RESID_STOP_QTY"
+
+
+def resid_stop_qty() -> Optional[Decimal]:
+    raw = (os.environ.get(RESID_STOP_ENV) or "").strip()
+    if not raw:
+        return None
+    d = _dec(raw)
+    if d is None or not d.is_finite() or d <= 0:
+        return ZERO
+    return d
+
+
+def resid_stop_filter(acc, *, inventory, resting, threshold):
+    """(kept accumulation PLACEs, trace). Fails closed: unreadable state
+    drops every add that is not a completion by order position."""
+    inv = _read_inventory(inventory)
+    rest = _read_resting(resting)
+    tot = None
+    if inv is not None and rest is not None:
+        tot = {sd: inv[sd][0] for sd in SIDES}
+        for r in rest:
+            tot[r["side"]] += r["qty"]
+    kept, blocked = [], []
+    for o in acc:
+        sd = o.get("side")
+        if tot is None or sd not in SIDES:
+            blocked.append({"side": sd, "unmatched": None})
+            continue
+        unm = tot[sd] - tot[_other(sd)]
+        if unm < 0 or unm < threshold:
+            kept.append(o)
+        else:
+            blocked.append({"side": sd, "unmatched": _r4(unm)})
+    return kept, {"threshold": _r4(threshold), "blocked": blocked,
+                  "why": "WINWIN_RESID_STOP" if blocked else None}
+
+
 def _winwin_narrow_accumulation(res, *, inventory, resting, params, p_up,
                                 book, t_in_window_s=None):
     """The Win-Win step, applied to the ACCUMULATION PLACE only (the core
@@ -4545,6 +4592,21 @@ def _winwin_narrow_accumulation(res, *, inventory, resting, params, p_up,
     rest = list(resting or []) + [
         {"id": "queued-%d" % i, "side": o["side"], "price": o["price"],
          "qty": o["qty"], "age_s": 0} for i, o in enumerate(core)]
+    stop_ev = None
+    stop = resid_stop_qty()
+    if stop is not None:
+        acc, stop_ev = resid_stop_filter(acc, inventory=inventory,
+                                         resting=rest, threshold=stop)
+        if not acc:
+            new = [o for o in orders if not (o.get("op") == "PLACE"
+                                             and o.get("reason") == ACCUM_REASON)]
+            out = dict(res, orders=new)
+            ev = dict(out.get("evaluation") or {})
+            acc_ev = dict(ev.get("accumulation") or {})
+            acc_ev["resid_stop"] = stop_ev
+            ev["accumulation"] = acc_ev
+            out["evaluation"] = ev
+            return out
     fcv_ctx = None
     from src import l5_btc5m_fcv as FCV
     if FCV.on() or getattr(params, "winwin_fcv", False):
@@ -4563,6 +4625,8 @@ def _winwin_narrow_accumulation(res, *, inventory, resting, params, p_up,
     out = dict(res, orders=new)
     ev = dict(out.get("evaluation") or {})
     acc_ev = dict(ev.get("accumulation") or {})
+    if stop_ev is not None:
+        acc_ev["resid_stop"] = stop_ev
     acc_ev["winwin"] = {"kept": len(kept), "of": len(acc),
                         "trace": str((sub.get("evaluation") or {})
                                      .get("winwin", {}).get("error") or "")}
