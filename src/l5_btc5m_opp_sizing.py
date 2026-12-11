@@ -62,6 +62,28 @@ Every evaluated order gets a trace row in res["opp_sizing"].
    "mult=3,max_px=0.20,min_edge=0.03,min_t_left_s=150" (any subset; an
    unparsable or out-of-range value -> the rule is OFF, fail closed).
    Unset: nothing changes (byte-identical).
+
+4. SEGMENTED SIZING (default OFF). `L5_BTC5M_SEG_SIZING=ON`: every window
+   where opp sizing runs; `=ALTERNATE`: only odd 5-minute slots (the
+   executor sets Params.seg_sizing), so with L5_BTC5M_DYN_SIZE=ON the even
+   slots keep the part 1/3 sizing (A/B of segmented vs uniform sizing). Replaces the OPEN/EXTEND
+   multipliers of parts 1 and 3 (and the base-clip override) with one
+   multiplier per order class; COMPLETE handling (part 2) is unchanged:
+     open      first leg of the window (no inventory either side)
+     ext_pre   EXTEND before any pair is locked (directional)
+     ext_hedge EXTEND after a pair is locked whose completion is
+               executable now: px + other side's own bid <= 1 - min_lock
+               - hedge_gap (an immediately hedgeable pair cluster)
+     ext_dir   any other post-lock EXTEND (directional, grows unmatched)
+   `L5_BTC5M_SEG_SIZING_PARAMS` =
+   "open=3,ext_pre=1,ext_hedge=5,ext_dir=1,hedge_gap=0" (defaults; any
+   subset; unparsable or out of bounds -> the rule is OFF, fail closed and
+   the part 1/3 behaviour applies). The open class is additionally capped
+   by the L5_BTC5M_DYN_OPEN gate: min(open, gate mult), i.e. 1x when that
+   rule is off/invalid or the order fails max_px / min_t_left_s / min_edge.
+   Every enlarged order is then cut by the
+   same cap stack (_cut). Unset: nothing changes (byte-identical).
+   analysis/l5/btc5m/seg_sizing/RESULT.md (MODELLED).
 """
 from __future__ import annotations
 
@@ -145,6 +167,67 @@ def base_mult(params: Any, env: Optional[Dict[str, str]] = None) -> Decimal:
     return max(ONE, min(D("5"), want / cur))
 
 
+SEG_ENV = "L5_BTC5M_SEG_SIZING"
+SEG_PARAMS_ENV = "L5_BTC5M_SEG_SIZING_PARAMS"
+SEG_DEFAULTS = {"open": D("3"), "ext_pre": D("1"), "ext_hedge": D("5"),
+                "ext_dir": D("1"), "hedge_gap": D("0")}
+SEG_BOUNDS = {"open": (ONE, D("5")), "ext_pre": (ONE, D("5")),
+              "ext_hedge": (ONE, D("5")), "ext_dir": (ONE, D("5")),
+              "hedge_gap": (ZERO, D("0.20"))}
+
+
+def seg_config(env: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Decimal]]:
+    """Segmented per-class sizing config, or None (off: unset, not ON, or
+    any parameter unparsable / out of bounds -> fail closed)."""
+    e = os.environ if env is None else env
+    if (e.get(SEG_ENV) or "").strip().upper() not in ("ON", "ALTERNATE"):
+        return None
+    cfg = dict(SEG_DEFAULTS)
+    raw = (e.get(SEG_PARAMS_ENV) or "").strip()
+    for part in [x for x in raw.split(",") if x.strip()]:
+        if "=" not in part:
+            return None
+        k, v = (y.strip() for y in part.split("=", 1))
+        val = _d(v)
+        if k not in cfg or val is None:
+            return None
+        lo, hi = SEG_BOUNDS[k]
+        if not lo <= val <= hi:
+            return None
+        cfg[k] = val
+    return cfg
+
+
+def seg_arm(market_index: Optional[int], env=None) -> Dict[str, Any]:
+    """Per-window segmented-sizing arm: ON -> on; ALTERNATE -> on for odd
+    slot index; else OFF. An invalid config is reported as off."""
+    e = os.environ if env is None else env
+    raw = (e.get(SEG_ENV) or "").strip().upper()
+    if raw not in ("ON", "ALTERNATE"):
+        return {"mode": "OFF", "on": False}
+    if seg_config(e) is None:
+        return {"mode": raw, "on": False, "why": "PARAMS_INVALID"}
+    if raw == "ON":
+        return {"mode": "ON", "on": True}
+    if market_index is None:
+        return {"mode": "ALTERNATE", "on": False, "why": "SLUG_UNPARSEABLE"}
+    return {"mode": "ALTERNATE", "on": market_index % 2 == 1,
+            "window_index": market_index}
+
+
+def seg_class(*, kind: str, side: str, px: Decimal, inv: Any, bid: Decimal,
+              ask: Decimal, op: "OppParams", cfg: Dict[str, Decimal], C: Any) -> str:
+    """open / ext_pre / ext_hedge / ext_dir for an OPEN/EXTEND PLACE."""
+    if kind == "OPEN":
+        return "open"
+    if min(inv[C.UP][0], inv[C.DOWN][0]) <= 0:
+        return "ext_pre"
+    other_bid = (ONE - ask) if side == C.UP else bid
+    if px + other_bid <= ONE - op.min_lock - cfg["hedge_gap"]:
+        return "ext_hedge"
+    return "ext_dir"
+
+
 @dataclass(frozen=True)
 class OppParams:
     max_mult: Decimal = D("5")
@@ -182,6 +265,12 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
     from src import l5_btc5m_controller as C
     ocfg = open_config(env)
     bmult = base_mult(params, env)
+    scfg = seg_config(env)
+    if scfg is not None and (
+            (os.environ if env is None else env).get(SEG_ENV) or ""
+    ).strip().upper() == "ALTERNATE" and not getattr(params, "seg_sizing",
+                                                     False):
+        scfg = None
     orders = res.get("orders") or []
     places = [o for o in orders if o.get("op") == "PLACE"]
     pids = {id(o) for o in places}
@@ -238,6 +327,29 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
                 kind = "OPEN" if inv[side][0] == inv[other][0] == 0 \
                     else "EXTEND"
                 tr["kind"] = kind
+                if scfg is not None:
+                    cls = seg_class(kind=kind, side=side, px=px, inv=inv,
+                                    bid=bid, ask=ask, op=op, cfg=scfg, C=C)
+                    tr.update(seg_class=cls, locked_pairs=str(
+                        min(inv[C.UP][0], inv[C.DOWN][0])))
+                    smult = scfg[cls]
+                    if cls == "open":
+                        # Never open larger than the gated DYN_OPEN rule
+                        # permits: off/invalid -> 1x; else min(seg, gate).
+                        gmult, gwhy = (ONE, "OPEN_GATE_OFF") if ocfg is None \
+                            else _opp_open(tr, side=side, px=px, ocfg=ocfg,
+                                           fee=fee, p_up=p_up,
+                                           t_in=t_in_window_s, bid=bid,
+                                           ask=ask)
+                        tr["open_gate"] = gwhy
+                        smult = min(smult, max(ONE, gmult))
+                    qty = _cut(tr, mult=smult, why_ok="ENLARGED_SEG_%s"
+                               % cls.upper(), side=side, px=px, q0=q0,
+                               inv=inv, live=live, queued=queued, bk=bk,
+                               room=room, step=step, cap=cap,
+                               side_cap=side_cap, wl_cap=wl_cap,
+                               params=params, op=op, C=C)
+                    continue
                 if ocfg is not None or bmult > ONE:
                     qty = _new_add(tr, kind=kind, side=side, px=px, q0=q0,
                                    inv=inv, live=live, queued=queued, bk=bk,

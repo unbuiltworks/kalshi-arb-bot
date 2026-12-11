@@ -182,3 +182,33 @@ def test_fuzz_caps():
         if q > q0:
             assert q * px <= um and q * px <= ex
             assert out["orders"][0]["post_only"] is True
+
+
+# --- SEG_SIZING open class never exceeds this gate -------------------------
+SEGB = dict(ON, L5_BTC5M_SEG_SIZING="ON",
+            L5_BTC5M_DYN_OPEN_PARAMS="mult=3,max_px=0.20,min_edge=0.03,"
+            "min_t_left_s=150")
+
+
+def test_seg_open_matches_gate_when_qualifying():
+    a = run(res(place("UP", "0.15", "0.07")), env=SEGB)
+    b = run(res(place("UP", "0.15", "0.07")))
+    assert a["orders"][0]["qty"] == b["orders"][0]["qty"] == D("0.21")
+    assert a["opp_sizing"]["orders"][0]["why"] == "ENLARGED_SEG_OPEN"
+
+
+def test_seg_open_never_exceeds_gate():
+    rng = random.Random(11)
+    for _ in range(300):
+        px = str(D(rng.randint(1, 60)) / 100)
+        side = rng.choice(["UP", "DOWN"])
+        kw = dict(p_up=rng.choice([None, "0.10", "0.30", "0.60", "0.90"]),
+                  t=rng.randint(0, 299))
+        for open_on in (True, False):
+            g_env = ON if open_on else {}
+            s_env = dict(SEGB) if open_on else {"L5_BTC5M_SEG_SIZING": "ON"}
+            for pp in ("", "open=5"):
+                s_env["L5_BTC5M_SEG_SIZING_PARAMS"] = pp
+                g = run(res(place(side, px, "0.07")), env=g_env, **kw)
+                s = run(res(place(side, px, "0.07")), env=s_env, **kw)
+                assert s["orders"][0]["qty"] <= g["orders"][0]["qty"]

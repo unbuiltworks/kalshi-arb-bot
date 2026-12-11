@@ -537,6 +537,10 @@ class Params:
     #: window by the executor; enlarges pair-COMPLETING maker orders only
     #: (src/l5_btc5m_opp_sizing.py). False -- the default -- is byte-identical.
     opp_sizing: bool = False
+    #: Segmented per-class sizing in this window (L5_BTC5M_SEG_SIZING=
+    #: ALTERNATE, odd slot; set by the executor). Only read by
+    #: src/l5_btc5m_opp_sizing.py when that env is ALTERNATE. Default False.
+    seg_sizing: bool = False
     #: ==================================================================
     #: THE WINDOW'S WORST-CASE SETTLEMENT LOSS, BOUNDED DIRECTLY.
     #:

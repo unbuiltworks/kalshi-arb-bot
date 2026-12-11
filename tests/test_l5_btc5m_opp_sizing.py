@@ -282,3 +282,123 @@ def test_decide_unset_is_byte_identical():
         assert json.dumps(a, default=str, sort_keys=True) == \
             json.dumps(b, default=str, sort_keys=True)
         assert "opp_sizing" not in a
+
+
+# --- segmented per-class sizing (L5_BTC5M_SEG_SIZING) -----------------------
+SEG = {"L5_BTC5M_SEG_SIZING": "ON"}
+
+
+def _seg(order, inv, env=SEG, book=BOOK, params=CAMP, room="5", rest=()):
+    out = OPS.apply(res(order), book=book, inventory=inv, resting=list(rest),
+                    loss_room_usd=room, params=params, env=env)
+    return out["orders"][0], out["opp_sizing"]["orders"][0]
+
+
+def test_seg_config_parsing_fail_closed():
+    assert OPS.seg_config({}) is None
+    assert OPS.seg_config({"L5_BTC5M_SEG_SIZING": "off"}) is None
+    c = OPS.seg_config(SEG)
+    assert c["open"] == D("3") and c["ext_dir"] == D("1") \
+        and c["ext_hedge"] == D("5") and c["ext_pre"] == D("1")
+    e = dict(SEG, L5_BTC5M_SEG_SIZING_PARAMS="open=2,ext_dir=1,hedge_gap=0.02")
+    assert OPS.seg_config(e)["open"] == D("2")
+    for bad in ("open=9", "ext_dir=0.5", "foo=1", "open", "open=x",
+                "hedge_gap=0.5"):
+        assert OPS.seg_config(dict(SEG, L5_BTC5M_SEG_SIZING_PARAMS=bad)) is None
+
+
+def test_seg_open_capped_by_dyn_open_gate():
+    # DYN_OPEN off: SEG may not open larger than 1x
+    o, t = _seg(place("UP", "0.40", "0.05", "STRADDLE_LEG"), {})
+    assert o["qty"] == D("0.05") and t["seg_class"] == "open"
+    assert t["open_gate"] == "OPEN_GATE_OFF" and t["why"] == "MULT_ONE"
+    # DYN_OPEN on but 0.40 > max_px 0.20: gate refuses -> 1x
+    o, t = _seg(place("UP", "0.40", "0.05", "STRADDLE_LEG"), {},
+                env=dict(SEG, L5_BTC5M_DYN_OPEN="ON"))
+    assert o["qty"] == D("0.05") and t["open_gate"] == "OPEN_NOT_CHEAP"
+
+
+def test_seg_pre_lock_extend_stays_1x():
+    o, t = _seg(place("UP", "0.30", "0.05", "ACCUMULATE"), INV)
+    assert o["qty"] == D("0.05") and t["seg_class"] == "ext_pre"
+    assert t["why"] == "MULT_ONE"
+
+
+def test_seg_post_lock_directional_extend_stays_1x():
+    # cheap DOWN at 0.11 with UP own bid 0.88: 0.99 > 0.96, no executable hedge
+    book = {"bid": "0.88", "ask": "0.90", "bid_shares": "150", "ask_shares": "150"}
+    o, t = _seg(place("DOWN", "0.11", "0.07", "ACCUMULATE"), LOCKED, book=book)
+    assert t["seg_class"] == "ext_dir" and o["qty"] == D("0.07")
+
+
+def test_seg_post_lock_hedgeable_extend_enlarged():
+    # DOWN at 0.50 + UP own bid 0.40 = 0.90 <= 0.96 -> hedgeable pair cluster
+    o, t = _seg(place("DOWN", "0.50", "0.05", "ACCUMULATE"), LOCKED)
+    assert t["seg_class"] == "ext_hedge" and o["qty"] == D("0.25")
+    e = dict(SEG, L5_BTC5M_SEG_SIZING_PARAMS="hedge_gap=0.07")
+    o, t = _seg(place("DOWN", "0.50", "0.05", "ACCUMULATE"), LOCKED, env=e)
+    assert t["seg_class"] == "ext_dir" and o["qty"] == D("0.05")
+
+
+def test_seg_caps_still_bind():
+    p = C.Params(max_exposure_usd=D("5"), straddle_max_unmatched_usd=D("0.05"),
+                 straddle_max_window_loss_usd=D("5"))
+    o, t = _seg(place("DOWN", "0.50", "0.05", "ACCUMULATE"), LOCKED, params=p)
+    assert o["qty"] < D("0.25") and t["binding"] == "unmatched_cap"
+    o, t = _seg(place("DOWN", "0.50", "0.05", "ACCUMULATE"), LOCKED,
+                params=C.Params())
+    assert o["qty"] == D("0.05") and t["why"] == "CAPS_NOT_CONFIGURED"
+
+
+def test_seg_overrides_post_lock_and_base_clip():
+    env = dict(SEG, L5_BTC5M_DYN_CLIP_USD="0.30", L5_BTC5M_DYN_OPEN="ON")
+    book = {"bid": "0.88", "ask": "0.90", "bid_shares": "150", "ask_shares": "150"}
+    o, t = _seg(place("DOWN", "0.11", "0.07", "ACCUMULATE"), LOCKED, env=env,
+                book=book)
+    assert o["qty"] == D("0.07") and t["seg_class"] == "ext_dir"
+
+
+def test_seg_completion_path_unchanged():
+    r = res(place("DOWN", "0.50", "0.05"))
+    a = OPS.apply(r, book=BOOK, inventory=INV, resting=[], loss_room_usd="0.50",
+                  params=P, env={})
+    b = OPS.apply(r, book=BOOK, inventory=INV, resting=[], loss_room_usd="0.50",
+                  params=P, env=SEG)
+    assert a["orders"] == b["orders"]
+    assert b["opp_sizing"]["orders"][0]["kind"] == "COMPLETE"
+
+
+def test_seg_unset_byte_identical():
+    for inv in ({}, INV, LOCKED):
+        for o in (place("UP", "0.40", "0.05"), place("DOWN", "0.15", "0.07")):
+            a = OPS.apply(res(dict(o)), book=BOOK, inventory=inv, resting=[],
+                          loss_room_usd="5", params=CAMP, env={})
+            b = OPS.apply(res(dict(o)), book=BOOK, inventory=inv, resting=[],
+                          loss_room_usd="5", params=CAMP,
+                          env={"L5_BTC5M_SEG_SIZING": "OFF"})
+            assert json.dumps(a, default=str) == json.dumps(b, default=str)
+
+
+def test_seg_alternate_needs_window_flag():
+    env = {"L5_BTC5M_SEG_SIZING": "ALTERNATE"}
+    book = {"bid": "0.88", "ask": "0.90", "bid_shares": "150", "ask_shares": "150"}
+    # arm A window (flag False): uniform post-lock 5x applies
+    o, t = _seg(place("DOWN", "0.11", "0.07", "ACCUMULATE"), LOCKED, env=env,
+                book=book)
+    assert o["qty"] == D("0.35") and t["why"] == "ENLARGED_POST_LOCK"
+    # arm B window (executor sets seg_sizing): directional add stays 1x
+    p = C.Params(**dict(vars(CAMP), seg_sizing=True))
+    o, t = _seg(place("DOWN", "0.11", "0.07", "ACCUMULATE"), LOCKED, env=env,
+                book=book, params=p)
+    assert o["qty"] == D("0.07") and t["seg_class"] == "ext_dir"
+
+
+def test_seg_arm_modes():
+    assert OPS.seg_arm(3, {})["on"] is False
+    assert OPS.seg_arm(4, {"L5_BTC5M_SEG_SIZING": "ON"})["on"] is True
+    a = {"L5_BTC5M_SEG_SIZING": "ALTERNATE"}
+    assert OPS.seg_arm(3, a)["on"] is True and OPS.seg_arm(4, a)["on"] is False
+    assert OPS.seg_arm(None, a)["on"] is False
+    bad = dict(a, L5_BTC5M_SEG_SIZING_PARAMS="open=99")
+    assert OPS.seg_arm(3, bad) == {"mode": "ALTERNATE", "on": False,
+                                   "why": "PARAMS_INVALID"}

@@ -5016,6 +5016,12 @@ class Btc5mExecutor:
                                                opp_sizing=True))
             if _op["mode"] != "OFF":
                 report["dyn_size_arm"] = dict(_op)
+            _sg = _OPS.seg_arm(_slug_window_index(market))
+            if _sg["mode"] == "ALTERNATE" and _sg["on"]:
+                _params = type(_params)(**dict(vars(_params),
+                                               seg_sizing=True))
+            if _sg["mode"] != "OFF":
+                report["seg_sizing_arm"] = dict(_sg)
             if _ac["mode"] != "OFF":
                 report["adaptive_completion_arm"] = {
                     k: v for k, v in _ac.items() if not k.startswith("_")}
