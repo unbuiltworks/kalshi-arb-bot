@@ -60,3 +60,27 @@ pre-lock is size: multiplier 1, NO_LOCKED_PAIR. That is a sizing choice (base cl
 `L5_BTC5M_DYN_OPEN`, already on a6c3a24e), not a maker-execution one, and it needs a limit/arm
 decision by the owner. After a fill, re-quoting waits on the one-outstanding-order rule
 (median 39–47 s gap, see 5).
+
+## Book-unreadable gap (root cause)
+
+`AUTH_BOOK_NOT_READ` comes with `depth.reason=NO_SNAPSHOT` (148 steps on fcvab24, 105 on 14:00Z).
+`l5_pmus_auth_book.snapshot` returns None unless the authenticated book is connected **and
+two-sided** (`book_invalid`). Of these steps, 137/148 and 102/105 have p_up < 0.05 or > 0.95, and
+`late.yes_bid` is None in all of them. The book is one-sided because the window is decided. This is
+a correct fail-closed. Accumulating there would only buy near-0/1 lottery or near-certain
+residual. **No fix proposed.** The 11 + 3 mid-p steps are too few to act on.
+
+## Replenish within one outstanding order (`mx_repl.py`)
+
+Rule: right after a fill on side S, if our only resting order is on the other side and S's candidate
+edge (value − maker_px, EV ≥ 0) beats the resting side's, cancel it and quote S. The replacement
+fill counts at 0.6 × trade-through proxy, and the cancelled order's actual later fill is forgone.
+
+| tape | replaces | repl fills | forgone fills | gain | forgone P&L | **Δ total** |
+|---|---|---|---|---|---|---|
+| fcvab24 | 11 | 8 | 5 | +0.0296 | −0.0053 | **+0.0349** |
+| 14:00Z | 4 | 2 | 3 | −0.0233 | −0.0540 | **+0.0307** |
+
+Base totals (matched + residual): +0.0204 and −0.0232. With the rule: about **+0.055** and **+0.008**.
+The whole delta is directional/residual: it cancels completion legs that settled as losers. With
+n = 11 and 4 replaces, this is not distinguishable from noise and adds imbalance. **Not implemented.**
