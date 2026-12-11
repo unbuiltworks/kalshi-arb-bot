@@ -1,7 +1,12 @@
-# Owner approval queue (consolidated) — updated 2026-12-11 04:45Z
+# Owner approval queue (consolidated) — updated 2026-12-11 05:45Z
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 Account figures are kept out of this public file.
+
+## Current state (2026-12-11 05:45Z)
+- Campaign btc5m-acab24-20261211-0315z final, all 24 venue-settled: A (no AC) -$0.0077, B (AC) +$0.0404; fees 0; day realized +$0.0671. Every unbalanced window's residual lost.
+- **Owner-approved FCV A/B campaign btc5m-fcvab24-20261211-0550z ARMED** on lane **bd3bfbe9** (watchdog 6a38acb0, hard expiry 07:50Z): AC ON both arms; odd slot = fill-aware acquisition valuation. Limits unchanged. Reconciliation scheduled 07:58Z.
+- Offline, not deployed: d2529d29 (dev/l5-btc5m-residual-control) residual-extend gate, default off; tested gates do not beat random thinning -> recommend not arming (shadow at most). $5/window needs ~76 pairs/window (~665x today) and higher pair edge; binding constraints: valuation/price gates, clip, $2 cap, then depth.
 
 ## Current state (2026-12-11 04:45Z)
 - Owner-approved A/B campaign btc5m-acab24-20261211-0315z running on lane **ccd2b79e** (watchdog **6a38acb0**), 03:15Z-05:15Z, hard expiry 05:15Z; frozen (no change/redeploy/re-arm). Arms by UTC slug index (odd = B), so this campaign runs B,A,B,A. Settled A/B reconciliation scheduled 05:22Z.
