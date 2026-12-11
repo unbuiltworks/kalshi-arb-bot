@@ -248,7 +248,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           exposure_usd=None, daily_loss_usd=None, unmatched_usd=None,
           orders_per_window=None, max_submissions=None, max_replace=None,
           stop_k=None, stop_usd=None, hard_expiry=None,
-          adaptive_completion=None, ac_budget_usd=None) -> dict:
+          adaptive_completion=None, ac_budget_usd=None,
+          nonce_salt=None) -> dict:
     if adaptive_completion not in (None, "ALTERNATE", "ON"):
         raise SystemExit("--adaptive-completion is ALTERNATE or ON")
     if adaptive_completion and ac_budget_usd is None:
@@ -297,7 +298,16 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
                 "window ends %s; get a new owner approval for the new start"
                 % (_z(hx), _z(end)))
     tag = campaign_id.strip()
-    nonce = lambda k: "%s-%s-%s" % (tag, k, secrets.token_hex(4))  # noqa: E731
+    if nonce_salt is None:
+        nonce = lambda k: "%s-%s-%s" % (tag, k, secrets.token_hex(4))  # noqa: E731
+    else:
+        #: DETERMINISTIC nonces (scripts/l5_btc5m_successor.py): the same
+        #: inputs + issued time re-derive the same package after a crash;
+        #: the salt binds campaign id, T0 and issued time, so a new
+        #: campaign never repeats a predecessor's nonce.
+        import hashlib
+        nonce = lambda k: "%s-%s-%s" % (tag, k, hashlib.sha256(  # noqa: E731
+            ("%s|%s" % (nonce_salt, k)).encode()).hexdigest()[:8])
     envelope = {
         "approved": True, "mode": "PERSISTENT", "deployment": deployment,
         "strategies": [STRATEGY] + (["ACCUMULATE"] if accumulation else []),
