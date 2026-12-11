@@ -59,6 +59,7 @@ from src import l5_live_authorization as AUTH
 from src import l5_asset_spec as ASPEC
 from src import l5_btc5m_lifecycle as LC
 from src import l5_btc5m_order_stream as OSTREAM
+from src import l5_btc5m_transition as TRANS
 
 D = Decimal
 UTC = dt.timezone.utc
@@ -2987,6 +2988,32 @@ def persistent_next(*, now: dt.datetime, prefix: str,
             "window_start_utc": at.isoformat(),
             "wait_s": round(wait, 2),
             "seconds_left_now": round(left, 2)}
+
+
+def campaign_transition(ex: Any, now: dt.datetime, trigger: str, *,
+                        lifecycle_clean: bool = True,
+                        tried: Optional[List[bool]] = None
+                        ) -> Optional[Dict[str, Any]]:
+    """The durable campaign transition (src/l5_btc5m_transition.py), at
+    most ONCE per process. None when the switch is off or it already ran.
+    A decision of ACCEPTED or EXEC_FAILED means the caller must exit: the
+    process has been (or must be) replaced. Any refusal leaves the
+    caller's existing path unchanged."""
+    if tried is not None:
+        if tried and tried[0]:
+            return None
+        if not TRANS.enabled():
+            return None
+        tried[:] = [True]
+    return TRANS.attempt(
+        now=now, trigger=trigger, ex=ex,
+        halt_fn=lambda: shared_halt((os.getenv(HALT_URL_ENV) or "").strip()),
+        lifecycle_clean=lifecycle_clean, emit=emit)
+
+
+def transition_exits(tr: Any) -> bool:
+    return isinstance(tr, Mapping) and tr.get("decision") in (
+        "ACCEPTED", "EXEC_FAILED")
 
 
 def persistent_gate(*, now: dt.datetime) -> Dict[str, Any]:
@@ -6185,6 +6212,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
               "utc": dt.datetime.now(UTC).isoformat()})
         ref.start()
         _lc_marker = os.path.join(root, LC.MARKER_NAME)
+        _tr_tried: List[bool] = [False]
         while True:
             now_ = dt.datetime.now(UTC)
             #: HEALTH AND READINESS EVIDENCE BEFORE ANY BRANCH
@@ -6195,6 +6223,19 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             if not gate["ok"]:
                 emit("L5_BTC5M_PERSISTENT_GATE",
                      dict(gate, utc=now_.isoformat()))
+                #: DURABLE TRANSITION (default OFF): X's envelope expired
+                #: while ARMED for X. Adopts a staged, owner-approved Y by
+                #: re-executing this process, or records why not and
+                #: falls through to the unchanged path below.
+                if gate.get("reason") == "ENVELOPE_EXPIRED":
+                    _tr = campaign_transition(
+                        ex, now_, TRANS.TRIGGER_ENVELOPE_EXPIRED,
+                        #: this path runs no lifecycle expiry unwind, so
+                        #: with the lifecycle on it is refused
+                        lifecycle_clean=not LC.configured(),
+                        tried=_tr_tried)
+                    if transition_exits(_tr):
+                        return 0
                 if gate.get("exit") and not stay_resident(gate):
                     #: NOTHING REARMS. The loop ends; it does not wait
                     #: for somebody to clear a latch.
@@ -6326,12 +6367,13 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                          {"reason": "NOT_AFTER_UNREADABLE", "raw": _na[:40]})
                     return 0
                 if now_ >= _end:
+                    _lc_clean = True
                     if LC.configured():
                         #: lifecycle expiry first: cancel, reconcile,
                         #: economics, marker DONE
                         _nx = persistent_next(now=now_, prefix=row.prefix,
                                               horizon_s=row.horizon_s)
-                        lifecycle_step(
+                        _lc_rep = lifecycle_step(
                             ex=ex, market=str(_nx.get("market")), now=now_,
                             marker_path=_lc_marker, emit=emit, expire_only=True,
                             reconcile=lambda: (
@@ -6347,6 +6389,13 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                           "note": ("the campaign window has passed; the lane "
                                    "is DISARMED and stops rolling windows"),
                           "resident": resident_when_disarmed()})
+                    if LC.configured():
+                        _lc_clean = not bool((_lc_rep or {}).get("unclean"))
+                    _tr = campaign_transition(
+                        ex, now_, TRANS.TRIGGER_CAMPAIGN_ENDED,
+                        lifecycle_clean=_lc_clean, tried=_tr_tried)
+                    if transition_exits(_tr):
+                        return 0
                     if not resident_when_disarmed():
                         return 0
                     #: STAY READABLE. See `resident_after_campaign`: no

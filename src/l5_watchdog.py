@@ -50,7 +50,7 @@ import json
 import os
 import re
 import time
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 # THE SIGNING MODULE IS OPTIONAL ON PURPOSE. The credential-free watchdog
 # image omits src/pmus_auth.py entirely, so this module must import without
@@ -371,6 +371,73 @@ def btc5m_hard_expiry_from_env() -> Optional[dt.datetime]:
     return t if t.tzinfo is not None else HARD_EXPIRY_UNREADABLE
 
 
+#: DURABLE CAMPAIGN TRANSITION (src/l5_btc5m_transition.py; default OFF).
+#: The staged campaigns' (first window start, hard expiry), as a JSON list
+#: [{"start_utc": ..., "hard_expiry_utc": ...}, ...]. From an entry's start
+#: onward its expiry replaces the current one, so lane and watchdog switch
+#: at the same boundary without a redeploy. Between the current expiry and
+#: the next start the current (passed) expiry still applies: any BTC5m order
+#: then is a breach. Set but unreadable or mis-ordered: read as ALREADY
+#: PASSED, like an unreadable current expiry. Unset: nothing changes.
+BTC5M_NEXT_SCHEDULE_ENV = "L5_WATCHDOG_BTC5M_NEXT_HARD_EXPIRY_SCHEDULE"
+NEXT_SCHEDULE_MAX = 4
+
+
+def _aware(raw: Any) -> Optional[dt.datetime]:
+    try:
+        t = dt.datetime.fromisoformat(str(raw).strip().replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return t if t.tzinfo is not None else None
+
+
+def btc5m_next_schedule_from_env(current: Optional[dt.datetime] = None,
+                                 raw: Optional[str] = None
+                                 ) -> Optional[List[Tuple[dt.datetime,
+                                                          dt.datetime]]]:
+    """[(start, expiry)] ascending; None unset; [(epoch, epoch)] unreadable."""
+    if raw is None:
+        raw = str(os.getenv(BTC5M_NEXT_SCHEDULE_ENV, "") or "")
+    if not raw.strip():
+        return None
+    bad = [(HARD_EXPIRY_UNREADABLE, HARD_EXPIRY_UNREADABLE)]
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        return bad
+    if isinstance(doc, dict):
+        doc = [doc]
+    if not isinstance(doc, list) or not doc or len(doc) > NEXT_SCHEDULE_MAX:
+        return bad
+    out: List[Tuple[dt.datetime, dt.datetime]] = []
+    prev = current if current is not None and current != \
+        HARD_EXPIRY_UNREADABLE else None
+    for d in doc:
+        if not isinstance(d, dict):
+            return bad
+        s, e = _aware(d.get("start_utc")), _aware(d.get("hard_expiry_utc"))
+        if s is None or e is None or e <= s:
+            return bad
+        if prev is not None and s < prev:
+            return bad
+        out.append((s, e))
+        prev = e
+    return out
+
+
+def effective_btc5m_hard_expiry(current: Optional[dt.datetime], schedule:
+                                Optional[List[Tuple[dt.datetime,
+                                                    dt.datetime]]],
+                                now: dt.datetime) -> Optional[dt.datetime]:
+    exp = current
+    for s, e in schedule or []:
+        if s == HARD_EXPIRY_UNREADABLE:
+            return HARD_EXPIRY_UNREADABLE
+        if now >= s:
+            exp = e
+    return exp
+
+
 class RegistryOrderSource:
     """The executor's own GET-only report, shaped like `open_orders()`.
 
@@ -610,10 +677,14 @@ class Watchdog:
                  managed_lanes: Optional[List[str]] = None,
                  lane_opener: Any = None,
                  btc5m_hard_expiry: Optional[dt.datetime] = None,
-                 hard_expiry_grace_s: float = DEFAULT_HARD_EXPIRY_GRACE_S
+                 hard_expiry_grace_s: float = DEFAULT_HARD_EXPIRY_GRACE_S,
+                 btc5m_next_schedule: Optional[List[Tuple[dt.datetime,
+                                                          dt.datetime]]]
+                 = None
                  ) -> None:
         self.t = transport
         self.btc5m_hard_expiry = btc5m_hard_expiry
+        self.btc5m_next_schedule = btc5m_next_schedule
         self.hard_expiry_grace_s = float(hard_expiry_grace_s)
         #: OTHER LANES ON THE SHARED ACCOUNT that rest maker orders for
         #: minutes BY DESIGN and attest, freshly, that they are managing them
@@ -862,7 +933,7 @@ class Watchdog:
                 return out
             return self._cancel_targets(targets, out)
         # ---- BTC5m CAMPAIGN HARD EXPIRY --------------------------------
-        if self.btc5m_hard_expiry is not None:
+        if self.btc5m_hard_expiry is not None or self.btc5m_next_schedule:
             if self._hard_expiry(rows, now, out):
                 return out
         # A STALE REPORT IS THE WEDGED SIGNAL, and a stronger one than any
@@ -1003,9 +1074,15 @@ class Watchdog:
         """Past the BTC5m hard expiry: cancel the lane's open orders by
         exact id; latch the halt when that is not enough. True = the sweep
         ends here (halt asserted)."""
-        exp = self.btc5m_hard_expiry
+        exp = effective_btc5m_hard_expiry(
+            self.btc5m_hard_expiry, getattr(self, "btc5m_next_schedule", None),
+            now)
+        if exp is None:
+            return False
         info: Dict[str, Any] = {"expiry_utc": exp.isoformat(),
                                 "passed": now >= exp, "targets": 0}
+        if getattr(self, "btc5m_next_schedule", None):
+            info["from_schedule"] = exp != self.btc5m_hard_expiry
         out["btc5m_hard_expiry"] = info
         if now < exp:
             return False
@@ -1199,7 +1276,9 @@ def from_env(*, transport: Any = None, store: Any = None) -> Watchdog:
             btc5m_hard_expiry=btc5m_hard_expiry_from_env(),
             hard_expiry_grace_s=float(os.getenv(
                 BTC5M_HARD_EXPIRY_GRACE_ENV,
-                str(DEFAULT_HARD_EXPIRY_GRACE_S))))
+                str(DEFAULT_HARD_EXPIRY_GRACE_S))),
+            btc5m_next_schedule=btc5m_next_schedule_from_env(
+                btc5m_hard_expiry_from_env()))
     return Watchdog(
         transport if transport is not None else CancelOnlyTransport(),
         asserter_for(st, who=os.getenv("L5_WATCHDOG_WHO", "l5-watchdog")),
@@ -1218,7 +1297,9 @@ def from_env(*, transport: Any = None, store: Any = None) -> Watchdog:
         managed_lanes=_managed_lanes_from_env(),
         btc5m_hard_expiry=btc5m_hard_expiry_from_env(),
         hard_expiry_grace_s=float(os.getenv(
-            BTC5M_HARD_EXPIRY_GRACE_ENV, str(DEFAULT_HARD_EXPIRY_GRACE_S))))
+            BTC5M_HARD_EXPIRY_GRACE_ENV, str(DEFAULT_HARD_EXPIRY_GRACE_S))),
+        btc5m_next_schedule=btc5m_next_schedule_from_env(
+            btc5m_hard_expiry_from_env()))
 
 
 def oracles_of(oracle: Any) -> List[Any]:
