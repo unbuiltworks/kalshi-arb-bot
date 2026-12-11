@@ -9,6 +9,9 @@ Account figures are kept out of this public file.
 - Fill-based, unsettled (not realized): 2325z matched 0.12 @ avg pair 0.92 (+0.0096); 2330z matched 0.23 (+0.0116); 2335z DOWN 0.08 residual, never completed (-0.0448 if UP). Fees 0.
 - Pre-arm audit: analysis/l5/btc5m/econ2/larger_package/PREARM_AUDIT.md (336deffc, docs only).
 
+- 00:45Z: through 0035z fill-based, own-index outcome (UNSETTLED, not realized): about +0.003 net; no window venue-settled yet. Stops not triggered.
+- Offline, ready for review (not deployed): safety fixes bad39f69 (dev/l5-btc5m-safety-fixes: missing ledger fails closed, same-boot re-arm); inventory mgmt 71d56760 (dev/l5-btc5m-inventory-mgmt, flag OFF; guard alone replays -0.0291 vs +0.0312 on settled Friday -> recommend shadow only).
+
 ## Pending owner decisions (23:45Z)
 1. After this campaign: sizing proposal (clip size) based on the settled campaign evidence. Not prepared until settlement.
 
