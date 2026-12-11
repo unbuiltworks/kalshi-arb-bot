@@ -533,6 +533,10 @@ class Params:
     #: FILL-CONDITIONED VALUATION A/B (L5_BTC5M_WINWIN_FCV=ALTERNATE): set
     #: per window by the executor. False -- the default -- is byte-identical.
     winwin_fcv: bool = False
+    #: OPPORTUNITY SIZING A/B (L5_BTC5M_OPP_SIZING=ON|ALTERNATE): set per
+    #: window by the executor; enlarges pair-COMPLETING maker orders only
+    #: (src/l5_btc5m_opp_sizing.py). False -- the default -- is byte-identical.
+    opp_sizing: bool = False
     #: ==================================================================
     #: THE WINDOW'S WORST-CASE SETTLEMENT LOSS, BOUNDED DIRECTLY.
     #:
@@ -2549,18 +2553,41 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
             res = HX._fail(res, "HYBRID_ERROR:%s" % type(exc).__name__)  # noqa: SLF001
     if not getattr(params, "adaptive_completion", False) \
             or res.get("action") == DISABLED:
-        return res
+        return _opp_sized(res, book=book, inventory=inventory,
+                          resting=resting, loss_room_usd=loss_room_usd,
+                          params=params)
     from src import l5_btc5m_adaptive_completion as AC
     try:
-        return AC.apply(res, book=book, t_in_window_s=t_in_window_s,
-                        inventory=inventory, resting=resting, p_up=p_up,
-                        loss_room_usd=loss_room_usd, params=params)
+        res = AC.apply(res, book=book, t_in_window_s=t_in_window_s,
+                       inventory=inventory, resting=resting, p_up=p_up,
+                       loss_room_usd=loss_room_usd, params=params)
     except Exception as exc:                                   # noqa: BLE001
         #: fail to arm A: the core decision, unchanged, plus the error
         out = dict(res)
         out["adaptive_completion"] = {"on": True, "action": "NONE",
                                       "why": "AC_ERROR:%s"
                                       % type(exc).__name__}
+        return out
+    return _opp_sized(res, book=book, inventory=inventory, resting=resting,
+                      loss_room_usd=loss_room_usd, params=params)
+
+
+def _opp_sized(res, *, book, inventory, resting, loss_room_usd, params):
+    """Only with Params.opp_sizing (executor arm B) or
+    L5_BTC5M_OPP_SIZING=ON: enlarge pair-completing maker orders
+    (src/l5_btc5m_opp_sizing.py). Off: `res` returned untouched."""
+    if not getattr(params, "opp_sizing", False) \
+            or res.get("action") == DISABLED:
+        return res
+    from src import l5_btc5m_opp_sizing as OPS
+    try:
+        return OPS.apply(res, book=book, inventory=inventory,
+                         resting=resting, loss_room_usd=loss_room_usd,
+                         params=params)
+    except Exception as exc:                                   # noqa: BLE001
+        out = dict(res)
+        out["opp_sizing"] = {"on": True, "why": "OPP_ERROR:%s"
+                             % type(exc).__name__, "orders": []}
         return out
 
 

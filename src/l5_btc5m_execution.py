@@ -5009,6 +5009,13 @@ class Btc5mExecutor:
                                                winwin_fcv=True))
             if _fa["mode"] != "OFF":
                 report["winwin_fcv_arm"] = dict(_fa)
+            from src import l5_btc5m_opp_sizing as _OPS
+            _op = _OPS.arm(_slug_window_index(market))
+            if _op["on"]:
+                _params = type(_params)(**dict(vars(_params),
+                                               opp_sizing=True))
+            if _op["mode"] != "OFF":
+                report["opp_sizing_arm"] = dict(_op)
             if _ac["mode"] != "OFF":
                 report["adaptive_completion_arm"] = {
                     k: v for k, v in _ac.items() if not k.startswith("_")}
@@ -5124,6 +5131,9 @@ class Btc5mExecutor:
         #: ADAPTIVE COMPLETION TRACE: payoffs, EVs, chosen action. Arm B only.
         if isinstance(decision.get("adaptive_completion"), Mapping):
             report["adaptive_completion"] = decision["adaptive_completion"]
+        #: OPPORTUNITY SIZING TRACE: present only when that layer ran.
+        if isinstance(decision.get("opp_sizing"), Mapping):
+            report["opp_sizing"] = decision["opp_sizing"]
         if isinstance((decision.get("evaluation") or {}).get("accumulation"),
                       Mapping):
             report["accumulation_eval"] = dict(
