@@ -1035,6 +1035,74 @@ def read_book(book_fn: Callable[[str], Any], market: str) -> Dict[str, Any]:
     return dict(book)
 
 
+#: BOOT-TIME PRE-ARM WATCHDOG GATE (incident 2026-12-11 18:09Z).
+#:
+#: The lane and the watchdog were redeployed together; the lane armed,
+#: read the halt record while the watchdog was restarting, got
+#: HALT:halt_state_unavailable and durably latched STOPPED. The latch is
+#: right once ARMED and is untouched. What changes is BEFORE arming: the
+#: halt record must be readable AND clear AND fresh (`shared_halt` is
+#: ok only for a present, fresh, parseable, not-halted record), retried
+#: for a bounded period. If it never is, the lane does not arm and exits
+#: WITHOUT writing any state -- a refusal, not a halt -- so the next
+#: manual deploy can arm. Nothing here relaunches anything.
+#:
+#: An ASSERTED halt (or an env halt) is not waited out: it falls through
+#: to the existing path unchanged, which latches it.
+PREARM_WAIT_ENV = "L5_BTC5M_PREARM_WATCHDOG_WAIT_S"
+PREARM_WAIT_DEFAULT_S = 120.0
+PREARM_WAIT_MAX_S = 600.0
+PREARM_POLL_S = 5.0
+PREARM_PASSTHROUGH = frozenset({"HALT:halt_asserted", "HALT:env_halt"})
+
+
+def prearm_wait_s(env: Optional[Mapping[str, str]] = None) -> float:
+    e = os.environ if env is None else env
+    try:
+        v = float(str(e.get(PREARM_WAIT_ENV) or PREARM_WAIT_DEFAULT_S))
+    except (TypeError, ValueError):
+        v = PREARM_WAIT_DEFAULT_S
+    if v != v or v < 0:                                        # NaN / neg
+        v = PREARM_WAIT_DEFAULT_S
+    return min(v, PREARM_WAIT_MAX_S)
+
+
+def prearm_watchdog_gate(halt_fn: Callable[[], Mapping[str, Any]],
+                         wait_s: float = PREARM_WAIT_DEFAULT_S,
+                         poll_s: float = PREARM_POLL_S,
+                         sleep: Callable[[float], None] = time.sleep,
+                         clock: Callable[[], float] = time.monotonic
+                         ) -> Dict[str, Any]:
+    """{"verdict": "ARM_OK" | "REFUSE" | "PASSTHROUGH", ...}. Never writes
+    state. ARM_OK: halt record readable, clear and fresh. PASSTHROUGH: a
+    halt is ASSERTED -- the existing path handles (and latches) it.
+    REFUSE: still unreadable/stale/unset after `wait_s` (bounded)."""
+    wait_s = max(0.0, min(float(wait_s), PREARM_WAIT_MAX_S))
+    t0 = clock()
+    attempts = 0
+    last: Optional[str] = None
+    while True:
+        attempts += 1
+        try:
+            wd = dict(halt_fn() or {})
+        except Exception as exc:                               # noqa: BLE001
+            wd = {"ok": False, "reason": "HALT_UNREADABLE:%s"
+                  % type(exc).__name__}
+        last = wd.get("reason")
+        waited = clock() - t0
+        if wd.get("ok") is True:
+            return {"verdict": "ARM_OK", "attempts": attempts,
+                    "waited_s": round(waited, 1)}
+        if last in PREARM_PASSTHROUGH:
+            return {"verdict": "PASSTHROUGH", "reason": last,
+                    "attempts": attempts, "waited_s": round(waited, 1)}
+        if waited + poll_s > wait_s:
+            return {"verdict": "REFUSE", "reason": last,
+                    "attempts": attempts, "waited_s": round(waited, 1),
+                    "wait_bound_s": wait_s, "latch_written": False}
+        sleep(poll_s)
+
+
 def clear_latch_if_owner_asked(ex: Any, now: dt.datetime
                                 ) -> Optional[Dict[str, Any]]:
     """Run the owner's latch reset, if a reset document is set. Else None.
@@ -6111,6 +6179,21 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     _armed: Any = None
     _ceremony: Any = None
     if (os.getenv(PMODE.ENVELOPE_ENV) or "").strip() and plan["markets"]:
+        #: PRE-ARM WATCHDOG GATE: see `prearm_watchdog_gate`. A refusal
+        #: writes nothing and exits; it is not a halt and not a latch.
+        _pre = prearm_watchdog_gate(
+            lambda: shared_halt((os.getenv(HALT_URL_ENV) or "").strip()),
+            wait_s=prearm_wait_s())
+        emit("L5_BTC5M_PREARM_WATCHDOG", dict(
+            _pre, utc=dt.datetime.now(UTC).isoformat()))
+        if _pre["verdict"] == "REFUSE":
+            emit("L5_BTC5M_NOT_ARMED", {
+                "reason": "PREARM_WATCHDOG_NOT_READY:%s" % _pre.get("reason"),
+                "latch_written": False,
+                "note": ("refused before arming; no state written. Verify "
+                         "an L5_WATCHDOG_SWEEP with halt null, then "
+                         "redeploy this lane manually")})
+            return 0
         _first = window_start(plan["markets"][0])
         _ceremony_kw = dict(
             #: THE SAME VARIABLE THE AUTHORIZATION GATE READS. The fleet
