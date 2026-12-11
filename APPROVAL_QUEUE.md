@@ -180,3 +180,11 @@ Account figures are kept out of this public file and are in the private session 
 - Approved package (6af51e8f, 20 windows, daily 0.3452) is not deployed. Lane still pinned 8fb20213, disarmed, 0 open orders.
 - Cumulative ceiling verified: $85 vs lifetime −$74.64 → $10.36 headroom; unchanged.
 - Blocker: equity_baseline room $0.0045. The approved max_drawdown_usd 0.60→1.00 lives inside the L5_EQUITY_BASELINE JSON on l5-pmus-live; it can't be edited without reading the variable value. Owner: edit that one field in Railway, or allow reading that one variable.
+
+## 2026-12-11 08:45Z — FCV A/B campaign btc5m-fcvab24-20261211-0550z (release bd3bfbe9) result
+- Lane disarmed at expiry (ENVELOPE_EXPIRED). No re-arm.
+- Settled: A (existing valuation) +0.0133 over 12 windows. B (FCV) +0.1267 over 11 windows; 0605z pending.
+- B−A: +0.0104 per window, 95% CI [−0.0031, +0.0275]. Not established.
+- The gap is driven by A 0740z (−0.0624 one-sided residual), which FCV would not have prevented. B's top wins do not depend on FCV.
+- Status: FCV remains a default-off candidate. Not recommended for promotion on this evidence.
+- In progress offline: default-off Win-Win residual-stop gate (dev/l5-btc5m-resid-stop). No approval requested yet.
