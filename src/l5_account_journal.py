@@ -2009,6 +2009,115 @@ class Publisher:
         return snap
 
 
+# ------------------------------------------- boot-time correction apply path
+
+#: a JSON list of RESULT correction entries to append at boot, and the
+#: sha256 of that list's canonical JSON. Both are needed; the hash pins the
+#: exact content the owner approved.
+APPLY_ENV = "L5_ACCOUNT_CORRECTION_APPLY"
+APPLY_SHA_ENV = "L5_ACCOUNT_CORRECTION_APPLY_SHA256"
+APPLY_FIELDS = ("id", "kind", "market", "result_usd", "who", "why",
+                "when_utc", "evidence")
+
+
+def apply_list_sha256(entries: Any) -> str:
+    """The pin: sha256 of the canonical JSON of the entry list."""
+    return _sha(SNAP.canonical_json(entries))
+
+
+def apply_env_corrections(journal: Journal, state: Mapping[str, Any], *,
+                          now: dt.datetime,
+                          env: Optional[Mapping[str, str]] = None
+                          ) -> Dict[str, Any]:
+    """Append the hash-pinned RESULT corrections named in the environment.
+
+    LOWERING ONLY: an entry is appended only when its result is at or below
+    the booked figure AND at or below the venue-verified result of that
+    market in the venue-basis report. Anything that would raise the figure
+    keeps needing `L5_ACCOUNT_CORRECTIONS_APPROVED`. Idempotent: an id
+    already in the chain is skipped. Any whole-list problem (malformed JSON,
+    hash mismatch, a non-RESULT entry, a raising or unverified entry)
+    appends NOTHING. Changes no limit or ceiling.
+
+    Returns {"status": NOT_SET | DEFERRED | REFUSED | APPLIED, ...}.
+    DEFERRED (the journal has no complete pass yet) means: try again later.
+    """
+    e = os.environ if env is None else env
+    raw = str(e.get(APPLY_ENV) or "").strip()
+    pin = str(e.get(APPLY_SHA_ENV) or "").strip().lower()
+    if not raw and not pin:
+        return {"status": "NOT_SET"}
+
+    def refuse(reason: str, **kw: Any) -> Dict[str, Any]:
+        return dict({"status": "REFUSED", "reason": reason}, **kw)
+
+    if not raw or not pin:
+        return refuse("APPLY_NEEDS_BOTH_LIST_AND_SHA256")
+    try:
+        entries = json.loads(raw)
+    except (ValueError, TypeError):
+        return refuse("APPLY_JSON_MALFORMED")
+    if not isinstance(entries, list) or not entries \
+            or not all(isinstance(x, dict) for x in entries):
+        return refuse("APPLY_NOT_A_LIST_OF_ENTRIES")
+    got = apply_list_sha256(entries)
+    if got != pin:
+        return refuse("APPLY_SHA256_MISMATCH", sha256=got)
+    ids = [str(x.get("id") or "") for x in entries]
+    if len(set(ids)) != len(ids):
+        return refuse("APPLY_ID_REPEATED_IN_LIST")
+    for x in entries:
+        missing = [k for k in APPLY_FIELDS if x.get(k) in (None, "", [])]
+        if missing:
+            return refuse("APPLY_FIELD_MISSING", id=x.get("id"),
+                          fields=missing)
+        if x.get("kind") != RESULT:
+            return refuse("APPLY_KIND_NOT_RESULT", id=x.get("id"))
+        if not isinstance(x.get("result_usd"), str) \
+                or CBA._d(x.get("result_usd")) is None:
+            return refuse("APPLY_RESULT_UNREADABLE", id=x.get("id"))
+    if journal.corrupt is not None:
+        return refuse("JOURNAL_CORRUPT")
+    have = {c["id"] for c in journal.corrections}
+    todo = [x for x in entries if str(x["id"]) not in have]
+    skipped = [str(x["id"]) for x in entries if str(x["id"]) in have]
+    if not todo:
+        return {"status": "APPLIED", "appended": [], "skipped": skipped,
+                "sha256": got}
+    if not journal.cursor.get("full_pass_utc"):
+        return {"status": "DEFERRED", "reason": "JOURNAL_NO_COMPLETE_PASS"}
+    built = VBR.build(state, rows_by_market(journal.current()),
+                      feed_complete=True, started_at=now)
+    venue: Dict[str, Optional[D]] = {}
+    for b in built["entries"]:
+        cmp_ = b["comparison"]
+        venue.setdefault(str(b["market"]), cmp_.get("venue_pnl")
+                         if cmp_.get("difference") is not None else None)
+    tol = VB.AGREE_TOLERANCE
+    for x in todo:
+        m = str(x["market"])
+        res = CBA._d(x["result_usd"])
+        v = venue.get(m)
+        if v is None:
+            return refuse("APPLY_MARKET_NOT_VENUE_VERIFIED", id=x["id"],
+                          market=m)
+        booked = _booked(state, m)
+        if booked is None:
+            return refuse("APPLY_MARKET_NOT_BOOKED", id=x["id"], market=m)
+        if res > booked:
+            return refuse("APPLY_RAISES_BOOKED_FIGURE", id=x["id"], market=m,
+                          booked_usd=str(booked), result_usd=str(res))
+        if res > v + tol:
+            return refuse("APPLY_ABOVE_VENUE_RESULT", id=x["id"], market=m,
+                          venue_usd=str(v), result_usd=str(res))
+    appended: List[str] = []
+    for x in todo:
+        out = journal.append_correction({k: x[k] for k in APPLY_FIELDS})
+        appended.append(out["id"])
+    return {"status": "APPLIED", "appended": appended, "skipped": skipped,
+            "sha256": got, "corrections_head": journal.corrections_head}
+
+
 def order_holds(state: Mapping[str, Any]) -> Optional[D]:
     """Dollars the venue holds against resting buys this ledger knows of
     (its own and adopted ones). None when a row cannot be read."""
@@ -2107,6 +2216,22 @@ def step(runner: Any, now: float, *, emit: Any = None,
                 raise
             emit("L5_ACCOUNT_JOURNAL_CORRECTION_DIFF",
                  {"error": type(exc).__name__})
+    if not getattr(pub, "_apply_done", False):
+        try:
+            res = apply_env_corrections(
+                pub.journal, runner.store.state,
+                now=wall or dt.datetime.now(dt.timezone.utc))
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            res = {"status": "REFUSED",
+                   "reason": "APPLY_FAILED:%s" % type(exc).__name__}
+        st_ = res["status"]
+        if st_ != "DEFERRED":
+            pub._apply_done = True
+        if emit is not None and st_ in ("APPLIED", "REFUSED"):
+            emit("L5_ACCOUNT_CORRECTION_APPLIED" if st_ == "APPLIED"
+                 else "L5_ACCOUNT_CORRECTION_REFUSED", res)
     if now - getattr(pub, "_rebuilt_at", -1e18) < REBUILD_S:
         return
     pub._rebuilt_at = now
