@@ -521,6 +521,15 @@ class Params:
     #:
     #: Zero -- the default -- disables all of it, byte for byte.
     straddle_requote_ticks: int = 0
+    #: ADAPTIVE COMPLETION REPRICING (release candidate B; see
+    #: src/l5_btc5m_adaptive_completion.py). False -- the default -- leaves
+    #: every decision byte-identical. The budget is a floor on the whole
+    #: inventory if a repriced completion fills; it sits INSIDE the window
+    #: and campaign loss limits, never beside them.
+    adaptive_completion: bool = False
+    ac_loss_budget_usd: Decimal = D("0.05")
+    ac_min_dwell_s: float = 20.0
+    ac_ev_margin_usd: Decimal = D("0.002")
     #: ==================================================================
     #: THE WINDOW'S WORST-CASE SETTLEMENT LOSS, BOUNDED DIRECTLY.
     #:
@@ -2525,14 +2534,31 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                         last_fill_px=last_fill_px, accumulation=accumulation)
     from src import l5_btc5m_hybrid_exec as HX
     if HX.mode() == "OFF" or res.get("action") == DISABLED:
+        pass
+    else:
+        try:
+            from src import l5_btc5m_dynamic_sizing as DS
+            res = HX.apply(res, book=book, inventory=inventory,
+                           resting=resting, p_up=p_up,
+                           loss_room_usd=loss_room_usd, params=params,
+                           taker_cfg=DS.taker_config(params))
+        except Exception as exc:                               # noqa: BLE001
+            res = HX._fail(res, "HYBRID_ERROR:%s" % type(exc).__name__)  # noqa: SLF001
+    if not getattr(params, "adaptive_completion", False) \
+            or res.get("action") == DISABLED:
         return res
+    from src import l5_btc5m_adaptive_completion as AC
     try:
-        from src import l5_btc5m_dynamic_sizing as DS
-        return HX.apply(res, book=book, inventory=inventory, resting=resting,
-                        p_up=p_up, loss_room_usd=loss_room_usd, params=params,
-                        taker_cfg=DS.taker_config(params))
+        return AC.apply(res, book=book, t_in_window_s=t_in_window_s,
+                        inventory=inventory, resting=resting, p_up=p_up,
+                        loss_room_usd=loss_room_usd, params=params)
     except Exception as exc:                                   # noqa: BLE001
-        return HX._fail(res, "HYBRID_ERROR:%s" % type(exc).__name__)  # noqa: SLF001
+        #: fail to arm A: the core decision, unchanged, plus the error
+        out = dict(res)
+        out["adaptive_completion"] = {"on": True, "action": "NONE",
+                                      "why": "AC_ERROR:%s"
+                                      % type(exc).__name__}
+        return out
 
 
 def _decide_sized(*, book, t_in_window_s, inventory, resting, params=Params(),

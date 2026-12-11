@@ -411,6 +411,8 @@ def _dec(x: Any) -> Optional[Decimal]:
 STRATEGY_BY_REASON = {
     "STRADDLE_LEG": "STRADDLE",
     "STRADDLE_COMPLETION": "STRADDLE",
+    #: arm B's repriced maker completion is part of the straddle
+    "ADAPTIVE_COMPLETION": "STRADDLE",
     #: the opt-in loss recovery (default off) is part of the straddle
     C.RECOVERY_REASON: "STRADDLE",
     "LATE_FAVORITE": "LATE_FAVORITE",
@@ -1650,6 +1652,53 @@ def open_offset_arm(market: Any) -> Dict[str, Any]:
     on = idx % 2 == 1
     return {"mode": "ALTERNATE", "arm": "T" if on else "C", "on": on,
             "ticks": k, "window_index": idx}
+
+
+ADAPTIVE_COMPLETION_ENV = "L5_BTC5M_ADAPTIVE_COMPLETION"
+AC_LOSS_BUDGET_ENV = "L5_BTC5M_AC_LOSS_BUDGET_USD"
+AC_MIN_DWELL_ENV = "L5_BTC5M_AC_MIN_DWELL_S"
+AC_EV_MARGIN_ENV = "L5_BTC5M_AC_EV_MARGIN_USD"
+
+
+def adaptive_completion_arm(market: Any) -> Dict[str, Any]:
+    """PRE-REGISTERED A/B ASSIGNMENT for adaptive completion repricing.
+
+    L5_BTC5M_ADAPTIVE_COMPLETION: unset/anything else -> OFF (arm A, the
+    unchanged controller); exactly ON -> arm B every window; exactly
+    ALTERNATE -> a pure function of the window in the slug, odd 5-minute
+    index since 00:00Z -> B, even -> A. Unparseable slug -> A. The budget
+    (L5_BTC5M_AC_LOSS_BUDGET_USD, default 0.05), dwell (..._MIN_DWELL_S,
+    default 20) and EV margin (..._EV_MARGIN_USD, default 0.002) must read
+    as non-negative numbers, the budget at most 0.50; otherwise arm A."""
+    mode = (os.environ.get(ADAPTIVE_COMPLETION_ENV) or "").strip()
+    if mode not in ("ON", "ALTERNATE"):
+        return {"mode": "OFF", "arm": None, "on": False}
+
+    def num(env, dflt):
+        raw = (os.environ.get(env) or "").strip()
+        try:
+            v = D(raw) if raw else D(dflt)
+        except (InvalidOperation, ValueError):
+            return None
+        return v if v.is_finite() and v >= 0 else None
+    b = num(AC_LOSS_BUDGET_ENV, "0.05")
+    dw = num(AC_MIN_DWELL_ENV, "20")
+    mg = num(AC_EV_MARGIN_ENV, "0.002")
+    cfg = {"budget_usd": None if b is None else str(b),
+           "min_dwell_s": None if dw is None else str(dw),
+           "ev_margin_usd": None if mg is None else str(mg)}
+    if b is None or dw is None or mg is None or b > D("0.50"):
+        return dict(cfg, mode=mode, arm="A", on=False, why="CONFIG_UNREADABLE")
+    cfg.update(_budget=b, _dwell=float(dw), _margin=mg)
+    if mode == "ON":
+        return dict(cfg, mode="ON", arm="B", on=True)
+    idx = _slug_window_index(market)
+    if idx is None:
+        return dict(cfg, mode="ALTERNATE", arm="A", on=False,
+                    why="SLUG_UNPARSEABLE")
+    on = idx % 2 == 1
+    return dict(cfg, mode="ALTERNATE", arm="B" if on else "A", on=on,
+                window_index=idx)
 
 
 def lock_grow_arm(market: Any) -> Dict[str, Any]:
@@ -4944,6 +4993,18 @@ class Btc5mExecutor:
                     vars(_params), straddle_open_offset_ticks=0))
             if _oo["mode"] != "OFF":
                 report["open_offset_arm"] = dict(_oo, ticks_applied=0)
+            #: ADAPTIVE COMPLETION A/B: likewise decided by the window.
+            #: Arm A (and OFF) leaves Params untouched.
+            _ac = adaptive_completion_arm(market)
+            if _ac["on"]:
+                _params = type(_params)(**dict(
+                    vars(_params), adaptive_completion=True,
+                    ac_loss_budget_usd=_ac["_budget"],
+                    ac_min_dwell_s=_ac["_dwell"],
+                    ac_ev_margin_usd=_ac["_margin"]))
+            if _ac["mode"] != "OFF":
+                report["adaptive_completion_arm"] = {
+                    k: v for k, v in _ac.items() if not k.startswith("_")}
             if _lg["mode"] != "OFF":
                 report["lock_grow"] = dict(
                     _lg, min_usd=str(_params.straddle_trajectory_lock_min_usd),
@@ -5053,6 +5114,9 @@ class Btc5mExecutor:
         #: queue keeps and taker verdicts. Present only with HYBRID_EXEC on.
         if isinstance(decision.get("hybrid_exec"), Mapping):
             report["hybrid_exec"] = decision["hybrid_exec"]
+        #: ADAPTIVE COMPLETION TRACE: payoffs, EVs, chosen action. Arm B only.
+        if isinstance(decision.get("adaptive_completion"), Mapping):
+            report["adaptive_completion"] = decision["adaptive_completion"]
         if isinstance((decision.get("evaluation") or {}).get("accumulation"),
                       Mapping):
             report["accumulation_eval"] = dict(
