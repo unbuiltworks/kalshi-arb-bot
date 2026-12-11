@@ -151,6 +151,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from src import l5_btc5m_controller as C
+from src import l5_btc5m_maker_exec as MX
 from src import l5_btc5m_settle_filter as SF
 from src import l5_btc5m_fill_ev as FE
 from src import l5_btc5m_fill_prob as FP
@@ -850,6 +851,10 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             dom = dom_from_env()
         except ValueError:
             return stop("DACC_DOMINANCE_CONFIG_INVALID")
+    try:
+        mx_improve = MX.improve_from_env()
+    except ValueError:
+        return stop("DACC_MAKER_IMPROVE_CONFIG_INVALID")
     if dom:
         #: at-touch post-only maker + hybrid cycle (completion / repeat)
         integ = replace(integ, cycle=True, passive_ticks=0)
@@ -982,6 +987,17 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             #: only ever FURTHER from the touch than the own-side bid
             own_bid = own_bid - (C._dec(params.tick) or D("0.01")) \
                 * integ.passive_ticks                         # noqa: SLF001
+        mx_px = None
+        if mx_improve:
+            #: DEFAULT-OFF maker IMPROVE (src/l5_btc5m_maker_exec.py): one
+            #: tick better than the own touch, never crossing, EV re-checked
+            mx_px = MX.improved_price(
+                side=side, own_bid=own_bid, own_ask=own_ask,
+                touch=bid if side == C.UP else ONE - ask,
+                tick=C._dec(params.tick) or D("0.01"),   # noqa: SLF001
+                fee=fee, px_hi=cfg.px_hi, valuation=valuation, vctx=ctx)
+            if mx_px is not None:
+                own_bid = mx_px
         guarded = inv[side][0] >= inv[C._other(side)][0]  # noqa: SLF001
         vctx, shrink_bad = ctx, False
         p_g, settle_bad = p, False
@@ -1007,6 +1023,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
         row = {"side": side, "maker_px": own_bid, "valuation":
                valuation.name, "value": v, "ev_per_ct": e,
                "held": inv[side][0], "other_held": inv[other][0]}
+        if mx_px is not None:
+            row["maker_improve"] = True
         if vctx is not ctx and shrink_w is not None and guarded:
             row["shrunk_p_up"] = vctx["p_up"]
             row["shrink_w"] = shrink_w

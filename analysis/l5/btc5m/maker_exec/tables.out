@@ -1,0 +1,88 @@
+## fcvtape/steps.json
+ behind1    n= 99 filled= 49 rate=0.49 meanTTF=6s
+ behind10   n=  2 filled=  1 rate=0.50 meanTTF=16s
+ behind11   n=  2 filled=  2 rate=1.00 meanTTF=8s
+ behind12   n=  2 filled=  0 rate=0.00 meanTTF=0s
+ behind14   n=  1 filled=  0 rate=0.00 meanTTF=0s
+ behind16   n=  1 filled=  0 rate=0.00 meanTTF=0s
+ behind17   n=  2 filled=  0 rate=0.00 meanTTF=0s
+ behind20   n=  3 filled=  1 rate=0.33 meanTTF=11s
+ behind22   n=  1 filled=  0 rate=0.00 meanTTF=0s
+ behind25   n=  1 filled=  1 rate=1.00 meanTTF=11s
+ behind26   n=  1 filled=  0 rate=0.00 meanTTF=0s
+ behind3    n= 22 filled= 12 rate=0.55 meanTTF=12s
+ behind35   n=  1 filled=  1 rate=1.00 meanTTF=31s
+ behind4    n=  2 filled=  0 rate=0.00 meanTTF=0s
+ behind47   n=  1 filled=  0 rate=0.00 meanTTF=0s
+ behind48   n=  1 filled=  0 rate=0.00 meanTTF=0s
+ behind5    n=  6 filled=  6 rate=1.00 meanTTF=16s
+ behind6    n=  2 filled=  2 rate=1.00 meanTTF=21s
+ behind7    n=  4 filled=  4 rate=1.00 meanTTF=11s
+ behind8    n=  2 filled=  1 rate=0.50 meanTTF=26s
+ behind9    n=  2 filled=  1 rate=0.50 meanTTF=27s
+ join       n= 52 filled= 32 rate=0.62 meanTTF=6s
+fcvtape/steps.json (actual_fill,proxy_fill): {(False, True): 29, (False, False): 68, (True, True): 56, (True, False): 57}
+ unfilled: {'never_away': 3, 'ended_noclose': 33, 'ran_away>=1tick': 94, 'ended_cancel': 64}
+fcvtape/steps.json {'join_sp>1': 15, 'improve_ev_neg': 13, 'improve_ok': 2, 'already_filled': 2} delta filled(cost +1c) -0.0006  delta new fills(prec0.6) +0.0000  total -0.0006
+fcvtape/steps.json JOIN orders by queue ahead (shares at own touch): {'200-500': '16/21', '50-200': '4/10', '<50': '4/6', '>=500': '8/15'}
+fcvtape/steps.json fills 113 replenished 78 median gap 39s
+ blocking whys (step counts): [('ACCUMULATE_EXTEND', 556), ('DACC_NO_CANDIDATE', 487), ('ACCUM_CORE_BLOCKED:BOOK_UNUSABLE', 85), ('ACCUM_CORE_CANCELLING_HOLD', 42), ('<window_end>', 35), ('DACC_REQUOTE_CANCEL', 2), ('DACC_P_STALE', 1)]
+fcvtape/steps.json cad 5 {'reprice_blocked_ev': 28, 'reprices': 75, 'proxy_fills': 33, 'blocked_px': 1} credited_fills 33 won 19 modelled_net_usd(prec0.6) -0.0736
+fcvtape/steps.json cad 10 {'reprices': 49, 'proxy_fills': 25, 'reprice_blocked_ev': 4, 'blocked_px': 1} credited_fills 25 won 16 modelled_net_usd(prec0.6) -0.0041
+fcvtape/steps.json cad 20 {'reprices': 38, 'proxy_fills': 23, 'reprice_blocked_ev': 1, 'blocked_px': 1} credited_fills 23 won 15 modelled_net_usd(prec0.6) -0.0185
+fcvtape/steps.json
+ win  out  placed fills  UPct DNct  matched  resid   total
+ 0550z UP      14    8   0.34  0.34 +0.0162 -0.0000 +0.0162
+ 0555z DOWN     4    3   0.13  0.10 +0.0082 -0.0129 -0.0047
+ 0605z UP      15    7   0.14  0.17 +0.0114 -0.0140 -0.0026
+ 0610z None    17    8   0.27  0.27 +0.0144 +nan +nan
+ 0615z DOWN     2    2   0.08  0.08 +0.0032 -0.0000 +0.0032
+ 0620z UP       7    3   0.07  0.10 +0.0110 -0.0160 -0.0050
+ 0625z UP       5    3   0.07  0.27 +0.0178 -0.0250 -0.0072
+ 0630z UP       5    2   0.08  0.08 +0.0032 +0.0000 +0.0032
+ 0635z UP       6    2   0.08  0.08 +0.0032 -0.0000 +0.0032
+ 0640z UP      11    4   0.10  0.10 +0.0118 +0.0000 +0.0118
+ 0645z None    16   10   0.18  0.18 +0.0238 +nan +nan
+ 0650z DOWN    16    6   0.11  0.11 +0.0030 -0.0000 +0.0030
+ 0655z DOWN     8    2   0.08  0.08 +0.0096 -0.0000 +0.0096
+ 0700z None     4    2   0.09  0.09 +0.0162 +nan +nan
+ 0705z DOWN     8    6   0.08  0.08 +0.0035 +0.0000 +0.0035
+ 0710z UP       6    6   0.11  0.11 +0.0042 +0.0000 +0.0042
+ 0715z DOWN     7    5   0.34  0.34 +0.0227 +0.0000 +0.0227
+ 0720z UP      13    6   0.11  0.11 +0.0073 -0.0000 +0.0073
+ 0725z None    15   10   0.57  0.57 +0.0590 +nan +nan
+ 0730z DOWN     6    3   0.09  0.08 +0.0040 -0.0032 +0.0008
+ 0735z DOWN     5    4   0.10  0.10 +0.0080 +0.0000 +0.0080
+ 0740z DOWN    10    5   0.39  0.00 +0.0000 -0.0624 -0.0624
+ 0745z DOWN    10    6   0.12  0.12 +0.0056 +0.0000 +0.0056
+ SUM(n=19 settled-known) placed 158 fills 83 matched +0.1539 resid -0.1335 total +0.0204
+## fcvtape2/steps.json
+ behind1    n= 20 filled= 15 rate=0.75 meanTTF=6s
+ behind10   n=  1 filled=  1 rate=1.00 meanTTF=22s
+ behind17   n=  1 filled=  0 rate=0.00 meanTTF=0s
+ behind18   n=  1 filled=  1 rate=1.00 meanTTF=106s
+ behind3    n=  5 filled=  2 rate=0.40 meanTTF=9s
+ behind4    n=  2 filled=  2 rate=1.00 meanTTF=5s
+ behind6    n=  2 filled=  1 rate=0.50 meanTTF=44s
+ behind7    n=  1 filled=  0 rate=0.00 meanTTF=0s
+ join       n= 16 filled= 10 rate=0.62 meanTTF=6s
+fcvtape2/steps.json (actual_fill,proxy_fill): {(True, True): 18, (True, False): 14, (False, False): 11, (False, True): 6}
+ unfilled: {'ran_away>=1tick': 15, 'ended_cancel': 11, 'never_away': 2, 'ended_noclose': 6}
+fcvtape2/steps.json {'join_sp>1': 5, 'improve_ev_neg': 5} delta filled(cost +1c) +0.0000  delta new fills(prec0.6) +0.0000  total +0.0000
+fcvtape2/steps.json JOIN orders by queue ahead (shares at own touch): {'200-500': '0/1', '50-200': '3/3', '>=500': '7/12'}
+fcvtape2/steps.json fills 32 replenished 21 median gap 47s
+ blocking whys (step counts): [('ACCUMULATE_EXTEND', 198), ('DACC_NO_CANDIDATE', 177), ('ACCUM_CORE_BLOCKED:BOOK_UNUSABLE', 105), ('<window_end>', 11), ('ACCUM_CORE_CANCELLING_HOLD', 7), ('DACC_REQUOTE_CANCEL', 1), ('DACC_ROOM_EXHAUSTED', 1)]
+fcvtape2/steps.json cad 5 {'reprice_blocked_ev': 6, 'reprices': 15, 'proxy_fills': 8} credited_fills 8 won 6 modelled_net_usd(prec0.6) +0.0319
+fcvtape2/steps.json cad 10 {'reprices': 13, 'proxy_fills': 5} credited_fills 5 won 5 modelled_net_usd(prec0.6) +0.0354
+fcvtape2/steps.json cad 20 {'reprices': 11, 'proxy_fills': 4} credited_fills 4 won 4 modelled_net_usd(prec0.6) +0.0262
+fcvtape2/steps.json
+ win  out  placed fills  UPct DNct  matched  resid   total
+ 1400z DOWN     3    2   0.06  0.06 +0.0024 -0.0000 +0.0024
+ 1405z DOWN     6    2   0.09  0.09 +0.0081 -0.0000 +0.0081
+ 1410z UP       7    5   0.10  0.19 +0.0154 -0.0222 -0.0068
+ 1415z UP       5    4   0.11  0.11 +0.0059 -0.0000 +0.0059
+ 1420z UP       3    2   0.08  0.08 -0.0072 +0.0000 -0.0072
+ 1425z DOWN    11    8   1.85  1.20 +0.0610 -0.0720 -0.0110
+ 1430z DOWN    11    8   0.13  0.13 +0.0064 -0.0000 +0.0064
+ 1435z DOWN     3    1   0.07  0.00 +0.0000 -0.0210 -0.0210
+ SUM(n=8 settled-known) placed 49 fills 32 matched +0.0920 resid -0.1152 total -0.0232
