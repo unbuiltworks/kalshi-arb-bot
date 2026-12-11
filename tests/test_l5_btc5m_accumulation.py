@@ -351,7 +351,9 @@ def test_arming_package_generator_validates_24_alternating_windows(capsys):
     rc = GEN.main(["--t0", "2030-01-07T15:05Z", "--issued",
                    "2030-01-07T14:35Z", "--campaign-id", "dummy",
                    "--deployment", "dummy", "--accumulation",
-                   "--campaign-loss-usd", "0.60"])
+                   "--campaign-loss-usd", "0.60",
+                   #: required since b5f75e4ec; a fixture day with no loss
+                   "--day-realized-usd", "0"])
     out = json.loads(capsys.readouterr().out)
     assert rc == 0 and out["validation"]["ok"] is True
     assert out["windows"] == 24

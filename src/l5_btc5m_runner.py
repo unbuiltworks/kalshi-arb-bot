@@ -33,6 +33,7 @@ because it was disarmed is reported as WOULD_SUBMIT and never as a trade.
 """
 from __future__ import annotations
 
+import hashlib
 import datetime as dt
 import json
 import os
@@ -309,6 +310,264 @@ def adaptive_completion_step_fields(rep: Any) -> Dict[str, Any]:
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
         return {"adaptive_completion_log_error": type(exc).__name__}
+
+
+_WW_ROW_KEYS = ("side", "decision", "reason", "role", "cand_px",
+                "cand_qty", "px", "qty", "fair_used", "ev_tried", "own_bid",
+                "own_ask", "mid_value", "payoff_after", "pair_cost_all_in")
+_WW_TOP_KEYS = ("kept", "of", "n", "p_up", "band", "payoff_before", "error")
+
+
+#: markout horizons (seconds after an own fill) matured at step granularity
+WW_MARKOUT_S = (10, 30, 60)
+WW_ACCUM_REASON = "ACCUMULATE_EXTEND"     # == controller.ACCUM_REASON (test)
+_WW_MAX_TRACKED = 64
+
+
+def ww_cluster_id(market: Any, side: Any, role: Any, cand_px: Any) -> str:
+    """Deterministic join key of one PROPOSAL: the same candidate (window,
+    side, role, candidate price) re-proposed on later steps keeps the same
+    id, so repeated proposals cluster. A hash of public values only; no
+    order or account identifiers enter it."""
+    raw = "%s|%s|%s|%s" % (market, side, role, cand_px)
+    return hashlib.sha256(raw.encode()).hexdigest()[:12]
+
+
+def _ww_mid(book: Any, side: Any) -> Optional[Decimal]:
+    try:
+        bid, ask = _ac_dec(book.get("bid")), _ac_dec(book.get("ask"))
+        if bid is None or ask is None:
+            return None
+        m = (bid + ask) / 2
+        return m if side == "UP" else Decimal(1) - m
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
+def _ww_own_ask(book: Any, side: Any) -> Optional[Decimal]:
+    try:
+        bid, ask = _ac_dec(book.get("bid")), _ac_dec(book.get("ask"))
+        if side == "UP":
+            return ask
+        return None if bid is None else Decimal(1) - bid
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
+def _q4(v: Any) -> Optional[str]:
+    d = _ac_dec(v)
+    return None if d is None else format(
+        d.quantize(Decimal("0.0001")).normalize(), "f")
+
+
+def winwin_trace_step_fields(rep: Any, state: Optional[Dict[str, Any]] = None,
+                             market: Any = None, now: Any = None,
+                             book: Any = None) -> Dict[str, Any]:
+    """WIN-WIN accumulation candidate trace on the STEP line. LOGGING ONLY.
+
+    Present only when the executor reported `winwin_trace` (Win-Win ON and
+    an accumulation add was evaluated) or an order/evidence joined to an
+    earlier candidate of this window is still being followed, so other
+    builds log byte-identically. Copied by an allow-list of keys (no ids,
+    no account data) and capped.
+
+    JOIN KEYS (with `state`, the session's own dict): each candidate gets
+    `cluster_id` (ww_cluster_id: same proposal across steps -> same id) and
+    `cand_key` = cluster_id:window-step:index. A kept candidate's resulting
+    ACCUMULATE order is followed through placed / cancel / fill under its
+    cluster_id (`winwin_lifecycle`, with quote age and matured markouts at
+    the horizons in WW_MARKOUT_S). A DROPPED candidate whose own-side ask
+    later reaches its price is recorded once under `winwin_evidence`,
+    labelled EVIDENCE_NOT_FILL: executable evidence, not proof it would
+    have filled, and never an own fill. Venue/client order ids are used
+    only as in-memory join handles and never written. The settled side is
+    never read here (it is joined offline after resolution). Never
+    raises."""
+    try:
+        out: Dict[str, Any] = {}
+        tr = rep.get("winwin_trace") if isinstance(rep, Mapping) else None
+        st = None
+        if isinstance(state, dict):
+            st = state.get(str(market))
+            if st is None and isinstance(tr, Mapping):
+                state.clear()                    # one window at a time
+                st = state.setdefault(str(market), {
+                    "step": 0, "orders": {}, "dropped": {}, "fills": []})
+        t_now = _ac_dec(now)
+        bk = book if isinstance(book, Mapping) else {}
+        kept_cl: Dict[Any, str] = {}
+        if isinstance(tr, Mapping):
+            t = {k: _sle_plain(tr.get(k)) for k in _WW_TOP_KEYS if k in tr}
+            rows = []
+            step = None
+            if st is not None:
+                st["step"] += 1
+                step = st["step"]
+            for i, c in enumerate(list(tr.get("candidates") or ())[:4]):
+                if not isinstance(c, Mapping):
+                    continue
+                row = {k: _sle_plain(c.get(k)) for k in _WW_ROW_KEYS
+                       if k in c}
+                if st is not None:
+                    cl = ww_cluster_id(market, c.get("side"), c.get("role"),
+                                       c.get("cand_px"))
+                    row["cluster_id"] = cl
+                    row["cand_key"] = "%s:%d:%d" % (cl, step, i)
+                    if c.get("decision") in ("keep", "shrink", "reprice"):
+                        kept_cl[(c.get("side"), _q4(c.get("px")))] = cl
+                    elif c.get("decision") == "drop" and \
+                            cl not in st["dropped"] and \
+                            len(st["dropped"]) < _WW_MAX_TRACKED:
+                        st["dropped"][cl] = {"side": c.get("side"),
+                                             "px": _ac_dec(c.get("cand_px")),
+                                             "t": t_now}
+                rows.append(row)
+            t["candidates"] = rows
+            out["winwin_trace"] = t
+        if st is None:
+            return out
+        life: List[Dict[str, Any]] = []
+        orders = st["orders"]
+
+        def oid(o):
+            for k in ("client_order_id", "id", "venue_order_id"):
+                if isinstance(o, Mapping) and o.get(k) is not None:
+                    return str(o.get(k))
+            return None
+        for o in (rep.get("placed") or ()) if isinstance(rep, Mapping) \
+                else ():
+            if not isinstance(o, Mapping) or \
+                    o.get("reason") != WW_ACCUM_REASON:
+                continue
+            cl = kept_cl.get((o.get("side"), _q4(o.get("price"))))
+            h = oid(o)
+            if cl is None or h is None or len(orders) >= _WW_MAX_TRACKED:
+                continue
+            orders[h] = {"cl": cl, "t": t_now, "side": o.get("side")}
+            for k2 in ("venue_order_id",):
+                if o.get(k2) is not None:
+                    orders[str(o.get(k2))] = orders[h]
+            life.append({"cluster_id": cl, "event": "PLACED",
+                         "side": o.get("side"), "price": _q4(o.get("price")),
+                         "qty": _q4(o.get("qty"))})
+
+        def age(rec):
+            return (None if t_now is None or rec.get("t") is None
+                    else _q4(t_now - rec["t"]))
+        for c in (rep.get("cancelled") or ()) if isinstance(rep, Mapping) \
+                else ():
+            rec = orders.get(oid(c)) if isinstance(c, Mapping) else None
+            if rec is None:
+                continue
+            life.append({"cluster_id": rec["cl"], "event": "CANCEL",
+                         "quote_age_s": age(rec),
+                         "reason": c.get("refused") or c.get("cancel_error")
+                         or ("SENT" if c.get("sent") else "TERMINAL"),
+                         "filled": _q4(c.get("filled"))})
+        for f in (rep.get("fills") or ()) if isinstance(rep, Mapping) \
+                else ():
+            rec = orders.get(oid(f)) if isinstance(f, Mapping) else None
+            if rec is None:
+                continue
+            mid = _ww_mid(bk, rec["side"])
+            life.append({"cluster_id": rec["cl"], "event": "FILL",
+                         "quote_age_s": age(rec), "price": _q4(f.get("price")),
+                         "qty": _q4(f.get("qty")), "mid_at_fill": _q4(mid)})
+            if len(st["fills"]) < _WW_MAX_TRACKED:
+                st["fills"].append({"cl": rec["cl"], "side": rec["side"],
+                                    "t": t_now, "px": _ac_dec(f.get("price")),
+                                    "done": []})
+        for fr in st["fills"]:
+            if t_now is None or fr["t"] is None:
+                continue
+            for hz in WW_MARKOUT_S:
+                el = t_now - fr["t"]
+                if hz in fr["done"] or el < hz:
+                    continue
+                fr["done"].append(hz)
+                mid = _ww_mid(bk, fr["side"])
+                life.append({"cluster_id": fr["cl"], "event": "MARKOUT",
+                             "horizon_s": hz, "elapsed_s": _q4(el),
+                             "mid": _q4(mid),
+                             "markout_per_ct": None if mid is None or
+                             fr["px"] is None else _q4(mid - fr["px"])})
+        if life:
+            out["winwin_lifecycle"] = life
+        evid = []
+        for cl, d in st["dropped"].items():
+            if d.get("seen") or d["px"] is None:
+                continue
+            ask = _ww_own_ask(bk, d["side"])
+            if ask is not None and ask <= d["px"] and t_now is not None \
+                    and d["t"] is not None and t_now > d["t"]:
+                d["seen"] = True
+                evid.append({"cluster_id": cl, "side": d["side"],
+                             "cand_px": _q4(d["px"]), "own_ask": _q4(ask),
+                             "after_s": _q4(t_now - d["t"]),
+                             "label": "EVIDENCE_NOT_FILL"})
+        if evid:
+            out["winwin_evidence"] = evid
+        return out
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {"winwin_trace_log_error": type(exc).__name__}
+
+
+def winwin_trace_window_summary(events: Iterable[Mapping[str, Any]]
+                                ) -> Dict[str, Any]:
+    """Per-window SESSION_REPORT summary of the STEP lines' `winwin_trace`:
+    steps, candidates evaluated / kept, and counts by decision, reason and
+    role. {} when no STEP line carried one. No ids. Never raises."""
+    try:
+        steps = [e.get("winwin_trace") for e in events
+                 if e.get("kind") == "L5_BTC5M_STEP"
+                 and isinstance(e.get("winwin_trace"), Mapping)]
+        if not steps:
+            return {}
+        cnt: Dict[str, Dict[str, int]] = {"decisions": {}, "reasons": {},
+                                          "roles": {}}
+        n = kept = 0
+        for t in steps:
+            n += int(t.get("of") or 0)
+            kept += int(t.get("kept") or 0)
+            for c in t.get("candidates") or ():
+                if not isinstance(c, Mapping):
+                    continue
+                for k, f in (("decisions", "decision"), ("reasons", "reason"),
+                             ("roles", "role")):
+                    v = str(c.get(f))
+                    cnt[k][v] = cnt[k].get(v, 0) + 1
+        clusters: Dict[str, Dict[str, Any]] = {}
+        for t in steps:
+            for c in t.get("candidates") or ():
+                if isinstance(c, Mapping) and c.get("cluster_id"):
+                    k = clusters.setdefault(str(c["cluster_id"]), {
+                        "side": c.get("side"), "role": c.get("role"),
+                        "cand_px": c.get("cand_px"), "proposals": 0,
+                        "decisions": {}})
+                    k["proposals"] += 1
+                    v = str(c.get("decision"))
+                    k["decisions"][v] = k["decisions"].get(v, 0) + 1
+        life: Dict[str, int] = {}
+        evid = 0
+        for e in events:
+            if e.get("kind") != "L5_BTC5M_STEP":
+                continue
+            for r in e.get("winwin_lifecycle") or ():
+                if isinstance(r, Mapping):
+                    v = str(r.get("event"))
+                    life[v] = life.get(v, 0) + 1
+            evid += len(e.get("winwin_evidence") or ())
+        return {"winwin_trace": dict(
+            steps=len(steps), candidates=n, kept=kept, **cnt,
+            clusters=dict(list(sorted(clusters.items()))[:16]),
+            n_clusters=len(clusters), lifecycle=life,
+            evidence_not_fill=evid)}
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {"winwin_trace": {"error": type(exc).__name__}}
 
 
 def adaptive_completion_window_summary(events: Iterable[Mapping[str, Any]],
@@ -5155,6 +5414,11 @@ class Session:
                     #: ADAPTIVE COMPLETION arm and trace (logging only;
                     #: absent when the flag is unset: byte-identical)
                     **adaptive_completion_step_fields(rep),
+                    #: WIN-WIN per-candidate accumulation verdicts
+                    #: (logging only; absent when Win-Win did not run)
+                    **winwin_trace_step_fields(
+                        rep, vars(self).setdefault("_ww_join", {}),
+                        self.market, self.clock(), book),
                     **step_log_eval_fields(rep),
                     **wake_log_fields(self, _wk),
                     #: ACCUMULATION CAMPAIGN (logging only; present only
@@ -5238,7 +5502,9 @@ class Session:
             return {"settled": False, "reason": "SETTLEMENT_NOT_BINARY",
                     "settlement_px": str(px)}
         return dict(self.ex.settle(self.market, px == D(1)), settled=True,
-                    settlement_px=str(px))
+                    settlement_px=str(px),
+                    #: the venue's settled side (logging only)
+                    settled_side="UP" if px == D(1) else "DOWN")
 
     def reconcile(self) -> Dict[str, Any]:
         """Our inventory beside the venue's own position row for the
@@ -5458,6 +5724,8 @@ class Session:
             #: ADAPTIVE COMPLETION per-window summary; absent unless the
             #: window's STEP lines carried the arm (flag unset: unchanged).
             **adaptive_completion_window_summary(self.events, mine),
+            #: WIN-WIN accumulation verdict summary (absent when unused)
+            **winwin_trace_window_summary(self.events),
             "labels": (
                 "venue-confirmed orders and fills only. settled_net_usd is "
                 "settlement arithmetic on confirmed fills minus the venue's "

@@ -4546,8 +4546,102 @@ def _winwin_narrow_accumulation(res, *, inventory, resting, params, p_up,
                         "trace": str((sub.get("evaluation") or {})
                                      .get("winwin", {}).get("error") or "")}
     ev["accumulation"] = acc_ev
+    #: LOGGING ONLY: Win-Win's per-candidate verdict (separate key, so the
+    #: accumulation evaluation above is unchanged). Never raises.
+    ev["winwin_accum_trace"] = winwin_candidate_trace(
+        (sub.get("evaluation") or {}).get("winwin"), p_up=p_up, book=book,
+        kept=len(kept), of=len(acc))
     out["evaluation"] = ev
     return out
+
+
+#: bounds of the per-step Win-Win candidate trace (logging only)
+WINWIN_TRACE_MAX_CANDIDATES = 4
+WINWIN_TRACE_MAX_TRIES = 3
+_WW_ROLE = {"complete": "completion", "extend": "directional",
+            "open": "open"}
+
+
+def _r4(v: Any) -> Optional[str]:
+    """`v` rounded to 4 dp as a string, or None. Never raises."""
+    try:
+        d = v if isinstance(v, Decimal) else Decimal(str(v))
+        if not d.is_finite():
+            return None
+        return format(d.quantize(Decimal("0.0001")).normalize(), "f")
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
+def winwin_candidate_trace(ww: Any, *, p_up: Any, book: Any, kept: Any = None,
+                           of: Any = None) -> Dict[str, Any]:
+    """REPORT ONLY: a bounded, id-free summary of Win-Win's verdict on each
+    accumulation candidate (`ww` = the `evaluation["winwin"]` trace of
+    `winwin_apply`). Per candidate: decision and reason, role
+    (completion / directional / open), candidate and decided price and
+    qty, the conservative fair actually used (p_up -/+ band), the EVs
+    tried, the side's own best bid / ask, the market-mid valuation
+    (side mid less l5_btc5m_dynamic_accum.MID_FILL_HAIRCUT) and the payoff
+    vector before / after a full fill when the step computed it. Floats are
+    rounded to 4 dp; at most WINWIN_TRACE_MAX_CANDIDATES candidates. It
+    reads nothing the decision does not already hold and never raises."""
+    try:
+        ww = ww if isinstance(ww, dict) else {}
+        out: Dict[str, Any] = {"kept": kept, "of": of}
+        if ww.get("error"):
+            out["error"] = str(ww.get("error"))
+        band = _dec(os.environ.get(WINWIN_FAIR_BAND_ENV) or "0.02")
+        p = _dec(p_up)
+        out["p_up"] = _r4(p)
+        out["band"] = _r4(band)
+        bk = book if isinstance(book, dict) else {}
+        bid, ask = _dec(bk.get("bid")), _dec(bk.get("ask"))
+        try:
+            from src.l5_btc5m_dynamic_accum import MID_FILL_HAIRCUT as hc
+        except Exception:                                      # noqa: BLE001
+            hc = None
+        vec = ww.get("vector_now")
+        if isinstance(vec, (list, tuple)) and len(vec) >= 2:
+            out["payoff_before"] = {"UP": _r4(vec[0]), "DOWN": _r4(vec[1])}
+        decs = [d for d in (ww.get("decisions") or ())
+                if isinstance(d, dict)]
+        out["n"] = len(decs)
+        rows = []
+        for d in decs[:WINWIN_TRACE_MAX_CANDIDATES]:
+            side = {"YES": UP, "NO": DOWN}.get(d.get("side"))
+            row: Dict[str, Any] = {
+                "side": side, "decision": d.get("action"),
+                "reason": d.get("why"),
+                "role": _WW_ROLE.get(d.get("role"), d.get("role")),
+                "cand_px": _r4(d.get("px_in")), "cand_qty": _r4(d.get("qty_in")),
+                "px": _r4(d.get("px")), "qty": _r4(d.get("qty"))}
+            if d.get("fair_used") is not None:
+                row["fair_used"] = _r4(d.get("fair_used"))
+            elif p is not None and band is not None and side is not None \
+                    and d.get("role") != "complete":
+                lo, hi = max(CENT, p - band), min(ONE - CENT, p + band)
+                row["fair_used"] = _r4(lo if side == UP else hi)
+            tried = [[_r4(a), _r4(b)] for a, b in
+                     (d.get("ev_tried") or ())][:WINWIN_TRACE_MAX_TRIES]
+            if d.get("ev_trading_usd") is not None:
+                tried.append([_r4(d.get("px")), _r4(d.get("ev_trading_usd"))])
+            row["ev_tried"] = tried
+            if bid is not None and ask is not None and side is not None:
+                ob = bid if side == UP else ONE - ask
+                oa = ask if side == UP else ONE - bid
+                row["own_bid"], row["own_ask"] = _r4(ob), _r4(oa)
+                if hc is not None:
+                    row["mid_value"] = _r4(max(ZERO, (ob + oa) / 2 - hc))
+            va = d.get("vector_after_full")
+            if isinstance(va, (list, tuple)) and len(va) >= 2:
+                row["payoff_after"] = {"UP": _r4(va[0]), "DOWN": _r4(va[1])}
+            if d.get("pair_cost_all_in") is not None:
+                row["pair_cost_all_in"] = _r4(d.get("pair_cost_all_in"))
+            rows.append(row)
+        out["candidates"] = rows
+        return out
+    except Exception as exc:                                   # noqa: BLE001
+        return {"error": "TRACE:%s" % type(exc).__name__}
 #: COMPLETION PAIR-CAP BASIS (meas12 add audit, 2026-12-10; DEFAULT OFF).
 #: The maker completion cap is `max_completed_pair_cost - avg(held side)`,
 #: the held side's BLENDED average. After a same-side accumulation add on

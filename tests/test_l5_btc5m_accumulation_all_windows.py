@@ -93,7 +93,8 @@ ARGS = ["--t0", "2030-01-02T19:00Z", "--issued", "2030-01-02T18:50Z",
 
 
 def test_approved_package_validates(capsys):
-    assert PKG.main(ARGS) == 0
+    #: --day-realized-usd is required since b5f75e4ec (fixture: no loss)
+    assert PKG.main(ARGS + ["--day-realized-usd", "0"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["validation"] == {"ok": True, "failures": []}
     v = out["variables"]

@@ -215,7 +215,9 @@ def test_cli_without_loss_fails(capsys):
 def test_cli_emits_max_windows_equal_to_approved_count(capsys):
     rc = PKG.main(["--t0", "2030-01-07T15:05Z", "--issued", "2030-01-07T14:35Z",
                    "--campaign-id", "x", "--accumulation",
-                   "--campaign-loss-usd", "0.2566"])
+                   "--campaign-loss-usd", "0.2566",
+                   #: required since b5f75e4ec; a fixture day with no loss
+                   "--day-realized-usd", "0"])
     out = json.loads(capsys.readouterr().out)
     assert rc == 0 and out["validation"]["ok"]
     a = json.loads(out["variables"]["L5_CAMPAIGN_APPROVAL_BTC5M"])

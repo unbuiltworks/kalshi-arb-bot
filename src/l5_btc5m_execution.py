@@ -5121,6 +5121,12 @@ class Btc5mExecutor:
                       Mapping):
             report["accumulation_eval"] = dict(
                 decision["evaluation"]["accumulation"])
+        #: WIN-WIN ACCUMULATION CANDIDATE TRACE (logging only): present
+        #: only when the Win-Win step narrowed an accumulation add.
+        if isinstance((decision.get("evaluation") or {}).get(
+                "winwin_accum_trace"), Mapping):
+            report["winwin_trace"] = dict(
+                decision["evaluation"]["winwin_accum_trace"])
         report["entry_eval"] = {k: (_s(v) if isinstance(v, Decimal) else v)
                                 for k, v in ((decision.get("evaluation") or {})
                                              .get("entry") or {}).items()}
