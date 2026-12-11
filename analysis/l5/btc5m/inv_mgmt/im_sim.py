@@ -53,13 +53,19 @@ def avg(inv,s):
 def through(r,side,px):
   b=own(r,side)
   return b is not None and (b[0]<px-1e-9 or b[1]<=px+1e-9)
-def run(L,out,pre,E,i0,k,prec=1.0,tmax_add=240,slip=0.05,off=lambda t:0.0,tstop=297):
-  """k stages of the aggregated episode; stage j>1 placed only after stage j-1 is fully matched."""
+def run(L,out,pre,E,i0,k,prec=1.0,tmax_add=240,slip=0.05,off=lambda t:0.0,tstop=297,protect=None,release_px=False):
+  """k stages; stage j>1 placed after stage j-1 is matched (or, release_px, when the cheap side's own bid
+  is back at/below the stage-1 price). protect=a: clip cut so floor(pre + clip unmatched) >= -a*max(floor(pre),0)... i.e.
+  the add may risk at most a x the locked floor of the pre-episode inventory."""
   S_=E[0][0];O='DOWN' if S_=='UP' else 'UP'
   Q=sum(e[1] for e in E);P=sum(e[1]*e[2] for e in E)/Q
-  clip=Q/k;inv=list(pre);inv.append((S_,clip,P))
+  clip=Q/k
+  if protect is not None:
+    lf=max(floor(pre),0.0); clip=min(clip,(protect*lf)/P if P>0 else clip)
+    if clip<0.01: clip=0.0
+  inv=list(pre);inv.append((S_,clip,P))
   stages=1;cap=max(0,sum(q*p for _,q,p in inv));fl=floor(inv)
-  i=i0+1;state='COMPLETE';pend=None
+  i=i0+1;state='COMPLETE';pend=None;t_add=-1e9
   while i<len(L):
     r=L[i];t=r.get('t_in_window_s') or 0
     if t>=297: break
@@ -71,6 +77,8 @@ def run(L,out,pre,E,i0,k,prec=1.0,tmax_add=240,slip=0.05,off=lambda t:0.0,tstop=
       ceil=0.96-ah-off(t)
       if t>=tstop: break
       b=own(r,O)
+      if release_px and stages<k and t<=tmax_add and own(r,S_) and own(r,S_)[0]<=P-1e-9 and pend is not None:
+        pend=own(r,S_)[0];state='ADDREST';t_add=t;i+=1;continue
       if pend is not None and through(r,O,pend):
         inv.append((O,U*prec,pend))
         if prec<1: inv.append((S_,-U*(1-prec),ah))
@@ -87,6 +95,7 @@ def run(L,out,pre,E,i0,k,prec=1.0,tmax_add=240,slip=0.05,off=lambda t:0.0,tstop=
         inv.append((S_,clip*prec,pend));stages+=1;state='COMPLETE';pend=None
         cap=max(cap,sum(q*p for _,q,p in inv));fl=min(fl,floor(inv))
       elif t>tmax_add: break
+      elif release_px and t-t_add>=15: state='COMPLETE';pend=None
     i+=1
   return pay(inv,out),floor(inv),fl,cap,stages
 if __name__=='__main__':
@@ -99,7 +108,9 @@ if __name__=='__main__':
      'cmp -1tick':dict(off=lambda t:0.01),'cmp -3tick':dict(off=lambda t:0.03),
      'cmp -3tick until t200':dict(off=lambda t:0.03 if t<200 else 0.0),
      'cmp stop t250 (hold residual)':dict(tstop=250),
-     'no post-lock add (k=inf)':dict(k=10**6)}
+     'no post-lock add (k=inf)':dict(k=10**6),
+     'protect a=1 (risk<=locked)':dict(protect=1),'protect a=3':dict(protect=3),'protect a=10':dict(protect=10),
+     'k=3 release on progress|price':dict(k=3,release_px=True),'k=5 release on progress|price':dict(k=5,release_px=True)}
   print('%-30s %8s %8s %8s %8s %6s  LOWO(min,max)'%('variant','total','worstW','worstFl','maxCap','n'))
   for name,kw in V.items():
     kw=dict(kw);k=kw.pop('k',1)
