@@ -24361,6 +24361,39 @@ class Engine:
             log("reward_adj_rank_error", err=type(exc).__name__)
             return scored
 
+    def reward_select_rank(self, scored: list) -> list:
+        """PMUS_REWARD_SELECT: src/pmus_reward_select.rank over the engine's
+        own reward-adjusted rows (after the verified $1 payout floor) and
+        the venue paid fraction. Any error keeps the order it was given."""
+        try:
+            from src import pmus_reward_select as RSEL
+            now_m, now_t = time.monotonic(), time.time()
+            held = list(self.sports_active())
+            rows = {s_: self.rwadj_row(s_, now_m, now_t, quote=True)
+                    for s_ in held}
+            for r in scored:
+                if r[2] not in rows:
+                    rows[r[2]] = self.rwadj_row(r[2], now_m, now_t)
+            RWA.apply_floor(rows, held)
+            pf = rn1_paid_fraction(now_t)
+            sc = {s_: RSEL.score(rw_, pf) for s_, rw_ in rows.items()}
+            out = RSEL.rank(scored, sc, held=held)
+            st = self.__dict__.setdefault("_rsel", {"log_t": -1e18})
+            key = (tuple(r[2] for r in out[:4]), len(scored), len(out))
+            if key != st.get("key") and now_m - st["log_t"] >= 60.0:
+                st["key"], st["log_t"] = key, now_m
+                log("REWARD_SELECT_RANK", candidates=len(scored),
+                    kept=len(out), paid_fraction=pf,
+                    config=RSEL.config(),
+                    first={r[2]: sc.get(r[2]) for r in out[:4]},
+                    label="MODELLED credited reward net of residual "
+                          "settlement loss and execution cost; ordering "
+                          "only (veto if configured), not realized")
+            return out
+        except Exception as exc:                          # noqa: BLE001
+            log("reward_select_rank_error", err=type(exc).__name__)
+            return scored
+
     def rwadj_alloc(self) -> Dict[str, Any]:
         """PMUS_REWARD_ADJ_ALLOC state, recomputed at most every
         RWA.ALLOC_S: {"rows", "budgets" (None = existing caps), "t"}."""
@@ -24866,6 +24899,11 @@ class Engine:
             # PMUS_REWARD_ADJ_RANK: modelled reward-adjusted EV per
             # capital-hour from cached inputs; ordering only
             scored = self.rwadj_rank(scored)
+        if scored and os.getenv("PMUS_REWARD_SELECT", "0").strip() == "1":
+            # PMUS_REWARD_SELECT (default OFF): MODELLED credited reward
+            # net of residual settlement loss, fees and pair cost > $1;
+            # ordering (and, with PMUS_REWARD_SELECT_VETO, a veto)
+            scored = self.reward_select_rank(scored)
         rewarded: Dict[str, Any] = {}
         if rewards_on() and scored:
             try:

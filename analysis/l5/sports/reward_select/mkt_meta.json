@@ -1,0 +1,1710 @@
+{
+"aec-acb-flc-man-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-15T11:00:00Z",
+"end": "2026-11-15T13:01:02Z"
+},
+"aec-atp-abeshe-danmil-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-14T16:50:00Z",
+"end": "2026-11-14T18:46:51Z"
+},
+"aec-atp-aidmch-jerzha-2026-11-16": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-17T23:10:00Z",
+"end": "2026-11-18T00:50:47Z"
+},
+"aec-atp-alecan-robcat-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T18:05:00Z",
+"end": "2026-11-15T20:38:22Z"
+},
+"aec-atp-alvmez-stehai-2026-11-30": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-30T19:50:00Z",
+"end": "2026-11-30T22:32:29Z"
+},
+"aec-atp-axenef-alarub-2026-11-24": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-24T20:50:00Z",
+"end": "2026-11-24T22:43:45Z"
+},
+"aec-atp-buvgad-adrgob-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T14:20:00Z",
+"end": "2026-11-15T15:47:28Z"
+},
+"aec-atp-cescru-joagui-2026-11-23": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-24T02:05:00Z",
+"end": "2026-11-24T04:16:39Z"
+},
+"aec-atp-colwel-zacste-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-15T18:45:00Z",
+"end": "2026-11-15T20:27:27Z"
+},
+"aec-atp-edwwin-enzagu-2026-11-17": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-17T23:05:00Z",
+"end": "2026-11-18T02:01:30Z"
+},
+"aec-atp-fedcar-fedzeb-2026-11-30": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-30T17:00:00Z",
+"end": "2026-11-30T19:39:58Z"
+},
+"aec-atp-filmor-elicou-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-15T17:45:00Z",
+"end": "2026-11-15T19:42:39Z"
+},
+"aec-atp-fralla-brufer-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-15T14:05:00Z",
+"end": "2026-11-15T15:59:03Z"
+},
+"aec-atp-frarib-thicig-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T14:40:00Z",
+"end": "2026-11-15T17:28:31Z"
+},
+"aec-atp-fraron-nikizq-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T18:05:00Z",
+"end": "2026-11-15T20:27:20Z"
+},
+"aec-atp-gabdeb-sankop-2026-11-23": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-23T17:45:00Z",
+"end": "2026-11-23T20:06:17Z"
+},
+"aec-atp-jaskub-carove-2026-11-25": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-26T00:30:00Z",
+"end": "2026-11-26T02:02:06Z"
+},
+"aec-atp-jaycla-arvnor-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T11:20:00Z",
+"end": "2026-11-15T13:42:30Z"
+},
+"aec-atp-jesflo-patalv-2026-11-30": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-30T17:40:00Z",
+"end": "2026-11-30T19:39:57Z"
+},
+"aec-atp-jiecui-benhas-2026-11-22": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-24T06:05:00Z",
+"end": "2026-11-25T02:24:46Z"
+},
+"aec-atp-joagui-lucamb-2026-11-25": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-25T16:05:00Z",
+"end": "2026-11-25T17:23:13Z"
+},
+"aec-atp-juagom-bengeo-2026-11-23": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-24T17:50:00Z",
+"end": "2026-11-24T19:55:33Z"
+},
+"aec-atp-juaoso-olibon-2026-11-23": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-24T16:00:00Z",
+"end": "2026-11-24T18:20:42Z"
+},
+"aec-atp-jurrod-nickja-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T13:05:00Z",
+"end": "2026-11-18T14:41:36Z"
+},
+"aec-atp-karpol-benwei-2026-11-23": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-23T16:00:00Z",
+"end": "2026-11-23T18:43:12Z"
+},
+"aec-atp-lasdje-jacfea-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T13:30:00Z",
+"end": "2026-11-18T15:55:01Z"
+},
+"aec-atp-matalm-carzar-2026-11-22": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-25T15:15:00Z",
+"end": "2026-11-25T17:43:56Z"
+},
+"aec-atp-matsca-wisabd-2026-11-24": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-24T15:50:00Z",
+"end": "2026-11-24T17:57:57Z"
+},
+"aec-atp-maxgur-oribat-2026-11-17": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-17T22:35:00Z",
+"end": "2026-11-18T01:19:01Z"
+},
+"aec-atp-micrib-edabut-2026-11-16": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T13:35:00Z",
+"end": "2026-11-18T15:54:55Z"
+},
+"aec-atp-robstr-tiaper-2026-11-23": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-23T16:20:00Z",
+"end": "2026-11-23T17:59:29Z"
+},
+"aec-atp-samher-yanale-2026-11-23": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-24T15:15:00Z",
+"end": "2026-11-24T19:24:16Z"
+},
+"aec-atp-timleg-karpol-2026-11-25": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-26T23:00:00Z",
+"end": "2026-11-27T01:43:46Z"
+},
+"aec-atp-viggog-maxwis-2026-11-17": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-17T21:40:00Z",
+"end": "2026-11-17T23:58:02Z"
+},
+"aec-atp-willei-dieflo-2026-11-30": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-30T16:15:00Z",
+"end": "2026-11-30T18:53:14Z"
+},
+"aec-atpdb-alvvalflores-alvesperez-2026-11-26": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-26T19:50:00Z",
+"end": "2026-11-26T21:48:13Z"
+},
+"aec-atpdb-aregonreyvar-ambroggomez-2026-11-27": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-28T01:15:00Z",
+"end": "2026-11-28T02:57:26Z"
+},
+"aec-atpdb-arevalpavic-arribaolivet-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-15T17:05:00Z",
+"end": "2026-11-15T18:43:41Z"
+},
+"aec-atpdb-barryingild-dominkplanin-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-17T22:05:00Z",
+"end": "2026-11-17T23:31:46Z"
+},
+"aec-atpdb-delanedelane-falcksuarez-2026-11-25": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-26T02:10:00Z",
+"end": "2026-11-26T03:21:48Z"
+},
+"aec-atpdb-fominkrutyk-ovcharwhiteh-2026-11-27": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-27T13:55:00Z",
+"end": "2026-11-27T15:59:24Z"
+},
+"aec-atpdb-liutarpieczo-paulvocel-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T13:40:00Z",
+"end": "2026-11-15T15:23:17Z"
+},
+"aec-cbb-penn-stjoe-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-14T23:30:00Z",
+"end": "2026-11-15T01:45:39Z"
+},
+"aec-cfb-applst-marsh-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T23:00:00Z",
+"end": "2026-11-15T02:16:30Z"
+},
+"aec-cfb-arzst-ucf-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T22:30:00Z",
+"end": "2026-11-15T01:58:55Z"
+},
+"aec-cfb-aubrn-mspst-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T21:15:00Z",
+"end": "2026-11-15T00:49:04Z"
+},
+"aec-cfb-bryant-sacred-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T17:00:00Z",
+"end": "2026-11-14T20:48:10Z"
+},
+"aec-cfb-cin-iowast-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T17:00:00Z",
+"end": "2026-11-14T20:12:53Z"
+},
+"aec-cfb-cmich-ballst-2026-11-28": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-28T17:00:00Z",
+"end": "2026-11-28T20:10:10Z"
+},
+"aec-cfb-ecar-charlt-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T18:00:00Z",
+"end": "2026-11-14T21:42:53Z"
+},
+"aec-cfb-fl-uk-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T23:15:00Z",
+"end": "2026-11-15T02:42:35Z"
+},
+"aec-cfb-flatl-tulsa-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-15T00:15:00Z",
+"end": "2026-11-15T04:12:47Z"
+},
+"aec-cfb-flint-del-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T20:00:00Z",
+"end": "2026-11-14T23:02:47Z"
+},
+"aec-cfb-frest-txst-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T21:00:00Z",
+"end": "2026-11-15T00:29:05Z"
+},
+"aec-cfb-gas-gast-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T20:30:00Z",
+"end": "2026-11-14T23:40:44Z"
+},
+"aec-cfb-jackst-alast-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T20:00:00Z",
+"end": "2026-11-14T23:22:57Z"
+},
+"aec-cfb-kan-okst-2026-11-28": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-28T23:15:00Z",
+"end": "2026-11-29T03:33:55Z"
+},
+"aec-cfb-kan-wvir-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T20:30:00Z",
+"end": "2026-11-14T23:57:39Z"
+},
+"aec-cfb-lehi-rich-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T19:00:00Z",
+"end": "2026-11-14T22:37:56Z"
+},
+"aec-cfb-lou-ncar-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-15T00:00:00Z",
+"end": "2026-11-15T03:30:32Z"
+},
+"aec-cfb-ncst-ncar-2026-11-28": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-28T17:00:00Z",
+"end": "2026-11-28T20:14:16Z"
+},
+"aec-cfb-nmxst-msrst-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T20:00:00Z",
+"end": "2026-11-14T23:35:58Z"
+},
+"aec-cfb-ntx-utsa-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-15T02:00:00Z",
+"end": "2026-11-15T05:36:30Z"
+},
+"aec-cfb-okl-missr-2026-11-28": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-28T21:15:00Z",
+"end": "2026-11-29T00:44:13Z"
+},
+"aec-cfb-presb-more-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T17:00:00Z",
+"end": "2026-11-14T21:12:59Z"
+},
+"aec-cfb-pvam-arpb-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T20:00:00Z",
+"end": "2026-11-14T23:32:09Z"
+},
+"aec-cfb-sacst-hawaii-2026-11-28": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-29T04:00:00Z",
+"end": "2026-11-29T07:20:21Z"
+},
+"aec-cfb-sc-ark-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-15T00:45:00Z",
+"end": "2026-11-15T04:24:51Z"
+},
+"aec-cfb-sdst-washst-2026-11-28": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-28T23:30:00Z",
+"end": "2026-11-29T03:02:05Z"
+},
+"aec-cfb-stan-vtech-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-15T00:30:00Z",
+"end": "2026-11-15T04:10:46Z"
+},
+"aec-cfb-stnh-robms-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T17:00:00Z",
+"end": "2026-11-14T20:45:55Z"
+},
+"aec-cfb-syra-ncst-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T17:00:00Z",
+"end": "2026-11-14T20:25:33Z"
+},
+"aec-cfb-tenn-txam-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T20:00:00Z",
+"end": "2026-11-14T23:12:46Z"
+},
+"aec-cfb-troy-sala-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-15T00:00:00Z",
+"end": "2026-11-15T03:18:57Z"
+},
+"aec-cfb-tulane-rice-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T21:30:00Z",
+"end": "2026-11-15T00:49:22Z"
+},
+"aec-cfb-tulane-sfl-2026-11-28": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-28T20:30:00Z",
+"end": "2026-11-29T00:20:04Z"
+},
+"aec-cfb-tx-lsu-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-15T00:30:00Z",
+"end": "2026-11-15T04:24:35Z"
+},
+"aec-cfb-utah-arz-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-15T03:30:00Z",
+"end": "2026-11-15T07:19:34Z"
+},
+"aec-cfb-utahst-sdst-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-15T02:30:00Z",
+"end": "2026-11-15T06:45:00Z"
+},
+"aec-cfb-utsa-uab-2026-11-21": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-22T01:00:00Z",
+"end": "2026-11-22T04:30:51Z"
+},
+"aec-cfb-vill-holy-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T17:00:00Z",
+"end": "2026-11-14T21:36:47Z"
+},
+"aec-cfb-wash-mst-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T22:30:00Z",
+"end": "2026-11-15T01:58:24Z"
+},
+"aec-cfb-wcar-samf-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T20:30:00Z",
+"end": "2026-11-15T00:19:52Z"
+},
+"aec-cfb-webst-narz-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-14T23:00:00Z",
+"end": "2026-11-15T03:01:53Z"
+},
+"aec-cs2-all-nvo-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-14T18:00:00Z",
+"end": "2026-11-14T21:41:51Z"
+},
+"aec-cs2-arr-reda-2026-11-17": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-17T21:00:00Z",
+"end": "2026-11-17T23:17:23Z"
+},
+"aec-cs2-baks-ill-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-14T18:00:00Z",
+"end": "2026-11-14T20:53:07Z"
+},
+"aec-cs2-bar-eyx-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-15T18:00:00Z",
+"end": "2026-11-15T20:43:39Z"
+},
+"aec-cs2-bca-big-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-18T11:00:00Z",
+"end": "2026-11-18T13:41:52Z"
+},
+"aec-cs2-brute-eid-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-15T12:00:00Z",
+"end": "2026-11-15T14:39:47Z"
+},
+"aec-cs2-btf-baks-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-15T15:00:00Z",
+"end": "2026-11-15T17:04:44Z"
+},
+"aec-cs2-btf-ht-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-15T18:50:00Z",
+"end": "2026-11-15T21:09:48Z"
+},
+"aec-cs2-envy-mzp-2026-11-17": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-17T19:00:00Z",
+"end": "2026-11-17T21:45:57Z"
+},
+"aec-cs2-ep-ytigeres-2026-11-16": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-16T16:00:00Z",
+"end": "2026-11-16T17:05:53Z"
+},
+"aec-cs2-forzer-nxs-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-15T15:00:00Z",
+"end": "2026-11-15T18:34:35Z"
+},
+"aec-cs2-hero-prv-2026-11-16": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-16T18:00:00Z",
+"end": "2026-11-16T20:01:43Z"
+},
+"aec-cs2-mzp-aces-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-15T15:00:00Z",
+"end": "2026-11-15T16:56:23Z"
+},
+"aec-cs2-priv-bca-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-15T18:00:00Z",
+"end": "2026-11-15T21:08:44Z"
+},
+"aec-cs2-prv-100t-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-15T18:00:00Z",
+"end": "2026-11-15T21:41:03Z"
+},
+"aec-cs2-sta-ttbs-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-18T11:30:00Z",
+"end": "2026-11-18T14:13:29Z"
+},
+"aec-cs2-unity-gl-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-18T14:00:00Z",
+"end": "2026-11-18T16:25:28Z"
+},
+"aec-cs2-vp-priv-2026-11-16": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-16T17:00:00Z",
+"end": "2026-11-16T18:39:50Z"
+},
+"aec-cs2-ww-g2a-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-15T12:30:00Z",
+"end": "2026-11-15T14:54:21Z"
+},
+"aec-cs2-yl-bang-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-15T18:30:00Z",
+"end": "2026-11-15T19:12:26Z"
+},
+"aec-cs2-ytigeres-jumbo-2026-11-16": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-16T17:10:00Z",
+"end": "2026-11-16T17:57:38Z"
+},
+"aec-dota2-1win-fro-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-14T22:15:00Z",
+"end": "2026-11-15T01:53:18Z"
+},
+"aec-dota2-aur-konca-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-15T17:00:00Z",
+"end": "2026-11-15T20:06:54Z"
+},
+"aec-dota2-aur-pari-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-18T12:00:00Z",
+"end": "2026-11-18T14:58:33Z"
+},
+"aec-dota2-fro-leg-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-15T14:25:00Z",
+"end": "2026-11-15T16:54:17Z"
+},
+"aec-dota2-gl-lgd-2026-11-16": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-16T13:55:00Z",
+"end": "2026-11-16T17:44:15Z"
+},
+"aec-dota2-hul-ch-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-15T18:00:00Z",
+"end": "2026-11-15T19:43:37Z"
+},
+"aec-dota2-nemiga-iac-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "esports_match_winner",
+"start": "2026-11-15T14:30:00Z",
+"end": "2026-11-15T16:36:11Z"
+},
+"aec-dota2-xe-ch-2026-11-17": {
+"closed": true,
+"yes_px": "0",
+"type": "esports_match_winner",
+"start": "2026-11-17T21:30:00Z",
+"end": "2026-11-17T23:28:34Z"
+},
+"aec-itfme-aargab-filalf-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T12:18:48Z",
+"end": "2026-11-18T15:24:57Z"
+},
+"aec-itfme-andbar-danreb-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-15T13:13:19Z",
+"end": "2026-11-15T15:35:28Z"
+},
+"aec-itfme-danjad-pavlag-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T13:37:18Z",
+"end": "2026-11-15T16:26:59Z"
+},
+"aec-itfme-diomar-diomor-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T14:17:53Z",
+"end": "2026-11-18T16:18:50Z"
+},
+"aec-itfme-ivadre-marvan-2026-11-17": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T14:51:16Z",
+"end": "2026-11-18T17:35:33Z"
+},
+"aec-itfme-jacsec-dracaz-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-14T16:13:49Z",
+"end": "2026-11-14T19:30:00Z"
+},
+"aec-itfme-jesrui-thomir-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T00:00:00Z",
+"end": "2026-11-15T20:18:36Z"
+},
+"aec-itfme-johmon-matrey-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T12:22:28Z",
+"end": "2026-11-18T14:24:10Z"
+},
+"aec-itfme-moualk-kylcol-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T13:40:52Z",
+"end": "2026-11-18T17:23:32Z"
+},
+"aec-itfme-rafluq-pabnav-2026-11-17": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T14:29:23Z",
+"end": "2026-11-18T16:19:32Z"
+},
+"aec-itfme-santav-livdam-2026-11-17": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-17T21:41:24Z",
+"end": "2026-11-18T00:14:21Z"
+},
+"aec-itfme-thopic-benjtor-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T14:13:19Z",
+"end": "2026-11-18T16:48:14Z"
+},
+"aec-itfme-vinrei-steago-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T10:34:26Z",
+"end": "2026-11-18T14:39:13Z"
+},
+"aec-itfme-wisabd-gabdeb-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T11:12:26Z",
+"end": "2026-11-18T15:43:57Z"
+},
+"aec-itfwo-alebio-henceh-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T13:28:54Z",
+"end": "2026-11-18T15:12:59Z"
+},
+"aec-itfwo-ambpru-julmaz-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T14:00:11Z",
+"end": "2026-11-15T15:38:22Z"
+},
+"aec-itfwo-anasob-renjam-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T12:28:08Z",
+"end": "2026-11-18T14:12:51Z"
+},
+"aec-itfwo-aneolm-aliokt-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T07:13:37Z",
+"end": "2026-11-15T09:26:20Z"
+},
+"aec-itfwo-annpet-hibsha-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T14:26:59Z",
+"end": "2026-11-18T17:22:49Z"
+},
+"aec-itfwo-avasch-jiaibr-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T11:36:30Z",
+"end": "2026-11-18T14:04:56Z"
+},
+"aec-itfwo-carans-miaris-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T14:09:43Z",
+"end": "2026-11-18T16:49:00Z"
+},
+"aec-itfwo-carpla-merezz-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T12:04:09Z",
+"end": "2026-11-18T13:51:22Z"
+},
+"aec-itfwo-dunvai-adakum-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T14:32:14Z",
+"end": "2026-11-18T16:08:58Z"
+},
+"aec-itfwo-eliyan-elemal-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T11:45:27Z",
+"end": "2026-11-18T15:27:05Z"
+},
+"aec-itfwo-fedurg-krinov-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T12:58:43Z",
+"end": "2026-11-18T14:37:07Z"
+},
+"aec-itfwo-flodek-madfra-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-15T16:06:28Z",
+"end": "2026-11-15T18:46:37Z"
+},
+"aec-itfwo-julmya-madhag-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T12:04:35Z",
+"end": "2026-11-18T14:37:06Z"
+},
+"aec-itfwo-leyris-yayan-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-15T04:34:50Z",
+"end": "2026-11-15T06:43:36Z"
+},
+"aec-itfwo-marbol-lolrad-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T12:09:29Z",
+"end": "2026-11-18T13:37:02Z"
+},
+"aec-itfwo-marcid-eleber-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T13:53:02Z",
+"end": "2026-11-18T16:59:26Z"
+},
+"aec-itfwo-marcol-josest-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T14:07:47Z",
+"end": "2026-11-18T17:14:57Z"
+},
+"aec-itfwo-margol-tinsmi-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T13:38:53Z",
+"end": "2026-11-18T16:18:53Z"
+},
+"aec-itfwo-marren-katman-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T13:10:45Z",
+"end": "2026-11-15T16:05:04Z"
+},
+"aec-itfwo-miksto-petsed-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T13:54:56Z",
+"end": "2026-11-18T15:59:12Z"
+},
+"aec-itfwo-nincar-chahac-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T12:35:59Z",
+"end": "2026-11-15T14:44:47Z"
+},
+"aec-itfwo-pialov-julstr-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-18T12:12:18Z",
+"end": "2026-11-18T14:32:46Z"
+},
+"aec-itfwo-vallos-katgar-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-15T17:40:04Z",
+"end": "2026-11-15T19:47:06Z"
+},
+"aec-itfwo-vikmor-enakoi-2026-11-17": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-17T23:08:55Z",
+"end": "2026-11-18T01:37:29Z"
+},
+"aec-nba-atl-mil-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-16T01:00:00Z",
+"end": "2026-11-16T03:26:15Z"
+},
+"aec-nba-chi-min-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-15T01:00:00Z",
+"end": "2026-11-15T03:27:00Z"
+},
+"aec-nba-den-tor-2026-11-29": {
+"closed": true,
+"yes_px": "0",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-29T23:00:00Z",
+"end": "2026-11-30T01:29:54Z"
+},
+"aec-nba-det-atl-2026-11-22": {
+"closed": true,
+"yes_px": "0",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-22T20:30:00Z",
+"end": "2026-11-22T22:53:54Z"
+},
+"aec-nba-det-mia-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-15T01:00:00Z",
+"end": "2026-11-15T03:50:32Z"
+},
+"aec-nba-hou-mia-2026-11-16": {
+"closed": true,
+"yes_px": "0",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-17T00:30:00Z",
+"end": "2026-11-17T02:54:44Z"
+},
+"aec-nba-lac-dal-2026-11-21": {
+"closed": true,
+"yes_px": "0",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-22T01:00:00Z",
+"end": "2026-11-22T03:28:13Z"
+},
+"aec-nba-mem-was-2026-11-16": {
+"closed": true,
+"yes_px": "1",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-17T00:00:00Z",
+"end": "2026-11-17T02:28:45Z"
+},
+"aec-nba-orl-bos-2026-11-16": {
+"closed": true,
+"yes_px": "1",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-17T00:00:00Z",
+"end": "2026-11-17T02:33:01Z"
+},
+"aec-nba-por-min-2026-11-16": {
+"closed": true,
+"yes_px": "0",
+"type": "basketball_team_full_game_winner",
+"start": "2026-11-17T01:00:00Z",
+"end": "2026-11-17T03:29:35Z"
+},
+"aec-nfl-nyg-ind-2026-11-29": {
+"closed": true,
+"yes_px": "1",
+"type": "football_team_full_game_winner",
+"start": "2026-11-29T18:00:00Z",
+"end": "2026-11-29T21:07:52Z"
+},
+"aec-nhl-col-mon-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "hockey_team_full_game_winner",
+"start": "2026-11-15T00:00:00Z",
+"end": "2026-11-15T02:58:24Z"
+},
+"aec-nhl-fla-dal-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "hockey_team_full_game_winner",
+"start": "2026-11-16T01:00:00Z",
+"end": "2026-11-16T03:46:27Z"
+},
+"aec-nhl-min-chi-2026-11-29": {
+"closed": true,
+"yes_px": "0",
+"type": "hockey_team_full_game_winner",
+"start": "2026-11-29T19:00:00Z",
+"end": "2026-11-29T21:39:43Z"
+},
+"aec-nhl-mon-nyr-2026-11-16": {
+"closed": true,
+"yes_px": "0",
+"type": "hockey_team_full_game_winner",
+"start": "2026-11-17T00:30:00Z",
+"end": "2026-11-17T03:29:41Z"
+},
+"aec-nhl-nyi-ana-2026-11-14": {
+"closed": true,
+"yes_px": "1",
+"type": "hockey_team_full_game_winner",
+"start": "2026-11-15T03:00:00Z",
+"end": "2026-11-15T05:37:31Z"
+},
+"aec-setkamecz-chajos-heiluk-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T19:15:00Z",
+"end": "2026-11-15T19:45:17Z"
+},
+"aec-setkamecz-dufjak-sabdav-2026-11-30": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-30T11:45:00Z",
+"end": "2026-11-30T12:01:55Z"
+},
+"aec-setkamecz-kruluk-dufjak-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T15:00:00Z",
+"end": "2026-11-15T15:20:34Z"
+},
+"aec-setkamecz-kucvik-skyant-2026-11-30": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-30T12:30:00Z",
+"end": "2026-11-30T12:51:53Z"
+},
+"aec-setkamecz-lopvla-hajmir-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T14:30:00Z",
+"end": "2026-11-18T15:02:07Z"
+},
+"aec-setkamecz-mylmat-durrom-2026-11-30": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-30T20:00:00Z",
+"end": "2026-11-30T20:32:52Z"
+},
+"aec-setkamecz-mylmat-mardom-2026-11-30": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-30T19:00:00Z",
+"end": "2026-11-30T19:33:31Z"
+},
+"aec-setkamecz-vysmar-burvol-2026-11-30": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-30T16:30:00Z",
+"end": "2026-11-30T16:56:40Z"
+},
+"aec-setkamemd-cassta-uzunic-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T19:30:00Z",
+"end": "2026-11-15T19:54:16Z"
+},
+"aec-setkamemd-ciumir-melvla-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T13:15:00Z",
+"end": "2026-11-18T13:26:28Z"
+},
+"aec-setkamemd-cojdor-ursser-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T13:45:00Z",
+"end": "2026-11-18T14:02:04Z"
+},
+"aec-setkamemd-ghifio-chevic-2026-11-17": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-17T23:30:00Z",
+"end": "2026-11-17T23:53:36Z"
+},
+"aec-setkamemd-iskchr-ciumir-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T17:45:00Z",
+"end": "2026-11-15T18:20:09Z"
+},
+"aec-setkamemd-marant-pansvi-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T14:45:00Z",
+"end": "2026-11-15T15:15:20Z"
+},
+"aec-setkamemd-panhen-yavole-2026-11-17": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-17T23:00:00Z",
+"end": "2026-11-17T23:26:10Z"
+},
+"aec-setkameua-azaart-sydvit-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T14:25:00Z",
+"end": "2026-11-18T14:41:31Z"
+},
+"aec-setkameua-beldmy-kvaiho-2026-11-28": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-28T05:25:00Z",
+"end": "2026-11-28T05:43:38Z"
+},
+"aec-setkameua-bokrom-priser-2026-11-28": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-28T05:30:00Z",
+"end": "2026-11-28T05:54:45Z"
+},
+"aec-setkameua-cheart-kryyev-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T04:25:00Z",
+"end": "2026-11-15T04:49:13Z"
+},
+"aec-setkameua-hreiur-chaboh-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T13:35:00Z",
+"end": "2026-11-18T13:56:47Z"
+},
+"aec-setkameua-kanden-kotand-2026-11-28": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-28T04:15:00Z",
+"end": "2026-11-28T04:35:26Z"
+},
+"aec-setkameua-khevse-helval-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T12:55:00Z",
+"end": "2026-11-18T13:15:59Z"
+},
+"aec-setkameua-kobvit-hrykos-2026-11-17": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-17T23:05:00Z",
+"end": "2026-11-17T23:25:06Z"
+},
+"aec-setkameua-kobvit-khaser-2026-11-27": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-27T02:35:00Z",
+"end": "2026-11-27T02:55:21Z"
+},
+"aec-setkameua-kohboh-zendmy-2026-11-27": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-27T13:55:00Z",
+"end": "2026-11-27T14:23:42Z"
+},
+"aec-setkameua-kolval-volyur-2026-11-27": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-27T05:30:00Z",
+"end": "2026-11-27T05:52:09Z"
+},
+"aec-setkameua-korvol-kozden-2026-11-25": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-25T00:15:00Z",
+"end": "2026-11-25T00:38:39Z"
+},
+"aec-setkameua-kotand-lipole-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T13:00:00Z",
+"end": "2026-11-18T13:26:35Z"
+},
+"aec-setkameua-kryser-helval-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T14:55:00Z",
+"end": "2026-11-18T15:22:44Z"
+},
+"aec-setkameua-kuzdmy-kurole-2026-11-27": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-27T06:30:00Z",
+"end": "2026-11-27T06:46:14Z"
+},
+"aec-setkameua-lukval-serrus-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T13:35:00Z",
+"end": "2026-11-18T13:51:09Z"
+},
+"aec-setkameua-makyar-karole-2026-11-28": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-28T08:05:00Z",
+"end": "2026-11-28T08:29:15Z"
+},
+"aec-setkameua-masyev-cherom-2026-11-28": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-28T03:55:00Z",
+"end": "2026-11-28T04:10:31Z"
+},
+"aec-setkameua-paryur-stoole-2026-11-27": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-27T06:05:00Z",
+"end": "2026-11-27T06:22:14Z"
+},
+"aec-setkameua-plivol-kovnaz-2026-11-28": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-28T03:30:00Z",
+"end": "2026-11-28T03:48:46Z"
+},
+"aec-setkameua-pytiva-fasiva-2026-11-17": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-17T23:15:00Z",
+"end": "2026-11-17T23:31:42Z"
+},
+"aec-setkameua-savvol-hryevh-2026-11-27": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-27T06:50:00Z",
+"end": "2026-11-27T07:13:04Z"
+},
+"aec-setkameua-shyole-tymole-2026-11-25": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-25T14:00:00Z",
+"end": "2026-11-25T14:27:20Z"
+},
+"aec-setkameua-skhser-konvas-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T18:40:00Z",
+"end": "2026-11-15T19:13:25Z"
+},
+"aec-setkameua-slomyk-fasiva-2026-11-26": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-26T03:45:00Z",
+"end": "2026-11-26T04:04:50Z"
+},
+"aec-setkameua-soprus-zozart-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T13:40:00Z",
+"end": "2026-11-18T13:53:33Z"
+},
+"aec-setkameua-stemak-yakste-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T13:05:00Z",
+"end": "2026-11-18T13:17:36Z"
+},
+"aec-setkameua-sukiho-hreiur-2026-11-17": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-17T23:00:00Z",
+"end": "2026-11-17T23:20:52Z"
+},
+"aec-setkameua-sydvik-dunvol-2026-11-27": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-27T05:55:00Z",
+"end": "2026-11-27T06:16:55Z"
+},
+"aec-setkameua-tebyar-malden-2026-11-17": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-17T21:45:00Z",
+"end": "2026-11-17T22:14:59Z"
+},
+"aec-setkameua-tremyk-helval-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T14:55:00Z",
+"end": "2026-11-15T15:12:04Z"
+},
+"aec-setkameua-vasivol-serrus-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T19:25:00Z",
+"end": "2026-11-15T19:42:07Z"
+},
+"aec-setkameua-vivmyk-helval-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T12:55:00Z",
+"end": "2026-11-15T13:15:31Z"
+},
+"aec-setkameua-zaiboh-popedu-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T13:30:00Z",
+"end": "2026-11-18T13:44:46Z"
+},
+"aec-setkameua-zhavit-sukiho-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T13:05:00Z",
+"end": "2026-11-18T13:19:55Z"
+},
+"aec-setkameua-zvoyur-soriho-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-15T15:00:00Z",
+"end": "2026-11-15T16:02:34Z"
+},
+"aec-testcr-afg-zim-2026-11-13": {
+"closed": true,
+"yes_px": "0",
+"type": "cricket_match_winner",
+"start": "2026-11-13T06:00:00Z",
+"end": "2026-11-17T13:33:22Z"
+},
+"aec-utr-carjem-caltes-2026-11-23": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-25T03:00:00Z",
+"end": "2026-11-25T06:16:11Z"
+},
+"aec-utr-ciugab-mentad-2026-11-24": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-25T17:20:00Z",
+"end": "2026-11-25T18:53:10Z"
+},
+"aec-utr-dolhey-monmic-2026-11-24": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-25T13:00:00Z",
+"end": "2026-11-25T15:03:42Z"
+},
+"aec-utr-garcar-borvic-2026-11-23": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-25T08:30:00Z",
+"end": "2026-11-26T09:34:59Z"
+},
+"aec-utr-gaskan-hanbra-2026-11-17": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-17T21:30:00Z",
+"end": "2026-11-18T00:25:10Z"
+},
+"aec-utr-gubtri-mcdcia-2026-11-23": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-25T12:10:00Z",
+"end": "2026-11-25T14:33:42Z"
+},
+"aec-utr-quioli-kimeli-2026-11-23": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-25T23:15:00Z",
+"end": "2026-11-26T00:31:32Z"
+},
+"aec-utr-timand-binmad-2026-11-15": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-15T14:00:00Z",
+"end": "2026-11-15T15:28:36Z"
+},
+"aec-utr-timand-poppat-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-14T15:00:00Z",
+"end": "2026-11-14T17:22:23Z"
+},
+"aec-utr-traemm-zylame-2026-11-23": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-25T00:30:00Z",
+"end": "2026-11-25T03:18:41Z"
+},
+"aec-utr-viebru-jarnic-2026-11-24": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-25T13:00:00Z",
+"end": "2026-11-25T16:28:53Z"
+},
+"aec-wta-darkho-jespon-2026-11-29": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-30T16:30:00Z",
+"end": "2026-11-30T17:48:37Z"
+},
+"aec-wta-guimar-sofcos-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-18T14:30:00Z",
+"end": "2026-11-18T16:37:03Z"
+},
+"aec-wta-manleo-teokos-2026-11-29": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-30T19:15:00Z",
+"end": "2026-11-30T21:49:44Z"
+},
+"aec-wta-zhikul-valstr-2026-11-15": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-15T18:25:00Z",
+"end": "2026-11-15T20:50:16Z"
+},
+"aec-wtadb-brancaoz-mcgiffosborn-2026-11-27": {
+"closed": true,
+"yes_px": "1",
+"type": "tennis_match_winner",
+"start": "2026-11-27T21:10:00Z",
+"end": "2026-11-27T22:51:40Z"
+},
+"aec-wtadb-samsonzidans-erjavekulamb-2026-11-14": {
+"closed": true,
+"yes_px": "0",
+"type": "tennis_match_winner",
+"start": "2026-11-14T15:00:00Z",
+"end": "2026-11-14T17:00:00Z"
+},
+"aec-wtt-elezah-chalut-2026-11-18": {
+"closed": true,
+"yes_px": "1",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T14:35:00Z",
+"end": "2026-11-18T16:10:08Z"
+},
+"aec-wtt-ricwal-joesey-2026-11-18": {
+"closed": true,
+"yes_px": "0",
+"type": "table_tennis_match_winner",
+"start": "2026-11-18T14:35:00Z",
+"end": "2026-11-18T15:40:08Z"
+},
+"atc-engnl-efc-fyl-2026-11-14-fyl": {
+"closed": true,
+"yes_px": "1",
+"type": "soccer_team_full_time_winner",
+"start": "2026-11-14T15:00:00Z",
+"end": "2026-11-14T17:04:03Z"
+},
+"atc-lal-esp-get-2026-11-30-get": {
+"closed": true,
+"yes_px": "0",
+"type": "soccer_team_full_time_winner",
+"start": "2026-11-30T20:00:00Z",
+"end": "2026-11-30T21:57:03Z"
+},
+"atc-ligaf-mad-cde-2026-11-15-cde": {
+"closed": true,
+"yes_px": "1",
+"type": "soccer_team_full_time_winner",
+"start": "2026-11-15T11:00:00Z",
+"end": "2026-11-15T13:07:32Z"
+},
+"atc-sea-bol-udi-2026-11-22-bol": {
+"closed": true,
+"yes_px": "0",
+"type": "soccer_team_full_time_winner",
+"start": "2026-11-22T14:00:00Z",
+"end": "2026-11-22T15:54:48Z"
+},
+"atc-sea-lec-ata-2026-11-30-ata": {
+"closed": true,
+"yes_px": "1",
+"type": "soccer_team_full_time_winner",
+"start": "2026-11-30T17:30:00Z",
+"end": "2026-11-30T19:35:17Z"
+},
+"atc-sea-sas-gen-2026-11-22-gen": {
+"closed": true,
+"yes_px": "1",
+"type": "soccer_team_full_time_winner",
+"start": "2026-11-22T14:00:00Z",
+"end": "2026-11-22T15:55:47Z"
+}
+}

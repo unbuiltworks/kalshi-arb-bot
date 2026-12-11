@@ -1,0 +1,62 @@
+{
+ "note": "HISTORICAL settled, pre-reward; maker fills fee-free, taker fee modelled",
+ "lead_lots": 638,
+ "lots_with_completion": 534,
+ "lots_held_to_settle": 104,
+ "all": {
+  "lots": 638.0,
+  "q": 1172.1100000000001,
+  "actual": -62.336499999999994,
+  "hold": -53.93659999999999,
+  "comp_q": 1013.9399999999999,
+  "comp_leg_pnl": -8.399900000000034,
+  "comp_pair_cost_x_q": 1014.9478500000005,
+  "comp_lots": 534.0,
+  "comp_lead_won": 262.0,
+  "tk_q": 367.94,
+  "taker": -21.853155994999998,
+  "actual_tkset": -28.048249999999992,
+  "hold_tkset": -19.40105,
+  "comp_better_than_taker": 133.0,
+  "comp_with_tk": 150.0,
+  "avg_pair_cost": 1.00099399372744
+ },
+ "by_phase": {
+  "live": {
+   "lots": 593.0,
+   "q": 1120.77,
+   "actual": -52.30379999999999,
+   "hold": -44.5823,
+   "comp_q": 994.17,
+   "comp_leg_pnl": -7.721500000000034,
+   "comp_pair_cost_x_q": 996.3209500000003,
+   "comp_lots": 516.0,
+   "comp_lead_won": 252.0,
+   "tk_q": 328.15,
+   "taker": -19.247598674999995,
+   "actual_tkset": -20.20094999999999,
+   "hold_tkset": -11.564749999999995,
+   "comp_better_than_taker": 119.0,
+   "comp_with_tk": 136.0,
+   "avg_pair_cost": 1.0021635635756463
+  },
+  "pregame": {
+   "lots": 45.0,
+   "q": 51.33999999999999,
+   "actual": -10.032699999999997,
+   "hold": -9.354299999999999,
+   "tk_q": 39.79,
+   "taker": -2.6055573199999995,
+   "actual_tkset": -7.847299999999999,
+   "hold_tkset": -7.8363,
+   "comp_q": 19.77,
+   "comp_leg_pnl": -0.6784,
+   "comp_pair_cost_x_q": 18.6269,
+   "comp_lots": 18.0,
+   "comp_lead_won": 10.0,
+   "comp_better_than_taker": 14.0,
+   "comp_with_tk": 14.0,
+   "avg_pair_cost": 0.9421800708143652
+  }
+ }
+}
