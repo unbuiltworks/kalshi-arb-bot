@@ -1,0 +1,285 @@
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index da85fd05e..51233dbf0 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -537,6 +537,10 @@ class Params:
+     #: window by the executor; enlarges pair-COMPLETING maker orders only
+     #: (src/l5_btc5m_opp_sizing.py). False -- the default -- is byte-identical.
+     opp_sizing: bool = False
++    #: Segmented per-class sizing in this window (L5_BTC5M_SEG_SIZING=
++    #: ALTERNATE, odd slot; set by the executor). Only read by
++    #: src/l5_btc5m_opp_sizing.py when that env is ALTERNATE. Default False.
++    seg_sizing: bool = False
+     #: ==================================================================
+     #: THE WINDOW'S WORST-CASE SETTLEMENT LOSS, BOUNDED DIRECTLY.
+     #:
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index 3404fd485..11a150474 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -5016,6 +5016,12 @@ class Btc5mExecutor:
+                                                opp_sizing=True))
+             if _op["mode"] != "OFF":
+                 report["dyn_size_arm"] = dict(_op)
++            _sg = _OPS.seg_arm(_slug_window_index(market))
++            if _sg["mode"] == "ALTERNATE" and _sg["on"]:
++                _params = type(_params)(**dict(vars(_params),
++                                               seg_sizing=True))
++            if _sg["mode"] != "OFF":
++                report["seg_sizing_arm"] = dict(_sg)
+             if _ac["mode"] != "OFF":
+                 report["adaptive_completion_arm"] = {
+                     k: v for k, v in _ac.items() if not k.startswith("_")}
+diff --git a/src/l5_btc5m_opp_sizing.py b/src/l5_btc5m_opp_sizing.py
+index 148261177..f92e9e520 100644
+--- a/src/l5_btc5m_opp_sizing.py
++++ b/src/l5_btc5m_opp_sizing.py
+@@ -62,6 +62,25 @@ Every evaluated order gets a trace row in res["opp_sizing"].
+    "mult=3,max_px=0.20,min_edge=0.03,min_t_left_s=150" (any subset; an
+    unparsable or out-of-range value -> the rule is OFF, fail closed).
+    Unset: nothing changes (byte-identical).
++
++4. SEGMENTED SIZING (default OFF). `L5_BTC5M_SEG_SIZING=ON`: every window
++   where opp sizing runs; `=ALTERNATE`: only odd 5-minute slots (the
++   executor sets Params.seg_sizing), so with L5_BTC5M_DYN_SIZE=ON the even
++   slots keep the part 1/3 sizing (A/B of segmented vs uniform sizing). Replaces the OPEN/EXTEND
++   multipliers of parts 1 and 3 (and the base-clip override) with one
++   multiplier per order class; COMPLETE handling (part 2) is unchanged:
++     open      first leg of the window (no inventory either side)
++     ext_pre   EXTEND before any pair is locked (directional)
++     ext_hedge EXTEND after a pair is locked whose completion is
++               executable now: px + other side's own bid <= 1 - min_lock
++               - hedge_gap (an immediately hedgeable pair cluster)
++     ext_dir   any other post-lock EXTEND (directional, grows unmatched)
++   `L5_BTC5M_SEG_SIZING_PARAMS` =
++   "open=3,ext_pre=1,ext_hedge=5,ext_dir=1,hedge_gap=0" (defaults; any
++   subset; unparsable or out of bounds -> the rule is OFF, fail closed and
++   the part 1/3 behaviour applies). Every enlarged order is then cut by the
++   same cap stack (_cut). Unset: nothing changes (byte-identical).
++   analysis/l5/btc5m/seg_sizing/RESULT.md (MODELLED).
+ """
+ from __future__ import annotations
+ 
+@@ -145,6 +164,67 @@ def base_mult(params: Any, env: Optional[Dict[str, str]] = None) -> Decimal:
+     return max(ONE, min(D("5"), want / cur))
+ 
+ 
++SEG_ENV = "L5_BTC5M_SEG_SIZING"
++SEG_PARAMS_ENV = "L5_BTC5M_SEG_SIZING_PARAMS"
++SEG_DEFAULTS = {"open": D("3"), "ext_pre": D("1"), "ext_hedge": D("5"),
++                "ext_dir": D("1"), "hedge_gap": D("0")}
++SEG_BOUNDS = {"open": (ONE, D("5")), "ext_pre": (ONE, D("5")),
++              "ext_hedge": (ONE, D("5")), "ext_dir": (ONE, D("5")),
++              "hedge_gap": (ZERO, D("0.20"))}
++
++
++def seg_config(env: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Decimal]]:
++    """Segmented per-class sizing config, or None (off: unset, not ON, or
++    any parameter unparsable / out of bounds -> fail closed)."""
++    e = os.environ if env is None else env
++    if (e.get(SEG_ENV) or "").strip().upper() not in ("ON", "ALTERNATE"):
++        return None
++    cfg = dict(SEG_DEFAULTS)
++    raw = (e.get(SEG_PARAMS_ENV) or "").strip()
++    for part in [x for x in raw.split(",") if x.strip()]:
++        if "=" not in part:
++            return None
++        k, v = (y.strip() for y in part.split("=", 1))
++        val = _d(v)
++        if k not in cfg or val is None:
++            return None
++        lo, hi = SEG_BOUNDS[k]
++        if not lo <= val <= hi:
++            return None
++        cfg[k] = val
++    return cfg
++
++
++def seg_arm(market_index: Optional[int], env=None) -> Dict[str, Any]:
++    """Per-window segmented-sizing arm: ON -> on; ALTERNATE -> on for odd
++    slot index; else OFF. An invalid config is reported as off."""
++    e = os.environ if env is None else env
++    raw = (e.get(SEG_ENV) or "").strip().upper()
++    if raw not in ("ON", "ALTERNATE"):
++        return {"mode": "OFF", "on": False}
++    if seg_config(e) is None:
++        return {"mode": raw, "on": False, "why": "PARAMS_INVALID"}
++    if raw == "ON":
++        return {"mode": "ON", "on": True}
++    if market_index is None:
++        return {"mode": "ALTERNATE", "on": False, "why": "SLUG_UNPARSEABLE"}
++    return {"mode": "ALTERNATE", "on": market_index % 2 == 1,
++            "window_index": market_index}
++
++
++def seg_class(*, kind: str, side: str, px: Decimal, inv: Any, bid: Decimal,
++              ask: Decimal, op: "OppParams", cfg: Dict[str, Decimal], C: Any) -> str:
++    """open / ext_pre / ext_hedge / ext_dir for an OPEN/EXTEND PLACE."""
++    if kind == "OPEN":
++        return "open"
++    if min(inv[C.UP][0], inv[C.DOWN][0]) <= 0:
++        return "ext_pre"
++    other_bid = (ONE - ask) if side == C.UP else bid
++    if px + other_bid <= ONE - op.min_lock - cfg["hedge_gap"]:
++        return "ext_hedge"
++    return "ext_dir"
++
++
+ @dataclass(frozen=True)
+ class OppParams:
+     max_mult: Decimal = D("5")
+@@ -182,6 +262,12 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
+     from src import l5_btc5m_controller as C
+     ocfg = open_config(env)
+     bmult = base_mult(params, env)
++    scfg = seg_config(env)
++    if scfg is not None and (
++            (os.environ if env is None else env).get(SEG_ENV) or ""
++    ).strip().upper() == "ALTERNATE" and not getattr(params, "seg_sizing",
++                                                     False):
++        scfg = None
+     orders = res.get("orders") or []
+     places = [o for o in orders if o.get("op") == "PLACE"]
+     pids = {id(o) for o in places}
+@@ -238,6 +324,18 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
+                 kind = "OPEN" if inv[side][0] == inv[other][0] == 0 \
+                     else "EXTEND"
+                 tr["kind"] = kind
++                if scfg is not None:
++                    cls = seg_class(kind=kind, side=side, px=px, inv=inv,
++                                    bid=bid, ask=ask, op=op, cfg=scfg, C=C)
++                    tr.update(seg_class=cls, locked_pairs=str(
++                        min(inv[C.UP][0], inv[C.DOWN][0])))
++                    qty = _cut(tr, mult=scfg[cls], why_ok="ENLARGED_SEG_%s"
++                               % cls.upper(), side=side, px=px, q0=q0,
++                               inv=inv, live=live, queued=queued, bk=bk,
++                               room=room, step=step, cap=cap,
++                               side_cap=side_cap, wl_cap=wl_cap,
++                               params=params, op=op, C=C)
++                    continue
+                 if ocfg is not None or bmult > ONE:
+                     qty = _new_add(tr, kind=kind, side=side, px=px, q0=q0,
+                                    inv=inv, live=live, queued=queued, bk=bk,
+diff --git a/tests/test_l5_btc5m_opp_sizing.py b/tests/test_l5_btc5m_opp_sizing.py
+index ba8aa0b8d..1bfa40db3 100644
+--- a/tests/test_l5_btc5m_opp_sizing.py
++++ b/tests/test_l5_btc5m_opp_sizing.py
+@@ -282,3 +282,118 @@ def test_decide_unset_is_byte_identical():
+         assert json.dumps(a, default=str, sort_keys=True) == \
+             json.dumps(b, default=str, sort_keys=True)
+         assert "opp_sizing" not in a
++
++
++# --- segmented per-class sizing (L5_BTC5M_SEG_SIZING) -----------------------
++SEG = {"L5_BTC5M_SEG_SIZING": "ON"}
++
++
++def _seg(order, inv, env=SEG, book=BOOK, params=CAMP, room="5", rest=()):
++    out = OPS.apply(res(order), book=book, inventory=inv, resting=list(rest),
++                    loss_room_usd=room, params=params, env=env)
++    return out["orders"][0], out["opp_sizing"]["orders"][0]
++
++
++def test_seg_config_parsing_fail_closed():
++    assert OPS.seg_config({}) is None
++    assert OPS.seg_config({"L5_BTC5M_SEG_SIZING": "off"}) is None
++    c = OPS.seg_config(SEG)
++    assert c["open"] == D("3") and c["ext_dir"] == D("1") \
++        and c["ext_hedge"] == D("5") and c["ext_pre"] == D("1")
++    e = dict(SEG, L5_BTC5M_SEG_SIZING_PARAMS="open=2,ext_dir=1,hedge_gap=0.02")
++    assert OPS.seg_config(e)["open"] == D("2")
++    for bad in ("open=9", "ext_dir=0.5", "foo=1", "open", "open=x",
++                "hedge_gap=0.5"):
++        assert OPS.seg_config(dict(SEG, L5_BTC5M_SEG_SIZING_PARAMS=bad)) is None
++
++
++def test_seg_open_uses_open_mult():
++    o, t = _seg(place("UP", "0.40", "0.05", "STRADDLE_LEG"), {})
++    assert o["qty"] == D("0.15") and t["seg_class"] == "open"
++    assert t["why"] == "ENLARGED_SEG_OPEN"
++
++
++def test_seg_pre_lock_extend_stays_1x():
++    o, t = _seg(place("UP", "0.30", "0.05", "ACCUMULATE"), INV)
++    assert o["qty"] == D("0.05") and t["seg_class"] == "ext_pre"
++    assert t["why"] == "MULT_ONE"
++
++
++def test_seg_post_lock_directional_extend_stays_1x():
++    # cheap DOWN at 0.11 with UP own bid 0.88: 0.99 > 0.96, no executable hedge
++    book = {"bid": "0.88", "ask": "0.90", "bid_shares": "150", "ask_shares": "150"}
++    o, t = _seg(place("DOWN", "0.11", "0.07", "ACCUMULATE"), LOCKED, book=book)
++    assert t["seg_class"] == "ext_dir" and o["qty"] == D("0.07")
++
++
++def test_seg_post_lock_hedgeable_extend_enlarged():
++    # DOWN at 0.50 + UP own bid 0.40 = 0.90 <= 0.96 -> hedgeable pair cluster
++    o, t = _seg(place("DOWN", "0.50", "0.05", "ACCUMULATE"), LOCKED)
++    assert t["seg_class"] == "ext_hedge" and o["qty"] == D("0.25")
++    e = dict(SEG, L5_BTC5M_SEG_SIZING_PARAMS="hedge_gap=0.07")
++    o, t = _seg(place("DOWN", "0.50", "0.05", "ACCUMULATE"), LOCKED, env=e)
++    assert t["seg_class"] == "ext_dir" and o["qty"] == D("0.05")
++
++
++def test_seg_caps_still_bind():
++    p = C.Params(max_exposure_usd=D("5"), straddle_max_unmatched_usd=D("0.05"),
++                 straddle_max_window_loss_usd=D("5"))
++    o, t = _seg(place("DOWN", "0.50", "0.05", "ACCUMULATE"), LOCKED, params=p)
++    assert o["qty"] < D("0.25") and t["binding"] == "unmatched_cap"
++    o, t = _seg(place("DOWN", "0.50", "0.05", "ACCUMULATE"), LOCKED,
++                params=C.Params())
++    assert o["qty"] == D("0.05") and t["why"] == "CAPS_NOT_CONFIGURED"
++
++
++def test_seg_overrides_post_lock_and_base_clip():
++    env = dict(SEG, L5_BTC5M_DYN_CLIP_USD="0.30", L5_BTC5M_DYN_OPEN="ON")
++    book = {"bid": "0.88", "ask": "0.90", "bid_shares": "150", "ask_shares": "150"}
++    o, t = _seg(place("DOWN", "0.11", "0.07", "ACCUMULATE"), LOCKED, env=env,
++                book=book)
++    assert o["qty"] == D("0.07") and t["seg_class"] == "ext_dir"
++
++
++def test_seg_completion_path_unchanged():
++    r = res(place("DOWN", "0.50", "0.05"))
++    a = OPS.apply(r, book=BOOK, inventory=INV, resting=[], loss_room_usd="0.50",
++                  params=P, env={})
++    b = OPS.apply(r, book=BOOK, inventory=INV, resting=[], loss_room_usd="0.50",
++                  params=P, env=SEG)
++    assert a["orders"] == b["orders"]
++    assert b["opp_sizing"]["orders"][0]["kind"] == "COMPLETE"
++
++
++def test_seg_unset_byte_identical():
++    for inv in ({}, INV, LOCKED):
++        for o in (place("UP", "0.40", "0.05"), place("DOWN", "0.15", "0.07")):
++            a = OPS.apply(res(dict(o)), book=BOOK, inventory=inv, resting=[],
++                          loss_room_usd="5", params=CAMP, env={})
++            b = OPS.apply(res(dict(o)), book=BOOK, inventory=inv, resting=[],
++                          loss_room_usd="5", params=CAMP,
++                          env={"L5_BTC5M_SEG_SIZING": "OFF"})
++            assert json.dumps(a, default=str) == json.dumps(b, default=str)
++
++
++def test_seg_alternate_needs_window_flag():
++    env = {"L5_BTC5M_SEG_SIZING": "ALTERNATE"}
++    book = {"bid": "0.88", "ask": "0.90", "bid_shares": "150", "ask_shares": "150"}
++    # arm A window (flag False): uniform post-lock 5x applies
++    o, t = _seg(place("DOWN", "0.11", "0.07", "ACCUMULATE"), LOCKED, env=env,
++                book=book)
++    assert o["qty"] == D("0.35") and t["why"] == "ENLARGED_POST_LOCK"
++    # arm B window (executor sets seg_sizing): directional add stays 1x
++    p = C.Params(**dict(vars(CAMP), seg_sizing=True))
++    o, t = _seg(place("DOWN", "0.11", "0.07", "ACCUMULATE"), LOCKED, env=env,
++                book=book, params=p)
++    assert o["qty"] == D("0.07") and t["seg_class"] == "ext_dir"
++
++
++def test_seg_arm_modes():
++    assert OPS.seg_arm(3, {})["on"] is False
++    assert OPS.seg_arm(4, {"L5_BTC5M_SEG_SIZING": "ON"})["on"] is True
++    a = {"L5_BTC5M_SEG_SIZING": "ALTERNATE"}
++    assert OPS.seg_arm(3, a)["on"] is True and OPS.seg_arm(4, a)["on"] is False
++    assert OPS.seg_arm(None, a)["on"] is False
++    bad = dict(a, L5_BTC5M_SEG_SIZING_PARAMS="open=99")
++    assert OPS.seg_arm(3, bad) == {"mode": "ALTERNATE", "on": False,
++                                   "why": "PARAMS_INVALID"}
