@@ -2524,15 +2524,33 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                         recovery_history=recovery_history,
                         last_fill_px=last_fill_px, accumulation=accumulation)
     from src import l5_btc5m_hybrid_exec as HX
-    if HX.mode() == "OFF" or res.get("action") == DISABLED:
+    if HX.mode() != "OFF" and res.get("action") != DISABLED:
+        try:
+            from src import l5_btc5m_dynamic_sizing as DS
+            res = HX.apply(res, book=book, inventory=inventory,
+                           resting=resting, p_up=p_up,
+                           loss_room_usd=loss_room_usd, params=params,
+                           taker_cfg=DS.taker_config(params))
+        except Exception as exc:                               # noqa: BLE001
+            res = HX._fail(res, "HYBRID_ERROR:%s" % type(exc).__name__)  # noqa: SLF001
+    #: INVENTORY MANAGEMENT (L5_BTC5M_INVENTORY_MGMT; default off): last,
+    #: over every path's orders. Unset: returns `res` unchanged.
+    from src import l5_btc5m_inventory_mgmt as IM
+    if IM.mode() == "OFF" or res.get("action") == DISABLED:
         return res
     try:
-        from src import l5_btc5m_dynamic_sizing as DS
-        return HX.apply(res, book=book, inventory=inventory, resting=resting,
-                        p_up=p_up, loss_room_usd=loss_room_usd, params=params,
-                        taker_cfg=DS.taker_config(params))
+        return IM.apply(res, book=book, inventory=inventory, resting=resting,
+                        params=params, p_up=p_up,
+                        loss_room_usd=loss_room_usd,
+                        accumulation=accumulation)
     except Exception as exc:                                   # noqa: BLE001
-        return HX._fail(res, "HYBRID_ERROR:%s" % type(exc).__name__)  # noqa: SLF001
+        out = dict(res)
+        out["orders"] = [o for o in res.get("orders") or []
+                         if o.get("op") != "PLACE"]
+        ev = dict(out.get("evaluation") or {})
+        ev["inventory_mgmt"] = {"why": "ERROR:%s" % type(exc).__name__}
+        out["evaluation"] = ev
+        return out
 
 
 def _decide_sized(*, book, t_in_window_s, inventory, resting, params=Params(),
