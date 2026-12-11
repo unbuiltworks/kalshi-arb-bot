@@ -1,4 +1,14 @@
-# Owner approval queue (consolidated) — updated 2026-12-11 22:45Z
+# Owner approval queue (consolidated) — updated 2026-12-11 23:45Z
+
+## Current state (2026-12-11 23:45Z)
+- BTC5m lane still PAUSED and DISARMED; 0 open orders. Lifetime ceiling unchanged (owner).
+- Owner-approved 4 BTC fee corrections (-0.52): publisher on 4c75f54e (deployment 8199ba85) with hash-pinned apply list; applies at next complete feed pass (~01:44Z). Headroom unchanged by it.
+- Accumulation controller c26284a0 (dev/l5-btc5m-accum-controller, default OFF): quote refresh, replenishment, per-lot completion, dynamic sizing, inventory policy; 41 new tests. Held-out replay and baseline-drift triage (69 vs 43 failing ids, none in BTC5m) running.
+- Chained handover 8dd3426bf stays OFF (owner).
+
+## Pending owner decisions (23:45Z)
+1. Per-lot 0.96 completion cap in the controller (window blended pair cost may exceed 0.96).
+
 
 ## Current state (2026-12-11 22:45Z)
 - BTC5m lane PAUSED and DISARMED at owner request (22:11Z: L5_SUBMIT_PAUSE=1, L5_BTC5M_LIVE empty, L5_SHADOW_ONLY=1); watchdog 0 open orders. Campaign btc5m-integ24-20261211-2110z stopped after 2210z; provisional (lane own-oracle) 13 windows matched +0.0861 / residual -0.1622 / net -0.0761.
