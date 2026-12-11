@@ -1,0 +1,15 @@
+LIVE orders: winner-side filled gain +2.141; winner-side UNFILLED (missed) gain +2.432 over 37 orders
+LIVE orders: loser-side filled loss 2.668 over 47 orders, of which px<=0.25 (cheap) 0.705
+(missed = qty*(1-px) if the resting winner bid had filled at its own price; upper bound, ignores pair/limit interactions)
+through p1.0 early 1400-1555 n=11   SF_PASS total -0.228 matched -0.142 resid -0.086 wins 6/11
+through p1.0 early 1400-1555 n=11   SF_COMP total -0.202 matched -0.115 resid -0.086 wins 6/11
+through p1.0 late 1605-1700 n=10    SF_PASS total -0.173 matched -0.083 resid -0.090 wins 4/10
+through p1.0 late 1605-1700 n=10    SF_COMP total -0.133 matched -0.044 resid -0.089 wins 5/10
+touch p1.0 early 1400-1555 n=11   SF_PASS total -0.134 matched -0.048 resid -0.086 wins 6/11
+touch p1.0 early 1400-1555 n=11   SF_COMP total -0.099 matched -0.013 resid -0.086 wins 6/11
+touch p1.0 late 1605-1700 n=10    SF_PASS total -0.102 matched -0.099 resid -0.003 wins 5/10
+touch p1.0 late 1605-1700 n=10    SF_COMP total -0.098 matched -0.096 resid -0.002 wins 5/10
+through p0.6 early 1400-1555 n=11   SF_PASS total -0.050 matched -0.062 resid +0.012 wins 8/11
+through p0.6 early 1400-1555 n=11   SF_COMP total -0.032 matched -0.046 resid +0.014 wins 8/11
+through p0.6 late 1605-1700 n=10    SF_PASS total -0.024 matched -0.032 resid +0.007 wins 6/10
+through p0.6 late 1605-1700 n=10    SF_COMP total -0.026 matched -0.036 resid +0.011 wins 6/10

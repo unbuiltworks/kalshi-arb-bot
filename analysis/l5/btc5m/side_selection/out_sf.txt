@@ -1,0 +1,88 @@
+== Part A: fill-model parity on the LIVE order stream (n=21 windows)
+live orders: winner 69 placed 46% filled | loser 68 placed 69% filled; LIVE settled total -0.526
+fill model        winFill loseFill replayPnL minusLive per-window |replay-live| mean
+through p1.0          19%      68%    -1.612    -1.086 0.058
+touch p1.0            28%      69%    -1.276    -0.750 0.042
+through1 p1.0         17%      57%    -1.495    -0.969 0.054
+through p0.6          19%      68%    -0.967    -0.441 0.038
+closest to live per-window: through p0.6
+
+-- fill model through prec 1.0
+arm            total  matched    resid avgcap   fees      ROC   eqcapL  win% fq30mid  pair  worstW | d vs LIVE boot95 sign p        | d vs CURreplay boot95 sign p   | vs 0 wins p
+LIVE          -0.526                                                                        -0.138 | 7/21 >0 p=0.19
+CURreplay     -1.612                                                                        -0.303 | 0/21 >0 p=0.00
+SF_PASS       -0.401   -0.224   -0.176   0.66  0.000   -0.031            50%  -0.882 20/21  -0.101 | +0.125 [-0.601,+0.834] p=0.38 | +1.211 [+0.489,+2.024] p=0.01 | 10/21 p=1.00
+SF_COMP       -0.335   -0.159   -0.175   0.68  0.000   -0.026            50%  -0.839 20/21  -0.094 | +0.191 [-0.542,+0.884] p=0.19 | +1.277 [+0.542,+2.092] p=0.01 | 11/21 p=0.82
+SF_TAKE0.03   +0.000   +0.000   +0.000   0.00  0.000   +0.000             0%  +0.000  0/21  +0.000 | +0.526 [+0.006,+1.074] p=0.19 | +1.612 [+0.972,+2.345] p=0.00 | 0/21 p=1.00
+SF_TAKE0.06   +0.000   +0.000   +0.000   0.00  0.000   +0.000             0%  +0.000  0/21  +0.000 | +0.526 [+0.006,+1.074] p=0.19 | +1.612 [+0.972,+2.345] p=0.00 | 0/21 p=1.00
+  per-window (pnl / cap):
+   1400z A DOWN LIVE +0.002 CURr -0.015 SF_PASS +0.012/0.70 SF_COMP +0.009/0.70 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1405z B DOWN LIVE +0.008 CURr -0.096 SF_PASS +0.019/0.35 SF_COMP +0.017/0.35 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1410z A UP   LIVE -0.007 CURr -0.010 SF_PASS +0.035/0.51 SF_COMP +0.035/0.51 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1415z B UP   LIVE +0.006 CURr -0.063 SF_PASS -0.003/0.37 SF_COMP -0.003/0.37 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1420z A UP   LIVE -0.007 CURr -0.045 SF_PASS -0.082/0.93 SF_COMP -0.082/1.04 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1425z B DOWN LIVE -0.011 CURr -0.088 SF_PASS +0.013/0.31 SF_COMP +0.013/0.31 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1430z A DOWN LIVE +0.006 CURr -0.008 SF_PASS -0.088/0.78 SF_COMP -0.094/0.65 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1435z B DOWN LIVE -0.021 CURr -0.001 SF_PASS +0.013/0.32 SF_COMP +0.013/0.32 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1515z B UP   LIVE +0.089 CURr -0.006 SF_PASS -0.070/1.11 SF_COMP -0.072/1.11 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1545z B UP   LIVE -0.049 CURr -0.017 SF_PASS +0.025/1.08 SF_COMP +0.030/1.36 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1555z B DOWN LIVE -0.065 CURr -0.181 SF_PASS -0.101/0.63 SF_COMP -0.069/0.77 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1605z B UP   LIVE +0.084 CURr -0.108 SF_PASS -0.067/1.17 SF_COMP -0.067/1.17 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1610z A DOWN LIVE -0.004 CURr -0.030 SF_PASS +0.015/0.38 SF_COMP +0.013/0.37 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1615z B UP   LIVE -0.138 CURr -0.124 SF_PASS -0.061/0.65 SF_COMP -0.058/0.65 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1620z A UP   LIVE -0.044 CURr -0.075 SF_PASS +0.013/0.68 SF_COMP +0.015/0.56 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1625z B DOWN LIVE -0.110 CURr -0.303 SF_PASS +0.025/0.57 SF_COMP +0.023/0.57 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1635z B DOWN LIVE -0.136 CURr -0.215 SF_PASS -0.033/1.10 SF_COMP -0.034/1.10 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1640z A DOWN LIVE -0.003 CURr -0.048 SF_PASS -0.026/0.82 SF_COMP +0.017/0.90 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1645z B DOWN LIVE -0.123 CURr -0.123 SF_PASS +0.014/0.34 SF_COMP +0.014/0.34 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1655z B UP   LIVE -0.007 CURr -0.007 SF_PASS +0.000/0.00 SF_COMP +0.000/0.00 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1700z A UP   LIVE +0.003 CURr -0.049 SF_PASS -0.052/1.05 SF_COMP -0.055/1.05 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+
+-- fill model touch prec 1.0
+arm            total  matched    resid avgcap   fees      ROC   eqcapL  win% fq30mid  pair  worstW | d vs LIVE boot95 sign p        | d vs CURreplay boot95 sign p   | vs 0 wins p
+LIVE          -0.526                                                                        -0.138 | 7/21 >0 p=0.19
+CURreplay     -1.276                                                                        -0.252 | 2/21 >0 p=0.00
+SF_PASS       -0.236   -0.147   -0.089   0.77  0.000   -0.016            50%  -1.055 20/21  -0.077 | +0.290 [-0.398,+0.942] p=0.08 | +1.039 [+0.297,+1.799] p=0.03 | 11/21 p=0.82
+SF_COMP       -0.197   -0.109   -0.088   0.78  0.000   -0.013            50%  -0.923 20/21  -0.078 | +0.329 [-0.350,+0.980] p=0.08 | +1.078 [+0.335,+1.846] p=0.01 | 11/21 p=0.82
+SF_TAKE0.03   +0.000   +0.000   +0.000   0.00  0.000   +0.000             0%  +0.000  0/21  +0.000 | +0.526 [+0.006,+1.074] p=0.19 | +1.276 [+0.648,+1.967] p=0.00 | 0/21 p=1.00
+SF_TAKE0.06   +0.000   +0.000   +0.000   0.00  0.000   +0.000             0%  +0.000  0/21  +0.000 | +0.526 [+0.006,+1.074] p=0.19 | +1.276 [+0.648,+1.967] p=0.00 | 0/21 p=1.00
+
+-- fill model through1 prec 1.0
+arm            total  matched    resid avgcap   fees      ROC   eqcapL  win% fq30mid  pair  worstW | d vs LIVE boot95 sign p        | d vs CURreplay boot95 sign p   | vs 0 wins p
+LIVE          -0.526                                                                        -0.138 | 7/21 >0 p=0.19
+CURreplay     -1.495                                                                        -0.303 | 0/21 >0 p=0.00
+SF_PASS       -0.517   -0.301   -0.216   0.51  0.000   -0.056            49%  -0.847 20/21  -0.110 | +0.009 [-0.736,+0.726] p=0.38 | +0.978 [+0.240,+1.820] p=0.01 | 10/21 p=1.00
+SF_COMP       -0.490   -0.310   -0.180   0.54  0.000   -0.049            49%  -0.929 20/21  -0.110 | +0.036 [-0.705,+0.747] p=0.38 | +1.005 [+0.283,+1.841] p=0.01 | 10/21 p=1.00
+SF_TAKE0.03   +0.000   +0.000   +0.000   0.00  0.000   +0.000             0%  +0.000  0/21  +0.000 | +0.526 [+0.006,+1.074] p=0.19 | +1.495 [+0.859,+2.231] p=0.00 | 0/21 p=1.00
+SF_TAKE0.06   +0.000   +0.000   +0.000   0.00  0.000   +0.000             0%  +0.000  0/21  +0.000 | +0.526 [+0.006,+1.074] p=0.19 | +1.495 [+0.859,+2.231] p=0.00 | 0/21 p=1.00
+
+-- fill model through prec 0.6  (CALIBRATED: closest to live)
+arm            total  matched    resid avgcap   fees      ROC   eqcapL  win% fq30mid  pair  worstW | d vs LIVE boot95 sign p        | d vs CURreplay boot95 sign p   | vs 0 wins p
+LIVE          -0.526                                                                        -0.138 | 7/21 >0 p=0.19
+CURreplay     -0.967                                                                        -0.182 | 0/21 >0 p=0.00
+SF_PASS       -0.074   -0.094   +0.020   0.27  0.000   -0.018            51%  -0.277 20/21  -0.058 | +0.452 [-0.069,+0.989] p=0.03 | +0.893 [+0.486,+1.347] p=0.00 | 14/21 p=0.12
+SF_COMP       -0.058   -0.082   +0.024   0.27  0.000   -0.014            51%  -0.279 20/21  -0.056 | +0.468 [-0.059,+1.011] p=0.03 | +0.909 [+0.502,+1.359] p=0.00 | 14/21 p=0.12
+SF_TAKE0.03   +0.000   +0.000   +0.000   0.00  0.000   +0.000             0%  +0.000  0/21  +0.000 | +0.526 [+0.006,+1.074] p=0.19 | +0.967 [+0.583,+1.407] p=0.00 | 0/21 p=1.00
+SF_TAKE0.06   +0.000   +0.000   +0.000   0.00  0.000   +0.000             0%  +0.000  0/21  +0.000 | +0.526 [+0.006,+1.074] p=0.19 | +0.967 [+0.583,+1.407] p=0.00 | 0/21 p=1.00
+  per-window (pnl / cap):
+   1400z A DOWN LIVE +0.002 CURr -0.009 SF_PASS +0.005/0.16 SF_COMP +0.005/0.16 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1405z B DOWN LIVE +0.008 CURr -0.057 SF_PASS +0.017/0.22 SF_COMP +0.016/0.22 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1410z A UP   LIVE -0.007 CURr -0.006 SF_PASS +0.030/0.22 SF_COMP +0.030/0.22 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1415z B UP   LIVE +0.006 CURr -0.038 SF_PASS +0.008/0.16 SF_COMP +0.008/0.16 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1420z A UP   LIVE -0.007 CURr -0.027 SF_PASS -0.042/0.47 SF_COMP -0.047/0.47 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1425z B DOWN LIVE -0.011 CURr -0.053 SF_PASS +0.009/0.22 SF_COMP +0.009/0.22 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1430z A DOWN LIVE +0.006 CURr -0.005 SF_PASS -0.055/0.34 SF_COMP -0.056/0.34 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1435z B DOWN LIVE -0.021 CURr -0.001 SF_PASS +0.010/0.16 SF_COMP +0.010/0.16 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1515z B UP   LIVE +0.089 CURr -0.003 SF_PASS +0.012/0.34 SF_COMP +0.012/0.34 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1545z B UP   LIVE -0.049 CURr -0.010 SF_PASS +0.016/0.22 SF_COMP +0.024/0.30 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1555z B DOWN LIVE -0.065 CURr -0.109 SF_PASS -0.058/0.34 SF_COMP -0.042/0.34 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1605z B UP   LIVE +0.084 CURr -0.065 SF_PASS +0.003/0.19 SF_COMP +0.003/0.19 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1610z A DOWN LIVE -0.004 CURr -0.018 SF_PASS +0.018/0.22 SF_COMP +0.017/0.22 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1615z B UP   LIVE -0.138 CURr -0.075 SF_PASS -0.034/0.46 SF_COMP -0.030/0.46 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1620z A UP   LIVE -0.044 CURr -0.045 SF_PASS +0.010/0.22 SF_COMP +0.010/0.22 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1625z B DOWN LIVE -0.110 CURr -0.182 SF_PASS +0.006/0.16 SF_COMP +0.006/0.16 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1635z B DOWN LIVE -0.136 CURr -0.129 SF_PASS -0.018/0.30 SF_COMP -0.018/0.30 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1640z A DOWN LIVE -0.003 CURr -0.029 SF_PASS +0.015/0.58 SF_COMP +0.004/0.47 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1645z B DOWN LIVE -0.123 CURr -0.074 SF_PASS +0.008/0.22 SF_COMP +0.008/0.22 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1655z B UP   LIVE -0.007 CURr -0.004 SF_PASS +0.000/0.00 SF_COMP +0.000/0.00 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00
+   1700z A UP   LIVE +0.003 CURr -0.030 SF_PASS -0.034/0.49 SF_COMP -0.026/0.50 SF_TAKE0.03 +0.000/0.00 SF_TAKE0.06 +0.000/0.00

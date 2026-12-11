@@ -51,3 +51,52 @@ Favourite-led fills win only 46-50% of the time although they buy at mid ~0.55-0
    That is not distinguishable from noise, and it is not evidence for a live change.
 Recommendation: **no default-off candidate is supported**. Any next step should measure the fill asymmetry of completions on live fills (fill-conditional
 completion pricing), not change side selection or post-lock size on this evidence. A post-lock multiplier change is a sizing/risk decision for the owner.
+
+---
+# Addendum 2026-12-11 ~19:00Z: stronger-side-first acquisition (`strong_first.py`, `out_sf.txt`, `out_sf2.txt`). OFFLINE / MODELLED
+Question (owner): accumulate the STRONGER side first (mid 0.55-0.90, not falling over 30 s, t_left>=60) and complete the weaker side only
+opportunistically at own bid when held-avg + px <= 0.96. Identical limits (exposure 2.00, unmatched 0.40, window loss 0.50, $0.10 clip, one order).
+Fees: maker 0 (post-only); taker coef*q*p*(1-p) rounded UP to the cent per order, coef 0.11 (as `fees_paid` in l5_btc5m_execution; schedule Tier-1 0.095).
+No rebate or reward assumed. Baseline = venue-confirmed live fills (LIVE, -0.526, settled at inferred outcome).
+
+## Parity check (replaces the CUR strawman): live order stream re-filled by each book-grid fill model
+| fill model | winner-side fill | loser-side fill | replay P&L | minus live | per-window MAE |
+|---|---|---|---|---|---|
+| live actual | 46% | 69% | -0.526 | - | - |
+| through | 19% | 68% | -1.612 | -1.086 | 0.058 |
+| touch | 28% | 69% | -1.276 | -0.750 | 0.042 |
+| through+1 tick | 17% | 57% | -1.495 | -0.969 | 0.054 |
+| through, prec 0.6 | 19% | 68% | -0.967 | -0.441 | 0.038 |
+**No 5 s book-grid fill model reaches parity.** All of them reproduce loser-side fills (68-69%) but miss most winner-side fills (live 46%,
+model 17-28%): live winner fills happen at the touch/queue without a visible trade-through on the 5 s grid. Every mismatch is that direction,
+so these models are biased AGAINST passive bids on the side that rises, i.e. against SF_PASS/SF_COMP. The anchored method of dev/l5-btc5m-seg-sizing
+(parity 22/23) cannot be used here because SF places orders live never placed.
+
+## Results (n=21; d = paired per-window difference, bootstrap 95% of the total, two-sided sign test)
+| arm (fill model) | total | matched | resid | avg cap | win% fill qty | windows >0 (p) | d vs LIVE [95%] p | d vs CURreplay [95%] p |
+|---|---|---|---|---|---|---|---|---|
+| SF_PASS (through) | -0.401 | -0.224 | -0.176 | 0.66 | 50% | 10/21 (1.00) | +0.13 [-0.60,+0.83] 0.38 | +1.21 [+0.49,+2.02] 0.01 |
+| SF_COMP (through) | -0.335 | -0.159 | -0.175 | 0.68 | 50% | 11/21 (0.82) | +0.19 [-0.54,+0.88] 0.19 | +1.28 [+0.54,+2.09] 0.01 |
+| SF_PASS (touch) | -0.236 | -0.147 | -0.089 | 0.77 | 50% | 11/21 | +0.29 [-0.40,+0.94] 0.08 | +1.04 |
+| SF_COMP (touch) | -0.197 | -0.109 | -0.088 | 0.78 | 50% | 11/21 | +0.33 [-0.35,+0.98] 0.08 | +1.08 |
+| SF_PASS (through+1) | -0.517 | -0.301 | -0.216 | 0.51 | 49% | 10/21 | +0.01 [-0.74,+0.73] 0.38 | +0.98 |
+| SF_COMP (through+1) | -0.490 | -0.310 | -0.180 | 0.54 | 49% | 10/21 | +0.04 [-0.71,+0.75] 0.38 | +1.01 |
+| SF_PASS (prec 0.6) | -0.074 | -0.094 | +0.020 | 0.27 | 51% | 14/21 (0.12) | +0.45 [-0.07,+0.99] 0.03 | +0.89 |
+| SF_COMP (prec 0.6) | -0.058 | -0.082 | +0.024 | 0.27 | 51% | 14/21 (0.12) | +0.47 [-0.06,+1.01] 0.03 | +0.91 |
+| SF_TAKE thr 0.03/0.06 (counterfactual) | 0.000 | - | - | 0 | - | 0 trades | - | - |
+* Equal capital: SF uses 0.27-0.78 average capital vs live; scaling a negative total up does not make it positive. ZERO (no trading) beats every SF arm.
+* Taker: on 333 stronger-side states the edge FV - ask - fee/share was >=0 only 3 times (max +0.027); at a $0.10 clip the cent-rounded taker fee is
+  ~0.07/share, so selective taking is uneconomic at probe size regardless of authorization (none exists).
+* Matched is NEGATIVE for SF: completions at <=0.96 happen, but the favourite often flips, and the heavy side bought later and dearer pushes the pair above $1.
+* Chronological hold-out (rule pre-specified, nothing fitted): early 1400-1555 n=11 / late 1605-1700 n=10, SF_PASS through -0.228/-0.173, touch -0.134/-0.102,
+  prec 0.6 -0.050/-0.024; SF_COMP similar. Negative in both halves under every model.
+* Dollars on the live order stream: winner-side bids that did NOT fill would have earned up to +2.432 (37 orders, upper bound at own price); loser-side
+  fills lost 2.668 (47 orders), of which only 0.705 at px <= 0.25. The execution bottleneck is maker adverse selection on both sides, not side choice.
+
+## Verdict
+Stronger-side-first beats the (non-parity) replay of our own order stream by ~+1.0 under every model, but it does not beat LIVE (sign p 0.03-0.38,
+CIs cross 0) and is negative in absolute terms in every fill model and in both chronological halves. Not distinguishable from noise; no directional edge
+(win share of fill qty 49-51% while buying at mid 0.55-0.90 = adverse selection). Competitive (+1 tick) maker beats passive by +0.02..+0.07 total: noise.
+**No candidate is built.** Combined with dev/l5-btc5m-seg-sizing 4eefafa0 (all totals <=0; gain = not enlarging directional extends): there is no positive
+side-selection component to merge, so a "combined controller" would be seg-sizing alone with a re-labelled flag. If anything is packaged, it is that
+patch on its own evidence (a size reduction / risk decision for the owner), not a side-selection change.
