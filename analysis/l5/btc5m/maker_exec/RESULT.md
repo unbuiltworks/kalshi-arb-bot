@@ -84,3 +84,31 @@ fill counts at 0.6 × trade-through proxy, and the cancelled order's actual late
 Base totals (matched + residual): +0.0204 and −0.0232. With the rule: about **+0.055** and **+0.008**.
 The whole delta is directional/residual: it cancels completion legs that settled as losers. With
 n = 11 and 4 replaces, this is not distinguishable from noise and adds imbalance. **Not implemented.**
+
+## 1425z-like accumulation: which states, and can we reach them more often (`mx_1425.py`, `mx_fall.py`)
+
+After the lock, a cheap side (own bid ≤ 0.20, ≥ 60 s left, candidate EV ≥ 0) shows up in nearly every
+window (14:00Z: 7/7 locked windows; fcvab24: 22/22). Orders are placed in only a few of those steps.
+Why the controller held back:
+
+| tape | DACC_SIDE_FALLING | DACC_BOUNDARY_PRICE (px < 0.05) | other |
+|---|---|---|---|
+| fcvab24 | 134 | 88 | 14 |
+| 14:00Z | 62 | 38 | 11 |
+
+1425z was a window where the cheap side was **not** falling, so the extends were admitted (arm B, 5x).
+Counterfactual for admitting the blocked states (fill at 0.6 × trade-through proxy, settle at
+outcome, $0.40 unmatched cap):
+
+| tape | block relaxed | mult | placed | proxy-filled | won | **modelled total** |
+|---|---|---|---|---|---|---|
+| fcvab24 | SIDE_FALLING | 1 | 41 | 38 | 3 | **−0.651** |
+| fcvab24 | SIDE_FALLING | 5 | 18 | 16 | 1 | **−1.566** |
+| fcvab24 | BOUNDARY_PRICE | 1 | 24 | 16 | 0 | **−0.481** |
+| 14:00Z | SIDE_FALLING | 1 | 22 | 21 | 0 | **−0.630** |
+| 14:00Z | SIDE_FALLING | 5 | 7 | 7 | 0 | **−1.049** |
+| 14:00Z | BOUNDARY_PRICE | 1 | 9 | 5 | 0 | **−0.150** |
+
+Both blocks are correct. Cheap falling sides fill almost surely and almost never win. The 1425z
+pattern cannot be reached more often by relaxing either gate. It depends on a cheap side that is
+not falling, which is already admitted, and on arm-B sizing. **No change implemented.**
