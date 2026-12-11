@@ -48,6 +48,20 @@ It only ever ENLARGES a maker order. A completion qualifies when:
     drops an order; never touches CANCELs. Any doubt -> qty unchanged.
 
 Every evaluated order gets a trace row in res["opp_sizing"].
+
+3. OPPORTUNITY OPEN (default OFF; `L5_BTC5M_DYN_OPEN=ON`, and only in a
+   window where part 1/2 is on, i.e. arm B). The FIRST leg of a window
+   (no inventory on either side) is enlarged to up to `mult` x only when
+   ALL hold: maker; px <= max_px (cheap side); FCV fill-conditioned edge
+   fair(side, px) - px - fee >= min_edge (src/l5_btc5m_fcv.py, with the
+   live FCV params; unreadable/INVALID -> 1x); time left in the window >=
+   min_t_left_s. Then the same cap stack as part 1 cuts it (exposure,
+   loss room, side cap, unmatched-dollar cap counting every resting,
+   cancel-pending and same-step queued order, window worst-case loss).
+   Thresholds: `L5_BTC5M_DYN_OPEN_PARAMS` =
+   "mult=3,max_px=0.20,min_edge=0.03,min_t_left_s=150" (any subset; an
+   unparsable or out-of-range value -> the rule is OFF, fail closed).
+   Unset: nothing changes (byte-identical).
 """
 from __future__ import annotations
 
@@ -83,6 +97,37 @@ def arm(market_index: Optional[int], env=None) -> Dict[str, Any]:
             "window_index": market_index}
 
 
+OPEN_ENV = "L5_BTC5M_DYN_OPEN"
+OPEN_PARAMS_ENV = "L5_BTC5M_DYN_OPEN_PARAMS"
+OPEN_DEFAULTS = {"mult": D("3"), "max_px": D("0.20"), "min_edge": D("0.03"),
+                 "min_t_left_s": D("150")}
+OPEN_BOUNDS = {"mult": (ONE, D("5")), "max_px": (D("0.01"), D("0.50")),
+               "min_edge": (ZERO, D("0.5")), "min_t_left_s": (ZERO, D("300"))}
+WINDOW_S = D("300")
+
+
+def open_config(env: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Decimal]]:
+    """Opportunity-OPEN config, or None (rule off: unset, not ON, or any
+    parameter unparsable / out of bounds -> fail closed)."""
+    e = os.environ if env is None else env
+    if (e.get(OPEN_ENV) or "").strip().upper() != "ON":
+        return None
+    cfg = dict(OPEN_DEFAULTS)
+    raw = (e.get(OPEN_PARAMS_ENV) or "").strip()
+    for part in [x for x in raw.split(",") if x.strip()]:
+        if "=" not in part:
+            return None
+        k, v = (y.strip() for y in part.split("=", 1))
+        val = _d(v)
+        if k not in cfg or val is None:
+            return None
+        lo, hi = OPEN_BOUNDS[k]
+        if not lo <= val <= hi:
+            return None
+        cfg[k] = val
+    return cfg
+
+
 @dataclass(frozen=True)
 class OppParams:
     max_mult: Decimal = D("5")
@@ -114,8 +159,11 @@ def _q(x: Optional[Decimal]) -> Optional[str]:
 
 def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
           loss_room_usd: Any, params: Any,
-          op: OppParams = OppParams()) -> Dict[str, Any]:
+          op: OppParams = OppParams(), p_up: Any = None,
+          t_in_window_s: Any = None,
+          env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     from src import l5_btc5m_controller as C
+    ocfg = open_config(env)
     orders = res.get("orders") or []
     places = [o for o in orders if o.get("op") == "PLACE"]
     pids = {id(o) for o in places}
@@ -172,6 +220,15 @@ def apply(res: Dict[str, Any], *, book: Any, inventory: Any, resting: Any,
                 kind = "OPEN" if inv[side][0] == inv[other][0] == 0 \
                     else "EXTEND"
                 tr["kind"] = kind
+                if kind == "OPEN" and ocfg is not None:
+                    qty = _opp_open(tr, side=side, px=px, q0=q0, inv=inv,
+                                    live=live, queued=queued, bk=bk,
+                                    room=room, step=step, cap=cap,
+                                    side_cap=side_cap, wl_cap=wl_cap,
+                                    params=params, op=op, C=C, ocfg=ocfg,
+                                    fee=fee, p_up=p_up,
+                                    t_in=t_in_window_s, bid=bid, ask=ask)
+                    continue
                 qty = _post_lock(tr, side=side, px=px, q0=q0, inv=inv,
                                  live=live, queued=queued, bk=bk, room=room,
                                  step=step, cap=cap, side_cap=side_cap,
@@ -259,7 +316,6 @@ def _post_lock(tr: Dict[str, Any], *, side, px, q0, inv, live, queued, bk,
     """Enlarge an OPEN/EXTEND only once a pair is locked; every cap binds.
     Returns the (possibly unchanged) qty and fills the trace row."""
     locked = min(inv[C.UP][0], inv[C.DOWN][0])
-    um_cap = _d(getattr(params, "straddle_max_unmatched_usd", ZERO)) or ZERO
     tr.update(locked_pairs=str(locked))
     if op.post_lock_mult <= ONE:
         tr["why"] = "POST_LOCK_OFF"
@@ -267,13 +323,59 @@ def _post_lock(tr: Dict[str, Any], *, side, px, q0, inv, live, queued, bk,
     if locked <= 0:
         tr["why"] = "NO_LOCKED_PAIR"
         return q0
+    return _cut(tr, mult=op.post_lock_mult, why_ok="ENLARGED_POST_LOCK",
+                side=side, px=px, q0=q0, inv=inv, live=live, queued=queued,
+                bk=bk, room=room, step=step, cap=cap, side_cap=side_cap,
+                wl_cap=wl_cap, params=params, op=op, C=C)
+
+
+def _opp_open(tr, *, side, px, q0, inv, live, queued, bk, room, step, cap,
+              side_cap, wl_cap, params, op, C, ocfg, fee, p_up, t_in, bid,
+              ask) -> Decimal:
+    """Enlarge the window's first leg only on a cheap side with FCV edge
+    and enough time left; then every cap binds (_cut). Else 1x."""
+    from src import l5_btc5m_fcv as FCV
+    t = _d(t_in)
+    t_left = None if t is None else WINDOW_S - t
+    tr.update(open_rule={k: str(v) for k, v in ocfg.items()},
+              t_left_s=_q(t_left))
+    if px > ocfg["max_px"]:
+        tr["why"] = "OPEN_NOT_CHEAP"
+        return q0
+    if t_left is None or t_left < ocfg["min_t_left_s"]:
+        tr["why"] = "OPEN_TOO_LATE"
+        return q0
+    r = FCV.side_fair(side=side, px=px, p_up=p_up, bid=bid, ask=ask,
+                      t_left_s=t_left, cfg=FCV.config())
+    if r is None:
+        tr["why"] = "OPEN_FCV_UNREADABLE"
+        return q0
+    edge = r["fair"] - px - fee
+    tr.update(fcv_fair=_q(r["fair"]), fcv_edge=_q(edge))
+    if edge < ocfg["min_edge"]:
+        tr["why"] = "OPEN_EDGE_BELOW_MIN"
+        return q0
+    return _cut(tr, mult=ocfg["mult"], why_ok="ENLARGED_OPEN", side=side,
+                px=px, q0=q0, inv=inv, live=live, queued=queued, bk=bk,
+                room=room, step=step, cap=cap, side_cap=side_cap,
+                wl_cap=wl_cap, params=params, op=op, C=C)
+
+
+def _cut(tr, *, mult, why_ok, side, px, q0, inv, live, queued, bk, room,
+         step, cap, side_cap, wl_cap, params, op, C) -> Decimal:
+    """Target q0*mult (and depth_frac of visible depth), reduced until every
+    cap holds with everything resting (incl. cancel-pending) and queued."""
+    um_cap = _d(getattr(params, "straddle_max_unmatched_usd", ZERO)) or ZERO
+    if mult <= ONE:
+        tr["why"] = "MULT_ONE"
+        return q0
     if um_cap <= 0 or wl_cap <= 0:
         tr["why"] = "CAPS_NOT_CONFIGURED"          # fail closed: no enlarging
         return q0
     if room is None or room <= 0:
         tr["why"] = "NO_LOSS_ROOM"
         return q0
-    stages = [("multiplier", q0 * op.post_lock_mult)]
+    stages = [("multiplier", q0 * mult)]
     dep = _d(bk.get("bid_shares") if side == C.UP else bk.get("ask_shares"))
     if dep is not None and dep > 0:
         stages.append(("depth", op.depth_frac * dep))
@@ -318,8 +420,8 @@ def _post_lock(tr: Dict[str, Any], *, side, px, q0, inv, live, queued, bk,
     if tgt <= q0:
         tr.update(why="NO_ROOM:%s" % why, binding=binding)
         return q0
-    tr.update(qty=str(tgt), mult=_q(op.post_lock_mult), binding=binding,
-              why="ENLARGED_POST_LOCK",
+    tr.update(qty=str(tgt), mult=_q(mult), binding=binding,
+              why=why_ok,
               unmatched_usd_after=_q(C._prospective_unmatched_usd(  # noqa: SLF001
                   side, px, tgt, inv, rest_d)),
               worst_before=_q(w0),

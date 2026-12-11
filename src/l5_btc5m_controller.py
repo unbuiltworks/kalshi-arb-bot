@@ -2555,7 +2555,8 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
             or res.get("action") == DISABLED:
         return _opp_sized(res, book=book, inventory=inventory,
                           resting=resting, loss_room_usd=loss_room_usd,
-                          params=params)
+                          params=params, p_up=p_up,
+                          t_in_window_s=t_in_window_s)
     from src import l5_btc5m_adaptive_completion as AC
     try:
         res = AC.apply(res, book=book, t_in_window_s=t_in_window_s,
@@ -2569,10 +2570,12 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                                       % type(exc).__name__}
         return out
     return _opp_sized(res, book=book, inventory=inventory, resting=resting,
-                      loss_room_usd=loss_room_usd, params=params)
+                      loss_room_usd=loss_room_usd, params=params, p_up=p_up,
+                      t_in_window_s=t_in_window_s)
 
 
-def _opp_sized(res, *, book, inventory, resting, loss_room_usd, params):
+def _opp_sized(res, *, book, inventory, resting, loss_room_usd, params,
+               p_up=None, t_in_window_s=None):
     """Only with Params.opp_sizing (executor arm B) or
     L5_BTC5M_OPP_SIZING=ON: enlarge pair-completing maker orders
     (src/l5_btc5m_opp_sizing.py). Off: `res` returned untouched."""
@@ -2583,7 +2586,8 @@ def _opp_sized(res, *, book, inventory, resting, loss_room_usd, params):
     try:
         return OPS.apply(res, book=book, inventory=inventory,
                          resting=resting, loss_room_usd=loss_room_usd,
-                         params=params)
+                         params=params, p_up=p_up,
+                         t_in_window_s=t_in_window_s)
     except Exception as exc:                                   # noqa: BLE001
         out = dict(res)
         out["opp_sizing"] = {"on": True, "why": "OPP_ERROR:%s"
