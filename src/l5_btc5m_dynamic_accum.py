@@ -172,6 +172,14 @@ EDGE_ENV = "L5_BTC5M_DACC_MAX_MODEL_MID_EDGE"
 #: empty = off; any other non-empty value fails closed like EDGE_ENV.
 EDGE_SHADOW_ENV = "L5_BTC5M_DACC_MAX_MODEL_MID_EDGE_SHADOW"
 DOM_ENV = "L5_BTC5M_DACC_MARKET_DOMINANCE"
+#: DEFAULT-OFF RESIDUAL-AWARE EXTEND GATE. Set to a positive quantity X:
+#: no DIRECTIONAL add (OPEN/EXTEND on a side already holding >= the other)
+#: while that side's FILLED unmatched quantity (held - other held) is >= X.
+#: Completions (short side) are never blocked; resting orders are not
+#: inventory. Unset/empty = OFF (byte-identical). Garbage, zero, negative or
+#: non-finite values FAIL CLOSED (no adds, own order withdrawn,
+#: why DACC_RESIDUAL_GATE_CONFIG_INVALID).
+RESID_GATE_ENV = "L5_BTC5M_DACC_RESIDUAL_EXTEND_MAX_QTY"
 DOM_EARLY_S = 60.0
 DOM_RAMP_S = 180.0
 DOM_FULL_MID = 0.30          # mid - 0.5 at which dominance sizing is full
@@ -180,6 +188,23 @@ DOM_FULL_MID = 0.30          # mid - 0.5 at which dominance sizing is full
 #: (DIAGNOSIS.md section 1: -0.042 [-0.067, -0.016] on filled rows); used as
 #: the adverse-selection haircut of the market-mid valuation
 MID_FILL_HAIRCUT = D("0.042")
+
+
+def resid_gate_from_env(env: Optional[Mapping[str, str]] = None
+                        ) -> Optional[Decimal]:
+    """The residual-extend gate threshold, None when unset. Raises
+    ValueError on any value that is not a finite positive number."""
+    env = os.environ if env is None else env
+    raw = (env.get(RESID_GATE_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        x = D(raw)
+    except (InvalidOperation, ValueError):
+        raise ValueError(RESID_GATE_ENV) from None
+    if not x.is_finite() or x <= 0:
+        raise ValueError(RESID_GATE_ENV)
+    return x
 
 
 def mode() -> str:
@@ -716,7 +741,8 @@ def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                deterioration: Any = "ENV",
                det_tracker: Optional["DET.Tracker"] = None,
                dominance: Any = "ENV",
-               dom_tracker: Optional["DET.Tracker"] = None
+               dom_tracker: Optional["DET.Tracker"] = None,
+               residual_extend_max_qty: Any = "ENV"
                ) -> Dict[str, Any]:
     """`res` plus at most one maker accumulation PLACE (and requote /
     stop CANCELs of our own accumulation order by exact id). Never raises:
@@ -732,7 +758,8 @@ def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                       guard=guard, flag_on=flag_on, now_s=now_s,
                       tracker=tracker, integ=integ, det=deterioration,
                       det_tracker=det_tracker, dom=dominance,
-                      dom_tracker=dom_tracker)
+                      dom_tracker=dom_tracker,
+                      resid_x=residual_extend_max_qty)
         ev["accumulation"] = trace
         out["evaluation"], out["orders"] = ev, orders
         if trace.get("action") == "PLACE" and out.get("action") == \
@@ -759,7 +786,7 @@ def _trace(**kw):
 def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
           loss_room_usd, arm, valuation, cfg, guard=None, flag_on=None,
           now_s=None, tracker=None, integ=None, det="ENV",
-          det_tracker=None, dom="ENV", dom_tracker=None):
+          det_tracker=None, dom="ENV", dom_tracker=None, resid_x="ENV"):
     inv, rest = C._read_inventory(inventory), C._read_resting(resting)  # noqa: SLF001
     raw_mine = C._own_accum_ids(resting)                      # noqa: SLF001
     queued_cancels = {o.get("id") for o in orders if o.get("op") == "CANCEL"}
@@ -800,6 +827,11 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             dom = dom_from_env()
         except ValueError:
             return stop("DACC_DOMINANCE_CONFIG_INVALID")
+    if resid_x == "ENV":
+        try:
+            resid_x = resid_gate_from_env()
+        except ValueError:
+            return stop("DACC_RESIDUAL_GATE_CONFIG_INVALID")
     if dom:
         #: at-touch post-only maker + hybrid cycle (completion / repeat)
         integ = replace(integ, cycle=True, passive_ticks=0)
@@ -1087,6 +1119,12 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                                      orders=orders)
                 if pr is not None:
                     row["why"] = pr
+            if row["why"] == "DACC_CANDIDATE" and guarded \
+                    and resid_x is not None \
+                    and inv[side][0] - inv[other][0] >= resid_x:
+                #: residual-aware gate: no further directional add while
+                #: this side's filled unmatched quantity is already >= X
+                row["why"] = "DACC_RESIDUAL_EXTEND_GATE"
         cands.append(row)
 
     if mine:
@@ -1104,6 +1142,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
                             if not k.startswith("_")} for c in cands]}
     if guard != GuardConfig():
         base["dacc_variant"] = guard.variant()
+    if resid_x is not None:
+        base["residual_extend_max_qty"] = resid_x
     if integ.cycle:
         base["ledger"] = FE.payoff_ledger(
             held={s_: qty_all[s_] for s_ in C.SIDES}, filled_cost=filled_cost,

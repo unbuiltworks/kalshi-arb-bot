@@ -1,0 +1,8 @@
+guarded ACC adds 61 windows 38 base net/window 0.0011421052631578948
+G1 unm>=0.03                                               blocked=17 qty=0.61  d/window=-0.00030 CI[-0.00253,+0.00283]  random-thin mean +0.00020 [-0.00135,+0.00161] P(rand>=rule)=0.744
+G1 unm>=0.10                                               blocked= 5 qty=0.18  d/window=+0.00016 CI[-0.00067,+0.00137]  random-thin mean +0.00008 [-0.00100,+0.00089] P(rand>=rule)=0.451
+G1 unm>=0.12                                               blocked= 3 qty=0.13  d/window=+0.00035 CI[-0.00044,+0.00148]  random-thin mean +0.00004 [-0.00088,+0.00071] P(rand>=rule)=0.207
+G2 tl<120&px<.20 bal                                       blocked=10 qty=1.27  d/window=-0.00027 CI[-0.00292,+0.00183]  random-thin mean +0.00013 [-0.00121,+0.00129] P(rand>=rule)=0.747
+G2b tl<100 bal                                             blocked= 9 qty=1.16  d/window=+0.00015 CI[-0.00227,+0.00207]  random-thin mean +0.00012 [-0.00122,+0.00122] P(rand>=rule)=0.511
+G3 run>=3 same side                                        blocked= 2 qty=0.09  d/window=+0.00049 CI[+0.00000,+0.00148]  random-thin mean +0.00003 [-0.00077,+0.00053] P(rand>=rule)=0.047
+G4 unm>0 & unmatched-lot-on-side resid aged? (unm>0 & tl<240) blocked=16 qty=0.56  d/window=-0.00044 CI[-0.00243,+0.00209]  random-thin mean +0.00018 [-0.00136,+0.00156] P(rand>=rule)=0.795
