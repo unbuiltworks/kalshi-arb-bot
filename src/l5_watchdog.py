@@ -342,6 +342,61 @@ def order_age_s(row: Mapping[str, Any], *, now: Optional[dt.datetime] = None
 #: interval: the executor republishes on every heartbeat.
 DEFAULT_REPORT_MAX_AGE_S = 120.0
 
+#: BTC5m CAMPAIGN HARD EXPIRY, independent of the lane process (incident
+#: 2026-12-11: the lane traded two windows past the owner's 01:00Z end
+#: because the stop depended on an agent-scheduled redeploy). Ported from
+#: the lane release (e84ef9c2) onto the watchdog release line.
+#:
+#: Past the expiry every non-terminal BTC5m order on the book is a breach
+#: and is cancelled by EXACT venue id through `_cancel_targets` (registry
+#: ownership / reservation matching and venue corroboration unchanged, so
+#: a manual order or a sports order is never selected and never POSTed).
+#:
+#: THE HALT IS THE LAST RESORT, NOT THE FIRST RESPONSE. The latch this
+#: watchdog asserts is ACCOUNT-WIDE: every executor whose L5_HALT_URL names
+#: this service (the sports runner l5_pmus_live_runner included) refuses
+#: submissions while it is latched, and the EMERGENCY path on the next
+#: sweep cancels every owned order on the book, sports included. Clearing
+#: it needs the owner-gated reset. So the breach path halts ONLY when
+#: exact-id cancellation of BTC5m orders cannot contain the breach:
+#:   * a BTC5m order is still open after the grace (cancel failed/refused,
+#:     or no cancel power at all), or
+#:   * a late-submitted BTC5m order could not be cancelled, or
+#:   * the lane keeps submitting: more than LATE_TOLERANCE distinct orders
+#:     created after the expiry have been seen (each one cancelled).
+#: Unset: nothing changes. Set but unreadable/naive: read as ALREADY PASSED.
+BTC5M_HARD_EXPIRY_ENV = "L5_WATCHDOG_BTC5M_HARD_EXPIRY_UTC"
+BTC5M_HARD_EXPIRY_GRACE_ENV = "L5_WATCHDOG_BTC5M_HARD_EXPIRY_GRACE_S"
+BTC5M_LATE_TOLERANCE_ENV = "L5_WATCHDOG_BTC5M_LATE_SUBMIT_TOLERANCE"
+BTC5M_MARKET_PREFIX = "cpc-btc-updown-5m-"
+DEFAULT_HARD_EXPIRY_GRACE_S = 30.0
+#: late submissions cancelled cleanly before the halt is used (the lane's
+#: own executor-level expiry should make even one impossible)
+DEFAULT_LATE_SUBMIT_TOLERANCE = 1
+HARD_EXPIRY_UNREADABLE = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
+
+
+def btc5m_hard_expiry_from_env() -> Optional[dt.datetime]:
+    raw = str(os.getenv(BTC5M_HARD_EXPIRY_ENV, "") or "").strip()
+    if not raw:
+        return None
+    try:
+        t = dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return HARD_EXPIRY_UNREADABLE
+    #: a naive time is unreadable, never "assume UTC"
+    return t if t.tzinfo is not None else HARD_EXPIRY_UNREADABLE
+
+
+def _float_env(name: str, default: float) -> float:
+    """Unreadable -> the default (the grace only ever DELAYS a halt; a
+    bad value must not remove the expiry enforcement itself)."""
+    try:
+        v = float(str(os.getenv(name, "") or "").strip() or default)
+    except ValueError:
+        return float(default)
+    return v if v >= 0 else float(default)
+
 
 class RegistryOrderSource:
     """The executor's own GET-only report, shaped like `open_orders()`.
@@ -915,8 +970,17 @@ class Watchdog:
                  cancel_enabled: bool = False, who: str = "l5-watchdog",
                  oracle: Any = None,
                  managed_lanes: Optional[List[str]] = None,
-                 lane_opener: Any = None) -> None:
+                 lane_opener: Any = None,
+                 btc5m_hard_expiry: Optional[dt.datetime] = None,
+                 hard_expiry_grace_s: float = DEFAULT_HARD_EXPIRY_GRACE_S,
+                 late_submit_tolerance: int = DEFAULT_LATE_SUBMIT_TOLERANCE
+                 ) -> None:
         self.t = transport
+        self.btc5m_hard_expiry = btc5m_hard_expiry
+        self.hard_expiry_grace_s = float(hard_expiry_grace_s)
+        self.late_submit_tolerance = int(late_submit_tolerance)
+        #: distinct BTC5m ids seen created after the expiry (process life)
+        self._late_seen: set = set()
         #: OTHER LANES ON THE SHARED ACCOUNT that rest maker orders for
         #: minutes BY DESIGN and attest, freshly, that they are managing them
         #: (OWNER 2026-11-14: sports two-sided and BTC5m run together). See
@@ -1166,6 +1230,17 @@ class Watchdog:
                     "to cancel")
                 return out
             return self._cancel_targets(targets, out)
+        # ---- BTC5m CAMPAIGN HARD EXPIRY --------------------------------
+        # AFTER the emergency path (a latched halt already cancels the
+        # whole book) and BEFORE every other path.
+        if self.btc5m_hard_expiry is not None:
+            ended, done = self._hard_expiry(rows, now, out)
+            if ended:
+                return out
+            if done:
+                #: cancelled-and-verified ids are not re-targeted below
+                rows = [r for r in rows
+                        if str(r.get("id") or "") not in done]
         # A STALE REPORT IS THE WEDGED SIGNAL, and a stronger one than any
         # order's age: an executor that has stopped publishing has stopped
         # managing, whatever its last orders looked like. Only a source that
@@ -1396,6 +1471,77 @@ class Watchdog:
             plan.update(match={}, ambiguous=[], error=type(exc).__name__)
         return plan
 
+    def _hard_expiry(self, rows: List[Mapping[str, Any]], now: dt.datetime,
+                     out: Dict[str, Any]) -> tuple:
+        """Past the BTC5m hard expiry: cancel BTC5m orders by exact id;
+        latch the halt only when that cannot contain the breach (see
+        BTC5M_HARD_EXPIRY_ENV). Returns (sweep_ends_here, cancelled_ids)."""
+        exp = self.btc5m_hard_expiry
+        info: Dict[str, Any] = {"expiry_utc": exp.isoformat(),
+                                "passed": now >= exp, "targets": 0,
+                                "halt": None}
+        out["btc5m_hard_expiry"] = info
+        if now < exp:
+            return (False, set())
+        since = (now - exp).total_seconds()
+        targets, late = [], []
+        for r in rows:
+            if is_terminal(r):
+                continue
+            slug = str(r.get("marketSlug") or "")
+            if not slug.startswith(BTC5M_MARKET_PREFIX):
+                continue
+            age = order_age_s(r, now=now)
+            t = {"venue_order_id": str(r.get("id") or ""), "market": slug,
+                 "age_s": age, "age_known": age is not None,
+                 "leaves": str(r.get("leavesQuantity")),
+                 "selected_by": "BTC5M_HARD_EXPIRY"}
+            targets.append(t)
+            #: created AFTER the expiry (or unknown): a new submission
+            if age is None or age < since:
+                late.append(t["venue_order_id"])
+        self._late_seen.update(x for x in late if x)
+        info.update(targets=len(targets), submitted_after_expiry=late,
+                    late_seen_total=len(self._late_seen),
+                    late_submit_tolerance=self.late_submit_tolerance)
+        if not targets:
+            return (False, set())
+        # EXACT-ID CANCEL FIRST, through the one shared implementation.
+        self._cancel_targets(targets, out)
+        done = {str(c.get("venue_order_id"))
+                for c in out.get("cancelled") or []}
+        remaining = [t["venue_order_id"] for t in targets
+                     if t["venue_order_id"] not in done]
+        info["cancelled"] = sorted(done & {t["venue_order_id"]
+                                           for t in targets})
+        info["remaining"] = remaining
+        why = None
+        if remaining and not self.cancel_enabled:
+            if since >= self.hard_expiry_grace_s:
+                why = "NO_CANCEL_POWER_ORDER_OPEN_PAST_GRACE"
+        elif remaining and set(remaining) & set(late):
+            why = "LATE_SUBMISSION_NOT_CANCELLED"
+        elif remaining and since >= self.hard_expiry_grace_s:
+            why = "ORDER_STILL_OPEN_PAST_GRACE"
+        elif len(self._late_seen) > self.late_submit_tolerance:
+            why = "REPEATED_LATE_SUBMISSIONS"
+        if why is None:
+            return (False, done)
+        info["halt"] = why
+        try:
+            out["halted"] = self.asserter.assert_halt(
+                reason="BTC5M_CAMPAIGN_HARD_EXPIRY",
+                evidence={"expiry_utc": exp.isoformat(), "why": why,
+                          "submitted_after_expiry": late,
+                          "late_seen_total": len(self._late_seen),
+                          "still_open": remaining, "who": self.who,
+                          "cancel_enabled": self.cancel_enabled})
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            out["halt_error"] = type(exc).__name__
+        return (True, done)
+
     def _cancel_targets(self, targets: List[Dict[str, Any]],
                         out: Dict[str, Any]) -> Dict[str, Any]:
         """Cancel exactly these orders by venue id. ONE implementation.
@@ -1571,7 +1717,8 @@ def from_env(*, transport: Any = None, store: Any = None) -> Watchdog:
                                              str(DEFAULT_REPORT_MAX_AGE_S))),
             cancel_enabled=False,
             oracle=None,
-            managed_lanes=_managed_lanes_from_env())
+            managed_lanes=_managed_lanes_from_env(),
+            **_hard_expiry_kw())
     return Watchdog(
         transport if transport is not None else CancelOnlyTransport(),
         asserter_for(st, who=os.getenv("L5_WATCHDOG_WHO", "l5-watchdog")),
@@ -1587,7 +1734,16 @@ def from_env(*, transport: Any = None, store: Any = None) -> Watchdog:
         cancel_enabled=str(
             os.getenv("L5_WATCHDOG_CANCEL", "")).strip().upper() == "YES",
         oracle=oracle_from_env(),
-        managed_lanes=_managed_lanes_from_env())
+        managed_lanes=_managed_lanes_from_env(),
+        **_hard_expiry_kw())
+
+
+def _hard_expiry_kw() -> Dict[str, Any]:
+    return {"btc5m_hard_expiry": btc5m_hard_expiry_from_env(),
+            "hard_expiry_grace_s": _float_env(
+                BTC5M_HARD_EXPIRY_GRACE_ENV, DEFAULT_HARD_EXPIRY_GRACE_S),
+            "late_submit_tolerance": int(_float_env(
+                BTC5M_LATE_TOLERANCE_ENV, DEFAULT_LATE_SUBMIT_TOLERANCE))}
 
 
 def oracles_of(oracle: Any) -> List[Any]:

@@ -361,7 +361,9 @@ def test_both_paths_share_one_cancel_implementation(tmp_path):
              if isinstance(n, ast.Call)
              and isinstance(n.func, ast.Attribute)
              and n.func.attr == "_cancel_targets"]
-    assert len(calls) == 2, "exactly two callers, one implementation"
+    # three callers since the BTC5m hard-expiry port (age path, emergency
+    # path, hard-expiry path) -- all through the ONE implementation below
+    assert len(calls) == 3, "exactly three callers, one implementation"
     bodies = [n for n in ast.walk(tree)
               if isinstance(n, ast.FunctionDef)
               and n.name == "_cancel_targets"]
