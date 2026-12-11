@@ -1,0 +1,37 @@
+{
+  "campaign_id": "btc5m-acab-PLACEHOLDER",
+  "t0_utc": "2099-01-01T00:00:00Z",
+  "windows": 24,
+  "campaign_document_sha256": "a3d19cf9cd077cfc8d7cdd1dae75e588ca4d2ea889c3522ee243d113b57e11ba",
+  "variables": {
+    "L5_BTC5M_ACCUMULATION_DOC_SHA256": "a3d19cf9cd077cfc8d7cdd1dae75e588ca4d2ea889c3522ee243d113b57e11ba",
+    "L5_PERSISTENT_ENVELOPE": "{\"approved\":true,\"mode\":\"PERSISTENT\",\"deployment\":\"<L5_DEPLOYMENT_ID>\",\"strategies\":[\"STRADDLE\",\"ACCUMULATE\"],\"series\":[\"cpc-btc-updown-5m-\"],\"taker_allowed\":false,\"max_aggregate_usd\":\"2.00\",\"max_per_market_usd\":\"2.00\",\"max_daily_loss_usd\":\"5.00\",\"expires_utc\":\"2099-01-01T02:00:00Z\",\"nonce\":\"btc5m-acab-PLACEHOLDER-env-1a6e96a2\"}",
+    "L5_CAMPAIGN_APPROVAL_BTC5M": "{\"approved\":true,\"nonce\":\"btc5m-acab-PLACEHOLDER-appr-eed28535\",\"series\":\"cpc-btc-updown-5m-\",\"issued_utc\":\"2098-12-31T23:40:00Z\",\"expires_utc\":\"2099-01-01T02:00:00Z\",\"starts_utc\":\"2099-01-01T00:00:00Z\",\"last_open_utc\":\"2099-01-01T01:55:00Z\",\"window_starts\":[\"2099-01-01T00:00:00Z\",\"2099-01-01T00:05:00Z\",\"2099-01-01T00:10:00Z\",\"2099-01-01T00:15:00Z\",\"2099-01-01T00:20:00Z\",\"2099-01-01T00:25:00Z\",\"2099-01-01T00:30:00Z\",\"2099-01-01T00:35:00Z\",\"2099-01-01T00:40:00Z\",\"2099-01-01T00:45:00Z\",\"2099-01-01T00:50:00Z\",\"2099-01-01T00:55:00Z\",\"2099-01-01T01:00:00Z\",\"2099-01-01T01:05:00Z\",\"2099-01-01T01:10:00Z\",\"2099-01-01T01:15:00Z\",\"2099-01-01T01:20:00Z\",\"2099-01-01T01:25:00Z\",\"2099-01-01T01:30:00Z\",\"2099-01-01T01:35:00Z\",\"2099-01-01T01:40:00Z\",\"2099-01-01T01:45:00Z\",\"2099-01-01T01:50:00Z\",\"2099-01-01T01:55:00Z\"],\"max_windows\":24,\"max_total_exposure_usd\":\"2.00\",\"max_daily_loss_usd\":\"5.00\"}",
+    "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN": "{\"class\":\"BEHAVIOUR_PROBE_CAMPAIGN_EV_UNPROVEN\",\"acknowledgement\":\"ENTRY EV IS UNPROVEN. NO PAIRING RATE HAS BEEN MEASURED OR IS ASSERTED. EVERY LISTED WINDOW IS EXPECTED TO LOSE MONEY, UP TO max_window_loss_usd EACH AND max_campaign_loss_usd IN TOTAL.\",\"entry_ev\":\"UNPROVEN\",\"markets\":[\"cpc-btc-updown-5m-2099-01-01-0000z\",\"cpc-btc-updown-5m-2099-01-01-0005z\",\"cpc-btc-updown-5m-2099-01-01-0010z\",\"cpc-btc-updown-5m-2099-01-01-0015z\",\"cpc-btc-updown-5m-2099-01-01-0020z\",\"cpc-btc-updown-5m-2099-01-01-0025z\",\"cpc-btc-updown-5m-2099-01-01-0030z\",\"cpc-btc-updown-5m-2099-01-01-0035z\",\"cpc-btc-updown-5m-2099-01-01-0040z\",\"cpc-btc-updown-5m-2099-01-01-0045z\",\"cpc-btc-updown-5m-2099-01-01-0050z\",\"cpc-btc-updown-5m-2099-01-01-0055z\",\"cpc-btc-updown-5m-2099-01-01-0100z\",\"cpc-btc-updown-5m-2099-01-01-0105z\",\"cpc-btc-updown-5m-2099-01-01-0110z\",\"cpc-btc-updown-5m-2099-01-01-0115z\",\"cpc-btc-updown-5m-2099-01-01-0120z\",\"cpc-btc-updown-5m-2099-01-01-0125z\",\"cpc-btc-updown-5m-2099-01-01-0130z\",\"cpc-btc-updown-5m-2099-01-01-0135z\",\"cpc-btc-updown-5m-2099-01-01-0140z\",\"cpc-btc-updown-5m-2099-01-01-0145z\",\"cpc-btc-updown-5m-2099-01-01-0150z\",\"cpc-btc-updown-5m-2099-01-01-0155z\"],\"issued_utc\":\"2098-12-31T23:40:00Z\",\"expires_utc\":\"2099-01-01T02:00:00Z\",\"max_window_loss_usd\":\"0.50\",\"max_campaign_loss_usd\":\"2.00\",\"nonce\":\"btc5m-acab-PLACEHOLDER-probe-bc3f468a\",\"completion\":\"PAYOFF_AWARE_BOUNDED\",\"accumulation\":\"ALL_WINDOWS\"}",
+    "L5_BTC5M_CAMPAIGN_LOSS_HALT": "{\"campaign_id\":\"btc5m-acab-PLACEHOLDER\",\"started_utc\":\"2098-12-31T23:40:00Z\",\"issued_utc\":\"2098-12-31T23:40:00Z\",\"expires_utc\":\"2099-01-01T02:00:00Z\",\"max_loss_usd\":\"2.00\",\"venue_results\":{},\"stop_consecutive_losses\":3,\"stop_loss_per_window_usd\":\"0.15\"}",
+    "L5_BTC5M_NOT_AFTER": "2099-01-01T02:00:00Z",
+    "L5_LIVE_AUTH_NOT_AFTER": "2099-01-01T02:00:00Z",
+    "L5_LIVE_AUTH_MAX_WINDOWS": "24",
+    "L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD": "0.50",
+    "L5_WINDOW_BUDGET_EXACT": "ON",
+    "L5_BTC5M_DYNAMIC_SIZING": "OFF",
+    "L5_BTC5M_TAKER_COMPLETION": "NO",
+    "L5_BTC5M_DYNAMIC_ACCUM": "ON",
+    "L5_BTC5M_ADAPTIVE_COMPLETION": "ALTERNATE",
+    "L5_BTC5M_AC_LOSS_BUDGET_USD": "0.05",
+    "L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD": "0.40",
+    "L5_BTC5M_MAX_ORDERS_PER_WINDOW": "40",
+    "L5_LIVE_AUTH_MAX_SUBMISSIONS": "960",
+    "L5_LIVE_AUTH_MAX_REPLACE": "960"
+  },
+  "also": {
+    "L5_BTC5M_CAMPAIGN": "ON",
+    "L5_BTC5M_ACCUMULATION": "ALL",
+    "PMUS_Q1_ARM": "owner sets it equal to the existing PMUS_Q1_SESSION_ID; never printed here",
+    "note": "generated offline; arms nothing. Owner approval for an exact SHA is required before any value is set."
+  },
+  "validation": {
+    "ok": true,
+    "failures": []
+  }
+}

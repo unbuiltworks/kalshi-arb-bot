@@ -246,7 +246,13 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           dynamic_accum: bool = False, dynamic_valuation: str = None,
           exposure_usd=None, daily_loss_usd=None, unmatched_usd=None,
           orders_per_window=None, max_submissions=None, max_replace=None,
-          stop_k=None, stop_usd=None) -> dict:
+          stop_k=None, stop_usd=None, adaptive_completion=None,
+          ac_budget_usd=None) -> dict:
+    if adaptive_completion not in (None, "ALTERNATE", "ON"):
+        raise SystemExit("--adaptive-completion is ALTERNATE or ON")
+    if adaptive_completion and ac_budget_usd is None:
+        raise SystemExit("--adaptive-completion needs an explicit "
+                         "--ac-budget-usd (the owner's approved value)")
     loss, wloss = loss_limits(loss_usd, window_loss_usd)
     expo = exposure_limit(exposure_usd)
     daily = daily_limit(daily_loss_usd, loss, expo)
@@ -347,6 +353,10 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         **({"L5_BTC5M_HYBRID_EXEC": hybrid,
             "L5_BTC5M_HYBRID_TAKER_POLICY": "LOCK"} if hybrid else {}),
         **({"L5_BTC5M_DYNAMIC_ACCUM": "ON"} if dynamic_accum else {}),
+        # arm B (release candidate adaptive completion); default absent = A
+        **({"L5_BTC5M_ADAPTIVE_COMPLETION": adaptive_completion,
+            "L5_BTC5M_AC_LOSS_BUDGET_USD": str(D(str(ac_budget_usd)))}
+           if adaptive_completion else {}),
         **({"L5_BTC5M_DYNAMIC_ACCUM_VALUATION": dynamic_valuation}
            if dynamic_valuation else {}),
         **({"L5_BTC5M_RECORDER_GATE": "ON",
@@ -483,6 +493,12 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
         bad.append(("accum_selection", None, "INVALID"))
     if pkg.get("L5_BTC5M_HYBRID_EXEC") not in (None, "A", "C"):
         bad.append(("hybrid_exec", None, "INVALID"))
+    if pkg.get("L5_BTC5M_ADAPTIVE_COMPLETION") is not None:
+        _acb = D(str(pkg.get("L5_BTC5M_AC_LOSS_BUDGET_USD")))
+        if pkg["L5_BTC5M_ADAPTIVE_COMPLETION"] not in ("ALTERNATE", "ON"):
+            bad.append(("adaptive_completion", None, "INVALID"))
+        if not (D("0") <= _acb <= D(MAX_WINDOW_LOSS_CEILING_USD)):
+            bad.append(("ac_budget", None, "OUTSIDE_WINDOW_LOSS"))
     na = X._parse_utc(pkg["L5_BTC5M_NOT_AFTER"])
     if na != starts[-1] + WINDOW:
         bad.append(("not_after", None, "NOT_THE_LAST_WINDOW_END"))
@@ -672,6 +688,12 @@ def main(argv=None) -> int:
     ap.add_argument("--selective-taker", action="store_true",
                     help="separately-authorized config: envelope "
                          "taker_allowed + completion-only taker vars")
+    ap.add_argument("--adaptive-completion", default=None,
+                    choices=["ALTERNATE", "ON"],
+                    help="arm B: L5_BTC5M_ADAPTIVE_COMPLETION (ALTERNATE = "
+                         "odd windows B, even windows A)")
+    ap.add_argument("--ac-budget-usd", default=None,
+                    help="L5_BTC5M_AC_LOSS_BUDGET_USD (inside window loss)")
     a = ap.parse_args(argv)
     if a.accumulation_all:
         if a.accumulation:
@@ -711,7 +733,9 @@ def main(argv=None) -> int:
                 orders_per_window=a.orders_per_window,
                 max_submissions=a.max_submissions, max_replace=a.max_replace,
                 stop_k=a.stop_consecutive_losses,
-                stop_usd=a.stop_loss_per_window_usd)
+                stop_usd=a.stop_loss_per_window_usd,
+                adaptive_completion=a.adaptive_completion,
+                ac_budget_usd=a.ac_budget_usd)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
