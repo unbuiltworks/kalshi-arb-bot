@@ -377,6 +377,8 @@ HALT_ORDER = "ORDER_UNCERTAIN"      # cleared by a clean read of every such orde
 HALT_WRITE = "LEDGER_WRITE"         # cleared by the next write that succeeds
 HALT_LEDGER = "LEDGER"              # unreadable at load: never cleared here
 
+#: sidecar written beside the ledger once one exists; see `_load`
+HISTORY_MARKER_SUFFIX = ".history"
 LEDGER_VERSION = 1
 #: a cancel already sent is sent again only after this long without a
 #: terminal read, or at once when the previous attempt raised
@@ -2676,7 +2678,14 @@ class Btc5mExecutor:
             with open(self.ledger_path, "r", encoding="utf-8") as fh:
                 raw = fh.read()
         except FileNotFoundError:
-            return                                    # a fresh ledger
+            # A MISSING LEDGER IS ONLY A FRESH ONE ON A VOLUME THAT NEVER
+            # HELD ONE. The history marker is written beside the ledger the
+            # first time a ledger exists; if it is here and the ledger is
+            # not, the file disappeared, and an empty ledger would silently
+            # reset the consecutive-loss stop and campaign loss history.
+            if os.path.exists(self._history_marker_path()):
+                self._fail_ledger("LEDGER_UNREADABLE:MISSING_WITH_HISTORY")
+            return                                    # a true first boot
         except OSError as exc:
             self._fail_ledger("LEDGER_UNREADABLE:%s" % type(exc).__name__)
             return
@@ -2685,6 +2694,8 @@ class Btc5mExecutor:
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             self._fail_ledger("LEDGER_UNREADABLE:%s" % type(exc).__name__)
             return
+        # a ledger that predates the marker gets one now
+        self._ensure_history_marker()
         try:
             if self._restate_fill_costs_from_venue():
                 self._save_or_halt()
@@ -2839,6 +2850,27 @@ class Btc5mExecutor:
         except OSError:
             pass                    # the file itself is already fsynced
         self._on_disk = text
+        self._ensure_history_marker()
+
+    def _history_marker_path(self) -> str:
+        return self.ledger_path + HISTORY_MARKER_SUFFIX
+
+    def _ensure_history_marker(self) -> None:
+        """Record, once and durably, that a ledger has existed here. Never
+        removed by this code. Best effort: a marker that cannot be written
+        only leaves the pre-fix behaviour (missing == fresh) in place."""
+        mp = self._history_marker_path()
+        if os.path.exists(mp):
+            return
+        try:
+            with open(mp, "w", encoding="utf-8") as fh:
+                fh.write("a ledger has existed at %s; if it is missing the "
+                         "executor fails closed\n" % os.path.basename(
+                             self.ledger_path))
+                fh.flush()
+                os.fsync(fh.fileno())
+        except OSError:
+            pass
 
     def _save_or_halt(self) -> bool:
         """Write the ledger. A failure halts submissions until a later write

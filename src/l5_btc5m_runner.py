@@ -379,6 +379,41 @@ def demote_stale_armed(armed: Any, now: dt.datetime
                      "removed; trading needs a ceremony that succeeds")}
 
 
+#: the ONLY ceremony refusal that the same boot may retry after the stale
+#: ARMED was written down: the refusal was caused by that stored ARMED and
+#: by nothing in the documents now in force.
+REARM_AFTER_DEMOTION_REASONS = frozenset({"ARMED_FOR_ANOTHER_CAMPAIGN"})
+
+
+def rearm_after_superseded(armed: Any, stale: Any, ceremony: Any
+                           ) -> Optional[Dict[str, Any]]:
+    """Run the owner ceremony ONCE more, in this boot, after a stored ARMED
+    belonging to ANOTHER campaign was demoted to MONITOR.
+
+    THE GAP THIS CLOSES (2026-12-10, windows 23:00-23:20Z lost). A new
+    campaign package was set while the volume still held ARMED for the
+    previous campaign. The ceremony refused ARMED_FOR_ANOTHER_CAMPAIGN,
+    `demote_stale_armed` wrote MONITOR, and the lane then needed a SECOND
+    restart to arm -- which came after the first window and was refused
+    CAMPAIGN_ALREADY_STARTED.
+
+    WHAT IT DOES NOT WEAKEN. It retries only after that one refusal and
+    only after the demotion write succeeded. The retry is the unchanged
+    `enter_armed`, so every check still applies to the new documents:
+    envelope validity, approval, limits, first window still ahead, and a
+    LATCH (HALTED/STOPPED) still refuses -- the demotion only ever reads
+    ARMED, so a latch cannot reach here at all. Returns None when there is
+    nothing to retry, else the ceremony's result.
+    """
+    if not isinstance(armed, Mapping) or armed.get("ok") is not False:
+        return None
+    if armed.get("reason") not in REARM_AFTER_DEMOTION_REASONS:
+        return None
+    if not isinstance(stale, Mapping) or stale.get("demoted") is not True:
+        return None
+    return ceremony()
+
+
 def resident_state_fields() -> Dict[str, Any]:
     """The stored state, for the resident line. Never raises.
 
@@ -5658,17 +5693,22 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         emit("L5_BTC5M_STORED_STATE", {"readable": False,
                                        "reason": type(_exc).__name__})
     _armed: Any = None
+    _ceremony: Any = None
     if (os.getenv(PMODE.ENVELOPE_ENV) or "").strip() and plan["markets"]:
         _first = window_start(plan["markets"][0])
-        _armed = PMODE.enter_armed(
+        _ceremony_kw = dict(
             #: THE SAME VARIABLE THE AUTHORIZATION GATE READS. The fleet
             #: maps each lane's `L5_CAMPAIGN_APPROVAL_<STRATEGY>` into its
             #: child as this one, so resolving it any other way here could
             #: arm against a document the gate does not use.
             raw_campaign=os.getenv(AUTH.CAMPAIGN_APPROVAL_ENV),
             first_window_utc=_first,
-            not_after_utc=(os.getenv(X.NOT_AFTER_ENV) or "").strip(),
-            now=dt.datetime.now(UTC))
+            not_after_utc=(os.getenv(X.NOT_AFTER_ENV) or "").strip())
+        _armed = PMODE.enter_armed(**_ceremony_kw, now=dt.datetime.now(UTC))
+        #: the identical ceremony, re-run with a fresh clock -- used only by
+        #: `rearm_after_superseded` below
+        _ceremony = lambda: PMODE.enter_armed(                 # noqa: E731
+            **_ceremony_kw, now=dt.datetime.now(UTC))
         emit("L5_BTC5M_ARM", {k: v for k, v in _armed.items()
                               if k not in ("scope", "written")})
         if not _armed.get("ok"):
@@ -5689,6 +5729,21 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             #: it could not be removed, so this process must not go on to
             #: a loop that would honour it
             return 0
+        #: A STORED ARMED FOR ANOTHER CAMPAIGN, NOW DEMOTED: the documents
+        #: in force get their ceremony in THIS boot, not the next one.
+        if _ceremony is not None:
+            try:
+                _re = rearm_after_superseded(_armed, _stale, _ceremony)
+            except BaseException as _exc:                      # noqa: BLE001
+                if isinstance(_exc, (KeyboardInterrupt, SystemExit)):
+                    raise
+                _re = {"ok": False, "armed": False,
+                       "reason": "REARM_FAILED:%s" % type(_exc).__name__}
+            if _re is not None:
+                emit("L5_BTC5M_REARM_AFTER_SUPERSEDED",
+                     {k: v for k, v in _re.items()
+                      if k not in ("scope", "written")})
+                _armed = _re
 
     #: ============== PERSISTENT MODE TAKES OVER THE LOOP ===============
     #:

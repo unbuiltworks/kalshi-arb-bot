@@ -592,3 +592,83 @@ def test_the_demotion_runs_after_the_ceremony_and_before_the_loop():
     c = src.index("PERSISTENT MODE TAKES OVER THE LOOP")
     assert a < b < c
     assert src.count("_stale = demote_stale_armed(") == 1
+
+
+# ================= A SUPERSEDED ARMED IS DEMOTED AND THE NEW CAMPAIGN ARMS
+#                   IN THE SAME BOOT (2026-12-10, windows 23:00-23:20Z lost)
+
+def _new_docs(monkeypatch):
+    env = envelope(nonce="a-different-envelope-2")
+    camp = campaign(nonce="b5m-a-different-campaign-0002")
+    set_docs(monkeypatch, env=env, camp=camp)
+    return lambda now=NOW: P.enter_armed(
+        raw_campaign=camp, first_window_utc=FIRST, not_after_utc=END,
+        now=now)
+
+
+def test_superseded_armed_is_demoted_then_new_campaign_arms_same_boot(
+        old_armed, monkeypatch):
+    ceremony = _new_docs(monkeypatch)
+    first = ceremony()
+    assert first["reason"] == "ARMED_FOR_ANOTHER_CAMPAIGN"
+    stale = RUN.demote_stale_armed(first, NOW)
+    assert stale["demoted"] is True
+    again = RUN.rearm_after_superseded(first, stale, ceremony)
+    assert again["ok"] is True and again["already"] is False
+    st = P.read_state(old_armed)
+    assert st["state"] == P.ARMED
+    assert st["detail"]["latch_digest"] == P.arm_digest(
+        envelope(nonce="a-different-envelope-2"),
+        campaign(nonce="b5m-a-different-campaign-0002"))
+
+
+def test_rearm_still_refuses_a_new_campaign_already_started(
+        old_armed, monkeypatch):
+    ceremony = _new_docs(monkeypatch)
+    late = FIRST + dt.timedelta(minutes=1)
+    first = ceremony(now=late)
+    # the envelope/campaign are still valid; the window check runs first
+    assert first["ok"] is False
+    stale = RUN.demote_stale_armed(first, late)
+    again = RUN.rearm_after_superseded(first, stale, lambda: ceremony(late))
+    if first["reason"] == "ARMED_FOR_ANOTHER_CAMPAIGN":
+        assert again["ok"] is False
+    else:
+        assert again is None
+    assert P.read_state(old_armed)["state"] == P.MONITOR
+
+
+@pytest.mark.parametrize("reason", [
+    "CAMPAIGN_ALREADY_STARTED", "CAMPAIGN_NOT_APPROVED", "STATE_HALTED",
+    "STATE_STOPPED", "ENVELOPE:ENVELOPE_EXPIRED",
+])
+def test_no_retry_for_any_other_refusal(reason):
+    called = []
+    out = RUN.rearm_after_superseded(
+        {"ok": False, "reason": reason}, {"demoted": True},
+        lambda: called.append(1))
+    assert out is None and called == []
+
+
+@pytest.mark.parametrize("stale", [None, {"demoted": False},
+                                   {"kept": True, "state": "ARMED"}])
+def test_no_retry_unless_the_demotion_was_written(stale):
+    called = []
+    out = RUN.rearm_after_superseded(
+        {"ok": False, "reason": "ARMED_FOR_ANOTHER_CAMPAIGN"}, stale,
+        lambda: called.append(1))
+    assert out is None and called == []
+
+
+@pytest.mark.parametrize("latch", [P.HALTED, P.STOPPED])
+def test_a_latch_is_never_cleared_by_the_retry(tmp_path, monkeypatch, latch):
+    p = str(tmp_path / "state.json")
+    monkeypatch.setenv(P.STATE_PATH_ENV, p)
+    monkeypatch.setenv(P.DEPLOYMENT_ENV, SHA)
+    assert P.write_state(latch, why="test", now=NOW)["ok"]
+    ceremony = _new_docs(monkeypatch)
+    first = ceremony()
+    assert first["reason"] == "STATE_%s" % latch
+    assert RUN.demote_stale_armed(first, NOW) is None
+    assert RUN.rearm_after_superseded(first, None, ceremony) is None
+    assert P.read_state(p)["state"] == latch

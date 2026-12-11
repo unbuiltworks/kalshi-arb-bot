@@ -928,6 +928,41 @@ class TestRestart:
         assert path.read_text() == text
 
 
+    def test_a_missing_ledger_with_history_fails_closed(self, rig, armed):
+        opened(rig)
+        assert os.path.exists(rig.path + X.HISTORY_MARKER_SUFFIX)
+        os.remove(rig.path)
+        n = len(rig.venue.sent)
+        again = rig.restart()
+        assert again.halted_reason == "LEDGER_UNREADABLE:MISSING_WITH_HISTORY"
+        assert again.settled_history() is None
+        assert X.campaign_loss_verdict({}, again.settled_history(),
+                                       T0)["ok"] is False
+        assert again.arming_refusal(MARKET, T0).startswith("LEDGER_HALTED:")
+        rep = rig.tick().step()
+        assert rep["action"] == "HALTED" and rep["placed"] == []
+        assert len(rig.venue.sent) == n
+        assert not os.path.exists(rig.path)          # never recreated
+
+    def test_a_ledger_that_predates_the_marker_gets_one_at_load(
+            self, tmp_path, armed):
+        path = tmp_path / "btc5m" / "ledger.json"
+        path.parent.mkdir()
+        path.write_text(json.dumps({"version": 1, "orders": {},
+                                    "inventory": {}, "settled": {}}))
+        r = Rig(tmp_path)
+        assert r.ex.halted_reason is None
+        assert os.path.exists(str(path) + X.HISTORY_MARKER_SUFFIX)
+        os.remove(path)
+        assert r.restart().halted_reason.startswith("LEDGER_UNREADABLE")
+
+    def test_a_true_first_boot_on_an_empty_volume_is_allowed(self, rig, armed):
+        assert rig.ex.halted_reason is None
+        assert not os.path.exists(rig.path + X.HISTORY_MARKER_SUFFIX)
+        opened(rig)
+        assert rig.sent() == [FIRST]
+
+
 # ======================================================================
 # 6. END OF WINDOW AND SETTLEMENT
 # ======================================================================
