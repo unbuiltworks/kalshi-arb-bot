@@ -1,0 +1,11 @@
+| group (dropped as no_positive_conservative_ev, unique cluster x side) | n | settled value/ct, all | n touched within 60s (proxy fill) | settled value/ct, touched |
+|---|---|---|---|---|
+| all | 317 | -0.0452 | 220 | -0.1031 |
+| FCV fair - px > 0 | 48 | -0.0271 | 39 | -0.0046 |
+| FCV fair - px <= 0 | 269 | -0.0484 | 181 | -0.1243 |
+| mid - px >= 0.02 | 0 |
+| mid - px < 0.02 | 317 | -0.0452 | 220 | -0.1031 |
+| px <= 0.20 | 12 | +0.2733 | 9 | +0.0833 |
+| role open | 40 | -0.0357 | 29 | -0.0493 |
+| role != open | 277 | -0.0466 | 191 | -0.1113 |
+windows: 22
