@@ -50,3 +50,13 @@ other value fails closed (`DACC_MAKER_IMPROVE_CONFIG_INVALID`). Tests: `tests/te
 
 No maker-execution variant measured here changes the total by more than noise. **No execution rule
 is established by this.**
+
+## Pre-lock acquisition (coordinator midpoint note; `mx_lock.py`)
+
+Time to the first lock (both sides held): 14:00Z median **39 s** (7/8 windows locked; 1435z never
+locked, with BOOK_UNUSABLE in 24 steps), fcvab24 median **49 s** (22/23). Before the lock: 2–4
+placements. The first fill comes at 19–27 s. Pre-lock execution is not slow. What stays small
+pre-lock is size: multiplier 1, NO_LOCKED_PAIR. That is a sizing choice (base clip /
+`L5_BTC5M_DYN_OPEN`, already on a6c3a24e), not a maker-execution one, and it needs a limit/arm
+decision by the owner. After a fill, re-quoting waits on the one-outstanding-order rule
+(median 39–47 s gap, see 5).
