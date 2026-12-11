@@ -1,0 +1,65 @@
+{
+ "prop": {
+  "n_live": 13,
+  "n_sole_side": 6,
+  "rate_med_sole": 1.565,
+  "rate_med_crowded": 0.0133,
+  "rate_share_from_sole": 0.995,
+  "breakeven_markout_cents_per_fill": {
+   "0.25": {
+    "sole_med_c": 626.0,
+    "crowd_med_c": 5.32
+   },
+   "1.0": {
+    "sole_med_c": 156.5,
+    "crowd_med_c": 1.33
+   },
+   "4.0": {
+    "sole_med_c": 39.12,
+    "crowd_med_c": 0.33
+   }
+  }
+ },
+ "other_derivative": {
+  "n_live": 12,
+  "n_sole_side": 6,
+  "rate_med_sole": 0.1708,
+  "rate_med_crowded": 0.0756,
+  "rate_share_from_sole": 0.778,
+  "breakeven_markout_cents_per_fill": {
+   "0.25": {
+    "sole_med_c": 68.32,
+    "crowd_med_c": 30.24
+   },
+   "1.0": {
+    "sole_med_c": 17.08,
+    "crowd_med_c": 7.56
+   },
+   "4.0": {
+    "sole_med_c": 4.27,
+    "crowd_med_c": 1.89
+   }
+  }
+ },
+ "moneyline": {
+  "n_live": 14,
+  "n_sole_side": 5,
+  "rate_med_sole": 0.2241,
+  "rate_med_crowded": 0.0018,
+  "rate_share_from_sole": 0.838,
+  "breakeven_markout_cents_per_fill": {
+   "0.25": {
+    "sole_med_c": 89.64,
+    "crowd_med_c": 0.72
+   },
+   "1.0": {
+    "sole_med_c": 22.41,
+    "crowd_med_c": 0.18
+   },
+   "4.0": {
+    "sole_med_c": 5.6,
+    "crowd_med_c": 0.04
+   }
+  }
+ }
+}
