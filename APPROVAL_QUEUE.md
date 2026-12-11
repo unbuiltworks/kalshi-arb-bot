@@ -1,4 +1,13 @@
-# Owner approval queue (consolidated) — updated 2026-12-11 05:45Z
+# Owner approval queue (consolidated) — updated 2026-12-11 20:30Z
+
+## Current state (2026-12-11 20:30Z)
+- Campaign btc5m-dsob24-20261211-1830z (release a6c3a24e, 18:30-20:30Z): every window closed with still_open []; no halt. Campaign-loss gate gross losses $0.0941 of $2.00 at 19:44Z (gross basis, losing rows only); UTC-day realized net +$0.1049 at 20:21Z (net basis, publisher). Gross vs net reported separately; final per-window settlement after all 24 resolve.
+- **Integrated release e8fe8226** (dev/l5-btc5m-integrated-2035) = a6c3a24e + seg sizing e3c32a05 + maker-exec A/B 039b2fd4 + deploy sequencing c7cfb94d. Clean merges. Full regression: 43 failures, byte-identical IDs to the a6c3a24e baseline (26400 passed). Timing test test_l5_shadow_ledger_retention 10/10 on both e8fe8226 and a6c3a24e (earlier failure was environmental). Candidate suites 98/98.
+- Safety review of the pre-arm gate: runs only before arming; ARM_OK requires a readable, fresh, not-halted record and then every existing arming/preflight/freshness/expiry check still runs; an asserted halt passes through to the existing latching path; REFUSE writes no state and exits (no relaunch); post-arm unreadable still latches. No limit touched.
+
+## Pending owner decision (20:30Z)
+1. Campaign btc5m-integ24-20261211-2045z on e8fe8226, 20:45-22:45Z, 24 windows, hard expiry 22:45Z: SEG_SIZING=ON (DYN_SIZE ON so sizing is identical in every window/arm), MAKER_EXEC=FACTORIAL (slug-seeded, durable across campaigns), sequencing gate default 120 s. Limits unchanged (exposure 2.00, daily 5.00, window 0.50, unmatched 0.40, campaign 2.00, stop 3x<=-0.15, 40 orders/window, 960/960), maker-only, taker NO, Sports locked. Nonces in the package; not deployed or armed.
+
 
 Nothing below is applied unless marked done. Every item needs explicit owner approval, in your own words, for an exact SHA.
 Account figures are kept out of this public file.
