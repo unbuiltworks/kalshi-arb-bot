@@ -182,7 +182,13 @@ def test_an_expired_document_submits_nothing(rig, monkeypatch):
     monkeypatch.setenv(X.CAMPAIGN_LOSS_HALT_ENV, json.dumps(d))
     steps = wander(rig, 3)
     assert rig.venue.sent == []
-    assert "CAMPAIGN_LOSS_HALT:CAMPAIGN_LOSS_HALT_EXPIRED" in _reasons(steps)
+    assert sum(s["placed"] for s in steps) == 0
+    #: since the hard expiry (2026-12-11) the expired document is one of
+    #: the deadlines folded into the effective expiry: the executor latches
+    #: MONITOR before any order is attempted, so the old per-order refusal
+    #: no longer appears. Either path is fail-closed.
+    latched = getattr(rig.ex, "_hard_expiry_state", None)
+    assert latched, "hard expiry should latch on an expired document"
 
 
 def test_a_budget_spent_on_an_earlier_day_still_stops_it_after_a_restart(
