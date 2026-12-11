@@ -52,6 +52,7 @@ from src import l5_btc5m_execution as X
 from src import l5_persistent_mode as PMODE
 from src import l5_shared_reservation as RESV
 from src import l5_account_canonical as CANON
+from src import l5_account_snapshot as SNAP
 from src import l5_venue_authoritative as VAUTH
 from src import l5_live_safety as SAFE
 from src import l5_order_registry_server as REG
@@ -1101,6 +1102,65 @@ def prearm_watchdog_gate(halt_fn: Callable[[], Mapping[str, Any]],
                     "attempts": attempts, "waited_s": round(waited, 1),
                     "wait_bound_s": wait_s, "latch_written": False}
         sleep(poll_s)
+
+
+#: PRE-ARM LIFETIME HEADROOM GATE (default ON). Arming is refused unless the
+#: account service's canonical snapshot (`l5-account-risk-snapshot/1`, read
+#: through the shared byte-identical reader `l5_account_snapshot`) is
+#: present, fresh, RECONCILED and states positive new-exposure headroom
+#: (the least of lifetime/daily/drawdown/equity headroom). Like the
+#: watchdog gate it writes no state: a refusal is not a halt and not a
+#: latch. It sets no limit: every figure is the snapshot's own. Only the
+#: exact value "0" turns it off.
+PREARM_HEADROOM_ENV = "L5_BTC5M_PREARM_HEADROOM_GATE"
+
+
+def prearm_headroom_gate_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    e = os.environ if env is None else env
+    return str(e.get(PREARM_HEADROOM_ENV, "") or "").strip() != "0"
+
+
+def _fetch_json(url: str) -> Any:
+    with urllib.request.urlopen(url, timeout=3.0) as r:        # noqa: S310
+        return json.loads(r.read().decode("utf-8"))
+
+
+def prearm_headroom_gate(*, url: str, now: dt.datetime,
+                         fetch: Optional[Callable[[str], Any]] = None
+                         ) -> Dict[str, Any]:
+    """{"verdict": "ARM_OK" | "REFUSE", "reason": ...}. Never writes state.
+
+    REFUSE on: no URL, unreadable document, no snapshot, a snapshot the
+    shared reader refuses (stale, hash, sequence, inconsistent, headroom
+    <= 0), or a reconciliation status other than exactly RECONCILED (the
+    reader alone also accepts RESERVED; this gate does not)."""
+    def no(reason: str, **kw: Any) -> Dict[str, Any]:
+        return dict(kw, verdict="REFUSE", reason=reason,
+                    latch_written=False)
+
+    if not url:
+        return no("ACCOUNT_SNAPSHOT:URL_NOT_SET", env=RISK_URL_ENV)
+    try:
+        doc = (fetch or _fetch_json)(url)
+    except Exception as exc:                                   # noqa: BLE001
+        return no("ACCOUNT_SNAPSHOT:UNREADABLE:%s" % type(exc).__name__)
+    v = SNAP.evaluate(doc, now=now, max_age_s=RISK_MAX_AGE_S)
+    keep = {k: v.get(k) for k in (
+        "sequence", "age_s", "content_sha256", "reconciliation_status",
+        "reconciliation_reasons", "binding", "headroom_usd",
+        "lifetime_headroom_usd", "conservative_lifetime_usd",
+        "unresolved_reserve_usd", "reported") if k in v}
+    if not v.get("ok"):
+        return no(str(v.get("reason")), **keep)
+    if v.get("reconciliation_status") != SNAP.RECONCILED:
+        return no("ACCOUNT_SNAPSHOT:RECONCILIATION_%s"
+                  % str(v.get("reconciliation_status"))[:24], **keep)
+    try:
+        if Decimal(str(v.get("lifetime_headroom_usd"))) <= 0:
+            return no("ACCOUNT_SNAPSHOT:NO_HEADROOM:LIFETIME", **keep)
+    except (InvalidOperation, ValueError):
+        return no("ACCOUNT_SNAPSHOT:FIGURES_UNREADABLE", **keep)
+    return dict(keep, verdict="ARM_OK", reason=None)
 
 
 def clear_latch_if_owner_asked(ex: Any, now: dt.datetime
@@ -6186,6 +6246,25 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                          "an L5_WATCHDOG_SWEEP with halt null, then "
                          "redeploy this lane manually")})
             return 0
+        #: PRE-ARM LIFETIME HEADROOM GATE: see `prearm_headroom_gate`.
+        if prearm_headroom_gate_on():
+            _hd = prearm_headroom_gate(
+                url=(os.getenv(RISK_URL_ENV) or "").strip(),
+                now=dt.datetime.now(UTC))
+            emit("L5_BTC5M_PREARM_HEADROOM", dict(
+                _hd, utc=dt.datetime.now(UTC).isoformat()))
+            if _hd["verdict"] != "ARM_OK":
+                emit("L5_BTC5M_NOT_ARMED", {
+                    "reason": "PREARM_HEADROOM_REFUSED:%s" % _hd.get("reason"),
+                    "latch_written": False,
+                    "note": ("refused before arming; no state written. "
+                             "Needs a fresh RECONCILED account snapshot "
+                             "with positive headroom, then a manual "
+                             "redeploy of this lane")})
+                return 0
+        else:
+            emit("L5_BTC5M_PREARM_HEADROOM", {
+                "verdict": "DISABLED", "env": PREARM_HEADROOM_ENV})
         _first = window_start(plan["markets"][0])
         _ceremony_kw = dict(
             #: THE SAME VARIABLE THE AUTHORIZATION GATE READS. The fleet
