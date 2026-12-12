@@ -1293,7 +1293,31 @@ def own_pending_reserve_context(ex: Any, now: dt.datetime,
         cov = covers or campaign_covers
         foreign = set(not_this_lane_markets())
         out: Dict[str, Dict[str, str]] = {}
-        for m in ex.pending_settlement():
+        #: fills the ledger holds and has not settled, PLUS markets with an
+        #: open order of ours: the venue (and so the publisher) can report a
+        #: fill before this lane's ledger books it, and the open order's
+        #: full unfilled notional below bounds that fill's cost
+        mkts = set(ex.pending_settlement())
+        led = ex._ledger                                       # noqa: SLF001
+        settled = led.get("settled") or {}
+        for r in led["orders"].values():
+            m = r.get("market")
+            if not m:
+                continue
+            if r.get("state") in X.OPEN:
+                mkts.add(str(m))
+            #: SETTLED HERE, NOT YET BOOKED BY THE PUBLISHER: the lane can
+            #: settle a window before the account journal books it, and the
+            #: journal keeps the RECENT_UNBOOKED row meanwhile. Listed at the
+            #: same pre-settlement worst case (fills only), and only while
+            #: its window closed within the grace -- older rows are not ours
+            #: to explain and fail closed.
+            elif m in settled and (_dec(r.get("filled_qty")) or D(0)) > 0:
+                ws = window_start(str(m))
+                if ws is not None and (now - ws).total_seconds() <= (
+                        WINDOW_S + RALLOW.OWN_PENDING_GRACE_S):
+                    mkts.add(str(m))
+        for m in sorted(mkts):
             if m in foreign or not cov(m, now):
                 continue
             legs = ex.inventory(m)
@@ -2142,6 +2166,29 @@ def account_aggregate(own: Mapping[str, Any], notional: Any,
 _VA_SEQ: Dict[str, Any] = {}
 
 
+#: the last reserve classification logged (process memory; a restart logs
+#: the current state once, which is a transition from "unknown")
+_RESERVE_CLS_LAST: Dict[str, Any] = {"sig": None}
+
+
+def _reserve_cls_changed(verdict: Mapping[str, Any]) -> bool:
+    """True only when the reserve classification differs from the last one
+    seen: a row appearing or disappearing, or a row's class/why/reason, or
+    the verdict, changing. Amounts are deliberately not part of it, so an
+    identical re-check (or a fill that moves a worst case) logs nothing."""
+    cls = verdict.get("classification") or []
+    sig = (bool(verdict.get("ok")), verdict.get("reason"),
+           tuple(sorted((str(c.get("market")), str(c.get("class")),
+                         str(c.get("why")), str(c.get("reason")))
+                        for c in cls if isinstance(c, Mapping))))
+    if not cls:
+        sig = None
+    if sig == _RESERVE_CLS_LAST["sig"]:
+        return False
+    _RESERVE_CLS_LAST["sig"] = sig
+    return True
+
+
 def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                  fetch: Optional[Callable[[str], Any]] = None,
                  own_pending: Optional[Callable[[], Any]] = None
@@ -2398,13 +2445,17 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                     _op = None
             _ra = reserve_allowlist_verdict(doc, now=now, own_pending=_op)
             out["reserve_allowlist"] = _ra
-            if _ra.get("classification"):
+            if _reserve_cls_changed(_ra):
                 emit("L5_BTC5M_RESERVE_CLASSIFICATION",
                      {"ok": bool(_ra.get("ok")), "reason": _ra.get("reason"),
                       "classification": _ra.get("classification"),
                       "own_pending_lane": _op})
             if not _ra.get("ok"):
                 return no("ACCOUNT_SNAPSHOT:%s" % _ra.get("reason"), **out)
+        elif _reserve_cls_changed({}):
+            emit("L5_BTC5M_RESERVE_CLASSIFICATION",
+                 {"ok": True, "reason": None, "classification": [],
+                  "cleared": True})
     return dict(out, ok=True, reason=None)
 
 

@@ -291,7 +291,8 @@ def profit_abc_vars(enabled, retain=None, accum=False, upside_spend="1"):
 
 
 def winwin_phased_vars(enabled, *, profit_abc=False, profit_accum=False,
-                       selective_taker=False, hybrid=None, mode=1):
+                       selective_taker=False, hybrid=None, mode=1,
+                       two_sided_open=False):
     """{} unless enabled. The phased Win-Win mode (src/l5_btc5m_winwin_seed.py,
     phased=`mode`: 1 PHASED, 2 PAIR aggregate pair acquisition; every other
     parameter at its module default): maker-only, it
@@ -305,8 +306,15 @@ def winwin_phased_vars(enabled, *, profit_abc=False, profit_accum=False,
         raise SystemExit("--winwin-phased is maker-only and exclusive with "
                          "--profit-abc / --profit-accum / --selective-taker"
                          " / --hybrid")
+    params = {"phased": int(mode)}
+    if two_sided_open:
+        #: DEFAULT OFF: the PAIR mode's two-sided resting open
+        #: (src/l5_btc5m_winwin_seed.py `propose_set`); PAIR mode only
+        if int(mode) != 2:
+            raise SystemExit("--two-sided-open needs --winwin-phased 2")
+        params["two_sided_open"] = True
     return {"L5_BTC5M_WINWIN_SEED": "ON",
-            "L5_BTC5M_WINWIN_SEED_PARAMS": json.dumps({"phased": int(mode)},
+            "L5_BTC5M_WINWIN_SEED_PARAMS": json.dumps(params,
                                                        sort_keys=True)}
 
 
@@ -314,6 +322,10 @@ def winwin_phased_vars(enabled, *, profit_abc=False, profit_accum=False,
 #: `Btc5mExecutor.arming_refusal` returns NOT_ARMED on every order while
 #: the transport preflight passes. Owner-set, listed in every arm set.
 EXECUTOR_ARM_VARS = {"L5_BTC5M_LIVE": "ARMED_BY_OWNER"}
+
+#: the per-side cost ceiling the PAIR mode's subset-risk check reads
+#: (L5_BTC5M_STRADDLE_MAX_SIDE_USD; only tightens, capped in the executor)
+SIDE_CAP_VARS = {"L5_BTC5M_STRADDLE_MAX_SIDE_USD": "1.20"}
 
 #: the controller switch (every step is DISABLED without it)
 CONTROLLER_VARS = {"L5_BTC5M_CONTROLLER": "ON"}
@@ -341,6 +353,7 @@ def arm_set(pkg: dict, also: dict) -> dict:
     out.update({k: v for k, v in also.items() if k not in ("note",
                                                            "PMUS_Q1_ARM")})
     out.update(EXECUTOR_ARM_VARS)
+    out.update(SIDE_CAP_VARS)
     out.update(CONTROLLER_VARS)
     out.update(LOCK_RELEASE_VARS)
     out.update(PMUS_ARM_REFERENCE)
@@ -850,13 +863,19 @@ def main(argv=None) -> int:
                          "(1 PHASED, default when no value; 2 PAIR) "
                          "(maker-only; exclusive with the other placing "
                          "modes and any taker path)")
+    ap.add_argument("--two-sided-open", action="store_true",
+                    help="with --winwin-phased 2: add two_sided_open=true "
+                         "to L5_BTC5M_WINWIN_SEED_PARAMS (default off)")
     a = ap.parse_args(argv)
+    if a.two_sided_open and a.winwin_phased != "2":
+        raise SystemExit("--two-sided-open needs --winwin-phased 2")
     _ww_vars = winwin_phased_vars(a.winwin_phased is not None,
                                   mode=int(a.winwin_phased or 1),
                                   profit_abc=a.profit_abc,
                                   profit_accum=a.profit_accum,
                                   selective_taker=a.selective_taker,
-                                  hybrid=a.hybrid)
+                                  hybrid=a.hybrid,
+                                  two_sided_open=a.two_sided_open)
     _abc_vars = profit_abc_vars(a.profit_abc, a.profit_lock_retain,
                                 a.profit_accum, a.profit_accum_upside_spend)
     _pl_vars = profit_lock_vars(a.profit_lock_retain)

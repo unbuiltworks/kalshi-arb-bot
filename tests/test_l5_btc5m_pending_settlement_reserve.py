@@ -55,6 +55,13 @@ def check(rows, own_pending, *, now=LIVE_NOW, e=None):
 LANE = {OWN: {"worst_case_usd": "0.30"}}
 
 
+@pytest.fixture(autouse=True)
+def _fresh_log_state():
+    R._RESERVE_CLS_LAST["sig"] = None
+    yield
+    R._RESERVE_CLS_LAST["sig"] = None
+
+
 # ------------------------------------------------------- the live sequence
 
 def test_live_sequence_strict_reproduces_the_block():
