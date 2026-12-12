@@ -34,6 +34,12 @@
   * A settlement audit against the venue (`VENUE_SETTLEMENT_PX`).
   * Use settlement-only realized labels.
 
+## Recommended candidate (2026-12-12): B = veto only
+
+* `--profit-lock-retain 1.0`, and **no** `--profit-accum`. Without that flag, `L5_BTC5M_PROFIT_ACCUM` is not emitted, so the feature stays OFF.
+* Configuration C (active accumulation) is **not** proposed for live. In the A/B/C replay it was indistinguishable from A, its FLOOR_RAISING fills were negative on the DYN_SIZE holdout, and its new orders rely on the fill model (RESULT.md §5).
+* If the owner chooses C anyway, the package would add `--profit-accum --profit-accum-upside-spend 0` (FLOOR_RAISING only), and the gates below are unchanged.
+
 ## Not included
 
-There is no two-sided opening arm, no DYN_SIZE replenishment, no taker completion, and no change to the opening or completion logic.
+There is no two-sided opening arm, no active accumulation (C), no DYN_SIZE replenishment, no taker completion, and no change to the opening or completion logic.

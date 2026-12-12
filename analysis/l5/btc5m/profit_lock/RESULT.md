@@ -305,3 +305,172 @@ Replay-vs-live gap (live tape − replay base, same windows):
 python3 analysis/l5/btc5m/profit_lock/tools/replay_profit_lock.py analysis/l5/btc5m/profit_lock/venue_settled_61.tsv <scratch>/sanitized
 python3 -m pytest -q tests/test_l5_btc5m_profit_lock.py
 ```
+
+## 5. Profit-funded active accumulation and the A/B/C replay (owner request, 2026-12-12)
+
+### Component (default OFF)
+
+* `src/l5_btc5m_profit_accum.py` (pure). Executor hook: `_profit_accum_step`, which runs only with `L5_BTC5M_PROFIT_ACCUM=ON`. Params come from `L5_BTC5M_PROFIT_ACCUM_PARAMS`. The Dockerfile copies the module.
+* Package flags: `--profit-accum [--profit-accum-upside-spend 0|1]`. The package refuses `--profit-accum` without `--profit-lock-retain`, because the veto is mandatory.
+* **Budget = reserved floor − retain_frac × hw**, computed only once hw > 0. The reservation covers every outstanding order (resting, cancel in flight, UNCERTAIN). The accumulation order itself is excluded only while it is being kept or replaced, and a replacement is placed only after the old order is terminal. So there is never more than one, and budget is never spent twice.
+* **Two candidate types, each classified on every decision** (`class` in the step trace):
+  * **FLOOR_RAISING**: the reserved floor rises. It needs no secured budget. It is sized by the light-side gap, `max_downside_usd` (0.20) and the existing unmatched cap. The usual case is a COMPLEMENT at `min(lot-derived px_max, light-side bid)`.
+  * **UPSIDE_SPEND**: the floor falls but stays ≥ retain_frac × hw, in exchange for positive EV at the mid. It draws **only** on the secured budget (q·px + fee ≤ budget). The usual case is a SWING, where a side's bid has moved cheap relative to the other side's unmatched lot cost. Setting `{"upside_spend": 0}` disables UPSIDE_SPEND on its own.
+* Every candidate is maker-only (price ≤ the side's bid). It passes the profit-lock veto inside `propose`, then again in the executor on the current state, then `_place`, which enforces all caps, the post-only guard and arming. Opening rules are unchanged.
+* It fails closed on stale or uncertain state: nothing is added, and our own resting accumulation order is still cancelled by exact id. With the flag OFF, reports are byte-identical.
+* **The accepted high-water conditions are now tested explicitly:**
+  * every admission decision reserves resting and cancel-in-flight orders before it is made (`n_reserved`; `floor_before` equals the reserved floor);
+  * after a restart the high-water equals the high-water before it, including when the current floor is below it (0.0405 < hw 0.068), and the verdict is the same.
+
+### Tests
+
+* `tests/test_l5_btc5m_profit_accum.py`: **27 passed**. It covers:
+  * asymmetric starts 20/80, 30/70, 40/60 and mirrors;
+  * reversal (swing capture);
+  * monotonic moves;
+  * partial fills with pending;
+  * the cancel race (fill after cancel is booked once);
+  * restart (no duplicate order);
+  * no opportunity, and too late in the window;
+  * budget exhaustion;
+  * the UPSIDE_SPEND switch;
+  * the veto, fuzzed over 400 states;
+  * flag-OFF parity;
+  * the two high-water conditions.
+* Package: 13 passed.
+* All targeted suites: **930 passed, 0 failed**: 767 from the original safety/preflight set, 64 package suites, and 99 profit-lock and accumulation tests.
+
+### A/B/C replay (`tools/replay_abc.py`, cef0ab41 rules, MODELLED)
+
+* A = the exact logged tape. For the PRIMARY set this is fcvab24 at 05:50Z with the bd3bfbe9 config.
+* B = A plus the veto, at retain 1.0.
+* C = B plus active accumulation, at retain 1.0.
+* B0.5 and C0.5 repeat B and C at retain 0.5. At retain 1.0 the secured budget is never positive (floor ≤ hw), so UPSIDE_SPEND cannot occur. The 0.5 rows are the only ones that exercise it.
+* **Fill-model assumptions for C's NEW orders** (identical to the logged orders):
+  * whole-order fill only when a later 5 s STEP book trades one tick through the price;
+  * no queue position, no partial or intra-step fills, maker fee 0;
+  * replay caps: exposure ≤ 2.00, ≤ 2 resting orders, unmatched 0.40, max downside 0.20 per order, no add after 270 s.
+  * New orders rest at or below the bid, so they fill only on a later move against them. The model includes that adverse selection. It does not include queue position or intra-step fills, which make up about half of the replay gap.
+* Every table includes ALL windows, including those that never reach a positive floor. The per-class "settled contribution" is each fill valued on its own (q·(win − px)). A FLOOR_RAISING fill raises the minimum over outcomes but loses on its own when the heavy side wins.
+
+
+#### PRIMARY fcvab24 (exact bd3bfbe9 tape, venue): 23 windows (all windows, incl. never-locked)
+
+| config | settled net $ | $/window | matched $ | residual $ | capital-time $·s/window | paired diff vs A $/window [95% CI] |
+|---|---|---|---|---|---|---|
+| live tape | +0.1338 | +0.0058 | +0.2673 | -0.1335 | - | - |
+| A | -0.3085 | -0.0134 | +0.1824 | -0.4909 | 22.0 | - |
+| B | -0.3067 | -0.0133 | +0.1338 | -0.4405 | 21.0 | +0.00008 [-0.00254, +0.00270] |
+| C | -0.2359 | -0.0103 | +0.1199 | -0.3558 | 21.8 | +0.00316 [-0.00145, +0.00776] |
+| B0.5 | -0.3089 | -0.0134 | +0.1370 | -0.4459 | 21.0 | -0.00002 [-0.00266, +0.00263] |
+| C0.5 | -0.2537 | -0.0110 | +0.1501 | -0.4038 | 21.9 | +0.00238 [-0.00227, +0.00703] |
+
+replay gap (live tape - A): +0.4423 total, +0.0192/window (not corrected)
+
+| config | C class | orders placed | filled $ deployed | settled contribution $ |
+|---|---|---|---|---|
+| C | FLOOR_RAISING | 4 | 0.2392 | +0.0708 |
+| C | UPSIDE_SPEND | 0 | 0.0000 | +0.0000 |
+| C0.5 | FLOOR_RAISING | 14 | 0.2498 | +0.0602 |
+| C0.5 | UPSIDE_SPEND | 8 | 0.0150 | -0.0050 |
+
+#### HOLDOUT larger24+acab24 (earlier configs, venue): 38 windows (all windows, incl. never-locked)
+
+| config | settled net $ | $/window | matched $ | residual $ | capital-time $·s/window | paired diff vs A $/window [95% CI] |
+|---|---|---|---|---|---|---|
+| live tape | +0.0434 | +0.0011 | +0.4287 | -0.3853 | - | - |
+| A | -0.5931 | -0.0156 | +0.3079 | -0.9010 | 19.1 | - |
+| B | -0.5041 | -0.0133 | +0.2005 | -0.7046 | 18.1 | +0.00234 [-0.00090, +0.00559] |
+| C | -0.5369 | -0.0141 | +0.1945 | -0.7314 | 18.1 | +0.00148 [-0.00078, +0.00374] |
+| B0.5 | -0.4855 | -0.0128 | +0.2141 | -0.6996 | 18.1 | +0.00283 [-0.00021, +0.00587] |
+| C0.5 | -0.5397 | -0.0142 | +0.2096 | -0.7493 | 18.2 | +0.00141 [-0.00076, +0.00357] |
+
+replay gap (live tape - A): +0.6365 total, +0.0168/window (not corrected)
+
+| config | C class | orders placed | filled $ deployed | settled contribution $ |
+|---|---|---|---|---|
+| C | FLOOR_RAISING | 3 | 0.0028 | +0.0072 |
+| C | UPSIDE_SPEND | 0 | 0.0000 | +0.0000 |
+| C0.5 | FLOOR_RAISING | 18 | 0.0436 | -0.0136 |
+| C0.5 | UPSIDE_SPEND | 6 | 0.0106 | -0.0006 |
+
+#### HOLDOUT dsab24/dsob24x2/integ24 (DYN_SIZE configs, own-oracle): 84 windows (all windows, incl. never-locked)
+
+| config | settled net $ | $/window | matched $ | residual $ | capital-time $·s/window | paired diff vs A $/window [95% CI] |
+|---|---|---|---|---|---|---|
+| live tape | -0.2015 | -0.0024 | +1.4048 | -1.6063 | - | - |
+| A | -1.9945 | -0.0237 | +0.9444 | -2.9389 | 30.5 | - |
+| B | -1.2907 | -0.0154 | +0.6193 | -1.9100 | 26.6 | +0.00838 [-0.00596, +0.02272] |
+| C | -1.5863 | -0.0189 | +0.5844 | -2.1707 | 27.0 | +0.00486 [-0.00993, +0.01965] |
+| B0.5 | -1.2988 | -0.0155 | +0.6747 | -1.9735 | 26.6 | +0.00828 [-0.00605, +0.02261] |
+| C0.5 | -1.6099 | -0.0192 | +0.6240 | -2.2339 | 27.0 | +0.00458 [-0.01015, +0.01931] |
+
+replay gap (live tape - A): +1.7930 total, +0.0213/window (not corrected)
+
+| config | C class | orders placed | filled $ deployed | settled contribution $ |
+|---|---|---|---|---|
+| C | FLOOR_RAISING | 17 | 0.4556 | -0.2956 |
+| C | UPSIDE_SPEND | 0 | 0.0000 | +0.0000 |
+| C0.5 | FLOOR_RAISING | 34 | 0.5877 | -0.2877 |
+| C0.5 | UPSIDE_SPEND | 11 | 0.0219 | -0.0219 |
+
+#### PRIMARY by opening price bucket
+
+| bucket | windows | live | A | B | C |
+|---|---|---|---|---|---|
+| 0.25-0.35 | 4 | -0.0690 | -0.0747 | -0.0519 | -0.0519 |
+| 0.35-0.45 | 7 | +0.0919 | -0.1268 | -0.1300 | -0.0648 |
+| 0.45-0.55 | 6 | +0.0650 | +0.0981 | +0.0857 | +0.0857 |
+| 0.55-0.65 | 4 | +0.0280 | -0.2146 | -0.2178 | -0.2178 |
+| <0.25 | 2 | +0.0179 | +0.0095 | +0.0073 | +0.0129 |
+
+#### PRIMARY by time remaining at placement (settled value of fills placed then)
+
+| time remaining | live | A | B | C |
+|---|---|---|---|---|
+| rem>200s | +0.0829 | -0.1169 | -0.0968 | -0.0716 |
+| rem 100-200s | +0.0945 | +0.1485 | +0.0966 | +0.1366 |
+| rem<=100s | -0.0436 | -0.3401 | -0.3065 | -0.3009 |
+
+#### PRIMARY per window
+
+| window | bucket | live | A | B | C | C orders (class) |
+|---|---|---|---|---|---|---|
+| 2026-12-11-0550z | 0.55-0.65 | +0.0162 | -0.0650 | -0.0650 | -0.0650 | - |
+| 2026-12-11-0555z | 0.45-0.55 | -0.0047 | -0.0047 | +0.0040 | +0.0040 | - |
+| 2026-12-11-0605z | 0.45-0.55 | -0.0026 | +0.0051 | +0.0050 | +0.0050 | - |
+| 2026-12-11-0610z | <0.25 | +0.0144 | +0.0038 | +0.0038 | +0.0094 | FLOOR_RAISING |
+| 2026-12-11-0615z | 0.35-0.45 | +0.0032 | +0.0032 | +0.0032 | +0.0032 | - |
+| 2026-12-11-0620z | 0.25-0.35 | -0.0050 | -0.0132 | +0.0028 | +0.0028 | - |
+| 2026-12-11-0625z | 0.25-0.35 | -0.0072 | -0.0072 | +0.0028 | +0.0028 | - |
+| 2026-12-11-0630z | 0.35-0.45 | +0.0032 | +0.0032 | +0.0032 | +0.0032 | - |
+| 2026-12-11-0635z | 0.35-0.45 | +0.0032 | -0.0378 | -0.0378 | +0.0022 | FLOOR_RAISING |
+| 2026-12-11-0640z | 0.35-0.45 | +0.0118 | +0.0990 | +0.0990 | +0.0990 | - |
+| 2026-12-11-0645z | 0.45-0.55 | +0.0238 | +0.0502 | +0.0502 | +0.0502 | - |
+| 2026-12-11-0650z | 0.55-0.65 | +0.0030 | -0.1057 | -0.1057 | -0.1057 | - |
+| 2026-12-11-0655z | 0.45-0.55 | +0.0096 | +0.0086 | +0.0086 | +0.0086 | - |
+| 2026-12-11-0700z | 0.45-0.55 | +0.0162 | +0.0162 | +0.0162 | +0.0162 | - |
+| 2026-12-11-0705z | <0.25 | +0.0035 | +0.0057 | +0.0035 | +0.0035 | - |
+| 2026-12-11-0710z | 0.35-0.45 | +0.0042 | +0.0042 | +0.0038 | +0.0038 | - |
+| 2026-12-11-0715z | 0.45-0.55 | +0.0227 | +0.0227 | +0.0017 | +0.0017 | FLOOR_RAISING |
+| 2026-12-11-0720z | 0.35-0.45 | +0.0073 | -0.0196 | -0.0224 | +0.0028 | FLOOR_RAISING |
+| 2026-12-11-0725z | 0.35-0.45 | +0.0590 | -0.1790 | -0.1790 | -0.1790 | - |
+| 2026-12-11-0730z | 0.55-0.65 | +0.0008 | -0.0519 | -0.0519 | -0.0519 | - |
+| 2026-12-11-0735z | 0.55-0.65 | +0.0080 | +0.0080 | +0.0048 | +0.0048 | - |
+| 2026-12-11-0740z | 0.25-0.35 | -0.0624 | -0.0624 | -0.0624 | -0.0624 | - |
+| 2026-12-11-0745z | 0.25-0.35 | +0.0056 | +0.0081 | +0.0049 | +0.0049 | - |
+
+
+### Reading and recommendation
+
+* **No configuration is distinguishable from A.**
+  * On the primary tape: B +0.0001/window and C +0.0032/window, with CIs [−0.003, +0.003] and [−0.001, +0.008].
+  * On the holdouts, every CI includes 0.
+  * Every difference is inside the uncorrected replay gap: +0.019/window primary, +0.017 for the earlier-config holdout, +0.021 for the DYN_SIZE holdout.
+* **C adds new orders the tape never had**, so it depends more on the fill model than B does.
+  * Its FLOOR_RAISING fills settled +0.07 on the primary tape but −0.30 on the DYN_SIZE holdout.
+  * UPSIDE_SPEND (retain 0.5) was negative on all three sets, on very small amounts (deployed $0.01–0.02).
+* **Recommendation:**
+  * If the owner wants a live probe, use **B only**: the veto at retain 1.0, with the accumulation flag absent. It is the smallest change, it only refuses orders, and it adds no new fill-model exposure.
+  * Hold C until B (or a C shadow) produces settled live evidence. Run C first with `upside_spend: 0` if it is ever tried.
+  * None of this is evidence of profitability.
