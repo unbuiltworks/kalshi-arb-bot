@@ -1,13 +1,13 @@
 # BTC5m profit A/B/C campaign on 531a4aad: authorisation package (NOT APPROVED, NOT APPLIED)
 
 
-> **Successor release candidate (NOT APPROVED): `ed2dac9cb2089ea746dcf189cc67d3757936d2e0`.**
-> 531a4aad plus a logging-only change: the STEP line carries `profit_trace` (arm, floor / high_water, gate
-> verdict, veto reasons, proposed and placed C order; no ids; absent when flags unset; fail-safe with an error
-> counter). No decision, order, cap or state change; lane image import closure unchanged; full suite failing ids
-> identical to the 43-id baseline (REGRESSION_BASELINE_e8fe8226). If the owner approves it in their own words for
-> that exact SHA, it supersedes 531a4aad for this campaign with every parameter below unchanged, and
-> `campaign_report.py` reads the logged fields directly instead of inferring C activation and vetoes.
+> **APPROVED RELEASE (owner, 2026-12-12, own words): `ed2dac9cb2089ea746dcf189cc67d3757936d2e0`**
+> "I approve ed2dac9cb2089ea746dcf189cc67d3757936d2e0 as the A/B/C campaign release, with every campaign
+> parameter unchanged." It supersedes 531a4aad below. Deploy exactly ed2dac9c; run the generator on it; every
+> parameter, limit and variable in this document is unchanged. The release approval does NOT authorise arming:
+> live start still needs RECONCILED status, a fresh preflight and the owner's separate words naming T0 and hard
+> expiry. ed2dac9c = 531a4aad plus logging-only `profit_trace` on STEP lines (no ids; absent when flags unset;
+> fail-safe); full suite identical to the 43-id baseline.
 * **Release SHA:** `531a4aad71760cdc79c37955b411b7c2713612fb` (branch `dev/l5-btc5m-abc-ceiling-100`).
   It is `fcd52313` plus docs/tests plus one source line: `src/l5_venue_authoritative.py` `AUTHORIZED_CEILING_USD` 85 -> 100 (see §9).
   Later commits on the branch touch only `analysis/` and `tests/`. Deploy exactly this SHA.
