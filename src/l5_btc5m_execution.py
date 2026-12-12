@@ -5009,6 +5009,10 @@ class Btc5mExecutor:
                                                winwin_fcv=True))
             if _fa["mode"] != "OFF":
                 report["winwin_fcv_arm"] = dict(_fa)
+            #: PROFIT A/B/C ROTATION (default off): one env read when unset.
+            _pabc = self._profit_abc(market)
+            if _pabc["mode"] != "OFF":
+                report["profit_abc_arm"] = dict(_pabc)
             if _ac["mode"] != "OFF":
                 report["adaptive_completion_arm"] = {
                     k: v for k, v in _ac.items() if not k.startswith("_")}
@@ -5275,7 +5279,7 @@ class Btc5mExecutor:
                     continue
             #: PROFIT LOCK (default off; see src/l5_btc5m_profit_lock.py).
             #: Unset: one environment read, nothing imported or reported.
-            if (os.environ.get("L5_BTC5M_PROFIT_LOCK") or "").strip() == "ON":
+            if self._profit_lock_on(market):
                 _pl = self._profit_lock_verdict(market, op, now)
                 report.setdefault("profit_lock", []).append(_pl)
                 if not _pl.get("ok"):
@@ -5289,7 +5293,7 @@ class Btc5mExecutor:
                 #: the same verdict; they are not attempted
                 break
         #: PROFIT-FUNDED ACCUMULATION (default off): one env read when unset.
-        if ((os.environ.get("L5_BTC5M_PROFIT_ACCUM") or "").strip() == "ON"
+        if (self._profit_accum_on(market)
                 and not raced and decision["action"] != C.DISABLED
                 and getattr(self, "_campaign_terminal", None) is None):
             try:
@@ -5300,6 +5304,29 @@ class Btc5mExecutor:
         if getattr(self, "_campaign_terminal", None) is not None:
             self._campaign_terminal_unwind(now, report)
         return done()
+
+    def _profit_abc(self, market: Any) -> Dict[str, Any]:
+        """The PROFIT A/B/C arm of this window (L5_BTC5M_PROFIT_ABC=ROTATE),
+        a pure function of the slug's slot; {"mode": "OFF"} when unset
+        (nothing is imported)."""
+        if (os.environ.get("L5_BTC5M_PROFIT_ABC") or "").strip() != "ROTATE":
+            return {"mode": "OFF", "arm": None, "lock": False, "accum": False}
+        from src import l5_btc5m_profit_lock as PL
+        return PL.abc_arm(_slug_window_index(market))
+
+    def _profit_lock_on(self, market: Any) -> bool:
+        """ROTATE decides alone (arm A runs no veto even with
+        L5_BTC5M_PROFIT_LOCK=ON); otherwise the existing flag."""
+        a = self._profit_abc(market)
+        if a["mode"] == "ROTATE":
+            return bool(a["lock"])
+        return (os.environ.get("L5_BTC5M_PROFIT_LOCK") or "").strip() == "ON"
+
+    def _profit_accum_on(self, market: Any) -> bool:
+        a = self._profit_abc(market)
+        if a["mode"] == "ROTATE":
+            return bool(a["accum"])
+        return (os.environ.get("L5_BTC5M_PROFIT_ACCUM") or "").strip() == "ON"
 
     def _profit_lock_state(self, market: str) -> Dict[str, Any]:
         """Durable-ledger state for the profit lock / profit accumulation:
@@ -5312,6 +5339,8 @@ class Btc5mExecutor:
             return {"ok": False, "reason": reason, "detail": {"why": why}}
         try:
             cfg = PL.config()
+            if self._profit_abc(market)["mode"] == "ROTATE":
+                cfg = PL.abc_lock_cfg(cfg)          # retain_frac forced to 1.0
             if cfg == PL.INVALID:
                 return no(PL.R_PARAMS, "PARAMS_UNREADABLE")
             if not self._ledger_ok or self.halted_reason:
@@ -5440,13 +5469,32 @@ class Btc5mExecutor:
                     _own.remove(p_[:3])
                     continue
                 _pend.append(p_)
+            _rot = self._profit_abc(market)["mode"] == "ROTATE"
+            _pacfg = PA.config()
+            if _rot and isinstance(_pacfg, dict):
+                _pacfg = dict(_pacfg, upside_spend=ZERO)
             prop, ptr = PA.propose(
                 qty=st_["qty"], cost=st_["cost"], fills=st_["fills"],
                 pending=_pend,
                 book=dict(_bk) if isinstance(_bk, Mapping) else None,
                 t_in_window_s=t_in_window_s, lock_cfg=st_["cfg"],
-                cfg=PA.config(), cap_usd=self._unmatched_cap())
+                cfg=_pacfg, cap_usd=self._unmatched_cap())
             tr.update(ptr)
+            if _rot and prop is not None:
+                #: UPSIDE_SPEND is impossible under ROTATE: independent of the
+                #: proposal's own label, the order must strictly raise the
+                #: reserved floor (every other outstanding order at its worst).
+                _fee = PL.order_fee(prop["qty"], prop["price"], True, st_["cfg"])
+                _p = PL.outcome_payoffs(st_["qty"], st_["cost"], _pend)
+                _c = PL.contrib(prop["side"], prop["qty"], prop["price"], _fee)
+                _f0 = min(_p.values())
+                _f1 = min(_p[o] + _c[o] for o in PL.SIDES)
+                if prop.get("class") != PA.FLOOR_RAISING or not _f1 > _f0:
+                    tr["why"] = "UPSIDE_SPEND_FORBIDDEN"
+                    tr["forbidden"] = {"class": prop.get("class"),
+                                       "floor_before": _s(_f0),
+                                       "floor_after": _s(_f1)}
+                    prop = None
         for coid, r in mine:
             if (prop is not None and r.get("side") == prop["side"]
                     and _dec(r.get("price")) == prop["price"]):

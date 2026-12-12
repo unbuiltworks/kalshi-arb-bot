@@ -5545,6 +5545,9 @@ class Session:
                     **({"winwin_fcv_arm": _sle_plain(rep.get("winwin_fcv_arm"))}
                        if isinstance(rep, Mapping) and isinstance(
                            rep.get("winwin_fcv_arm"), Mapping) else {}),
+                    **({"profit_abc_arm": _sle_plain(rep.get("profit_abc_arm"))}
+                       if isinstance(rep, Mapping) and isinstance(
+                           rep.get("profit_abc_arm"), Mapping) else {}),
                     #: WIN-WIN per-candidate accumulation verdicts
                     #: (logging only; absent when Win-Win did not run)
                     **winwin_trace_step_fields(

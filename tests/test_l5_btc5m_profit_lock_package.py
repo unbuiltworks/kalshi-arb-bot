@@ -63,3 +63,30 @@ def test_accum_emission_parses_in_the_module(capsys, us):
     env = {PA.ENV: also[PA.ENV], PA.PARAMS_ENV: also[PA.PARAMS_ENV]}
     assert PA.on(env) and PA.config(env)["upside_spend"] == int(us)
     assert also["L5_BTC5M_PROFIT_LOCK"] == "ON"
+
+
+# ------------------------------------------------------- --profit-abc (live A/B/C rotation)
+def test_abc_default_absent(capsys):
+    assert "L5_BTC5M_PROFIT_ABC" not in json.dumps(_run(capsys))
+    assert A.profit_abc_vars(False) == {}
+
+
+def test_abc_emission_parses_in_the_modules(capsys):
+    from src import l5_btc5m_profit_accum as PA
+    out = _run(capsys, "--profit-abc")
+    also = out["also"]
+    assert out["validation"]["ok"], out["validation"]
+    env = {k: also[k] for k in (PL.ABC_ENV, PL.ENV, PL.PARAMS_ENV, PA.ENV, PA.PARAMS_ENV)}
+    assert env[PL.ABC_ENV] == "ROTATE" and PL.abc_mode(env) == "ROTATE"
+    assert PL.config(env)["retain_frac"] == PL.D("1.0")
+    assert PA.on(env) and PA.config(env)["upside_spend"] == 0
+    assert [PL.abc_arm(i, env)["arm"] for i in range(3)] == ["A", "B", "C"]
+    assert "L5_BTC5M_PROFIT" not in json.dumps(out["variables"])
+
+
+@pytest.mark.parametrize("extra", [("--profit-lock-retain", "1.0"),
+                                   ("--profit-lock-retain", "1.0", "--profit-accum"),
+                                   ("--profit-accum-upside-spend", "0")])
+def test_abc_is_exclusive_with_single_arm_flags(capsys, extra):
+    with pytest.raises(SystemExit):
+        _run(capsys, "--profit-abc", *extra)

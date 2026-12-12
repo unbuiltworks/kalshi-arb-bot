@@ -63,6 +63,41 @@ def on(env=None) -> bool:
     return (env.get(ENV) or "").strip() == "ON"
 
 
+#: LIVE A/B/C ROTATION (default OFF). `L5_BTC5M_PROFIT_ABC=ROTATE` picks the arm per window from the slot alone
+#: (5-minute index since 00:00Z, from the slug), so a restart recovers the same arm:
+#:   index % 3 == 0 -> A  baseline: no veto, no accumulation (whatever L5_BTC5M_PROFIT_LOCK/_ACCUM say)
+#:   index % 3 == 1 -> B  veto at retain_frac 1.0
+#:   index % 3 == 2 -> C  veto at retain_frac 1.0 + accumulation with upside_spend 0 (FLOOR_RAISING only)
+#: An unparseable slug -> A. Under ROTATE, retain_frac is FORCED to 1.0 and UPSIDE_SPEND is refused in code in
+#: every arm (not only through params). Any other value -> OFF: nothing reported, byte-identical.
+ABC_ENV = "L5_BTC5M_PROFIT_ABC"
+ABC_RETAIN = ONE
+ABC_ARMS = ("A", "B", "C")
+
+
+def abc_mode(env=None) -> str:
+    env = os.environ if env is None else env
+    return "ROTATE" if (env.get(ABC_ENV) or "").strip() == "ROTATE" else "OFF"
+
+
+def abc_arm(market_index, env=None):
+    """{"mode", "arm", "lock", "accum", ...}: a pure function of the window index (and the env flag)."""
+    if abc_mode(env) != "ROTATE":
+        return {"mode": "OFF", "arm": None, "lock": False, "accum": False}
+    if not isinstance(market_index, int) or isinstance(market_index, bool) or market_index < 0:
+        return {"mode": "ROTATE", "arm": "A", "lock": False, "accum": False, "why": "SLUG_UNPARSEABLE"}
+    a = ABC_ARMS[market_index % 3]
+    return {"mode": "ROTATE", "arm": a, "lock": a in ("B", "C"), "accum": a == "C",
+            "window_index": market_index, "retain_frac": str(ABC_RETAIN), "upside_spend": "0"}
+
+
+def abc_lock_cfg(cfg):
+    """The lock config under ROTATE: retain_frac forced to 1.0 (INVALID stays INVALID: fail closed)."""
+    if cfg == INVALID or not isinstance(cfg, dict):
+        return INVALID
+    return dict(cfg, retain_frac=ABC_RETAIN)
+
+
 def config(env=None):
     """dict of Decimals, or INVALID (fail closed). Unset params -> DEFAULTS."""
     env = os.environ if env is None else env

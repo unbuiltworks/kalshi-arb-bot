@@ -269,6 +269,27 @@ def profit_accum_vars(enabled, retain, upside_spend="1"):
                 {"upside_spend": int(upside_spend)}, sort_keys=True)}
 
 
+def profit_abc_vars(enabled, retain=None, accum=False, upside_spend="1"):
+    """{} unless enabled. The live A/B/C rotation (L5_BTC5M_PROFIT_ABC=
+    ROTATE; arm per window slot: A baseline, B veto retain 1.0, C veto
+    retain 1.0 + accumulation upside_spend 0). The lock/accum variables are
+    emitted consistently with arms B/C (the executor also forces retain 1.0
+    and refuses UPSIDE_SPEND in code under ROTATE). Exclusive with the
+    single-arm flags (refuses the package otherwise)."""
+    if not enabled:
+        return {}
+    if retain is not None or accum or str(upside_spend) != "1":
+        raise SystemExit("--profit-abc is exclusive with --profit-lock-retain"
+                         " / --profit-accum / --profit-accum-upside-spend")
+    return {"L5_BTC5M_PROFIT_ABC": "ROTATE",
+            "L5_BTC5M_PROFIT_LOCK": "ON",
+            "L5_BTC5M_PROFIT_LOCK_PARAMS": json.dumps(
+                {"retain_frac": 1.0}, sort_keys=True),
+            "L5_BTC5M_PROFIT_ACCUM": "ON",
+            "L5_BTC5M_PROFIT_ACCUM_PARAMS": json.dumps(
+                {"upside_spend": 0}, sort_keys=True)}
+
+
 def build(t0: dt.datetime, campaign_id: str, deployment: str,
           issued: dt.datetime, n: int = N_WINDOWS,
           completion: bool = True, accumulation: bool = False,
@@ -759,10 +780,16 @@ def main(argv=None) -> int:
     ap.add_argument("--profit-accum-upside-spend", default="1",
                     choices=["0", "1"],
                     help="0 disables UPSIDE_SPEND (FLOOR_RAISING only)")
+    ap.add_argument("--profit-abc", action="store_true",
+                    help="emit L5_BTC5M_PROFIT_ABC=ROTATE (per-window A/B/C; "
+                         "exclusive with the single-arm profit flags)")
     a = ap.parse_args(argv)
+    _abc_vars = profit_abc_vars(a.profit_abc, a.profit_lock_retain,
+                                a.profit_accum, a.profit_accum_upside_spend)
     _pl_vars = profit_lock_vars(a.profit_lock_retain)
     _pl_vars.update(profit_accum_vars(a.profit_accum, a.profit_lock_retain,
                                       a.profit_accum_upside_spend))
+    _pl_vars.update(_abc_vars)
     if a.accumulation_all:
         if a.accumulation:
             raise SystemExit("--accumulation and --accumulation-all are "
