@@ -1,0 +1,529 @@
+{
+ "campaigns": {
+  "_uncampaigned": {
+   "file": "_uncampaigned.txt",
+   "first_market": "cpc-btc-updown-5m-2026-12-10-2310z",
+   "last_market": "cpc-btc-updown-5m-2026-12-11-2220z",
+   "lines": 972,
+   "lines_per_kind": {
+    "L5_BTC5M_SETTLE_RECON": 32,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 32,
+    "L5_BTC5M_STEP": 908
+   },
+   "markets": 33,
+   "markets_with_settle_recon": 32,
+   "sha256": "ec61f03604dfcbae52577fe7b2f2f845877dbe1852d37aa6565e519fa01caec3"
+  },
+  "btc5m-acab24-20261211-0315z": {
+   "file": "btc5m-acab24-20261211-0315z.txt",
+   "first_market": "cpc-btc-updown-5m-2026-12-11-0315z",
+   "last_market": "cpc-btc-updown-5m-2026-12-11-0510z",
+   "lines": 856,
+   "lines_per_kind": {
+    "L5_BTC5M_SETTLE_RECON": 17,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 17,
+    "L5_BTC5M_STEP": 822
+   },
+   "markets": 17,
+   "markets_with_settle_recon": 17,
+   "sha256": "757aea5c48ee1779f025d00136e7d1dd9a593894a20639c2f5a0baac8b7bde4b"
+  },
+  "btc5m-dsab24-20261211-1400z": {
+   "file": "btc5m-dsab24-20261211-1400z.txt",
+   "first_market": "cpc-btc-updown-5m-2026-12-11-1400z",
+   "last_market": "cpc-btc-updown-5m-2026-12-11-1555z",
+   "lines": 1103,
+   "lines_per_kind": {
+    "L5_BTC5M_SETTLE_RECON": 23,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 22,
+    "L5_BTC5M_STEP": 1058
+   },
+   "markets": 23,
+   "markets_with_settle_recon": 23,
+   "sha256": "cd07326172ae207c78588704d4f7fd9a715dc2b0a8ef4265e6c96985088b4e1d"
+  },
+  "btc5m-dsob24-20261211-1605z": {
+   "file": "btc5m-dsob24-20261211-1605z.txt",
+   "first_market": "cpc-btc-updown-5m-2026-12-11-1605z",
+   "last_market": "cpc-btc-updown-5m-2026-12-11-1800z",
+   "lines": 1191,
+   "lines_per_kind": {
+    "L5_BTC5M_SETTLE_RECON": 24,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 24,
+    "L5_BTC5M_STEP": 1143
+   },
+   "markets": 24,
+   "markets_with_settle_recon": 24,
+   "sha256": "e691cdeb81c77a04e354a51af564f63931cfa197688b334670f6f88cae55a180"
+  },
+  "btc5m-dsob24-20261211-1830z": {
+   "file": "btc5m-dsob24-20261211-1830z.txt",
+   "first_market": "cpc-btc-updown-5m-2026-12-11-1830z",
+   "last_market": "cpc-btc-updown-5m-2026-12-11-2025z",
+   "lines": 1179,
+   "lines_per_kind": {
+    "L5_BTC5M_SETTLE_RECON": 24,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 24,
+    "L5_BTC5M_STEP": 1131
+   },
+   "markets": 24,
+   "markets_with_settle_recon": 24,
+   "sha256": "5519b6caaec2d38dcf9a2e36ed8e4534de105a249a59d524c482362628edcbc4"
+  },
+  "btc5m-fcvab24-20261211-0550z": {
+   "file": "btc5m-fcvab24-20261211-0550z.txt",
+   "first_market": "cpc-btc-updown-5m-2026-12-11-0550z",
+   "last_market": "cpc-btc-updown-5m-2026-12-11-0745z",
+   "lines": 1136,
+   "lines_per_kind": {
+    "L5_BTC5M_SETTLE_RECON": 23,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 19,
+    "L5_BTC5M_STEP": 1094
+   },
+   "markets": 23,
+   "markets_with_settle_recon": 23,
+   "sha256": "ef55dfd54b0952ee7634c4b2930598862dcf26e05e9740f1e5accad6d7161ad4"
+  },
+  "btc5m-integ24-20261211-2110z": {
+   "file": "btc5m-integ24-20261211-2110z.txt",
+   "first_market": "cpc-btc-updown-5m-2026-12-11-2110z",
+   "last_market": "cpc-btc-updown-5m-2026-12-11-2210z",
+   "lines": 645,
+   "lines_per_kind": {
+    "L5_BTC5M_SETTLE_RECON": 13,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 13,
+    "L5_BTC5M_STEP": 619
+   },
+   "markets": 13,
+   "markets_with_settle_recon": 13,
+   "sha256": "30d3eec8d1a10250b8058739231623bff05a088f5daf53a4690c042cfef90890"
+  },
+  "btc5m-larger24-20261210-2325z": {
+   "file": "btc5m-larger24-20261210-2325z.txt",
+   "first_market": "cpc-btc-updown-5m-2026-12-10-2325z",
+   "last_market": "cpc-btc-updown-5m-2026-12-11-0105z",
+   "lines": 1058,
+   "lines_per_kind": {
+    "L5_BTC5M_SETTLE_RECON": 21,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 20,
+    "L5_BTC5M_STEP": 1017
+   },
+   "markets": 21,
+   "markets_with_settle_recon": 21,
+   "sha256": "9c2b392d9a2d068099d8c2131a0233cc0806cc52f5ee9cbeb42314455ce81657"
+  }
+ },
+ "filter": "\"L5_BTC5M_STEP\" OR \"L5_BTC5M_SETTLE_RECON\"",
+ "limit_per_slice": 500,
+ "rules": {
+  "campaign": "majority campaign_loss.campaign_id per market",
+  "dedup": "exact (timestamp, message)",
+  "sanitize": "capacity_report.sanitize + 0x-address tokens, sort_keys",
+  "sort": "(timestamp, label, canonical json)"
+ },
+ "slices": [
+  {
+   "entries": 92,
+   "first_ts": "2026-12-10T23:15:09.890589084Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 3,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 3,
+    "L5_BTC5M_STEP": 86
+   },
+   "last_ts": "2026-12-10T23:29:26.844284384Z",
+   "slice": "2026-12-10T2300Z"
+  },
+  {
+   "entries": 296,
+   "first_ts": "2026-12-10T23:30:20.131090421Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 5,
+    "L5_BTC5M_STEP": 285
+   },
+   "last_ts": "2026-12-10T23:59:26.116955822Z",
+   "slice": "2026-12-10T2330Z"
+  },
+  {
+   "entries": 304,
+   "first_ts": "2026-12-11T00:00:09.798876180Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 292
+   },
+   "last_ts": "2026-12-11T00:29:28.311735204Z",
+   "slice": "2026-12-11T0000Z"
+  },
+  {
+   "entries": 306,
+   "first_ts": "2026-12-11T00:30:10.930258456Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 294
+   },
+   "last_ts": "2026-12-11T00:59:25.598175842Z",
+   "slice": "2026-12-11T0030Z"
+  },
+  {
+   "entries": 260,
+   "first_ts": "2026-12-11T01:00:10.224866164Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 5,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 5,
+    "L5_BTC5M_STEP": 250
+   },
+   "last_ts": "2026-12-11T01:25:10.481912072Z",
+   "slice": "2026-12-11T0100Z"
+  },
+  {
+   "entries": 0,
+   "first_ts": null,
+   "hits_limit": false,
+   "kinds": {},
+   "last_ts": null,
+   "slice": "2026-12-11T0130Z"
+  },
+  {
+   "entries": 263,
+   "first_ts": "2026-12-11T03:00:10.111069314Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 251
+   },
+   "last_ts": "2026-12-11T03:25:10.106362832Z",
+   "slice": "2026-12-11T0300Z"
+  },
+  {
+   "entries": 202,
+   "first_ts": "2026-12-11T03:30:10.237955556Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 190
+   },
+   "last_ts": "2026-12-11T03:55:10.048968422Z",
+   "slice": "2026-12-11T0330Z"
+  },
+  {
+   "entries": 258,
+   "first_ts": "2026-12-11T04:00:10.435471721Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 246
+   },
+   "last_ts": "2026-12-11T04:29:25.424096150Z",
+   "slice": "2026-12-11T0400Z"
+  },
+  {
+   "entries": 202,
+   "first_ts": "2026-12-11T04:30:10.197488672Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 190
+   },
+   "last_ts": "2026-12-11T04:59:25.675185709Z",
+   "slice": "2026-12-11T0430Z"
+  },
+  {
+   "entries": 123,
+   "first_ts": "2026-12-11T05:00:10.050589596Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 4,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 4,
+    "L5_BTC5M_STEP": 115
+   },
+   "last_ts": "2026-12-11T05:29:28.266854496Z",
+   "slice": "2026-12-11T0500Z"
+  },
+  {
+   "entries": 315,
+   "first_ts": "2026-12-11T05:30:10.251265984Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 303
+   },
+   "last_ts": "2026-12-11T05:59:26.016659886Z",
+   "slice": "2026-12-11T0530Z"
+  },
+  {
+   "entries": 253,
+   "first_ts": "2026-12-11T06:00:10.186384308Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 5,
+    "L5_BTC5M_STEP": 242
+   },
+   "last_ts": "2026-12-11T06:29:25.341368582Z",
+   "slice": "2026-12-11T0600Z"
+  },
+  {
+   "entries": 293,
+   "first_ts": "2026-12-11T06:30:10.884964879Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 4,
+    "L5_BTC5M_STEP": 283
+   },
+   "last_ts": "2026-12-11T06:59:27.942748925Z",
+   "slice": "2026-12-11T0630Z"
+  },
+  {
+   "entries": 297,
+   "first_ts": "2026-12-11T07:00:10.074901594Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 285
+   },
+   "last_ts": "2026-12-11T07:29:25.425975413Z",
+   "slice": "2026-12-11T0700Z"
+  },
+  {
+   "entries": 198,
+   "first_ts": "2026-12-11T07:30:20.154325439Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 5,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 4,
+    "L5_BTC5M_STEP": 189
+   },
+   "last_ts": "2026-12-11T07:50:10.712211172Z",
+   "slice": "2026-12-11T0730Z"
+  },
+  {
+   "entries": 0,
+   "first_ts": null,
+   "hits_limit": false,
+   "kinds": {},
+   "last_ts": null,
+   "slice": "2026-12-11T0800Z"
+  },
+  {
+   "entries": 304,
+   "first_ts": "2026-12-11T14:00:10.164780560Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 292
+   },
+   "last_ts": "2026-12-11T14:29:29.565206544Z",
+   "slice": "2026-12-11T1400Z"
+  },
+  {
+   "entries": 299,
+   "first_ts": "2026-12-11T14:30:10.127734293Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 287
+   },
+   "last_ts": "2026-12-11T14:59:28.257062211Z",
+   "slice": "2026-12-11T1430Z"
+  },
+  {
+   "entries": 276,
+   "first_ts": "2026-12-11T15:00:10.346647650Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 5,
+    "L5_BTC5M_STEP": 265
+   },
+   "last_ts": "2026-12-11T15:28:10.388870969Z",
+   "slice": "2026-12-11T1500Z"
+  },
+  {
+   "entries": 226,
+   "first_ts": "2026-12-11T15:30:10.286904585Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 214
+   },
+   "last_ts": "2026-12-11T15:59:28.944309244Z",
+   "slice": "2026-12-11T1530Z"
+  },
+  {
+   "entries": 274,
+   "first_ts": "2026-12-11T16:00:09.617893968Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 262
+   },
+   "last_ts": "2026-12-11T16:29:28.387821284Z",
+   "slice": "2026-12-11T1600Z"
+  },
+  {
+   "entries": 297,
+   "first_ts": "2026-12-11T16:30:10.056271224Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 285
+   },
+   "last_ts": "2026-12-11T16:59:25.653939725Z",
+   "slice": "2026-12-11T1630Z"
+  },
+  {
+   "entries": 298,
+   "first_ts": "2026-12-11T17:00:10.117982798Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 286
+   },
+   "last_ts": "2026-12-11T17:29:26.585535268Z",
+   "slice": "2026-12-11T1700Z"
+  },
+  {
+   "entries": 295,
+   "first_ts": "2026-12-11T17:30:10.812994561Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 283
+   },
+   "last_ts": "2026-12-11T17:59:26.224351759Z",
+   "slice": "2026-12-11T1730Z"
+  },
+  {
+   "entries": 131,
+   "first_ts": "2026-12-11T18:00:10.031779205Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 3,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 3,
+    "L5_BTC5M_STEP": 125
+   },
+   "last_ts": "2026-12-11T18:29:29.858200518Z",
+   "slice": "2026-12-11T1800Z"
+  },
+  {
+   "entries": 297,
+   "first_ts": "2026-12-11T18:30:10.297671305Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 285
+   },
+   "last_ts": "2026-12-11T18:59:29.316665084Z",
+   "slice": "2026-12-11T1830Z"
+  },
+  {
+   "entries": 290,
+   "first_ts": "2026-12-11T19:00:20.621144051Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 278
+   },
+   "last_ts": "2026-12-11T19:29:29.655140464Z",
+   "slice": "2026-12-11T1900Z"
+  },
+  {
+   "entries": 296,
+   "first_ts": "2026-12-11T19:30:10.624068235Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 284
+   },
+   "last_ts": "2026-12-11T19:59:27.409813878Z",
+   "slice": "2026-12-11T1930Z"
+  },
+  {
+   "entries": 296,
+   "first_ts": "2026-12-11T20:00:10.504762349Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 284
+   },
+   "last_ts": "2026-12-11T20:29:30.220498283Z",
+   "slice": "2026-12-11T2000Z"
+  },
+  {
+   "entries": 41,
+   "first_ts": "2026-12-11T20:30:10.792538009Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 1,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 1,
+    "L5_BTC5M_STEP": 39
+   },
+   "last_ts": "2026-12-11T20:59:29.252237545Z",
+   "slice": "2026-12-11T2030Z"
+  },
+  {
+   "entries": 308,
+   "first_ts": "2026-12-11T21:00:10.332863081Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 296
+   },
+   "last_ts": "2026-12-11T21:29:30.307885351Z",
+   "slice": "2026-12-11T2100Z"
+  },
+  {
+   "entries": 296,
+   "first_ts": "2026-12-11T21:30:10.353026849Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 284
+   },
+   "last_ts": "2026-12-11T21:59:28.426288782Z",
+   "slice": "2026-12-11T2130Z"
+  },
+  {
+   "entries": 254,
+   "first_ts": "2026-12-11T22:00:10.785439010Z",
+   "hits_limit": false,
+   "kinds": {
+    "L5_BTC5M_SETTLE_RECON": 6,
+    "L5_BTC5M_SETTLE_RECON_UNVERIFIED": 6,
+    "L5_BTC5M_STEP": 242
+   },
+   "last_ts": "2026-12-11T22:25:10.529219723Z",
+   "slice": "2026-12-11T2200Z"
+  }
+ ],
+ "slices_hitting_limit": [],
+ "source": "Railway get-logs (read-only), lane service, 30-minute slices",
+ "unique_entries": 8140
+}
