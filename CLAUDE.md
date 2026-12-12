@@ -1,3 +1,28 @@
+# L5 — Active development mission
+
+Owner direction: 2026-12-12. BTC5m on Polymarket US is the sole development priority. Sports stays locked; defer Sports development until BTC5m is validated and the owner explicitly directs adaptation.
+
+## Strategy
+Acquire inventory early on either side, then patiently buy complementary contracts as their prices become favorable. Example: 50 cents + 10 cents yields 40 cents gross per equal completed pair, before fees. This is a hypothesis, not guaranteed profitability: incomplete pairs can lose their opening cost. Study staggered maker bids, repeated accumulation, asymmetric inventory-aware sizing, adaptive completion and protection of established settlement profit. Optimize total net settled P&L, not pairing frequency or win rate. Do not force immediate near-par completion merely to pair. Selective taker is an offline comparison only unless separately authorized.
+
+## Engineering and evidence
+Prioritize acquisition quality, discounted completion, residual losses, profit protection, execution latency, accounting and capacity. Compare against the existing baseline on chronological held-out windows with realistic queue, latency, partial-fill, cancellation and depth assumptions. Report achievable pair costs below 90/80/70/60 cents, missed fills, adverse selection, unmatched losses, fees, settled P&L and verified incentives separately. Include all losing windows. Never assume a touched quote filled. Preserve immutable experiment inputs and distinguish simulated from venue-confirmed results. Do not claim profitability without repeatable evidence.
+
+## Session and agent discipline
+At startup read this file, issue #251 and the latest applicable campaign package and settlement evidence. Report the instruction commit, BTC5m priority, current blocker and next actionable task. Pass these instructions explicitly to delegated agents; require acknowledgment. Resolve conflicting legacy strategy guidance before proceeding. Prepare successor experiments during campaigns, reconcile promptly after settlement, and advance independent offline work while blocked. Do not repeat rejected hypotheses without new evidence.
+
+## Authorization and safety
+Existing risk controls are mandatory. Every live campaign requires separate explicit owner approval of the exact release, configuration and fresh preflight. No automatic rearm or relaunch, limit increases, production variable changes, money-capable deployments, orders or taker authorization under this document. Never bypass access controls or request/access/reveal secrets. Use narrowly allowlisted non-secret runtime attestations and venue-confirmed accounting. Fail closed on stale or missing evidence. This document is not a campaign approval and does not supersede stricter safety requirements.
+
+## Success
+Repeatable positive net settled P&L across representative BTC5m windows, followed by separately approved capacity validation. Adapt the architecture to Sports only after validation and owner direction.
+
+---
+
+# Legacy Kalshi reference (inactive)
+
+The following historical instructions are retained for reference only. They are not active L5 strategy, execution, deployment or authorization instructions. In particular, immediate taker completion, legacy limits and switching to production do not apply to L5.
+
 # Kalshi Arb Bot
 
 ## What This Is
