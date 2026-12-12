@@ -1,0 +1,190 @@
+"""BTC5m profit lock: a retained-floor guard on adds (pure; stdlib only; no I/O).
+
+DEFAULT OFF. Only `L5_BTC5M_PROFIT_LOCK=ON` makes the executor call `gate()`; unset or any other value and the
+executor never imports this module: every decision, order and report is byte-identical to before.
+
+It never creates an order, never changes a price or size and never relaxes a cap. It can only REFUSE a PLACE the
+unchanged baseline controller already decided (opening, extend and completion logic are untouched). Cancels are
+never gated.
+
+STATE (all side prices in [0, 1]; a share pays 1 if its side wins):
+
+    payoff_o   = qty_o - (cost_UP + cost_DOWN + fees)           settlement P&L if outcome o wins, filled inventory
+    reserve_o  = sum over outstanding orders k of min(0, v_k,o)  v_k,o = q_k*[side_k == o] - q_k*px_k - fee_k
+    floor      = min_o (payoff_o + reserve_o)
+
+  The reservation takes, per outcome, the worst of each outstanding order filling or not (every order whose fill
+  would hurt outcome o is assumed filled at once): resting, cancel-in-flight (a cancel can lose the race) and
+  UNCERTAIN orders all count, so budget held by a resting order is never spent twice.
+
+HIGH-WATER. hw = max(0, max over the fill-ordered prefixes of our own filled orders of the filled floor).  It is
+derived only from the durable ledger, so a restart rebuilds exactly the same value. Since every reserved floor is
+<= the filled floor at the same instant, this is never below the high-water of the reserved floor (stricter).
+
+RULE (only once hw > 0, i.e. a positive locked net was reached; before that the gate passes everything, so a
+window that never locks behaves exactly like the baseline):
+
+  1. floor_after >= retain_frac * hw (else PROFIT_LOCK_FLOOR), floor_after = the candidate FILLED, every other
+     outstanding order at its worst case. A partial fill lies between floor_before and floor_after (linear), and
+     once placed the candidate is itself reserved at its worst case for every later add.
+  2. marginal justification: either the candidate raises the reserved floor (a complementary add), or its expected
+     value at the book mid is positive net of fees: q*(mid_s - px) - fee > q*min_edge   (else PROFIT_LOCK_NO_EDGE)
+
+FAIL CLOSED: unreadable params, unreadable/halted ledger, an UNCERTAIN order in the market, unreadable inventory
+or a candidate that cannot be valued -> the add is refused (PROFIT_LOCK_STATE_UNKNOWN / _PARAMS_INVALID).
+
+No accumulation rule is established by settled evidence; this is a guard under test, not a validated rule.
+"""
+import json
+import os
+from decimal import Decimal as D, InvalidOperation
+
+ENV = "L5_BTC5M_PROFIT_LOCK"
+PARAMS_ENV = "L5_BTC5M_PROFIT_LOCK_PARAMS"
+UP, DOWN = "UP", "DOWN"
+SIDES = (UP, DOWN)
+ZERO, ONE = D("0"), D("1")
+INVALID = "INVALID"
+DEFAULTS = {"retain_frac": D("1.0"), "min_edge_per_share": D("0"),
+            "maker_fee_per_share": D("0"), "taker_fee_coef": D("0.11")}
+BOUNDS = {"retain_frac": (ZERO, ONE), "min_edge_per_share": (ZERO, D("0.2")),
+          "maker_fee_per_share": (ZERO, D("0.05")), "taker_fee_coef": (ZERO, D("0.5"))}
+#: the retain fractions under test; no live selection is made automatically
+TEST_RETAIN_FRACS = (D("0.5"), D("0.75"), D("0.9"), D("1.0"))
+
+R_FLOOR = "PROFIT_LOCK_FLOOR"
+R_EDGE = "PROFIT_LOCK_NO_EDGE"
+R_STATE = "PROFIT_LOCK_STATE_UNKNOWN"
+R_PARAMS = "PROFIT_LOCK_PARAMS_INVALID"
+
+
+def on(env=None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(ENV) or "").strip() == "ON"
+
+
+def config(env=None):
+    """dict of Decimals, or INVALID (fail closed). Unset params -> DEFAULTS."""
+    env = os.environ if env is None else env
+    raw = (env.get(PARAMS_ENV) or "").strip()
+    out = dict(DEFAULTS)
+    if not raw:
+        return out
+    try:
+        doc = json.loads(raw)
+        if not isinstance(doc, dict):
+            return INVALID
+        for k, v in doc.items():
+            if k not in DEFAULTS or isinstance(v, bool):
+                return INVALID
+            x = D(str(v))
+            lo, hi = BOUNDS[k]
+            if not x.is_finite() or not lo <= x <= hi:
+                return INVALID
+            out[k] = x
+    except (ValueError, InvalidOperation, TypeError):
+        return INVALID
+    return out
+
+
+def _d(x):
+    try:
+        v = D(str(x))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return v if v.is_finite() else None
+
+
+def payoff(qty, cost):
+    """{o: qty_o - total cost} ; cost already includes fees."""
+    tot = cost[UP] + cost[DOWN]
+    return {o: qty[o] - tot for o in SIDES}
+
+
+def contrib(side, q, px, fee):
+    """settlement value per outcome of one order filling completely"""
+    return {o: (q if side == o else ZERO) - q * px - fee for o in SIDES}
+
+
+def floor(qty, cost, pending=()):
+    """min over outcomes of filled payoff plus the worst-case reservation of `pending` [(side, q, px, fee)]."""
+    p = payoff(qty, cost)
+    for side, q, px, fee in pending:
+        c = contrib(side, q, px, fee)
+        for o in SIDES:
+            p[o] += min(ZERO, c[o])
+    return min(p.values())
+
+
+def high_water(fills):
+    """fills: [(side, qty, cost_incl_fee)] in fill order -> max(0, max prefix filled floor)."""
+    qty = {UP: ZERO, DOWN: ZERO}
+    cost = {UP: ZERO, DOWN: ZERO}
+    hw = ZERO
+    for side, q, c in fills:
+        qty[side] += q
+        cost[side] += c
+        hw = max(hw, floor(qty, cost))
+    return hw
+
+
+def order_fee(q, px, post_only, cfg):
+    if post_only is False:
+        return cfg["taker_fee_coef"] * q * px * (ONE - px)
+    return cfg["maker_fee_per_share"] * q
+
+
+def mid(side, book):
+    if not isinstance(book, dict):
+        try:
+            book = dict(book)
+        except Exception:                                          # noqa: BLE001
+            return None
+    b, a = _d(book.get("bid")), _d(book.get("ask"))
+    if b is None or a is None or not ZERO < b < a < ONE:
+        return None
+    m = (b + a) / 2
+    return m if side == UP else ONE - m
+
+
+def gate(*, qty, cost, fills, pending, candidate, book, cfg):
+    """(ok, reason or None, detail). qty/cost: {side: Decimal} filled inventory with fees in cost.
+    fills: fill-ordered [(side, qty, cost)]. pending: [(side, q, px, fee)] every outstanding order.
+    candidate: (side, q, px, fee)."""
+    if cfg == INVALID or not isinstance(cfg, dict):
+        return False, R_PARAMS, {}
+    side, q, px, fee = candidate
+    if side not in SIDES or q is None or px is None or fee is None or q <= 0 or not ZERO < px < ONE:
+        return False, R_STATE, {"why": "CANDIDATE_UNREADABLE"}
+    hw = high_water(fills)
+    f0 = floor(qty, cost, pending)
+    #: the candidate is valued FILLED (outstanding orders still at their worst case). Settlement value is linear
+    #: in the filled fraction, so the floor over any partial fill is >= min(f0, f1): f1 bounds the add.
+    c = contrib(side, q, px, fee)
+    p = payoff(qty, cost)
+    for ps, pq, ppx, pf in pending:
+        pc = contrib(ps, pq, ppx, pf)
+        for o in SIDES:
+            p[o] += min(ZERO, pc[o])
+    f1 = min(p[o] + c[o] for o in SIDES)
+    det = {"hw": str(hw), "floor_before": str(f0), "floor_after": str(f1),
+           "retain_frac": str(cfg["retain_frac"]), "locked": hw > 0}
+    if hw <= 0:
+        return True, None, det                 # never locked: baseline behaviour exactly
+    need = cfg["retain_frac"] * hw
+    det["required_floor"] = str(need)
+    if f1 < need:
+        return False, R_FLOOR, det
+    if f1 > f0:
+        det["justified"] = "RAISES_FLOOR"
+        return True, None, det
+    m = mid(side, book)
+    if m is None:
+        det["why"] = "MID_UNREADABLE"
+        return False, R_EDGE, det
+    ev = q * (m - px) - fee
+    det["ev"] = str(ev)
+    if ev <= q * cfg["min_edge_per_share"]:
+        return False, R_EDGE, det
+    det["justified"] = "POSITIVE_EV"
+    return True, None, det

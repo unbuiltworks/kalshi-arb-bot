@@ -5273,6 +5273,16 @@ class Btc5mExecutor:
                     report.setdefault("refused_detail", []).append(
                         open_after_reject_detail(op, _blk))
                     continue
+            #: PROFIT LOCK (default off; see src/l5_btc5m_profit_lock.py).
+            #: Unset: one environment read, nothing imported or reported.
+            if (os.environ.get("L5_BTC5M_PROFIT_LOCK") or "").strip() == "ON":
+                _pl = self._profit_lock_verdict(market, op, now)
+                report.setdefault("profit_lock", []).append(_pl)
+                if not _pl.get("ok"):
+                    report["refused"].append({
+                        "order": dict(op), "reason": _pl.get("reason"),
+                        "detail": _pl.get("detail")})
+                    continue
             self._place(market, op, now, report)
             if getattr(self, "_campaign_terminal", None) is not None:
                 #: the rest of this decision's orders would be refused on
@@ -5281,6 +5291,80 @@ class Btc5mExecutor:
         if getattr(self, "_campaign_terminal", None) is not None:
             self._campaign_terminal_unwind(now, report)
         return done()
+
+    def _profit_lock_verdict(self, market: str, order: Mapping[str, Any],
+                             now: Optional[dt.datetime]) -> Dict[str, Any]:
+        """The profit-lock gate on one PLACE (only with L5_BTC5M_PROFIT_LOCK=ON).
+
+        Everything comes from the durable ledger: filled inventory and its
+        fees, the fill-ordered rows (the high-water) and every outstanding
+        order -- resting, cancel in flight or UNCERTAIN -- as the
+        reservation. Any doubt about that state refuses the add; it never
+        touches a cancel and never relaxes a cap (`_place` still runs every
+        existing check on whatever passes)."""
+        from src import l5_btc5m_profit_lock as PL
+        def no(reason: str, why: str) -> Dict[str, Any]:
+            return {"ok": False, "reason": reason, "detail": {"why": why}}
+        try:
+            cfg = PL.config()
+            if cfg == PL.INVALID:
+                return no(PL.R_PARAMS, "PARAMS_UNREADABLE")
+            if not self._ledger_ok or self.halted_reason:
+                return no(PL.R_STATE, "LEDGER_HALTED")
+            rows = sorted((r for r in self._ledger["orders"].values()
+                           if r.get("market") == market),
+                          key=lambda r: str(r.get("created_at") or ""))
+            if any(r.get("state") == UNCERTAIN for r in rows):
+                return no(PL.R_STATE, "ORDER_UNCERTAIN")
+            coef = taker_fee_coef_floor() or D("0.11")
+            fills, rq = [], {s_: ZERO for s_ in C.SIDES}
+            fee_side = {s_: ZERO for s_ in C.SIDES}
+            pending = []
+            for r in rows:
+                side = r.get("side")
+                if side not in C.SIDES:
+                    return no(PL.R_STATE, "ROW_SIDE_UNREADABLE")
+                q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
+                px = _dec(r.get("price"))
+                if q is None or px is None:
+                    return no(PL.R_STATE, "ROW_UNREADABLE")
+                if q > 0:
+                    if c is None:
+                        return no(PL.R_STATE, "ROW_COST_UNREADABLE")
+                    f = _dec(r.get("venue_fees"))
+                    if f is None or f < 0:
+                        f = ((coef * q * px * (D("1") - px)).quantize(
+                            CENT, rounding="ROUND_CEILING")
+                            if r.get("post_only") is False else ZERO)
+                    fills.append((side, q, c + f))
+                    rq[side] += q
+                    fee_side[side] += f
+                if r.get("state") in OPEN:
+                    left = (_dec(r.get("qty")) or ZERO) - q
+                    if left > 0:
+                        pending.append((side, left, px, PL.order_fee(
+                            left, px, r.get("post_only"), cfg)))
+            legs = self._ledger["inventory"].get(market) or {}
+            qty, cost = {}, {}
+            for s_ in C.SIDES:
+                lq = _dec((legs.get(s_) or {}).get("qty", "0"))
+                lc = _dec((legs.get(s_) or {}).get("cost", "0"))
+                if lq is None or lc is None or lq != rq[s_]:
+                    return no(PL.R_STATE, "INVENTORY_MISMATCH")
+                qty[s_], cost[s_] = lq, lc + fee_side[s_]
+            side = order.get("side")
+            oq, opx = _dec(order.get("qty")), _dec(order.get("price"))
+            fee = (PL.order_fee(oq, opx, order.get("post_only"), cfg)
+                   if oq is not None and opx is not None else None)
+            ok, reason, det = PL.gate(
+                qty=qty, cost=cost, fills=fills, pending=pending,
+                candidate=(side, oq, opx, fee),
+                book=getattr(self, "_step_book", None), cfg=cfg)
+            return {"ok": ok, "reason": reason, "detail": det,
+                    "side": side, "price": None if opx is None else _s(opx),
+                    "qty": None if oq is None else _s(oq)}
+        except Exception as exc:                               # noqa: BLE001
+            return no(PL.R_STATE, "ERROR:%s" % type(exc).__name__)
 
     def _hard_expiry_unwind(self, now: dt.datetime,
                             report: Dict[str, Any]) -> None:
