@@ -1809,6 +1809,7 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
                    equity_net_of_flows: bool = False,
                    lane_shares: Any = None,
                    reward_aggregate: Any = None,
+                   unexplained_credit: Any = None,
                    ledger_sink: Optional[Dict[str, Any]] = None
                    ) -> Dict[str, Any]:
     """The canonical snapshot. PURE given its arguments: it reads the
@@ -1950,11 +1951,27 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
     if agg_mode in (AGG_REPORT, AGG_CLEAR):
         agg = reward_aggregate_match(events, flows)
         agg["mode"] = agg_mode
-    if flows["rewards_paid_usd"] != transfers_in and agg is not None \
+    uvc: Optional[Dict[str, Any]] = None
+    gap = transfers_in - flows["rewards_paid_usd"]
+    if gap != 0 and not (agg is not None and agg_mode == AGG_CLEAR
+                         and agg["within_tolerance"]) \
+            and unexplained_credit is not None:
+        uvc = evaluate_unexplained_credit(
+            unexplained_credit, events=events, flows=flows, gap=gap,
+            cash=cash, equity_baseline=equity_baseline)
+        if ledger_sink is not None:
+            ledger_sink["uvc"] = uvc
+    uvc_usd = D(uvc["amount_usd"]) if uvc and uvc["status"] == "APPLIED" \
+        else D(0)
+    if gap != 0 and agg is not None \
             and agg_mode == AGG_CLEAR and agg["within_tolerance"]:
         #: cleared ONLY by the explicit CLEAR switch and a residual within
         #: AGG_TOLERANCE_USD; the figures are reported in the snapshot
         agg["alert_cleared"] = True
+    elif gap != 0 and uvc_usd:
+        #: cleared ONLY for the owner-pinned unexplained venue credit whose
+        #: amount equals this exact residual right now (fail closed)
+        pass
     elif flows["rewards_paid_usd"] != transfers_in:
         #: the venue serves some amounts as float-formatted strings (e.g.
         #: "1.4199999999999998"); the arithmetic here is exact Decimal, so
@@ -2139,6 +2156,21 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
     if agg is not None:
         #: present only while REWARD_AGGREGATE_ENV is set (default OFF)
         snap["reward_aggregate"] = agg
+    if unexplained_credit is not None:
+        #: present only while UNEXPLAINED_CREDIT_ENV is set (default OFF).
+        #: A label on an external cash row: in no realized, reward,
+        #: incentive, conservative, headroom or allowance figure above
+        snap["unexplained_venue_credit"] = {
+            "unexplained_venue_credit_usd": str(uvc_usd),
+            "status": "NOT_EVALUATED" if uvc is None else uvc["status"],
+            "reason": None if uvc is None else uvc.get("reason"),
+            "class": UNEXPLAINED_CLASS,
+            "basis": UNEXPLAINED_BASIS,
+            "labels": ("owner-pinned classification of a positive "
+                       "transfer residual no PAID earnings explain. "
+                       "Excluded from trading profit, rewards and every "
+                       "allowance; still an external cash row in the cash "
+                       "identity")}
     return SNAP.seal(snap)
 
 
@@ -2186,6 +2218,8 @@ class Publisher:
             bool(journal.cursor.get("full_pass_utc")),
             os.environ.get(APPROVED_ENV), kw.get("lane_shares"),
             os.environ.get(REWARD_AGGREGATE_ENV),
+            os.environ.get(UNEXPLAINED_CREDIT_ENV),
+            os.environ.get(UNEXPLAINED_CREDIT_SHA_ENV),
             sorted(approval_pins_from_env()),
             len(st.get("retired_markets") or {}),
             len(st.get("accounting_rebase_log") or []),
@@ -2238,6 +2272,7 @@ class Publisher:
                 EQUITY_NET_OF_FLOWS_ENV, "") or "") == "1",
             approved_hash=os.environ.get(APPROVED_ENV),
             reward_aggregate=os.environ.get(REWARD_AGGREGATE_ENV),
+            unexplained_credit=unexplained_credit_from_env(),
             **dict({"lane_shares": os.environ.get(LANE_SHARES_ENV)}, **kw))
         rec = snap["reconciliation"]
         if rec["positions"].get("mismatch_count"):
@@ -2251,6 +2286,7 @@ class Publisher:
         self.last_ledger = sink.get("ml")
         self.last_reward = sink.get("reward")
         self.last_reward_aggregate = sink.get("reward_aggregate")
+        self.last_uvc = sink.get("uvc")
         self._built = (fp, mono)
         return snap
 
@@ -3082,6 +3118,13 @@ def step(runner: Any, now: float, *, emit: Any = None,
         key = (snap["reconciliation"]["status"],
                snap["headroom"].get("new_exposure_usd"),
                snap["reserve"]["unresolved_usd"])
+        uv = getattr(pub, "last_uvc", None)
+        if emit is not None and uv is not None and \
+                uv != getattr(pub, "_uvc_emitted", None):
+            pub._uvc_emitted = uv
+            emit("L5_ACCOUNT_UNEXPLAINED_CREDIT_" + uv["status"],
+                 {k: uv.get(k) for k in ("status", "reason", "amount_usd",
+                                         "residual_usd", "gap_usd")})
         if emit is not None and key != getattr(pub, "_emitted", None):
             pub._emitted = key
             emit("L5_ACCOUNT_SNAPSHOT", {
@@ -3302,3 +3345,107 @@ def reward_aggregate_match(events: Iterable[Mapping[str, Any]],
             "residual_usd": str(residual),
             "tolerance_usd": str(AGG_TOLERANCE_USD),
             "within_tolerance": ok}
+
+
+# ------------- owner-pinned UNEXPLAINED VENUE CREDIT (per snapshot, fail closed)
+
+#: DEFAULT OFF. A JSON list of exactly one entry
+#:   {"amount_usd": "0.82", "class": "UNEXPLAINED_VENUE_CREDIT",
+#:    "basis": "TRANSFERS_MINUS_PAID_RESIDUAL", "as_of": "..."}
+#: and the sha256 of its canonical JSON. Re-checked on EVERY snapshot:
+#: accepted only while the positive TRANSFER cash rows exceed the PAID
+#: earnings by exactly amount_usd (both the attribution gap and the
+#: aggregate matcher's residual, within UNEXPLAINED_TOLERANCE_USD), the
+#: residual is a credit, and the cash identity closes on its own. Then the
+#: attribution alert is not raised for that amount and the amount is
+#: reported; nothing else moves (no realized, reward, incentive,
+#: conservative or headroom figure reads it). Any change refuses.
+UNEXPLAINED_CREDIT_ENV = "L5_ACCOUNT_UNEXPLAINED_CREDIT"
+UNEXPLAINED_CREDIT_SHA_ENV = "L5_ACCOUNT_UNEXPLAINED_CREDIT_SHA256"
+UNEXPLAINED_CLASS = "UNEXPLAINED_VENUE_CREDIT"
+UNEXPLAINED_BASIS = "TRANSFERS_MINUS_PAID_RESIDUAL"
+UNEXPLAINED_FIELDS = ("amount_usd", "class", "basis", "as_of")
+UNEXPLAINED_TOLERANCE_USD = D("0.005")
+
+
+def unexplained_credit_from_env(env: Optional[Mapping[str, str]] = None
+                                ) -> Optional[Tuple[str, str]]:
+    e = os.environ if env is None else env
+    raw = str(e.get(UNEXPLAINED_CREDIT_ENV) or "").strip()
+    pin = str(e.get(UNEXPLAINED_CREDIT_SHA_ENV) or "").strip().lower()
+    return None if not raw and not pin else (raw, pin)
+
+
+def evaluate_unexplained_credit(cfg: Any, *, events: Iterable[Mapping[str, Any]],
+                                flows: Mapping[str, Any], gap: Any,
+                                cash: Mapping[str, Any],
+                                equity_baseline: Any = None
+                                ) -> Dict[str, Any]:
+    def refuse(reason: str, **kw: Any) -> Dict[str, Any]:
+        return dict({"status": "REFUSED", "reason": reason,
+                     "amount_usd": None}, **kw)
+    try:
+        raw, pin = cfg
+    except (TypeError, ValueError):
+        return refuse("UNEXPLAINED_CREDIT_CONFIG_UNREADABLE")
+    if not raw or not pin:
+        return refuse("UNEXPLAINED_CREDIT_NEEDS_BOTH_ENTRY_AND_SHA256")
+    try:
+        entries = json.loads(raw)
+    except ValueError:
+        return refuse("UNEXPLAINED_CREDIT_JSON_MALFORMED")
+    if not isinstance(entries, list) or len(entries) != 1 or \
+            not isinstance(entries[0], Mapping):
+        return refuse("UNEXPLAINED_CREDIT_NOT_ONE_ENTRY")
+    if apply_list_sha256(entries) != pin:
+        return refuse("UNEXPLAINED_CREDIT_SHA256_MISMATCH")
+    x = entries[0]
+    missing = [k for k in UNEXPLAINED_FIELDS if k not in x]
+    if missing:
+        return refuse("UNEXPLAINED_CREDIT_FIELD_MISSING", fields=missing)
+    if x["class"] != UNEXPLAINED_CLASS or x["basis"] != UNEXPLAINED_BASIS:
+        return refuse("UNEXPLAINED_CREDIT_CLASS_OR_BASIS_UNKNOWN")
+    amt = CBA._d(x["amount_usd"])
+    if amt is None or amt <= 0:
+        return refuse("UNEXPLAINED_CREDIT_AMOUNT_NOT_A_POSITIVE_CREDIT")
+    # (a) verified venue cash rows: positive TRANSFER rows in the journal
+    if flows.get("unreadable_keys"):
+        return refuse("UNEXPLAINED_CREDIT_UNCLASSIFIED_CASH_ROWS")
+    tr = [r for r in flows.get("rows") or ()
+          if r.get("category") == TRANSFER and r.get("usd") is not None
+          and r["usd"] > 0]
+    if not tr:
+        return refuse("UNEXPLAINED_CREDIT_NO_TRANSFER_CASH_ROWS")
+    # (b) the aggregate matcher's residual and the alert gap, exactly
+    agg = reward_aggregate_match(events, flows)
+    res = D(agg["residual_usd"])
+    g = D(gap)
+    facts = {"amount_usd": None, "residual_usd": _cents(res),
+             "gap_usd": _cents(g)}
+    if agg["undated_paid_rows"] or not agg["latest_transfer_day"]:
+        return refuse("UNEXPLAINED_CREDIT_UNDATED_ROWS", **facts)
+    # (d) a credit, never a shortfall
+    if res <= 0 or g <= 0:
+        return refuse("UNEXPLAINED_CREDIT_RESIDUAL_NOT_POSITIVE", **facts)
+    if abs(res - amt) > UNEXPLAINED_TOLERANCE_USD or \
+            abs(g - amt) > UNEXPLAINED_TOLERANCE_USD:
+        return refuse("UNEXPLAINED_CREDIT_RESIDUAL_MISMATCH", **facts)
+    if amt > sum((r["usd"] for r in tr), D(0)):
+        return refuse("UNEXPLAINED_CREDIT_EXCEEDS_TRANSFER_CASH", **facts)
+    # (c) the cash identity holds independently
+    if not isinstance(cash, Mapping) or not cash.get("evaluated"):
+        return refuse("UNEXPLAINED_CREDIT_CASH_IDENTITY_NOT_EVALUATED",
+                      **facts)
+    if not cash.get("closes") or \
+            D(str(cash.get("shortfall_usd") or 0)) > CASH_TOLERANCE_USD or \
+            D(str(cash.get("surplus_usd") or 0)) > CASH_TOLERANCE_USD:
+        return refuse("UNEXPLAINED_CREDIT_CASH_IDENTITY_DISCREPANCY", **facts)
+    if isinstance(equity_baseline, Mapping) and \
+            equity_baseline.get("state") == "ON" and \
+            equity_baseline.get("refusal") and \
+            str(equity_baseline.get("refusal")) != \
+            "EQUITY_TRANSFERS_NOT_ESTABLISHED":
+        return refuse("UNEXPLAINED_CREDIT_EQUITY_BASELINE_DISCREPANCY",
+                      **facts)
+    return dict(facts, status="APPLIED", reason="RESIDUAL_MATCHES_PIN",
+                amount_usd=str(amt))
