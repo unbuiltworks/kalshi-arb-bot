@@ -4,7 +4,15 @@
 
 Inputs: public `data-api.polymarket.com/v2/activity` (Bosona 8,975 rows, almach 9,043 rows, 2026-12-10 00:00Z to 2026-12-12 02:00Z), gamma `markets?slug=&closed=true` and `data-api /v2/trades?condition=` for 43 windows. Raw pages stay in the scratchpad; sha256 per page in `RAW_MANIFEST.json`. `/trades` v1 and CLOB `prices-history` return 410 (retired); no host was blocked. Scripts: `tools/fetch_raw.py`, `tools/fetch_aux.py`, `tools/reconstruct.py` (re-run is byte-identical), `tools/summarize.py` (-> `TABLES.md`), `tools/l5_compare.py`. Almach was fetched and hashed but not reconstructed.
 
-## 0. Update: extended sample (see `EXTENDED.md`)
+## 0. Update 2: 2,044 intervals, sizing, incentives (see `SIZING_INCENTIVES.md`)
+
+* Coverage: **2,044 consecutive BTC5m intervals** (2026-12-05 00:00Z to 12-12 01:55Z), Bosona 1,962 traded and 82 no-trade, almach 1,921 and 123, 0 incomplete, official outcomes. Bosona **+10,530 $ total** (+5.37 $/window, ROI +1.8%, CI -1,622 to +22,943); almach +8,216 (ROI +1.5%). Matched +18,653 / residual -7,540 (Bosona). 12-08 to 12-12 now reads 1,109 windows / +9,230: EXTENDED.md's run stopped at 01:10Z.
+* **Chronological holdout fails.** In the earlier half (to 12-08 13:10Z), Bosona +892 (ROI +0.2%, matched 0.008/share, excursion +0.025) and almach +144. In the later half, +9,639 / +8,072 (matched 0.11-0.13/share). On the full sample, excursion +0.054 and execution about 0. The same timing (about 96 s to complement) is unpaid in one half.
+* Sizing: clusters (same side and price, gaps of 3 s or less) are near **fixed-share** (log-shares on log-price slope -0.23, R² 0.02, with time, role and inventory R² 0.05). They are larger near expiry. This is neither fixed-dollar (L5's design) nor identifiable as a quote rule. Grok's bin means reproduce approximately on the last 8,392 rows; medians are only 7-15 shares.
+* Screenshot window 02:30Z: exactly 7 DOWN fills, 172.30 sh / 7.75 $, UP won, zero redemption. Grok's 19 trades fit Bosona's 02:35Z window (19 UP rows, 40.19 $, zero redemption); its ~570 $ is close to almach's 600 $ there.
+* Incentives: Grok's maker 63,763 / reward 4,732 / taker 9,195 are verified as all-time wallet-wide totals before the 12-12 payouts. Trade P&L 575,083 and fees 57,306 have no public endpoint here: the leaderboard all-time pnl is 516,028, about 575,083 - 57,306. There is no market attribution. BTC5m has the maker rebate program and `clobRewards` null (no liquidity rewards since September). The 7-day all-in upper bound is +7.5% above trading-only. No controller change.
+
+## 0a. Update: extended sample (see `EXTENDED.md`)
 
 The 41-window block below was a **losing stretch** within a longer, positive record. All BTC5m windows from 2026-12-08 00:00Z to 2026-12-12 01:55Z were reconstructed with no truncation: Bosona traded 1,101 and almach 1,075, all resolved from the official gamma outcome. The block re-computes identically (-301.18).
 
