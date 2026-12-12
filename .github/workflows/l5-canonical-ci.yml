@@ -47,6 +47,8 @@ jobs:
         run: pip install --quiet -r requirements.txt
       - name: Verify L5 loss-limit and provenance regressions
         run: python3 -m pytest tests/test_l5_daily_loss_provenance.py -q
+      - name: No raw venue order ids / unlisted wallets in committed data
+        run: python3 scripts/check_no_raw_ids.py
       - name: Run test suite
         run: python3 -m pytest tests/ -q
       - name: Ops-layer smoke (offline pieces)
