@@ -1,1 +1,1 @@
-{"selected": "t30_alt_L70_hold", "rule": "highest TRAIN mean net/window, lat=2 qshare=0.5"}
+{"selected": "t30_alt_L70_hold", "rule": "highest TRAIN mean net/window, lat=2 qshare=0.5", "selected2": ["B_t5_sw20_o3", "C_t5_sw20_o3", "D_t5_sw20_o3"]}
