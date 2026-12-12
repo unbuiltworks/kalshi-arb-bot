@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 from l5_btc5m_capacity_report import (Fill, iter_records, load_lines,  # noqa: E402
-                                      inventory, settled_split)
+                                      inventory, order_token, settled_split)
 from src import l5_btc5m_accum_ctrl as AX  # noqa: E402
 from src import l5_btc5m_controller as C  # noqa: E402
 
@@ -105,11 +105,15 @@ def replay(ss, *, model, candidate, prm):
         for f in _fills(rest, bk, model):
             fills.append(f)
             counts["fills"] += 1
+        # STEP.cancelled carries venue ids; placed[3] carries the same id raw,
+        # or its oid- token in sanitized fixtures (older fixtures left
+        # `cancelled` raw).  Key both through order_token so they match.
         for oid in s.get("cancelled") or []:
-            rest.pop(oid, None)
+            rest.pop(order_token(oid), None)
         places = []
         for p in s.get("placed") or []:
-            oid = p[3] if len(p) > 3 else ("anon", i, p[0], str(p[1]))
+            oid = (order_token(p[3]) if len(p) > 3 and p[3]
+                   else ("anon", i, p[0], str(p[1])))
             places.append({"op": "PLACE", "side": p[0], "price": D(str(p[1])),
                            "qty": D(str(p[2])), "post_only": True,
                            "intent": "BUY", "reason": "STRADDLE_LEG",

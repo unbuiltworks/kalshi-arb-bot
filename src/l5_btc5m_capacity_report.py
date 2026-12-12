@@ -66,10 +66,17 @@ _OID_KEYS = {"venue_order_id", "client_order_id", "order_id", "cluster_id",
 _ACCOUNT_KEYS = {"account"}
 
 
+def order_token(s) -> str:
+    """Stable fixture token for an order id (idempotent on tokens)."""
+    s = str(s)
+    if s.startswith("oid-"):
+        return s
+    return "oid-" + hashlib.sha256(s.encode()).hexdigest()[:8]
+
+
 def sanitize(label: str, rec: dict) -> dict:
     """Strip order ids and account data so a record can be a fixture."""
-    def tok(s):
-        return "oid-" + hashlib.sha256(str(s).encode()).hexdigest()[:8]
+    tok = order_token
 
     def walk(o):
         if isinstance(o, dict):
@@ -91,6 +98,11 @@ def sanitize(label: str, rec: dict) -> dict:
     for k in ("fills", "placed"):
         if isinstance(rec.get(k), list):
             rec[k] = [list(x[:3]) + ([tok(x[3])] if len(x) > 3 else []) for x in rec[k]]
+    # STEP.cancelled is a bare list of the SAME venue ids that placed[3]
+    # carries; tokenize it identically so cancels still match placements.
+    if isinstance(rec.get("cancelled"), list):
+        rec["cancelled"] = [tok(x) if isinstance(x, str) else x
+                            for x in rec["cancelled"]]
     return rec
 
 

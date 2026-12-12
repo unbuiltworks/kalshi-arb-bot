@@ -85,10 +85,11 @@ def replay(ss, *, model, params_env, prm):
             tr["cycles"].append((str(t), _floor(q, c)))
             prev_m = m
         for oid in s.get("cancelled") or []:
-            rest.pop(oid, None)
+            rest.pop(RE.order_token(oid), None)
         places = []
         for p in s.get("placed") or []:
-            oid = p[3] if len(p) > 3 else ("anon", i, p[0], str(p[1]))
+            oid = (RE.order_token(p[3]) if len(p) > 3 and p[3]
+                   else ("anon", i, p[0], str(p[1])))
             places.append({"op": "PLACE", "side": p[0], "price": D(str(p[1])),
                            "qty": D(str(p[2])), "post_only": True,
                            "intent": "BUY", "reason": "STRADDLE_LEG",

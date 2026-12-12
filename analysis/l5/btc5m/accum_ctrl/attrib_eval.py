@@ -105,10 +105,11 @@ def replay(ss, *, model, params_env, prm):
                     "ev": qq * (_mid_side(bk, sd) - px), "nbk": len(books) - 1})
                 cnt["fills"] += 1
         for oid in s.get("cancelled") or []:
-            rest.pop(oid, None)
+            rest.pop(RE.order_token(oid), None)
         places = []
         for p in s.get("placed") or []:
-            oid = p[3] if len(p) > 3 else ("anon", i, p[0], str(p[1]))
+            oid = (RE.order_token(p[3]) if len(p) > 3 and p[3]
+                   else ("anon", i, p[0], str(p[1])))
             places.append({"op": "PLACE", "side": p[0], "price": D(str(p[1])),
                            "qty": D(str(p[2])), "post_only": True,
                            "intent": "BUY", "reason": "STRADDLE_LEG",
