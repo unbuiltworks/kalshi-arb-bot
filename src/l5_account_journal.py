@@ -117,14 +117,21 @@ TRADE, RESOLUTION, CASH, EARNING, UNKNOWN = (
     "TRADE", "RESOLUTION", "CASH", "REWARD_EARNING", "UNKNOWN")
 DEPOSIT, WITHDRAWAL, BONUS, REBATE, TRANSFER = (
     "DEPOSIT", "WITHDRAWAL", "BONUS", "REBATE", "TRANSFER")
-EXTERNAL = (DEPOSIT, WITHDRAWAL, BONUS, REBATE, TRANSFER)
+#: a venue credit the OWNER classified as goodwill (e.g. an outage
+#: payment): never trading P&L, never a reward or rebate, never capital.
+#: Only ever assigned by an owner-pinned CLASSIFY (TRANSFER_CLASSIFY_ENV).
+GOODWILL = "GOODWILL_VENUE_CREDIT"
+EXTERNAL = (DEPOSIT, WITHDRAWAL, BONUS, REBATE, TRANSFER, GOODWILL)
 #: THE FOUR CLASSES (owner 2026-12-07, issue #251), never merged:
 EXTERNAL_CAPITAL, INTERNAL_TRANSFER, PROMOTIONAL_BONUS, STRATEGY_INCENTIVE = (
     "EXTERNAL_CAPITAL", "INTERNAL_TRANSFER", "PROMOTIONAL_BONUS",
     "STRATEGY_INCENTIVE")
 CLASS_OF = {DEPOSIT: EXTERNAL_CAPITAL, WITHDRAWAL: EXTERNAL_CAPITAL,
             TRANSFER: INTERNAL_TRANSFER, BONUS: PROMOTIONAL_BONUS,
-            REBATE: STRATEGY_INCENTIVE}
+            REBATE: STRATEGY_INCENTIVE,
+            #: the closest of the four owner classes: a non-trading,
+            #: non-capital, non-incentive credit from the venue
+            GOODWILL: PROMOTIONAL_BONUS}
 #: cash categories that are strategy incentives on their face. A referral
 #: bonus is NOT one: it is promotional and is reported on its own.
 INCENTIVE = (REBATE,)
@@ -863,7 +870,10 @@ def active_corrections(corrections: List[Mapping[str, Any]],
                      c["kind"] == RESULT and bool(pins)
                      and (str(c.get("raise_list_sha256") or "") in pins
                           or str(c.get("settlement_list_sha256") or "")
-                          in pins))),
+                          in pins)) or (
+                     c["kind"] == CLASSIFY and bool(pins)
+                     and str(c.get("transfer_classify_sha256") or "")
+                     in pins)),
                  void=voided.get(c["id"]))
             for c in corrections if c["kind"] != VOID]
     return {"entries": live, "approved_n": n_ok,
@@ -1798,6 +1808,7 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
                    last_cash_verdict: Optional[Mapping[str, Any]] = None,
                    equity_net_of_flows: bool = False,
                    lane_shares: Any = None,
+                   reward_aggregate: Any = None,
                    ledger_sink: Optional[Dict[str, Any]] = None
                    ) -> Dict[str, Any]:
     """The canonical snapshot. PURE given its arguments: it reads the
@@ -1934,7 +1945,17 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
         if f is not None and f < 0 and anchor_t is not None \
                 and t_ is not None and t_ >= anchor_t:
             rebates_since += -f
-    if flows["rewards_paid_usd"] != transfers_in:
+    agg_mode = str(reward_aggregate or "").strip().upper()
+    agg: Optional[Dict[str, Any]] = None
+    if agg_mode in (AGG_REPORT, AGG_CLEAR):
+        agg = reward_aggregate_match(events, flows)
+        agg["mode"] = agg_mode
+    if flows["rewards_paid_usd"] != transfers_in and agg is not None \
+            and agg_mode == AGG_CLEAR and agg["within_tolerance"]:
+        #: cleared ONLY by the explicit CLEAR switch and a residual within
+        #: AGG_TOLERANCE_USD; the figures are reported in the snapshot
+        agg["alert_cleared"] = True
+    elif flows["rewards_paid_usd"] != transfers_in:
         #: the venue serves some amounts as float-formatted strings (e.g.
         #: "1.4199999999999998"); the arithmetic here is exact Decimal, so
         #: the figure is shown to the cent and the exact one is in the
@@ -1943,6 +1964,10 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
                       % _cents(transfers_in - flows["rewards_paid_usd"]))
         if ledger_sink is not None:
             ledger_sink["reward"] = reward_attribution_detail(events, flows)
+    if agg is not None:
+        agg.setdefault("alert_cleared", False)
+        if ledger_sink is not None:
+            ledger_sink["reward_aggregate"] = agg
     # ---- headroom
     cons_life = None if realized is None else realized + reserve
     cons_day = None if day is None else day + corr_today + reserve_today
@@ -2111,6 +2136,9 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
             "full_pass_utc": journal.cursor.get("full_pass_utc"),
             "torn_tail_dropped": journal.torn_tail},
     }
+    if agg is not None:
+        #: present only while REWARD_AGGREGATE_ENV is set (default OFF)
+        snap["reward_aggregate"] = agg
     return SNAP.seal(snap)
 
 
@@ -2157,6 +2185,7 @@ class Publisher:
             journal.head, journal.corrections_head, journal.corrupt,
             bool(journal.cursor.get("full_pass_utc")),
             os.environ.get(APPROVED_ENV), kw.get("lane_shares"),
+            os.environ.get(REWARD_AGGREGATE_ENV),
             sorted(approval_pins_from_env()),
             len(st.get("retired_markets") or {}),
             len(st.get("accounting_rebase_log") or []),
@@ -2208,6 +2237,7 @@ class Publisher:
             equity_net_of_flows=str(os.environ.get(
                 EQUITY_NET_OF_FLOWS_ENV, "") or "") == "1",
             approved_hash=os.environ.get(APPROVED_ENV),
+            reward_aggregate=os.environ.get(REWARD_AGGREGATE_ENV),
             **dict({"lane_shares": os.environ.get(LANE_SHARES_ENV)}, **kw))
         rec = snap["reconciliation"]
         if rec["positions"].get("mismatch_count"):
@@ -2220,6 +2250,7 @@ class Publisher:
         self.last = snap
         self.last_ledger = sink.get("ml")
         self.last_reward = sink.get("reward")
+        self.last_reward_aggregate = sink.get("reward_aggregate")
         self._built = (fp, mono)
         return snap
 
@@ -2622,7 +2653,8 @@ def settlement_pins_from_env(env: Optional[Mapping[str, str]] = None
 def approval_pins_from_env(env: Optional[Mapping[str, str]] = None
                            ) -> List[str]:
     """Every owner pin under which an appended RESULT counts as approved."""
-    return raise_pins_from_env(env) + settlement_pins_from_env(env)
+    return (raise_pins_from_env(env) + settlement_pins_from_env(env)
+            + transfer_classify_pins_from_env(env))
 
 
 def settlement_evidence(entry: Mapping[str, Any]) -> Dict[str, Any]:
@@ -2969,6 +3001,22 @@ def step(runner: Any, now: float, *, emit: Any = None,
             emit("L5_ACCOUNT_SETTLEMENT_EVIDENCE_APPLIED"
                  if sres["status"] == "APPLIED"
                  else "L5_ACCOUNT_SETTLEMENT_EVIDENCE_REFUSED", sres)
+    if not getattr(pub, "_tclass_done", False):
+        try:
+            tres = apply_env_transfer_classify(
+                pub.journal, now=wall or dt.datetime.now(dt.timezone.utc))
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            tres = {"status": "REFUSED",
+                    "reason": "TRANSFER_CLASSIFY_FAILED:%s"
+                    % type(exc).__name__}
+        if tres["status"] != "DEFERRED":
+            pub._tclass_done = True
+        if emit is not None and tres["status"] in ("APPLIED", "REFUSED"):
+            emit("L5_ACCOUNT_TRANSFER_CLASSIFY_APPLIED"
+                 if tres["status"] == "APPLIED"
+                 else "L5_ACCOUNT_TRANSFER_CLASSIFY_REFUSED", tres)
     if now - getattr(pub, "_rebuilt_at", -1e18) < REBUILD_S:
         return
     pub._rebuilt_at = now
@@ -3030,3 +3078,198 @@ def step(runner: Any, now: float, *, emit: Any = None,
         #: a snapshot that cannot be built is withdrawn, not left standing
         pub.last = None
         pub.last_error = "BUILD_FAILED:%s" % type(exc).__name__
+
+
+# ------------------------ owner-pinned VENUE TRANSFER CLASSIFY path (boot)
+
+#: DEFAULT OFF. A JSON list of owner-listed classifications of single venue
+#: TRANSFER cash rows and the sha256 of its canonical JSON (the same pin as
+#: the RAISE / SETTLEMENT paths: `SNAP.canonical_json`, sorted keys,
+#: compact separators, ASCII). Each entry is
+#:     {"date": "YYYY-MM-DD" (UTC day), "amount_usd": "<exact>",
+#:      "class": "GOODWILL_VENUE_CREDIT"}
+#: and must match EXACTLY ONE positive TRANSFER row in the journal on that
+#: UTC day with that exact amount (Decimal equality). It is then appended to
+#: the corrections chain as an ordinary CLASSIFY (event_key -> category
+#: GOODWILL), which counts only while the same pin stays set: unsetting the
+#: variable withdraws it. A classified row leaves the TRANSFER category, so
+#: it leaves the reward/transfer attribution residual and can never be a
+#: confirmed reward; it is not trading P&L, not a rebate, raises no realized
+#: figure and changes no limit. It stays an external cash row, so the cash
+#: identity and the equity-baseline-net-of-flows path (which subtract every
+#: cash row whatever its category) are unchanged.
+TRANSFER_CLASSIFY_ENV = "L5_ACCOUNT_TRANSFER_CLASSIFY"
+TRANSFER_CLASSIFY_SHA_ENV = "L5_ACCOUNT_TRANSFER_CLASSIFY_SHA256"
+TRANSFER_CLASSIFY_FIELDS = ("date", "amount_usd", "class")
+TRANSFER_CLASSES = {GOODWILL: GOODWILL}
+
+
+def transfer_classify_pins_from_env(env: Optional[Mapping[str, str]] = None
+                                    ) -> List[str]:
+    """The transfer-classify pin that is set, as a list (empty when OFF)."""
+    e = os.environ if env is None else env
+    pin = str(e.get(TRANSFER_CLASSIFY_SHA_ENV) or "").strip().lower()
+    raw = str(e.get(TRANSFER_CLASSIFY_ENV) or "").strip()
+    return [pin] if pin and raw else []
+
+
+def transfer_classify_id(x: Mapping[str, Any]) -> str:
+    return "tclass-%s-%s-%s" % (x["class"], x["date"],
+                                D(str(x["amount_usd"])))
+
+
+def apply_env_transfer_classify(journal: Journal, *, now: dt.datetime,
+                                env: Optional[Mapping[str, str]] = None
+                                ) -> Dict[str, Any]:
+    """Append the owner-listed, hash-pinned transfer classifications.
+
+    All or nothing, idempotent (an entry whose id, or whose matched row,
+    is already classified is skipped). Refuses on: either variable missing,
+    malformed JSON, not a list, sha256 mismatch, a missing field, an
+    unreadable date or amount, an unknown class, a repeated entry, a corrupt
+    journal, or a match count other than one. The result names date,
+    amount, class and match result only: never a key, id or wallet.
+    """
+    e = os.environ if env is None else env
+    raw = str(e.get(TRANSFER_CLASSIFY_ENV) or "").strip()
+    pin = str(e.get(TRANSFER_CLASSIFY_SHA_ENV) or "").strip().lower()
+    if not raw and not pin:
+        return {"status": "NOT_SET"}
+
+    def refuse(reason: str, **kw: Any) -> Dict[str, Any]:
+        return dict({"status": "REFUSED", "reason": reason}, **kw)
+
+    if not raw or not pin:
+        return refuse("TRANSFER_CLASSIFY_NEEDS_BOTH_LIST_AND_SHA256")
+    try:
+        entries = json.loads(raw)
+    except (ValueError, TypeError):
+        return refuse("TRANSFER_CLASSIFY_JSON_MALFORMED")
+    if not isinstance(entries, list) or not entries \
+            or not all(isinstance(x, dict) for x in entries):
+        return refuse("TRANSFER_CLASSIFY_NOT_A_LIST_OF_ENTRIES")
+    got = apply_list_sha256(entries)
+    if got != pin:
+        return refuse("TRANSFER_CLASSIFY_SHA256_MISMATCH", sha256=got)
+    for x in entries:
+        missing = [k for k in TRANSFER_CLASSIFY_FIELDS
+                   if x.get(k) in (None, "")]
+        if missing:
+            return refuse("TRANSFER_CLASSIFY_FIELD_MISSING", fields=missing)
+        if x["class"] not in TRANSFER_CLASSES:
+            return refuse("TRANSFER_CLASSIFY_UNKNOWN_CLASS",
+                          **{"class": str(x["class"])})
+        try:
+            dt.date.fromisoformat(str(x["date"]))
+            ok_date = len(str(x["date"])) == 10
+        except ValueError:
+            ok_date = False
+        amt = CBA._d(x["amount_usd"]) if isinstance(
+            x["amount_usd"], str) else None
+        if not ok_date or amt is None or amt <= 0:
+            return refuse("TRANSFER_CLASSIFY_DATE_OR_AMOUNT_UNREADABLE",
+                          date=str(x["date"]), amount=str(x["amount_usd"]))
+    ids = [transfer_classify_id(x) for x in entries]
+    if len(set(ids)) != len(ids):
+        return refuse("TRANSFER_CLASSIFY_ENTRY_REPEATED")
+    if journal.corrupt is not None:
+        return refuse("JOURNAL_CORRUPT")
+    if not journal.cursor.get("full_pass_utc"):
+        return {"status": "DEFERRED", "reason": "JOURNAL_NO_COMPLETE_PASS"}
+    have = {c["id"] for c in journal.corrections}
+    classified = {str(c.get("event_key")) for c in journal.corrections
+                  if c["kind"] == CLASSIFY and c.get("event_key")}
+    rows = [ev for ev in journal.current()
+            if ev.get("kind") in (CASH, UNKNOWN)
+            and ev.get("category") == TRANSFER
+            and ev.get("counted", True)]
+    plan: List[Tuple[Mapping[str, Any], str, str]] = []
+    matches: List[Dict[str, Any]] = []
+    for x, cid in zip(entries, ids):
+        amt = D(str(x["amount_usd"]))
+        hits = [ev for ev in rows
+                if str(ev.get("time") or "")[:10] == str(x["date"])
+                and CBA._d(ev.get("cash_usd")) == amt]
+        m = {"date": str(x["date"]), "amount": str(amt),
+             "class": str(x["class"]),
+             "match": ("MATCHED" if len(hits) == 1 else
+                       "NO_MATCH" if not hits else "MULTIPLE_MATCH:%d"
+                       % len(hits))}
+        matches.append(m)
+        if len(hits) != 1:
+            return refuse("TRANSFER_CLASSIFY_" + m["match"].split(":")[0],
+                          matches=matches)
+        key = str(hits[0]["key"])
+        if cid in have or key in classified:
+            m["match"] = "MATCHED_ALREADY_CLASSIFIED"
+            continue
+        plan.append((x, cid, key))
+    for x, cid, key in plan:
+        journal.append_correction({
+            "id": cid, "kind": CLASSIFY, "event_key": key,
+            "category": TRANSFER_CLASSES[str(x["class"])],
+            "who": "owner (pinned transfer classify list)",
+            "why": "owner-classified venue transfer: %s" % x["class"],
+            "when_utc": _iso(now),
+            "evidence": ["owner transfer classify list sha256 %s" % got,
+                         "single TRANSFER row on %s of exactly %s"
+                         % (x["date"], D(str(x["amount_usd"]))),
+                         "journal complete pass %s"
+                         % journal.cursor.get("full_pass_utc")],
+            "transfer_classify_sha256": got})
+    return {"status": "APPLIED", "appended": len(plan), "matches": matches,
+            "sha256": got}
+
+
+# ---------------------- reward <-> transfer AGGREGATE matcher (report-first)
+
+#: DEFAULT OFF. "REPORT": the snapshot carries `reward_aggregate`, a
+#: date-window match of positive TRANSFER rows against PAID earnings, and
+#: nothing else changes. "CLEAR": the same, and REWARD_TRANSFER_ATTRIBUTION_
+#: OPEN is not raised when |residual| <= AGG_TOLERANCE_USD. Any other value
+#: is OFF. The venue pays many PAID rows as one later transfer, so the
+#: one-to-one amount matcher cannot close; this one compares sums:
+#:   attributed = PAID rows dated (UTC day) strictly BEFORE the latest
+#:                positive TRANSFER's UTC day
+#:   residual   = sum(positive TRANSFER rows) - attributed
+#: PAID rows dated on/after that day are reported as not yet cashed.
+REWARD_AGGREGATE_ENV = "L5_ACCOUNT_REWARD_AGGREGATE_MATCH"
+AGG_REPORT, AGG_CLEAR = "REPORT", "CLEAR"
+AGG_TOLERANCE_USD = D("0.01")
+
+
+def reward_aggregate_match(events: Iterable[Mapping[str, Any]],
+                           flows: Mapping[str, Any]) -> Dict[str, Any]:
+    paid: List[Tuple[str, D]] = []
+    undated_paid = 0
+    for e in events:
+        if e.get("kind") != EARNING or \
+                e.get("status") not in CREDITED_REWARD_STATUSES:
+            continue
+        row = e.get("row") if isinstance(e.get("row"), Mapping) else {}
+        amt = CBA._d(e.get("amount_usd"))
+        day = str(e.get("time") or row.get("date") or "")[:10]
+        if amt is None or len(day) != 10:
+            undated_paid += 1
+            continue
+        paid.append((day, amt))
+    tr = [r for r in flows.get("rows") or ()
+          if r.get("category") == TRANSFER and r.get("usd") is not None
+          and r["usd"] > 0]
+    days = [str(r.get("time") or "")[:10] for r in tr]
+    total = sum((r["usd"] for r in tr), D(0))
+    last = max(days) if days else None
+    before = sum((a for d, a in paid if last is not None and d < last), D(0))
+    after = sum((a for d, a in paid if last is None or d >= last), D(0))
+    residual = total - before
+    ok = (undated_paid == 0 and all(len(d) == 10 for d in days)
+          and abs(residual) <= AGG_TOLERANCE_USD)
+    return {"report_only_unless_clear": True,
+            "transfers_in_usd": str(total), "transfer_rows": len(tr),
+            "latest_transfer_day": last,
+            "paid_before_latest_transfer_usd": str(before),
+            "paid_not_yet_cashed_usd": str(after),
+            "undated_paid_rows": undated_paid,
+            "residual_usd": str(residual),
+            "tolerance_usd": str(AGG_TOLERANCE_USD),
+            "within_tolerance": ok}
