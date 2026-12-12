@@ -823,7 +823,8 @@ def rows_by_market(events: Iterable[Mapping[str, Any]]
 
 
 def active_corrections(corrections: List[Mapping[str, Any]],
-                       approved_hash: Any) -> Dict[str, Any]:
+                       approved_hash: Any,
+                       raise_pins: Iterable[str] = ()) -> Dict[str, Any]:
     """Which corrections count now.
 
     A correction that lowers the figure (a RESERVE, a downward RESULT, the
@@ -833,8 +834,14 @@ def active_corrections(corrections: List[Mapping[str, Any]],
     RESULT is upward depends on the booked figure, so that is decided where
     the booked figure is known; here VOIDs are resolved and the approval
     boundary is attached.
+
+    `raise_pins`: the sha256 pins of owner-listed RAISE lists currently set
+    (`L5_ACCOUNT_CORRECTION_RAISE_SHA256`). A RESULT appended by the raise
+    path carries the pin it was appended under and counts as approved only
+    while that same pin is still set; unsetting it withdraws the raise.
     """
     n_ok = approved_count(corrections, approved_hash)
+    pins = {str(p).strip().lower() for p in raise_pins if str(p).strip()}
     by_id = {c["id"]: c for c in corrections}
     voided: Dict[str, Mapping[str, Any]] = {}
     pending_voids: List[str] = []
@@ -850,7 +857,9 @@ def active_corrections(corrections: List[Mapping[str, Any]],
             voided[target["id"]] = c
         else:
             pending_voids.append(c["id"])
-    live = [dict(c, approved=c["seq"] < n_ok,
+    live = [dict(c, approved=(c["seq"] < n_ok or (
+                     c["kind"] == RESULT and bool(pins)
+                     and str(c.get("raise_list_sha256") or "") in pins)),
                  void=voided.get(c["id"]))
             for c in corrections if c["kind"] != VOID]
     return {"entries": live, "approved_n": n_ok,
@@ -1727,7 +1736,8 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
         reasons.append("LEDGER_FIGURES_UNREADABLE")
     if ledger_unresolved is None or int(ledger_unresolved or 0) != 0:
         reasons.append("LEDGER_UNRESOLVED_COST_BASIS")
-    corr = active_corrections(journal.corrections, approved_hash)
+    corr = active_corrections(journal.corrections, approved_hash,
+                              raise_pins_from_env())
     fixes = {str(c["event_key"]): c for c in corr["entries"]
              if c["kind"] == CLASSIFY and c.get("event_key")
              and c.get("void") is None and c["approved"]}
@@ -2053,6 +2063,7 @@ class Publisher:
             journal.head, journal.corrections_head, journal.corrupt,
             bool(journal.cursor.get("full_pass_utc")),
             os.environ.get(APPROVED_ENV), kw.get("lane_shares"),
+            sorted(raise_pins_from_env()),
             len(st.get("retired_markets") or {}),
             len(st.get("accounting_rebase_log") or []),
             st.get("cash_anchor"), sorted((st.get("positions") or {}).items()),
@@ -2227,6 +2238,226 @@ def apply_env_corrections(journal: Journal, state: Mapping[str, Any], *,
             "sha256": got, "corrections_head": journal.corrections_head}
 
 
+# ------------------------------------------ owner-approved RAISE path (boot)
+
+#: DEFAULT OFF. A JSON list of owner-listed raises and the sha256 of that
+#: list's canonical JSON, the same pin as `L5_ACCOUNT_CORRECTION_APPLY`.
+#: Each entry names (market slug, booked figure it raises FROM, venue amount
+#: it raises TO, sha256 of the venue-basis evidence for that market). The
+#: raise is appended to the same hash-chained corrections.jsonl only when
+#: the journal's completed walk shows exactly that evidence, the venue
+#: result is within RAISE_TOLERANCE of the target, the booked figure is the
+#: listed one and the market is settled. The appended RESULT counts as
+#: approved only while the same pin stays set (see `active_corrections`):
+#: unsetting the variable withdraws every raise appended under it.
+RAISE_ENV = "L5_ACCOUNT_CORRECTION_RAISE"
+RAISE_SHA_ENV = "L5_ACCOUNT_CORRECTION_RAISE_SHA256"
+RAISE_FIELDS = ("id", "market", "from_booked_usd", "to_venue_usd",
+                "evidence_sha256", "who", "why", "when_utc")
+#: `from_booked_usd` for a market the ledger never booked
+UNBOOKED_LITERAL = "UNBOOKED"
+RAISE_TOLERANCE = D("0.005")
+
+
+def raise_pins_from_env(env: Optional[Mapping[str, str]] = None
+                        ) -> List[str]:
+    """The raise pin that is set, as a list (empty when OFF)."""
+    e = os.environ if env is None else env
+    pin = str(e.get(RAISE_SHA_ENV) or "").strip().lower()
+    raw = str(e.get(RAISE_ENV) or "").strip()
+    return [pin] if pin and raw else []
+
+
+def raise_evidence(entry: Mapping[str, Any]) -> Dict[str, Any]:
+    """The venue-basis evidence of one market, from a `VBR.build` entry, and
+    its sha256. The fill ids are hashed, never returned."""
+    res = entry.get("result") or {}
+    cmp_ = entry.get("comparison") or {}
+    body = {"market": str(entry.get("market")),
+            "venue_pnl": _s(cmp_.get("venue_pnl")),
+            "yes_value": _s(res.get("yes_value")),
+            "outcome_independent": bool(res.get("outcome_independent")),
+            "fills": int(res.get("fills") or 0),
+            "sells": int(res.get("sells") or 0),
+            "fill_ids": sorted(str(x) for x in (res.get("fill_ids") or ()))}
+    return {"sha256": _sha(SNAP.canonical_json(body)),
+            "venue_usd": _s(cmp_.get("venue_pnl")),
+            "fills": body["fills"], "sells": body["sells"]}
+
+
+def _settled(entry: Mapping[str, Any], state: Mapping[str, Any],
+             open_set: set) -> bool:
+    """Settled: no longer held at the venue, and either the ledger retired
+    it or the venue states the outcome (a resolution row or a 0/1 value). A
+    matched pair whose result is outcome-independent is NOT settled on that
+    alone."""
+    m = str(entry.get("market"))
+    if m in open_set:
+        return False
+    if _booked(state, m) is not None:
+        return True
+    res = entry.get("result") or {}
+    if res.get("yes_value") in (D(0), D(1)):
+        return True
+    return (entry.get("venue_resolution") or {}).get("state") \
+        not in (None, "ABSENT")
+
+
+def apply_env_raises(journal: Journal, state: Mapping[str, Any], *,
+                     now: dt.datetime,
+                     open_markets: Iterable[str] = (),
+                     open_markets_known: bool = True,
+                     env: Optional[Mapping[str, str]] = None
+                     ) -> Dict[str, Any]:
+    """Append the owner-listed, hash-pinned RAISE corrections.
+
+    All or nothing: any problem with any entry appends NOTHING and returns
+    REFUSED with the reason (and, for evidence problems, the evidence sha256
+    the journal does show, so a corrected list can be pinned). Idempotent:
+    an id already in the chain is skipped. Never touches a reserve of an
+    unsettled market (refused), and feeds trading authorisation only through
+    the snapshot. Changes no limit or ceiling.
+
+    Returns {"status": NOT_SET | DEFERRED | REFUSED | APPLIED, ...}; APPLIED
+    lists every market's before/after figures.
+    """
+    e = os.environ if env is None else env
+    raw = str(e.get(RAISE_ENV) or "").strip()
+    pin = str(e.get(RAISE_SHA_ENV) or "").strip().lower()
+    if not raw and not pin:
+        return {"status": "NOT_SET"}
+
+    def refuse(reason: str, **kw: Any) -> Dict[str, Any]:
+        return dict({"status": "REFUSED", "reason": reason}, **kw)
+
+    if not raw or not pin:
+        return refuse("RAISE_NEEDS_BOTH_LIST_AND_SHA256")
+    try:
+        entries = json.loads(raw)
+    except (ValueError, TypeError):
+        return refuse("RAISE_JSON_MALFORMED")
+    if not isinstance(entries, list) or not entries \
+            or not all(isinstance(x, dict) for x in entries):
+        return refuse("RAISE_NOT_A_LIST_OF_ENTRIES")
+    got = apply_list_sha256(entries)
+    if got != pin:
+        return refuse("RAISE_SHA256_MISMATCH", sha256=got)
+    ids = [str(x.get("id") or "") for x in entries]
+    mkts = [str(x.get("market") or "") for x in entries]
+    if len(set(ids)) != len(ids):
+        return refuse("RAISE_ID_REPEATED_IN_LIST")
+    if len(set(mkts)) != len(mkts):
+        return refuse("RAISE_MARKET_REPEATED_IN_LIST")
+    for x in entries:
+        missing = [k for k in RAISE_FIELDS if x.get(k) in (None, "", [])]
+        if missing:
+            return refuse("RAISE_FIELD_MISSING", id=x.get("id"),
+                          fields=missing)
+        fb, to = x.get("from_booked_usd"), x.get("to_venue_usd")
+        if not isinstance(to, str) or CBA._d(to) is None or not (
+                isinstance(fb, str) and (fb == UNBOOKED_LITERAL
+                                         or CBA._d(fb) is not None)):
+            return refuse("RAISE_AMOUNT_UNREADABLE", id=x.get("id"))
+        if fb != UNBOOKED_LITERAL and CBA._d(to) <= CBA._d(fb):
+            return refuse("RAISE_DOES_NOT_RAISE", id=x.get("id"),
+                          market=x.get("market"))
+        if VCA.parse_time(x.get("when_utc")) is None:
+            return refuse("RAISE_WHEN_UNREADABLE", id=x.get("id"))
+    if journal.corrupt is not None:
+        return refuse("JOURNAL_CORRUPT")
+    have = {c["id"] for c in journal.corrections}
+    todo = [x for x in entries if str(x["id"]) not in have]
+    skipped = [str(x["id"]) for x in entries if str(x["id"]) in have]
+    if not todo:
+        return {"status": "APPLIED", "appended": [], "skipped": skipped,
+                "sha256": got}
+    if not journal.cursor.get("full_pass_utc"):
+        return {"status": "DEFERRED", "reason": "JOURNAL_NO_COMPLETE_PASS"}
+    if not open_markets_known:
+        return refuse("RAISE_OPEN_POSITIONS_UNKNOWN")
+    open_set = {str(m) for m in open_markets}
+    built = VBR.build(state, rows_by_market(journal.current()),
+                      feed_complete=True, started_at=now)
+    by_m: Dict[str, Mapping[str, Any]] = {}
+    for b in built["entries"]:
+        by_m.setdefault(str(b["market"]), b)
+    live_results = {str(c.get("market")) for c in journal.corrections
+                    if c["kind"] == RESULT}
+    plan: List[Dict[str, Any]] = []
+    for x in todo:
+        m, cid = str(x["market"]), str(x["id"])
+        if m in live_results:
+            return refuse("RAISE_MARKET_ALREADY_HAS_RESULT", id=cid, market=m)
+        b = by_m.get(m)
+        if b is None or (b.get("comparison") or {}).get("difference") is None:
+            return refuse("RAISE_MARKET_NOT_VENUE_VERIFIED", id=cid, market=m)
+        if not _settled(b, state, open_set):
+            return refuse("RAISE_MARKET_NOT_SETTLED", id=cid, market=m)
+        ev = raise_evidence(b)
+        if ev["sha256"] != str(x["evidence_sha256"]).strip().lower():
+            return refuse("RAISE_EVIDENCE_SHA256_MISMATCH", id=cid, market=m,
+                          evidence_sha256=ev["sha256"],
+                          venue_usd=ev["venue_usd"])
+        venue = CBA._d(ev["venue_usd"])
+        target = CBA._d(x["to_venue_usd"])
+        if venue is None or abs(venue - target) > RAISE_TOLERANCE:
+            return refuse("RAISE_VENUE_DOES_NOT_MATCH_TARGET", id=cid,
+                          market=m, venue_usd=ev["venue_usd"],
+                          to_venue_usd=str(target))
+        booked = _booked(state, m)
+        fb = x["from_booked_usd"]
+        if fb == UNBOOKED_LITERAL:
+            if booked is not None:
+                return refuse("RAISE_FROM_BOOKED_MISMATCH", id=cid, market=m,
+                              booked_usd=str(booked), from_booked_usd=fb)
+            base = D(0)
+        else:
+            if booked is None or abs(booked - CBA._d(fb)) > RAISE_TOLERANCE:
+                return refuse("RAISE_FROM_BOOKED_MISMATCH", id=cid, market=m,
+                              booked_usd=_s(booked), from_booked_usd=fb)
+            base = booked
+        if target <= base:
+            return refuse("RAISE_DOES_NOT_RAISE", id=cid, market=m)
+        plan.append({"x": x, "market": m, "booked": booked,
+                     "venue": venue, "target": target, "ev": ev})
+    appended: List[Dict[str, Any]] = []
+    for p in plan:
+        x = p["x"]
+        out = journal.append_correction({
+            "id": str(x["id"]), "kind": RESULT, "market": p["market"],
+            "result_usd": str(p["target"]), "who": str(x["who"]),
+            "why": str(x["why"]), "when_utc": str(x["when_utc"]),
+            "evidence": ["owner raise list sha256 %s" % got,
+                         "venue-basis evidence sha256 %s" % p["ev"]["sha256"],
+                         "journal complete pass %s"
+                         % journal.cursor.get("full_pass_utc")],
+            "raise_list_sha256": got,
+            "from_booked_usd": str(x["from_booked_usd"]),
+            "evidence_sha256": p["ev"]["sha256"]})
+        appended.append({
+            "id": out["id"], "market": p["market"],
+            "booked_before_usd": _s(p["booked"]),
+            "result_after_usd": str(p["target"]),
+            "venue_usd": str(p["venue"]),
+            "delta_usd": str(p["target"] - (p["booked"] or D(0)))})
+    return {"status": "APPLIED", "appended": [a["id"] for a in appended],
+            "before_after": appended, "skipped": skipped, "sha256": got,
+            "corrections_head": journal.corrections_head}
+
+
+def cash_unreadable_detail(rec: Mapping[str, Any]) -> Dict[str, Any]:
+    """For the snapshot log line: the slug (never an id) of the market that
+    keeps the cash identity unevaluated, and why its rows were refused."""
+    cash = rec.get("cash") if isinstance(rec, Mapping) else None
+    if not isinstance(cash, Mapping) or cash.get("evaluated") \
+            or not cash.get("market"):
+        return {}
+    out = {"cash_unevaluated_market": str(cash["market"])}
+    if cash.get("sale_reason"):
+        out["cash_unevaluated_sale_reason"] = str(cash["sale_reason"])
+    return out
+
+
 def order_holds(state: Mapping[str, Any]) -> Optional[D]:
     """Dollars the venue holds against resting buys this ledger knows of
     (its own and adopted ones). None when a row cannot be read."""
@@ -2341,6 +2572,30 @@ def step(runner: Any, now: float, *, emit: Any = None,
         if emit is not None and st_ in ("APPLIED", "REFUSED"):
             emit("L5_ACCOUNT_CORRECTION_APPLIED" if st_ == "APPLIED"
                  else "L5_ACCOUNT_CORRECTION_REFUSED", res)
+    if not getattr(pub, "_raise_done", False):
+        try:
+            try:
+                held = list(runner.store.positions_by_market().keys())
+                open_known = True
+            except BaseException as exc:                       # noqa: BLE001
+                if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                    raise
+                held, open_known = [], False
+            rres = apply_env_raises(
+                pub.journal, runner.store.state,
+                now=wall or dt.datetime.now(dt.timezone.utc),
+                open_markets=held, open_markets_known=open_known)
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            rres = {"status": "REFUSED",
+                    "reason": "RAISE_FAILED:%s" % type(exc).__name__}
+        if rres["status"] != "DEFERRED":
+            pub._raise_done = True
+        if emit is not None and rres["status"] in ("APPLIED", "REFUSED"):
+            emit("L5_ACCOUNT_CORRECTION_RAISE_APPLIED"
+                 if rres["status"] == "APPLIED"
+                 else "L5_ACCOUNT_CORRECTION_RAISE_REFUSED", rres)
     if now - getattr(pub, "_rebuilt_at", -1e18) < REBUILD_S:
         return
     pub._rebuilt_at = now
@@ -2383,9 +2638,10 @@ def step(runner: Any, now: float, *, emit: Any = None,
                 k: snap[k] for k in (
                     "schema", "sequence", "as_of_utc", "trading", "reserve",
                     "conservative", "headroom", "content_sha256")}
-                | {"reconciliation": {
+                | {"reconciliation": dict({
                     k: snap["reconciliation"][k]
-                    for k in ("status", "reasons", "alerts")}})
+                    for k in ("status", "reasons", "alerts")},
+                    **cash_unreadable_detail(snap["reconciliation"]))})
             ml = getattr(pub, "last_ledger", None)
             if ml is not None:
                 for ln in reserve_log_lines(ml):
