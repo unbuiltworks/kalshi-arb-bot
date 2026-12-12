@@ -77,3 +77,12 @@ conservative -2.6748 vs -1.6710, neutral -2.7659 vs -1.4675. It roughly triples 
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | baseline (logged placements) | -1.4675 | +0.9703 | -2.4378 | 12.09 | 17.45 | 334 | 526 | 0 | 1.7136 | 0.1951 | -0.4278 | -0.0831 | 0.4278 | 4.6878 | 18 / 54 |
 | + ACCUM_CTRL (c26284a0) | -2.7659 | +3.1584 | -5.9243 | 14.24 | 40.24 | 575 | 1018 | 171 | 0.7981 | 0.2019 | -0.2098 | -0.0954 | 0.2592 | 6.6543 | 3 / 54 |
+
+## Regression baseline drift (69 vs 43), resolved
+
+* Full suite on e8fe8226 with a non-sparse tree (`data/` present) gives 29 failed + 14 errors = **43 ids**. This is the pre-existing baseline and it does not involve this branch.
+* The 69 at e49fe1e20 / c26284a0 were measured in a **sparse worktree with `/data/` excluded** (because of disk space). The 26 extra ids (test_l5_book_replay_capacity x10, test_l5_held_side_add x6, test_l5_strand_policy_replay x6, test_l5_oos_append x3, test_l5_sequential_completion x1) all read checked-in `data/` fixtures:
+  - e8fe8226 sparse: those 26 fail (20 failed, 6 errors);
+  - e8fe8226 with `data/`: 26 passed.
+* With `data/` present (byte-identical to e8fe8226; `git diff e8fe8226 f3326dc9 -- data/` is empty), the 69 ids on this branch's tip give 29 failed + 14 errors + 26 passed. The failing set is **identical to the e8fe8226 43**.
+* Attribution: **0 regressions** from 8f073948 (capacity report), 1a40b574 (acq quality), 6590fa0c (headroom gate), 93d3d671 / 8dd3426bf (successor / chain), or this branch. All 26 are environmental: a sparse checkout without `data/`. Nothing to fix.
