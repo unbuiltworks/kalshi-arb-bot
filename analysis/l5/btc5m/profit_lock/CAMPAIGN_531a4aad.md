@@ -1,5 +1,13 @@
 # BTC5m profit A/B/C campaign on 531a4aad: authorisation package (NOT APPROVED, NOT APPLIED)
 
+
+> **Successor release candidate (NOT APPROVED): `ed2dac9cb2089ea746dcf189cc67d3757936d2e0`.**
+> 531a4aad plus a logging-only change: the STEP line carries `profit_trace` (arm, floor / high_water, gate
+> verdict, veto reasons, proposed and placed C order; no ids; absent when flags unset; fail-safe with an error
+> counter). No decision, order, cap or state change; lane image import closure unchanged; full suite failing ids
+> identical to the 43-id baseline (REGRESSION_BASELINE_e8fe8226). If the owner approves it in their own words for
+> that exact SHA, it supersedes 531a4aad for this campaign with every parameter below unchanged, and
+> `campaign_report.py` reads the logged fields directly instead of inferring C activation and vetoes.
 * **Release SHA:** `531a4aad71760cdc79c37955b411b7c2713612fb` (branch `dev/l5-btc5m-abc-ceiling-100`).
   It is `fcd52313` plus docs/tests plus one source line: `src/l5_venue_authoritative.py` `AUTHORIZED_CEILING_USD` 85 -> 100 (see §9).
   Later commits on the branch touch only `analysis/` and `tests/`. Deploy exactly this SHA.
