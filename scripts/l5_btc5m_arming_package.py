@@ -237,6 +237,24 @@ def _taker_allowed(accumulation: bool, selective_taker: bool,
                 or (TAKER_ALLOWED and not accumulation and not maker_only))
 
 
+PROFIT_LOCK_RETAINS = ("0.5", "0.75", "0.9", "1.0")
+
+
+def profit_lock_vars(retain):
+    """{} when `retain` is None (feature OFF: neither variable emitted).
+    Otherwise the two profit-lock variables for ONE tested retain fraction;
+    anything else refuses the package (SystemExit)."""
+    if retain is None:
+        return {}
+    r = str(retain).strip()
+    if r not in PROFIT_LOCK_RETAINS:
+        raise SystemExit("--profit-lock-retain must be one of %s"
+                         % "/".join(PROFIT_LOCK_RETAINS))
+    return {"L5_BTC5M_PROFIT_LOCK": "ON",
+            "L5_BTC5M_PROFIT_LOCK_PARAMS": json.dumps(
+                {"retain_frac": float(r)}, sort_keys=True)}
+
+
 def build(t0: dt.datetime, campaign_id: str, deployment: str,
           issued: dt.datetime, n: int = N_WINDOWS,
           completion: bool = True, accumulation: bool = False,
@@ -716,7 +734,13 @@ def main(argv=None) -> int:
                          "odd windows B, even windows A)")
     ap.add_argument("--ac-budget-usd", default=None,
                     help="L5_BTC5M_AC_LOSS_BUDGET_USD (inside window loss)")
+    ap.add_argument("--profit-lock-retain", default=None,
+                    help="emit L5_BTC5M_PROFIT_LOCK=ON with "
+                         "L5_BTC5M_PROFIT_LOCK_PARAMS retain_frac (one of "
+                         "0.5/0.75/0.9/1.0); absent -> neither variable is "
+                         "emitted (feature OFF)")
     a = ap.parse_args(argv)
+    _pl_vars = profit_lock_vars(a.profit_lock_retain)
     if a.accumulation_all:
         if a.accumulation:
             raise SystemExit("--accumulation and --accumulation-all are "
@@ -788,6 +812,7 @@ def main(argv=None) -> int:
             **({"L5_BTC5M_ACCUMULATION": "ALL" if a.accumulation_all
                 else "ALTERNATE"}
                if a.accumulation else {}),
+            **_pl_vars,
             "PMUS_Q1_ARM": ("owner sets it equal to the existing "
                             "PMUS_Q1_SESSION_ID; never printed here"),
             "note": ("generated offline; arms nothing. Owner approval for "

@@ -48,7 +48,7 @@ def book(s):
 
 def sim(ss, retain=None):
     cfg = None if retain is None else dict(PL.DEFAULTS, retain_frac=D(retain), maker_fee_per_share=Z)
-    rest = {}; fills = []; refused = 0; placed = 0
+    rest = {}; rest_t = {}; fills = []; refused = 0; placed = 0
     for i, s in enumerate(ss):
         bk = book(s)
         if bk:
@@ -56,16 +56,16 @@ def sim(ss, retain=None):
             for t, (sd, px, q) in list(rest.items()):
                 own = a if sd == "UP" else 1 - b
                 if own <= px - T:
-                    fills.append((sd, q, px)); del rest[t]
+                    fills.append((sd, q, px, rest_t[t])); del rest[t]
         for c in s.get("cancelled") or []:
             rest.pop(order_token(c), None)
         for p in s.get("placed") or []:
             sd, px, q, tok = p[0], D(str(p[1])), D(str(p[2])), order_token(p[3])
             if cfg is not None:
                 qty = {"UP": Z, "DOWN": Z}; cost = {"UP": Z, "DOWN": Z}
-                for fs, fq, fp in fills:
+                for fs, fq, fp, _t in fills:
                     qty[fs] += fq; cost[fs] += fq * fp
-                ok, _, _ = PL.gate(qty=qty, cost=cost, fills=[(fs, fq, fq * fp) for fs, fq, fp in fills],
+                ok, _, _ = PL.gate(qty=qty, cost=cost, fills=[(fs, fq, fq * fp) for fs, fq, fp, _t in fills],
                                    pending=[(rs, rq, rp, Z) for rs, rp, rq in rest.values()],
                                    candidate=(sd, q, px, Z),
                                    book=None if bk is None else {"bid": bk[0], "ask": bk[1]}, cfg=cfg)
@@ -73,12 +73,13 @@ def sim(ss, retain=None):
                     refused += 1; continue
             placed += 1
             rest[tok] = (sd, px, q)
+            rest_t[tok] = float(s.get("t_in_window_s") or 0)
     return fills, placed, refused
 
 
 def econ(fills, win):
     q = {"UP": Z, "DOWN": Z}; c = {"UP": Z, "DOWN": Z}
-    for sd, qq, p in fills:
+    for sd, qq, p, *_ in fills:
         q[sd] += qq; c[sd] += qq * p
     net = sum(((q[x] if x == win else Z) - c[x] for x in q), Z)
     mt = min(q.values()); hv = "UP" if q["UP"] >= q["DOWN"] else "DOWN"
@@ -92,7 +93,7 @@ def live_fills(ss):
     out = []
     for s in ss:
         for f in s.get("fills") or []:
-            out.append((f[0], D(str(f[1])), D(str(f[2]))))
+            out.append((f[0], D(str(f[1])), D(str(f[2])), float(s.get("t_in_window_s") or 0)))
     return out
 
 
@@ -112,7 +113,41 @@ def load(path, venue):
             win, src = own.get(m), "own"
         if win in ("UP", "DOWN"):
             out.append((m, ss, win, src))
+        else:
+            NO_OUTCOME.append(m)
     return out
+
+
+NO_OUTCOME = []
+live_fills_cache = {}
+
+
+def open_bucket(ss):
+    for s in ss:
+        for p in s.get("placed") or []:
+            x = float(p[1])
+            for lo, hi, lab in ((0, .25, "<0.25"), (.25, .35, "0.25-0.35"), (.35, .45, "0.35-0.45"),
+                                (.45, .55, "0.45-0.55"), (.55, .65, "0.55-0.65"), (.65, .75, "0.65-0.75"),
+                                (.75, 1.01, ">=0.75")):
+                if lo <= x < hi:
+                    return lab
+    return "inactive (no placement)"
+
+
+def wclass(ss, fills):
+    if not any(s.get("placed") for s in ss):
+        return "inactive"
+    sides = {f[0] for f in fills}
+    return "no fill" if not sides else "one-sided" if len(sides) == 1 else "two-sided"
+
+
+def tbucket(t):
+    rem = 300 - t
+    return "rem>200s" if rem > 200 else "rem 100-200s" if rem > 100 else "rem<=100s"
+
+
+def fill_val(f, win):
+    return f[1] * ((1 if f[0] == win else 0) - f[2])
 
 
 def main(venue_tsv, sdir):
@@ -131,10 +166,14 @@ def main(venue_tsv, sdir):
             W += load(os.path.join(sdir, f), venue)
         rows = []
         for m, ss, win, src in W:
-            r = {"market": m[-16:], "src": src, "live": econ(live_fills(ss), win)}
+            lf = live_fills(ss)
+            r = {"market": m[-16:], "src": src, "live": econ(lf, win)}
+            live_fills_cache[id(r)] = lf
             for a in arms:
                 fl, pl, rf = sim(ss, None if a == "base" else a.split("_")[1])
-                r[a] = dict(econ(fl, win), refused=rf, placed=pl)
+                r[a] = dict(econ(fl, win), refused=rf, placed=pl, fills=fl)
+            r["bucket"] = open_bucket(ss); r["class"] = wclass(ss, r["base"]["fills"])
+            r["win"] = win
             rows.append(r)
         per_window.append((name, rows))
         n = len(rows)
@@ -160,12 +199,35 @@ def main(venue_tsv, sdir):
         gap = [float(r["live"]["net"] - r["base"]["net"]) for r in rows]
         print(f"\nreplay-vs-live gap (live tape - replay base): {sum(gap):+.4f} total, {st.mean(gap):+.4f}/window, "
               f"mean |gap| {st.mean(abs(g) for g in gap):.4f}/window")
+    allrows = [r for _, rs in per_window for r in rs]
+    for title, key in (("opening price bucket (side price of the first logged placement)", "bucket"),
+                       ("window class (base replay fills; inactive = no placement)", "class")):
+        print(f"\n### Breakdown by {title}, all 94 windows\n")
+        print("| " + key + " | windows | live tape | base | " + " | ".join(arms[1:]) + " | base residual | lock_1.0 residual |")
+        print("|---|---|---|---|" + "---|" * (len(arms) - 1) + "---|---|")
+        groups = defaultdict(list)
+        for r in allrows:
+            groups[r[key]].append(r)
+        for g in sorted(groups):
+            rs = groups[g]
+            print(f"| {g} | {len(rs)} | {sum((r['live']['net'] for r in rs), Z):+.4f} | "
+                  + " | ".join(f"{sum((r[a]['net'] for r in rs), Z):+.4f}" for a in arms) + " | "
+                  f"{sum((r['base']['resid'] for r in rs), Z):+.4f} | {sum((r['lock_1.0']['resid'] for r in rs), Z):+.4f} |")
+    print("\n### Breakdown by time remaining at placement (settled value of the fills placed in that bucket), all 94 windows\n")
+    print("| time remaining | live tape | base | " + " | ".join(arms[1:]) + " |")
+    print("|---|---|---|" + "---|" * (len(arms) - 1))
+    for tb in ("rem>200s", "rem 100-200s", "rem<=100s"):
+        lv = sum((fill_val(f, r["win"]) for r in allrows for f in live_fills_cache[id(r)] if tbucket(f[3]) == tb), Z)
+        print(f"| {tb} | {lv:+.4f} | " + " | ".join(
+            f"{sum((fill_val(f, r['win']) for r in allrows for f in r[a]['fills'] if tbucket(f[3]) == tb), Z):+.4f}"
+            for a in arms) + " |")
+    print(f"\nWindows with STEP lines but no outcome (excluded from P&L): {len(NO_OUTCOME)}")
     print("\n### Per window (settled net $, MODELLED except live)\n")
-    print("| set | window | outcome src | live tape | base | " + " | ".join(arms[1:]) + " | refused (0.5/0.75/0.9/1.0) |")
-    print("|---|---|---|---|---|" + "---|" * (len(arms) - 1) + "---|")
+    print("| set | window | open bucket | class | outcome src | live tape | base | " + " | ".join(arms[1:]) + " | refused (0.5/0.75/0.9/1.0) |")
+    print("|---|---|---|---|---|---|---|" + "---|" * (len(arms) - 1) + "---|")
     for name, rows in per_window:
         for r in rows:
-            print(f"| {name.split()[0]} | {r['market']} | {r['src']} | {r['live']['net']:+.4f} | {r['base']['net']:+.4f} | "
+            print(f"| {name.split()[0]} | {r['market']} | {r['bucket']} | {r['class']} | {r['src']} | {r['live']['net']:+.4f} | {r['base']['net']:+.4f} | "
                   + " | ".join(f"{r[a]['net']:+.4f}" for a in arms[1:]) + " | "
                   + "/".join(str(r[a]["refused"]) for a in arms[1:]) + " |")
 

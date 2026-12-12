@@ -317,3 +317,122 @@ def test_params_invalid_refuses_every_add(rig, armed, monkeypatch):
 def test_lane_image_copies_the_module():
     text = open("deploy/l5_btc5m_live/Dockerfile", encoding="utf-8").read()
     assert "COPY src/l5_btc5m_profit_lock.py src/l5_btc5m_profit_lock.py" in text
+
+
+# ------------------------------------------------- asymmetric openings (owner 03:51Z)
+STARTS = [("0.20", "UP"), ("0.30", "UP"), ("0.40", "UP"), ("0.60", "UP"), ("0.70", "UP"), ("0.80", "UP"),
+          ("0.20", "DOWN"), ("0.30", "DOWN"), ("0.40", "DOWN"), ("0.60", "DOWN"), ("0.70", "DOWN"),
+          ("0.80", "DOWN")]
+
+
+def _book_for(side, side_px, spread="0.02"):
+    """A book in UP terms where `side` trades around side_px."""
+    up = D(side_px) if side == "UP" else 1 - D(side_px)
+    return {"bid": str(up - D(spread) / 2), "ask": str(up + D(spread) / 2)}
+
+
+def _one(side, px, q="1"):
+    qty = {"UP": Z, "DOWN": Z}; cost = {"UP": Z, "DOWN": Z}
+    qty[side] = D(q); cost[side] = D(q) * D(px)
+    return qty, cost
+
+
+@pytest.mark.parametrize("px,side", STARTS)
+def test_asymmetric_open_complement_target_from_actual_lot_cost(px, side):
+    """20/80, 30/70, 40/60 and mirrors: the target is derived from the lot cost, never from 0.50."""
+    qty, cost = _one(side, px)
+    other = "DOWN" if side == "UP" else "UP"
+    # market has NOT moved: complement trades at 1 - px - spread/2 on its bid
+    bk = _book_for(side, px)
+    t = PL.complement_target(qty=qty, cost=cost, pending=[], book=bk, cfg=CFG)
+    assert t["light"] == other and D(t["gap_shares"]) == 1
+    assert D(t["px_max"]) == 1 - D(px)                     # pair cost < 1 from the ACTUAL lot cost
+    bid = PL.bid_of(other, bk)
+    assert D(t["price"]) == min(bid, 1 - D(px) - D("0.01"))  # maker, never above bid, strictly locking
+    assert D(t["floor_after"]) > 0
+    # floor is outcome-symmetric: identical result if we relabel sides
+    qm, cm = _one(other, px)
+    tm = PL.complement_target(qty=qm, cost=cm, pending=[], book=_book_for(other, px), cfg=CFG)
+    assert tm["light"] == side and tm["price"] == t["price"] and tm["floor_after"] == t["floor_after"]
+
+
+@pytest.mark.parametrize("px,side", STARTS)
+def test_asymmetric_open_gate_before_lock_is_baseline_and_after_lock_refuses_floor_break(px, side):
+    qty, cost = _one(side, px)
+    other = "DOWN" if side == "UP" else "UP"
+    fills = [(side, D(1), D(px))]
+    bk = _book_for(side, px)
+    # before any lock: every add passes (baseline control)
+    for cand in ((side, D(1), D(px), Z), (other, D(1), D("0.99"), Z)):
+        assert PL.gate(qty=qty, cost=cost, fills=fills, pending=[], candidate=cand, book=bk, cfg=CFG)[0]
+    # complement at the derived target fills -> locked, floor = min over BOTH outcomes > 0
+    t = PL.complement_target(qty=qty, cost=cost, pending=[], book=bk, cfg=CFG)
+    cpx = D(t["price"])
+    fills2 = fills + [(other, D(1), cpx)]
+    qty[other] += 1; cost[other] += cpx
+    hw = PL.high_water(fills2)
+    assert hw == min(qty["UP"], qty["DOWN"]) - cost["UP"] - cost["DOWN"] > 0
+    # a further same-side add at the original price would expose the other outcome: refused at 1.0
+    ok, why, _ = PL.gate(qty=qty, cost=cost, fills=fills2, pending=[], candidate=(side, D(1), D(px), Z),
+                         book=bk, cfg=cfg(1))
+    assert not ok and why == PL.R_FLOOR
+
+
+@pytest.mark.parametrize("px", ["0.01", "0.02", "0.98", "0.99"])
+def test_extreme_prices(px):
+    for side in PL.SIDES:
+        qty, cost = _one(side, px)
+        bk = _book_for(side, px if D(px) < D("0.5") else px, spread="0.01") \
+            if D("0.02") <= D(px) <= D("0.98") else {"bid": "0.01", "ask": "0.02"} if (
+                (side == "UP") == (D(px) < D("0.5"))) else {"bid": "0.98", "ask": "0.99"}
+        t = PL.complement_target(qty=qty, cost=cost, pending=[], book=bk, cfg=CFG)
+        if t["why"] == "OK":
+            assert D(t["price"]) + D(px) < 1 and D("0.01") <= D(t["price"]) <= D("0.99")
+            assert D(t["floor_after"]) > 0
+        else:
+            assert t["why"] in ("NO_PROFITABLE_COMPLEMENT", "BOOK_UNREADABLE")
+
+
+def test_no_profitable_complement_available():
+    # UP bought at 0.99 with a 0.01 maker fee: any complement leaves floor <= 0
+    c = dict(CFG, maker_fee_per_share=D("0.01"))
+    qty, cost = _one("UP", "0.99")
+    cost["UP"] += D("0.01")
+    t = PL.complement_target(qty=qty, cost=cost, pending=[], book={"bid": "0.97", "ask": "0.99"}, cfg=c)
+    assert t["why"] == "NO_PROFITABLE_COMPLEMENT" and "price" not in t
+    # and the gate (never locked) still behaves like the baseline
+    assert PL.gate(qty=qty, cost=cost, fills=[("UP", D(1), D("1.00"))], pending=[],
+                   candidate=("DOWN", D(1), D("0.02"), D("0.01")), book=None, cfg=c)[0]
+
+
+def test_monotonic_move_away_complement_price_follows_book_not_a_ladder():
+    """UP opened at 0.30, market runs to UP 0.90: the DOWN bid (0.09) is the executable target."""
+    qty, cost = _one("UP", "0.30")
+    t = PL.complement_target(qty=qty, cost=cost, pending=[], book={"bid": "0.90", "ask": "0.92"}, cfg=CFG)
+    assert t["light"] == "DOWN" and D(t["price"]) == D("0.08")
+    assert D(t["floor_after"]) == 1 - D("0.30") - D("0.08")
+
+
+def test_reversal_against_the_lot_caps_price_at_lot_derived_max():
+    """UP opened at 0.70, market reverses to UP 0.20: DOWN bid 0.78 > px_max 0.30 -> rest at 0.29."""
+    qty, cost = _one("UP", "0.70")
+    t = PL.complement_target(qty=qty, cost=cost, pending=[], book={"bid": "0.20", "ask": "0.22"}, cfg=CFG)
+    assert D(t["px_max"]) == D("0.30") and D(t["price"]) == D("0.29")
+    assert D(t["ev"]) == D("0.50")                     # DOWN mid 0.79 - 0.29: complement is +EV
+
+
+def test_partial_fill_and_pending_shrink_the_complement():
+    qty, cost = inv("1", "0.40", "0.4", "0.24")        # DOWN partially filled 0.4 of 1 @0.60
+    pend = [("DOWN", D("0.6"), D("0.60"), Z)]
+    t = PL.complement_target(qty=qty, cost=cost, pending=pend, book={"bid": "0.38", "ask": "0.40"}, cfg=CFG)
+    # pending DOWN reserved at its worst case (UP outcome pays for it): light side is still DOWN
+    p = PL.outcome_payoffs(qty, cost, pend)
+    assert p["UP"] == D("1") - D("0.64") - D("0.36") and p["DOWN"] == D("0.4") - D("0.64")
+    assert t["light"] == "DOWN" and D(t["gap_shares"]) == p["UP"] - p["DOWN"]
+
+
+def test_size_by_dollar_downside():
+    qty, cost = _one("UP", "0.40", q="2")
+    t = PL.complement_target(qty=qty, cost=cost, pending=[], book={"bid": "0.40", "ask": "0.42"}, cfg=CFG,
+                             max_downside_usd="0.30")
+    assert D(t["qty"]) * D(t["price"]) <= D("0.30") and D(t["qty"]) < 2

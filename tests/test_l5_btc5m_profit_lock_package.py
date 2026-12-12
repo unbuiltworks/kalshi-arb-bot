@@ -1,0 +1,48 @@
+"""Arming package: profit-lock variables are absent unless --profit-lock-retain is given."""
+import datetime as dt
+import importlib.util
+import json
+import pathlib
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location(
+    "arming_pkg_pl", ROOT / "scripts" / "l5_btc5m_arming_package.py")
+A = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(A)
+
+from src import l5_btc5m_profit_lock as PL  # noqa: E402
+
+
+def _run(capsys, *extra):
+    t0 = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=2)
+          ).replace(minute=0, second=0, microsecond=0)
+    A.main(["--t0", t0.strftime("%Y-%m-%dT%H:%M:%SZ"), "--campaign-id", "t",
+            "--campaign-loss-usd", "0.087", "--day-realized-usd", "0",
+            "--maker-only", *extra])
+    return json.loads(capsys.readouterr().out)
+
+
+def test_default_emits_nothing(capsys):
+    out = _run(capsys)
+    blob = json.dumps(out)
+    assert "L5_BTC5M_PROFIT_LOCK" not in blob
+
+
+@pytest.mark.parametrize("r", ["0.5", "0.75", "0.9", "1.0"])
+def test_retain_emits_on_and_params_that_the_module_parses(capsys, r):
+    out = _run(capsys, "--profit-lock-retain", r)
+    also = out["also"]
+    assert also["L5_BTC5M_PROFIT_LOCK"] == "ON"
+    env = {PL.ENV: also["L5_BTC5M_PROFIT_LOCK"],
+           PL.PARAMS_ENV: also["L5_BTC5M_PROFIT_LOCK_PARAMS"]}
+    assert PL.on(env) and PL.config(env)["retain_frac"] == PL.D(r)
+    assert "L5_BTC5M_PROFIT_LOCK" not in json.dumps(out["variables"])
+
+
+@pytest.mark.parametrize("bad", ["0.6", "2", "x", ""])
+def test_untested_retain_refuses(bad):
+    with pytest.raises(SystemExit):
+        A.profit_lock_vars(bad)
+    assert A.profit_lock_vars(None) == {}

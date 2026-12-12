@@ -5360,6 +5360,16 @@ class Btc5mExecutor:
                 qty=qty, cost=cost, fills=fills, pending=pending,
                 candidate=(side, oq, opx, fee),
                 book=getattr(self, "_step_book", None), cfg=cfg)
+            _bk = getattr(self, "_step_book", None)
+            try:
+                _cap = _dec(getattr(self.params, "straddle_max_unmatched_usd",
+                                    None))
+            except Exception:                              # noqa: BLE001
+                _cap = None
+            det = dict(det, complement=PL.complement_target(
+                qty=qty, cost=cost, pending=pending,
+                book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                cfg=cfg, max_downside_usd=_cap if _cap and _cap > 0 else None))
             return {"ok": ok, "reason": reason, "detail": det,
                     "side": side, "price": None if opx is None else _s(opx),
                     "qty": None if oq is None else _s(oq)}

@@ -147,6 +147,74 @@ def mid(side, book):
     return m if side == UP else ONE - m
 
 
+TICK = D("0.01")
+
+
+def outcome_payoffs(qty, cost, pending=()):
+    """{o: filled payoff + worst-case reservation} -- the per-outcome vector whose min is `floor`."""
+    p = payoff(qty, cost)
+    for side, q, px, fee in pending:
+        c = contrib(side, q, px, fee)
+        for o in SIDES:
+            p[o] += min(ZERO, c[o])
+    return p
+
+
+def bid_of(side, book):
+    """The executable maker price on `side` (its best bid): UP bid, or 1 - UP ask for DOWN."""
+    if not isinstance(book, dict):
+        return None
+    b, a = _d(book.get("bid")), _d(book.get("ask"))
+    if b is None or a is None or not ZERO < b < a < ONE:
+        return None
+    return b if side == UP else ONE - a
+
+
+def complement_target(*, qty, cost, pending, book, cfg, need=ZERO, max_downside_usd=None):
+    """REPORTING ONLY: the complementary add implied by the ACTUAL state (no midpoint, no 50c, no ladder).
+
+    The light side is the outcome with the LOWER reserved payoff (not the favourite, not the cheaper side).
+    Buying q = gap = p_heavy - p_light shares of it at px (fee f/share) equalizes the two outcomes at
+    p_heavy - gap*(px + f); so the highest price that still leaves floor > need is
+        px_max = (p_heavy - need) / gap - f            (derived from lot costs, fees and the reservation)
+    price  = min(px_max - (tick if equality), executable bid on the light side)   maker, never crosses
+    qty    = min(gap, max_downside_usd / (price + f))    sized by dollar downside (the light outcome losing)
+    None-valued `price` with why=NO_PROFITABLE_COMPLEMENT when px_max < 0.01 (or no readable bid)."""
+    if cfg == INVALID or not isinstance(cfg, dict):
+        return {"why": R_PARAMS}
+    p = outcome_payoffs(qty, cost, pending)
+    light = UP if p[UP] < p[DOWN] else DOWN if p[DOWN] < p[UP] else None
+    if light is None:
+        return {"why": "BALANCED", "payoffs": {o: str(v) for o, v in p.items()}}
+    heavy = DOWN if light == UP else UP
+    gap = p[heavy] - p[light]
+    f = cfg["maker_fee_per_share"]
+    px_max = (p[heavy] - need) / gap - f
+    out = {"light": light, "gap_shares": str(gap), "px_max": str(px_max),
+           "payoffs": {o: str(v) for o, v in p.items()}}
+    bid = bid_of(light, book)
+    if bid is None:
+        out["why"] = "BOOK_UNREADABLE"
+        return out
+    px = min(px_max, bid, ONE - TICK)
+    px = (px / TICK).to_integral_value(rounding="ROUND_FLOOR") * TICK
+    if p[heavy] - gap * (px + f) <= need:
+        px -= TICK
+    if px < TICK:
+        out["why"] = "NO_PROFITABLE_COMPLEMENT"
+        return out
+    q = gap
+    if max_downside_usd is not None:
+        q = min(q, max(ZERO, D(str(max_downside_usd))) / (px + f))
+    after = dict(p)
+    after[light] += q * (ONE - px - f)
+    after[heavy] -= q * (px + f)
+    m = mid(light, book)
+    out.update(why="OK", price=str(px), qty=str(q), floor_after=str(min(after.values())),
+               ev=None if m is None else str(q * (m - px) - q * f))
+    return out
+
+
 def gate(*, qty, cost, fills, pending, candidate, book, cfg):
     """(ok, reason or None, detail). qty/cost: {side: Decimal} filled inventory with fees in cost.
     fills: fill-ordered [(side, qty, cost)]. pending: [(side, q, px, fee)] every outstanding order.

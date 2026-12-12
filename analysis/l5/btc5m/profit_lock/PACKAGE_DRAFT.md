@@ -23,9 +23,10 @@
     --windows 24 --maker-only --hard-expiry <owner end = T0 + 24x5 min> \
     --live-max-windows 24 \
     --campaign-loss-usd <fresh remaining loss room> \
-    --day-realized-usd <publisher day_realized.utc_day_realized_usd>
+    --day-realized-usd <publisher day_realized.utc_day_realized_usd> \
+    --profit-lock-retain 1.0
   ```
-  The script does **not** emit the two `L5_BTC5M_PROFIT_LOCK*` variables. Either the script must gain them (with tests), or they must be listed explicitly in the owner approval.
+  `--profit-lock-retain` emits `L5_BTC5M_PROFIT_LOCK=ON` and `L5_BTC5M_PROFIT_LOCK_PARAMS` in the `also` block. Without it, neither variable is emitted.
 * **Measurement:**
   * Per window: settled net, split into matched and residual. Fees go in once. Rewards and rebates are separate and counted only when credited.
   * The `profit_lock` step trace (hw, floor before and after, refusals).
