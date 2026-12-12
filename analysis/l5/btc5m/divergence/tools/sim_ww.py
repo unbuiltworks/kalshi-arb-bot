@@ -18,10 +18,13 @@ def run(win, cfg, lat=2, qs=0.5):
     last = {U: None, DN: None}
     qty = {U: D(0), DN: D(0)}; cost = {U: D(0), DN: D(0)}; fills = []
     od = None
+    act = [0, 0, 0]                      # orders placed, orders with >= 1 fill, orders cancelled
     for t in range(300):
         for tok, px, sz in sec.get(t, ()):
             if od and tok == od["side"] and t >= od["act"] and px <= od["px"] - WW.TICK and od["rem"] > 0:
                 f = min(od["rem"], D(str(qs)) * sz).quantize(D("0.0001"))
+                if not od.get("hit"):
+                    od["hit"] = 1; act[1] += 1
                 od["rem"] -= f; qty[tok] += f; cost[tok] += f * od["px"]; fills.append((tok, f, f * od["px"]))
             last[tok] = px
         if od and (od["rem"] <= 0 or (od["cx"] is not None and t >= od["cx"])):
@@ -36,13 +39,18 @@ def run(win, cfg, lat=2, qs=0.5):
                           book={"bid": str(b), "ask": str(a)}, t_in_window_s=t, cfg=cfg)
         if od:
             if od["cx"] is None and (o is None or o["side"] != od["side"] or o["price"] != od["px"]):
-                od["cx"] = t + lat
+                od["cx"] = t + lat; act[2] += 1
             continue
         if o is not None:
-            od = dict(side=o["side"], px=o["price"], rem=o["qty"], act=t + lat, cx=None)
+            od = dict(side=o["side"], px=o["price"], rem=o["qty"], act=t + lat, cx=None); act[0] += 1
     w = TOK[win["win"]]
     net = qty[w] - cost[U] - cost[DN]
-    return float(net), float(min(qty[U], qty[DN])), float(abs(qty[U] - qty[DN]))
+    m = min(qty[U], qty[DN])
+    mc = sum(m * cost[x] / qty[x] for x in (U, DN) if qty[x] > 0)       # matched shares at each side's avg cost
+    matched = m - mc                                                     # matched profit (counted once)
+    acq = qty[U] + qty[DN]
+    return (float(net), float(m), float(abs(qty[U] - qty[DN])), float(matched), float(net - matched),
+            float(cost[U] + cost[DN]), float(2 * m / acq) if acq > 0 else 0.0, act)
 
 
 def boot(v, B=1000, blk=12, seed=7):
@@ -52,17 +60,42 @@ def boot(v, B=1000, blk=12, seed=7):
     m.sort(); return m[25], m[975]
 
 
+def summary(n, r):
+    net = [x[0] for x in r]; lo, hi = boot(net)
+    return ("%s: n=%d mean %+.4f $/w [%+.4f, %+.4f] total %+.2f losing %d worst %+.3f matched tot %.1f med %.2f "
+            "unmatched>0 %d max_unmatched %.2f"
+            % (n, len(net), sum(net) / len(net), lo, hi, sum(net), sum(x < -1e-9 for x in net), min(net),
+               sum(x[1] for x in r), sorted(x[1] for x in r)[len(r) // 2], sum(x[2] > 0 for x in r),
+               max(x[2] for x in r))
+            + "\n    matched_profit %+.4f $/w  unmatched_settlement %+.4f $/w  capital %.3f $/w  completion %.3f "
+              "(2*matched/acquired, pooled)  orders/w placed %.2f filled %.2f cancelled %.2f"
+            % (sum(x[3] for x in r) / len(r), sum(x[4] for x in r) / len(r), sum(x[5] for x in r) / len(r),
+               2 * sum(x[1] for x in r) / max(1e-9, sum(2 * x[1] + x[2] for x in r)),
+               *(sum(x[7][i] for x in r) / len(r) for i in range(3))))
+
+
+def paired(a, b, la, lb):
+    d = [x[0] - y[0] for x, y in zip(a, b)]; lo, hi = boot(d)
+    return "%s minus %s: %+.4f $/w [%+.4f, %+.4f]" % (la, lb, sum(d) / len(d), lo, hi)
+
+
 if __name__ == "__main__":
+    # extra args: key=value overrides for the phased=2 arm (e.g. pair_q=0.25 pair_margin_early=0.1)
     W = pickle.load(open(sys.argv[1], "rb")); phase = sys.argv[2]; lat = int(sys.argv[3]); qs = float(sys.argv[4])
+    over = dict(a.split("=", 1) for a in sys.argv[5:] if a != "--pair-only")
     keys = sorted(W); cut = int(len(keys) * 0.6)
     idx = range(cut) if phase == "train" else range(cut, len(keys))
     base = dict(WW.DEFAULTS); ph = dict(WW.DEFAULTS, phased=D(1))
+    p2 = dict(WW.DEFAULTS, phased=D(2), **{k: D(v) for k, v in over.items()})
+    r2 = [run(W[keys[i]], p2, lat, qs) for i in idx]
+    print("phased=2 params:", {k: str(p2[k]) for k in ("pair_q", "pair_margin_early", "pair_margin_late",
+                                                        "max_imbalance_shares")})
+    if "--pair-only" in sys.argv:
+        print(summary("PAIR phased=2", r2)); sys.exit(0)
     rb = [run(W[keys[i]], base, lat, qs) for i in idx]
     rp = [run(W[keys[i]], ph, lat, qs) for i in idx]
-    for n, r in (("PCT default (unphased)", rb), ("PCT default + phased=1", rp)):
-        net = [x[0] for x in r]; lo, hi = boot(net)
-        print("%s: n=%d mean %+.4f $/w [%+.4f, %+.4f] total %+.2f losing %d matched med %.2f unmatched>0 %d"
-              % (n, len(net), sum(net) / len(net), lo, hi, sum(net), sum(x < -1e-9 for x in net),
-                 sorted(x[1] for x in r)[len(r) // 2], sum(x[2] > 0 for x in r)))
-    d = [a[0] - b[0] for a, b in zip(rp, rb)]; lo, hi = boot(d)
-    print("phased minus unphased: %+.4f $/w [%+.4f, %+.4f]" % (sum(d) / len(d), lo, hi))
+    for n, r in (("PCT default (unphased)", rb), ("PCT default + phased=1", rp), ("PAIR phased=2", r2)):
+        print(summary(n, r))
+    print(paired(rp, rb, "phased=1", "unphased"))
+    print(paired(r2, rp, "phased=2", "phased=1"))
+    print(paired(r2, rb, "phased=2", "unphased"))

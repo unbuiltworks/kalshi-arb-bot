@@ -35,7 +35,7 @@ def test_params_default_off_and_validation():
     assert WW.DEFAULTS["phased"] == Z and not WW.phased(WW.config({}))
     ok = WW.config({WW.PARAMS_ENV: json.dumps({"phased": 1})})
     assert ok != WW.INVALID and WW.phased(ok)
-    for bad in ({"phased": 2}, {"phased": "0.5"}, {"phased": 1, "early_until_s": 250, "late_from_s": 200},
+    for bad in ({"phased": 3}, {"phased": "0.5"}, {"phased": 1, "early_until_s": 250, "late_from_s": 200},
                 {"phased": 1, "late_from_s": 299, "complete_until_s": 290},
                 {"phased": 1, "disc_early": 0.02, "disc_late": 0.1}, {"disc_late": 0}, {"disc_late": 0.6}):
         assert WW.config({WW.PARAMS_ENV: json.dumps(bad)}) == WW.INVALID, bad

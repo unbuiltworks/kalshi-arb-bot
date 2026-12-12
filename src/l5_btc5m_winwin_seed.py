@@ -62,6 +62,19 @@ outstanding order reserved at its worst (any subset, any partial fill). No initi
     cheaper side first, when price + fee <= mid (positive expected value at mid).
   EXTEND/ACQUIRE keep the reserved floor >= threshold (protected) or >= -seed_downside_usd (not yet protected).
 A residual with no floor-improving completion is held to settlement; this module never sells.
+
+PAIR MODE (phased=2, default off; phased=1 unchanged). Objective: profitable AGGREGATE pair acquisition, not a
+forecast of BTC direction. Same phase schedule. EARLY/MIDDLE: a lot of side S at its maker bid (add_qty, within
+the budget) is admitted iff, with every outstanding order and this lot filled and the unmatched shares completed
+at the achievable complement cost C_target(t) (the opposite side's bid less the training offset reached with
+simulated maker fill probability >= pair_q for the seconds remaining, PAIR_DROP; none when even the current
+price fills with probability < pair_q), the projected aggregate cost <= paired shares * (1 - margin(t)),
+margin falling linearly from pair_margin_early (t=0) to pair_margin_late (late_from_s). The lot must also keep
+|imbalance| <= max_imbalance_shares when it adds to the imbalance, and the any-subset reserved floor >= the
+budget threshold. The light side is preferred, then the cheaper price. There is NO bid+fee<=mid gate and no
+directional or adverse-selection filter on opening/accumulation buys. LATE_COMPLETION and LATE are exactly the
+phased=1 logic (floor-improving COMPLETE only; residual held). No accumulation rule is established by settled
+evidence.
 """
 import json
 import os
@@ -84,16 +97,35 @@ DEFAULTS = {"mode": "PCT", "seed_qty": D("1"), "seed_offset_ticks": D("6"), "see
             "retain_frac": D("0.5"), "downside_usd": D("0.10"), "last_add_s": D("285"),
             "maker_fee_per_share": D("0"), "min_qty": D("0.01"),
             "phased": D("0"), "early_until_s": D("120"), "late_from_s": D("210"), "complete_until_s": D("295"),
-            "disc_early": D("0.20"), "disc_late": D("0.02")}
+            "disc_early": D("0.20"), "disc_late": D("0.02"),
+            "pair_q": D("0.75"), "pair_margin_early": D("0.10"), "pair_margin_late": D("0.02"),
+            "max_imbalance_shares": D("2")}
 BOUNDS = {"seed_qty": (ZERO, D("10")), "seed_offset_ticks": (ZERO, D("20")), "seed_max_pair": (D("0.5"), ONE),
           "seed_until_s": (ZERO, D("300")), "seed_downside_usd": (ZERO, D("2")), "swing": (ZERO, D("0.5")),
           "add_qty": (ZERO, D("10")), "retain_frac": (ZERO, ONE), "downside_usd": (ZERO, D("2")),
           "last_add_s": (ZERO, D("300")), "maker_fee_per_share": (ZERO, D("0.05")), "min_qty": (ZERO, ONE),
-          "phased": (ZERO, ONE), "early_until_s": (ZERO, D("300")), "late_from_s": (ZERO, D("300")),
+          "phased": (ZERO, D("2")), "early_until_s": (ZERO, D("300")), "late_from_s": (ZERO, D("300")),
           "complete_until_s": (ZERO, D("300")), "disc_early": (D("0.01"), D("0.5")),
-          "disc_late": (D("0.01"), D("0.5"))}
+          "disc_late": (D("0.01"), D("0.5")), "pair_q": (D("0.25"), D("0.75")),
+          "pair_margin_early": (ZERO, D("0.5")), "pair_margin_late": (ZERO, D("0.5")),
+          "max_imbalance_shares": (ZERO, D("10"))}
 LATE_COMPLETION = "LATE_COMPLETION"
 EARLY, MIDDLE = "EARLY", "MIDDLE"
+PAIR_MODE = D("2")
+# PAIR mode (phased=2) achievable-complement table, derived OFFLINE from SIMULATED MAKER FILLS on TRAINING
+# tapes only by analysis/l5/btc5m/divergence/tools/derive_ctarget.py (first 60% of the chronologically sorted
+# window cache, 1213 windows; the 809 held-out windows were not read; sim_ww.py fill model: touch-through by
+# one tick, queue share 0.5, 2 s latency, 0.5-share lot). Entry i (30*i..30*i+29 s remaining) for fill
+# probability p is the largest offset below the side's current price at which a resting maker bid fully filled
+# before the window ended in >= p of training samples; None = even at the current price the simulated fill
+# rate was < p (no achievable completion). Symmetric in side; uses no direction.
+PAIR_BUCKET_S = 30
+_N = None
+PAIR_DROP = {D("0.25"): (_N,) + tuple(D(x) for x in ("0.01", "0.13", "0.21", "0.26", "0.32", "0.37", "0.41",
+                                                      "0.44", "0.47")),
+             D("0.5"): (_N, _N) + tuple(D(x) for x in ("0", "0.04", "0.09", "0.12", "0.16", "0.21", "0.26",
+                                                        "0.32")),
+             D("0.75"): (_N, _N, _N, _N) + tuple(D(x) for x in ("0.01", "0.02", "0.04", "0.07", "0.09", "0.11"))}
 
 
 def on(env=None) -> bool:
@@ -126,16 +158,24 @@ def config(env=None):
             out[k] = x
     except (ValueError, InvalidOperation, TypeError):
         return INVALID
-    if out["phased"] not in (ZERO, ONE):
+    if out["phased"] not in (ZERO, ONE, PAIR_MODE):
         return INVALID
-    if out["phased"] == ONE and not (out["early_until_s"] <= out["late_from_s"] <= out["complete_until_s"]
+    if out["phased"] == PAIR_MODE and (out["pair_q"] not in PAIR_DROP
+                                       or out["pair_margin_late"] > out["pair_margin_early"]):
+        return INVALID
+    if out["phased"] != ZERO and not (out["early_until_s"] <= out["late_from_s"] <= out["complete_until_s"]
                                      and out["disc_late"] <= out["disc_early"]):
         return INVALID
     return out
 
 
 def phased(cfg):
-    return cfg.get("phased", ZERO) == ONE
+    """phase schedule active (phased=1 PHASED or phased=2 PAIR)."""
+    return cfg.get("phased", ZERO) in (ONE, PAIR_MODE)
+
+
+def pair_mode(cfg):
+    return cfg.get("phased", ZERO) == PAIR_MODE
 
 
 def phase_of(t, cfg):
@@ -333,6 +373,9 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None
     total = cost[UP] + cost[DOWN]
     cap_room = None if cap_usd is None else D(str(cap_usd)) - total - sum(q * px + fe for _, q, px, fe in pending)
     res = reserved(qty, cost, pending)
+    if pair_mode(cfg):       # PAIR (phased=2): aggregate pair-acquisition admission, no directional gate
+        return _propose_pair(qty=qty, cost=cost, pending=pending, fills=fills, book=book, t=t, cfg=cfg, st=st,
+                             snap=snap, tr=tr, res=res, cap_room=cap_room)
     if phased(cfg):          # phased: ACQUIRE replaces the one-shot seed legs
         return _propose_phased(qty=qty, cost=cost, pending=pending, book=book, t=t, cfg=cfg, st=st, snap=snap,
                                tr=tr, res=res, cap_room=cap_room)
@@ -530,4 +573,122 @@ def _propose_phased(*, qty, cost, pending, book, t, cfg, st, snap, tr, res, cap_
             tr["why"] = "INVARIANT_REFUSED"
             return None, tr
     tr["why"] = "OK"
+    return {"side": s, "price": px, "qty": q, "post_only": True, "kind": kind, "state": st, "phase": ph}, tr
+
+
+# ----------------------------------------------------------------------------------------- PAIR mode (phased=2)
+def c_target(side, book, t, cfg):
+    """achievable maker cost per share of `side` before the window ends (pair_q = required simulated maker
+    fill probability): its current bid less the training offset for the seconds remaining (at least one tick), plus the maker fee. Not a forecast of
+    direction: the same table applies to both sides."""
+    b = bid_of(side, book)
+    if b is None:
+        return None
+    rem = max(ZERO, D("300") - t)
+    i = min(int((rem - 1) // PAIR_BUCKET_S) if rem >= 1 else 0, 9)
+    d = PAIR_DROP[cfg["pair_q"]][i]
+    if d is None:
+        return None                      # simulated maker fill rate below pair_q even at the current price
+    return max(TICK, b - d) + cfg["maker_fee_per_share"]
+
+
+def pair_margin(t, cfg):
+    """required aggregate margin per paired share: pair_margin_early at t=0, linear to pair_margin_late at
+    late_from_s."""
+    a, b = cfg["pair_margin_early"], cfg["pair_margin_late"]
+    e = cfg["late_from_s"]
+    if e <= 0 or t >= e:
+        return b
+    return a + (b - a) * t / e
+
+
+def projected(qty, cost, pending, book, t, cfg):
+    """aggregate projection: every outstanding order filled, then the unmatched shares completed at
+    c_target. Returns (projected_cost, paired_shares, unmatched) or None when no complement is priceable."""
+    q = dict(qty)
+    c = cost[UP] + cost[DOWN]
+    for sd, ql, px, fe in pending:
+        q[sd] += ql
+        c += ql * px + fe
+    h = UP if q[UP] >= q[DOWN] else DOWN
+    l_ = DOWN if h == UP else UP
+    un = q[h] - q[l_]
+    if un <= 0:
+        return c, q[h], ZERO
+    ct = c_target(l_, book, t, cfg)
+    if ct is None:
+        return None
+    return c + un * ct, q[h], un
+
+
+def pair_admits(qty, cost, pending, book, t, cfg):
+    """True iff the aggregate inventory (all orders filled) has a plausible profitable completion path:
+    projected_cost <= paired_shares * (1 - margin(t))."""
+    pr = projected(qty, cost, pending, book, t, cfg)
+    if pr is None:
+        return False
+    pc, n, _ = pr
+    return n > 0 and pc <= n * (ONE - pair_margin(t, cfg))
+
+
+def _propose_pair(*, qty, cost, pending, fills, book, t, cfg, st, snap, tr, res, cap_room):
+    """PAIR policy (phased=2). EARLY/MIDDLE: buy either side at its maker bid, light side first, iff the
+    aggregate after the lot passes pair_admits, the imbalance stays <= max_imbalance_shares (when the lot adds
+    to it) and the any-subset reserved floor stays >= the budget threshold. No bid+fee<=mid gate, no
+    directional or adverse-selection filter. LATE_COMPLETION: the phased=1 floor-improving COMPLETE only
+    (residual held otherwise). LATE: nothing."""
+    ph = phase_of(t, cfg)
+    tr["phase"] = ph
+    if ph != EARLY and ph != MIDDLE:
+        return _propose_phased(qty=qty, cost=cost, pending=pending, book=book, t=t, cfg=cfg, st=st, snap=snap,
+                               tr=tr, res=res, cap_room=cap_room)
+    f = cfg["maker_fee_per_share"]
+    hw = D(snap["high_water"]) if snap["high_water"] is not None else None
+    protected = hw is not None and hw > 0 and all(qty[x] > 0 for x in SIDES)
+    thr = threshold(cfg, hw) if protected else -cfg["seed_downside_usd"]
+    if thr is None or t >= cfg["last_add_s"]:
+        tr["why"] = "NO_THRESHOLD" if thr is None else LATE
+        return None, tr
+    tot = {s: qty[s] + sum(ql for sd, ql, _, _ in pending if sd == s) for s in SIDES}
+    tr["margin"] = str(pair_margin(t, cfg))
+    tr["c_target"] = {s: (None if c_target(s, book, t, cfg) is None else str(c_target(s, book, t, cfg)))
+                      for s in SIDES}
+    cands, refused = [], {}
+    for s in SIDES:
+        o = DOWN if s == UP else UP
+        b = bid_of(s, book)
+        if b is None or b < TICK or b + f >= ONE:
+            continue
+        q = min(cfg["add_qty"], max_qty(s, b, f, res, thr))
+        if cap_room is not None:
+            q = min(q, max(ZERO, cap_room) / (b + f))
+        q = _q(q)
+        if q < cfg["min_qty"]:
+            refused[s] = "BUDGET"
+            continue
+        imb_before = abs(tot[s] - tot[o])
+        imb_after = abs(tot[s] + q - tot[o])
+        light = tot[s] < tot[o]
+        if imb_after > imb_before and imb_after > cfg["max_imbalance_shares"]:
+            refused[s] = "IMBALANCE_CAP"
+            continue
+        lot = (s, q, b, q * f)
+        if not pair_admits(qty, cost, list(pending) + [lot], book, t, cfg):
+            refused[s] = "NO_PROFITABLE_COMPLETION_PATH"
+            continue
+        after = reserved(qty, cost, list(pending) + [lot])
+        if min(after.values()) < thr:
+            refused[s] = "INVARIANT_REFUSED"
+            continue
+        kind = ("COMPLEMENT" if light else "EXTEND" if tot[s] > 0 else "ACQUIRE")
+        cands.append((0 if light else 1, b, s, q, kind))
+    tr["refused"] = refused
+    if not cands:
+        tr["why"] = "NO_ADMISSIBLE_LOT"
+        if protected:
+            snap["state"] = WIN_WIN_ESTABLISHED
+        return None, tr
+    _, px, s, q, kind = sorted(cands)[0]
+    tr["why"] = "OK"
+    tr["projected"] = [str(x) for x in projected(qty, cost, list(pending) + [(s, q, px, q * f)], book, t, cfg)]
     return {"side": s, "price": px, "qty": q, "post_only": True, "kind": kind, "state": st, "phase": ph}, tr

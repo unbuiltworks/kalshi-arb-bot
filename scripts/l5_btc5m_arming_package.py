@@ -291,19 +291,22 @@ def profit_abc_vars(enabled, retain=None, accum=False, upside_spend="1"):
 
 
 def winwin_phased_vars(enabled, *, profit_abc=False, profit_accum=False,
-                       selective_taker=False, hybrid=None):
+                       selective_taker=False, hybrid=None, mode=1):
     """{} unless enabled. The phased Win-Win mode (src/l5_btc5m_winwin_seed.py,
-    phased=1, every other parameter at its module default): maker-only, it
+    phased=`mode`: 1 PHASED, 2 PAIR aggregate pair acquisition; every other
+    parameter at its module default): maker-only, it
     owns every new PLACE of the market. Exclusive with the other placing
     modes and with any taker path (refuses the package otherwise)."""
     if not enabled:
         return {}
+    if int(mode) not in (1, 2):
+        raise SystemExit("--winwin-phased takes mode 1 or 2")
     if profit_abc or profit_accum or selective_taker or hybrid:
         raise SystemExit("--winwin-phased is maker-only and exclusive with "
                          "--profit-abc / --profit-accum / --selective-taker"
                          " / --hybrid")
     return {"L5_BTC5M_WINWIN_SEED": "ON",
-            "L5_BTC5M_WINWIN_SEED_PARAMS": json.dumps({"phased": 1},
+            "L5_BTC5M_WINWIN_SEED_PARAMS": json.dumps({"phased": int(mode)},
                                                        sort_keys=True)}
 
 
@@ -800,12 +803,15 @@ def main(argv=None) -> int:
     ap.add_argument("--profit-abc", action="store_true",
                     help="emit L5_BTC5M_PROFIT_ABC=ROTATE (per-window A/B/C; "
                          "exclusive with the single-arm profit flags)")
-    ap.add_argument("--winwin-phased", action="store_true",
-                    help="emit L5_BTC5M_WINWIN_SEED=ON with phased=1 "
+    ap.add_argument("--winwin-phased", nargs="?", const="1", default=None,
+                    choices=["1", "2"],
+                    help="emit L5_BTC5M_WINWIN_SEED=ON with phased=MODE "
+                         "(1 PHASED, default when no value; 2 PAIR) "
                          "(maker-only; exclusive with the other placing "
                          "modes and any taker path)")
     a = ap.parse_args(argv)
-    _ww_vars = winwin_phased_vars(a.winwin_phased,
+    _ww_vars = winwin_phased_vars(a.winwin_phased is not None,
+                                  mode=int(a.winwin_phased or 1),
                                   profit_abc=a.profit_abc,
                                   profit_accum=a.profit_accum,
                                   selective_taker=a.selective_taker,

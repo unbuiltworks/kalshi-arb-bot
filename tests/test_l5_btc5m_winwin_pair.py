@@ -1,0 +1,173 @@
+"""PAIR mode (L5_BTC5M_WINWIN_SEED_PARAMS phased=2; default off; phased=1 unchanged). Synthetic only."""
+from __future__ import annotations
+
+import json
+import random
+from decimal import Decimal as D
+
+import pytest
+
+from src import l5_btc5m_winwin_seed as WW
+from tests.test_l5_btc5m_winwin_seed import inv, cfg, _payoff_after
+
+Z = D(0)
+UP, DN = "UP", "DOWN"
+
+
+def c2(**kw):
+    base = dict(phased=2, mode="FLOOR0")
+    base.update(kw)
+    return cfg(**base)
+
+
+def bk(up_bid, spread="0.02"):
+    b = D(str(up_bid))
+    return {"bid": str(b), "ask": str(b + D(spread))}
+
+
+def prop(q, c, fl, book, t, c_, pend=()):
+    return WW.propose(qty=q, cost=c, pending=list(pend), fills=fl, book=book, t_in_window_s=t, cfg=c_)
+
+
+def _fill(q, c, fl, o):
+    x = o["qty"]
+    q[o["side"]] += x; c[o["side"]] += x * o["price"]; fl.append((o["side"], x, x * o["price"]))
+
+
+def test_validation_and_default_off():
+    assert WW.DEFAULTS["phased"] == Z and not WW.pair_mode(WW.config({}))
+    ok = WW.config({WW.PARAMS_ENV: json.dumps({"phased": 2})})
+    assert ok != WW.INVALID and WW.pair_mode(ok) and WW.phased(ok)
+    assert not WW.pair_mode(WW.config({WW.PARAMS_ENV: json.dumps({"phased": 1})}))
+    for bad in ({"phased": 2, "pair_q": 0.4}, {"phased": 2, "pair_margin_early": 0.01, "pair_margin_late": 0.05},
+                {"phased": 2, "max_imbalance_shares": 11}, {"phased": 3}):
+        assert WW.config({WW.PARAMS_ENV: json.dumps(bad)}) == WW.INVALID, bad
+
+
+def test_c_target_from_simulated_fill_table_symmetric_and_time_decaying():
+    c_ = c2()
+    book = bk("0.50")                                  # UP bid 0.50, DOWN bid 0.48
+    early = WW.c_target(DN, book, D(10), c_)           # 290 s remaining -> deepest achievable offset
+    mid = WW.c_target(DN, book, D(150), c_)
+    assert early < mid < D("0.48") + D("0.001")
+    assert WW.c_target(DN, book, D(280), c_) is None   # too little time: fill probability < pair_q at any price
+    # symmetric: a mirrored book gives the same target for the mirrored side
+    assert WW.c_target(UP, bk("0.48"), D(10), c_) == WW.c_target(DN, bk("0.50"), D(10), c_)
+
+
+def test_multi_lot_early_accumulation_without_directional_gate():
+    """bid + fee > mid would refuse phased=1 ACQUIRE; PAIR accumulates several lots on a wide book."""
+    c_ = c2(seed_downside_usd="2", add_qty="0.5")
+    q, c, fl = inv()
+    book = bk("0.40", spread="0.04")
+    kinds = []
+    for t in (5, 10, 15, 20):
+        o, tr = prop(q, c, fl, book, D(t), c_)
+        assert o is not None, tr
+        assert o["post_only"] is True and o["price"] == WW.bid_of(o["side"], book)
+        kinds.append(o["kind"]); _fill(q, c, fl, o)
+    assert q[UP] > 0 and q[DN] > 0 and q[UP] + q[DN] >= 2
+    assert "COMPLEMENT" in kinds
+
+
+def test_admission_refuses_when_achievable_complement_makes_pair_unprofitable():
+    c_ = c2(seed_downside_usd="2")
+    q, c, fl = inv((UP, 1, "0.80"))                    # heavy UP at 0.80; DOWN bid ~0.18
+    o, tr = prop(q, c, fl, bk("0.80"), D(250), c_)      # late phase delegates; check MIDDLE below
+    o, tr = prop(q, c, fl, bk("0.80"), D(200), c_)      # 100 s remaining: complement ~0.18-0.09 -> fine
+    assert o is None or o["side"] == DN
+    q, c, fl = inv((UP, 1, "0.95"))
+    o, tr = prop(q, c, fl, bk("0.60"), D(200), c_, )     # UP avg 0.95, DOWN achievable ~0.38-offset: > 1
+    assert o is None or o["side"] == DN
+    assert tr.get("refused", {}).get(UP) == "NO_PROFITABLE_COMPLETION_PATH"
+    q, c, fl = inv()
+    o, tr = prop(q, c, fl, bk("0.60"), D(200), c2(seed_downside_usd="2", pair_margin_early="0.5",
+                                                   pair_margin_late="0.5"))
+    assert o is None and tr["why"] == "NO_ADMISSIBLE_LOT"
+
+
+def test_imbalance_cap():
+    c_ = c2(seed_downside_usd="2", max_imbalance_shares="1", add_qty="0.5")
+    q, c, fl = inv((UP, 1, "0.20"))
+    o, tr = prop(q, c, fl, bk("0.30"), D(10), c_)
+    assert o is not None and o["side"] == DN            # light side preferred
+    assert tr["refused"].get(UP) == "IMBALANCE_CAP"
+
+
+def test_accumulation_continues_after_first_profitable_pair():
+    c_ = c2(seed_downside_usd="2", mode="DOWNSIDE", downside_usd="1")
+    q, c, fl = inv((UP, 1, "0.40"), (DN, 1, "0.45"))   # profitable pair established
+    o, tr = prop(q, c, fl, bk("0.40"), D(30), c_)
+    assert o is not None and o["kind"] in ("EXTEND", "ACQUIRE"), tr
+
+
+def test_late_completion_reuses_floor_improving_complete_and_holds_residual():
+    c_ = c2(seed_downside_usd="2")
+    q, c, fl = inv((UP, 2, "0.40"))
+    o, tr = prop(q, c, fl, bk("0.40"), D(250), c_)      # DOWN bid 0.58: 0.40+0.58 < 1 floor improves
+    assert o is not None and o["kind"] == "COMPLETE" and o["side"] == DN and o["qty"] <= D(2)
+    q, c, fl = inv((UP, 2, "0.40"), (DN, 2, "0.45"))
+    o, tr = prop(q, c, fl, bk("0.20", spread="0.02"), D(250), c_)   # balanced: no floor-improving buy, hold
+    assert o is None and tr["why"] == "NO_IMPROVING_ACTION_HOLD_RESIDUAL"
+    o, tr = prop(q, c, fl, bk("0.40"), D(296), c_)
+    assert o is None and tr["why"] == "LATE"
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_property_floor_any_subset_of_fills(seed):
+    rnd = random.Random(900 + seed)
+    c_ = c2(mode=rnd.choice(WW.MODES), add_qty="2", downside_usd="0.5", seed_downside_usd="1",
+            maker_fee_per_share=rnd.choice(("0", "0.01")), pair_q=rnd.choice(("0.25", "0.5", "0.75")))
+    fee = c_["maker_fee_per_share"]
+    q, c, fl = inv()
+    pend = []
+    b = D(rnd.randint(20, 80)) / 100
+    for step in range(90):
+        b = min(D("0.95"), max(D("0.03"), b + D(rnd.randint(-5, 5)) / 100))
+        t = D(step * 3 + 1)
+        res_before = WW.reserved(q, c, pend)
+        o, tr = prop(q, c, fl, bk(b), t, c_, pend)
+        if o is not None:
+            assert o["post_only"] is True and o["price"] <= WW.bid_of(o["side"], bk(b))
+            new = pend + [(o["side"], o["qty"], o["price"], o["qty"] * fee)]
+            hw = WW.high_water(fl)
+            prot = hw is not None and hw > 0 and all(q[s] > 0 for s in (UP, DN))
+            thr = WW.threshold(c_, hw) if prot else -c_["seed_downside_usd"]
+            if o["kind"] == "COMPLETE":
+                thr = min(thr, min(res_before.values()))
+            for _ in range(40):
+                sub = [(s, x * (D(rnd.randint(0, 100)) / 100), px) for s, x, px, f in new]
+                sub = [(s, x, px, x * fee) for s, x, px in sub]
+                assert min(_payoff_after(q, c, sub).values()) >= thr - D("1e-9")
+            pend = new
+        nxt = []
+        for s, x, px, f in pend:
+            part = x * D(rnd.choice((0, 25, 50, 100))) / 100
+            if part > 0:
+                q[s] += part; c[s] += part * (px + fee); fl.append((s, part, part * (px + fee)))
+            if x - part > 0 and rnd.random() < 0.7:
+                nxt.append((s, x - part, px, (x - part) * fee))
+        pend = nxt
+
+
+def test_pending_counted_once_and_matched_excluded():
+    c_ = c2()
+    q, c, fl = inv((UP, 1, "0.40"), (DN, 1, "0.50"))
+    pc, n, un = WW.projected(q, c, [], bk("0.40"), D(10), c_)
+    assert un == 0 and n == 1 and pc == D("0.90")       # matched shares need no completion
+    pc2, n2, un2 = WW.projected(q, c, [(UP, D(1), D("0.40"), Z)], bk("0.40"), D(10), c_)
+    assert un2 == 1 and n2 == 2
+    assert pc2 == D("1.30") + WW.c_target(DN, bk("0.40"), D(10), c_)
+
+
+def test_flag_off_and_phased1_identity():
+    rnd = random.Random(11)
+    base, p1 = cfg(), cfg(phased=1)
+    p1x = dict(p1, pair_q=D("0.25"), pair_margin_early=D("0.3"), max_imbalance_shares=D("0.5"))
+    basex = dict(base, pair_q=D("0.75"), pair_margin_early=D("0.3"))
+    for _ in range(300):
+        q, c, fl = inv(*[(rnd.choice((UP, DN)), rnd.randint(0, 5), "0.%02d" % rnd.randint(5, 90))
+                         for _ in range(rnd.randint(0, 3))])
+        book, t = bk("0.%02d" % rnd.randint(5, 90)), D(rnd.randint(0, 299))
+        assert prop(q, c, fl, book, t, base) == prop(q, c, fl, book, t, basex)
+        assert prop(q, c, fl, book, t, p1) == prop(q, c, fl, book, t, p1x)

@@ -2,6 +2,7 @@
 import datetime as dt
 import importlib.util
 import json
+from decimal import Decimal as D
 import pathlib
 
 import pytest
@@ -114,6 +115,27 @@ def test_winwin_phased_emission_parses_in_the_module(capsys):
               "L5_LIVE_AUTH_MAX_WINDOWS"):
         assert out["variables"][k] == base["variables"][k]
     assert out["variables"]["L5_BTC5M_TAKER_COMPLETION"] == "NO"
+
+
+@pytest.mark.parametrize("mode", ["1", "2"])
+def test_winwin_phased_mode_emission(capsys, mode):
+    from src import l5_btc5m_winwin_seed as WW
+    base = _run(capsys)
+    out = _run(capsys, "--winwin-phased", mode)
+    assert out["validation"]["ok"], out["validation"]
+    env = {k: out["also"][k] for k in (WW.ENV, WW.PARAMS_ENV)}
+    cfg = WW.config(env)
+    assert cfg != WW.INVALID and cfg["phased"] == D(mode) and WW.pair_mode(cfg) == (mode == "2")
+    assert {k: v for k, v in cfg.items() if k != "phased"} == {
+        k: v for k, v in WW.DEFAULTS.items() if k != "phased"}
+    assert set(out["variables"]) == set(base["variables"])
+    for k in ("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD", "L5_BTC5M_TAKER_COMPLETION", "L5_LIVE_AUTH_MAX_WINDOWS"):
+        assert out["variables"][k] == base["variables"][k]
+    assert A.winwin_phased_vars(True) == A.winwin_phased_vars(True, mode=1)
+    with pytest.raises(SystemExit):
+        A.winwin_phased_vars(True, mode=3)
+    with pytest.raises(SystemExit):
+        _run(capsys, "--winwin-phased", "2", "--selective-taker")
 
 
 @pytest.mark.parametrize("extra", [("--profit-abc",), ("--profit-lock-retain", "1.0", "--profit-accum"),
