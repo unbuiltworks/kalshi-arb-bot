@@ -40,6 +40,26 @@ Seeding is the one place the floor may be negative: the seed legs are bounded by
 PROTECTED-MODE INVARIANT: in WIN_WIN_ESTABLISHED / PROTECTED_ACCUMULATION no proposal may take reserved_floor
 below threshold, which bounds the floor after every outstanding order fills simultaneously.
 No accumulation rule is established by settled evidence; this mode is under offline test only.
+
+PHASE SCHEDULE (param `phased`, default 0 = the policy above, unchanged). With phased=1, by seconds into the window:
+  EARLY   t <  early_until_s     seed, then attractive acquisition: same-side swing adds and complements
+  MIDDLE  early_until_s <= t < late_from_s
+                                 complements on swings and same-side swing adds, each only within the budget
+                                 (protected) or within seed_downside_usd (unprotected)
+  LATE_COMPLETION late_from_s <= t < complete_until_s
+                                 NO new exposure: only a COMPLETE of the light side, at most the imbalance
+  LATE    t >= complete_until_s  no orders
+Decisions use the AGGREGATE inventory: the payoff vector of all filled lots (all-in cost incl. fees) with every
+outstanding order reserved at its worst (any subset, any partial fill). No initial profitable pair is required.
+  COMPLETE (any phase): buy the outcome with the lowest reserved payoff, q <= the payoff gap, priced at
+    min(maker bid, 1 - d(t) - fee). Allowed iff the whole-inventory worst case is STRICTLY higher once it fills
+    (hence >= before at every partial fill) and the price + fee <= mid (expected-at-mid not lowered). d(t) falls
+    linearly from disc_early to disc_late: completion becomes more aggressive toward settlement and may deploy
+    additional capital when that reduces downside (executor caps still bind).
+  EXTEND (EARLY/MIDDLE): replenish a side at its bid when it is `swing` below that side's own average lot cost.
+  ACQUIRE (EARLY only): repeated acquisition of either side at its bid.
+  EXTEND/ACQUIRE keep the reserved floor >= threshold (protected) or >= -seed_downside_usd (not yet protected).
+A residual with no floor-improving completion is held to settlement; this module never sells.
 """
 import json
 import os
@@ -60,11 +80,18 @@ MODES = ("FLOOR0", "PCT", "DOWNSIDE")
 DEFAULTS = {"mode": "PCT", "seed_qty": D("1"), "seed_offset_ticks": D("6"), "seed_max_pair": D("0.98"),
             "seed_until_s": D("90"), "seed_downside_usd": D("0.60"), "swing": D("0.20"), "add_qty": D("0.5"),
             "retain_frac": D("0.5"), "downside_usd": D("0.10"), "last_add_s": D("285"),
-            "maker_fee_per_share": D("0"), "min_qty": D("0.01")}
+            "maker_fee_per_share": D("0"), "min_qty": D("0.01"),
+            "phased": D("0"), "early_until_s": D("120"), "late_from_s": D("210"), "complete_until_s": D("295"),
+            "disc_early": D("0.20"), "disc_late": D("0.02")}
 BOUNDS = {"seed_qty": (ZERO, D("10")), "seed_offset_ticks": (ZERO, D("20")), "seed_max_pair": (D("0.5"), ONE),
           "seed_until_s": (ZERO, D("300")), "seed_downside_usd": (ZERO, D("2")), "swing": (ZERO, D("0.5")),
           "add_qty": (ZERO, D("10")), "retain_frac": (ZERO, ONE), "downside_usd": (ZERO, D("2")),
-          "last_add_s": (ZERO, D("300")), "maker_fee_per_share": (ZERO, D("0.05")), "min_qty": (ZERO, ONE)}
+          "last_add_s": (ZERO, D("300")), "maker_fee_per_share": (ZERO, D("0.05")), "min_qty": (ZERO, ONE),
+          "phased": (ZERO, ONE), "early_until_s": (ZERO, D("300")), "late_from_s": (ZERO, D("300")),
+          "complete_until_s": (ZERO, D("300")), "disc_early": (D("0.01"), D("0.5")),
+          "disc_late": (D("0.01"), D("0.5"))}
+LATE_COMPLETION = "LATE_COMPLETION"
+EARLY, MIDDLE = "EARLY", "MIDDLE"
 
 
 def on(env=None) -> bool:
@@ -97,7 +124,34 @@ def config(env=None):
             out[k] = x
     except (ValueError, InvalidOperation, TypeError):
         return INVALID
+    if out["phased"] not in (ZERO, ONE):
+        return INVALID
+    if out["phased"] == ONE and not (out["early_until_s"] <= out["late_from_s"] <= out["complete_until_s"]
+                                     and out["disc_late"] <= out["disc_early"]):
+        return INVALID
     return out
+
+
+def phased(cfg):
+    return cfg.get("phased", ZERO) == ONE
+
+
+def phase_of(t, cfg):
+    if t >= cfg["complete_until_s"]:
+        return LATE
+    if t >= cfg["late_from_s"]:
+        return LATE_COMPLETION
+    return EARLY if t < cfg["early_until_s"] else MIDDLE
+
+
+def discount(t, cfg):
+    """required pair discount d(t): disc_early until early_until_s, linear to disc_late at late_from_s."""
+    a, b = cfg["early_until_s"], cfg["late_from_s"]
+    if t <= a:
+        return cfg["disc_early"]
+    if t >= b:
+        return cfg["disc_late"]
+    return cfg["disc_early"] + (cfg["disc_late"] - cfg["disc_early"]) * (t - a) / (b - a)
 
 
 def _d(x):
@@ -202,7 +256,12 @@ def max_qty(side, px, fee_ps, res, thr):
 def state_of(qty, cost, pending, fills, t, cfg):
     hw = high_water(fills)
     filled = {s: qty[s] > 0 for s in SIDES}
-    if t >= cfg["last_add_s"]:
+    if phased(cfg):
+        if t >= cfg["complete_until_s"]:
+            return LATE, hw
+        if t >= cfg["late_from_s"]:
+            return LATE_COMPLETION, hw
+    elif t >= cfg["last_add_s"]:
         return LATE, hw
     if not any(filled.values()):
         if t < cfg["seed_until_s"]:
@@ -242,7 +301,17 @@ def snapshot(*, qty, cost, pending, fills, t_in_window_s, cfg, book):
             "reserved_floor": str(rf), "high_water": None if hw is None else str(hw),
             "threshold": None if thr is None else str(thr),
             "budget": "0" if thr is None else str(max(ZERO, rf - thr)),
-            "n_reserved": len(pending), "max_qty": mq, "mode": cfg["mode"]}
+            "n_reserved": len(pending), "max_qty": mq, "mode": cfg["mode"]} if not phased(cfg) else {
+            "state": st, "qty": {s: str(qty[s]) for s in SIDES}, "cost": {s: str(cost[s]) for s in SIDES},
+            "total_cost": str(cost[UP] + cost[DOWN]),
+            "payoff": {s: str(v) for s, v in payoffs(qty, cost).items()},
+            "floor": str(floor(qty, cost)), "reserved_payoff": {s: str(v) for s, v in res.items()},
+            "reserved_floor": str(rf), "high_water": None if hw is None else str(hw),
+            "threshold": None if thr is None else str(thr),
+            "budget": "0" if thr is None else str(max(ZERO, rf - thr)),
+            "n_reserved": len(pending), "max_qty": mq, "mode": cfg["mode"],
+            "phase": phase_of(t if t is not None else D("999"), cfg),
+            "discount": str(discount(t if t is not None else D("999"), cfg))}
 
 
 def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None):
@@ -261,6 +330,11 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None
     f = cfg["maker_fee_per_share"]
     total = cost[UP] + cost[DOWN]
     cap_room = None if cap_usd is None else D(str(cap_usd)) - total - sum(q * px + fe for _, q, px, fe in pending)
+    res = reserved(qty, cost, pending)
+    if phased(cfg) and not (st in (SEEDING, SEED_PARTIAL) and t < cfg["seed_until_s"]
+                            and t < cfg["late_from_s"]):
+        return _propose_phased(qty=qty, cost=cost, pending=pending, book=book, t=t, cfg=cfg, st=st, snap=snap,
+                               tr=tr, res=res, cap_room=cap_room)
     if st in (LATE, SEED_FAILED):
         tr["why"] = st
         return None, tr
@@ -330,3 +404,108 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None
             return None, tr
     tr["why"] = "OK"
     return {"side": s, "price": px, "qty": q, "post_only": True, "kind": kind, "state": st}, tr
+
+
+
+def mid_of(side, book):
+    b, a = _d(book.get("bid")), _d(book.get("ask"))
+    m = (b + a) / 2
+    return m if side == UP else ONE - m
+
+
+def floor_if_filled(res, side, q, px, fee_ps):
+    """any-subset worst case with this order FILLED (others still reserved at worst). The floor is concave and
+    piecewise linear in the filled fraction, so if it is >= min(res) at q it is >= min(res) at every partial
+    fill in between."""
+    c = contrib(side, q, px, q * fee_ps)
+    return min(res[o] + c[o] for o in SIDES)
+
+
+def _improve(res, book, t, cfg):
+    """aggregate floor-raising buy: the outcome with the lowest any-subset reserved payoff is the light side;
+    buying it at px (<= maker bid, <= 1 - d(t) - fee) raises the whole-inventory worst case when it fills,
+    for any q up to the gap res[heavy] - res[light]. Independent of individual lot pairing."""
+    if res[UP] == res[DOWN]:
+        return None
+    s = UP if res[UP] < res[DOWN] else DOWN
+    o = DOWN if s == UP else UP
+    f = cfg["maker_fee_per_share"]
+    b = bid_of(s, book)
+    if b is None:
+        return None
+    px = _cent(min(b, ONE - discount(t, cfg) - f))
+    if px < TICK or px + f >= ONE:
+        return None
+    return (s, px, res[o] - res[s], "COMPLETE")
+
+
+def _propose_phased(*, qty, cost, pending, book, t, cfg, st, snap, tr, res, cap_room):
+    """phased policy over the AGGREGATE inventory payoff vector (see module doc). No profitable pair or
+    established Win-Win is required for accumulation: early/middle adds are bounded by the reserved-floor
+    threshold (protected) or -seed_downside_usd (not yet protected) and by the executor's caps."""
+    f = cfg["maker_fee_per_share"]
+    ph = phase_of(t, cfg)
+    tr["phase"] = ph
+    if ph == LATE or st == LATE:
+        tr["why"] = LATE
+        return None, tr
+    flat = not any(qty[x] > 0 for x in SIDES)
+    if flat and ph == LATE_COMPLETION:
+        tr["why"] = "FLAT_NO_NEW_EXPOSURE"
+        return None, tr
+    hw = D(snap["high_water"]) if snap["high_water"] is not None else None
+    protected = hw is not None and hw > 0 and all(qty[x] > 0 for x in SIDES)
+    thr = threshold(cfg, hw) if protected else -cfg["seed_downside_usd"]
+    if thr is None:
+        tr["why"] = "NO_THRESHOLD"
+        return None, tr
+    rf = min(res.values())
+    cands = []
+    imp = _improve(res, book, t, cfg)
+    if imp is not None and not flat:
+        cands.append(imp)
+    if ph != LATE_COMPLETION and t < cfg["last_add_s"]:
+        for s in SIDES:
+            b = bid_of(s, book)
+            if b is None or b < TICK:
+                continue
+            q = min(cfg["add_qty"], max_qty(s, b, f, res, thr))
+            if qty[s] > 0 and b + f <= cost[s] / qty[s] - cfg["swing"]:
+                cands.append((s, b, q, "EXTEND"))          # replenish / average down on a swing
+            elif ph == EARLY:
+                cands.append((s, b, q, "ACQUIRE"))         # repeated early acquisition, either side
+    ok = []
+    for s, px, q, kind in cands:
+        if q < cfg["min_qty"]:
+            continue
+        if px + f > mid_of(s, book):                         # never lowers expected-at-mid payoff
+            continue
+        ok.append((s, px, q, kind))
+    if not ok:
+        tr["why"] = "NO_IMPROVING_ACTION_HOLD_RESIDUAL" if ph == LATE_COMPLETION else "NO_OPPORTUNITY"
+        if protected:
+            snap["state"] = WIN_WIN_ESTABLISHED
+        return None, tr
+    rank = {"COMPLETE": 0, "EXTEND": 1, "ACQUIRE": 2}
+    s, px, q, kind = sorted(ok, key=lambda c: (rank[c[3]], c[1]))[0]
+    if cap_room is not None:
+        q = min(q, max(ZERO, cap_room) / (px + f))
+    q = _q(q)
+    if q < cfg["min_qty"]:
+        tr["why"] = "CAP_OR_BUDGET"
+        return None, tr
+    if kind == "COMPLETE":
+        # whole-inventory worst case must strictly improve when it fills, and never fall below min(rf, thr)
+        if not floor_if_filled(res, s, q, px, f) > rf:
+            tr["why"] = "NOT_FLOOR_IMPROVING"
+            return None, tr
+        if protected and floor_if_filled(res, s, q, px, f) < thr:
+            tr["why"] = "INVARIANT_REFUSED"
+            return None, tr
+    else:
+        after = reserved(qty, cost, list(pending) + [(s, q, px, q * f)])
+        if min(after.values()) < thr:
+            tr["why"] = "INVARIANT_REFUSED"
+            return None, tr
+    tr["why"] = "OK"
+    return {"side": s, "price": px, "qty": q, "post_only": True, "kind": kind, "state": st, "phase": ph}, tr
