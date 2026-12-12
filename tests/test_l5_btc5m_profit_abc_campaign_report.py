@@ -137,3 +137,28 @@ def test_live_tuple_format_and_fees(tmp_path):
     blob = json.dumps(rep, default=str) + CR.render(rep)
     assert "RAWVIDX" not in blob
     assert "RAWVIDX" not in json.dumps(list(CR.iter_lines([str(p)])))
+
+
+def test_logged_profit_trace_is_preferred_over_inference(tmp_path):
+    """A STEP line carrying `profit_trace` attributes the C order and counts vetoes directly."""
+    mc = M % "0010"                              # slot 2 -> C
+    pt = {"v": 1, "arm": "C", "mode": "ROTATE", "floor": "0.01", "high_water": "0.02",
+          "gate": "VETO", "vetoes": ["PROFIT_LOCK_FLOOR"],
+          "lock": [{"ok": False, "reason": "PROFIT_LOCK_FLOOR"}, {"ok": True, "reason": None}],
+          "accum": {"why": "OK", "placed": True, "proposed": {"side": "DOWN", "price": "0.40", "qty": "0.2"},
+                    "placed_order": [{"side": "DOWN", "price": "0.40", "qty": "0.2",
+                                      "reason": "PROFIT_ACCUM"}]}}
+    j = {"market": mc, "utc": "2026-12-20T00:10:20+00:00", "bid": "0.55", "ask": "0.57",
+         # tuple rows: an UP order nobody names, and the logged C order
+         "placed": [["UP", "0.5", "0.2", "K1"], ["DOWN", "0.4", "0.20", "K2"]],
+         # a refused reason that, inferred, would double-count
+         "refused": ["PROFIT_LOCK_FLOOR", "PROFIT_LOCK_FLOOR"],
+         "profit_trace": pt}
+    rows = CR._placed_rows(j)
+    assert rows[1]["reason"] == "PROFIT_ACCUM" and rows[1]["inferred"] is False
+    assert rows[0]["reason"] == "UNATTRIBUTED"          # no fallback to the old profit_accum inference
+    p = tmp_path / "l.log"
+    p.write_text("L5_BTC5M_STEP " + json.dumps(j) + "\n")
+    w = CR.load([str(p)])[mc]
+    assert w.abc == "C" and w.b_vetoes == 1 and w.c_placed == 1 and w.c_proposed == 1
+    assert w.c_trace_logged and w.pt_logged

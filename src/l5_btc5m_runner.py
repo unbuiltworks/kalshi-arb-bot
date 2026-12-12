@@ -604,6 +604,102 @@ def adaptive_completion_window_summary(events: Iterable[Mapping[str, Any]],
         return {"adaptive_completion": {"error": type(exc).__name__}}
 
 
+#: ---------------- PROFIT A/B/C TRACE on the STEP line. LOGGING ONLY.
+#: The executor already computes, per step, the window's A/B/C arm
+#: (`profit_abc_arm`), every profit-lock verdict (`profit_lock`: floor,
+#: high-water, gate verdict, veto reason) and the profit-funded
+#: accumulation trace (`profit_accum`: why, proposed C order, vetoes,
+#: placed). The STEP line never carried them, so C activation and
+#: PROFIT_ACCUM attribution were inferred. This copies them, compacted,
+#: AFTER the step's orders were placed. Absent when none of the three was
+#: reported (flags unset: the line is byte-identical). No ids. It never
+#: raises: a failure logs {"error": <type>} and counts PROFIT_TRACE_STATS.
+PROFIT_TRACE_SCHEMA = 1
+PROFIT_TRACE_STATS = {"errors": 0}
+_PT_LOCK_KEYS = ("hw", "floor_before", "floor_after", "required_floor",
+                 "retain_frac", "locked", "justified", "ev", "why")
+_PT_ORDER_KEYS = ("side", "price", "qty", "reason")
+
+
+def _pt_order(o: Any) -> Any:
+    if not isinstance(o, Mapping):
+        return None
+    return {k: _sle_plain(o.get(k)) for k in _PT_ORDER_KEYS}
+
+
+def _profit_trace(rep: Mapping[str, Any]) -> Dict[str, Any]:
+    arm = rep.get("profit_abc_arm")
+    out: Dict[str, Any] = {
+        "v": PROFIT_TRACE_SCHEMA,
+        "arm": arm.get("arm") if isinstance(arm, Mapping) else None,
+        "mode": arm.get("mode") if isinstance(arm, Mapping) else None}
+    locks = []
+    for v in rep.get("profit_lock") or ():
+        if not isinstance(v, Mapping):
+            continue
+        det = v.get("detail") if isinstance(v.get("detail"), Mapping) else {}
+        locks.append({
+            "ok": v.get("ok"), "reason": v.get("reason"),
+            "side": v.get("side"), "price": _sle_plain(v.get("price")),
+            "qty": _sle_plain(v.get("qty")),
+            **{k: _sle_plain(det[k]) for k in _PT_LOCK_KEYS if k in det}})
+    out["lock"] = locks
+    hws = [l["hw"] for l in locks if l.get("hw") is not None]
+    out["high_water"] = hws[-1] if hws else None
+    fls = [l["floor_before"] for l in locks
+           if l.get("floor_before") is not None]
+    out["floor"] = fls[-1] if fls else None
+    out["gate"] = ("NONE" if not locks else
+                   "PASS" if all(l.get("ok") for l in locks) else "VETO")
+    out["vetoes"] = [l.get("reason") for l in locks if not l.get("ok")]
+    pa = rep.get("profit_accum")
+    if isinstance(pa, Mapping):
+        acc: Dict[str, Any] = {
+            k: _sle_plain(pa.get(k)) for k in (
+                "why", "class", "budget", "hw", "placed_kind",
+                "placed_class", "forbidden") if k in pa}
+        acc["proposed"] = _sle_plain(pa.get("proposed"))
+        acc["placed"] = bool(pa.get("placed"))
+        acc["kept"] = "kept" in pa
+        acc["cancelled"] = "cancelled" in pa
+        acc["vetoed"] = [{k: _sle_plain(x.get(k)) for k in (
+            "kind", "class", "side", "price", "qty", "reason")}
+            for x in pa.get("vetoed") or () if isinstance(x, Mapping)]
+        acc["skipped"] = [{k: _sle_plain(x.get(k)) for k in (
+            "kind", "class", "side", "price", "qty", "reason")}
+            for x in pa.get("skipped") or () if isinstance(x, Mapping)]
+        acc["placed_order"] = [
+            _pt_order(p) for p in rep.get("placed") or ()
+            if isinstance(p, Mapping) and p.get("reason") == "PROFIT_ACCUM"]
+        acc["refused_order"] = [
+            dict(_pt_order(r.get("order")) or {}, veto=r.get("reason"))
+            for r in rep.get("refused") or ()
+            if isinstance(r, Mapping) and isinstance(r.get("order"), Mapping)
+            and r["order"].get("reason") == "PROFIT_ACCUM"]
+        out["accum"] = acc
+    else:
+        out["accum"] = None
+    return out
+
+
+def profit_trace_step_fields(rep: Any) -> Dict[str, Any]:
+    """{"profit_trace": ...} when the executor reported a profit A/B/C arm,
+    a profit-lock verdict or a profit-accumulation trace; {} otherwise.
+    Pure; never raises; reads `rep`, never mutates it."""
+    try:
+        if not isinstance(rep, Mapping) or not any(
+                k in rep for k in ("profit_abc_arm", "profit_lock",
+                                   "profit_accum")):
+            return {}
+        return {"profit_trace": _profit_trace(rep)}
+    except Exception as exc:                                   # noqa: BLE001
+        try:
+            PROFIT_TRACE_STATS["errors"] += 1
+        except Exception:                                      # noqa: BLE001
+            pass
+        return {"profit_trace": {"error": type(exc).__name__}}
+
+
 def step_log_eval_fields(rep: Any) -> Dict[str, Any]:
     """The extra STEP-log keys, or {} when the switch is off. Pure apart
     from the one environment read; never raises."""
@@ -5554,6 +5650,9 @@ class Session:
                         rep, vars(self).setdefault("_ww_join", {}),
                         self.market, self.clock(), book),
                     **step_log_eval_fields(rep),
+                    #: PROFIT A/B/C arm, lock and accumulation traces
+                    #: (logging only; absent when unset: byte-identical)
+                    **profit_trace_step_fields(rep),
                     **wake_log_fields(self, _wk),
                     #: ACCUMULATION CAMPAIGN (logging only; present only
                     #: while L5_BTC5M_ACCUMULATION is set, so the

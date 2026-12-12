@@ -23,7 +23,10 @@ is INFERRED from the same STEP (hybrid order, accumulation PLACE, adaptive
 completion). At 531a4aad the runner does not log the executor's
 `profit_accum` / `profit_lock` traces, so C activation is inferred
 (UNATTRIBUTED orders in arm-C windows) and B/C vetoes are counted from the
-`refused` reasons (PROFIT_LOCK_*). Fees are the venue commissions in the
+`refused` reasons (PROFIT_LOCK_*). From the build that logs `profit_trace` on
+the STEP line (arm, floor / high-water, gate verdict, proposed and placed C
+order, veto reasons), those fields are read DIRECTLY and preferred over
+inference; lines without `profit_trace` fall back to inference. Fees are the venue commissions in the
 publisher's settlement reads; settled_net = settlement - fees + credited
 rewards/rebates.
 
@@ -154,6 +157,9 @@ def _placed_rows(j: dict) -> List[dict]:
     ac = [o for o in ((j.get("adaptive_completion") or {}).get("orders") or [])
           if isinstance(o, dict)]
     pa = j.get("profit_accum") if isinstance(j.get("profit_accum"), dict) else {}
+    pt_acc = _pt_accum(j)
+    pt_placed = [o for o in (pt_acc or {}).get("placed_order") or []
+                 if isinstance(o, dict)]
     for p in j.get("placed") or []:
         if isinstance(p, dict):
             out.append({"side": p.get("side"), "price": p.get("price"),
@@ -165,6 +171,15 @@ def _placed_rows(j: dict) -> List[dict]:
         if not isinstance(p, list) or len(p) < 4:
             continue
         side, px, q, key = p[0], _d(p[1]), _d(p[2]), p[3]
+        #: LOGGED: the STEP's profit_trace names this order (no inference)
+        hit = next((o for o in pt_placed if o.get("side") == side
+                    and _d(o.get("price")) == px and _d(o.get("qty")) == q), None)
+        if hit is not None:
+            pt_placed.remove(hit)
+            out.append({"side": side, "price": p[1], "qty": p[2], "key": key,
+                        "keys": [key], "reason": str(hit.get("reason")),
+                        "inferred": False})
+            continue
         reason = None
         for o in he:
             if o.get("side") == side and _d(o.get("new") or o.get("price")) == px:
@@ -175,12 +190,24 @@ def _placed_rows(j: dict) -> List[dict]:
             reason = "ACCUMULATE"
         if reason is None and any(o.get("side") == side for o in ac):
             reason = "ADAPTIVE_COMPLETION"
-        if reason is None and pa.get("placed") is True:
+        if reason is None and pt_acc is None and pa.get("placed") is True:
             reason = "PROFIT_ACCUM"
         out.append({"side": side, "price": p[1], "qty": p[2], "key": key,
                     "keys": [key], "reason": reason or "UNATTRIBUTED",
                     "inferred": True})
     return out
+
+
+def _pt(j: dict) -> Optional[dict]:
+    """The STEP line's logged profit_trace, or None (older build / error)."""
+    t = j.get("profit_trace")
+    return t if isinstance(t, dict) and "error" not in t else None
+
+
+def _pt_accum(j: dict) -> Optional[dict]:
+    t = _pt(j)
+    a = t.get("accum") if t else None
+    return a if isinstance(a, dict) else None
 
 
 def _fill_rows(j: dict) -> List[dict]:
@@ -221,6 +248,7 @@ class Window:
         self.credit_rows = 0
         self.b_vetoes = 0
         self.c_trace_logged = False
+        self.pt_logged = False
         self.unattributed = 0
 
 
@@ -235,6 +263,11 @@ def load(paths: Iterable[str], prefix: Optional[str] = None) -> Dict[str, Window
             continue
         if tag == "L5_BTC5M_STEP":
             win = w(mk)
+            pt = _pt(j)
+            if pt is not None:
+                win.pt_logged = True
+                if pt.get("arm") and win.abc is None:
+                    win.abc = pt["arm"]
             a = j.get("profit_abc_arm") or {}
             if a.get("arm") and win.abc is None:
                 win.abc = a["arm"]
@@ -252,12 +285,23 @@ def load(paths: Iterable[str], prefix: Optional[str] = None) -> Dict[str, Window
                         win.reason_by_coid[k] = p["reason"]
                 if p["reason"] == "UNATTRIBUTED":
                     win.unattributed += 1
-            for r in j.get("refused") or []:
-                rs = r.get("reason") if isinstance(r, dict) else r
-                if str(rs or "").startswith("PROFIT_LOCK"):
-                    win.b_vetoes += 1
-            pa = j.get("profit_accum")
-            if isinstance(pa, dict):
+            if pt is not None:
+                #: LOGGED vetoes: every failing profit-lock verdict this step
+                win.b_vetoes += sum(1 for v in pt.get("vetoes") or []
+                                    if str(v or "").startswith("PROFIT_LOCK"))
+            else:
+                for r in j.get("refused") or []:
+                    rs = r.get("reason") if isinstance(r, dict) else r
+                    if str(rs or "").startswith("PROFIT_LOCK"):
+                        win.b_vetoes += 1
+            pa = _pt_accum(j) if pt is not None else j.get("profit_accum")
+            if pt is not None and pa is not None:
+                win.c_trace_logged = True
+                if pa.get("proposed"):
+                    win.c_proposed += 1
+                if pa.get("placed") is True:
+                    win.c_placed += 1
+            elif isinstance(pa, dict):
                 win.c_trace_logged = True
                 if pa.get("placed_kind") or pa.get("kept"):
                     win.c_proposed += 1

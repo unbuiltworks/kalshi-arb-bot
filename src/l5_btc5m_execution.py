@@ -5480,6 +5480,16 @@ class Btc5mExecutor:
                 t_in_window_s=t_in_window_s, lock_cfg=st_["cfg"],
                 cfg=_pacfg, cap_usd=self._unmatched_cap())
             tr.update(ptr)
+            #: LOGGING ONLY: the proposal as computed, before the ROTATE
+            #: check below may forbid it. Strings, no ids; never raises.
+            if prop is not None:
+                try:
+                    tr["proposed"] = {k: _s(prop[k]) if isinstance(
+                        prop.get(k), Decimal) else prop.get(k) for k in (
+                        "side", "price", "qty", "kind", "class",
+                        "floor_before", "floor_after")}
+                except Exception:                              # noqa: BLE001
+                    tr["proposed"] = {"error": "UNSERIALISABLE"}
             if _rot and prop is not None:
                 #: UPSIDE_SPEND is impossible under ROTATE: independent of the
                 #: proposal's own label, the order must strictly raise the
