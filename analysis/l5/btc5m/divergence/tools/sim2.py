@@ -39,6 +39,7 @@ def run(win, pol, idx, lat=2, qshare=0.5):
     floor_path = []
     adds = []
     lead0 = None; reversals = 0; lead = None
+    pmin = {"U": 1.0, "D": 1.0}; pmax = {"U": 0.0, "D": 0.0}; split0 = None
     open_fill_t = {}
     oq = {"U": 0.0, "D": 0.0}; oc = {"U": 0.0, "D": 0.0}
 
@@ -72,6 +73,9 @@ def run(win, pol, idx, lat=2, qshare=0.5):
         if last["U"] is None or last["D"] is None:
             continue
         ld = "U" if last["U"] > last["D"] else "D"
+        if opened:
+            for z in ("U", "D"):
+                pmin[z] = min(pmin[z], last[z]); pmax[z] = max(pmax[z], last[z])
         if lead is not None and ld != lead and t > t_open:
             reversals += 1
         lead = ld
@@ -82,6 +86,7 @@ def run(win, pol, idx, lat=2, qshare=0.5):
                 hw = fr
         if not opened:
             if t >= t_open:
+                split0 = last["U"] / (last["U"] + last["D"])
                 for s in ("U", "D"):
                     orders.append(dict(tok=s, px=round(last[s] - pol.get("open_off", 0) * TICK, 2), rem=q0, act=t + lat, cx=t + wait, kind="OPEN", id=("O", s)))
                 opened = True
@@ -123,6 +128,30 @@ def run(win, pol, idx, lat=2, qshare=0.5):
                     room = f0 - keep
                     # floor drop per share = px (worst outcome is the other side)
                     size = max(0.0, min(size, room / px)) if room > 0 else 0.0
+        if var in ("F0", "PCT", "DOWN") and size > 0:
+            # three explicit budgets on the reserved floor (fees 0 for maker; outstanding order reserved):
+            #   F0   floor after the add >= 0 (nonnegative settlement floor)
+            #   PCT  floor after >= retain * hw (hw = established reserved-floor high water, must be > 0)
+            #   DOWN floor after >= -downside_usd (approved bounded downside; cap_usd still applies)
+            if var == "F0":
+                thr = 0.0
+            elif var == "PCT":
+                thr = retain * hw if (hw is not None and hw > 0) else float("inf")
+            else:
+                thr = -pol.get("downside_usd", 1.0)
+            f0 = floor_res()
+
+            def fl(z):
+                return floor_res(dict(trial, rem=z))
+            if fl(size) < thr - 1e-9 and not fl(size) > f0 + 1e-9:
+                lo_, hi_ = 0.0, size
+                for _ in range(30):
+                    mid_ = (lo_ + hi_) / 2
+                    if fl(mid_) >= thr - 1e-9 or fl(mid_) > f0 + 1e-9:
+                        lo_ = mid_
+                    else:
+                        hi_ = mid_
+                size = lo_ if (fl(lo_) >= thr - 1e-9 or fl(lo_) > f0 + 1e-9) else 0.0
         size = round(size, 2)
         if size < 0.5:
             continue
@@ -142,6 +171,8 @@ def run(win, pol, idx, lat=2, qshare=0.5):
     m = min(q["U"], q["D"])
     if m > 0:
         out["pair_cost"] = c["U"] / q["U"] + c["D"] / q["D"]
+    out["excursion"] = max(pmax[z] - pmin[z] for z in ("U", "D")) if opened else 0.0
+    out["split0"] = split0
     if out["both_open"]:
         out["open_combined"] = oc["U"] / oq["U"] + oc["D"] / oq["D"]
     return out
