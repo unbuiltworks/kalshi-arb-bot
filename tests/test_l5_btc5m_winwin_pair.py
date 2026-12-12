@@ -190,20 +190,52 @@ def test_owner_sequence_step3_floor_improving_complete_sized_to_imbalance():
     assert first[1]["floor"] == D("0.04") and first[1]["unmatched"] == 0
 
 
-def test_owner_sequence_lock_reinvest_complete_again_and_step5_buy():
+def test_owner_sequence_lock_reinvest_complete_again_and_caps():
     d, steps = _demo().sequence()
     kinds3 = [x[2]["kind"] for x in steps["3"] if x[0] == "FILL"]
     assert kinds3[:2] == ["COMPLETE", "EXTEND"]                                 # locked profit reinvested
     f4 = [x for x in steps["4"] if x[0] == "FILL"]
     assert f4 and f4[0][2]["kind"] == "COMPLETE" and f4[0][2]["side"] == UP     # completes again
-    f5 = [x for x in steps["5"] if x[0] == "FILL"]
-    assert f5 and f5[0][2]["side"] == DN and f5[0][2]["price"] == D("0.10")    # the step-5 buy
-    floors = [r["floor"] for r in d.rows]
-    assert floors[-1] > D("0.10") and floors[-1] == max(floors)
+    assert f4[-1][2]["kind"] == "COMPLETE" and f4[-1][1]["unmatched"] == 0
+    # step 5: inventory already balanced; an extra DOWN lot has no achievable UP complement -> no buy, no loss
+    assert all(x[0] != "FILL" for x in steps["5"])
+    assert d.rows[-1]["floor"] > D("0.07")
     for r in d.rows[2:]:                                                         # every cap respected
-        assert r["cost"] <= D("2.00") and r["floor"] >= D("-0.50")
-        assert r["unmatched_usd"] <= D("0.40")
+        assert r["cost"] <= D("2.00") and r["floor"] >= D("-0.50") and r["unmatched_usd"] <= D("0.40")
+        assert r["floor"] > 0                                                    # never below the lock
     assert d.c[UP] <= D("1.20") and d.c[DN] <= D("1.20")
+
+
+def test_owner_cycle_trace_caps_bind_and_floor_stays_positive():
+    d, steps = _demo().owner_cycle()
+    assert any(x[0] == "CAP" and x[1] == "SIDE_1.20" for x in steps["UP 0.65"])
+    assert d.c[UP] <= D("1.20") and d.c[DN] <= D("1.20") and d.c[UP] + d.c[DN] <= D("2.00")
+    assert min(r["floor"] for r in d.rows[1:]) > 0
+
+
+def test_no_reversal_never_forces_a_loss_making_pair_residual_in_net():
+    demo = _demo()
+    d, steps = demo.no_reversal()
+    assert not any(r["side"] == DN for r in d.rows)                              # no loss-making completion
+    m = demo.metrics(d.q, d.c)
+    assert m["pnl_dn"] == D("-0.50") and m["pnl_up"] == D("0.50")               # residual loss stays in the net
+    late = steps["0.10"]
+    assert late and late[0][0] == "REST" and late[0][2]["price"] + D("0.50") <= 1
+
+
+def test_late_completion_pair_mode_never_loss_making_but_phased1_unchanged():
+    q, c, fl = inv((UP, 1, "0.50"))
+    book = {"bid": "0.10", "ask": "0.12"}                                         # DOWN bid 0.88
+    o, tr = prop(q, c, fl, book, D(240), c2())
+    assert o is None or o["price"] + D("0.50") <= 1 - WW.pair_margin(D(240), c2())
+    o1, _ = prop(q, c, fl, book, D(240), cfg(phased=1, mode="FLOOR0"))          # phased=1 logic untouched
+    assert o1 is not None and o1["kind"] == "COMPLETE"
+
+
+def test_late_completion_profitable_light_side_completed():
+    q, c, fl = inv((UP, 1, "0.50"), (DN, "0.6", "0.30"))
+    o, tr = prop(q, c, fl, {"bid": "0.60", "ask": "0.62"}, D(240), c2())       # DOWN bid 0.38: 0.50+0.38 < 0.98
+    assert o is not None and o["kind"] == "COMPLETE" and o["side"] == DN and o["qty"] == D("0.40")
 
 
 def test_completion_needs_no_c_target_and_ignores_sunk_pair_cost():

@@ -12,8 +12,60 @@ cfg: {'phased': '2', 'pair_q': '0.75', 'pair_margin_early': '0.10', 'add_qty': '
 == 4. UP falls to 0.45  t=120s  UP bid 0.45  DOWN bid 0.53
   COMPLETE   BUY  0.10 UP   @0.45 | inv UP  1.30 DN  1.30 | cost 1.2250 | matched  1.30 profit +0.0750 | unmatched  0.00 $0.0000 | UP-wins +0.0750 DN-wins +0.0750 | floor +0.0750
   EXTEND     BUY  0.08 UP   @0.45 | inv UP  1.38 DN  1.30 | cost 1.2610 | matched  1.30 profit +0.0854 | unmatched  0.08 $0.0464 | UP-wins +0.1190 DN-wins +0.0390 | floor +0.0390
-  RESTING (below the bid, not filled on this static book): COMPLETE BUY 0.08 DOWN @0.36
+  COMPLEMENT BUY  0.15 DOWN @0.53 | inv UP  1.38 DN  1.45 | cost 1.3405 | matched  1.38 profit +0.0655 | unmatched  0.07 $0.0260 | UP-wins +0.0395 DN-wins +0.1095 | floor +0.0395
+  COMPLETE   BUY  0.07 UP   @0.45 | inv UP  1.45 DN  1.45 | cost 1.3720 | matched  1.45 profit +0.0780 | unmatched  0.00 $0.0000 | UP-wins +0.0780 DN-wins +0.0780 | floor +0.0780
+  NO ACTION: {"why": "NO_ADMISSIBLE_LOT", "refused": {"UP": "NO_PROFITABLE_COMPLETION_PATH", "DOWN": "NO_PROFITABLE_COMPLETION_PATH"}, "phase": "MIDDLE"}
 
 == 5. DOWN falls to 0.10  t=180s  UP bid 0.88  DOWN bid 0.10
-  COMPLETE   BUY  0.08 DOWN @0.10 | inv UP  1.38 DN  1.38 | cost 1.2690 | matched  1.38 profit +0.1110 | unmatched  0.00 $0.0000 | UP-wins +0.1110 DN-wins +0.1110 | floor +0.1110
   NO ACTION: {"why": "NO_ADMISSIBLE_LOT", "refused": {"UP": "NO_PROFITABLE_COMPLETION_PATH", "DOWN": "NO_PROFITABLE_COMPLETION_PATH"}, "phase": "MIDDLE"}
+
+######## owner cycle (scaled 1:100)
+  SCRIPTED   BUY     1 UP   @0.50 | inv UP     1 DN     0 | cost 0.5000 | matched     0 profit +0.0000 | unmatched     1 $0.5000 | UP-wins +0.5000 DN-wins -0.5000 | floor -0.5000
+  SCRIPTED   BUY     1 DOWN @0.40 | inv UP     1 DN     1 | cost 0.9000 | matched     1 profit +0.1000 | unmatched     0 $0.0000 | UP-wins +0.1000 DN-wins +0.1000 | floor +0.1000
+
+== book DOWN 0.25  t=40s  UP bid 0.73  DOWN bid 0.25
+  EXTEND     BUY  0.20 DOWN @0.25 | inv UP     1 DN  1.20 | cost 0.9500 | matched     1 profit +0.1250 | unmatched  0.20 $0.0750 | UP-wins +0.0500 DN-wins +0.2500 | floor +0.0500
+  COMPLEMENT BUY  0.27 UP   @0.73 | inv UP  1.27 DN  1.20 | cost 1.1471 | matched  1.20 profit +0.0913 | unmatched  0.07 $0.0384 | UP-wins +0.1229 DN-wins +0.0529 | floor +0.0529
+  COMPLETE   BUY  0.07 DOWN @0.25 | inv UP  1.27 DN  1.27 | cost 1.1646 | matched  1.27 profit +0.1054 | unmatched  0.00 $0.0000 | UP-wins +0.1054 DN-wins +0.1054 | floor +0.1054
+  EXTEND     BUY  0.21 DOWN @0.25 | inv UP  1.27 DN  1.48 | cost 1.2171 | matched  1.27 profit +0.1267 | unmatched  0.21 $0.0738 | UP-wins +0.0529 DN-wins +0.2629 | floor +0.0529
+  RESTING (below the bid, not filled on this static book): COMPLETE BUY 0.21 UP @0.56
+
+== book DOWN 0.15  t=80s  UP bid 0.83  DOWN bid 0.15
+  RESTING (below the bid, not filled on this static book): COMPLETE BUY 0.21 UP @0.57
+
+== book UP 0.65  t=150s  UP bid 0.65  DOWN bid 0.33
+  COMPLEMENT BUY  0.32 UP   @0.65 | inv UP  1.59 DN  1.48 | cost 1.4251 | matched  1.48 profit +0.1175 | unmatched  0.11 $0.0626 | UP-wins +0.1649 DN-wins +0.0549 | floor +0.0549
+  COMPLETE   BUY  0.11 DOWN @0.33 | inv UP  1.59 DN  1.59 | cost 1.4614 | matched  1.59 profit +0.1286 | unmatched  0.00 $0.0000 | UP-wins +0.1286 DN-wins +0.1286 | floor +0.1286
+  EXTEND     BUY  0.19 DOWN @0.33 | inv UP  1.59 DN  1.78 | cost 1.5241 | matched  1.59 profit +0.1320 | unmatched  0.19 $0.0661 | UP-wins +0.0659 DN-wins +0.2559 | floor +0.0659
+  COMPLEMENT BUY  0.29 UP   @0.65 | inv UP  1.88 DN  1.78 | cost 1.7126 | matched  1.78 profit +0.1256 | unmatched  0.10 $0.0582 | UP-wins +0.1674 DN-wins +0.0674 | floor +0.0674
+  COMPLETE   BUY  0.10 DOWN @0.33 | inv UP  1.88 DN  1.88 | cost 1.7456 | matched  1.88 profit +0.1344 | unmatched  0.00 $0.0000 | UP-wins +0.1344 DN-wins +0.1344 | floor +0.1344
+  EXTEND     BUY  0.20 DOWN @0.33 | inv UP  1.88 DN  2.08 | cost 1.8116 | matched  1.88 profit +0.1374 | unmatched  0.20 $0.0690 | UP-wins +0.0684 DN-wins +0.2684 | floor +0.0684
+  REFUSED by executor cap SIDE_1.20: COMPLEMENT BUY 0.28 UP @0.65
+
+== book UP 0.75  t=200s  UP bid 0.75  DOWN bid 0.23
+  RESTING (below the bid, not filled on this static book): COMPLETE BUY 0.20 UP @0.63
+
+== late, book UP 0.75  t=240s  UP bid 0.75  DOWN bid 0.23
+  RESTING (below the bid, not filled on this static book): COMPLETE BUY 0.20 UP @0.63
+
+  RESULT  UP 1.88 DOWN 2.08 cost 1.8116 | UP-wins +0.0684 DOWN-wins +0.2684 | target 3/3 cost 2.70 +0.30 each
+
+######## no-reversal losing case
+  SCRIPTED   BUY     1 UP   @0.50 | inv UP     1 DN     0 | cost 0.5000 | matched     0 profit +0.0000 | unmatched     1 $0.5000 | UP-wins +0.5000 DN-wins -0.5000 | floor -0.5000
+
+== UP bid falls to 0.40  t=30s  UP bid 0.40  DOWN bid 0.58
+  REFUSED by executor cap UNMATCHED_0.40: EXTEND BUY 0.25 UP @0.40
+
+== UP bid falls to 0.30  t=90s  UP bid 0.30  DOWN bid 0.68
+  REFUSED by executor cap UNMATCHED_0.40: EXTEND BUY 0.33 UP @0.30
+
+== UP bid falls to 0.20  t=150s  UP bid 0.20  DOWN bid 0.78
+  REFUSED by executor cap UNMATCHED_0.40: EXTEND BUY 0.50 UP @0.20
+
+== UP bid falls to 0.10  t=230s  UP bid 0.10  DOWN bid 0.88
+  RESTING (below the bid, not filled on this static book): COMPLETE BUY 1.00 DOWN @0.48
+
+== UP bid falls to 0.05  t=290s  UP bid 0.05  DOWN bid 0.93
+  RESTING (below the bid, not filled on this static book): COMPLETE BUY 1.00 DOWN @0.48
+
+  RESULT  UP 1 DOWN 0 cost 0.5000 | UP-wins +0.5000 DOWN-wins -0.5000 (residual loss in net)

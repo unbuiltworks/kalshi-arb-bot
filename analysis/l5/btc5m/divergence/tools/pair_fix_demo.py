@@ -103,3 +103,45 @@ def sequence(cfg=None):
 
 if __name__ == "__main__":
     sequence()
+
+
+def owner_cycle(cfg=None):
+    """owner's illustrative cycle (#251), scaled 1:100 like the sequence above: early 1 UP @0.50 + 1 DOWN @0.40
+    (scripted), then the book offers DOWN @0.25, DOWN @0.15, later UP @0.65, UP @0.75; the REAL controller decides.
+    Target (unscaled): 300 each, cost $270, settles $300, +$30 either way -> scaled 3/3, $2.70, +$0.30. The
+    scaled target itself exceeds exposure 2.00 (2.70) and side 1.20 (UP cost 1.90): caps bind by construction."""
+    cfg = cfg or WW.config({WW.PARAMS_ENV: json.dumps({"phased": 2})})
+    d = Demo(cfg)
+    print("\n######## owner cycle (scaled 1:100)")
+    d.fill("e1", UP, "1", "0.50", "SCRIPTED")
+    d.fill("e2", DN, "1", "0.40", "SCRIPTED")
+    steps = {"DOWN 0.25": d.run("book DOWN 0.25", book_dn("0.25"), 40),
+             "DOWN 0.15": d.run("book DOWN 0.15", book_dn("0.15"), 80),
+             "UP 0.65": d.run("book UP 0.65", book_up("0.65"), 150),
+             "UP 0.75": d.run("book UP 0.75", book_up("0.75"), 200),
+             "late UP 0.75": d.run("late, book UP 0.75", book_up("0.75"), 240)}
+    r = metrics(d.q, d.c)
+    print("\n  RESULT  UP %s DOWN %s cost %.4f | UP-wins %+.4f DOWN-wins %+.4f | target 3/3 cost 2.70 +0.30 each"
+          % (r["up"], r["dn"], r["cost"], r["pnl_up"], r["pnl_dn"]))
+    return d, steps
+
+
+def no_reversal(cfg=None):
+    """early lot 1 UP @0.50, then UP only falls (DOWN only rises) and never comes back: the controller must never
+    buy a loss-making pair; the residual settlement loss is in the net."""
+    cfg = cfg or WW.config({WW.PARAMS_ENV: json.dumps({"phased": 2})})
+    d = Demo(cfg)
+    print("\n######## no-reversal losing case")
+    d.fill("e1", UP, "1", "0.50", "SCRIPTED")
+    steps = {}
+    for t, upb in ((30, "0.40"), (90, "0.30"), (150, "0.20"), (230, "0.10"), (290, "0.05")):
+        steps[upb] = d.run("UP bid falls to %s" % upb, book_up(upb), t)
+    r = metrics(d.q, d.c)
+    print("\n  RESULT  UP %s DOWN %s cost %.4f | UP-wins %+.4f DOWN-wins %+.4f (residual loss in net)"
+          % (r["up"], r["dn"], r["cost"], r["pnl_up"], r["pnl_dn"]))
+    return d, steps
+
+
+if __name__ == "__main__" and "--all" in sys.argv:
+    owner_cycle()
+    no_reversal()

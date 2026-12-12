@@ -79,8 +79,9 @@ rises once it fills: no pair_admits and no c_target. A lot is also admitted when
 per paired share (marginal effect; sunk near-par pairs do not block it); locked profit may be reinvested down to
 the budget threshold, never below. There is NO bid+fee<=mid gate and no
 directional or adverse-selection filter on opening/accumulation buys. LATE_COMPLETION and LATE are exactly the
-phased=1 logic (floor-improving COMPLETE only; residual held). No accumulation rule is established by settled
-evidence.
+phased=1 logic (floor-improving COMPLETE only; residual held). [Superseded for LATE_COMPLETION by the option-B
+fix below: PAIR's late phase places only a PROFITABLE floor-improving COMPLETE; it never buys a loss-making pair.]
+No accumulation rule is established by settled evidence.
 """
 import json
 import os
@@ -643,18 +644,20 @@ def _propose_pair(*, qty, cost, pending, fills, book, t, cfg, st, snap, tr, res,
     light side first, iff the aggregate after the lot passes pair_admits or lowers the projected cost per
     paired share, the imbalance stays <= max_imbalance_shares (when the lot adds to it) and the any-subset
     reserved floor stays >= the budget threshold. No bid+fee<=mid gate, no
-    directional or adverse-selection filter. LATE_COMPLETION: the phased=1 floor-improving COMPLETE only
-    (residual held otherwise). LATE: nothing."""
+    directional or adverse-selection filter. LATE_COMPLETION: only the same profitable floor-improving
+    COMPLETE (pair limit 1 - pair_margin_late - fee - heavy-side average lot cost; never a loss-making pair;
+    residual held otherwise). LATE: nothing. A below-bid (resting) COMPLETE ranks after admissible lots."""
     ph = phase_of(t, cfg)
     tr["phase"] = ph
-    if ph != EARLY and ph != MIDDLE:
-        return _propose_phased(qty=qty, cost=cost, pending=pending, book=book, t=t, cfg=cfg, st=st, snap=snap,
-                               tr=tr, res=res, cap_room=cap_room)
+    if ph == LATE:
+        tr["why"] = LATE
+        return None, tr
+    late = ph == LATE_COMPLETION       # profitable COMPLETE of the light side only; never a loss-making pair
     f = cfg["maker_fee_per_share"]
     hw = D(snap["high_water"]) if snap["high_water"] is not None else None
     protected = hw is not None and hw > 0 and all(qty[x] > 0 for x in SIDES)
     thr = threshold(cfg, hw) if protected else -cfg["seed_downside_usd"]
-    if thr is None or t >= cfg["last_add_s"]:
+    if not late and (thr is None or t >= cfg["last_add_s"]):
         tr["why"] = "NO_THRESHOLD" if thr is None else LATE
         return None, tr
     tot = {s: qty[s] + sum(ql for sd, ql, _, _ in pending if sd == s) for s in SIDES}
@@ -685,13 +688,15 @@ def _propose_pair(*, qty, cost, pending, fills, book, t, cfg, st, snap, tr, res,
             elif not floor_if_filled(res, s, q, b, f) > rf:
                 refused["COMPLETE"] = "NOT_FLOOR_IMPROVING"
             else:
-                cands.append((0, b, s, q, "COMPLETE"))
+                # executable at the maker bid: first; resting below the bid: after the lots, so the one
+                # outstanding order is not parked while accumulation is still admissible
+                cands.append((0 if b >= bid_of(s, book) else 3, b, s, q, "COMPLETE"))
     # (2) accumulation lots (add_qty within the budget): admitted when the aggregate after the lot has a
     # profitable completion path (pair_admits) OR the lot lowers the projected all-in cost per paired share
     # (marginal improvement; sunk near-par pairs do not block it). Imbalance cap and the any-subset reserved
     # floor >= threshold (locked profit may be reinvested down to the threshold, never below) still bind.
     pr0 = projected(qty, cost, pending, book, t, cfg)
-    for s in SIDES:
+    for s in (() if late else SIDES):
         o = DOWN if s == UP else UP
         b = bid_of(s, book)
         if b is None or b < TICK or b + f >= ONE:
@@ -726,7 +731,7 @@ def _propose_pair(*, qty, cost, pending, fills, book, t, cfg, st, snap, tr, res,
         cands.append((1 if light else 2, b, s, q, kind))
     tr["refused"] = refused
     if not cands:
-        tr["why"] = "NO_ADMISSIBLE_LOT"
+        tr["why"] = "NO_IMPROVING_ACTION_HOLD_RESIDUAL" if late else "NO_ADMISSIBLE_LOT"
         if protected:
             snap["state"] = WIN_WIN_ESTABLISHED
         return None, tr
