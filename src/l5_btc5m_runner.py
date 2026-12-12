@@ -53,6 +53,7 @@ from src import l5_persistent_mode as PMODE
 from src import l5_shared_reservation as RESV
 from src import l5_account_canonical as CANON
 from src import l5_account_snapshot as SNAP
+from src import l5_arm_reserve_allowlist as RALLOW
 from src import l5_venue_authoritative as VAUTH
 from src import l5_live_safety as SAFE
 from src import l5_order_registry_server as REG
@@ -1221,8 +1222,21 @@ def _fetch_json(url: str) -> Any:
         return json.loads(r.read().decode("utf-8"))
 
 
+def reserve_allowlist_verdict(doc: Any, *, now: dt.datetime,
+                              env: Optional[Mapping[str, str]] = None
+                              ) -> Dict[str, Any]:
+    """The owner-pinned reserve allowlist, judged on the published snapshot
+    inside `doc`, for THIS lane's running campaign (`L5_EXPERIMENT_ID`).
+    Read-only; returns {"ok": bool, "reason": ...} without headroom."""
+    e = os.environ if env is None else env
+    return RALLOW.check(SNAP.find(doc), now=now,
+                        campaign_id=(e.get(RALLOW.CAMPAIGN_ENV) or "").strip(),
+                        env=e)
+
+
 def prearm_headroom_gate(*, url: str, now: dt.datetime,
-                         fetch: Optional[Callable[[str], Any]] = None
+                         fetch: Optional[Callable[[str], Any]] = None,
+                         env: Optional[Mapping[str, str]] = None
                          ) -> Dict[str, Any]:
     """{"verdict": "ARM_OK" | "REFUSE", "reason": ...}. Never writes state.
 
@@ -1249,8 +1263,19 @@ def prearm_headroom_gate(*, url: str, now: dt.datetime,
     if not v.get("ok"):
         return no(str(v.get("reason")), **keep)
     if v.get("reconciliation_status") != SNAP.RECONCILED:
-        return no("ACCOUNT_SNAPSHOT:RECONCILIATION_%s"
-                  % str(v.get("reconciliation_status"))[:24], **keep)
+        #: OWNER-PINNED RESERVE ALLOWLIST (default OFF; see
+        #: `l5_arm_reserve_allowlist`). Off, this is the strict RECONCILED
+        #: refusal exactly as before. On, RESERVED passes only if every
+        #: reserve item is the owner's pinned one; headroom is untouched and
+        #: the headroom check below still runs.
+        if not (v.get("reconciliation_status") == SNAP.RESERVED
+                and RALLOW.on(env)):
+            return no("ACCOUNT_SNAPSHOT:RECONCILIATION_%s"
+                      % str(v.get("reconciliation_status"))[:24], **keep)
+        _ra = reserve_allowlist_verdict(doc, now=now, env=env)
+        keep["reserve_allowlist"] = _ra
+        if not _ra.get("ok"):
+            return no("ACCOUNT_SNAPSHOT:%s" % _ra.get("reason"), **keep)
     try:
         if Decimal(str(v.get("lifetime_headroom_usd"))) <= 0:
             return no("ACCOUNT_SNAPSHOT:NO_HEADROOM:LIFETIME", **keep)
@@ -2269,6 +2294,21 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     out["loss_room_usd"] = str(room)
     if _recon is not None:
         out["campaign_reconciliation"] = _recon
+    #: THE RESERVE ALLOWLIST, RE-CHECKED ON EVERY PRE-TRADE CHECK (default
+    #: OFF: with `L5_ARM_RESERVE_ALLOWLIST` unset nothing below runs and this
+    #: function is exactly as before). On, the published snapshot must pass
+    #: the shared reader and be RECONCILED, or RESERVED with every reserve
+    #: item the owner's pinned one. A failure refuses NEW EXPOSURE only; the
+    #: room above is unchanged and cancels never come through here.
+    if RALLOW.on():
+        _sv = SNAP.evaluate(doc, now=now, max_age_s=RISK_MAX_AGE_S)
+        if not _sv.get("ok"):
+            return no(str(_sv.get("reason")), **out)
+        if _sv.get("reconciliation_status") != SNAP.RECONCILED:
+            _ra = reserve_allowlist_verdict(doc, now=now)
+            out["reserve_allowlist"] = _ra
+            if not _ra.get("ok"):
+                return no("ACCOUNT_SNAPSHOT:%s" % _ra.get("reason"), **out)
     return dict(out, ok=True, reason=None)
 
 
