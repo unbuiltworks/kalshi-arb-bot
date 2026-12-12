@@ -308,9 +308,13 @@ class TestAggregateCap:
                         open_by_lane={BT: "30", SP: "0"},
                         ceiling_usd="85")["ok"]
 
-    def test_ceiling_above_85_refuses(self):
-        assert LA.admit(lane=SP, add_usd="1", headroom_usd="86",
-                        shares=self.SH, open_by_lane={}, ceiling_usd="86"
+    def test_ceiling_above_100_refuses(self):
+        # Owner approval 2026-12-12: authorized ceiling $85 -> $100.
+        assert LA.admit(lane=SP, add_usd="1", headroom_usd="10",
+                        shares=self.SH, open_by_lane={}, ceiling_usd="100"
+                        )["ok"]
+        assert LA.admit(lane=SP, add_usd="1", headroom_usd="10",
+                        shares=self.SH, open_by_lane={}, ceiling_usd="100.01"
                         )["reason"] == "CEILING_ABOVE_AUTHORIZED"
         assert LA.admit(lane=SP, add_usd="1", headroom_usd="86",
                         shares=self.SH, open_by_lane={}, ceiling_usd="85"

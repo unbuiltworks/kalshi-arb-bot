@@ -88,7 +88,16 @@ def test_incentives_never_raise_headroom():
 
 def test_ceiling_preserved_lower_honoured_higher_refused():
     assert build(ceiling="80")["headroom_usd"] == "5.7485"
-    assert build(ceiling="85.01")["reason"] == "CEILING_ABOVE_AUTHORIZED"
+    assert build(ceiling="100.01")["reason"] == "CEILING_ABOVE_AUTHORIZED"
+
+
+def test_owner_authorized_ceiling_is_100():
+    # Owner approval 2026-12-12: lifetime loss ceiling $85 -> $100.
+    assert VA.AUTHORIZED_CEILING_USD == D("100")
+    ok = build(ceiling="100")
+    assert ok.get("reason") != "CEILING_ABOVE_AUTHORIZED"
+    assert ok["headroom_usd"] == "25.7485"
+    assert build(ceiling="100.01")["reason"] == "CEILING_ABOVE_AUTHORIZED"
 
 
 def test_anchor_is_pinned_not_read_from_ledger():

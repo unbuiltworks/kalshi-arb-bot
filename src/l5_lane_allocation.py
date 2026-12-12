@@ -188,7 +188,7 @@ class Allocator:
 
 def admit(*, lane: str, add_usd: Any, headroom_usd: Any,
           shares: Mapping[str, Any], open_by_lane: Mapping[str, Any],
-          ceiling_usd: Any = None, authorized_ceiling: D = D("85")
+          ceiling_usd: Any = None, authorized_ceiling: D = D("100")
           ) -> Dict[str, Any]:
     """Aggregate-and-lane admission of one add. Fails closed on any
     unreadable input."""
