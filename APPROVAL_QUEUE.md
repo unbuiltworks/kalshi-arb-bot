@@ -1,5 +1,19 @@
 # Owner approval queue (consolidated) — updated 2026-12-12 04:45Z
 
+## Current state (2026-12-12 06:45Z)
+- BTC5m disarmed, sports locked. Watchdog healthy.
+- Publisher running 2ea91135 (becc8d8a), report-only. Venue walk completed 05:41Z: 646 markets, no market contradicted.
+- UTR (+5.00) and Valorant (+0.25 vs booked -5.45) verified by venue records. Not booked. Headroom still -9.18.
+- Recon release 369b2738 (dev/l5-publisher-recon-release) built offline:
+  - adds sale handling to the cash check and an owner-pinned raise path, default off;
+  - 316/317 tests pass; the single failure is environmental and also fails on 2ea91135.
+- Even with list 1 applied, status would be RESERVED, not RECONCILED, because of about -6.32 settlement-unknown reserves and the 10.82 reward alert.
+- Recorder cleanup/upload agent is waiting on an owner permission prompt.
+
+## Pending owner decisions (06:45Z)
+1. Deploy 369b2738 to the publisher, with list 1 raises (UTR, Valorant) pinned after the walk confirms them.
+2. Arming gate: keep strict RECONCILED (A), or build offline a narrow RESERVED exception (B).
+
 ## Current state (2026-12-12 05:45Z)
 - BTC5m disarmed (lane e8fe8226, 0 open orders). Sports locked. Watchdog healthy.
 - Publisher: owner-approved report-only fix 2ea91135 (venue walk resumes after errors) being deployed and monitored; walk not yet complete.
