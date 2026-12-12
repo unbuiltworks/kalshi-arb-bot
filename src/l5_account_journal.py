@@ -2383,7 +2383,8 @@ def apply_env_corrections(journal: Journal, state: Mapping[str, Any], *,
                 return refuse("APPLY_OPEN_POSITIONS_UNKNOWN", id=x["id"],
                               market=m)
             if not _settled(entry_of[m], state,
-                            {str(o) for o in open_markets}):
+                            {str(o) for o in open_markets},
+                            flat_matched_ok=True):
                 return refuse("APPLY_MARKET_NOT_SETTLED", id=x["id"],
                               market=m)
             continue
@@ -2454,11 +2455,26 @@ def raise_evidence(entry: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def _settled(entry: Mapping[str, Any], state: Mapping[str, Any],
-             open_set: set) -> bool:
+             open_set: set, *, flat_matched_ok: bool = False) -> bool:
     """Settled: no longer held at the venue, and either the ledger retired
     it or the venue states the outcome (a resolution row or a 0/1 value). A
     matched pair whose result is outcome-independent is NOT settled on that
-    alone."""
+    alone -- except where the caller passes `flat_matched_ok` (only the
+    owner-pinned UNBOOKED LOSS path does).
+
+    WHY THAT EXCEPTION. The venue emits ACTIVITY_TYPE_POSITION_RESOLUTION
+    only when the account carried a non-zero net position into resolution
+    (analysis/l5/ACCT1_SETTLEMENT_EVIDENCE.md, 9 of 9 markets): a netted-flat
+    book is never resolved on the account feed, so for it a resolution row
+    (and a stated 0/1 value) is unreachable, and without this exception no
+    UNBOOKED matched pair could ever be "settled" (live 2026-12-12: the whole
+    pinned list refused APPLY_MARKET_NOT_SETTLED, venue_resolution ABSENT).
+    For such a book the result is exact arithmetic, independent of the
+    outcome. It counts as settled only when ALL hold: not held at the venue
+    (open positions read), result complete and outcome-independent with
+    equal UP/DOWN quantities, no venue resolution row at all (a row would be
+    the venue saying the book was NOT flat), and VBR.build already admitted
+    it past its UNBOOKED age gate."""
     m = str(entry.get("market"))
     if m in open_set:
         return False
@@ -2467,8 +2483,16 @@ def _settled(entry: Mapping[str, Any], state: Mapping[str, Any],
     res = entry.get("result") or {}
     if res.get("yes_value") in (D(0), D(1)):
         return True
-    return (entry.get("venue_resolution") or {}).get("state") \
-        not in (None, "ABSENT")
+    vr = (entry.get("venue_resolution") or {}).get("state")
+    if vr not in (None, "ABSENT"):
+        return True
+    return bool(flat_matched_ok and vr == "ABSENT"
+                and res.get("outcome_independent") is True
+                and res.get("pnl") is not None
+                and res.get("up_qty") is not None
+                and res.get("up_qty") == res.get("dn_qty")
+                and (entry.get("comparison") or {}).get("venue_pnl")
+                is not None)
 
 
 def apply_env_raises(journal: Journal, state: Mapping[str, Any], *,

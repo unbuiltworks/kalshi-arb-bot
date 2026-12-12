@@ -55,6 +55,8 @@ import re
 from decimal import Decimal as D
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+import logging
+
 from src import l5_cost_basis_audit as CBA
 from src import l5_venue_basis as VB
 from src import l5_venue_cost_attestation as VCA
@@ -457,30 +459,68 @@ def resolution_check(rows: List[Mapping[str, Any]], result: Mapping[str, Any]
 #: payload keys that, where the venue states them on a resolution row, name
 #: the market's settled YES value directly. Any one present must agree with
 #: the value implied by the venue's realized figure, or nothing is used.
+_log = logging.getLogger(__name__)
+
 _OUTCOME_KEYS = ("settlementPx", "settlementPrice", "settlement_value",
                  "yesValue", "yes_value")
 
 
+#: DEFAULT OFF. "REPORT" logs, for every outcome key on a resolution row,
+#: its key path and how it was classified (never a value, slug or id).
+OUTCOME_DIAG_ENV = "L5_VENUE_OUTCOME_DIAG"
+
+
+def _outcome_class(v: Any) -> Tuple[str, Optional[D]]:
+    """STATED (exactly 0 or 1), NOT_AN_OUTCOME (a readable number outside
+    [0, 1], which no binary contract's YES value can be -- e.g. the
+    underlying's settlement PRICE on a crypto up/down market), or BAD
+    (unreadable, or strictly between 0 and 1: genuinely contradictory)."""
+    x = CBA._d(v)
+    if x is None:
+        return "BAD", None
+    if x in (D(0), D(1)):
+        return "STATED", x
+    if x < D(0) or x > D(1):
+        return "NOT_AN_OUTCOME", None
+    return "BAD", None
+
+
 def _stated_outcome(body: Any) -> Tuple[List[D], bool]:
     """Every 0/1 YES value the resolution payload states, and whether a
-    stated value could not be read as 0 or 1."""
+    stated value could not be read as 0 or 1.
+
+    A readable number outside [0, 1] under an outcome key is NOT a YES value
+    and is ignored (not "bad"): the live 2026-12-12 boot refused the whole
+    pinned settlement list SETTLE_VENUE_ROW_UNREADABLE on a BTC up/down
+    market, whose resolution row carries a nested `market` object
+    (positionResolution.market.* is on the 2026-09-13 live tape). That the
+    offending key held the underlying's price is INFERRED, not proven; the
+    default-off diagnostic below confirms it. Unreadable values and values
+    strictly between 0 and 1 still make the row unreadable, and a 0/1 value
+    that disagrees with another source still refuses."""
     found: List[D] = []
     bad = False
+    diag: List[str] = []
 
-    def visit(obj: Any, depth: int) -> None:
+    def visit(obj: Any, depth: int, path: str) -> None:
         nonlocal bad
         if depth > 4 or not isinstance(obj, Mapping):
             return
         for k, v in obj.items():
+            here = "%s.%s" % (path, k) if path else str(k)
             if k in _OUTCOME_KEYS and v is not None:
-                x = CBA._d(v)
-                if x is None or x not in (D(0), D(1)):
+                cls, x = _outcome_class(v)
+                diag.append("%s=%s:%s" % (here, cls, type(v).__name__))
+                if cls == "BAD":
                     bad = True
-                else:
+                elif cls == "STATED":
                     found.append(x)
             elif isinstance(v, Mapping):
-                visit(v, depth + 1)
-    visit(body, 0)
+                visit(v, depth + 1, here)
+    visit(body, 0, "")
+    if diag and str(os.environ.get(OUTCOME_DIAG_ENV) or "").strip() \
+            == "REPORT":
+        _log.info("L5_VENUE_OUTCOME_DIAG %s", ",".join(sorted(diag))[:500])
     return found, bad
 
 
