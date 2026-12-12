@@ -1,5 +1,40 @@
 # Publisher reconciliation release (OFFLINE build, not deployed)
 
+## Update 2026-12-12: settlement evidence and unbooked-loss booking
+- **New code SHA: d10c5eb396e64b4468a5492f400a5e5f0dc2d778** (on top of 369b2738; this file is a
+  docs-only commit after it). Nothing deployed, booked or posted; no variable read or set.
+- New variables (names only, both default OFF):
+  - `L5_ACCOUNT_SETTLEMENT_EVIDENCE` — owner JSON list. Entry fields: `id, market,
+    winning_outcome` (YES/UP or NO/DOWN), `venue_status` (must be `MARKET_STATUS_RESOLVED`),
+    `result_usd` (exact value), `evidence_sha256` (holdings evidence), `who, why, when_utc`.
+  - `L5_ACCOUNT_SETTLEMENT_EVIDENCE_SHA256` — its pin (`apply_list_sha256`, as the raise path).
+- `apply_env_settlements()`: only for markets the journal reserves as
+  SETTLEMENT_UNKNOWN_WORST_CASE (VENUE_INCOMPLETE, reason SETTLEMENT_VALUE_UNKNOWN only, no
+  sells), not held, not already carrying a RESULT. Appends a RESULT of
+  `up_qty*v + dn_qty*(1-v) - cost - fees`, which replaces the worst case. Refuses on hash mismatch,
+  holdings-evidence mismatch (the refusal logs `evidence_sha256`, `held` and `exact_result_usd`, so
+  the list can be pinned), `result_usd` not within 0.005 of the exact value, a journal resolution
+  row naming another outcome, status not RESOLVED. A lowering result counts at once; a release
+  counts only while the pin is set. Emits `L5_ACCOUNT_SETTLEMENT_EVIDENCE_APPLIED/_REFUSED`.
+  The exact value can never be below the matched-quantity worst case, so versus the reserve it can
+  only release; versus a booked figure (booked without a settlement value) it can lower it.
+  **The publisher does not fetch the venue's public market endpoint**: outcome and status are
+  owner-listed and hash-pinned (that fetch was left out as non-trivial in the publisher loop).
+- Lower path (`L5_ACCOUNT_CORRECTION_APPLY`): an entry may add `"from_booked_usd": "UNBOOKED"` to
+  book an unbooked market. Accepted only for a loss (`result_usd <= 0`), equal (0.005) to the
+  complete venue result, open positions known, not held, settled. E.g. zhavit-sukiho −1.8438. Moves
+  reserve → realized (headroom unchanged). Entries without the field behave exactly as before.
+- Report only: `L5_ACCOUNT_RESERVE_ITEMS` rows for worst-case reserves now carry `up_qty, dn_qty,
+  cost, fees`; new `L5_ACCOUNT_REWARD_ATTRIBUTION` line (when the alert is open) lists each
+  unmatched positive TRANSFER (date, amount) and every earnings row (date, program, status,
+  amount); no ids. The alert figure is now shown to the cent. The 10.8199999999999998 is not a
+  float in our code (all Decimal from strings): it comes from a venue-served float-formatted
+  amount string; the exact value stays in the attribution line.
+- Tests: `tests/test_l5_account_settlement_evidence.py` (14). Suites journal, venue_basis,
+  correction_apply/raise, image_closure, journal_refresh: 317 run, 316 passed, 1 known
+  environmental failure (`test_removing_any_closure_module_fails_the_check`). All 39 test files
+  importing the journal/venue-basis modules (other than image-closure): 431 passed.
+
 Branch `dev/l5-publisher-recon-release`, from 2ea91135d0c407a63ed6d0842f892ff5d234f11f
 (deployed in becc8d8a, report-only).
 
