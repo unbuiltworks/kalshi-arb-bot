@@ -908,7 +908,19 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         if tot[s] + q - tot[o] > cfg["max_imbalance_shares"]:
             q = max(ZERO, cfg["max_imbalance_shares"] + tot[o] - tot[s])
         q0[s] = _q(q)
-    ok_side = [s for s in SIDES if px[s] >= TICK and px[s] + f < ONE and q0[s] >= cfg["min_qty"]]
+    # (3b) INITIAL PAIR FIRST: until the initial pair is established from FILLED inventory, i.e.
+    # matched = min(qty) >= add_qty (one opening lot) or (matched > 0 and |qty[UP] - qty[DOWN]| < min_qty),
+    # the heavy side (more filled + pending, own excluded) is never quoted -- no averaging down before the
+    # pair is locked; only the light side completes the gap. Balanced totals (flat open, equal partials)
+    # have no heavy side and still quote both. Once established: unchanged full accumulation.
+    m = min(qty[UP], qty[DOWN])
+    est = m >= cfg["add_qty"] or (m > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"])
+    tr["initial_pair"] = "ESTABLISHED" if est else "PENDING"
+    held = [] if est else [s for s in SIDES if tot[s] > tot[DOWN if s == UP else UP]]
+    if held:
+        tr["refused"] = {s: "INITIAL_PAIR_FIRST" for s in held}
+    ok_side = [s for s in SIDES if px[s] >= TICK and px[s] + f < ONE and q0[s] >= cfg["min_qty"]
+               and s not in held]
     tr["quotes"] = {s: {"price": str(px[s]), "qty": str(q0[s])} for s in SIDES}
     light = [s for s in SIDES if tot[s] < tot[DOWN if s == UP else UP]]
     singles = sorted(ok_side, key=lambda s: (0 if s in light else 1, px[s]))

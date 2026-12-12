@@ -107,9 +107,11 @@ def test_subset_risk_enumerates_every_subset_and_refuses_breach():
 
 def test_propose_set_shrinks_or_drops_a_set_that_would_breach():
     cfg = WW.config({WW.PARAMS_ENV: TWO})
-    q = {"UP": D("0.5"), "DOWN": D("0")}
-    c = {"UP": D("0.325"), "DOWN": D("0")}
-    out, tr = WW.propose_set(qty=q, cost=c, pending=[], fills=[("UP", D("0.5"), D("0.325"))],
+    # an ESTABLISHED, imbalanced inventory (pre-pair, the heavy side is not quoted at all:
+    # tests/test_l5_btc5m_pairfirst.py)
+    q = {"UP": D("1.0"), "DOWN": D("0.5")}
+    c = {"UP": D("0.65"), "DOWN": D("0.15")}
+    out, tr = WW.propose_set(qty=q, cost=c, pending=[], fills=[],
                              book={"bid": "0.55", "ask": "0.57"},
                              t_in_window_s=30, cfg=cfg, cap_usd=D("2"),
                              limits=LIM)
@@ -163,15 +165,18 @@ def test_trend_one_side_fills_loss_bounded(tmp_path, monkeypatch):
 
 def test_repeated_and_continued_accumulation_after_pair(tmp_path, monkeypatch):
     sim, rep, r = run(tmp_path, monkeypatch, F.oscillating, "1", TWO)
-    assert len(r["fills"]) >= 4                         # repeated lots
+    # INITIAL PAIR FIRST: the pre-pair same-side averaging-down lots of the
+    # 858921a0 run (DOWN 0.50 + 0.50 + 0.25 before any UP) are gone; the pair
+    # forms on the opening lots and accumulation continues after it
+    assert len(r["fills"]) >= 3                         # repeated lots
     seen, after = set(), 0
     for f in r["fills"]:
         if seen == {"UP", "DOWN"}:
             after += 1
         seen.add(f[0])
-    assert after >= 2                                   # after the first pair
+    assert after >= 1                                   # after the first pair
     m = metrics(r, rep)
-    assert m["matched"] >= D("1") and m["pair_cost"] < D("0.96")
+    assert m["matched"] >= D("0.5") and m["pair_cost"] < D("0.96")
     assert r["worst"] <= D("0.40")
     assert max(r["cu"], r["cd"]) <= D("1.20") and r["cu"] + r["cd"] <= D("2")
 
