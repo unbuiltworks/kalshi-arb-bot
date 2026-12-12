@@ -2430,7 +2430,18 @@ def serve_status_doc(root: Path, port: int):
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
+    from src import l5_recorder_calib_export as _export
+
     doc = status_doc_path(root)
+    # With the export enabled, requests get their own threads so a long,
+    # paced export never holds /freshness or /status. Off: unchanged.
+    _Server: Any = HTTPServer
+    if _export.enabled():
+        from socketserver import ThreadingMixIn
+
+        class _Threaded(ThreadingMixIn, HTTPServer):
+            daemon_threads = True
+        _Server = _Threaded
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_a: Any) -> None:     # keep stdout for status
@@ -2438,6 +2449,11 @@ def serve_status_doc(root: Path, port: int):
 
         def do_GET(self) -> None:                     # noqa: N802
             path = self.path.split("?", 1)[0]
+            if path == _export.EXPORT_PATH:
+                # read-only calib export; bare 404 (as any unknown path)
+                # unless L5_RECORDER_EXPORT_TOKEN is set
+                _export.handle(self, root)
+                return
             if path == TRADES_HTTP_PATH:
                 blob = live_trades_bytes()
                 if blob is None:
@@ -2526,7 +2542,7 @@ def serve_status_doc(root: Path, port: int):
             self.end_headers()
             self.wfile.write(body)
 
-    class DualStack(HTTPServer):
+    class DualStack(_Server):
         # Railway private networking is IPv6-only; "::" also accepts v4.
         address_family = socket.AF_INET6
         allow_reuse_address = True
@@ -2543,7 +2559,7 @@ def serve_status_doc(root: Path, port: int):
         try:
             srv = DualStack(("::", port), Handler)
         except OSError:
-            srv = HTTPServer(("0.0.0.0", port), Handler)
+            srv = _Server(("0.0.0.0", port), Handler)
     except OSError as exc:
         print("PMUS_WS_STATUS " + json.dumps(
             {"status_http": "unbound", "port": port, "err": str(exc)[:80]}),

@@ -148,6 +148,16 @@ def model_row(series: Mapping[int, float], ts: int,
 
 
 # ---------------------------------------------------------------- writer
+CALIB_SUBDIR = "calib"
+
+
+def calib_filename(hour: dt.datetime) -> str:
+    """The one naming rule for calibration files (UTC hour parts). The
+    read-only export (src/l5_recorder_calib_export.py) maps requests to
+    files through this function only."""
+    return f"btc5m_{hour:%Y%m%d_%H}.jsonl"
+
+
 class Sink:
     """Hour-parted JSONL under <root>/calib with a byte budget and a
     volume free-space floor. Refuses (and counts) rather than deleting."""
@@ -155,7 +165,7 @@ class Sink:
     def __init__(self, root: Path, max_bytes: int, min_free: int,
                  free_fn: Callable[[Path], int] = lambda p:
                  shutil.disk_usage(p).free) -> None:
-        self.dir = Path(root) / "calib"
+        self.dir = Path(root) / CALIB_SUBDIR
         self.max_bytes, self.min_free, self.free_fn = max_bytes, min_free, \
             free_fn
         self.written = 0
@@ -179,7 +189,7 @@ class Sink:
                 self.refused += 1
                 return False
             now = dt.datetime.now(dt.timezone.utc)
-            with open(self.dir / f"btc5m_{now:%Y%m%d_%H}.jsonl", "ab") as f:
+            with open(self.dir / calib_filename(now), "ab") as f:
                 f.write(line)
             self._used = self._usage() + len(line)
             self.written += 1
