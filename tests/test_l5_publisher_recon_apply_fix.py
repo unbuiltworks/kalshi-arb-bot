@@ -7,7 +7,6 @@
    nested `market` object of a BTC up/down resolution row)."""
 from __future__ import annotations
 
-import logging
 from decimal import Decimal as D
 
 from src import l5_account_journal as AJ
@@ -86,6 +85,13 @@ def _m3_row(**market):
     return row
 
 
+def _m3_top(**kw):
+    #: outcome keys at the positionResolution level (not under `market`)
+    row = _m3_row()
+    row["positionResolution"].update(kw)
+    return row
+
+
 def _settle(store, tmp_path, row, win="YES", name="j"):
     j = journal(tmp_path, rows=base_rows() + [row], name=name)
     out = go(j, store, senv([sentry(win=win)]))
@@ -107,14 +113,14 @@ def test_underlying_price_under_outcome_key_is_ignored(store, tmp_path):
 def test_contradictory_or_unreadable_rows_still_refuse(store, tmp_path):
     for i, v in enumerate(("0.5", "OUTCOME_SIDE_YES", "abc",
                            {"value": "1", "currency": "EUR"})):
-        out, j = _settle(store, tmp_path, _m3_row(settlementPx=v),
+        out, j = _settle(store, tmp_path, _m3_top(settlementPx=v),
                          name="b%d" % i)
         assert out["reason"] == "SETTLE_VENUE_ROW_UNREADABLE", (v, out)
         assert j.corrections == []
     # a stated 0/1 that disagrees with the owner's outcome
-    out, j = _settle(store, tmp_path, _m3_row(settlementPx="0"), name="d")
+    out, j = _settle(store, tmp_path, _m3_top(settlementPx="0"), name="d")
     assert out["reason"] == "SETTLE_OUTCOME_DISAGREES_WITH_VENUE_ROW", out
-    out, _ = _settle(store, tmp_path, _m3_row(settlementPx="1.0000"),
+    out, _ = _settle(store, tmp_path, _m3_top(settlementPx="1.0000"),
                      name="a")
     assert out["status"] == "APPLIED", out
 
@@ -126,13 +132,50 @@ def test_stated_outcome_classification():
     assert VBR._stated_outcome({"yes_value": "0.4"})[1] is True
 
 
-def test_diag_is_default_off_and_carries_no_values(monkeypatch, caplog):
-    body = {"market": {"settlementPrice": "91000.5"}, "marketSlug": "cpc-x"}
-    caplog.set_level(logging.INFO, logger=VBR.__name__)
+def test_diag_is_default_off_and_carries_no_values(monkeypatch, capsys):
+    body = {"settlementPx": "91000.5",
+            "market": {"settlementPrice": "0.5421"}, "marketSlug": "cpc-x"}
     monkeypatch.delenv(VBR.OUTCOME_DIAG_ENV, raising=False)
     VBR._stated_outcome(body)
-    assert "L5_VENUE_OUTCOME_DIAG" not in caplog.text
+    assert "L5_VENUE_OUTCOME_DIAG" not in capsys.readouterr().out
     monkeypatch.setenv(VBR.OUTCOME_DIAG_ENV, "REPORT")
     VBR._stated_outcome(body)
-    assert "market.settlementPrice=NOT_AN_OUTCOME:str" in caplog.text
-    assert "91000" not in caplog.text and "cpc-x" not in caplog.text
+    out = capsys.readouterr().out
+    assert "L5_VENUE_OUTCOME_DIAG" in out
+    assert "market.settlementPrice=IGNORED_MARKET_METADATA:str" in out
+    assert "settlementPx=NOT_AN_OUTCOME:str" in out
+    assert "91000" not in out and "0.5421" not in out and "cpc-x" not in out
+
+
+# ------------------------- 3. XRP: price in (0, 1) under the nested market
+
+def test_xrp_shaped_market_metadata_price_is_ignored(store, tmp_path):
+    out, _ = _settle(store, tmp_path, _m3_row(
+        settlementPrice="0.5421", settlementPx=0.5421,
+        yesValue={"value": "0.5421", "currency": "USD"}), name="x")
+    assert out["status"] == "APPLIED", out
+    f, bad = VBR._stated_outcome({"positionResolution": {
+        "market": {"settlementPrice": "0.5421",
+                   "market": {"yes_value": "0.3"}}}})
+    assert (f, bad) == ([], False)
+    # top-level 0.5 still BAD; a stated 0 beside metadata still counted
+    assert VBR._stated_outcome({"settlementPx": "0.5"})[1] is True
+    assert VBR._stated_outcome({"positionResolution": {
+        "settlementPx": "0", "market": {"settlementPrice": "0.54"}}}) \
+        == ([D(0)], False)
+
+
+def test_unreadable_refusal_emits_value_free_diag(store, tmp_path, capsys):
+    out, _ = _settle(store, tmp_path, _m3_top(
+        settlementPx="0.5", market={"slug": M3,
+                                     "settlementPrice": "0.5421"}), name="u")
+    assert out["reason"] == "SETTLE_VENUE_ROW_UNREADABLE", out
+    lines = [x for x in capsys.readouterr().out.splitlines()
+             if x.startswith("L5_SETTLE_VENUE_ROW_UNREADABLE_DIAG")]
+    assert len(lines) == 1, lines
+    ln = lines[0]
+    assert "market=%s" % M3 in ln
+    assert "settlementPx=BAD:str" in ln
+    assert "market.settlementPrice=IGNORED_MARKET_METADATA:str" in ln
+    assert "0.5" not in ln.replace(M3, "")
+    assert str(out.get("id", "@@none@@")) not in ln

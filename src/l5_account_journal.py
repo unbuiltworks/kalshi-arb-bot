@@ -2813,8 +2813,13 @@ def apply_env_settlements(journal: Journal, state: Mapping[str, Any], *,
         stated: List[D] = []
         for r in rows:
             if VBR._kind(r) in VBR.RESOLUTION_KINDS:
-                st_, bad_ = VBR._stated_outcome(CBA._payload(r))
+                dg_: List[str] = []
+                st_, bad_ = VBR._stated_outcome(CBA._payload(r), dg_)
                 if bad_:
+                    #: unconditional, one line per refusal: public slug plus
+                    #: key paths, classes and types only (no values, no ids)
+                    print("L5_SETTLE_VENUE_ROW_UNREADABLE_DIAG market=%s %s"
+                          % (m, ",".join(dg_)[:500]), flush=True)
                     return refuse("SETTLE_VENUE_ROW_UNREADABLE", id=cid,
                                   market=m)
                 stated.extend(st_)

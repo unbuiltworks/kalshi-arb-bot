@@ -485,7 +485,15 @@ def _outcome_class(v: Any) -> Tuple[str, Optional[D]]:
     return "BAD", None
 
 
-def _stated_outcome(body: Any) -> Tuple[List[D], bool]:
+#: nested objects that describe the MARKET (metadata), not the resolution:
+#: outcome-shaped keys inside them (e.g. the underlying's settlement PRICE
+#: on a crypto up/down market, which for XRP lies strictly between 0 and 1)
+#: are never read as a stated YES value.
+_MARKET_METADATA_KEYS = ("market", "marketMetadata", "market_metadata")
+
+
+def _stated_outcome(body: Any, diag_out: Optional[List[str]] = None
+                    ) -> Tuple[List[D], bool]:
     """Every 0/1 YES value the resolution payload states, and whether a
     stated value could not be read as 0 or 1.
 
@@ -502,13 +510,16 @@ def _stated_outcome(body: Any) -> Tuple[List[D], bool]:
     bad = False
     diag: List[str] = []
 
-    def visit(obj: Any, depth: int, path: str) -> None:
+    def visit(obj: Any, depth: int, path: str, meta: bool) -> None:
         nonlocal bad
         if depth > 4 or not isinstance(obj, Mapping):
             return
         for k, v in obj.items():
             here = "%s.%s" % (path, k) if path else str(k)
-            if k in _OUTCOME_KEYS and v is not None:
+            if meta and k in _OUTCOME_KEYS and v is not None:
+                diag.append("%s=IGNORED_MARKET_METADATA:%s"
+                            % (here, type(v).__name__))
+            elif k in _OUTCOME_KEYS and v is not None:
                 cls, x = _outcome_class(v)
                 diag.append("%s=%s:%s" % (here, cls, type(v).__name__))
                 if cls == "BAD":
@@ -516,11 +527,17 @@ def _stated_outcome(body: Any) -> Tuple[List[D], bool]:
                 elif cls == "STATED":
                     found.append(x)
             elif isinstance(v, Mapping):
-                visit(v, depth + 1, here)
-    visit(body, 0, "")
+                visit(v, depth + 1, here,
+                      meta or k in _MARKET_METADATA_KEYS)
+    visit(body, 0, "", False)
+    if diag_out is not None:
+        diag_out.extend(sorted(diag))
     if diag and str(os.environ.get(OUTCOME_DIAG_ENV) or "").strip() \
             == "REPORT":
-        _log.info("L5_VENUE_OUTCOME_DIAG %s", ",".join(sorted(diag))[:500])
+        #: stdout + flush, like every other L5_* operator line (the module
+        #: logger is not emitted at INFO on the service)
+        print("L5_VENUE_OUTCOME_DIAG %s" % ",".join(sorted(diag))[:500],
+              flush=True)
     return found, bad
 
 
