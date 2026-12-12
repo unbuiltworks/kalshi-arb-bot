@@ -1,5 +1,19 @@
 # Owner approval queue (consolidated) — updated 2026-12-12 04:45Z
 
+## Current state (2026-12-12 05:45Z)
+- BTC5m disarmed (lane e8fe8226, 0 open orders). Sports locked. Watchdog healthy.
+- Publisher: owner-approved report-only fix 2ea91135 (venue walk resumes after errors) being deployed and monitored; walk not yet complete.
+- Reconciliation: UNRECONCILED, headroom about -9.18. No upward correction verified except a negligible one.
+  - The 4 disputed markets are BTC 11-18 1535/1540/1545/1605z (fee corrections, already booked).
+- A/B/C packages ready on dev/l5-btc5m-profit-lock 190b6375 (release fcd52313):
+  - PACKAGE_FULL needs headroom >= 2.50.
+  - PACKAGE_REDUCED needs headroom >= 0.65.
+  - Generator command corrected (dynamic sizing OFF, dynamic accumulation ON, hybrid C with taker locked off).
+- Recorder: preview showed 13 raw-tape files (Dec 7 19Z to Dec 8 07Z) to delete. Owner approved real cleanup and the upload release; agent executing.
+
+## Pending owner decisions (05:45Z)
+- None new. Arming request waits on verified headroom.
+
 ## Current state (2026-12-12 04:45Z)
 - BTC5m lane DISARMED, 0 open orders; sports LOCKED. Watchdog healthy.
 - Publisher on 6adac4bd (report-only parser fix, deployment 8e11699e). Booked nothing. Unquantified markets 0 and bookings without venue result 0; upward pending 17.37 (32 markets). Headroom -9.18, UNRECONCILED. Venue-basis walks failed after boot (throttled / HTTP error); confirmation of Valorant/UTR is pending.
