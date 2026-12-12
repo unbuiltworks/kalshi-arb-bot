@@ -970,7 +970,11 @@ def market_ledger(state: Mapping[str, Any],
             continue                    # before the anchor: out of scope
         fills, bad = VBR.normalise(rows, m)
         pos = VB.position_from_fills(fills)
-        if bad or not pos["readable"] or pos["sells"]:
+        if not bad and pos["readable"] and pos["sells"]:
+            #: a closing sale: only the validated lot walk lets it through;
+            #: its net quantities and net cost are then the same worst case
+            bad = sale_ledger(rows, m)["reason"]
+        if bad or not pos["readable"]:
             unquantified.append({"market": m,
                                  "reason": [str(bad or "FILLS_UNREADABLE")]})
             continue
@@ -1200,6 +1204,98 @@ def cash_flows(events: Iterable[Mapping[str, Any]],
             "rewards_not_credited_rows": accrued_n}
 
 
+#: |venue realizedPnl on a sale row - this journal's average-cost
+#: arithmetic for that sale|: the venue states it in cents
+SALE_REALIZED_TOLERANCE_USD = D("0.01")
+
+
+def sale_ledger(rows: List[Mapping[str, Any]], market: str
+                ) -> Dict[str, Any]:
+    """A market whose venue trades include a CLOSING SALE, as lots.
+
+    Reads ONLY through the venue-basis normaliser's validated per-row
+    reading (`VBR.normalise`: exact sale intent, outcomeSide and side present
+    and agreeing, venue `cost` = q x own price -/+ fee). On top of that the
+    trades are walked in time order per outcome at average cost (buy fees in
+    the basis, as the venue's own costBasis carries them):
+
+    - a sale reduces that outcome's lot; selling more than is held AT THAT
+      MOMENT is refused (not just at the end);
+    - its net proceeds are q x own price - fee; its realized P&L is
+      proceeds - q x average cost;
+    - where the row carries the venue's realizedPnl it must agree within
+      SALE_REALIZED_TOLERANCE_USD; a sale without it must realize nothing;
+    - a sale made while the OTHER outcome is held is refused: the venue nets
+      the two outcomes and its figure is then not this arithmetic;
+    - a buy and a sale of the same outcome at the same time, or any trade
+      without a time, is refused (the order is not certain).
+
+    Returns {"ok": False, "reason": ...} on anything else. Cash only: the
+    remaining quantities are what a settlement can pay. Nothing is booked.
+    """
+    trades = [r for r in rows if _kind(r) in CBA.FILL_KINDS]
+    fills, bad = VBR.normalise(rows, market)
+    if bad:
+        return {"ok": False, "reason": str(bad)}
+    if len(fills) != len(trades):
+        return {"ok": False, "reason": "SALE_ROWS_NOT_ONE_TO_ONE"}
+    pos = VB.position_from_fills(fills)
+    if not pos["readable"]:
+        return {"ok": False,
+                "reason": str((pos["problems"] or ["FILLS_UNREADABLE"])[0])}
+    walk = []
+    for r, f in zip(trades, fills):
+        t = _row_time(r)
+        if t is None:
+            return {"ok": False, "reason": "SALE_MARKET_UNDATED_TRADE"}
+        body = CBA._payload(r)
+        rp = CBA._d(body.get("realizedPnl")) \
+            if isinstance(body, Mapping) else None
+        walk.append((t, f, rp))
+    seen: Dict[Tuple[Any, str], set] = {}
+    for t, f, _rp in walk:
+        seen.setdefault((t, f["side"]), set()).add(f["action"])
+    if any(len(v) > 1 for v in seen.values()):
+        return {"ok": False, "reason": "SAME_TIME_BUY_AND_SALE"}
+    walk.sort(key=lambda w: w[0])
+    qty = {"UP": D(0), "DOWN": D(0)}
+    basis = {"UP": D(0), "DOWN": D(0)}
+    proceeds = realized = D(0)
+    sales = 0
+    for t, f, rp in walk:
+        s = f["side"]
+        q, px, fee = D(str(f["qty"])), D(str(f["price"])), D(str(f["fee"]))
+        if f["action"] == "BUY":
+            qty[s] += q
+            basis[s] += q * px + fee
+            continue
+        sales += 1
+        if q > qty[s]:
+            return {"ok": False, "reason": "SOLD_MORE_THAN_BOUGHT:%s" % s}
+        other = "DOWN" if s == "UP" else "UP"
+        if qty[other] != 0:
+            return {"ok": False, "reason": "SALE_WHILE_OTHER_SIDE_HELD"}
+        out = basis[s] * q / qty[s]
+        net = q * px - fee
+        mine = net - out
+        if rp is None:
+            if abs(mine) > SALE_REALIZED_TOLERANCE_USD:
+                return {"ok": False, "reason": "SALE_WITHOUT_VENUE_REALIZED"}
+        elif abs(rp - mine) > SALE_REALIZED_TOLERANCE_USD:
+            return {"ok": False, "reason": "SALE_REALIZED_DISAGREES"}
+        qty[s] -= q
+        basis[s] -= out
+        proceeds += net
+        realized += mine
+    if qty["UP"] != pos["up_qty"] or qty["DOWN"] != pos["dn_qty"]:
+        return {"ok": False, "reason": "SALE_WALK_DISAGREES"}
+    return {"ok": True, "reason": None, "pos": pos, "sales": sales,
+            "proceeds_usd": proceeds, "realized_on_sales_usd": realized,
+            "remaining": dict(qty),
+            "remaining_basis_usd": basis["UP"] + basis["DOWN"],
+            "cash_usd": -(pos["cost"] + pos["fees"])}
+
+
 def reconcile_cash(state: Mapping[str, Any],
                    by_market: Mapping[str, List[Any]],
                    flows: Mapping[str, Any], *, feed_complete: bool,
@@ -1243,7 +1339,7 @@ def reconcile_cash(state: Mapping[str, Any],
         return dict(out, why="UNDATED_CASH_ROWS:%d" % undated)
     open_set = set(open_markets)
     lo = hi = D(0)
-    n = substituted = ranged = 0
+    n = substituted = ranged = sold = 0
     retired = state.get("retired_markets") or {}
     for m, rows in sorted(by_market.items()):
         trades = [r for r in rows if _kind(r) in CBA.FILL_KINDS]
@@ -1260,11 +1356,22 @@ def reconcile_cash(state: Mapping[str, Any],
         fills, bad = VBR.normalise(rows, m)
         pos = VB.position_from_fills(fills)
         row = retired.get(m) if isinstance(retired.get(m), Mapping) else None
-        if bad or not pos["readable"] or pos["sells"]:
+        sale_why = None
+        if not bad and pos["readable"] and pos["sells"]:
+            #: a closing sale, read row by row and walked as lots; its
+            #: cash is the same arithmetic (proceeds net of fees credited
+            #: against cost), its settlement pays the REMAINING quantity
+            sl = sale_ledger(rows, m)
+            if sl["ok"]:
+                sold += 1
+            else:
+                bad = sale_why = sl["reason"]
+        if bad or not pos["readable"]:
             booked = None if row is None else CBA._d(row.get("settlement_pnl"))
             if booked is None:
+                extra = {} if sale_why is None else {"sale_reason": sale_why}
                 return dict(out, why="MARKET_UNREADABLE_AND_UNBOOKED",
-                            market=m)
+                            market=m, **extra)
             substituted += 1
             lo, hi = lo + booked, hi + booked
             continue
@@ -1286,6 +1393,8 @@ def reconcile_cash(state: Mapping[str, Any],
     e_lo, e_hi = opening + ext + lo, opening + ext + hi
     short = max(D(0), e_lo - actual)
     surplus = max(D(0), actual - e_hi)
+    if sold:
+        out["markets_with_sales"] = sold
     return dict(
         out, evaluated=True, why=None,
         external_flows_since_anchor_usd=str(ext),
