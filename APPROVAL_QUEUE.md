@@ -1,5 +1,16 @@
 # Owner approval queue (consolidated) — updated 2026-12-12 04:45Z
 
+## Current state (2026-12-12 13:45Z)
+- Publisher on 761f86d5 (deployment 16db56f9) with the $100 ceiling, owner-approved. Lane ceiling variable set to 100 (takes effect on next lane deploy).
+- Lifetime headroom +5.8179. Realized -80.3086 and reserve -13.8735 unchanged.
+- Status UNRECONCILED. Reason EQUITY_BASELINE:EQUITY_TRANSFERS_NOT_ESTABLISHED; alert REWARD_TRANSFER_ATTRIBUTION_OPEN:10.82. Venue walk running.
+- A/B/C campaign candidate 531a4aad (owner-accepted, pending preflight and authorization). Preflight agent running.
+- Recorder bb20df83 healthy. Upload variables removed (owner-verified). Bucket kept until retrieval after the campaign.
+- BTC5m disarmed, sports locked.
+
+## Pending owner decisions (13:45Z)
+- None until reconciliation passes. Then: live authorization of the 24-window A/B/C campaign on 531a4aad.
+
 ## Current state (2026-12-12 08:45Z)
 - BTC5m disarmed, sports locked. Publisher on 2ea91135, report-only.
 - Extended recon release a019a45c (dev/l5-publisher-recon-release, supersedes 369b2738):
