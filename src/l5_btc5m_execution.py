@@ -5277,6 +5277,13 @@ class Btc5mExecutor:
                     report.setdefault("refused_detail", []).append(
                         open_after_reject_detail(op, _blk))
                     continue
+            #: WIN-WIN SEED MODE (default off; src/l5_btc5m_winwin_seed.py):
+            #: the mode owns every new PLACE of this market; the core's
+            #: cancels still run above.
+            if (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON":
+                report["refused"].append({
+                    "order": dict(op), "reason": "WINWIN_MODE_OWNS_PLACEMENT"})
+                continue
             #: PROFIT LOCK (default off; see src/l5_btc5m_profit_lock.py).
             #: Unset: one environment read, nothing imported or reported.
             if self._profit_lock_on(market):
@@ -5301,6 +5308,14 @@ class Btc5mExecutor:
             except Exception as exc:                           # noqa: BLE001
                 report["profit_accum"] = {
                     "why": "ERROR:%s" % type(exc).__name__}
+        #: WIN-WIN SEED / PROTECTED ACCUMULATION (default off): one env read.
+        if ((os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON"
+                and not raced and decision["action"] != C.DISABLED
+                and getattr(self, "_campaign_terminal", None) is None):
+            try:
+                self._winwin_step(market, now, t_in_window_s, report)
+            except Exception as exc:                           # noqa: BLE001
+                report["winwin"] = {"why": "ERROR:%s" % type(exc).__name__}
         if getattr(self, "_campaign_terminal", None) is not None:
             self._campaign_terminal_unwind(now, report)
         return done()
@@ -5523,6 +5538,104 @@ class Btc5mExecutor:
             return
         tr["placed_kind"] = prop["kind"]
         tr["placed_class"] = prop["class"]
+        n = len(report["placed"])
+        self._place(market, op, now, report)
+        tr["placed"] = len(report["placed"]) > n
+
+    def _winwin_step(self, market: str, now: Optional[dt.datetime],
+                     t_in_window_s: Any, report: Dict[str, Any]) -> None:
+        """WIN-WIN SEED MODE (only with L5_BTC5M_WINWIN_SEED=ON).
+
+        Venue-confirmed inventory, all-in cost and EVERY outstanding order of
+        this market (resting, partial, cancel-pending, just submitted) come
+        from the durable-ledger state reader, which fails closed on any doubt
+        (UNCERTAIN order, inventory mismatch, halted ledger): then no add, but
+        a cancel of our own mode order still runs. At most ONE order of this
+        mode rests, and none is placed while any other order of ours is open
+        in this market (one outstanding order). The proposal is post-only and
+        goes through `_place`, so every existing cap and guard applies; the
+        profit-lock veto also applies when that flag is on. The full state
+        snapshot (payoffs, floor, reserved floor, high water, budget, max
+        next size, position state) is logged in report["winwin"]."""
+        from src import l5_btc5m_winwin_seed as WW
+        tr: Dict[str, Any] = {}
+        report["winwin"] = tr
+        mine = [(c_, r) for c_, r in sorted(self._ledger["orders"].items())
+                if r.get("market") == market and r.get("reason") == WW.REASON
+                and r.get("state") in OPEN]
+        others = [r for r in self._ledger["orders"].values()
+                  if r.get("market") == market and r.get("reason") != WW.REASON
+                  and r.get("state") in OPEN]
+        st_ = self._profit_lock_state(market)
+        cfg = WW.config()
+        prop = None
+        if not st_.get("ok"):
+            tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
+        elif cfg == WW.INVALID:
+            tr["why"] = "PARAMS_INVALID"
+        else:
+            _bk = getattr(self, "_step_book", None)
+            _own = [(r.get("side"), (_dec(r.get("qty")) or ZERO)
+                     - (_dec(r.get("filled_qty")) or ZERO), _dec(r.get("price")))
+                    for _c, r in mine]
+            _pend = []
+            for p_ in st_["pending"]:
+                if p_[:3] in _own:
+                    _own.remove(p_[:3])
+                    continue
+                _pend.append(p_)
+            cap = _dec(getattr(self.params, "max_exposure_usd", None))
+            prop, ptr = WW.propose(
+                qty=st_["qty"], cost=st_["cost"], pending=_pend,
+                fills=st_["fills"],
+                book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap)
+            tr.update(ptr)
+            tr["full_snapshot"] = WW.snapshot(
+                qty=st_["qty"], cost=st_["cost"], pending=st_["pending"],
+                fills=st_["fills"], t_in_window_s=t_in_window_s, cfg=cfg,
+                book=dict(_bk) if isinstance(_bk, Mapping) else None)
+        if (prop is not None and st_.get("ok") and cfg != WW.INVALID
+                and WW.reserve_breach(qty=st_["qty"], cost=st_["cost"],
+                                      pending=st_["pending"],
+                                      fills=st_["fills"], cfg=cfg)):
+            #: the protected floor would not survive every outstanding order
+            #: filling: withdraw ours, propose again on the next step
+            tr["why"] = "RESERVE_BREACH_CANCEL"
+            prop = None
+        for coid, r in mine:
+            if (prop is not None and r.get("side") == prop["side"]
+                    and _dec(r.get("price")) == prop["price"]):
+                tr["kept"] = coid
+                return
+            if r.get("cancel_requested"):
+                continue
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append({"order": {"op": "CANCEL", "id": coid},
+                                          "reason": res["refused"]})
+            else:
+                report["cancelled"].append(res)
+            tr["cancelled"] = coid
+        if prop is None or mine:
+            return
+        if others:
+            tr["why"] = "ONE_OUTSTANDING_ORDER"
+            return
+        if prop.get("post_only") is not True:      # structurally impossible; fail closed
+            tr["why"] = "NOT_POST_ONLY"
+            return
+        op = {"op": "PLACE", "side": prop["side"], "price": prop["price"],
+              "qty": prop["qty"], "post_only": True, "intent": "BUY",
+              "reason": WW.REASON, "slot": 8}
+        if self._profit_lock_on(market):
+            _pl = self._profit_lock_verdict(market, op, now)
+            report.setdefault("profit_lock", []).append(_pl)
+            if not _pl.get("ok"):
+                report["refused"].append({"order": dict(op),
+                                          "reason": _pl.get("reason")})
+                return
+        tr["placed_kind"] = prop["kind"]
         n = len(report["placed"])
         self._place(market, op, now, report)
         tr["placed"] = len(report["placed"]) > n
