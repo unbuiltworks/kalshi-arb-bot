@@ -137,6 +137,62 @@ Hard expiry 16:15Z for this example: `L5_BTC5M_HARD_EXPIRY_UTC`, `NOT_AFTER`, `L
 
 **Inventory limits (all arms):** exposure 2.00 per market and aggregate, max side 1.20, unmatched 0.40, max resting 4, live order bound 2, window loss 0.50; C's order is additionally capped by `_unmatched_cap()` and the halt room.
 
+## 4a. What the campaign implements: profit-protected accumulation (checked in code and tests at 531a4aad)
+
+**(a) Asymmetric opening, lot-cost complement. Implemented.**
+* Openings come from the unchanged controller: STRADDLE, book-relative, requote 2, join 0, open offset ALTERNATE ticks 1. Prices follow the live book, so there is no fixed 50/50 and no fixed ladder. fcvab24 opened at, for example, DOWN 0.55 / UP 0.52, and later DOWN 0.36 and 0.12.
+* `l5_btc5m_profit_lock.complement_target` computes the complement from the actual state:
+  * the light side is the outcome with the lower reserved payoff;
+  * gap = p_heavy − p_light, from lot costs including fees and the pending reservation;
+  * px_max = (p_heavy − need)/gap − fee;
+  * price = min(px_max, executable bid). It never crosses: "no midpoint, no 50c, no ladder".
+* Tests:
+  * `test_l5_btc5m_profit_lock.py::test_asymmetric_open_complement_target_from_actual_lot_cost` (parametrised over prices and sides);
+  * `::test_monotonic_move_away_complement_price_follows_book_not_a_ladder`;
+  * `::test_partial_fill_and_pending_shrink_the_complement`;
+  * `test_l5_btc5m_profit_accum.py::test_asymmetric_start_complement_is_floor_raising_and_lot_derived`;
+  * `::test_monotonic_move_complement_price_follows_executable_bid`.
+
+**(b) Repeated acquisitions within caps. Implemented.**
+* Same-side EXTEND runs in **all three arms**. It is the dynamic accumulation (`DYNAMIC_ACCUM=ON`, `accumulation_eval` role EXTEND, `ACCUMULATE_EXTEND`) and is bounded by side 1.20, unmatched 0.40, exposure 2.00 and window loss 0.50. In fcvab24 it placed 84 orders.
+* Tests:
+  * `test_l5_btc5m_dynamic_accum.py::test_open_then_multiple_same_side_adds_and_replenishment`;
+  * `test_l5_btc5m_accumulation.py::test_extend_is_a_maker_buy_on_the_held_side`;
+  * `::test_repeat_same_side_fills_keep_extending`.
+* Arm C also runs `_profit_accum_step` on every step. It keeps at most **one resting** PROFIT_ACCUM order. After that order fills or is cancelled, the next step proposes again (`PA.propose`), so acquisitions repeat until one of these stops them:
+  * the floor gap closes;
+  * `no_add_after_s`;
+  * the unmatched cap (`_unmatched_cap`);
+  * the halt room.
+* Each proposal is FLOOR_RAISING only (COMPLEMENT, or a SWING that raises the floor). Under ROTATE, `upside_spend` is forced to 0.
+* Tests:
+  * `test_l5_btc5m_profit_abc.py::test_arm_c_places_a_floor_raising_complement`;
+  * `test_l5_btc5m_profit_accum.py::test_places_one_upside_order_through_place_and_never_doubles`;
+  * `::test_restart_keeps_state_and_does_not_double`.
+
+**(c) Protection of established profit. Implemented for arms B and C.**
+* **High-water floor:** `PL.high_water(fills)` is the maximum, never negative, of the filled floor over fill-ordered prefixes. `PL.gate` refuses any add whose filled-case floor falls below `retain_frac (1.0) × hw` (`PROFIT_LOCK_FLOOR`). An add that does not raise the floor must have positive edge at mid (`PROFIT_LOCK_NO_EDGE`).
+* **Reservation:** `PL.floor(qty, cost, pending)` charges every outstanding order at its worst case. `_profit_lock_state` builds `pending` from EVERY outstanding order (resting, cancel in flight, UNCERTAIN) before each admission. Any UNCERTAIN row refuses adds (`ORDER_UNCERTAIN`, fail closed), while cancels of our own orders still run.
+* **Restart reconstruction:** the state and the high-water mark are rebuilt from the durable ledger, not from memory.
+* Tests:
+  * `test_l5_btc5m_profit_lock.py::test_high_water_is_max_prefix_and_never_negative`;
+  * `::test_partial_fill_reserves_only_the_remaining_quantity_and_never_double_spends`;
+  * `::test_cancel_race_order_with_cancel_in_flight_stays_reserved_and_late_fill_rebuilds_hw`;
+  * `::test_restart_rebuilds_the_same_verdict_from_the_durable_ledger`;
+  * `::test_uncertain_or_mismatched_state_refuses_adds_but_cancels_still_run`;
+  * `test_l5_btc5m_profit_accum.py::test_reservation_applied_on_every_admission_decision`;
+  * `::test_fail_closed_uncertain_no_add_but_own_cancel_runs`;
+  * `::test_high_water_after_restart_equals_before_even_below_current_floor`.
+
+**Not implemented, or limited (stated plainly):**
+* **Arm A has no profit protection.** It runs no veto and no profit accumulation: an add may lower an established floor, as in fcvab24.
+* **Arm B protects but never accumulates profit-funded.** After the floor locks, B only vetoes floor-lowering adds. Its ordinary controller EXTEND/accumulation continues only if it passes the veto.
+* **Arm C accumulates only after a lock** (hw > 0; otherwise `NO_LOCK`), and only floor-raising, with no upside spend. Before the first lock, C behaves like A.
+* **Protection is per window.** There is no cross-window carry of profit and no portfolio floor across markets.
+* **One market at a time, one resting PROFIT_ACCUM order at a time.**
+* **No proven accumulation rule.** The ATTRIBUTION_C replay showed C raises the floor by trading away upside, at pair costs above 1. That swap is not evidence of profit.
+* **Logging gap:** the runner's STEP line does not log the executor's `profit_accum` or `profit_lock` traces. C activation and the PROFIT_ACCUM order reason are therefore **inferred** in `campaign_report.py`. B/C vetoes are visible only as `PROFIT_LOCK_*` entries in `refused`. This is not a safety issue. A `src` fix would move the SHA and needs separate approval.
+
 ## 5. Limits (none raised)
 
 | limit | value |
