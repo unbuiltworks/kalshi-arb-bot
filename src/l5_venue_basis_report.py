@@ -33,8 +33,11 @@ WHAT THE FEED DOES AND DOES NOT CARRY (see `l5_cost_basis_audit`):
     shares, YES-quoted price, commission and the trade id. The venue has no
     separate "sell to close": buying DOWN IS selling YES, and it nets the
     position. Every readable fill is therefore an acquisition of its own
-    outcome at its own price; a row whose direction and outcome contradict
-    each other, or that states a SELL intent, is left UNREADABLE.
+    outcome at its own price -- EXCEPT a closing sale stated in the venue's
+    own words (`SELL_INTENTS`: intent, outcomeSide and side all agreeing),
+    which is read as a SELL of its outcome and checked against the row's
+    own net-proceeds `cost`. A row whose direction and outcome contradict
+    each other, or any other SELL intent, is left UNREADABLE.
   * resolution rows (`activity_type_position_resolution`): the venue's own
     `afterPosition.realized` for the netted position. That is a REALIZED
     figure, not a cash credit, and its exact convention against a gross
@@ -285,13 +288,28 @@ def _kind(row: Mapping[str, Any]) -> str:
     return str(row.get("kind") or row.get("type") or "").strip().lower()
 
 
+#: A CLOSING SALE, as `l5_manual_commitment.SELL_INTENTS` states the venue's
+#: vocabulary (`side` is about the YES token: selling YES sells it, selling
+#: NO buys it back). LIVE: the seven bookings reserved UNVERIFIED with
+#: FILL_ACTION_UNREADABLE are markets whose fills include such a sale -- the
+#: round-trip attestation booked four of them from the same rows. A sale is
+#: read ONLY when the intent is one of these two exact words AND the row's
+#: outcomeSide and side are BOTH present and BOTH agree; anything else stays
+#: UNKNOWN.
+SELL_INTENTS = {"ORDER_INTENT_SELL_LONG": ("UP", "OUTCOME_SIDE_YES",
+                                           "ORDER_SIDE_SELL"),
+                "ORDER_INTENT_SELL_SHORT": ("DOWN", "OUTCOME_SIDE_NO",
+                                            "ORDER_SIDE_BUY")}
+
+
 def row_action(row: Mapping[str, Any]) -> str:
-    """BUY, or UNKNOWN when the row's own words contradict an acquisition.
+    """BUY, SELL, or UNKNOWN when the row's own words are not certain.
 
     The venue pairs ORDER_SIDE_BUY with OUTCOME_SIDE_YES and ORDER_SIDE_SELL
-    with OUTCOME_SIDE_NO (its `side` is about the YES token). Any other
-    pairing, or an intent that says SELL, is something this reader has never
-    seen and does not interpret.
+    with OUTCOME_SIDE_NO on an acquisition (its `side` is about the YES
+    token). A SELL is read only as `SELL_INTENTS` states it. Any other
+    pairing, or any other intent that says SELL, is something this reader
+    has never seen and does not interpret.
     """
     body = CBA._payload(row)
     ours = CBA._exec_objects(body) if isinstance(body, Mapping) else []
@@ -304,6 +322,14 @@ def row_action(row: Mapping[str, Any]) -> str:
         return str(order.get(key) or ex.get(key) or "").strip().upper()
 
     intent = word("intent")
+    if intent in SELL_INTENTS:
+        _side, outcome, token = SELL_INTENTS[intent]
+        if word("outcomeSide") != outcome or word("side") != token:
+            return "UNKNOWN"
+        act = word("action")
+        if act and not act.endswith("_SELL"):
+            return "UNKNOWN"
+        return "SELL"
     if "SELL" in intent:
         return "UNKNOWN"
     d, o = word("side"), word("outcomeSide")
@@ -314,6 +340,62 @@ def row_action(row: Mapping[str, Any]) -> str:
     return "BUY"
 
 
+#: |venue round-trip realized - this reader's arithmetic|, per closing
+#: trade: the venue states realizedPnl in cents
+ROUND_TRIP_TOLERANCE_PER_CLOSE = D("0.01")
+
+
+def _signed_fills(trades: List[Mapping[str, Any]], market: str
+                  ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """A market whose trades include a SALE, row by row: side, BUY/SELL, our
+    executed shares, own price, fee and trade id. FAIL-CLOSED: every row
+    must be readable, carry the venue's own `cost`, and that cost must agree
+    with q x own price + fee (a BUY) or q x own price - fee (a SALE's net
+    proceeds) within the attestation's tolerance. The direction is thereby
+    checked twice: once by the row's words, once by its money."""
+    fills: List[Dict[str, Any]] = []
+    for r in trades:
+        act = row_action(r)
+        if act not in ("BUY", "SELL"):
+            return [{"side": None}], "FILL_ACTION_UNREADABLE"
+        side = CBA._row_side(r)
+        if side not in ("UP", "DOWN"):
+            return [{"side": None}], "FILL_SIDE_UNREADABLE"
+        got = CBA.classify_fills([r], market=market, side=side,
+                                 our_coids=set(),
+                                 our_venue_orders=set())["fills"]
+        if len(got) != 1:
+            return [{"side": None}], "FILL_UNREADABLE"
+        f = got[0]
+        q, px = CBA._d(f.get("qty")), CBA._d(f.get("price"))
+        fee, cost = CBA._d(f.get("fee")), CBA._d(f.get("cost"))
+        if q is None or q <= 0 or px is None or not (D(0) < px < D(1)) \
+                or fee is None or not f.get("trade_id"):
+            return [{"side": None}], "FILL_UNREADABLE"
+        if cost is None:
+            return [{"side": None}], "SELL_MARKET_FILL_WITHOUT_COST"
+        own = CBA.own_price(px, side)
+        want = q * own + fee if act == "BUY" else q * own - fee
+        if abs(cost - want) > CBA.CROSSCHECK_TOLERANCE:
+            return [{"side": None}], "%s:COST_CROSSCHECK_FAILED" % act
+        fills.append({"side": side, "action": act, "qty": f.get("qty"),
+                      "price": own, "fee": f.get("fee"),
+                      "id": f.get("trade_id")})
+    #: the venue's own figure, where its round-trip reader can state one,
+    #: must agree with the arithmetic; a disagreement is unreadable
+    rt = VCA.round_trip_from_rows(trades, market)
+    if rt.get("ok"):
+        pos = VB.position_from_fills(fills)
+        if pos["readable"] and pos["up_qty"] == pos["dn_qty"]:
+            mine = pos["up_qty"] - pos["cost"] - pos["fees"]
+            closes = sum(1 for x in rt.get("fills") or ()
+                         if not x.get("opening"))
+            tol = ROUND_TRIP_TOLERANCE_PER_CLOSE * max(1, closes)
+            if abs(mine - D(str(rt["realized"]))) > tol:
+                return [{"side": None}], "ROUND_TRIP_REALIZED_DISAGREES"
+    return fills, None
+
+
 def normalise(rows: List[Mapping[str, Any]], market: str
               ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
     """One market's feed rows as `l5_venue_basis` fills, through the
@@ -322,8 +404,11 @@ def normalise(rows: List[Mapping[str, Any]], market: str
     cross-check). An unreadable market yields ONE unreadable row and the
     reason, so the result is incomplete rather than partial."""
     trades = [r for r in rows if _kind(r) in CBA.FILL_KINDS]
-    if any(row_action(r) != "BUY" for r in trades):
+    acts = [row_action(r) for r in trades]
+    if any(a not in ("BUY", "SELL") for a in acts):
         return [{"side": None}], "FILL_ACTION_UNREADABLE"
+    if "SELL" in acts:
+        return _signed_fills(trades, market)
     got = VCA.legs_from_rows(trades, market)
     if not got.get("ok"):
         why = str(got.get("reason"))
