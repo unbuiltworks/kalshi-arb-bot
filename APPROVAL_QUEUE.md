@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-12 14:45Z
 
+## Current state (2026-12-12 16:45Z)
+- Publisher deploying 4ffc5306 (owner-approved; unexplained-credit pin fb50b80e). Prior boot 217b783c (16:36Z): all 30 corrections + 28 settlements applied; realized -94.0221, reserve -0.16 (0150z only), lifetime headroom 5.8179.
+- Open before live: equity baseline reason (expected to clear after walk ~17:25Z), 0.82 alert (expected cleared by 4ffc5306), 0150z -0.16 (quantified-reserve lane policy in progress).
+- A/B/C release ed2dac9c approved (not armed). Pair-economics Win-Win agent running.
+- BTC5m disarmed, sports locked.
+
 ## Current state (2026-12-12 14:45Z)
 - No deploys since 16db56f9 (publisher 761f86d5, 13:35Z). Recorder bb20df83 SUCCESS. BTC5m disarmed, sports locked.
 - Status RESERVED, no reasons; alert REWARD_TRANSFER_ATTRIBUTION_OPEN:10.82. Lifetime headroom +5.82, new-exposure headroom 5.70.
