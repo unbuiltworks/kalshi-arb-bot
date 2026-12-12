@@ -46,3 +46,20 @@ def test_untested_retain_refuses(bad):
     with pytest.raises(SystemExit):
         A.profit_lock_vars(bad)
     assert A.profit_lock_vars(None) == {}
+
+
+def test_accum_default_absent_and_needs_the_veto(capsys):
+    assert "L5_BTC5M_PROFIT_ACCUM" not in json.dumps(_run(capsys))
+    assert "L5_BTC5M_PROFIT_ACCUM" not in json.dumps(_run(capsys, "--profit-lock-retain", "1.0"))
+    with pytest.raises(SystemExit):
+        A.profit_accum_vars(True, None)
+
+
+@pytest.mark.parametrize("us", ["0", "1"])
+def test_accum_emission_parses_in_the_module(capsys, us):
+    from src import l5_btc5m_profit_accum as PA
+    out = _run(capsys, "--profit-lock-retain", "1.0", "--profit-accum", "--profit-accum-upside-spend", us)
+    also = out["also"]
+    env = {PA.ENV: also[PA.ENV], PA.PARAMS_ENV: also[PA.PARAMS_ENV]}
+    assert PA.on(env) and PA.config(env)["upside_spend"] == int(us)
+    assert also["L5_BTC5M_PROFIT_LOCK"] == "ON"

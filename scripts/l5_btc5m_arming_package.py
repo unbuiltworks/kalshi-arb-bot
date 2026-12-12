@@ -255,6 +255,20 @@ def profit_lock_vars(retain):
                 {"retain_frac": float(r)}, sort_keys=True)}
 
 
+def profit_accum_vars(enabled, retain, upside_spend="1"):
+    """{} unless enabled. The active component is never emitted without
+    the profit-lock veto (refuses the package otherwise)."""
+    if not enabled:
+        return {}
+    if retain is None:
+        raise SystemExit("--profit-accum needs --profit-lock-retain (veto)")
+    if str(upside_spend) not in ("0", "1"):
+        raise SystemExit("--profit-accum-upside-spend must be 0 or 1")
+    return {"L5_BTC5M_PROFIT_ACCUM": "ON",
+            "L5_BTC5M_PROFIT_ACCUM_PARAMS": json.dumps(
+                {"upside_spend": int(upside_spend)}, sort_keys=True)}
+
+
 def build(t0: dt.datetime, campaign_id: str, deployment: str,
           issued: dt.datetime, n: int = N_WINDOWS,
           completion: bool = True, accumulation: bool = False,
@@ -739,8 +753,16 @@ def main(argv=None) -> int:
                          "L5_BTC5M_PROFIT_LOCK_PARAMS retain_frac (one of "
                          "0.5/0.75/0.9/1.0); absent -> neither variable is "
                          "emitted (feature OFF)")
+    ap.add_argument("--profit-accum", action="store_true",
+                    help="emit L5_BTC5M_PROFIT_ACCUM=ON (+ _PARAMS); needs "
+                         "--profit-lock-retain (the veto); absent -> OFF")
+    ap.add_argument("--profit-accum-upside-spend", default="1",
+                    choices=["0", "1"],
+                    help="0 disables UPSIDE_SPEND (FLOOR_RAISING only)")
     a = ap.parse_args(argv)
     _pl_vars = profit_lock_vars(a.profit_lock_retain)
+    _pl_vars.update(profit_accum_vars(a.profit_accum, a.profit_lock_retain,
+                                      a.profit_accum_upside_spend))
     if a.accumulation_all:
         if a.accumulation:
             raise SystemExit("--accumulation and --accumulation-all are "

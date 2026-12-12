@@ -49,6 +49,7 @@ COPY src/l5_straddle_ev.py src/l5_straddle_ev.py
 COPY src/l5_winwin_decide.py src/l5_winwin_decide.py
 COPY src/l5_btc5m_fcv.py src/l5_btc5m_fcv.py
 COPY src/l5_btc5m_profit_lock.py src/l5_btc5m_profit_lock.py
+COPY src/l5_btc5m_profit_accum.py src/l5_btc5m_profit_accum.py
 COPY src/l5_payoff_optimizer.py src/l5_payoff_optimizer.py
 COPY src/pmus_l5_payoff.py src/pmus_l5_payoff.py
 COPY src/l5_venue_constraints.py src/l5_venue_constraints.py

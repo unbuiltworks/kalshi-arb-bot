@@ -5288,20 +5288,25 @@ class Btc5mExecutor:
                 #: the rest of this decision's orders would be refused on
                 #: the same verdict; they are not attempted
                 break
+        #: PROFIT-FUNDED ACCUMULATION (default off): one env read when unset.
+        if ((os.environ.get("L5_BTC5M_PROFIT_ACCUM") or "").strip() == "ON"
+                and not raced and decision["action"] != C.DISABLED
+                and getattr(self, "_campaign_terminal", None) is None):
+            try:
+                self._profit_accum_step(market, now, t_in_window_s, report)
+            except Exception as exc:                           # noqa: BLE001
+                report["profit_accum"] = {
+                    "why": "ERROR:%s" % type(exc).__name__}
         if getattr(self, "_campaign_terminal", None) is not None:
             self._campaign_terminal_unwind(now, report)
         return done()
 
-    def _profit_lock_verdict(self, market: str, order: Mapping[str, Any],
-                             now: Optional[dt.datetime]) -> Dict[str, Any]:
-        """The profit-lock gate on one PLACE (only with L5_BTC5M_PROFIT_LOCK=ON).
-
-        Everything comes from the durable ledger: filled inventory and its
-        fees, the fill-ordered rows (the high-water) and every outstanding
-        order -- resting, cancel in flight or UNCERTAIN -- as the
-        reservation. Any doubt about that state refuses the add; it never
-        touches a cancel and never relaxes a cap (`_place` still runs every
-        existing check on whatever passes)."""
+    def _profit_lock_state(self, market: str) -> Dict[str, Any]:
+        """Durable-ledger state for the profit lock / profit accumulation:
+        {"ok": True, qty, cost, fills, pending, cfg} or {"ok": False,
+        "reason", "detail"}. Any doubt -> not ok (fail closed). `pending`
+        is EVERY outstanding order (resting, cancel in flight, UNCERTAIN),
+        reserved BEFORE any admission decision is made."""
         from src import l5_btc5m_profit_lock as PL
         def no(reason: str, why: str) -> Dict[str, Any]:
             return {"ok": False, "reason": reason, "detail": {"why": why}}
@@ -5352,29 +5357,127 @@ class Btc5mExecutor:
                 if lq is None or lc is None or lq != rq[s_]:
                     return no(PL.R_STATE, "INVENTORY_MISMATCH")
                 qty[s_], cost[s_] = lq, lc + fee_side[s_]
+            return {"ok": True, "qty": qty, "cost": cost, "fills": fills,
+                    "pending": pending, "cfg": cfg}
+        except Exception as exc:                               # noqa: BLE001
+            return no(PL.R_STATE, "ERROR:%s" % type(exc).__name__)
+
+    def _unmatched_cap(self) -> Optional[Decimal]:
+        try:
+            v = _dec(getattr(self.params, "straddle_max_unmatched_usd", None))
+        except Exception:                                      # noqa: BLE001
+            return None
+        return v if v is not None and v > 0 else None
+
+    def _profit_lock_verdict(self, market: str, order: Mapping[str, Any],
+                             now: Optional[dt.datetime]) -> Dict[str, Any]:
+        """The profit-lock gate on one PLACE (only with L5_BTC5M_PROFIT_LOCK=ON).
+
+        State from `_profit_lock_state`. Any doubt refuses the add; it never
+        touches a cancel and never relaxes a cap (`_place` still runs every
+        existing check on whatever passes)."""
+        from src import l5_btc5m_profit_lock as PL
+        st_ = self._profit_lock_state(market)
+        if not st_.get("ok"):
+            return {"ok": False, "reason": st_.get("reason"),
+                    "detail": st_.get("detail")}
+        try:
+            cfg = st_["cfg"]
+            qty, cost, pending = st_["qty"], st_["cost"], st_["pending"]
             side = order.get("side")
             oq, opx = _dec(order.get("qty")), _dec(order.get("price"))
             fee = (PL.order_fee(oq, opx, order.get("post_only"), cfg)
                    if oq is not None and opx is not None else None)
-            ok, reason, det = PL.gate(
-                qty=qty, cost=cost, fills=fills, pending=pending,
-                candidate=(side, oq, opx, fee),
-                book=getattr(self, "_step_book", None), cfg=cfg)
             _bk = getattr(self, "_step_book", None)
-            try:
-                _cap = _dec(getattr(self.params, "straddle_max_unmatched_usd",
-                                    None))
-            except Exception:                              # noqa: BLE001
-                _cap = None
-            det = dict(det, complement=PL.complement_target(
-                qty=qty, cost=cost, pending=pending,
-                book=dict(_bk) if isinstance(_bk, Mapping) else None,
-                cfg=cfg, max_downside_usd=_cap if _cap and _cap > 0 else None))
+            ok, reason, det = PL.gate(
+                qty=qty, cost=cost, fills=st_["fills"], pending=pending,
+                candidate=(side, oq, opx, fee), book=_bk, cfg=cfg)
+            det = dict(det, n_reserved=len(pending),
+                       complement=PL.complement_target(
+                           qty=qty, cost=cost, pending=pending,
+                           book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                           cfg=cfg, max_downside_usd=self._unmatched_cap()))
             return {"ok": ok, "reason": reason, "detail": det,
                     "side": side, "price": None if opx is None else _s(opx),
                     "qty": None if oq is None else _s(oq)}
         except Exception as exc:                               # noqa: BLE001
-            return no(PL.R_STATE, "ERROR:%s" % type(exc).__name__)
+            return {"ok": False, "reason": PL.R_STATE,
+                    "detail": {"why": "ERROR:%s" % type(exc).__name__}}
+
+    def _profit_accum_step(self, market: str, now: Optional[dt.datetime],
+                           t_in_window_s: Any, report: Dict[str, Any]) -> None:
+        """PROFIT-FUNDED ACCUMULATION (only with L5_BTC5M_PROFIT_ACCUM=ON).
+
+        At most ONE resting PROFIT_ACCUM order. State is the profit-lock
+        state (fail closed on any doubt: no add; a cancel of our own
+        accumulation order still runs). The proposal is vetoed by the
+        profit lock inside `propose`, again here on the current state, and
+        is then sent through `_place`, so every existing cap, the post-only
+        guard and the arming chain still apply. The class (FLOOR_RAISING /
+        UPSIDE_SPEND) is logged on every decision."""
+        from src import l5_btc5m_profit_accum as PA
+        from src import l5_btc5m_profit_lock as PL
+        tr: Dict[str, Any] = {}
+        report["profit_accum"] = tr
+        mine = [(c, r) for c, r in sorted(self._ledger["orders"].items())
+                if r.get("market") == market and r.get("reason") == PA.REASON
+                and r.get("state") in OPEN]
+        st_ = self._profit_lock_state(market)
+        prop = None
+        if not st_.get("ok"):
+            tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
+        else:
+            _bk = getattr(self, "_step_book", None)
+            #: our OWN resting accumulation order is the one being kept or
+            #: replaced, so the proposal is computed without it; a new one is
+            #: only ever placed once it is terminal (never two at once).
+            _own = [(r.get("side"), (_dec(r.get("qty")) or ZERO)
+                     - (_dec(r.get("filled_qty")) or ZERO), _dec(r.get("price")))
+                    for _c, r in mine]
+            _pend = []
+            for p_ in st_["pending"]:
+                if p_[:3] in _own:
+                    _own.remove(p_[:3])
+                    continue
+                _pend.append(p_)
+            prop, ptr = PA.propose(
+                qty=st_["qty"], cost=st_["cost"], fills=st_["fills"],
+                pending=_pend,
+                book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                t_in_window_s=t_in_window_s, lock_cfg=st_["cfg"],
+                cfg=PA.config(), cap_usd=self._unmatched_cap())
+            tr.update(ptr)
+        for coid, r in mine:
+            if (prop is not None and r.get("side") == prop["side"]
+                    and _dec(r.get("price")) == prop["price"]):
+                tr["kept"] = coid
+                return
+            if r.get("cancel_requested"):
+                continue
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append({"order": {"op": "CANCEL", "id": coid},
+                                          "reason": res["refused"]})
+            else:
+                report["cancelled"].append(res)
+            tr["cancelled"] = coid
+        if prop is None or mine:
+            #: a replaced order is re-proposed next step, on the new reservation
+            return
+        op = {"op": "PLACE", "side": prop["side"], "price": prop["price"],
+              "qty": prop["qty"], "post_only": True, "intent": "BUY",
+              "reason": PA.REASON, "slot": 7}
+        _pl = self._profit_lock_verdict(market, op, now)
+        report.setdefault("profit_lock", []).append(_pl)
+        if not _pl.get("ok"):
+            report["refused"].append({"order": dict(op),
+                                      "reason": _pl.get("reason")})
+            return
+        tr["placed_kind"] = prop["kind"]
+        tr["placed_class"] = prop["class"]
+        n = len(report["placed"])
+        self._place(market, op, now, report)
+        tr["placed"] = len(report["placed"]) > n
 
     def _hard_expiry_unwind(self, now: dt.datetime,
                             report: Dict[str, Any]) -> None:
