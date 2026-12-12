@@ -52,12 +52,14 @@ PHASE SCHEDULE (param `phased`, default 0 = the policy above, unchanged). With p
 Decisions use the AGGREGATE inventory: the payoff vector of all filled lots (all-in cost incl. fees) with every
 outstanding order reserved at its worst (any subset, any partial fill). No initial profitable pair is required.
   COMPLETE (any phase): buy the outcome with the lowest reserved payoff, q <= the payoff gap, priced at
-    min(maker bid, 1 - d(t) - fee). Allowed iff the whole-inventory worst case is STRICTLY higher once it fills
+    min(maker bid, 1 - d(t) - fee); before the late phase additionally lowered until the whole matched inventory
+    keeps floor >= d(t) per matched share once it fills (no early near-par completion). Allowed iff the whole-inventory worst case is STRICTLY higher once it fills
     (hence >= before at every partial fill) and the price + fee <= mid (expected-at-mid not lowered). d(t) falls
     linearly from disc_early to disc_late: completion becomes more aggressive toward settlement and may deploy
     additional capital when that reduces downside (executor caps still bind).
   EXTEND (EARLY/MIDDLE): replenish a side at its bid when it is `swing` below that side's own average lot cost.
-  ACQUIRE (EARLY only): repeated acquisition of either side at its bid.
+  ACQUIRE (EARLY only; replaces the one-shot seed legs): repeated acquisition of either side at its bid,
+    cheaper side first, when price + fee <= mid (positive expected value at mid).
   EXTEND/ACQUIRE keep the reserved floor >= threshold (protected) or >= -seed_downside_usd (not yet protected).
 A residual with no floor-improving completion is held to settlement; this module never sells.
 """
@@ -331,8 +333,7 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None
     total = cost[UP] + cost[DOWN]
     cap_room = None if cap_usd is None else D(str(cap_usd)) - total - sum(q * px + fe for _, q, px, fe in pending)
     res = reserved(qty, cost, pending)
-    if phased(cfg) and not (st in (SEEDING, SEED_PARTIAL) and t < cfg["seed_until_s"]
-                            and t < cfg["late_from_s"]):
+    if phased(cfg):          # phased: ACQUIRE replaces the one-shot seed legs
         return _propose_phased(qty=qty, cost=cost, pending=pending, book=book, t=t, cfg=cfg, st=st, snap=snap,
                                tr=tr, res=res, cap_room=cap_room)
     if st in (LATE, SEED_FAILED):
@@ -421,7 +422,7 @@ def floor_if_filled(res, side, q, px, fee_ps):
     return min(res[o] + c[o] for o in SIDES)
 
 
-def _improve(res, book, t, cfg):
+def _improve(res, book, t, cfg, qty):
     """aggregate floor-raising buy: the outcome with the lowest any-subset reserved payoff is the light side;
     buying it at px (<= maker bid, <= 1 - d(t) - fee) raises the whole-inventory worst case when it fills,
     for any q up to the gap res[heavy] - res[light]. Independent of individual lot pairing."""
@@ -433,10 +434,21 @@ def _improve(res, book, t, cfg):
     b = bid_of(s, book)
     if b is None:
         return None
-    px = _cent(min(b, ONE - discount(t, cfg) - f))
+    d = discount(t, cfg)
+    px = _cent(min(b, ONE - d - f))
+    gap = res[o] - res[s]
+    if phase_of(t, cfg) != LATE_COMPLETION:
+        # EARLY/MIDDLE: the AGGREGATE matched inventory, once this fills, must keep a margin of d(t) per matched
+        # share (floor_after >= d(t) * matched_after), i.e. no near-par completion before the late phase
+        while px >= TICK:
+            qq = gap
+            m = min(qty[s] + qq, qty[o])
+            if floor_if_filled(res, s, qq, px, f) >= d * m:
+                break
+            px -= TICK
     if px < TICK or px + f >= ONE:
         return None
-    return (s, px, res[o] - res[s], "COMPLETE")
+    return (s, px, gap, "COMPLETE")
 
 
 def _propose_phased(*, qty, cost, pending, book, t, cfg, st, snap, tr, res, cap_room):
@@ -461,7 +473,7 @@ def _propose_phased(*, qty, cost, pending, book, t, cfg, st, snap, tr, res, cap_
         return None, tr
     rf = min(res.values())
     cands = []
-    imp = _improve(res, book, t, cfg)
+    imp = _improve(res, book, t, cfg, qty)
     if imp is not None and not flat:
         cands.append(imp)
     if ph != LATE_COMPLETION and t < cfg["last_add_s"]:
@@ -470,8 +482,11 @@ def _propose_phased(*, qty, cost, pending, book, t, cfg, st, snap, tr, res, cap_
             if b is None or b < TICK:
                 continue
             q = min(cfg["add_qty"], max_qty(s, b, f, res, thr))
+            o_ = DOWN if s == UP else UP
             if qty[s] > 0 and b + f <= cost[s] / qty[s] - cfg["swing"]:
                 cands.append((s, b, q, "EXTEND"))          # replenish / average down on a swing
+            elif qty[o_] > 0 and b + f + cost[o_] / qty[o_] <= ONE - discount(t, cfg):
+                cands.append((s, b, q, "COMPLEMENT"))      # swing complement beyond the imbalance
             elif ph == EARLY:
                 cands.append((s, b, q, "ACQUIRE"))         # repeated early acquisition, either side
     ok = []
@@ -486,8 +501,15 @@ def _propose_phased(*, qty, cost, pending, book, t, cfg, st, snap, tr, res, cap_
         if protected:
             snap["state"] = WIN_WIN_ESTABLISHED
         return None, tr
-    rank = {"COMPLETE": 0, "EXTEND": 1, "ACQUIRE": 2}
-    s, px, q, kind = sorted(ok, key=lambda c: (rank[c[3]], c[1]))[0]
+    # a COMPLETE executable at the bid always goes first; a patient (below-bid) COMPLETE waits behind EARLY/MIDDLE
+    # acquisition so the controller keeps accumulating instead of parking its one order
+    rank = {"COMPLEMENT": 1, "EXTEND": 2, "ACQUIRE": 3}
+
+    def _rk(c):
+        if c[3] == "COMPLETE":
+            return (0 if c[1] >= (bid_of(c[0], book) or ONE) else 4, c[1])
+        return (rank[c[3]], c[1])
+    s, px, q, kind = sorted(ok, key=_rk)[0]
     if cap_room is not None:
         q = min(q, max(ZERO, cap_room) / (px + f))
     q = _q(q)
