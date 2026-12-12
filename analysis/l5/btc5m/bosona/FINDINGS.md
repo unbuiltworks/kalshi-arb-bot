@@ -4,6 +4,17 @@
 
 Inputs: public `data-api.polymarket.com/v2/activity` (Bosona 8,975 rows, almach 9,043 rows, 2026-12-10 00:00Z to 2026-12-12 02:00Z), gamma `markets?slug=&closed=true` and `data-api /v2/trades?condition=` for 43 windows. Raw pages stay in the scratchpad; sha256 per page in `RAW_MANIFEST.json`. `/trades` v1 and CLOB `prices-history` return 410 (retired); no host was blocked. Scripts: `tools/fetch_raw.py`, `tools/fetch_aux.py`, `tools/reconstruct.py` (re-run is byte-identical), `tools/summarize.py` (-> `TABLES.md`), `tools/l5_compare.py`. Almach was fetched and hashed but not reconstructed.
 
+## 0. Update: extended sample (see `EXTENDED.md`)
+
+The 41-window block below was a **losing stretch** within a longer, positive record. All BTC5m windows from 2026-12-08 00:00Z to 2026-12-12 01:55Z were reconstructed with no truncation: Bosona traded 1,101 and almach 1,075, all resolved from the official gamma outcome. The block re-computes identically (-301.18).
+
+* Bosona: **+8,719 $ total** (+7.92 $/window, ROI +3.4%, hour-block 95% CI -1,294 to +19,219). Matched +18,580, residual -9,734; 675 dual windows +19,197, 426 one-sided -10,478. almach: +7,262 $ total (ROI +3.1%, CI includes zero).
+* The mechanism is unchanged at 25x the sample. 1 - pair cost = **excursion +0.091 / execution +0.017** per matched share (almach +0.112 / +0.012). The median complementary fill comes after 97 s. 39% of matched shares cost > $1. Opening lots have no positive unconditional settlement value (Bosona -0.039 per share).
+* Fees are **visible** on 0.8% of rows (taker, 0.05 x q x p(1-p), already in cost). Rebates are wallet-wide rows and are not added.
+* Gap to L5 on the same 130 windows: it is explained by the **completion acquisition price** (matched margin 0.166 vs 0.076 per $). It is not explained by completion probability (L5 completes more often), opening selection (the wallets have no opening edge) or visible incentives. Size cannot be identified from fills.
+* Grok #251: the expanded-sample counts reproduce (507/343 vs 506/344; 181 vs 182 pairs > 1). The 400-window P&L split does not (Bosona last 400: +4,725 with residual -1,739, vs Grok +6,070 / -177).
+* No controller change.
+
 ## 1. Sample (no survivor selection)
 
 All 42 consecutive BTC 5m windows 2026-12-11 14:00-17:25Z (41 traded by Bosona), plus the 18:35Z window quoted in #251. This is the **same clock time as our dsab24/dsob24 campaigns**. Per-window ledger: `TABLES.md`.
