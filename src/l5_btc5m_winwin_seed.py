@@ -71,7 +71,13 @@ simulated maker fill probability >= pair_q for the seconds remaining, PAIR_DROP;
 price fills with probability < pair_q), the projected aggregate cost <= paired shares * (1 - margin(t)),
 margin falling linearly from pair_margin_early (t=0) to pair_margin_late (late_from_s). The lot must also keep
 |imbalance| <= max_imbalance_shares when it adds to the imbalance, and the any-subset reserved floor >= the
-budget threshold. The light side is preferred, then the cheaper price. There is NO bid+fee<=mid gate and no
+budget threshold. The light side is preferred, then the cheaper price.
+Option-B fix (owner-approved): before every lot, a COMPLETE of the lowest-payoff outcome is proposed at any time
+before LATE_COMPLETION, sized to the any-subset payoff gap (capped by the executor cap room), priced at
+min(maker bid, 1 - margin(t) - fee - heavy-side average lot cost), and admitted iff the any-subset floor strictly
+rises once it fills: no pair_admits and no c_target. A lot is also admitted when it lowers the projected cost
+per paired share (marginal effect; sunk near-par pairs do not block it); locked profit may be reinvested down to
+the budget threshold, never below. There is NO bid+fee<=mid gate and no
 directional or adverse-selection filter on opening/accumulation buys. LATE_COMPLETION and LATE are exactly the
 phased=1 logic (floor-improving COMPLETE only; residual held). No accumulation rule is established by settled
 evidence.
@@ -632,9 +638,11 @@ def pair_admits(qty, cost, pending, book, t, cfg):
 
 
 def _propose_pair(*, qty, cost, pending, fills, book, t, cfg, st, snap, tr, res, cap_room):
-    """PAIR policy (phased=2). EARLY/MIDDLE: buy either side at its maker bid, light side first, iff the
-    aggregate after the lot passes pair_admits, the imbalance stays <= max_imbalance_shares (when the lot adds
-    to it) and the any-subset reserved floor stays >= the budget threshold. No bid+fee<=mid gate, no
+    """PAIR policy (phased=2). EARLY/MIDDLE: first a floor-improving COMPLETE of the lowest-payoff outcome sized
+    to the payoff gap (no c_target, no pair_admits); then accumulation lots of either side at the maker bid,
+    light side first, iff the aggregate after the lot passes pair_admits or lowers the projected cost per
+    paired share, the imbalance stays <= max_imbalance_shares (when the lot adds to it) and the any-subset
+    reserved floor stays >= the budget threshold. No bid+fee<=mid gate, no
     directional or adverse-selection filter. LATE_COMPLETION: the phased=1 floor-improving COMPLETE only
     (residual held otherwise). LATE: nothing."""
     ph = phase_of(t, cfg)
@@ -654,6 +662,35 @@ def _propose_pair(*, qty, cost, pending, fills, book, t, cfg, st, snap, tr, res,
     tr["c_target"] = {s: (None if c_target(s, book, t, cfg) is None else str(c_target(s, book, t, cfg)))
                       for s in SIDES}
     cands, refused = [], {}
+    rf = min(res.values())
+    # (1) COMPLETE: a floor-improving buy of the outcome with the lowest any-subset reserved payoff, at
+    # min(maker bid, 1 - margin(t) - fee - heavy-side average lot cost), sized to the payoff gap (the actual unmatched inventory, pending and fees included), capped by the
+    # executor cap room. Admissible at any time before LATE_COMPLETION; needs no c_target and no pair_admits:
+    # it is judged only by its marginal effect (the whole-inventory worst case strictly rises once it fills).
+    if any(qty[x] > 0 for x in SIDES) and res[UP] != res[DOWN]:
+        s = UP if res[UP] < res[DOWN] else DOWN
+        o = DOWN if s == UP else UP
+        b = bid_of(s, book)
+        # profitable: the completed pair (this price + fee + the heavy side's average all-in lot cost) keeps
+        # margin(t); priced at min(maker bid, that limit), so a non-profitable completion rests below the bid
+        if b is not None and qty[o] > 0:
+            b = _cent(min(b, ONE - pair_margin(t, cfg) - f - cost[o] / qty[o]))
+        if b is not None and b >= TICK and b + f < ONE:
+            q = res[o] - res[s]
+            if cap_room is not None:
+                q = min(q, max(ZERO, cap_room) / (b + f))
+            q = _q(q)
+            if q < cfg["min_qty"]:
+                refused["COMPLETE"] = "CAP_OR_BUDGET"
+            elif not floor_if_filled(res, s, q, b, f) > rf:
+                refused["COMPLETE"] = "NOT_FLOOR_IMPROVING"
+            else:
+                cands.append((0, b, s, q, "COMPLETE"))
+    # (2) accumulation lots (add_qty within the budget): admitted when the aggregate after the lot has a
+    # profitable completion path (pair_admits) OR the lot lowers the projected all-in cost per paired share
+    # (marginal improvement; sunk near-par pairs do not block it). Imbalance cap and the any-subset reserved
+    # floor >= threshold (locked profit may be reinvested down to the threshold, never below) still bind.
+    pr0 = projected(qty, cost, pending, book, t, cfg)
     for s in SIDES:
         o = DOWN if s == UP else UP
         b = bid_of(s, book)
@@ -673,15 +710,20 @@ def _propose_pair(*, qty, cost, pending, fills, book, t, cfg, st, snap, tr, res,
             refused[s] = "IMBALANCE_CAP"
             continue
         lot = (s, q, b, q * f)
-        if not pair_admits(qty, cost, list(pending) + [lot], book, t, cfg):
+        after_pend = list(pending) + [lot]
+        pr1 = projected(qty, cost, after_pend, book, t, cfg)
+        ok_ = pair_admits(qty, cost, after_pend, book, t, cfg) or (
+            pr1 is not None and pr0 is not None and pr0[1] > 0 and pr1[1] > 0
+            and pr1[0] / pr1[1] < pr0[0] / pr0[1])
+        if not ok_:
             refused[s] = "NO_PROFITABLE_COMPLETION_PATH"
             continue
-        after = reserved(qty, cost, list(pending) + [lot])
+        after = reserved(qty, cost, after_pend)
         if min(after.values()) < thr:
             refused[s] = "INVARIANT_REFUSED"
             continue
         kind = ("COMPLEMENT" if light else "EXTEND" if tot[s] > 0 else "ACQUIRE")
-        cands.append((0 if light else 1, b, s, q, kind))
+        cands.append((1 if light else 2, b, s, q, kind))
     tr["refused"] = refused
     if not cands:
         tr["why"] = "NO_ADMISSIBLE_LOT"
@@ -690,5 +732,6 @@ def _propose_pair(*, qty, cost, pending, fills, book, t, cfg, st, snap, tr, res,
         return None, tr
     _, px, s, q, kind = sorted(cands)[0]
     tr["why"] = "OK"
-    tr["projected"] = [str(x) for x in projected(qty, cost, list(pending) + [(s, q, px, q * f)], book, t, cfg)]
+    _pj = projected(qty, cost, list(pending) + [(s, q, px, q * f)], book, t, cfg)
+    tr["projected"] = None if _pj is None else [str(x) for x in _pj]
     return {"side": s, "price": px, "qty": q, "post_only": True, "kind": kind, "state": st, "phase": ph}, tr

@@ -1,0 +1,19 @@
+cfg: {'phased': '2', 'pair_q': '0.75', 'pair_margin_early': '0.10', 'add_qty': '0.5', 'max_imbalance_shares': '2', 'seed_downside_usd': '0.60', 'mode': 'PCT', 'retain_frac': '0.5'}
+
+== 1-2 scripted fills
+  SCRIPTED   BUY  1.20 UP   @0.60 | inv UP  1.20 DN     0 | cost 0.7200 | matched     0 profit +0.0000 | unmatched  1.20 $0.7200 | UP-wins +0.4800 DN-wins -0.7200 | floor -0.7200
+  SCRIPTED   BUY  1.00 DOWN @0.40 | inv UP  1.20 DN  1.00 | cost 1.1200 | matched  1.00 profit +0.0000 | unmatched  0.20 $0.1200 | UP-wins +0.0800 DN-wins -0.1200 | floor -0.1200
+
+== 3. DOWN falls to 0.20  t=60s  UP bid 0.78  DOWN bid 0.20
+  COMPLETE   BUY  0.20 DOWN @0.20 | inv UP  1.20 DN  1.20 | cost 1.1600 | matched  1.20 profit +0.0400 | unmatched  0.00 $0.0000 | UP-wins +0.0400 DN-wins +0.0400 | floor +0.0400
+  EXTEND     BUY  0.10 DOWN @0.20 | inv UP  1.20 DN  1.30 | cost 1.1800 | matched  1.20 profit +0.0554 | unmatched  0.10 $0.0354 | UP-wins +0.0200 DN-wins +0.1200 | floor +0.0200
+  RESTING (below the bid, not filled on this static book): COMPLETE BUY 0.10 UP @0.56
+
+== 4. UP falls to 0.45  t=120s  UP bid 0.45  DOWN bid 0.53
+  COMPLETE   BUY  0.10 UP   @0.45 | inv UP  1.30 DN  1.30 | cost 1.2250 | matched  1.30 profit +0.0750 | unmatched  0.00 $0.0000 | UP-wins +0.0750 DN-wins +0.0750 | floor +0.0750
+  EXTEND     BUY  0.08 UP   @0.45 | inv UP  1.38 DN  1.30 | cost 1.2610 | matched  1.30 profit +0.0854 | unmatched  0.08 $0.0464 | UP-wins +0.1190 DN-wins +0.0390 | floor +0.0390
+  RESTING (below the bid, not filled on this static book): COMPLETE BUY 0.08 DOWN @0.36
+
+== 5. DOWN falls to 0.10  t=180s  UP bid 0.88  DOWN bid 0.10
+  COMPLETE   BUY  0.08 DOWN @0.10 | inv UP  1.38 DN  1.38 | cost 1.2690 | matched  1.38 profit +0.1110 | unmatched  0.00 $0.0000 | UP-wins +0.1110 DN-wins +0.1110 | floor +0.1110
+  NO ACTION: {"why": "NO_ADMISSIBLE_LOT", "refused": {"UP": "NO_PROFITABLE_COMPLETION_PATH", "DOWN": "NO_PROFITABLE_COMPLETION_PATH"}, "phase": "MIDDLE"}

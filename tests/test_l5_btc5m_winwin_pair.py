@@ -64,10 +64,10 @@ def test_multi_lot_early_accumulation_without_directional_gate():
     for t in (5, 10, 15, 20):
         o, tr = prop(q, c, fl, book, D(t), c_)
         assert o is not None, tr
-        assert o["post_only"] is True and o["price"] == WW.bid_of(o["side"], book)
+        assert o["post_only"] is True and o["price"] <= WW.bid_of(o["side"], book)
         kinds.append(o["kind"]); _fill(q, c, fl, o)
-    assert q[UP] > 0 and q[DN] > 0 and q[UP] + q[DN] >= 2
-    assert "COMPLEMENT" in kinds
+    assert q[UP] > 0 and q[DN] > 0 and q[UP] + q[DN] >= D("1.2") and len(kinds) == 4
+    assert {"COMPLEMENT", "COMPLETE"} & set(kinds)
 
 
 def test_admission_refuses_when_achievable_complement_makes_pair_unprofitable():
@@ -171,3 +171,65 @@ def test_flag_off_and_phased1_identity():
         book, t = bk("0.%02d" % rnd.randint(5, 90)), D(rnd.randint(0, 299))
         assert prop(q, c, fl, book, t, base) == prop(q, c, fl, book, t, basex)
         assert prop(q, c, fl, book, t, p1) == prop(q, c, fl, book, t, p1x)
+
+
+# ---------------------------------------------------------------- owner option B fix: scripted sequence regressions
+def _demo():
+    import importlib.util, pathlib
+    p = pathlib.Path(__file__).resolve().parents[1] / "analysis/l5/btc5m/divergence/tools/pair_fix_demo.py"
+    spec = importlib.util.spec_from_file_location("pair_fix_demo", p)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+def test_owner_sequence_step3_floor_improving_complete_sized_to_imbalance():
+    d, steps = _demo().sequence()
+    first = steps["3"][0]
+    assert first[0] == "FILL" and first[2]["kind"] == "COMPLETE" and first[2]["side"] == DN
+    assert first[2]["qty"] == D("0.20") and first[2]["price"] == D("0.20")       # sized to the 0.2 imbalance
+    assert first[1]["floor"] == D("0.04") and first[1]["unmatched"] == 0
+
+
+def test_owner_sequence_lock_reinvest_complete_again_and_step5_buy():
+    d, steps = _demo().sequence()
+    kinds3 = [x[2]["kind"] for x in steps["3"] if x[0] == "FILL"]
+    assert kinds3[:2] == ["COMPLETE", "EXTEND"]                                 # locked profit reinvested
+    f4 = [x for x in steps["4"] if x[0] == "FILL"]
+    assert f4 and f4[0][2]["kind"] == "COMPLETE" and f4[0][2]["side"] == UP     # completes again
+    f5 = [x for x in steps["5"] if x[0] == "FILL"]
+    assert f5 and f5[0][2]["side"] == DN and f5[0][2]["price"] == D("0.10")    # the step-5 buy
+    floors = [r["floor"] for r in d.rows]
+    assert floors[-1] > D("0.10") and floors[-1] == max(floors)
+    for r in d.rows[2:]:                                                         # every cap respected
+        assert r["cost"] <= D("2.00") and r["floor"] >= D("-0.50")
+        assert r["unmatched_usd"] <= D("0.40")
+    assert d.c[UP] <= D("1.20") and d.c[DN] <= D("1.20")
+
+
+def test_completion_needs_no_c_target_and_ignores_sunk_pair_cost():
+    c_ = c2()
+    q, c, fl = inv((UP, "1.2", "0.60"), (DN, 1, "0.40"))
+    book = {"bid": "0.88", "ask": "0.90"}                                        # DOWN bid 0.10
+    t = D(180)
+    assert WW.c_target(UP, book, t, c_) is None and WW.c_target(DN, book, t, c_) is None
+    assert not WW.pair_admits(q, c, [], book, t, c_)
+    o, tr = prop(q, c, fl, book, t, c_)
+    assert o is not None and o["kind"] == "COMPLETE" and o["side"] == DN and o["qty"] == D("0.20")
+    assert o["price"] == D("0.10") and o["phase"] == "MIDDLE"
+
+
+def test_accumulation_continues_after_profit_lock_within_threshold():
+    c_ = c2()
+    q, c, fl = inv((UP, "1.2", "0.60"), (DN, 1, "0.40"), (DN, "0.2", "0.20"))  # floor +0.04 locked
+    o, tr = prop(q, c, fl, {"bid": "0.78", "ask": "0.80"}, D(60), c_)
+    assert o is not None and o["kind"] in ("EXTEND", "COMPLEMENT", "ACQUIRE")
+    after = WW.reserved(q, c, [(o["side"], o["qty"], o["price"], Z)])
+    hw = WW.high_water(fl)
+    assert min(after.values()) >= WW.threshold(c_, hw) - D("1e-9")             # never below the PCT threshold
+
+
+def test_unprofitable_completion_rests_below_the_bid():
+    c_ = c2()
+    q, c, fl = inv((UP, 1, "0.60"))
+    o, tr = prop(q, c, fl, {"bid": "0.30", "ask": "0.32"}, D(60), c_)            # DOWN bid 0.68: 0.60+0.68 > 1
+    assert o is None or o["kind"] != "COMPLETE" or o["price"] + D("0.60") <= 1 - WW.pair_margin(D(60), c_)
