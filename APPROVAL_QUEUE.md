@@ -1,4 +1,17 @@
-# Owner approval queue (consolidated) — updated 2026-12-12 03:45Z
+# Owner approval queue (consolidated) — updated 2026-12-12 04:45Z
+
+## Current state (2026-12-12 04:45Z)
+- BTC5m lane DISARMED, 0 open orders; sports LOCKED. Watchdog healthy.
+- Publisher on 6adac4bd (report-only parser fix, deployment 8e11699e). Booked nothing. Unquantified markets 0 and bookings without venue result 0; upward pending 17.37 (32 markets). Headroom -9.18, UNRECONCILED. Venue-basis walks failed after boot (throttled / HTTP error); confirmation of Valorant/UTR is pending.
+- Journal sales change bc247cef (offline, not deployed).
+- A/B/C package ready: release fcd52313 (dev/l5-btc5m-profit-lock). Full suite gives the same 43 baseline failures. Spec in analysis/l5/btc5m/profit_lock/PACKAGE_DRAFT.md.
+- Recorder: export release 3a492b43 NOT deployed. Precondition failed: volume near the 5 GiB floor and the calib capture refusing writes intermittently since 12-11. Upload mode (option C) is being built offline.
+- Raw-id guard on 4 branches; exposure documented in docs/security/ORDER_ID_EXPOSURE.md.
+
+## Pending owner decisions (04:45Z)
+1. Upward corrections Valorant +5.70 and UTR +5.00, once venue-confirmed (would bring headroom to about +1.52).
+2. A/B/C live campaign authorization (exact SHA, window, limits) once headroom > 0 and the account is RECONCILED.
+3. Bucket creation and recorder upload release, once ready.
 
 ## Current state (2026-12-12 03:45Z)
 - BTC5m lane PAUSED and DISARMED; 0 open orders. Sports LOCKED. Nothing deployed. Headroom -9.18, UNRECONCILED.
