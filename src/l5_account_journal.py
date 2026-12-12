@@ -938,7 +938,9 @@ def market_ledger(state: Mapping[str, Any],
         if cmp_.get("difference") is not None:
             if cmp_["downward_adjustment"] < 0:
                 auto[m] = {"market": m, "usd": cmp_["downward_adjustment"],
-                           "reason": cls, "utc_day": day}
+                           "reason": cls, "utc_day": day,
+                           "booked_usd": booked,
+                           "venue_usd": cmp_.get("venue_pnl")}
             if cmp_.get("upward_pending") and cmp_["upward_pending"] > 0:
                 pending.append({"market": m, "usd": cmp_["upward_pending"],
                                 "reason": cls, "path": e.get("path")})
@@ -956,7 +958,9 @@ def market_ledger(state: Mapping[str, Any],
                 if gap < 0:
                     auto[m] = {"market": m, "usd": gap, "utc_day": day,
                                "reason": "SETTLEMENT_UNKNOWN_WORST_CASE",
-                               "held": _held(res)}
+                               "held": _held(res),
+                               "evidence_sha256":
+                                   settlement_evidence(e)["sha256"]}
                 continue
             if booked is not None:
                 unverified.append({"market": m, "booked_usd": booked,
@@ -1064,15 +1068,26 @@ def market_ledger(state: Mapping[str, Any],
 #: rows of the correction diff per log line
 DIFF_ROWS_PER_LINE = 20
 
+#: DEFAULT OFF. REPORT ONLY. When "1", each reserve log row also carries
+#: what an owner needs to write the existing pinned entries: the booked and
+#: venue figures of a booked/venue difference, and the holdings evidence
+#: sha256 of a worst-case reserve (the same hash the settlement-evidence
+#: path checks; fill ids hashed, never shown). Read by no gate.
+RESERVE_LOG_EVIDENCE_ENV = "L5_ACCOUNT_RESERVE_LOG_EVIDENCE"
+
 #: markets listed per reserve/unverified log line, and lines per emission
 RESERVE_LOG_ROWS_PER_LINE = 25
 RESERVE_LOG_MAX_LINES = 8
 
 
-def reserve_log_lines(ml: Mapping[str, Any]) -> List[Dict[str, Any]]:
+def reserve_log_lines(ml: Mapping[str, Any],
+                      env: Optional[Mapping[str, str]] = None
+                      ) -> List[Dict[str, Any]]:
     """Every reserve item and every 'unverified' booking, one compact row
     per market (market slug, category, amount, reason), split into capped
     log lines. No order id, trade id or wallet: only the fields below."""
+    e_ = os.environ if env is None else env
+    detail = str(e_.get(RESERVE_LOG_EVIDENCE_ENV) or "").strip() == "1"
     rows: List[Dict[str, Any]] = []
     for i in sorted(ml.get("items") or (), key=lambda i: (i["usd"],
                                                          str(i.get("market")))):
@@ -1084,6 +1099,10 @@ def reserve_log_lines(ml: Mapping[str, Any]) -> List[Dict[str, Any]]:
             #: computed once the outcome is known (slug, quantities, money)
             row.update({k: i["held"].get(k)
                         for k in ("up_qty", "dn_qty", "cost", "fees")})
+        if detail:
+            for k in ("booked_usd", "venue_usd", "evidence_sha256"):
+                if i.get(k) is not None:
+                    row[k] = _s(i[k]) if k != "evidence_sha256" else i[k]
         rows.append(row)
     for u in sorted(ml.get("unverified") or (), key=lambda u: str(u["market"])):
         rows.append({"kind": "UNVERIFIED", "market": u["market"],
