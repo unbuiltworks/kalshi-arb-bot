@@ -1,5 +1,17 @@
 # Owner approval queue (consolidated) — updated 2026-12-12 04:45Z
 
+## Current state (2026-12-12 08:45Z)
+- BTC5m disarmed, sports locked. Publisher on 2ea91135, report-only.
+- Extended recon release a019a45c (dev/l5-publisher-recon-release, supersedes 369b2738):
+  - per-reserve holdings logging and unmatched-transfer logging;
+  - owner-pinned settlement-evidence path and UNBOOKED loss booking, both default off.
+- All 29 reserve markets are resolved per public venue data. zhavit-sukiho -1.84 is a real loss. The 28 windows' release is between 0 and 4.48, needing the holdings logs.
+- Recorder cleanup/upload agent is waiting on an owner permission prompt.
+
+## Pending owner decisions (08:45Z)
+1. Deploy a019a45c to the publisher with no lists set (logging only).
+2. Arming gate: strict RECONCILED (A) or narrow RESERVED exception (B).
+
 ## Current state (2026-12-12 06:45Z)
 - BTC5m disarmed, sports locked. Watchdog healthy.
 - Publisher running 2ea91135 (becc8d8a), report-only. Venue walk completed 05:41Z: 646 markets, no market contradicted.
