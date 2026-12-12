@@ -67,14 +67,13 @@ def test_unphased_behavior_identical_to_default_policy():
 def test_early_seed_unchanged_then_repeated_acquisition_without_profitable_pair():
     c_ = pcfg()
     o, _ = prop({UP: Z, DN: Z}, {UP: Z, DN: Z}, [], bk("0.60"), 5, c_)
-    o0, _ = prop({UP: Z, DN: Z}, {UP: Z, DN: Z}, [], bk("0.60"), 5, cfg())
-    assert o == o0 and o["kind"] == "SEED"
+    assert o["kind"] == "ACQUIRE" and o["side"] == DN and o["price"] == D("0.38")   # cheaper side, at bid
     # after the seed window but EARLY: flat -> acquire again (no initial pair required), within the downside
     o, tr = prop({UP: Z, DN: Z}, {UP: Z, DN: Z}, [], bk("0.60"), 100, c_)
     assert o["kind"] == "ACQUIRE" and o["qty"] <= c_["add_qty"]
-    # one-legged, unprotected (hw <= 0): the light outcome is bought first (floor-improving completion)
+    # one-legged, unprotected (hw <= 0), MIDDLE: patient aggregate-margin completion of the light outcome
     q, c, fl = inv((UP, 1, "0.55"))
-    o, tr = prop(q, c, fl, bk("0.62"), 100, c_)
+    o, tr = prop(q, c, fl, bk("0.62"), 150, c_)
     assert o["kind"] == "COMPLETE" and o["side"] == DN and o["price"] <= D("0.36")
     # replenishment: repeated adds keep the any-subset floor >= -seed_downside_usd
     q, c, fl = inv((UP, D("0.5"), "0.40"))
@@ -199,7 +198,7 @@ def test_property_floor_any_subset_partial_one_sided_adverse(seed):
 
 def test_executor_flag_off_and_phased_place_is_post_only(rig, armed, monkeypatch):
     monkeypatch.setenv(WW.ENV, "ON")
-    monkeypatch.setenv(WW.PARAMS_ENV, json.dumps({"seed_qty": 0.17, "seed_offset_ticks": 0, "phased": 1}))
+    monkeypatch.setenv(WW.PARAMS_ENV, json.dumps({"add_qty": 0.17, "phased": 1}))
     scripted(monkeypatch, place("UP", "0.58", "0.17"))
     rep = rig.step(bid="0.60", ask="0.62", t=5.0)
     assert any(x["reason"] == "WINWIN_MODE_OWNS_PLACEMENT" for x in rep["refused"])
@@ -219,3 +218,56 @@ def test_executor_caps_unchanged_with_phased(rig, armed, monkeypatch):
     rep = rig.step(bid="0.60", ask="0.62", t=5.0)
     assert not rep["winwin"].get("placed") or all(D(s["qty"]) * D(s["price"]) <= D("2.00")
                                                   for s in rig.venue.sent)
+
+
+def _fill(q, c, fl, o, frac=D(1)):
+    x = (o["qty"] * frac).quantize(D("0.01"))
+    q[o["side"]] += x; c[o["side"]] += x * o["price"]; fl.append((o["side"], x, x * o["price"]))
+
+
+def test_end_to_end_window_accumulates_multiple_lots_early_then_completes_late():
+    """scripted window, a resting maker bid fills only when the side's bid trades down to it: active early
+    (several lots), UP swings cheap in the middle, profitable completion by the close; never a lot sold."""
+    c_ = pcfg(mode="PCT", add_qty="0.5", seed_downside_usd="0.6")
+    q, c, fl = {UP: Z, DN: Z}, {UP: Z, DN: Z}, []
+    path = ([(t, "0.55") for t in range(0, 120, 5)] + [(t, "0.35") for t in range(120, 210, 5)]
+            + [(t, "0.45") for t in range(210, 295, 5)])
+    kinds, od = [], None
+    for t, b in path:
+        if od is not None and od["price"] >= WW.bid_of(od["side"], bk(b)):
+            _fill(q, c, fl, od)                                   # touched: fills (synthetic)
+        od, tr = prop(q, c, fl, bk(b), t, c_)
+        if od is not None:
+            assert od["post_only"] is True and od["price"] <= WW.bid_of(od["side"], bk(b))
+            kinds.append((WW.phase_of(D(t), c_), od["kind"], od["side"], od["price"]))
+            assert min(WW.reserved(q, c, [(od["side"], od["qty"], od["price"], Z)]).values()) >= min(
+                -c_["seed_downside_usd"], min(WW.reserved(q, c, []).values()))
+    early_fills = [f for f in fl[:]]
+    assert sum(1 for k in kinds if k[0] == "EARLY" and k[1] == "ACQUIRE") >= 3, kinds
+    assert len(early_fills) >= 3
+    assert any(k[1] == "COMPLETE" for k in kinds), kinds
+    assert all(k[1] == "COMPLETE" for k in kinds if k[0] == "LATE_COMPLETION")
+    assert WW.floor(q, c) > 0, (q, c, kinds)
+    assert q[UP] > 0 and q[DN] > 0
+
+
+def test_not_starved_on_a_normal_opening_book():
+    c_ = pcfg()
+    for b in ("0.45", "0.50", "0.55"):
+        q, c, fl = {UP: Z, DN: Z}, {UP: Z, DN: Z}, []
+        n = 0
+        for t in range(0, 120, 3):
+            o, _ = prop(q, c, fl, bk(b), t, c_)
+            if o is not None:
+                n += 1
+                _fill(q, c, fl, o, D("0.5"))                     # partial fills
+        assert n >= 3 and q[UP] + q[DN] >= D("1"), (b, n, q)       # several lots; asymmetry allowed
+        assert min(WW.reserved(q, c, []).values()) >= -c_["seed_downside_usd"]
+
+
+def test_middle_complement_on_swing_beyond_imbalance():
+    c_ = pcfg(add_qty="1", mode="DOWNSIDE", downside_usd="1")
+    q, c, fl = inv((UP, 2, "0.50"), (DN, 2, "0.40"))
+    o, _ = prop(q, c, fl, bk("0.70"), 150, c_)                   # DOWN bid 0.28 + 0.50 <= 1 - d
+    assert o["side"] == DN and o["kind"] == "COMPLEMENT"
+    assert min(WW.reserved(q, c, [(DN, o["qty"], o["price"], Z)]).values()) >= -D("1")

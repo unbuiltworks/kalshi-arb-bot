@@ -11,17 +11,24 @@
   protected branch with hw None and raises TypeError (the executor catches it: "ERROR:TypeError", no order).
   Not changed (default path kept byte-identical).
 
-## Phased policy (default off)
+## Phased policy (default off; owner refinements 2026-12-12)
 Phases by seconds into the window: EARLY < early_until_s (120) <= MIDDLE < late_from_s (210) <=
 LATE_COMPLETION < complete_until_s (295) <= LATE. Decisions use the aggregate inventory payoff vector with all
-outstanding orders reserved at worst (any subset, any partial fill), fees included.
-- COMPLETE (all phases before LATE): buy the outcome with the lowest reserved payoff, q <= payoff gap, at
-  min(maker bid, 1 - d(t) - fee). Allowed iff the whole-inventory worst case strictly improves once filled
-  (concavity: then >= before at every partial fill) and price + fee <= mid. d(t) falls from disc_early 0.20 to
-  disc_late 0.02, so completion grows more aggressive and may deploy more capital late; caps still bind.
+outstanding orders reserved at worst (any subset, any partial fill), fees included. No initial profitable pair
+is required. Asymmetric inventory is allowed within the downside budget and the executor caps.
+- ACQUIRE (EARLY; replaces the one-shot seed legs): repeated buys of the cheaper side at its bid while
+  price + fee <= mid, within the budget.
 - EXTEND (EARLY/MIDDLE): replenish a side `swing` below its own average lot cost.
-- ACQUIRE (EARLY): repeated acquisition of either side; no initial profitable pair required.
-- EXTEND/ACQUIRE keep the reserved floor >= threshold (protected) or >= -seed_downside_usd (unprotected).
+- COMPLEMENT (EARLY/MIDDLE): buy a side when bid + fee + the other side's average all-in lot cost <= 1 - d(t).
+- COMPLETE (all phases before LATE): buy the outcome with the lowest reserved payoff, q <= payoff gap, at
+  min(bid, 1 - d(t) - fee). EARLY/MIDDLE: price lowered until the matched inventory keeps floor >= d(t) per
+  matched share once it fills (no early near-par completion). LATE_COMPLETION: allowed iff the whole-inventory
+  worst case strictly improves once filled and price + fee <= mid; it may deploy more capital to cut downside.
+  d(t) falls from disc_early 0.20 to disc_late 0.02.
+- Priority: a COMPLETE executable at the bid; then COMPLEMENT, EXTEND, ACQUIRE; a patient below-bid COMPLETE
+  last (so the one outstanding order is not parked while accumulation is still economic).
+- Budget for EXTEND/COMPLEMENT/ACQUIRE: reserved floor >= threshold(mode, high water) once floor > 0 is
+  established (profit protection), else >= -seed_downside_usd.
 - LATE_COMPLETION: only COMPLETE. A residual with no improving completion is held; the module never sells.
 Every order is a post-only maker BUY through the executor's `_place`; every executor cap is unchanged.
 No accumulation rule is established by settled evidence.
