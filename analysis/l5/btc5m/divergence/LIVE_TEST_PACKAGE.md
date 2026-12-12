@@ -18,7 +18,7 @@ expected value is negative (`RESULT.md` section 0).
 
 ## Release
 
-* **Implementation SHA:** `749f362f0c4538f841f089d2139f879c92ec8619`, branch `dev/l5-btc5m-divergence-accum`.
+* **Implementation SHA:** `5619fd818d20c3a7f22180fb9ac29f39fe0ef196`, branch `dev/l5-btc5m-divergence-accum`.
   It is based on 531a4aad. Later commits on the branch touch only `analysis/`.
 * **Deploy rule:** deploy exactly this SHA, or a later SHA only if the owner names it.
 * **Release precondition:** the full-suite regression must show 0 new failures against the 43-id baseline
