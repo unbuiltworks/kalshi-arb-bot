@@ -5811,9 +5811,18 @@ class Btc5mExecutor:
                 t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
                 limits=lims, own=_mine_rest)
             tr.update(ptr)
-            if want and WW.reserve_breach(qty=st_["qty"], cost=st_["cost"],
-                                          pending=st_["pending"],
-                                          fills=st_["fills"], cfg=cfg):
+            #: protected floor, judged on the set the controller WANTS
+            #: (every other outstanding order + the wanted set), not on the
+            #: orders it is about to replace: a set that would breach is
+            #: never placed (so it is not placed one step and cancelled the
+            #: next), and once a residual fill has put the filled floor
+            #: below the high-water threshold, a COMPLETE that cannot lower
+            #: it in any fill subset is still allowed (WW.set_reserve_ok)
+            if want and not WW.set_reserve_ok(
+                    qty=st_["qty"], cost=st_["cost"],
+                    pending=list(_pend) + [(w["side"], w["qty"], w["price"],
+                                            w["qty"] * f) for w in want],
+                    fills=st_["fills"], cfg=cfg):
                 tr["why"] = "RESERVE_BREACH_CANCEL"
                 want = []
         keep: List[Any] = []
@@ -5867,6 +5876,13 @@ class Btc5mExecutor:
                                                          w["price"],
                                                          w["qty"] * f)],
                                 lims)
+            if rk["ok"] and not WW.set_reserve_ok(
+                    qty=st2["qty"], cost=st2["cost"],
+                    pending=list(st2["pending"]) + [(w["side"], w["qty"],
+                                                     w["price"],
+                                                     w["qty"] * f)],
+                    fills=st2["fills"], cfg=cfg):
+                rk = dict(rk, ok=False, breach=list(rk["breach"]) + ["RESERVE"])
             if not rk["ok"]:
                 tr["why"] = "SUBSET_RISK_REFUSED"
                 tr["recheck"] = rk

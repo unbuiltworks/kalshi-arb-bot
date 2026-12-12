@@ -62,6 +62,49 @@ def _old_module():
     return _OLD["m"]
 
 
+PAIRFIRST_SHA = "97eec3294049351003f7ac371767dd8ed8edc677"
+
+
+def assert_pending_equals_pairfirst(calls):
+    """POST-PAIR ACCUMULATION (dev/l5-btc5m-postpair-accum) changes only the
+    ESTABLISHED path; every PENDING (initial-pair) proposal of the run equals
+    what the released pair-first policy at 97eec329 returns on the same
+    inputs. Skips when that commit is unavailable."""
+    import importlib.util
+    import os
+    import subprocess
+    import sys
+    import tempfile
+    if "pf" not in _OLD:
+        try:
+            src = subprocess.run(["git", "show", PAIRFIRST_SHA + ":src/l5_btc5m_winwin_seed.py"],
+                                 cwd=os.path.dirname(__file__), capture_output=True,
+                                 check=True).stdout
+            fn = os.path.join(tempfile.mkdtemp(), "ww_pf_97eec329.py")
+            with open(fn, "wb") as fh:
+                fh.write(src)
+            spec = importlib.util.spec_from_file_location("ww_pf_97eec329", fn)
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules["ww_pf_97eec329"] = mod
+            spec.loader.exec_module(mod)
+            _OLD["pf"] = mod
+        except Exception:                                      # noqa: BLE001
+            _OLD["pf"] = None
+    old = _OLD["pf"]
+    if old is None:
+        pytest.skip("pair-first commit unavailable")
+    n = 0
+    for c in calls:
+        if c["tr"].get("initial_pair") != "PENDING":
+            continue
+        kw = dict(c["kw"])
+        kw["cfg"] = old.config({old.PARAMS_ENV: TWO})
+        o_out, _ = old.propose_set(**kw)
+        assert o_out == c["out"], (c["t"], o_out, c["out"])
+        n += 1
+    return n
+
+
 def assert_established_equals_pre_change(calls):
     """Every ESTABLISHED proposal of the run equals what the 858921a0 policy
     returns on the exact same inputs (orders; trace minus the new fields)."""
@@ -150,6 +193,17 @@ def _partial_fills(sim, frac):
     sim._book = book
 
 
+def first_est_orders(calls):
+    """orders proposed (distinct side/price/qty) before the pair was established"""
+    seen = set()
+    for c in calls:
+        if c["tr"].get("initial_pair") == "ESTABLISHED":
+            break
+        for o in c["out"]:
+            seen.add((o["side"], o["price"], o["qty"]))
+    return len(seen)
+
+
 def pending_phase(calls):
     return [c for c in calls if c["tr"].get("initial_pair") == "PENDING"]
 
@@ -234,13 +288,13 @@ def test_1_both_initial_sides_fill_then_accumulation_continues(tmp_path, monkeyp
     est = [c for c in calls if c["tr"].get("initial_pair") == "ESTABLISHED"]
     after = [o for c in est for o in c["out"]]
     first_est = next(i for i, c in enumerate(calls) if c["tr"].get("initial_pair") == "ESTABLISHED")
-    sent_after = len(F.ww_orders(sim)) - sum(len(c["out"]) for c in calls[:first_est])
     show(capsys, "S1_chop_fast", dict(s, orders=len(F.ww_orders(sim)), fills=len(r["fills"]),
                                       proposals_after_pair=len(after)))
     assert s["matched"] >= ADD and s["pair_cost"] < D("0.96")
     assert len(after) > 0 and {o["side"] for o in after} == {"UP", "DOWN"}
-    assert len(r["fills"]) > 2 and sent_after > 0
-    assert assert_established_equals_pre_change(calls) > 0
+    # post-pair accumulation (postpair-accum): orders are sent after the pair
+    assert len(r["fills"]) > 2 and len(F.ww_orders(sim)) > first_est_orders(calls)
+    assert assert_pending_equals_pairfirst(calls) > 0
     assert_limits(r, rep)
 
 
@@ -295,9 +349,11 @@ def test_3_reversals_complete_additional_pairs(tmp_path, monkeypatch, capsys):
     kinds = sorted({o["kind"] for c in calls for o in c["out"]})
     show(capsys, "S3_reversals", dict(s, orders=len(F.ww_orders(sim)), fills=len(r["fills"]),
                                       matched_increments=increments, kinds=kinds))
-    eq = assert_established_equals_pre_change(calls)
-    show(capsys, "S3_equivalence", {"established_proposals_equal_to_858921a0": eq})
-    assert eq > 0 and increments >= 1 and s["pair_cost"] <= D("0.96")
+    eq = assert_pending_equals_pairfirst(calls)
+    show(capsys, "S3_equivalence", {"pending_proposals_equal_to_97eec329": eq})
+    assert eq > 0 and increments >= 2 and s["pair_cost"] <= D("0.96")
+    # postpair-accum: the residual is completed, no unmatched shares remain
+    assert s["residual"] < CFG["min_qty"] * 2
     assert est_sides == {"UP", "DOWN"}
     assert_limits(r, rep)
 

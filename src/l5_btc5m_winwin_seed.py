@@ -338,6 +338,23 @@ def reserve_breach(*, qty, cost, pending, fills, cfg):
     return thr is not None and min(reserved(qty, cost, pending).values()) < thr
 
 
+def set_reserve_ok(*, qty, cost, pending, fills, cfg):
+    """TWO-SIDED (post-pair accumulation) form of `reserve_breach`: the any-subset reserved floor of ALL
+    outstanding orders (`pending` must include the proposed set) must stay >= min(threshold, current filled
+    floor). Identical to `not reserve_breach` while the filled floor is at or above the threshold; once a
+    residual fill has put the filled floor below the high-water threshold, orders that cannot lower it in any
+    fill subset (a profitable light-side COMPLETE of at most the gap) stay admissible, and any order that
+    would lower it further (heavy-side EXTEND, a two-sided add) is still refused. The threshold, the high water
+    and the reserved-floor arithmetic are unchanged; no rebate or reward is used."""
+    hw = high_water(fills)
+    if hw is None or hw <= 0 or not all(qty[s] > 0 for s in SIDES):
+        return True
+    thr = threshold(cfg, hw)
+    if thr is None:
+        return True
+    return min(reserved(qty, cost, pending).values()) >= min(thr, floor(qty, cost))
+
+
 def snapshot(*, qty, cost, pending, fills, t_in_window_s, cfg, book):
     """Everything the mode logs each step (strings, for JSON)."""
     t = _d(t_in_window_s)
@@ -927,19 +944,61 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     sets = ([tuple(SIDES)] if len(ok_side) == 2 else []) + [(s,) for s in singles]
     committed = cost[UP] + cost[DOWN] + sum(q * p + fe for _, q, p, fe in pending)
     tries = []
-    for sset in sets:
-        for k in (ONE, D("0.5"), D("0.25")):
-            orders = [(s, _q(q0[s] * k), px[s]) for s in sset]
-            if any(q < cfg["min_qty"] for _, q, _ in orders):
-                continue
-            notional = sum(q * (p + f) for _, q, p in orders)
-            if cap_usd is not None and committed + notional > D(str(cap_usd)):
+
+    def _check(sset, k, log=True):
+        orders = [(s, _q(q0[s] * k), px[s]) for s in sset]
+        if any(q < cfg["min_qty"] for _, q, _ in orders):
+            return None, None
+        notional = sum(q * (p + f) for _, q, p in orders)
+        if cap_usd is not None and committed + notional > D(str(cap_usd)):
+            if log:
                 tries.append({"set": list(sset), "scale": str(k), "why": "CAP_ROOM"})
-                continue
-            rk = subset_risk(qty, cost, list(pending) + [(s, q, p, q * f) for s, q, p in orders], limits)
-            if not rk["ok"]:
+            return None, None
+        allo = list(pending) + [(s, q, p, q * f) for s, q, p in orders]
+        rk = subset_risk(qty, cost, allo, limits)
+        if not rk["ok"]:
+            if log:
                 tries.append({"set": list(sset), "scale": str(k), "why": "SUBSET_RISK", "breach": rk["breach"]})
-                continue
+            return None, None
+        if not set_reserve_ok(qty=qty, cost=cost, pending=allo, fills=fills, cfg=cfg):
+            if log:
+                tries.append({"set": list(sset), "scale": str(k), "why": "RESERVE"})
+            return None, None
+        return orders, rk
+
+    def _largest(sset):
+        # largest admissible scale on the 0.01-share grid (bisection; the result is always re-verified)
+        n = int(max(q0[s] for s in sset) / D("0.01"))
+        lo, hi, best = 1, n - 1, None
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            k = D(mid) / D(n)
+            o_, r_ = _check(sset, k, log=False)
+            if o_ is not None:
+                best, lo = (k, o_, r_), mid + 1
+            else:
+                hi = mid - 1
+        if best is not None:
+            tries.append({"set": list(sset), "scale": str(round(best[0], 4)), "why": "LARGEST_ADMISSIBLE"})
+        return best
+
+    # POST-PAIR ACCUMULATION (established pair only): the full set first; if it is not admissible, the
+    # light-side COMPLETE alone at the full gap (completing an additional pair beats shrinking both sides),
+    # then the largest admissible size of each candidate instead of a fixed 1 / 0.5 / 0.25 ladder. Before the
+    # initial pair is established the original ladder is unchanged.
+    if est:
+        plan = [(sets[0], ONE)] if sets else []
+        plan += [((s,), ONE) for s in light if s in ok_side]
+        plan += [(ss, None) for ss in sets]
+    else:
+        plan = [(ss, k) for ss in sets for k in (ONE, D("0.5"), D("0.25"))]
+    for sset, k in plan:
+        if k is None:
+            got = _largest(sset)
+            orders, rk = (None, None) if got is None else (got[1], got[2])
+        else:
+            orders, rk = _check(sset, k)
+        if orders is not None:
             tr["subset_risk"] = rk
             tr["tries"] = tries
             tr["why"] = "OK"
