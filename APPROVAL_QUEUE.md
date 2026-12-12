@@ -350,3 +350,9 @@ Account figures are kept out of this public file and are in the private session 
   - 0.20: −0.0144, worse than 95% of random draws.
   - 0.30: never fires.
 - It trims profitable cheap pre-completion adds, e.g. 0725z. Kept as a shadow diagnostic only. No approval requested.
+
+## 2026-12-12 17:45Z check-in
+- Next live campaign: pair-economics Win-Win (A/B/C postponed by owner). Corrected controller in progress on dev/l5-btc5m-winwin-live-fix (from 558a5200); awaiting SHA + scripted traces + tests.
+- Account: publisher 4ffc5306, snapshot 17:06Z RESERVED, no reasons/alerts, equity baseline cleared; only reserve 0150z -0.16 (owner accepted worst case, kept deducted).
+- Reserve allowlist release 82a8b193f (off by default) merged into 558a5200; activation needs owner approval of pin.
+- Watchdog clean (0 open orders). Nothing armed or deployed. No new research per owner direction.
