@@ -18,7 +18,16 @@ Output: per-arm blocks (A/B/C, and the FCV x ABC cells), each item SEPARATE:
   incremental settled P&L of accumulation fills; markouts at 5/30/60 s after
   accumulation fills.
 
-Usage: python3 campaign_report.py [--json] FILE...
+Live STEP lines log placed/fills as tuples without an order reason; the reason
+is INFERRED from the same STEP (hybrid order, accumulation PLACE, adaptive
+completion). At 531a4aad the runner does not log the executor's
+`profit_accum` / `profit_lock` traces, so C activation is inferred
+(UNATTRIBUTED orders in arm-C windows) and B/C vetoes are counted from the
+`refused` reasons (PROFIT_LOCK_*). Fees are the venue commissions in the
+publisher's settlement reads; settled_net = settlement - fees + credited
+rewards/rebates.
+
+Usage: python3 campaign_report.py [--json] FILE...   (or tools/run_report.sh)
 """
 from __future__ import annotations
 
@@ -99,9 +108,93 @@ def iter_lines(paths: Iterable[str]) -> Iterable[Tuple[str, dict]]:
             if tag not in TAGS:
                 continue
             try:
-                yield tag, sanitize(json.loads(body))
+                j = json.loads(body)
             except ValueError:
                 continue
+            if isinstance(j, dict):
+                yield tag, sanitize(_sanitize_positional(j))
+
+
+def _sanitize_positional(j: dict) -> dict:
+    """The live STEP line logs placed/fills as TUPLES (side, price|qty,
+    qty|price, venue_order_id) and cancelled as bare ids; the publisher's
+    settlement carries venue ids as a list and as dict keys. Hash them all."""
+    j = dict(j)
+    for k in ("placed", "fills"):
+        if isinstance(j.get(k), list):
+            j[k] = [(list(x[:3]) + [_h(x[3]) if x[3] not in (None, "") and
+                                    not str(x[3]).startswith("h:") else x[3]]
+                     + list(x[4:])) if isinstance(x, list) and len(x) >= 4 else x
+                    for x in j[k]]
+    if isinstance(j.get("cancelled"), list):
+        j["cancelled"] = [_h(x) if isinstance(x, str) and x and
+                          not x.startswith("h:") else x for x in j["cancelled"]]
+    sib = j.get("sibling_feed_settlement")
+    if isinstance(sib, dict):
+        sib = dict(sib)
+        if isinstance(sib.get("venue_order_ids"), list):
+            sib["venue_order_ids"] = [_h(x) for x in sib["venue_order_ids"]]
+        if isinstance(sib.get("venue_order_reads"), dict):
+            sib["venue_order_reads"] = {_h(k): v for k, v in
+                                        sib["venue_order_reads"].items()}
+        j["sibling_feed_settlement"] = sib
+    return j
+
+
+def _placed_rows(j: dict) -> List[dict]:
+    """placed entries as dicts {side, price, qty, key, reason}. Tuple rows
+    (the live format) carry no reason, so it is INFERRED from the same STEP:
+    the hybrid execution order at that side and price, the accumulation
+    PLACE, an adaptive-completion order, else PROFIT_ACCUM when the step's
+    profit_accum trace says it placed, else UNATTRIBUTED."""
+    out = []
+    he = [o for o in ((j.get("hybrid_exec") or {}).get("orders") or [])
+          if isinstance(o, dict)]
+    ae = j.get("accumulation_eval") or {}
+    ac = [o for o in ((j.get("adaptive_completion") or {}).get("orders") or [])
+          if isinstance(o, dict)]
+    pa = j.get("profit_accum") if isinstance(j.get("profit_accum"), dict) else {}
+    for p in j.get("placed") or []:
+        if isinstance(p, dict):
+            out.append({"side": p.get("side"), "price": p.get("price"),
+                        "qty": p.get("qty"),
+                        "key": p.get("client_order_id") or p.get("venue_order_id"),
+                        "keys": [p.get("client_order_id"), p.get("venue_order_id")],
+                        "reason": str(p.get("reason")), "inferred": False})
+            continue
+        if not isinstance(p, list) or len(p) < 4:
+            continue
+        side, px, q, key = p[0], _d(p[1]), _d(p[2]), p[3]
+        reason = None
+        for o in he:
+            if o.get("side") == side and _d(o.get("new") or o.get("price")) == px:
+                reason = str(o.get("reason") or "HYBRID")
+                break
+        if reason is None and ae.get("action") == "PLACE" and ae.get("side") == side \
+                and _d(ae.get("qty")) == q:
+            reason = "ACCUMULATE"
+        if reason is None and any(o.get("side") == side for o in ac):
+            reason = "ADAPTIVE_COMPLETION"
+        if reason is None and pa.get("placed") is True:
+            reason = "PROFIT_ACCUM"
+        out.append({"side": side, "price": p[1], "qty": p[2], "key": key,
+                    "keys": [key], "reason": reason or "UNATTRIBUTED",
+                    "inferred": True})
+    return out
+
+
+def _fill_rows(j: dict) -> List[dict]:
+    out = []
+    for f in j.get("fills") or []:
+        if isinstance(f, dict):
+            out.append(f)
+        elif isinstance(f, list) and len(f) >= 4:
+            q, px = _d(f[1]), _d(f[2])
+            out.append({"side": f[0], "qty": f[1], "price": f[2],
+                        "client_order_id": f[3],
+                        "cost": str(q * px) if q is not None and px is not None
+                        else None})
+    return out
 
 
 def slot(market: str) -> Optional[int]:
@@ -126,6 +219,9 @@ class Window:
         self.rewards = ZERO
         self.rebates = ZERO
         self.credit_rows = 0
+        self.b_vetoes = 0
+        self.c_trace_logged = False
+        self.unattributed = 0
 
 
 def load(paths: Iterable[str], prefix: Optional[str] = None) -> Dict[str, Window]:
@@ -150,16 +246,24 @@ def load(paths: Iterable[str], prefix: Optional[str] = None) -> Dict[str, Window
                               "ask": _d(j.get("ask")),
                               "cap": (_d(led.get("filled_cost_usd")) or ZERO)
                               + (_d(led.get("resting_cost_usd")) or ZERO)})
-            for p in j.get("placed") or []:
-                if p.get("client_order_id"):
-                    win.reason_by_coid[p["client_order_id"]] = str(p.get("reason"))
+            for p in _placed_rows(j):
+                for k in p["keys"]:
+                    if k:
+                        win.reason_by_coid[k] = p["reason"]
+                if p["reason"] == "UNATTRIBUTED":
+                    win.unattributed += 1
+            for r in j.get("refused") or []:
+                rs = r.get("reason") if isinstance(r, dict) else r
+                if str(rs or "").startswith("PROFIT_LOCK"):
+                    win.b_vetoes += 1
             pa = j.get("profit_accum")
             if isinstance(pa, dict):
+                win.c_trace_logged = True
                 if pa.get("placed_kind") or pa.get("kept"):
                     win.c_proposed += 1
                 if pa.get("placed") is True:
                     win.c_placed += 1
-            for fl in j.get("fills") or []:
+            for fl in _fill_rows(j):
                 key = (fl.get("client_order_id"), str(fl.get("qty")),
                        str(fl.get("price")), str(fl.get("cost")))
                 if key in win.seen_fill:
@@ -217,6 +321,20 @@ def window_metrics(win: Window) -> Dict[str, Any]:
         up_wins = _d(st.get("yes_value")) >= D("0.5")
     out["rewards_usd"] = win.rewards if win.credit_rows else None
     out["rebates_usd"] = win.rebates if win.credit_rows else None
+    fees = None
+    reads = ((st or {}).get("sibling_feed_settlement") or {}).get("venue_order_reads")
+    if isinstance(reads, dict):
+        fees = sum((_d(r.get("commission")) or ZERO for r in reads.values()
+                    if isinstance(r, dict)), ZERO)
+    out["fees_usd"] = fees
+    out["settled_net"] = (None if out["settled_pnl"] is None else
+                          out["settled_pnl"] - (fees or ZERO)
+                          + (win.rewards if win.credit_rows else ZERO)
+                          + (win.rebates if win.credit_rows else ZERO))
+    out["capital_deployed"] = _d(st.get("cost_total")) if st else None
+    out["b_vetoes"] = win.b_vetoes
+    out["unattributed_orders"] = win.unattributed
+    out["c_trace_logged"] = win.c_trace_logged
     caps = [s["cap"] for s in win.steps]
     out["capital_peak"] = max(caps) if caps else ZERO
     out["capital_mean"] = (sum(caps) / len(caps)) if caps else ZERO
@@ -225,7 +343,8 @@ def window_metrics(win: Window) -> Dict[str, Any]:
     for a, b in zip(ts, ts[1:]):
         ct += a["cap"] * D(str((b["t"] - a["t"]).total_seconds()))
     out["capital_time"] = ct
-    out["c_active"] = win.c_placed > 0
+    out["c_active"] = win.c_placed > 0 or (
+        not win.c_trace_logged and win.abc == "C" and win.unattributed > 0)
     inv = {"UP": (ZERO, ZERO), "DOWN": (ZERO, ZERO)}
     floor_gain = ZERO
     acc_pnl = ZERO
@@ -271,7 +390,8 @@ def aggregate(rows: List[dict]) -> Dict[str, Any]:
     n = len(rows)
     agg: Dict[str, Any] = {"windows": n,
                            "settled_windows": sum(1 for r in rows if r["settled"])}
-    for k in ("settled_pnl", "matched_pnl", "residual_pnl", "c_floor_gain",
+    for k in ("settled_pnl", "matched_pnl", "residual_pnl", "fees_usd",
+              "settled_net", "capital_deployed", "c_floor_gain",
               "accum_settled_pnl", "capital_time",
               "markout_5s", "markout_30s", "markout_60s"):
         agg[k] = _sum(rows, k)[0]
@@ -282,6 +402,10 @@ def aggregate(rows: List[dict]) -> Dict[str, Any]:
     agg["capital_peak"] = max((r["capital_peak"] for r in rows), default=ZERO)
     agg["capital_mean"] = (sum(r["capital_mean"] for r in rows) / n) if n else ZERO
     agg["accum_fills"] = sum(r["accum_fills"] for r in rows)
+    agg["b_vetoes"] = sum(r["b_vetoes"] for r in rows)
+    agg["unattributed_orders"] = sum(r["unattributed_orders"] for r in rows)
+    agg["c_trace"] = ("LOGGED" if any(r["c_trace_logged"] for r in rows)
+                      else "INFERRED (STEP has no profit_accum key)")
     agg["c_activation"] = "%d/%d" % (sum(1 for r in rows if r["c_active"]), n)
     if agg["settled_windows"]:
         agg["settled_pnl_per_window"] = agg["settled_pnl"] / agg["settled_windows"]
@@ -309,23 +433,30 @@ def _fmt(v: Any) -> str:
 def render(rep: Dict[str, Any]) -> str:
     out = ["# BTC5m profit A/B/C campaign report", ""]
     out += ["> " + l for l in rep["labels"]] + [""]
-    keys = ("windows", "settled_windows", "settled_pnl", "settled_pnl_per_window",
-            "matched_pnl", "residual_pnl", "rewards", "rebates", "capital_peak",
-            "capital_mean", "capital_time", "c_activation", "c_floor_gain",
-            "accum_fills", "accum_settled_pnl", "markout_5s", "markout_30s",
-            "markout_60s")
+    keys = ("windows", "settled_windows", "matched_pnl", "residual_pnl",
+            "settled_pnl", "fees_usd", "rewards", "rebates", "settled_net",
+            "settled_pnl_per_window", "capital_deployed", "capital_peak",
+            "capital_mean", "capital_time", "b_vetoes", "c_activation",
+            "c_trace", "c_floor_gain", "accum_fills", "accum_settled_pnl",
+            "unattributed_orders", "markout_5s", "markout_30s", "markout_60s")
     out.append("| item | " + " | ".join("arm " + a for a in "ABC") + " |")
     out.append("|---|" + "---|" * 3)
     for k in keys:
         out.append("| %s | %s |" % (k, " | ".join(_fmt(rep["arms"][a].get(k))
                                                for a in "ABC")))
     out += ["", "## FCV x ABC cells (stratified)", "",
-            "| cell | windows | settled | settled_pnl | matched | residual |",
-            "|---|---|---|---|---|---|"]
+            "| cell | windows | settled | matched | residual | fees | rewards | "
+            "rebates | settled_net | capital_deployed | b_vetoes | c_activation "
+            "| c_floor_gain | accum_settled_pnl | markout_5s | markout_30s "
+            "| markout_60s |",
+            "|---|" + "---|" * 16]
     for k, a in rep["cells"].items():
-        out.append("| %s | %d | %d | %s | %s | %s |" % (
-            k, a["windows"], a["settled_windows"], _fmt(a["settled_pnl"]),
-            _fmt(a["matched_pnl"]), _fmt(a["residual_pnl"])))
+        out.append("| %s | %d | %d | %s |" % (
+            k, a["windows"], a["settled_windows"], " | ".join(_fmt(a.get(x)) for x in (
+                "matched_pnl", "residual_pnl", "fees_usd", "rewards", "rebates",
+                "settled_net", "capital_deployed", "b_vetoes", "c_activation",
+                "c_floor_gain", "accum_settled_pnl", "markout_5s",
+                "markout_30s", "markout_60s"))))
     return "\n".join(out) + "\n"
 
 

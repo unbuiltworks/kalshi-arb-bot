@@ -104,3 +104,36 @@ def test_railway_json_export_is_read(tmp_path):
     j.write_text(json.dumps({"deploy": [{"message": l} for l in p.read_text().splitlines()]}))
     assert CR.report(CR.load([str(j)]))["arms"]["C"]["settled_pnl"] == D("0.02")
     assert CR.main([str(j)]) == 0
+
+
+def test_live_tuple_format_and_fees(tmp_path):
+    """The live STEP line logs placed/fills as tuples with venue ids and no
+    reason; the publisher settlement carries commissions per venue order."""
+    mk = M % "0010"                                        # slot 2 -> C
+    s1 = {"market": mk, "utc": "2026-12-20T00:10:10+00:00", "bid": "0.50", "ask": "0.52",
+          "winwin_fcv_arm": {"mode": "ALTERNATE", "arm": "A"},
+          "hybrid_exec": {"orders": [{"side": "UP", "new": "0.50", "reason": "STRADDLE_LEG"}]},
+          "accumulation_eval": {"action": "PLACE", "side": "DOWN", "qty": "0.02",
+                                "ledger": {"filled_cost_usd": "0", "resting_cost_usd": "0"}},
+          "placed": [["UP", "0.50", "0.20", "RAWVIDX1"], ["DOWN", "0.45", "0.02", "RAWVIDX2"]],
+          "fills": [], "refused": ["PROFIT_LOCK_FLOOR"], "cancelled": ["RAWVIDX9"]}
+    s2 = dict(s1, utc="2026-12-20T00:10:20+00:00", placed=[], refused=[],
+              fills=[["UP", "0.20", "0.50", "RAWVIDX1"], ["DOWN", "0.02", "0.45", "RAWVIDX2"]])
+    pub = {"market": mk, "yes_value": "1", "settlement_pnl": "0.09", "matched_pnl": "0.011",
+           "residual_pnl": "0.079", "cost_total": "0.109", "resolution_source": "VENUE_SETTLEMENT_PX",
+           "sibling_feed_settlement": {"venue_order_ids": ["RAWVIDX1", "RAWVIDX2"],
+                                       "venue_order_reads": {"RAWVIDX1": {"commission": "0.001"},
+                                                             "RAWVIDX2": {"commission": "0"}}}}
+    p = tmp_path / "live.txt"
+    p.write_text("\n".join(["L5_BTC5M_STEP " + json.dumps(s1), "L5_BTC5M_STEP " + json.dumps(s2),
+                            "L5_LIVE_SETTLED " + json.dumps(pub)]))
+    rep = CR.report(CR.load([str(p)]))
+    c = rep["arms"]["C"]
+    assert c["fees_usd"] == D("0.001") and c["settled_net"] == D("0.089")
+    assert c["capital_deployed"] == D("0.109") and c["b_vetoes"] == 1
+    assert c["accum_fills"] == 1 and c["accum_settled_pnl"] == D("-0.009")
+    assert c["unattributed_orders"] == 0 and c["c_activation"] == "0/1"
+    assert c["c_trace"].startswith("INFERRED")
+    blob = json.dumps(rep, default=str) + CR.render(rep)
+    assert "RAWVIDX" not in blob
+    assert "RAWVIDX" not in json.dumps(list(CR.iter_lines([str(p)])))

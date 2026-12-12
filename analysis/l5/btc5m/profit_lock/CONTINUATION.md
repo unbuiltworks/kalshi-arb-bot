@@ -1,65 +1,51 @@
-# BTC5m profit A/B/C: continuation after a 24-window campaign (procedure only)
+# BTC5m profit A/B/C: iteration plan after a 24-window campaign on 531a4aad
 
-Nothing here authorizes a next campaign. Every continuation, stop or adjustment needs the owner's own words, naming an exact SHA, T0, hard expiry and limits. **No automatic relaunch:**
-* the lane does not repeat itself after completion or a crash (money-moving sessions fail closed);
-* nothing in this procedure schedules one;
-* the chained successor handover is not in the release and stays **OFF** unless the owner separately approves it for an exact SHA.
+Procedure only. Nothing here authorises a campaign. **Every campaign needs the owner's explicit approval, in the owner's own words, for an exact SHA, T0, hard expiry and limits. There is no automatic relaunch:** the lane does not repeat itself after completion or a crash, nothing here schedules one, and the chained successor handover stays OFF.
 
-## 1. Within minutes of completion (prepare, do not apply)
+## 1. Timeline (targets measured from the hard expiry X)
 
-1. **Confirm it ended.** Look for `L5_BTC5M_CAMPAIGN_ENDED`, or a terminal halt (`CAMPAIGN_LOSS_EXHAUSTED` / `CONSECUTIVE_LOSS_STOP` / hard expiry), and then no further `L5_BTC5M_STEP` lines with `placed` non-empty.
-2. **Pull the logs** with read-only get-logs, in 30-minute slices covering T0−5 min to hard expiry + 15 min:
-   * the lane's STEP, CLOSE and SETTLE_RECON lines;
-   * the publisher's `L5_LIVE_SETTLED` and any `L5_REWARD_CREDITED` / `L5_REBATE_CREDITED` lines.
-3. **Run the report:** `python3 analysis/l5/btc5m/profit_lock/campaign_report.py <slices…> > report.md`. Ids are sanitized on read, so the report can be committed. Raw logs are never committed.
-4. **Draft the successor package.** Choose `PACKAGE_FULL.md` or `PACKAGE_REDUCED.md` according to §2.1. Run the exact generator command with:
-   * a **new** campaign id, `btc5m-pabc24-<date>-<HHMM>z` (or `pabc24r-` for reduced);
-   * a new T0 and hard expiry = T0 + 120 min;
-   * a fresh `--day-realized-usd`;
-   * fresh nonces, which the generator makes.
+| step | target | done when |
+|---|---|---|
+| 1. Confirm the end | X + 5 min | `L5_BTC5M_CAMPAIGN_ENDED` or a terminal halt (hard expiry, `CAMPAIGN_LOSS_EXHAUSTED`, consecutive-loss stop); no later STEP with `placed`; watchdog sweep `open_orders` 0 |
+| 2. Settlement audit (publisher venue walk) | X + 30 min | every window has publisher `L5_LIVE_SETTLED` with `VENUE_SETTLEMENT_PX` / `MARKET_STATE_EXPIRED`; lane ledger agrees within 0.005; positions redeemed; missing windows listed by slug (do not proceed with any missing) |
+| 3. Campaign report | X + 40 min | `tools/run_report.sh <raw_dir> report.md` on read-only get-logs slices (lane STEP/CLOSE/SETTLE_RECON, T0−5 to X+15, 35-min slices; publisher settled/credited lines). Commit only the report |
+| 4. Decision memo | X + 60 min | §2 applied, with the per-arm and per-cell tables and the fresh-check figures |
+| 5. Next package | X + 75 min | the successor command (§3) dry-run with `ok: true`, kept in scratch, waiting for approval |
+| 6. Earliest next T0 | approval + 30 min | owner approval received; deploy sequence of `CAMPAIGN_531a4aad.md` §7 |
 
-   Keep the output local or in a scratch directory. It is not applied until the owner approves.
+## 2. What decides continue, adjust or stop (settled evidence only)
 
-## 2. Fresh checks (all required; none is carried over from the previous campaign)
+Labels: settled = venue settlement. Rewards and rebates count only when credited. 24 windows (8 per arm, 4 per cell) cannot separate the arms; P&L alone is never a reason to continue or stop.
 
-1. **Headroom:**
-   * full package: H ≥ 2.50 + E + R;
-   * reduced package: L = H − E − R − 0.50, with L ≥ 0.15.
+**Stop** (no successor) if any of:
+* an execution defect: a non-maker fill, an order outside the approved windows or slugs, a cap exceeded, an UNCERTAIN order that does not reconcile, a boot or first-STEP config mismatch, `UPSIDE_SPEND` anywhere;
+* the settlement audit fails or a window cannot be settled;
+* headroom below the reduced minimum (`H − E − R − 0.50 < 0.15`) or snapshot not RECONCILED;
+* cumulative settled net across A/B/C campaigns on this SHA ≤ −(sum of approved campaign budgets) / 2, i.e. losses running at half the budget or worse.
 
-   Use a fresh RECONCILED snapshot, and quote its sequence and content_sha256.
-2. **Reconciliation:** no UNCERTAIN order, no foreign or unreconciled exposure, and **zero open orders** on the account.
-3. **Watchdog:** a fresh `L5_WATCHDOG_SWEEP` after the watchdog is set to the new hard expiry, showing `halt` null. The pre-arm watchdog gate re-checks this at lane boot.
-4. **Settlement audit of the previous campaign:**
-   * every window has a venue settlement (`VENUE_SETTLEMENT_PX`, `MARKET_STATE_EXPIRED`), and the lane ledger agrees within 0.005;
-   * all remaining positions are redeemed or settled;
-   * rewards and rebates are stated as credited or "unconfirmed".
-5. **Variable set:** PACKAGE_FULL §3C/§3D still hold. Compare names and values against the e98e399a snapshot. No variable from any other campaign may remain.
-6. **Suite:** if the code changed, no new failures against the 43-id baseline. If the SHA is the same, the previous result stands.
+**Continue unchanged** (same SHA, same package) if execution was clean and the audit passed.
 
-## 3. Decision criteria (each needs owner authorization)
+**Adjust** (each a separate owner decision; parameters already in the package only, no new variants, no raised limit, no taker):
+* **arm weights:** drop an arm (rotation over the remaining two) only after a pre-registered rule over pooled settled windows across campaigns: the arm's mean settled net per window is below the best arm's by more than 2 standard errors with ≥ 24 settled windows per arm;
+* **clip** within existing limits (≤ 0.05; never above);
+* **FCV** fixed (`ON` or `OFF`) or `ALTERNATE`;
+* **budget:** full ↔ reduced per headroom (`CAMPAIGN_531a4aad.md` §11).
 
-**Stop** (recommend stopping, and do not prepare a successor) if any of these holds:
-* an execution defect: a non-maker fill, an order outside the approved windows, a cap exceeded, an UNSETTLED/UNCERTAIN order that does not reconcile, a boot config mismatch, or UPSIDE_SPEND appearing anywhere;
-* the settlement audit fails;
-* headroom is below the reduced minimum (L < 0.15).
+## 3. Successor package (ready to generate)
 
-**Continue unchanged** (same SHA, same package type) if execution was clean and the audit passed. Small-sample P&L is **not** a reason to continue or to stop: 24 windows cannot distinguish the arms.
+`CAMPAIGN_531a4aad.md` §2 command with a **new** campaign id (`btc5m-pabc24-<date>-<HHMM>z`, `pabc24r-` if reduced), new T0 ≥ approval + 30 min, hard expiry T0 + 120 min, fresh `--day-realized-usd`, and any approved adjustment from §2. The generator makes fresh nonces; never reuse a document. Variable set = §3 of that file, updated only by the approved adjustment.
 
-**Adjust.** Only these adjustments are allowed, and each is a separate owner decision:
-* full to reduced, when headroom fell;
-* reduced to full, when H ≥ 2.50 + E + R;
-* fix FCV to one value (PREARM_VERIFICATION §2);
-* drop an arm only after a pre-registered criterion over accumulated settled windows across campaigns.
+## 4. Fresh checks, every time (none carried over)
 
-No new strategy variants, no raised limits, and no taker activation.
+1. Snapshot RECONCILED, fresh, hash-valid; quote `sequence` and `content_sha256`.
+2. Headroom: full `H ≥ 2.50 + E + R`; reduced `L = H − E − R − 0.50 ≥ 0.15`.
+3. Reconciliation: no UNCERTAIN order, no foreign/unreconciled exposure, 0 open orders.
+4. Watchdog: sweep after it is set to the new hard expiry: `halt` null, `open_orders` 0, registries OK.
+5. Ceiling 100 on publisher and lane.
+6. Previous campaign's settlement audit complete (§1 step 2).
+7. Variable set: §3C/§3E names and values against the e98e399a snapshot; nothing left over from another campaign.
+8. Suite: if the SHA changed, no new failures against the 43-id baseline; otherwise the earlier result stands.
 
-## 4. Handover record
+## 5. Handover record (post only when asked)
 
-For the owner, write:
-* the campaign id and SHA;
-* the windows run and settled;
-* the per-arm report table and the stop reason;
-* the four fresh-check results with figures;
-* the proposed successor command, with placeholders filled and nonces redacted.
-
-Post it only when asked. Nothing is armed until the owner approves.
+Campaign id and SHA; windows run and settled; per-arm and per-cell report tables; stop reason; the fresh-check figures; the proposed successor command with nonces redacted. Nothing is armed until the owner approves.
