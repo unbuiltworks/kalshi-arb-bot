@@ -103,6 +103,23 @@ DEFAULTS: Dict[str, Decimal] = {
     #                   (best-scoring side, clip-sized, same caps); 0
     #                   (default) -> openings stay with the controller.
     "lot_completion": D("0"), "open_from_flat": D("0"),
+    # OFFLINE ABLATION SWITCHES (owner #251, 2026-12-12), default 1 = the
+    # behaviour above unchanged; 0 disables one component:
+    # refresh=0     no cancel/requote and no repricing of controller orders;
+    # replenish=0   no layer-originated adds (extension or completion);
+    # dynsize=0     sizes stay at the controller / clip / residual quantity.
+    "refresh": D("1"), "replenish": D("1"), "dynsize": D("1"),
+    # CANDIDATE (default OFF): inventory-aware RESIDUAL BUDGET with
+    # side-specific replenishment.  resid_budget > 0 (USD) bounds the
+    # prospective unmatched cost (C._prospective_unmatched_usd, every
+    # resting and queued order counted) of any order that would ADD to the
+    # heavy side or open a new imbalance, by
+    #     budget(t) = resid_budget * max(resid_taper, t_left / 300).
+    # The light (completing) side is never limited by it; heavy-side
+    # layer adds are sent only within it; a controller order is shrunk to
+    # fit (never below min_qty, never dropped, never enlarged).  It sits
+    # inside straddle_max_unmatched_usd and every other cap.
+    "resid_budget": D("0"), "resid_taper": D("0.25"),
 }
 BOUNDS: Dict[str, Tuple[Decimal, Decimal]] = {
     "adverse": (ZERO, D("0.2")), "p_touch": (D("0.01"), ONE),
@@ -116,6 +133,8 @@ BOUNDS: Dict[str, Tuple[Decimal, Decimal]] = {
     "max_adds": (ZERO, D("50")), "min_t_left_s": (ZERO, D("300")),
     "search_ticks": (ONE, D("30")), "max_book_age_s": (ONE, D("120")),
     "lot_completion": (ZERO, ONE), "open_from_flat": (ZERO, ONE),
+    "refresh": (ZERO, ONE), "replenish": (ZERO, ONE), "dynsize": (ZERO, ONE),
+    "resid_budget": (ZERO, D("0.40")), "resid_taper": (ZERO, ONE),
 }
 
 
@@ -304,6 +323,30 @@ def fit_caps(side, px, qty, *, inv, base: List[tuple], room, params,
     return None, last
 
 
+def resid_budget_usd(t_in: Decimal, cfg) -> Optional[Decimal]:
+    """Residual budget at t_in (None = candidate OFF)."""
+    b = cfg.get("resid_budget", ZERO)
+    if b <= 0:
+        return None
+    left = max(ZERO, min(ONE, (WINDOW_S - t_in) / WINDOW_S))
+    return b * max(cfg.get("resid_taper", ZERO), left)
+
+
+def adds_residual(side: str, inv) -> bool:
+    """True when a fill on `side` would increase (or open) the imbalance."""
+    return inv[side][0] >= inv[other(side)][0]
+
+
+def fit_budget(side, px, qty, *, inv, base, budget, C, mn) -> Decimal:
+    """Largest x <= qty (step mn) whose prospective unmatched cost with
+    `base` outstanding stays within budget; mn when nothing fits."""
+    rd = [{"side": s, "price": p, "qty": q} for s, p, q in base]
+    x = _floor_step(qty, mn)
+    while x > mn and C._prospective_unmatched_usd(side, px, x, inv, rd) > budget:  # noqa: SLF001
+        x -= mn
+    return max(x, mn)
+
+
 # ---------------------------------------------------------------- pricing
 def best_price(side, qty, *, inv, raw_inv, bid, ask, p_up, t_in, cfg,
                pair_cap, fee, completing: bool, use_lots: bool = True):
@@ -422,7 +465,13 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
 
     # ---- 1. quote refresh
     new_cancels = []
-    for r in rest:
+    do_refresh = cfg["refresh"] == ONE
+    do_repl = cfg["replenish"] == ONE
+    do_size = cfg["dynsize"] == ONE
+    budget = resid_budget_usd(t_in, cfg)
+    if budget is not None:
+        tr["resid_budget"] = _q(budget)
+    for r in (rest if do_refresh else []):
         side, rid = r["side"], r["id"]
         prev = st["touch"].get(rid)
         st["touch"][rid] = touch[side]
@@ -496,9 +545,9 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
         cur = score(side, px, q0, inv=inv, bid=bid, ask=ask, p_up=pu,
                     t_in=t_in, cfg=cfg)
         npx, sc = px, cur
-        if bp is not None and bp[1] - cur >= cfg["min_gain"]:
+        if do_refresh and bp is not None and bp[1] - cur >= cfg["min_gain"]:
             npx, sc = bp[0], bp[1]
-        mult = size_mult(sc, q0, cfg)
+        mult = size_mult(sc, q0, cfg) if do_size else ONE
         tgt = q0 * mult
         dep = _depth(side, bk)
         if dep is not None and dep > 0 and mult > ONE:
@@ -513,6 +562,12 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
         wl = _d(getattr(params, "straddle_max_window_loss_usd", ZERO)) or ZERO
         if (um <= 0 or wl <= 0) and tgt > q0:
             tgt = q0
+        if budget is not None and adds_residual(side, inv):
+            mnq = _d(getattr(params, "min_qty", None)) or TICK
+            tgt = min(tgt, fit_budget(side, npx, min(tgt, q0), inv=inv,
+                                      base=base_rest + queued, budget=budget,
+                                      C=C, mn=mnq))
+            rec["budget"] = _q(budget)
         x, why = fit_caps(side, npx, tgt, inv=inv, base=base_rest + queued,
                           room=room, params=params, C=C, w_ref=w_ref)
         if x is None:
@@ -575,7 +630,9 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
         if rl == "OPEN" and side not in replace and side != open_side:
             continue                              # openings stay with the controller
         why = None
-        if side in sides_busy:
+        if not do_repl and side not in replace:
+            why = "REPLENISH_OFF"
+        elif side in sides_busy:
             why = "SIDE_BUSY"
         elif max_live is not None and n_live + sum(
                 1 for o in out if isinstance(o, dict) and o.get("op") == "PLACE") >= max_live:
@@ -615,7 +672,7 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
             tr["adds"].append(dict(rec, act="REPLACEMENT_DROPPED_NEG_SCORE", score=_q(bp[1])))
             continue
         npx, sc, cq = bp
-        tgt = q0 * size_mult(sc, q0, cfg)
+        tgt = q0 * (size_mult(sc, q0, cfg) if do_size else ONE)
         if rl == "COMPLETE":
             tgt = min(tgt, cq or ZERO) if cq else ZERO
         dep = _depth(side, bk)
@@ -631,6 +688,14 @@ def _apply(decision, tr, *, cfg, C, market, bk, bid, ask, inv, raw_inv, rest,
         if x is None:
             tr["adds"].append(dict(rec, act="NO_FIT", binding=bwhy, px=str(npx)))
             continue
+        if budget is not None and rl != "COMPLETE" and adds_residual(side, inv):
+            rd = [{"side": s, "price": p, "qty": q} for s, p, q in base_rest + queued]
+            mnq = _d(getattr(params, "min_qty", None)) or TICK
+            x = fit_budget(side, npx, x, inv=inv, base=base_rest + queued,
+                           budget=budget, C=C, mn=mnq)
+            if C._prospective_unmatched_usd(side, npx, x, inv, rd) > budget:  # noqa: SLF001
+                tr["adds"].append(dict(rec, act="RESID_BUDGET", budget=_q(budget)))
+                continue
         reason = (replace[side]["reason"] if side in replace
                   else COMPLETION if rl == "COMPLETE" else LEG)
         out.append({"op": "PLACE", "side": side, "price": npx, "qty": x,
