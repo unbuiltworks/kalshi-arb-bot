@@ -33,7 +33,7 @@ simulated results apart from venue-confirmed ones.
    windows carry information, and only these two exclude zero: patient beats immediate completion, and
    unrestricted accumulation is worse.
 5. **Implementation:** `L5_BTC5M_WINWIN_SEED` is a two-sided seed with protected accumulation. It is a
-   default-OFF mode inside the existing executor, implemented and tested at **749f362f0c4538f841f089d2139f879c92ec8619**.
+   default-OFF mode inside the existing executor, implemented and tested at **5619fd818d20c3a7f22180fb9ac29f39fe0ef196**.
    Its default budget is PCT (retain 0.5, seed 6 ticks below the bid, swing 0.20), which was the
    best-supported variant on held-out, though not significantly.
 6. **Recommendation.** No rule here is proven, and the absolute simulated EV is negative. It merits at most
@@ -154,7 +154,7 @@ They are positive over 4.1 days, but the CI includes zero, and their one-sided w
 they fill orders is INFERRED (mostly maker). This study cannot reproduce their opening execution. Their
 opening lots carry no edge, which matches section 2.
 
-## 5. Implementation (`src/l5_btc5m_winwin_seed.py`, executor hook `_winwin_step`; SHA 749f362f0)
+## 5. Implementation (`src/l5_btc5m_winwin_seed.py`, executor hook `_winwin_step`; SHA 5619fd818)
 
 * **Flag:** `L5_BTC5M_WINWIN_SEED=ON`, with parameters in `L5_BTC5M_WINWIN_SEED_PARAMS` (JSON, bounded).
   Unset or any other value leaves the executor exactly as it was; this is tested as flag-OFF parity.
