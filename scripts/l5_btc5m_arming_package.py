@@ -290,6 +290,23 @@ def profit_abc_vars(enabled, retain=None, accum=False, upside_spend="1"):
                 {"upside_spend": 0}, sort_keys=True)}
 
 
+def winwin_phased_vars(enabled, *, profit_abc=False, profit_accum=False,
+                       selective_taker=False, hybrid=None):
+    """{} unless enabled. The phased Win-Win mode (src/l5_btc5m_winwin_seed.py,
+    phased=1, every other parameter at its module default): maker-only, it
+    owns every new PLACE of the market. Exclusive with the other placing
+    modes and with any taker path (refuses the package otherwise)."""
+    if not enabled:
+        return {}
+    if profit_abc or profit_accum or selective_taker or hybrid:
+        raise SystemExit("--winwin-phased is maker-only and exclusive with "
+                         "--profit-abc / --profit-accum / --selective-taker"
+                         " / --hybrid")
+    return {"L5_BTC5M_WINWIN_SEED": "ON",
+            "L5_BTC5M_WINWIN_SEED_PARAMS": json.dumps({"phased": 1},
+                                                       sort_keys=True)}
+
+
 def build(t0: dt.datetime, campaign_id: str, deployment: str,
           issued: dt.datetime, n: int = N_WINDOWS,
           completion: bool = True, accumulation: bool = False,
@@ -783,13 +800,23 @@ def main(argv=None) -> int:
     ap.add_argument("--profit-abc", action="store_true",
                     help="emit L5_BTC5M_PROFIT_ABC=ROTATE (per-window A/B/C; "
                          "exclusive with the single-arm profit flags)")
+    ap.add_argument("--winwin-phased", action="store_true",
+                    help="emit L5_BTC5M_WINWIN_SEED=ON with phased=1 "
+                         "(maker-only; exclusive with the other placing "
+                         "modes and any taker path)")
     a = ap.parse_args(argv)
+    _ww_vars = winwin_phased_vars(a.winwin_phased,
+                                  profit_abc=a.profit_abc,
+                                  profit_accum=a.profit_accum,
+                                  selective_taker=a.selective_taker,
+                                  hybrid=a.hybrid)
     _abc_vars = profit_abc_vars(a.profit_abc, a.profit_lock_retain,
                                 a.profit_accum, a.profit_accum_upside_spend)
     _pl_vars = profit_lock_vars(a.profit_lock_retain)
     _pl_vars.update(profit_accum_vars(a.profit_accum, a.profit_lock_retain,
                                       a.profit_accum_upside_spend))
     _pl_vars.update(_abc_vars)
+    _pl_vars.update(_ww_vars)
     if a.accumulation_all:
         if a.accumulation:
             raise SystemExit("--accumulation and --accumulation-all are "

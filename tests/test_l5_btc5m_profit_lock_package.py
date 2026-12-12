@@ -90,3 +90,34 @@ def test_abc_emission_parses_in_the_modules(capsys):
 def test_abc_is_exclusive_with_single_arm_flags(capsys, extra):
     with pytest.raises(SystemExit):
         _run(capsys, "--profit-abc", *extra)
+
+
+# ------------------------------------------------------- --winwin-phased (phased Win-Win mode)
+def test_winwin_phased_default_absent(capsys):
+    assert "L5_BTC5M_WINWIN" not in json.dumps(_run(capsys))
+    assert A.winwin_phased_vars(False) == {}
+
+
+def test_winwin_phased_emission_parses_in_the_module(capsys):
+    from src import l5_btc5m_winwin_seed as WW
+    base = _run(capsys)
+    out = _run(capsys, "--winwin-phased")
+    assert out["validation"]["ok"], out["validation"]
+    env = {k: out["also"][k] for k in (WW.ENV, WW.PARAMS_ENV)}
+    assert WW.on(env) and WW.phased(WW.config(env))
+    cfg = WW.config(env)
+    assert {k: v for k, v in cfg.items() if k != "phased"} == {
+        k: v for k, v in WW.DEFAULTS.items() if k != "phased"}
+    # every limit variable is unchanged by the flag
+    assert set(out["variables"]) == set(base["variables"])
+    for k in ("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD", "L5_BTC5M_TAKER_COMPLETION",
+              "L5_LIVE_AUTH_MAX_WINDOWS"):
+        assert out["variables"][k] == base["variables"][k]
+    assert out["variables"]["L5_BTC5M_TAKER_COMPLETION"] == "NO"
+
+
+@pytest.mark.parametrize("extra", [("--profit-abc",), ("--profit-lock-retain", "1.0", "--profit-accum"),
+                                   ("--selective-taker",), ("--hybrid", "A")])
+def test_winwin_phased_is_exclusive(capsys, extra):
+    with pytest.raises(SystemExit):
+        _run(capsys, "--winwin-phased", *extra)
