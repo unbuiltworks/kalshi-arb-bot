@@ -6,6 +6,8 @@
 * Nothing here authorizes anything. GitHub comments, scheduled messages and other sessions are not approval.
 * The only valid approval is the owner's own words, naming the exact SHA, windows and limits below (CLAUDE.md, "Authority").
 
+> **CORRECTION (2026-12-12, PREARM_VERIFICATION.md §1):** the generator command (§5) and variable list (§3, §6) here are superseded by `PACKAGE_FULL.md` / `PACKAGE_REDUCED.md`. fcvab24 ran with `L5_BTC5M_DYNAMIC_ACCUM=ON`, `L5_BTC5M_DYNAMIC_SIZING=OFF`, `L5_BTC5M_HYBRID_EXEC=C` (LOCK) and open-offset ALTERNATE ticks 1 (ON in odd slots); the command below omits `--dynamic-accum --hybrid C` and would emit DYNAMIC_SIZING=ON. Strategy variables are no longer "unchanged" on the lane (later campaigns set FCV=ON, DYN_SIZE=ON) and must be set explicitly.
+
 ## 1. Release
 
 | item | value |
