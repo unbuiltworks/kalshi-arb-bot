@@ -79,15 +79,20 @@ line itself, and never put it in shell history.
 for kind in depth trades; do
   curl --fail --silent --show-error --compressed \
     -H @<(printf 'Authorization: Bearer %s\n' "$L5_RECORDER_EXPORT_TOKEN") \
-    "https://<recorder-host>/calib-export?kind=${kind}&start=2026-12-10T23:00:00Z&end=2026-12-11T07:00:00Z" \
+    "http://<recorder-host>/calib-export?kind=${kind}&start=2026-12-10T23:00:00Z&end=2026-12-11T07:00:00Z" \
     -o "calib_${kind}_20261210T23_20261211T07.jsonl" || echo "INCOMPLETE ${kind}"
 done
 ```
 
 Run the two kinds one after the other: a second export at the same time gets a
 429. At 2 MB/s, 8 h of data takes a few minutes. Treat a curl error as an
-incomplete file and rerun the request. `<recorder-host>` is the recorder's
-existing reachable address. This change adds no new domain.
+incomplete file and rerun the request. `<recorder-host>` is NOT a public URL:
+the recorder has no public domain. It is the private hostname
+`pmus-ws-evidence-recorder.railway.internal:<port>` (port =
+`PMUS_WS_STATUS_PORT`, else `PORT`, else the code default), over plain
+`http://`, reachable only from another service in the same project and
+environment. This change adds no new domain. Superseded by the bucket upload
+in `UPLOAD_RELEASE.md`; unset `L5_RECORDER_EXPORT_TOKEN`.
 
 ## Rollback
 
