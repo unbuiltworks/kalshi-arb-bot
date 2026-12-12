@@ -197,3 +197,12 @@ def test_option1_off_and_shadow_still_require_legacy_gate(monkeypatch, mode,
     # a VA block that would pass under ENFORCE changes nothing here
     r = read(shares=ALONE["btc5m"], venue_basis=vb)
     assert r["ok"] is False and r["reason"] == code
+
+
+def test_owner_authorized_ceiling_is_100():
+    # Owner approval 2026-12-12: lifetime loss ceiling $85 -> $100.
+    assert VA.AUTHORIZED_CEILING_USD == D("100")
+    assert block(now=NOW, ceiling="100").get("reason") != \
+        "CEILING_ABOVE_AUTHORIZED"
+    assert block(now=NOW, ceiling="100.01")["reason"] == \
+        "CEILING_ABOVE_AUTHORIZED"

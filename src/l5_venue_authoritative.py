@@ -45,7 +45,7 @@ ANCHOR_UTC = "2026-11-16T00:11:52Z"
 ANCHOR_CASH_USD = D("338.3456")
 #: the authorized lifetime ceiling. A published ceiling above it refuses; a
 #: lower one is honoured (tighter is always allowed).
-AUTHORIZED_CEILING_USD = D("85")
+AUTHORIZED_CEILING_USD = D("100")
 
 #: lane switch: OFF (default) | SHADOW (report only) | ENFORCE
 LANE_MODE_ENV = "L5_VENUE_AUTHORITATIVE"
