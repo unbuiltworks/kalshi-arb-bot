@@ -418,6 +418,13 @@ STRATEGY_BY_REASON = {
     "LATE_FAVORITE": "LATE_FAVORITE",
     #: the accumulation arm (default off): its own envelope strategy
     C.ACCUM_REASON: C.ACCUM_STRATEGY,
+    #: the Win-Win seed / PAIR mode (src/l5_btc5m_winwin_seed.py) is
+    #: inventory accumulation. Unmapped it was UNKNOWN, and a persistent
+    #: envelope (strategies STRADDLE, ACCUMULATE) refused every one of its
+    #: orders ENVELOPE:STRATEGY_NOT_AUTHORIZED once the lane was armed
+    #: (fix2, found driving the production path, 2026-12-12). It is
+    #: authorized only where the owner's envelope lists ACCUMULATE.
+    "WINWIN_SEED": C.ACCUM_STRATEGY,
 }
 UNATTRIBUTED = "UNKNOWN"
 
@@ -5552,6 +5559,39 @@ class Btc5mExecutor:
         self._place(market, op, now, report)
         tr["placed"] = len(report["placed"]) > n
 
+    def _winwin_bound_cfg(self, cfg: Dict[str, Any],
+                          tr: Dict[str, Any]) -> Dict[str, Any]:
+        """THE OWNER'S WINDOW LIMITS BIND THE WIN-WIN SEED TOO (fix2).
+
+        The seed sizes every add so the any-subset reserved floor (min over
+        outcomes of payoff minus all-in cost, every outstanding order
+        filled or not) stays >= -seed_downside_usd before protection and
+        >= -downside_usd in DOWNSIDE mode. Its module defaults (0.60 /
+        0.10) were applied as-is, so with the lane's
+        L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD=0.40 and
+        L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD=0.50 a no-reversal window
+        could reach a $0.599 worst case (found driving the production
+        path). Here both downside budgets are clamped to the smaller of
+        the configured unmatched and window-loss limits (each only when
+        set, > 0). It can only TIGHTEN: a smaller module value is kept.
+        Any-subset floor >= -L is exactly `cost - min(UP, DOWN) <= L` over
+        every subset, the straddle's WINDOW_LOSS_CEILING definition."""
+        lims = [x for x in (
+            straddle_max_unmatched_usd(
+                getattr(self.params, "straddle_max_unmatched_usd", ZERO)),
+            straddle_max_window_loss_usd(
+                getattr(self.params, "straddle_max_window_loss_usd", ZERO)))
+            if x is not None and x > ZERO]
+        if not lims:
+            return cfg
+        lim = min(lims)
+        out = dict(cfg)
+        for k in ("seed_downside_usd", "downside_usd"):
+            if out.get(k) is not None and out[k] > lim:
+                out[k] = lim
+        tr["downside_limit_usd"] = str(lim)
+        return out
+
     def _winwin_step(self, market: str, now: Optional[dt.datetime],
                      t_in_window_s: Any, report: Dict[str, Any]) -> None:
         """WIN-WIN SEED MODE (only with L5_BTC5M_WINWIN_SEED=ON).
@@ -5578,6 +5618,8 @@ class Btc5mExecutor:
                   and r.get("state") in OPEN]
         st_ = self._profit_lock_state(market)
         cfg = WW.config()
+        if cfg != WW.INVALID:
+            cfg = self._winwin_bound_cfg(cfg, tr)
         prop = None
         if not st_.get("ok"):
             tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
@@ -5605,6 +5647,32 @@ class Btc5mExecutor:
                 qty=st_["qty"], cost=st_["cost"], pending=st_["pending"],
                 fills=st_["fills"], t_in_window_s=t_in_window_s, cfg=cfg,
                 book=dict(_bk) if isinstance(_bk, Mapping) else None)
+        #: PER-SIDE CEILING (fix2): when L5_BTC5M_STRADDLE_MAX_SIDE_USD is
+        #: set, a seed buy is shrunk so that side's filled cost plus every
+        #: outstanding order of that side plus this one stays within it;
+        #: below the minimum it is withdrawn. Only ever tightens.
+        if prop is not None and st_.get("ok"):
+            _sc = straddle_max_side_usd(
+                getattr(self.params, "straddle_max_side_usd", ZERO))
+            if _sc is not None and _sc > ZERO:
+                _sd = prop["side"]
+                _com = (_dec(st_["cost"].get(_sd)) or ZERO) + sum(
+                    ((_dec(p_[1]) or ZERO) * (_dec(p_[2]) or ZERO))
+                    for p_ in st_["pending"] if p_[0] == _sd)
+                _px = _dec(prop["price"]) or ZERO
+                _room = _sc - _com
+                if _px > ZERO and prop["qty"] * _px > _room:
+                    _q = (max(ZERO, _room) / _px).quantize(
+                        D("0.01"), rounding=ROUND_DOWN)
+                    tr["side_cap"] = {"cap_usd": str(_sc),
+                                      "committed_usd": str(_com),
+                                      "qty_before": str(prop["qty"]),
+                                      "qty_after": str(_q)}
+                    if _q < (cfg.get("min_qty") or D("0.01")):
+                        tr["why"] = "SIDE_CAP"
+                        prop = None
+                    else:
+                        prop = dict(prop, qty=_q)
         if (prop is not None and st_.get("ok") and cfg != WW.INVALID
                 and WW.reserve_breach(qty=st_["qty"], cost=st_["cost"],
                                       pending=st_["pending"],

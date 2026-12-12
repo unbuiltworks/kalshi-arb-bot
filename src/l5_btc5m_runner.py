@@ -5358,6 +5358,22 @@ class Session:
                 break
             self.sleep(wait)
         self.t.cancel_owner_oracle = self.ex.owns_venue_order_id
+        #: READINESS: EVERY SUBMISSION GATE, BEFORE THE ARM (fail closed).
+        #: Live 2026-12-12 (cf7ec2d79): transport preflight PASSED and the
+        #: transport armed while the executor refused every order
+        #: NOT_ARMED (L5_BTC5M_LIVE absent). A blocker here makes the
+        #: preflight FAILED, names every blocker, and the transport is not
+        #: armed. See src/l5_btc5m_readiness.py.
+        readiness = None
+        if (pf or {}).get("preflight") == "PASSED":
+            readiness = self._readiness()
+            if not readiness.get("ready"):
+                pf = dict(pf or {})
+                pf["preflight"] = "FAILED"
+                pf["checks"] = list(pf.get("checks") or ()) + [
+                    {"check": "readiness:%s" % b, "passed": False,
+                     "blocking": True}
+                    for b in readiness.get("blockers") or ()]
         self.last_preflight = pf
         armed = False
         arm_error = None
@@ -5375,12 +5391,45 @@ class Session:
                "preflight_failed": self._failed_checks(pf),
                "preflight_attempts": attempts,
                "transport_armed": armed, "arm_error": arm_error,
+               "readiness_blockers": (None if readiness is None
+                                      else readiness.get("blockers")),
+               "executor_arming_refusal": self._executor_refusal_now(),
                # the owner's per-class submission budgets, BEFORE the
                # window is spent finding out that one of them binds
                "submission_budget": submission_budget(),
                "window_start_utc": ws.isoformat()}
         self._log("L5_BTC5M_START", rep)
         return rep
+
+    #: gates the readiness check at the window start does not repeat:
+    #: `pmus_arm_token` is enforced by the transport's own `arm()` (it
+    #: raises unless PMUS_Q1_LIVE=YES and PMUS_Q1_ARM equals the session
+    #: id), so a missing token already leaves the transport unarmed.
+    READINESS_DELEGATED = frozenset({"pmus_arm_token"})
+
+    def _readiness(self) -> Dict[str, Any]:
+        """The readiness check for this window, never raising (an error is
+        itself a blocker)."""
+        from src import l5_btc5m_readiness as READY
+        try:
+            r = READY.evaluate(market=self.market, now=self._now(),
+                               executor=self.ex, require_armed_state=True)
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            return {"ready": False,
+                    "blockers": ["readiness:ERROR:%s" % type(exc).__name__]}
+        bl = [b for b in r.get("blockers") or ()
+              if b.split(":", 1)[0] not in self.READINESS_DELEGATED]
+        return dict(r, ready=not bl, blockers=bl)
+
+    def _executor_refusal_now(self) -> Any:
+        """The executor's own arming_refusal at the start (reported in
+        L5_BTC5M_START so a lane that cannot submit says so at boot)."""
+        try:
+            return self.ex.arming_refusal(self.market, self._now())
+        except Exception as exc:                               # noqa: BLE001
+            return "ERROR:%s" % type(exc).__name__
 
     def _preflight_once(self) -> Dict[str, Any]:
         """One preflight. The transport RAISES on any failed gate and keeps

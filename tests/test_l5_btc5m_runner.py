@@ -298,9 +298,15 @@ def test_no_owner_approval_means_no_orders_even_fully_armed(tmp_path,
     monkeypatch.delenv(CA.APPROVAL_ENV)
     rep = rig.session.run()
     assert rig.venue.sent == [] and rep["submitted"] == 0
+    # fix2: the readiness check at the window start now refuses the arm on
+    # the missing approval, so the transport never arms (fail closed
+    # earlier than the per-order claim, which still refuses too)
+    start = rig.kinds("L5_BTC5M_START")[0]
+    assert start["transport_armed"] is False
+    assert any(b.startswith("campaign_approval:")
+               for b in start["readiness_blockers"])
     refused = [r for e in rig.kinds("L5_BTC5M_STEP") for r in e["refused"]]
-    assert refused and all(r == "AUTHORIZATION:BTC5M_APPROVAL_ABSENT"
-                           for r in refused)
+    assert all(r == "AUTHORIZATION:BTC5M_APPROVAL_ABSENT" for r in refused)
 
 
 def test_a_market_outside_the_series_never_starts(tmp_path, monkeypatch):
@@ -879,7 +885,14 @@ def test_each_missing_condition_keeps_the_transport_disarmed(
     rep = rig.session.run()
     start = rig.kinds("L5_BTC5M_START")[0]
     assert start["transport_armed"] is False
-    assert reason in (start["arm_error"] or ""), start["arm_error"]
+    # fix2: halt / shadow / pause are now caught by the readiness check
+    # BEFORE the arm is attempted (preflight FAILED, arm never called)
+    gate = {"HALTED": "operator_halt", "SHADOW_ONLY_LOCK": "shadow_only",
+            "SUBMISSION_PAUSED_FOR_DEPLOY": "submit_pause"}.get(reason)
+    assert (reason in (start["arm_error"] or "")
+            or (gate and any(b.startswith(gate + ":")
+                             for b in start["readiness_blockers"] or ()))), \
+        (start["arm_error"], start["readiness_blockers"])
     assert rig.venue.sent == [] and rep["submitted"] == 0
 
 

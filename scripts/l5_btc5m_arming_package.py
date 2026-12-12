@@ -310,6 +310,47 @@ def winwin_phased_vars(enabled, *, profit_abc=False, profit_accum=False,
                                                        sort_keys=True)}
 
 
+#: THE EXECUTOR'S OWN ARM (fix2, live 2026-12-12 cf7ec2d79): without it
+#: `Btc5mExecutor.arming_refusal` returns NOT_ARMED on every order while
+#: the transport preflight passes. Owner-set, listed in every arm set.
+EXECUTOR_ARM_VARS = {"L5_BTC5M_LIVE": "ARMED_BY_OWNER"}
+
+#: the controller switch (every step is DISABLED without it)
+CONTROLLER_VARS = {"L5_BTC5M_CONTROLLER": "ON"}
+
+#: the shared live locks, released for the campaign by the arm set and
+#: restored by the close-out set
+LOCK_RELEASE_VARS = {"L5_SHADOW_ONLY": "0", "L5_SUBMIT_PAUSE": ""}
+
+#: the owner's PMUS arm token, as a Railway REFERENCE to the session id
+#: (the value is never printed by this script)
+PMUS_ARM_REFERENCE = {"PMUS_Q1_ARM": "${{PMUS_Q1_SESSION_ID}}",
+                      "PMUS_Q1_LIVE": "YES"}
+
+#: CLOSE-OUT (DISARM): clears the executor arm and the PMUS arm token
+#: (reference removed), restores the shadow lock and the deploy pause, so
+#: no later boot can rearm from left-over variables.
+CLOSEOUT_VARS = {"L5_BTC5M_LIVE": "", "PMUS_Q1_ARM": "",
+                 "L5_SHADOW_ONLY": "1", "L5_SUBMIT_PAUSE": "1"}
+
+
+def arm_set(pkg: dict, also: dict) -> dict:
+    """ONE complete arm variable set: the package, its mode variables, the
+    executor arm, the lock release and the PMUS arm reference."""
+    out = dict(pkg)
+    out.update({k: v for k, v in also.items() if k not in ("note",
+                                                           "PMUS_Q1_ARM")})
+    out.update(EXECUTOR_ARM_VARS)
+    out.update(CONTROLLER_VARS)
+    out.update(LOCK_RELEASE_VARS)
+    out.update(PMUS_ARM_REFERENCE)
+    return out
+
+
+def closeout_set() -> dict:
+    return dict(CLOSEOUT_VARS)
+
+
 def build(t0: dt.datetime, campaign_id: str, deployment: str,
           issued: dt.datetime, n: int = N_WINDOWS,
           completion: bool = True, accumulation: bool = False,
@@ -895,11 +936,18 @@ def main(argv=None) -> int:
                 else "ALTERNATE"}
                if a.accumulation else {}),
             **_pl_vars,
+            **EXECUTOR_ARM_VARS,
             "PMUS_Q1_ARM": ("owner sets it equal to the existing "
                             "PMUS_Q1_SESSION_ID; never printed here"),
             "note": ("generated offline; arms nothing. Owner approval for "
                      "an exact SHA is required before any value is set."),
         },
+        "arm_set": arm_set(pkg, {
+            "L5_BTC5M_CAMPAIGN": "ON",
+            **({"L5_BTC5M_ACCUMULATION": "ALL" if a.accumulation_all
+                else "ALTERNATE"} if a.accumulation else {}),
+            **_pl_vars}),
+        "closeout_set": closeout_set(),
         "validation": {"ok": not bad, "failures": bad},
     }, indent=2))
     return 0 if not bad else 2
