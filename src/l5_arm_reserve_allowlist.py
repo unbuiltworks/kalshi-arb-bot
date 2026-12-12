@@ -62,6 +62,21 @@ MAX_VALID_S = 7 * 24 * 3600
 #: the publisher's `reserve.largest` list length
 LARGEST_LIMIT = 10
 WINDOW_S = 300
+#: OWN PENDING SETTLEMENT (2026-12-12, live 1940z). The publisher reserves
+#: a window that has just closed at its worst case until the venue settles
+#: it (reasons below). When THIS lane's own durable ledger proves the market
+#: is the running campaign's own, unsettled inventory -- the runner decides
+#: that and passes `own_pending` -- such a row is not an unexplained
+#: historical reserve and is left out of the allowlist COUNT. It is still in
+#: every total compared here and nothing here changes headroom.
+OWN_PENDING_REASONS = frozenset({"SETTLEMENT_UNKNOWN_WORST_CASE",
+                                 "RECENT_UNBOOKED_WORST_CASE",
+                                 "RECENT_UNBOOKED_VENUE_RESOLVED"})
+#: an own window still pending this long after its close fails closed again
+OWN_PENDING_GRACE_S = 600.0
+#: the publisher's reserve may not exceed the lane's own worst case by more
+#: than this (rounding); a larger reserve is a ledger/venue mismatch
+OWN_PENDING_TOLERANCE_USD = Decimal("0.01")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _SLUG_TS = re.compile(r"-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})z$")
 
@@ -182,7 +197,9 @@ def load(*, now: dt.datetime, campaign_id: Optional[str],
 
 
 def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
-          env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
+          env: Optional[Mapping[str, str]] = None,
+          own_pending: Optional[Mapping[str, Any]] = None
+          ) -> Dict[str, Any]:
     """May a RESERVED snapshot be accepted for arming / new submissions?
 
     `snapshot` is the canonical snapshot block (already verified by the
@@ -211,15 +228,21 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
     n = rs.get("items")
     if isinstance(n, bool) or not isinstance(n, int):
         return _no("SNAPSHOT_ITEMS_UNREADABLE", **base)
-    if n != len(items) or n > LARGEST_LIMIT:
-        return _no("ITEM_COUNT_MISMATCH", snapshot_items=n,
-                   allowlist_items=len(items), **base)
+    want = {i["market"]: i for i in items}
     rows = rs.get("largest")
+    #: rows that are provably this lane's own pending campaign settlement
+    own_rows, cls = _own_pending_rows(rows, n, want, own_pending, now)
+    base["classification"] = cls
+    if n - len(own_rows) != len(items) or n > LARGEST_LIMIT:
+        return _no("ITEM_COUNT_MISMATCH", snapshot_items=n,
+                   allowlist_items=len(items),
+                   own_pending_items=len(own_rows), **base)
     if not isinstance(rows, list) or len(rows) != n:
         return _no("SNAPSHOT_ROWS_INCOMPLETE", **base)
-    want = {i["market"]: i for i in items}
     seen = set()
     for row in rows:
+        if isinstance(row, Mapping) and row.get("market") in own_rows:
+            continue
         if not isinstance(row, Mapping):
             return _no("SNAPSHOT_ROWS_UNREADABLE", **base)
         m, r, u = row.get("market"), row.get("reason"), _dec(row.get("usd"))
@@ -239,7 +262,8 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
     if seen != set(want):
         return _no("ITEM_MISSING", **base)
     total = Decimal(str(al["total_usd"]))
-    if _dec(rs.get("unresolved_usd")) != total:
+    own_total = sum((u for u, _ in own_rows.values()), Decimal(0))
+    if _dec(rs.get("unresolved_usd")) != total + own_total:
         return _no("RESERVE_TOTAL_MISMATCH", **base)
     br = rs.get("by_reason")
     if not isinstance(br, Mapping):
@@ -250,6 +274,10 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
         e = expect.setdefault(k, [0, Decimal(0)])
         e[0] += 1
         e[1] += Decimal(str(i["usd"]))
+    for u, r in own_rows.values():
+        e = expect.setdefault(r.split(":")[0], [0, Decimal(0)])
+        e[0] += 1
+        e[1] += u
     if set(br) != set(expect):
         return _no("BY_REASON_MISMATCH", **base)
     for k, (cnt, usd) in expect.items():
@@ -259,4 +287,71 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
             return _no("BY_REASON_MISMATCH", **base)
     return dict(base, ok=True, reason=None,
                 campaign_id=al["campaign_id"],
-                expires_utc=al["expires_utc"], total_usd=str(total))
+                expires_utc=al["expires_utc"], total_usd=str(total),
+                own_pending_usd=str(own_total),
+                own_pending_markets=sorted(own_rows))
+
+
+def _own_pending_rows(rows: Any, n: Any, want: Mapping[str, Any],
+                      own_pending: Optional[Mapping[str, Any]],
+                      now: dt.datetime) -> Any:
+    """({market: (usd, reason)} of rows that are provably this lane's own
+    pending campaign settlement, [classification of every row]).
+
+    A row qualifies ONLY when ALL hold: it is not an allowlisted market; the
+    runner listed its market in `own_pending` (campaign market, fills in this
+    lane's durable ledger, not settled there, not attested foreign) with a
+    readable worst case; its reason is one of OWN_PENDING_REASONS; usd < 0
+    and -usd <= that worst case + OWN_PENDING_TOLERANCE_USD; and its window
+    has opened and closed no more than OWN_PENDING_GRACE_S ago. Anything
+    else is classified and stays counted against the allowlist, so it fails
+    closed exactly as before. Unreadable rows qualify nothing."""
+    own: Dict[str, Any] = {}
+    cls: List[Dict[str, Any]] = []
+    if not isinstance(rows, list) or isinstance(n, bool) \
+            or not isinstance(n, int) or len(rows) != n:
+        return own, cls
+    lane = own_pending if isinstance(own_pending, Mapping) else {}
+    for row in rows:
+        if not isinstance(row, Mapping):
+            cls.append({"class": "UNREADABLE"})
+            continue
+        m, r, u = row.get("market"), row.get("reason"), _dec(row.get("usd"))
+        tag = {"market": str(m)[:80], "reason": str(r)[:60],
+               "usd": None if u is None else str(u)}
+        if isinstance(m, str) and m in want:
+            cls.append(dict(tag, **{"class": "ALLOWLISTED_HISTORICAL"}))
+            continue
+        why = None
+        info = lane.get(m) if isinstance(m, str) else None
+        worst = _dec(info.get("worst_case_usd")) \
+            if isinstance(info, Mapping) else None
+        end = _window_end(m) if isinstance(m, str) else None
+        if not isinstance(m, str) or not isinstance(r, str) or u is None:
+            why = "UNREADABLE"
+        elif m in own:
+            why = "DUPLICATE"
+        elif not isinstance(info, Mapping):
+            why = "NOT_OWN_PENDING_CAMPAIGN_MARKET"
+        elif worst is None or worst < 0:
+            why = "OWN_WORST_CASE_UNREADABLE"
+        elif r not in OWN_PENDING_REASONS:
+            why = "REASON_NOT_PENDING_SETTLEMENT"
+        elif u >= 0:
+            why = "USD_NOT_NEGATIVE"
+        elif -u > worst + OWN_PENDING_TOLERANCE_USD:
+            why = "RESERVE_EXCEEDS_OWN_WORST_CASE"
+        elif end is None or now.tzinfo is None:
+            why = "WINDOW_UNREADABLE"
+        elif now < end - dt.timedelta(seconds=WINDOW_S):
+            why = "WINDOW_NOT_OPEN"
+        elif (now - end).total_seconds() > OWN_PENDING_GRACE_S:
+            why = "PAST_GRACE"
+        if why is None:
+            own[m] = (u, r)
+            cls.append(dict(tag, **{"class": "OWN_PENDING_SETTLEMENT",
+                                    "own_worst_case_usd": str(worst)}))
+        else:
+            cls.append(dict(tag, **{"class": "UNEXPLAINED",
+                                    "why": why}))
+    return own, cls

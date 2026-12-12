@@ -1223,15 +1223,97 @@ def _fetch_json(url: str) -> Any:
 
 
 def reserve_allowlist_verdict(doc: Any, *, now: dt.datetime,
-                              env: Optional[Mapping[str, str]] = None
+                              env: Optional[Mapping[str, str]] = None,
+                              own_pending: Optional[Mapping[str, Any]] = None
                               ) -> Dict[str, Any]:
     """The owner-pinned reserve allowlist, judged on the published snapshot
     inside `doc`, for THIS lane's running campaign (`L5_EXPERIMENT_ID`).
-    Read-only; returns {"ok": bool, "reason": ...} without headroom."""
+    Read-only; returns {"ok": bool, "reason": ...} without headroom.
+    `own_pending` (see `own_pending_reserve_context`) lets a row that is
+    provably this campaign's own pending settlement be left out of the
+    allowlist count; None is the strict behaviour."""
     e = os.environ if env is None else env
     return RALLOW.check(SNAP.find(doc), now=now,
                         campaign_id=(e.get(RALLOW.CAMPAIGN_ENV) or "").strip(),
-                        env=e)
+                        env=e, own_pending=own_pending)
+
+
+def campaign_covers(market: str, now: dt.datetime) -> bool:
+    """Is `market` a window of the owner's CURRENT campaign approval?
+    Enumerated: one of the named windows. Rolling: opens no earlier than one
+    window before the approval was issued and no later than its
+    `last_open_utc`. Unreadable is False."""
+    try:
+        from src import l5_campaign_approval as CA
+        v = CA.campaign_decision(None, now=now, reserve=False)
+        if not isinstance(v, Mapping) or not v.get("present"):
+            return False
+        scope = dict(v.get("scope") or {})
+        if str(scope.get("series") or "") != X.MARKET_PREFIX:
+            return False
+        ws = window_start(market)
+        if ws is None or not str(market).startswith(X.MARKET_PREFIX):
+            return False
+        starts = scope.get("window_starts")
+        if isinstance(starts, (list, tuple)) and starts:
+            for raw in starts:
+                t = dt.datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+                if t == ws:
+                    return True
+            return False
+        lo = dt.datetime.fromisoformat(
+            str(scope.get("last_open_utc")).replace("Z", "+00:00"))
+        iss = dt.datetime.fromisoformat(
+            str(scope.get("issued_utc")).replace("Z", "+00:00"))
+        return iss - dt.timedelta(seconds=WINDOW_S) <= ws <= lo
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
+def own_pending_reserve_context(ex: Any, now: dt.datetime,
+                                covers: Optional[Callable[[str, dt.datetime],
+                                                          bool]] = None
+                                ) -> Optional[Dict[str, Dict[str, str]]]:
+    """{market: {"worst_case_usd": ...}} of markets that are PROVABLY this
+    campaign's own inventory awaiting settlement, or None (strict).
+
+    A market is listed only when ALL hold: a campaign document is set; the
+    lane's DURABLE ledger loaded (`pending_settlement` raises otherwise);
+    the ledger holds this lane's own fills in it and has not settled it;
+    it is a window of the current campaign approval; the owner has not
+    attested it is another lane's market; and its worst case (filled cost
+    plus fees, less the matched quantity, plus any open order's unfilled
+    notional at full price) reads. That worst case is exactly what
+    `pending_worst_case_usd` and the window exposure already count against
+    the loss room; nothing here changes a number. Anything unreadable
+    returns None, which leaves the allowlist count check strict."""
+    try:
+        if not PROBE.campaign_configured():
+            return None
+        cov = covers or campaign_covers
+        foreign = set(not_this_lane_markets())
+        out: Dict[str, Dict[str, str]] = {}
+        for m in ex.pending_settlement():
+            if m in foreign or not cov(m, now):
+                continue
+            legs = ex.inventory(m)
+            cost = legs[C.UP]["cost"] + legs[C.DOWN]["cost"]
+            if not X.straddle_payoff_sizing():
+                cost += sum(ex.fees_paid(m).values(), D(0))
+            sure = min(legs[C.UP]["qty"], legs[C.DOWN]["qty"])
+            worst = max(D(0), cost - sure)
+            for r in ex._ledger["orders"].values():            # noqa: SLF001
+                if r.get("market") == m and r.get("state") in X.OPEN:
+                    left = D(str(r.get("qty"))) - D(str(
+                        r.get("filled_qty") or "0"))
+                    if left > 0:
+                        worst += left * D(str(r.get("price")))
+            out[str(m)] = {"worst_case_usd": str(worst)}
+        return out
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return None
 
 
 def prearm_headroom_gate(*, url: str, now: dt.datetime,
@@ -2061,7 +2143,8 @@ _VA_SEQ: Dict[str, Any] = {}
 
 
 def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
-                 fetch: Optional[Callable[[str], Any]] = None
+                 fetch: Optional[Callable[[str], Any]] = None,
+                 own_pending: Optional[Callable[[], Any]] = None
                  ) -> Dict[str, Any]:
     """The ACCOUNT-WIDE loss state, as the BTC15m service computes it, plus
     this strategy's settled results that service has not yet booked.
@@ -2305,8 +2388,21 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
         if not _sv.get("ok"):
             return no(str(_sv.get("reason")), **out)
         if _sv.get("reconciliation_status") != SNAP.RECONCILED:
-            _ra = reserve_allowlist_verdict(doc, now=now)
+            #: this campaign's own pending settlement, read from the
+            #: lane's durable ledger only when needed; None stays strict
+            _op = None
+            if own_pending is not None:
+                try:
+                    _op = own_pending()
+                except Exception:                              # noqa: BLE001
+                    _op = None
+            _ra = reserve_allowlist_verdict(doc, now=now, own_pending=_op)
             out["reserve_allowlist"] = _ra
+            if _ra.get("classification"):
+                emit("L5_BTC5M_RESERVE_CLASSIFICATION",
+                     {"ok": bool(_ra.get("ok")), "reason": _ra.get("reason"),
+                      "classification": _ra.get("classification"),
+                      "own_pending_lane": _op})
             if not _ra.get("ok"):
                 return no("ACCOUNT_SNAPSHOT:%s" % _ra.get("reason"), **out)
     return dict(out, ok=True, reason=None)
@@ -6236,7 +6332,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             p_fn=lambda m, ws, now: ref.estimate(m, ws, now),
             risk_fn=lambda now, own: account_risk(
                 url=(os.getenv(RISK_URL_ENV) or "").strip(), now=now,
-                own_unaccounted=own),
+                own_unaccounted=own,
+                own_pending=lambda: own_pending_reserve_context(ex, now)),
             halt_fn=lambda: shared_halt(
                 (os.getenv(HALT_URL_ENV) or "").strip()),
             max_windows=max_windows,
