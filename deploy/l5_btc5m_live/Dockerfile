@@ -62,6 +62,7 @@ COPY src/l5_order_registry_server.py src/l5_order_registry_server.py
 COPY src/l5_persistent_mode.py src/l5_persistent_mode.py
 COPY src/l5_btc5m_execution.py src/l5_btc5m_execution.py
 COPY src/l5_btc5m_hard_expiry.py src/l5_btc5m_hard_expiry.py
+COPY src/l5_account_snapshot.py src/l5_account_snapshot.py
 COPY src/l5_btc5m_lifecycle.py src/l5_btc5m_lifecycle.py
 COPY src/l5_asset_spec.py src/l5_asset_spec.py
 COPY src/l5_5m_fleet.py src/l5_5m_fleet.py
