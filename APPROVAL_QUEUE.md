@@ -1,4 +1,14 @@
-# Owner approval queue (consolidated) — updated 2026-12-12 04:45Z
+# Owner approval queue (consolidated) — updated 2026-12-12 14:45Z
+
+## Current state (2026-12-12 14:45Z)
+- No deploys since 16db56f9 (publisher 761f86d5, 13:35Z). Recorder bb20df83 SUCCESS. BTC5m disarmed, sports locked.
+- Status RESERVED, no reasons; alert REWARD_TRANSFER_ATTRIBUTION_OPEN:10.82. Lifetime headroom +5.82, new-exposure headroom 5.70.
+- Win-Win seed controller built at 5619fd81 (dev/l5-btc5m-divergence-accum), default off, 90 tests; simulation negative for all policies.
+
+## Pending owner decisions (14:45Z)
+1. Approve ed2dac9cb2089ea746dcf189cc67d3757936d2e0 (logging-only profit_trace) as A/B/C release in place of 531a4aad, parameters unchanged. Release only, not arming.
+2. Approve deploying 92fcfdc9 to the publisher alone with L5_ACCOUNT_RESERVE_LOG_EVIDENCE=1 (report-only) to finalize the 59-item lists.
+3. Owner statement: the 2026-09-06 $10.00 transfer — own deposit or promotional bonus.
 
 ## Current state (2026-12-12 13:45Z)
 - Publisher on 761f86d5 (deployment 16db56f9) with the $100 ceiling, owner-approved. Lane ceiling variable set to 100 (takes effect on next lane deploy).
