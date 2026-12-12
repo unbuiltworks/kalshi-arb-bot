@@ -839,6 +839,8 @@ def active_corrections(corrections: List[Mapping[str, Any]],
     (`L5_ACCOUNT_CORRECTION_RAISE_SHA256`). A RESULT appended by the raise
     path carries the pin it was appended under and counts as approved only
     while that same pin is still set; unsetting it withdraws the raise.
+    The same holds for a RESULT appended by the settlement-evidence path
+    (`settlement_list_sha256`, pin `L5_ACCOUNT_SETTLEMENT_EVIDENCE_SHA256`).
     """
     n_ok = approved_count(corrections, approved_hash)
     pins = {str(p).strip().lower() for p in raise_pins if str(p).strip()}
@@ -859,7 +861,9 @@ def active_corrections(corrections: List[Mapping[str, Any]],
             pending_voids.append(c["id"])
     live = [dict(c, approved=(c["seq"] < n_ok or (
                      c["kind"] == RESULT and bool(pins)
-                     and str(c.get("raise_list_sha256") or "") in pins)),
+                     and (str(c.get("raise_list_sha256") or "") in pins
+                          or str(c.get("settlement_list_sha256") or "")
+                          in pins))),
                  void=voided.get(c["id"]))
             for c in corrections if c["kind"] != VOID]
     return {"entries": live, "approved_n": n_ok,
@@ -887,6 +891,12 @@ def _day_of(state: Mapping[str, Any], market: Optional[str],
         if t is not None:
             return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%d")
     return None
+
+
+def _held(pos: Mapping[str, Any]) -> Dict[str, Any]:
+    """Per-side held quantity, cost and fees of a market (report only; no
+    ids)."""
+    return {k: _s(pos.get(k)) for k in ("up_qty", "dn_qty", "cost", "fees")}
 
 
 def market_ledger(state: Mapping[str, Any],
@@ -945,7 +955,8 @@ def market_ledger(state: Mapping[str, Any],
                 gap = min(D(0), worst - (booked or D(0)))
                 if gap < 0:
                     auto[m] = {"market": m, "usd": gap, "utc_day": day,
-                               "reason": "SETTLEMENT_UNKNOWN_WORST_CASE"}
+                               "reason": "SETTLEMENT_UNKNOWN_WORST_CASE",
+                               "held": _held(res)}
                 continue
             if booked is not None:
                 unverified.append({"market": m, "booked_usd": booked,
@@ -1001,7 +1012,7 @@ def market_ledger(state: Mapping[str, Any],
         if worst < 0:
             auto[m] = {"market": m, "usd": worst,
                        "utc_day": _day_of(state, m, rows),
-                       "reason": reason}
+                       "reason": reason, "held": _held(pos)}
     #: a RESULT correction states the market's verified result. It replaces
     #: the automatic view of that market: delta = result - booked NOW, so a
     #: booking the ledger later fixes itself is not counted a second time.
@@ -1065,9 +1076,15 @@ def reserve_log_lines(ml: Mapping[str, Any]) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
     for i in sorted(ml.get("items") or (), key=lambda i: (i["usd"],
                                                          str(i.get("market")))):
-        rows.append({"kind": "RESERVE", "market": i.get("market"),
-                     "category": series_of(i.get("market")),
-                     "usd": _s(i["usd"]), "reason": str(i["reason"])[:60]})
+        row = {"kind": "RESERVE", "market": i.get("market"),
+               "category": series_of(i.get("market")),
+               "usd": _s(i["usd"]), "reason": str(i["reason"])[:60]}
+        if isinstance(i.get("held"), Mapping):
+            #: a worst-case reserve: what is held, so the exact value can be
+            #: computed once the outcome is known (slug, quantities, money)
+            row.update({k: i["held"].get(k)
+                        for k in ("up_qty", "dn_qty", "cost", "fees")})
+        rows.append(row)
     for u in sorted(ml.get("unverified") or (), key=lambda u: str(u["market"])):
         rows.append({"kind": "UNVERIFIED", "market": u["market"],
                      "category": series_of(u["market"]),
@@ -1165,6 +1182,58 @@ def correction_diff(state: Mapping[str, Any], journal: "Journal", *,
                    "through the row's existing_path; an upward row adds no "
                    "headroom until then. With feed_complete false the list "
                    "is NOT verified and must not be approved.")}
+
+
+def _cents(x: D) -> str:
+    return str(D(x).quantize(D("0.01")))
+
+
+#: rows per side in the reward attribution log line
+REWARD_DETAIL_MAX_ROWS = 60
+
+
+def reward_attribution_detail(events: Iterable[Mapping[str, Any]],
+                              flows: Mapping[str, Any]) -> Dict[str, Any]:
+    """REPORT ONLY. Why REWARD_TRANSFER_ATTRIBUTION_OPEN is open: every
+    positive TRANSFER cash row (date, amount) that no PAID earnings row of
+    the same amount explains, and every earnings row (date, program,
+    status, amount). No ids, keys or wallets. Read by no gate."""
+    earnings: List[Dict[str, Any]] = []
+    paid: List[D] = []
+    for e in events:
+        if e.get("kind") != EARNING:
+            continue
+        row = e.get("row") if isinstance(e.get("row"), Mapping) else {}
+        amt = CBA._d(e.get("amount_usd"))
+        date = str(e.get("time") or row.get("date") or "")[:10] or None
+        earnings.append({
+            "date": date,
+            "program": _s(row.get("programType") or row.get("program")),
+            "status": e.get("status"), "usd": _s(amt)})
+        if e.get("status") in CREDITED_REWARD_STATUSES and amt is not None:
+            paid.append(amt)
+    transfers = sorted((r for r in flows.get("rows") or ()
+                        if r.get("category") == TRANSFER
+                        and r.get("usd") is not None and r["usd"] > 0),
+                       key=lambda r: (str(r.get("time") or ""), r["usd"]))
+    unmatched: List[Dict[str, Any]] = []
+    for r in transfers:
+        hit = next((k for k, a in enumerate(paid) if a == r["usd"]), None)
+        if hit is not None:
+            paid.pop(hit)
+            continue
+        unmatched.append({"date": str(r.get("time") or "")[:10] or None,
+                          "usd": str(r["usd"])})
+    earnings.sort(key=lambda x: (str(x["date"]), str(x["program"]),
+                                 str(x["usd"])))
+    cap = REWARD_DETAIL_MAX_ROWS
+    return {"transfers_in_usd": str(sum((r["usd"] for r in transfers),
+                                        D(0))),
+            "rewards_paid_usd": str(flows.get("rewards_paid_usd")),
+            "transfers_positive_rows": len(transfers),
+            "transfers_unmatched": unmatched[:cap],
+            "transfers_unmatched_rows": len(unmatched),
+            "earnings": earnings[:cap], "earnings_rows": len(earnings)}
 
 
 def cash_flows(events: Iterable[Mapping[str, Any]],
@@ -1737,7 +1806,7 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
     if ledger_unresolved is None or int(ledger_unresolved or 0) != 0:
         reasons.append("LEDGER_UNRESOLVED_COST_BASIS")
     corr = active_corrections(journal.corrections, approved_hash,
-                              raise_pins_from_env())
+                              approval_pins_from_env())
     fixes = {str(c["event_key"]): c for c in corr["entries"]
              if c["kind"] == CLASSIFY and c.get("event_key")
              and c.get("void") is None and c["approved"]}
@@ -1847,8 +1916,14 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
                 and t_ is not None and t_ >= anchor_t:
             rebates_since += -f
     if flows["rewards_paid_usd"] != transfers_in:
+        #: the venue serves some amounts as float-formatted strings (e.g.
+        #: "1.4199999999999998"); the arithmetic here is exact Decimal, so
+        #: the figure is shown to the cent and the exact one is in the
+        #: report-only attribution detail
         alerts.append("REWARD_TRANSFER_ATTRIBUTION_OPEN:%s"
-                      % (transfers_in - flows["rewards_paid_usd"]))
+                      % _cents(transfers_in - flows["rewards_paid_usd"]))
+        if ledger_sink is not None:
+            ledger_sink["reward"] = reward_attribution_detail(events, flows)
     # ---- headroom
     cons_life = None if realized is None else realized + reserve
     cons_day = None if day is None else day + corr_today + reserve_today
@@ -2063,7 +2138,7 @@ class Publisher:
             journal.head, journal.corrections_head, journal.corrupt,
             bool(journal.cursor.get("full_pass_utc")),
             os.environ.get(APPROVED_ENV), kw.get("lane_shares"),
-            sorted(raise_pins_from_env()),
+            sorted(approval_pins_from_env()),
             len(st.get("retired_markets") or {}),
             len(st.get("accounting_rebase_log") or []),
             st.get("cash_anchor"), sorted((st.get("positions") or {}).items()),
@@ -2125,6 +2200,7 @@ class Publisher:
             self._cash_verdict = (mono, dict(rec["cash"]))
         self.last = snap
         self.last_ledger = sink.get("ml")
+        self.last_reward = sink.get("reward")
         self._built = (fp, mono)
         return snap
 
@@ -2147,7 +2223,9 @@ def apply_list_sha256(entries: Any) -> str:
 
 def apply_env_corrections(journal: Journal, state: Mapping[str, Any], *,
                           now: dt.datetime,
-                          env: Optional[Mapping[str, str]] = None
+                          env: Optional[Mapping[str, str]] = None,
+                          open_markets: Iterable[str] = (),
+                          open_markets_known: bool = False
                           ) -> Dict[str, Any]:
     """Append the hash-pinned RESULT corrections named in the environment.
 
@@ -2161,6 +2239,15 @@ def apply_env_corrections(journal: Journal, state: Mapping[str, Any], *,
 
     Returns {"status": NOT_SET | DEFERRED | REFUSED | APPLIED, ...}.
     DEFERRED (the journal has no complete pass yet) means: try again later.
+
+    UNBOOKED MARKETS: an entry may carry `"from_booked_usd": "UNBOOKED"` to
+    book a market the ledger never booked. It is accepted only when the
+    market really is unbooked, its result is at or below zero (a loss: a
+    gain goes through the RAISE path), the venue-basis result is complete
+    and within the venue tolerance of `result_usd` (exactly the venue's
+    figure, not merely below it), the open positions are known and the
+    market is no longer held and is settled. Without that field an unbooked
+    market is refused as before.
     """
     e = os.environ if env is None else env
     raw = str(e.get(APPLY_ENV) or "").strip()
@@ -2196,6 +2283,8 @@ def apply_env_corrections(journal: Journal, state: Mapping[str, Any], *,
         if not isinstance(x.get("result_usd"), str) \
                 or CBA._d(x.get("result_usd")) is None:
             return refuse("APPLY_RESULT_UNREADABLE", id=x.get("id"))
+        if "from_booked_usd" in x and x["from_booked_usd"] != UNBOOKED_LITERAL:
+            return refuse("APPLY_FROM_BOOKED_UNREADABLE", id=x.get("id"))
     if journal.corrupt is not None:
         return refuse("JOURNAL_CORRUPT")
     have = {c["id"] for c in journal.corrections}
@@ -2209,11 +2298,15 @@ def apply_env_corrections(journal: Journal, state: Mapping[str, Any], *,
     built = VBR.build(state, rows_by_market(journal.current()),
                       feed_complete=True, started_at=now)
     venue: Dict[str, Optional[D]] = {}
+    entry_of: Dict[str, Mapping[str, Any]] = {}
     for b in built["entries"]:
         cmp_ = b["comparison"]
         venue.setdefault(str(b["market"]), cmp_.get("venue_pnl")
                          if cmp_.get("difference") is not None else None)
+        entry_of.setdefault(str(b["market"]), b)
     tol = VB.AGREE_TOLERANCE
+    live_results = {str(c.get("market")) for c in journal.corrections
+                    if c["kind"] == RESULT}
     for x in todo:
         m = str(x["market"])
         res = CBA._d(x["result_usd"])
@@ -2222,6 +2315,28 @@ def apply_env_corrections(journal: Journal, state: Mapping[str, Any], *,
             return refuse("APPLY_MARKET_NOT_VENUE_VERIFIED", id=x["id"],
                           market=m)
         booked = _booked(state, m)
+        if x.get("from_booked_usd") == UNBOOKED_LITERAL:
+            if booked is not None:
+                return refuse("APPLY_MARKET_IS_BOOKED", id=x["id"], market=m,
+                              booked_usd=str(booked))
+            if m in live_results:
+                return refuse("APPLY_MARKET_ALREADY_HAS_RESULT", id=x["id"],
+                              market=m)
+            if res > 0:
+                return refuse("APPLY_UNBOOKED_NOT_A_LOSS", id=x["id"],
+                              market=m, result_usd=str(res))
+            if abs(res - v) > tol:
+                return refuse("APPLY_UNBOOKED_NOT_VENUE_RESULT", id=x["id"],
+                              market=m, venue_usd=str(v),
+                              result_usd=str(res))
+            if not open_markets_known:
+                return refuse("APPLY_OPEN_POSITIONS_UNKNOWN", id=x["id"],
+                              market=m)
+            if not _settled(entry_of[m], state,
+                            {str(o) for o in open_markets}):
+                return refuse("APPLY_MARKET_NOT_SETTLED", id=x["id"],
+                              market=m)
+            continue
         if booked is None:
             return refuse("APPLY_MARKET_NOT_BOOKED", id=x["id"], market=m)
         if res > booked:
@@ -2232,7 +2347,10 @@ def apply_env_corrections(journal: Journal, state: Mapping[str, Any], *,
                           venue_usd=str(v), result_usd=str(res))
     appended: List[str] = []
     for x in todo:
-        out = journal.append_correction({k: x[k] for k in APPLY_FIELDS})
+        out = journal.append_correction(dict(
+            {k: x[k] for k in APPLY_FIELDS},
+            **({"from_booked_usd": UNBOOKED_LITERAL}
+               if x.get("from_booked_usd") == UNBOOKED_LITERAL else {})))
         appended.append(out["id"])
     return {"status": "APPLIED", "appended": appended, "skipped": skipped,
             "sha256": got, "corrections_head": journal.corrections_head}
@@ -2445,6 +2563,224 @@ def apply_env_raises(journal: Journal, state: Mapping[str, Any], *,
             "corrections_head": journal.corrections_head}
 
 
+# ------------------------- owner-pinned SETTLEMENT EVIDENCE path (boot)
+
+#: DEFAULT OFF. For markets the journal reserves at their worst case
+#: (SETTLEMENT_UNKNOWN_WORST_CASE: fills readable, outcome unknown to the
+#: account feed). A JSON list of owner-listed (slug -> winning outcome)
+#: entries and the sha256 of its canonical JSON, the same pin as the
+#: RAISE path. Each entry also states the venue's public market status
+#: (only MARKET_STATUS_RESOLVED is accepted), the exact result the owner
+#: computed from the held quantities, and the sha256 of the journal's
+#: holdings evidence for that market. The exact value
+#:   up_qty * v + dn_qty * (1 - v) - cost - fees     (v = 1 if YES won)
+#: is then appended as a RESULT that replaces the worst-case reserve. It can
+#: lower the figure (counts at once, as any lowering) or release a reserve
+#: (counts only while the same pin stays set). The publisher does NOT fetch
+#: the venue's public market endpoint: the outcome and status are the
+#: owner's, pinned by hash, and any resolution row the journal holds must
+#: agree with them.
+SETTLE_ENV = "L5_ACCOUNT_SETTLEMENT_EVIDENCE"
+SETTLE_SHA_ENV = "L5_ACCOUNT_SETTLEMENT_EVIDENCE_SHA256"
+SETTLE_FIELDS = ("id", "market", "winning_outcome", "venue_status",
+                 "result_usd", "evidence_sha256", "who", "why", "when_utc")
+SETTLE_RESOLVED_STATUS = "MARKET_STATUS_RESOLVED"
+#: owner wording -> the YES settlement value
+SETTLE_OUTCOMES = {"YES": D(1), "UP": D(1), "NO": D(0), "DOWN": D(0)}
+SETTLE_TOLERANCE = D("0.005")
+
+
+def settlement_pins_from_env(env: Optional[Mapping[str, str]] = None
+                             ) -> List[str]:
+    """The settlement-evidence pin that is set, as a list (empty when
+    OFF)."""
+    e = os.environ if env is None else env
+    pin = str(e.get(SETTLE_SHA_ENV) or "").strip().lower()
+    raw = str(e.get(SETTLE_ENV) or "").strip()
+    return [pin] if pin and raw else []
+
+
+def approval_pins_from_env(env: Optional[Mapping[str, str]] = None
+                           ) -> List[str]:
+    """Every owner pin under which an appended RESULT counts as approved."""
+    return raise_pins_from_env(env) + settlement_pins_from_env(env)
+
+
+def settlement_evidence(entry: Mapping[str, Any]) -> Dict[str, Any]:
+    """The journal's holdings evidence of one market, from a `VBR.build`
+    entry, and its sha256. Fill ids are hashed, never returned."""
+    res = entry.get("result") or {}
+    body = {"market": str(entry.get("market")),
+            "up_qty": _s(res.get("up_qty")), "dn_qty": _s(res.get("dn_qty")),
+            "cost": _s(res.get("cost")), "fees": _s(res.get("fees")),
+            "fills": int(res.get("fills") or 0),
+            "sells": int(res.get("sells") or 0),
+            "fill_ids": sorted(str(x) for x in (res.get("fill_ids") or ()))}
+    return {"sha256": _sha(SNAP.canonical_json(body)),
+            "held": {k: body[k] for k in ("up_qty", "dn_qty", "cost",
+                                          "fees")}}
+
+
+def apply_env_settlements(journal: Journal, state: Mapping[str, Any], *,
+                          now: dt.datetime,
+                          open_markets: Iterable[str] = (),
+                          open_markets_known: bool = True,
+                          env: Optional[Mapping[str, str]] = None
+                          ) -> Dict[str, Any]:
+    """Append owner-pinned settlement results for worst-case markets.
+
+    All or nothing, idempotent by id, like the RAISE path. Refuses on: either
+    variable missing, hash mismatch, malformed list, repeated id/market,
+    unknown outcome word, status other than MARKET_STATUS_RESOLVED, journal
+    corrupt, open positions unknown, market still held, market not a
+    SETTLEMENT_VALUE_UNKNOWN worst case (with no sells), market already has
+    a RESULT, holdings evidence sha256 mismatch (the refusal returns the
+    sha, the held quantities and the exact result the journal computes), a
+    venue resolution row in the journal that names a different outcome, or
+    `result_usd` not within SETTLE_TOLERANCE of the exact value.
+    """
+    e = os.environ if env is None else env
+    raw = str(e.get(SETTLE_ENV) or "").strip()
+    pin = str(e.get(SETTLE_SHA_ENV) or "").strip().lower()
+    if not raw and not pin:
+        return {"status": "NOT_SET"}
+
+    def refuse(reason: str, **kw: Any) -> Dict[str, Any]:
+        return dict({"status": "REFUSED", "reason": reason}, **kw)
+
+    if not raw or not pin:
+        return refuse("SETTLE_NEEDS_BOTH_LIST_AND_SHA256")
+    try:
+        entries = json.loads(raw)
+    except (ValueError, TypeError):
+        return refuse("SETTLE_JSON_MALFORMED")
+    if not isinstance(entries, list) or not entries \
+            or not all(isinstance(x, dict) for x in entries):
+        return refuse("SETTLE_NOT_A_LIST_OF_ENTRIES")
+    got = apply_list_sha256(entries)
+    if got != pin:
+        return refuse("SETTLE_SHA256_MISMATCH", sha256=got)
+    ids = [str(x.get("id") or "") for x in entries]
+    mkts = [str(x.get("market") or "") for x in entries]
+    if len(set(ids)) != len(ids):
+        return refuse("SETTLE_ID_REPEATED_IN_LIST")
+    if len(set(mkts)) != len(mkts):
+        return refuse("SETTLE_MARKET_REPEATED_IN_LIST")
+    for x in entries:
+        missing = [k for k in SETTLE_FIELDS if x.get(k) in (None, "", [])]
+        if missing:
+            return refuse("SETTLE_FIELD_MISSING", id=x.get("id"),
+                          fields=missing)
+        if str(x["winning_outcome"]).strip().upper() not in SETTLE_OUTCOMES:
+            return refuse("SETTLE_OUTCOME_UNREADABLE", id=x.get("id"))
+        if str(x["venue_status"]).strip() != SETTLE_RESOLVED_STATUS:
+            return refuse("SETTLE_MARKET_NOT_RESOLVED", id=x.get("id"))
+        if not isinstance(x["result_usd"], str) \
+                or CBA._d(x["result_usd"]) is None:
+            return refuse("SETTLE_RESULT_UNREADABLE", id=x.get("id"))
+        if VCA.parse_time(x.get("when_utc")) is None:
+            return refuse("SETTLE_WHEN_UNREADABLE", id=x.get("id"))
+    if journal.corrupt is not None:
+        return refuse("JOURNAL_CORRUPT")
+    have = {c["id"] for c in journal.corrections}
+    todo = [x for x in entries if str(x["id"]) not in have]
+    skipped = [str(x["id"]) for x in entries if str(x["id"]) in have]
+    if not todo:
+        return {"status": "APPLIED", "appended": [], "skipped": skipped,
+                "sha256": got}
+    if not journal.cursor.get("full_pass_utc"):
+        return {"status": "DEFERRED", "reason": "JOURNAL_NO_COMPLETE_PASS"}
+    if not open_markets_known:
+        return refuse("SETTLE_OPEN_POSITIONS_UNKNOWN")
+    open_set = {str(m) for m in open_markets}
+    by_market = rows_by_market(journal.current())
+    built = VBR.build(state, by_market, feed_complete=True, started_at=now)
+    by_m: Dict[str, Mapping[str, Any]] = {}
+    for b in built["entries"]:
+        by_m.setdefault(str(b["market"]), b)
+    live_results = {str(c.get("market")) for c in journal.corrections
+                    if c["kind"] == RESULT}
+    plan: List[Dict[str, Any]] = []
+    for x in todo:
+        m, cid = str(x["market"]), str(x["id"])
+        if m in live_results:
+            return refuse("SETTLE_MARKET_ALREADY_HAS_RESULT", id=cid,
+                          market=m)
+        if m in open_set:
+            return refuse("SETTLE_MARKET_STILL_HELD", id=cid, market=m)
+        b = by_m.get(m)
+        if b is None:
+            return refuse("SETTLE_MARKET_NOT_IN_SCOPE", id=cid, market=m)
+        res = b.get("result") or {}
+        reasons = set(res.get("incomplete_reasons") or ())
+        if b.get("venue_unreadable_reason"):
+            reasons.add(str(b["venue_unreadable_reason"]))
+        if (b.get("comparison") or {}).get("class") != VB.VENUE_INCOMPLETE \
+                or reasons != {"SETTLEMENT_VALUE_UNKNOWN"} \
+                or res.get("sells") \
+                or any(res.get(k) is None
+                       for k in ("up_qty", "dn_qty", "cost", "fees")):
+            return refuse("SETTLE_MARKET_NOT_SETTLEMENT_UNKNOWN", id=cid,
+                          market=m)
+        v = SETTLE_OUTCOMES[str(x["winning_outcome"]).strip().upper()]
+        exact = (res["up_qty"] * v + res["dn_qty"] * (D(1) - v)
+                 - res["cost"] - res["fees"])
+        ev = settlement_evidence(b)
+        if ev["sha256"] != str(x["evidence_sha256"]).strip().lower():
+            return refuse("SETTLE_EVIDENCE_SHA256_MISMATCH", id=cid, market=m,
+                          evidence_sha256=ev["sha256"], held=ev["held"],
+                          exact_result_usd=str(exact))
+        #: the account feed's own resolution rows, where they name an
+        #: outcome, must agree with the owner's
+        rows = list(by_market.get(m) or ())
+        fills, _bad = VBR.normalise(rows, m)
+        vv = VBR.venue_yes_value(rows, fills, feed_complete=True)
+        stated: List[D] = []
+        for r in rows:
+            if VBR._kind(r) in VBR.RESOLUTION_KINDS:
+                st_, bad_ = VBR._stated_outcome(CBA._payload(r))
+                if bad_:
+                    return refuse("SETTLE_VENUE_ROW_UNREADABLE", id=cid,
+                                  market=m)
+                stated.extend(st_)
+        if (vv["value"] is not None and vv["value"] != v) \
+                or any(s_ != v for s_ in stated):
+            return refuse("SETTLE_OUTCOME_DISAGREES_WITH_VENUE_ROW", id=cid,
+                          market=m)
+        target = CBA._d(x["result_usd"])
+        if abs(target - exact) > SETTLE_TOLERANCE:
+            return refuse("SETTLE_RESULT_DOES_NOT_MATCH_HOLDINGS", id=cid,
+                          market=m, exact_result_usd=str(exact),
+                          result_usd=str(target))
+        plan.append({"x": x, "market": m, "exact": exact, "ev": ev,
+                     "booked": _booked(state, m), "v": v})
+    appended: List[Dict[str, Any]] = []
+    for p in plan:
+        x = p["x"]
+        out = journal.append_correction({
+            "id": str(x["id"]), "kind": RESULT, "market": p["market"],
+            "result_usd": str(p["exact"]), "who": str(x["who"]),
+            "why": str(x["why"]), "when_utc": str(x["when_utc"]),
+            "evidence": ["owner settlement list sha256 %s" % got,
+                         "venue status %s, winner %s (owner-listed)"
+                         % (SETTLE_RESOLVED_STATUS,
+                            str(x["winning_outcome"]).strip().upper()),
+                         "holdings evidence sha256 %s" % p["ev"]["sha256"],
+                         "journal complete pass %s"
+                         % journal.cursor.get("full_pass_utc")],
+            "settlement_list_sha256": got,
+            "winning_outcome": str(x["winning_outcome"]).strip().upper(),
+            "evidence_sha256": p["ev"]["sha256"]})
+        appended.append({
+            "id": out["id"], "market": p["market"],
+            "booked_before_usd": _s(p["booked"]),
+            "result_after_usd": str(p["exact"]), "held": p["ev"]["held"],
+            "delta_usd": str(p["exact"] - (p["booked"] or D(0)))})
+    return {"status": "APPLIED", "appended": [a["id"] for a in appended],
+            "before_after": appended, "skipped": skipped, "sha256": got,
+            "corrections_head": journal.corrections_head}
+
+
 def cash_unreadable_detail(rec: Mapping[str, Any]) -> Dict[str, Any]:
     """For the snapshot log line: the slug (never an id) of the market that
     keeps the cash identity unevaluated, and why its rows were refused."""
@@ -2556,11 +2892,19 @@ def step(runner: Any, now: float, *, emit: Any = None,
                 raise
             emit("L5_ACCOUNT_JOURNAL_CORRECTION_DIFF",
                  {"error": type(exc).__name__})
+    try:
+        held = list(runner.store.positions_by_market().keys())
+        open_known = True
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        held, open_known = [], False
     if not getattr(pub, "_apply_done", False):
         try:
             res = apply_env_corrections(
                 pub.journal, runner.store.state,
-                now=wall or dt.datetime.now(dt.timezone.utc))
+                now=wall or dt.datetime.now(dt.timezone.utc),
+                open_markets=held, open_markets_known=open_known)
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
@@ -2574,13 +2918,6 @@ def step(runner: Any, now: float, *, emit: Any = None,
                  else "L5_ACCOUNT_CORRECTION_REFUSED", res)
     if not getattr(pub, "_raise_done", False):
         try:
-            try:
-                held = list(runner.store.positions_by_market().keys())
-                open_known = True
-            except BaseException as exc:                       # noqa: BLE001
-                if isinstance(exc, (KeyboardInterrupt, SystemExit)):
-                    raise
-                held, open_known = [], False
             rres = apply_env_raises(
                 pub.journal, runner.store.state,
                 now=wall or dt.datetime.now(dt.timezone.utc),
@@ -2596,6 +2933,23 @@ def step(runner: Any, now: float, *, emit: Any = None,
             emit("L5_ACCOUNT_CORRECTION_RAISE_APPLIED"
                  if rres["status"] == "APPLIED"
                  else "L5_ACCOUNT_CORRECTION_RAISE_REFUSED", rres)
+    if not getattr(pub, "_settle_done", False):
+        try:
+            sres = apply_env_settlements(
+                pub.journal, runner.store.state,
+                now=wall or dt.datetime.now(dt.timezone.utc),
+                open_markets=held, open_markets_known=open_known)
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            sres = {"status": "REFUSED",
+                    "reason": "SETTLE_FAILED:%s" % type(exc).__name__}
+        if sres["status"] != "DEFERRED":
+            pub._settle_done = True
+        if emit is not None and sres["status"] in ("APPLIED", "REFUSED"):
+            emit("L5_ACCOUNT_SETTLEMENT_EVIDENCE_APPLIED"
+                 if sres["status"] == "APPLIED"
+                 else "L5_ACCOUNT_SETTLEMENT_EVIDENCE_REFUSED", sres)
     if now - getattr(pub, "_rebuilt_at", -1e18) < REBUILD_S:
         return
     pub._rebuilt_at = now
@@ -2647,6 +3001,10 @@ def step(runner: Any, now: float, *, emit: Any = None,
                 for ln in reserve_log_lines(ml):
                     emit("L5_ACCOUNT_RESERVE_ITEMS",
                          dict(ln, sequence=snap["sequence"]))
+            rw = getattr(pub, "last_reward", None)
+            if rw is not None:
+                emit("L5_ACCOUNT_REWARD_ATTRIBUTION",
+                     dict(rw, sequence=snap["sequence"]))
     except BaseException as exc:                               # noqa: BLE001
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
