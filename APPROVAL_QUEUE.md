@@ -1,4 +1,15 @@
-# Owner approval queue (consolidated) — updated 2026-12-11 23:45Z
+# Owner approval queue (consolidated) — updated 2026-12-12 00:45Z
+
+## Current state (2026-12-12 00:45Z)
+- BTC5m lane PAUSED and DISARMED; 0 open orders. Lifetime ceiling unchanged. Nothing deployed since 23:45Z.
+- 4 fee corrections: still pending at the next complete publisher feed pass (~01:44Z).
+- Held-out replay (95616d87, MODELLED, 71 windows, conservative fills): baseline net -1.67 vs full controller -2.67. The controller matches more (+2.39 vs +0.86) but residual doubles (-5.06 vs -2.53). Per-lot vs average-cost: noise. Open-from-flat: no net gain. NOT promoted; no release prepared.
+- Regression: the 26 extra failures came from a sparse tree without data/; 0 regressions. The 43-id baseline is committed (97ada50a).
+- Offline: residual attribution, ablations and a residual-budget candidate are in progress (4675e3e1 pushed); a fresh chronological holdout is required.
+- Chained handover stays OFF.
+
+## Pending owner decisions (00:45Z)
+- None new. Per-lot pricing is authorized for offline use only; live activation needs separate approval.
 
 ## Current state (2026-12-11 23:45Z)
 - BTC5m lane still PAUSED and DISARMED; 0 open orders. Lifetime ceiling unchanged (owner).
