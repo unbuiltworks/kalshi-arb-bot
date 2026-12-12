@@ -106,7 +106,7 @@ DEFAULTS = {"mode": "PCT", "seed_qty": D("1"), "seed_offset_ticks": D("6"), "see
             "phased": D("0"), "early_until_s": D("120"), "late_from_s": D("210"), "complete_until_s": D("295"),
             "disc_early": D("0.20"), "disc_late": D("0.02"),
             "pair_q": D("0.75"), "pair_margin_early": D("0.10"), "pair_margin_late": D("0.02"),
-            "max_imbalance_shares": D("2")}
+            "max_imbalance_shares": D("2"), "two_sided_open": D("0")}
 BOUNDS = {"seed_qty": (ZERO, D("10")), "seed_offset_ticks": (ZERO, D("20")), "seed_max_pair": (D("0.5"), ONE),
           "seed_until_s": (ZERO, D("300")), "seed_downside_usd": (ZERO, D("2")), "swing": (ZERO, D("0.5")),
           "add_qty": (ZERO, D("10")), "retain_frac": (ZERO, ONE), "downside_usd": (ZERO, D("2")),
@@ -115,7 +115,7 @@ BOUNDS = {"seed_qty": (ZERO, D("10")), "seed_offset_ticks": (ZERO, D("20")), "se
           "complete_until_s": (ZERO, D("300")), "disc_early": (D("0.01"), D("0.5")),
           "disc_late": (D("0.01"), D("0.5")), "pair_q": (D("0.25"), D("0.75")),
           "pair_margin_early": (ZERO, D("0.5")), "pair_margin_late": (ZERO, D("0.5")),
-          "max_imbalance_shares": (ZERO, D("10"))}
+          "max_imbalance_shares": (ZERO, D("10")), "two_sided_open": (ZERO, ONE)}
 LATE_COMPLETION = "LATE_COMPLETION"
 EARLY, MIDDLE = "EARLY", "MIDDLE"
 PAIR_MODE = D("2")
@@ -151,6 +151,9 @@ def config(env=None):
         if not isinstance(doc, dict):
             return INVALID
         for k, v in doc.items():
+            if k == "two_sided_open" and isinstance(v, bool):
+                out[k] = ONE if v else ZERO
+                continue
             if k not in DEFAULTS or isinstance(v, bool):
                 return INVALID
             if k == "mode":
@@ -169,6 +172,9 @@ def config(env=None):
         return INVALID
     if out["phased"] == PAIR_MODE and (out["pair_q"] not in PAIR_DROP
                                        or out["pair_margin_late"] > out["pair_margin_early"]):
+        return INVALID
+    if out["two_sided_open"] not in (ZERO, ONE) or (out["two_sided_open"] == ONE
+                                                    and out["phased"] != PAIR_MODE):
         return INVALID
     if out["phased"] != ZERO and not (out["early_until_s"] <= out["late_from_s"] <= out["complete_until_s"]
                                      and out["disc_late"] <= out["disc_early"]):
@@ -740,3 +746,199 @@ def _propose_pair(*, qty, cost, pending, fills, book, t, cfg, st, snap, tr, res,
     _pj = projected(qty, cost, list(pending) + [(s, q, px, q * f)], book, t, cfg)
     tr["projected"] = None if _pj is None else [str(x) for x in _pj]
     return {"side": s, "price": px, "qty": q, "post_only": True, "kind": kind, "state": st, "phase": ph}, tr
+
+
+# ------------------------------------------------------- TWO-SIDED OPEN (phased=2, two_sided_open=1)
+# Default off. With {"phased": 2, "two_sided_open": true} the PAIR mode proposes a SET of resting maker bids,
+# at most one per side, instead of one order: both rest at once, priced so that the two prices plus fees are
+# <= 1 - margin(t) (the pair target), so either fill alone is a bounded residual and both fills lock a
+# profitable pair. The light side is additionally capped at 1 - margin(t) - fee - the heavy side's average
+# all-in lot cost (profitable completion only). Before a set is proposed (and again in the executor before any
+# order of it is placed or kept), the settlement payoff of EVERY subset of the outstanding orders filling --
+# each order at every fill level on the clip grid, which includes all 2^n full/none vertices -- is evaluated
+# on top of the filled inventory and must stay within the window limits below. No rebate or reward is used.
+TWO_SIDED_LIMITS = {"unmatched_usd": D("0.40"), "window_loss_usd": D("0.50"), "side_usd": D("1.20"),
+                    "exposure_usd": D("2.00")}
+RISK_GRID_LEVELS = 11            # fill levels per order (0 .. q); vertices (0, q) always included
+
+
+def two_sided(cfg):
+    return isinstance(cfg, dict) and pair_mode(cfg) and cfg.get("two_sided_open", ZERO) == ONE
+
+
+def bound_limits(limits=None):
+    """the module limits, only ever TIGHTENED by the executor's configured values (each when > 0)."""
+    out = dict(TWO_SIDED_LIMITS)
+    for k, v in (limits or {}).items():
+        x = _d(v)
+        if k in out and x is not None and x > ZERO and x < out[k]:
+            out[k] = x
+    return out
+
+
+def _levels(q, gran):
+    q = _d(q) or ZERO
+    if q <= ZERO:
+        return [ZERO]
+    step = max(gran, q / (RISK_GRID_LEVELS - 1))
+    lv, x = [], ZERO
+    while x < q:
+        lv.append(x)
+        x += step
+    lv.append(q)
+    return lv
+
+
+def subset_risk(qty, cost, orders, limits, gran=D("0.01")):
+    """Every subset (and partial fill on the clip grid) of `orders` [(side, q_left, px, fee)] filling on top
+    of the filled inventory. Metrics per state: window loss max_o(C - Q_o), unmatched cost (heavy - light
+    shares at the heavy side's average all-in cost), per-side all-in cost, total all-in cost. Loss is linear
+    in the fill fractions, so its maximum over the fill box is at one of the 2^n vertices (enumerated); the
+    other metrics are evaluated on the full grid. The window loss must also stay within the unmatched limit
+    (the fix2 any-subset floor discipline). Returns {ok, worst, breach, n_orders, n_vertices, n_states}."""
+    import itertools
+    lim = bound_limits(limits)
+    loss_cap = min(lim["window_loss_usd"], lim["unmatched_usd"])
+    orders = [(s, _d(q) or ZERO, _d(px) or ZERO, _d(fe) or ZERO) for s, q, px, fe in orders]
+    grids = [_levels(q, gran) for _, q, _, _ in orders]
+    worst = {"loss": None, "unmatched": None, "side": None, "exposure": None}
+    arg = {}
+    n = 0
+    for combo in itertools.product(*grids):
+        n += 1
+        Q, Cs = dict(qty), dict(cost)
+        for (s, q, px, fe), x in zip(orders, combo):
+            if x > 0:
+                Q[s] += x
+                Cs[s] += x * px + (fe * x / q if q > 0 else ZERO)
+        C = Cs[UP] + Cs[DOWN]
+        h = UP if Q[UP] >= Q[DOWN] else DOWN
+        l_ = DOWN if h == UP else UP
+        m = {"loss": max(C - Q[UP], C - Q[DOWN]),
+             "unmatched": (Q[h] - Q[l_]) * Cs[h] / Q[h] if Q[h] > 0 else ZERO,
+             "side": max(Cs[UP], Cs[DOWN]), "exposure": C}
+        for k, v in m.items():
+            if worst[k] is None or v > worst[k]:
+                worst[k] = v
+                arg[k] = [str(x) for x in combo]
+    breach = []
+    if worst["loss"] > loss_cap:
+        breach.append("WINDOW_LOSS")
+    if worst["unmatched"] > lim["unmatched_usd"]:
+        breach.append("UNMATCHED")
+    if worst["side"] > lim["side_usd"]:
+        breach.append("PER_SIDE")
+    if worst["exposure"] > lim["exposure_usd"]:
+        breach.append("EXPOSURE")
+    return {"ok": not breach, "breach": breach, "worst": {k: str(v) for k, v in worst.items()},
+            "worst_fill": arg, "limits": {k: str(v) for k, v in lim.items()}, "n_orders": len(orders),
+            "n_vertices": 2 ** len(orders), "n_states": n}
+
+
+def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None, limits=None, own=None):
+    """TWO-SIDED PAIR policy: (list of orders, at most one per side; trace). `pending` = every outstanding
+    order NOT of this mode's set; `own` = this mode's resting set [(side, q_left, px)], re-proposed each step.
+    PATIENCE: an own resting bid keeps its price while it is still at or below the side's bid, the pair target
+    against the other side's quote and the profitable-completion / average-down caps (so it waits for the
+    market instead of being re-pegged every step); the other side is then priced against it."""
+    if not two_sided(cfg):
+        return [], {"why": "TWO_SIDED_OFF"}
+    t = _d(t_in_window_s)
+    if t is None:
+        return [], {"why": "TIME_UNREADABLE"}
+    if bid_of(UP, book) is None:
+        return [], {"why": "BOOK_UNREADABLE"}
+    ph = phase_of(t, cfg)
+    f = cfg["maker_fee_per_share"]
+    if ph in (LATE, LATE_COMPLETION) or t >= cfg["last_add_s"]:
+        # late: exactly the single-order PAIR policy (profitable floor-improving COMPLETE only), risk-checked
+        o, tr = propose(qty=qty, cost=cost, pending=pending, fills=fills, book=book, t_in_window_s=t,
+                        cfg=cfg, cap_usd=cap_usd)
+        tr["two_sided"] = "LATE_SINGLE"
+        if o is None:
+            return [], tr
+        rk = subset_risk(qty, cost, list(pending) + [(o["side"], o["qty"], o["price"], o["qty"] * f)], limits)
+        tr["subset_risk"] = rk
+        if not rk["ok"]:
+            tr["why"] = "SUBSET_RISK_REFUSED"
+            return [], tr
+        return [o], tr
+    snap = snapshot(qty=qty, cost=cost, pending=pending, fills=fills, t_in_window_s=t, cfg=cfg, book=book)
+    tr = {"snapshot": snap, "phase": ph, "two_sided": True}
+    st = snap["state"]
+    T = ONE - pair_margin(t, cfg)
+    tr["pair_target"] = str(T)
+    b = {s: bid_of(s, book) for s in SIDES}
+    # (1) pair-target split: both prices + fees <= T; the excess is shaded off both bids equally (whole cents)
+    e = b[UP] + b[DOWN] + 2 * f - T
+    shade = ZERO if e <= 0 else (e / 2 / TICK).to_integral_value(rounding="ROUND_CEILING") * TICK
+    px = {s: _cent(b[s] - shade) for s in SIDES}
+    # (2) profitable completion only: the light side never pays more than T - fee - heavy average lot cost;
+    # the heavy side only adds below its own average all-in lot cost (averaging down, one tick at least)
+    own = [(sd, _d(q) or ZERO, _d(p)) for sd, q, p in (own or [])]
+    tot = {s: qty[s] + sum(ql for sd, ql, _, _ in pending if sd == s) + sum(q for sd, q, _ in own if sd == s)
+           for s in SIDES}
+    lim_px = {s: b[s] for s in SIDES}
+    for s in SIDES:
+        o = DOWN if s == UP else UP
+        if qty[o] > qty[s] and qty[o] > 0:
+            lim_px[s] = min(lim_px[s], _cent(T - f - cost[o] / qty[o]))
+        elif qty[s] > qty[o] and qty[s] > 0:
+            lim_px[s] = min(lim_px[s], _cent(cost[s] / qty[s] - f) - TICK)
+        px[s] = min(px[s], lim_px[s])
+    # (2b) patience: keep an own resting price that is still admissible; price the other side against it
+    rest = {sd: p for sd, _, p in own if p is not None}
+    kept = [s for s in SIDES if s in rest and rest[s] <= lim_px[s]]
+    if len(kept) == 2 and rest[UP] + rest[DOWN] + 2 * f > T:
+        kept = [max(kept, key=lambda s: b[s] - rest[s])]      # keep the deeper one
+    for s in kept:
+        o = DOWN if s == UP else UP
+        px[s] = rest[s]
+        if o not in kept:
+            px[o] = min(lim_px[o], _cent(T - 2 * f - rest[s]))
+    tr["kept_prices"] = {s: str(px[s]) for s in kept}
+    tot0 = {s: tot[s] - sum(q for sd, q, _ in own if sd == s) for s in SIDES}
+    tot = tot0
+    # (3) sizes: add_qty per side when balanced; the light side quotes exactly the gap; imbalance cap per fill
+    gap = abs(tot[UP] - tot[DOWN])
+    q0 = {}
+    for s in SIDES:
+        o = DOWN if s == UP else UP
+        q = gap if tot[s] < tot[o] else cfg["add_qty"]      # the light side completes the gap exactly
+        if tot[s] + q - tot[o] > cfg["max_imbalance_shares"]:
+            q = max(ZERO, cfg["max_imbalance_shares"] + tot[o] - tot[s])
+        q0[s] = _q(q)
+    ok_side = [s for s in SIDES if px[s] >= TICK and px[s] + f < ONE and q0[s] >= cfg["min_qty"]]
+    tr["quotes"] = {s: {"price": str(px[s]), "qty": str(q0[s])} for s in SIDES}
+    light = [s for s in SIDES if tot[s] < tot[DOWN if s == UP else UP]]
+    singles = sorted(ok_side, key=lambda s: (0 if s in light else 1, px[s]))
+    sets = ([tuple(SIDES)] if len(ok_side) == 2 else []) + [(s,) for s in singles]
+    committed = cost[UP] + cost[DOWN] + sum(q * p + fe for _, q, p, fe in pending)
+    tries = []
+    for sset in sets:
+        for k in (ONE, D("0.5"), D("0.25")):
+            orders = [(s, _q(q0[s] * k), px[s]) for s in sset]
+            if any(q < cfg["min_qty"] for _, q, _ in orders):
+                continue
+            notional = sum(q * (p + f) for _, q, p in orders)
+            if cap_usd is not None and committed + notional > D(str(cap_usd)):
+                tries.append({"set": list(sset), "scale": str(k), "why": "CAP_ROOM"})
+                continue
+            rk = subset_risk(qty, cost, list(pending) + [(s, q, p, q * f) for s, q, p in orders], limits)
+            if not rk["ok"]:
+                tries.append({"set": list(sset), "scale": str(k), "why": "SUBSET_RISK", "breach": rk["breach"]})
+                continue
+            tr["subset_risk"] = rk
+            tr["tries"] = tries
+            tr["why"] = "OK"
+            out = []
+            for s, q, p in orders:
+                o = DOWN if s == UP else UP
+                kind = ("OPEN_2S" if tot[UP] == 0 and tot[DOWN] == 0 else
+                        "COMPLEMENT" if tot[s] < tot[o] else "EXTEND" if tot[s] > tot[o] else "ACCUM_2S")
+                out.append({"side": s, "price": p, "qty": q, "post_only": True, "kind": kind, "state": st,
+                            "phase": ph})
+            return out, tr
+    tr["tries"] = tries
+    tr["why"] = "NO_ADMISSIBLE_SET"
+    return [], tr
