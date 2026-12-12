@@ -5240,6 +5240,23 @@ class Btc5mExecutor:
             todo = self._accum_housekeeping(
                 market, now, todo, bool(_acc and _acc.get("on") is True),
                 report)
+        #: TWO-SIDED OPEN (default off): the mode owns its own resting set
+        #: and withdraws it itself (by exact id, on a failed subset-risk
+        #: check, a reserve breach or a re-price); the core's per-step
+        #: cancels of WINWIN_SEED orders would otherwise re-peg them every
+        #: step (no patience). Hard expiry, campaign-terminal and halt
+        #: unwinds still cancel every order of ours.
+        if self._winwin_two_sided_on():
+            _wwo = {c_ for c_, r in self._ledger["orders"].items()
+                    if r.get("market") == market
+                    and r.get("reason") == "WINWIN_SEED"}
+            _skip = [o for o in todo if o.get("op") == "CANCEL"
+                     and o.get("id") in _wwo]
+            if _skip:
+                report["winwin_core_cancel_skipped"] = [o.get("id")
+                                                        for o in _skip]
+                todo = [o for o in todo if not (
+                    o.get("op") == "CANCEL" and o.get("id") in _wwo)]
         # 3. cancels: only ours, by exact id, each proved by a re-read
         raced = False
         for op in (o for o in todo if o.get("op") == "CANCEL"):
@@ -5620,6 +5637,10 @@ class Btc5mExecutor:
         cfg = WW.config()
         if cfg != WW.INVALID:
             cfg = self._winwin_bound_cfg(cfg, tr)
+        if cfg != WW.INVALID and WW.two_sided(cfg):
+            #: TWO-SIDED OPEN (default off): a resting SET, one bid a side
+            return self._winwin_set_step(market, now, t_in_window_s, report,
+                                         tr, mine, others, st_, cfg)
         prop = None
         if not st_.get("ok"):
             tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
@@ -5717,6 +5738,160 @@ class Btc5mExecutor:
         n = len(report["placed"])
         self._place(market, op, now, report)
         tr["placed"] = len(report["placed"]) > n
+
+    @staticmethod
+    def _winwin_two_sided_on() -> bool:
+        if (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() != "ON":
+            return False
+        from src import l5_btc5m_winwin_seed as WW
+        cfg = WW.config()
+        return cfg != WW.INVALID and WW.two_sided(cfg)
+
+    def _winwin_limits(self) -> Dict[str, Any]:
+        """The owner's window limits as configured on this lane (each only
+        when set > 0); the module's two-sided limits are only tightened."""
+        out: Dict[str, Any] = {}
+        for k, v in (
+                ("unmatched_usd", straddle_max_unmatched_usd(
+                    getattr(self.params, "straddle_max_unmatched_usd", ZERO))),
+                ("window_loss_usd", straddle_max_window_loss_usd(
+                    getattr(self.params, "straddle_max_window_loss_usd", ZERO))),
+                ("side_usd", straddle_max_side_usd(
+                    getattr(self.params, "straddle_max_side_usd", ZERO))),
+                ("exposure_usd", _dec(getattr(self.params, "max_exposure_usd",
+                                              None)))):
+            if v is not None and v > ZERO:
+                out[k] = v
+        return out
+
+    def _winwin_set_step(self, market: str, now: Optional[dt.datetime],
+                         t_in_window_s: Any, report: Dict[str, Any],
+                         tr: Dict[str, Any], mine: List[Any],
+                         others: List[Any], st_: Dict[str, Any],
+                         cfg: Dict[str, Any]) -> None:
+        """TWO-SIDED OPEN (only with two_sided_open in PAIR mode).
+
+        At most ONE resting order of this mode PER SIDE (slot 8 UP, slot 9
+        DOWN), never more than the executor's hard `max_live_orders`, and
+        none while any other order of ours is open in this market. Before a
+        set is kept or any order of it placed, the settlement payoff of
+        every subset of the outstanding orders filling (each at every fill
+        level on the clip grid) on top of venue-confirmed inventory must stay
+        inside the unmatched, window-loss, per-side and exposure limits
+        (`WW.subset_risk`); a set that fails is cancelled by exact id. Every
+        placement still goes through `_place` (post-only guard, exposure cap
+        reserving all resting notional, arming chain, reservation)."""
+        from src import l5_btc5m_winwin_seed as WW
+        tr["two_sided"] = True
+        lims = self._winwin_limits()
+        f = cfg.get("maker_fee_per_share") or ZERO
+        want: List[Dict[str, Any]] = []
+        if not st_.get("ok"):
+            tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
+        else:
+            _bk = getattr(self, "_step_book", None)
+            _own = [(r.get("side"), (_dec(r.get("qty")) or ZERO)
+                     - (_dec(r.get("filled_qty")) or ZERO), _dec(r.get("price")))
+                    for _c, r in mine]
+            _pend = []
+            for p_ in st_["pending"]:
+                if p_[:3] in _own:
+                    _own.remove(p_[:3])
+                    continue
+                _pend.append(p_)
+            cap = _dec(getattr(self.params, "max_exposure_usd", None))
+            _mine_rest = [(r.get("side"), (_dec(r.get("qty")) or ZERO)
+                           - (_dec(r.get("filled_qty")) or ZERO),
+                           _dec(r.get("price")))
+                          for _c, r in mine if not r.get("cancel_requested")]
+            want, ptr = WW.propose_set(
+                qty=st_["qty"], cost=st_["cost"], pending=_pend,
+                fills=st_["fills"],
+                book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
+                limits=lims, own=_mine_rest)
+            tr.update(ptr)
+            if want and WW.reserve_breach(qty=st_["qty"], cost=st_["cost"],
+                                          pending=st_["pending"],
+                                          fills=st_["fills"], cfg=cfg):
+                tr["why"] = "RESERVE_BREACH_CANCEL"
+                want = []
+        keep: List[Any] = []
+        left = list(want)
+        cancelled = []
+        for coid, r in mine:
+            rem = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty")) or ZERO)
+            hit = next((w for w in left if w["side"] == r.get("side")
+                        and w["price"] == _dec(r.get("price"))
+                        and rem <= w["qty"]), None)
+            if hit is not None:
+                left.remove(hit)
+                keep.append(coid)
+                continue
+            if r.get("cancel_requested"):
+                cancelled.append(coid)
+                continue
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append({"order": {"op": "CANCEL", "id": coid},
+                                          "reason": res["refused"]})
+            else:
+                report["cancelled"].append(res)
+            cancelled.append(coid)
+        tr["kept"] = keep
+        if cancelled:
+            tr["cancelled"] = cancelled
+            #: the set is re-proposed next step on the new reservation
+            return
+        if not left:
+            return
+        if others:
+            tr["why"] = "ONE_OUTSTANDING_ORDER"
+            return
+        placed = []
+        for w in left:
+            if w.get("post_only") is not True:     # structurally impossible
+                tr["why"] = "NOT_POST_ONLY"
+                return
+            if len(self.live_orders()) >= self.max_live_orders:
+                tr["why"] = "SLOT_BOUND"
+                break
+            #: re-check on the exact outstanding set as it now stands:
+            #: venue-confirmed inventory + every open order + this one
+            st2 = self._profit_lock_state(market)
+            if not st2.get("ok"):
+                tr["why"] = "STATE_RECHECK"
+                break
+            rk = WW.subset_risk(st2["qty"], st2["cost"],
+                                list(st2["pending"]) + [(w["side"], w["qty"],
+                                                         w["price"],
+                                                         w["qty"] * f)],
+                                lims)
+            if not rk["ok"]:
+                tr["why"] = "SUBSET_RISK_REFUSED"
+                tr["recheck"] = rk
+                report["refused"].append({"order": dict(w),
+                                          "reason": "WINWIN_SUBSET_RISK",
+                                          "detail": rk["breach"]})
+                break
+            op = {"op": "PLACE", "side": w["side"], "price": w["price"],
+                  "qty": w["qty"], "post_only": True, "intent": "BUY",
+                  "reason": WW.REASON, "slot": 8 if w["side"] == "UP" else 9}
+            if self._profit_lock_on(market):
+                _pl = self._profit_lock_verdict(market, op, now)
+                report.setdefault("profit_lock", []).append(_pl)
+                if not _pl.get("ok"):
+                    report["refused"].append({"order": dict(op),
+                                              "reason": _pl.get("reason")})
+                    break
+            n = len(report["placed"])
+            self._place(market, op, now, report)
+            if len(report["placed"]) > n:
+                placed.append(w["kind"])
+            else:
+                break
+        tr["placed_kinds"] = placed
+        tr["placed"] = bool(placed)
 
     def _hard_expiry_unwind(self, now: dt.datetime,
                             report: Dict[str, Any]) -> None:
