@@ -1,4 +1,14 @@
-# Owner approval queue (consolidated) — updated 2026-12-12 02:45Z
+# Owner approval queue (consolidated) — updated 2026-12-12 03:45Z
+
+## Current state (2026-12-12 03:45Z)
+- BTC5m lane PAUSED and DISARMED; 0 open orders. Sports LOCKED. Nothing deployed. Headroom -9.18, UNRECONCILED.
+- Safety-only candidate dev/l5-btc5m-fcv-safety cfc9c68c (bd3bfbe9 + watchdog gate, deploy sequencing, headroom gate). Clean full-suite comparison and risk-feed check are in progress.
+- 61/61 positive-campaign windows venue-confirmed: +0.181 total.
+- Bosona 2,044 intervals (5395cbeb): the edge fails the chronological holdout (early half about breakeven). Sizing is close to fixed-share. Incentives can't be attributed to BTC5m.
+- 60-market dry-run diff reviewed (scratchpad only): no path to positive headroom. Even with every upward row it stays at -2.58.
+
+## Pending owner decisions (03:45Z)
+1. Book the 28 unbooked sports losses (-7.55)? Moves them from reserve to realized; headroom unchanged. The 4 fee rows must NOT be re-booked.
 
 ## Current state (2026-12-12 02:45Z)
 - BTC5m lane PAUSED and DISARMED; 0 open orders. Sports LOCKED. Nothing deployed.
