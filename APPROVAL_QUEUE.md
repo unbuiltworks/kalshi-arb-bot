@@ -1,4 +1,13 @@
-# Owner approval queue (consolidated) — updated 2026-12-12 00:45Z
+# Owner approval queue (consolidated) — updated 2026-12-12 02:45Z
+
+## Current state (2026-12-12 02:45Z)
+- BTC5m lane PAUSED and DISARMED; 0 open orders. Sports LOCKED. Nothing deployed.
+- 4 fee corrections booked at 23:17Z (hash verified). Headroom still -9.18 (UNRECONCILED). A new publisher dry-run diff (60 markets, net -1.47) is NOT booked and is being reviewed.
+- Bosona/almach reconstruction, 1,101 / 1,075 windows (3794aec6): both positive in total (+8,719 / +7,262), but the 95% CIs include zero. The advantage comes from cheaper completion after waiting for the price to move (completion price 0.39 vs L5 0.57). No controller change yet.
+- In progress (offline): bd3bfbe9 + safety-only release branch, venue confirmation of the positive campaigns, replay-bias calibration, and patient completion within 0.96 and the hard caps.
+
+## Pending owner decisions (02:45Z)
+- None. A future release candidate would need explicit approval for an exact SHA.
 
 ## Current state (2026-12-12 00:45Z)
 - BTC5m lane PAUSED and DISARMED; 0 open orders. Lifetime ceiling unchanged. Nothing deployed since 23:45Z.
