@@ -568,9 +568,105 @@ class TestTheSwitch:
 
     def test_a_transport_fault_backs_off(self, store, on):
         job, out = run_pass(store, Feed([[]], fail=RuntimeError("429")))
-        assert out == {"walk_failed": "error:RuntimeError"}
-        assert job.lines()["last_error"] == "error:RuntimeError"
+        assert out["walk_failed"] == "error:RuntimeError"
+        assert out["http_status"] == 429
+        assert out["resumes_at_page"] == 1
+        assert job.lines()["last_error"] == "error:RuntimeError:HTTP_429"
         assert job.lines()["summary"] is None
+
+
+class _Flaky(Feed):
+    """Fails the read of the named page indices once each."""
+
+    def __init__(self, pages, fail_at, exc):
+        super().__init__(pages)
+        self.fail_at = set(fail_at)
+        self.exc = exc
+
+    def _get(self, path):
+        i = int(path.split("cursor=")[1]) if "cursor=" in path else 0
+        if i in self.fail_at:
+            self.fail_at.discard(i)
+            self.reads.append(path)
+            raise self.exc
+        return super()._get(path)
+
+
+class _HTTPErr(Exception):
+    def __init__(self, code):
+        super().__init__("boom")
+        self.code = code
+
+
+class TestWalkResumesAfterAFault:
+
+    def _drive(self, store, feed, steps=200):
+        job = VBR.Pass()
+        job.wall = lambda: WALL
+        now, outs = 1_000.0, []
+        for _ in range(steps):
+            now += VCA.ERROR_BACKOFF_S + 1
+            out = job.step(store, feed, now)
+            outs.append(out)
+            if "report" in out:
+                break
+        return job, outs
+
+    def test_a_fault_mid_walk_keeps_the_pages_already_read(self, store, on):
+        pages = [[deposit("2026-11-16T00:00:00Z")] for _ in range(8)]
+        feed = _Flaky(pages, fail_at=[5], exc=_HTTPErr(503))
+        job, outs = self._drive(store, feed)
+        fails = [o for o in outs if "walk_failed" in o]
+        assert len(fails) == 1
+        assert fails[0]["http_status"] == 503
+        assert fails[0]["resumes_at_page"] == 6
+        assert "report" in outs[-1]
+        rep = outs[-1]["report"]
+        assert rep["feed_complete"] is True
+        assert rep["pages"] == 8
+        assert rep["walk_errors_survived"] == 1
+        #: page 0..4 read once, page 5 twice (fault + retry), 6..7 once
+        assert len(feed.reads) == 9
+
+    def test_repeated_faults_discard_the_walk(self, store, on):
+        feed = Feed([[]], fail=_HTTPErr(500))
+        job = VBR.Pass()
+        job.wall = lambda: WALL
+        now, out = 1_000.0, {}
+        for _ in range(VBR.MAX_WALK_ERRORS):
+            now += VCA.ERROR_BACKOFF_S + 1
+            out = job.step(store, feed, now)
+        assert out.get("walk_discarded") is True
+        assert job.lines()["walking_pages"] is None
+
+    def test_status_from_a_response_attribute(self):
+        class Resp:
+            status_code = 429
+        e = Exception("x")
+        e.response = Resp()
+        assert VBR.http_status(e) == 429
+        assert VBR.http_status(Exception("no status")) is None
+
+
+class TestDisagreesAreNamed:
+
+    def test_disagreeing_market_is_listed_by_slug(self, store):
+        row = {"type": "activity_type_position_resolution",
+               "positionResolution": {
+                   "marketSlug": M, "time": "2026-11-16T03:40:10Z",
+                   "afterPosition": {"realized": {"value": "-2",
+                                                  "currency": "USD"}}}}
+        ok = copy.deepcopy(row)
+        ok["positionResolution"]["marketSlug"] = M2
+        ok["positionResolution"]["afterPosition"]["realized"]["value"] = \
+            "0.3400"
+        out = built(store, pair_rows() + [row] + pair_rows(M2, n="2")
+                    + [ok])
+        dis = out["summary"]["resolution_disagrees"]
+        assert [d["market"] for d in dis] == [M]
+        assert dis[0]["venue_realized"] == "-2"
+        assert D(str(dis[0]["venue_pnl"])) == D("0.34")
+        assert out["summary"]["resolution_disagrees_omitted"] == 0
 
 
 # ----------------------------------------------------------------- runner

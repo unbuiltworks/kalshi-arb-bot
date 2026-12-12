@@ -3454,8 +3454,7 @@ class Runner:
                 for rec in out.get("details") or ():
                     emit("L5_VENUE_BASIS_DETAIL", rec)
             elif out.get("walk_failed"):
-                emit("L5_VENUE_BASIS", {"walk_failed": out["walk_failed"],
-                                        "applied": False})
+                emit("L5_VENUE_BASIS", dict(out, applied=False))
             for rec in out.get("orders") or ():
                 emit("L5_VENUE_BASIS_ORDERS", rec)
         except BaseException as exc:                           # noqa: BLE001

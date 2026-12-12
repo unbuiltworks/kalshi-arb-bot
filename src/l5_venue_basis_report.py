@@ -68,6 +68,12 @@ REFRESH_S = 3600.0
 MAX_PAGES = 800
 #: feed rows kept in memory for one pass; more makes the pass INCOMPLETE
 MAX_ROWS = 20000
+#: consecutive transport faults a walk survives before it is discarded. A
+#: fault keeps the walk's cursor and rows and retries the SAME page after
+#: the backoff, so a throttled feed is resumed, not restarted from page 1.
+MAX_WALK_ERRORS = 6
+#: DISAGREES markets named in the report (slug and amounts only)
+MAX_DISAGREES_LISTED = 25
 #: a market the ledger has no row for is reported only once its slug time is
 #: this far behind the pass's start, so a window still trading is not
 #: reported as a finished result
@@ -659,6 +665,21 @@ def build(state: Mapping[str, Any], rows_by_market: Mapping[str, List[Any]],
     summary["incomplete_by_reason"] = dict(sorted(why_count.items()))
     summary["incomplete_examples"] = {k: why_first[k]
                                       for k in sorted(why_first)[:12]}
+    #: the markets whose venue resolution row disagrees with the arithmetic,
+    #: by slug and amounts only -- the count alone cannot be acted on.
+    dis = []
+    for e in entries:
+        vr = e.get("venue_resolution") or {}
+        if vr.get("state") != "DISAGREES":
+            continue
+        dis.append({"market": str(e.get("market")),
+                    "venue_realized": vr.get("venue_realized"),
+                    "venue_pnl": (e.get("result") or {}).get("pnl"),
+                    "booked_pnl": (e.get("comparison") or {}
+                                   ).get("booked_pnl")})
+    summary["resolution_disagrees"] = dis[:MAX_DISAGREES_LISTED]
+    summary["resolution_disagrees_omitted"] = max(
+        0, len(dis) - MAX_DISAGREES_LISTED)
     summary["skipped"] = skipped
     summary["scope_since"] = None if since is None else since.isoformat()
     return {"summary": summary, "entries": entries}
@@ -674,6 +695,35 @@ def small(summary: Mapping[str, Any]) -> Dict[str, Any]:
             "settlement_cash", "phantom_positions", "differences_total",
             "as_of", "feed_complete", "pages")
     return {k: summary.get(k) for k in keys if k in summary}
+
+
+def http_status(exc: Any) -> Optional[int]:
+    """The HTTP status a transport exception carries, where it carries one."""
+    for obj in (exc, getattr(exc, "response", None)):
+        if obj is None:
+            continue
+        for k in ("status_code", "status", "code"):
+            v = getattr(obj, k, None)
+            if isinstance(v, int) and 100 <= v <= 599:
+                return v
+    m = re.search(r"\b([45]\d\d)\b", str(exc)[:200]) if exc else None
+    return int(m.group(1)) if m else None
+
+
+class _Recording:
+    """Passes `_get` through unchanged and remembers the last exception, so
+    a walk failure can name its HTTP status. Adds no request."""
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+        self.exc: Optional[BaseException] = None
+
+    def _get(self, path: str) -> Any:
+        try:
+            return CBA._get(self._inner, path)
+        except BaseException as exc:                           # noqa: BLE001
+            self.exc = exc
+            raise
 
 
 class Pass:
@@ -717,17 +767,32 @@ class Pass:
                 "detail": set(detail_markets())}
         self.last_step = now
         w = self._walk
+        rec = _Recording(transport)
         for _ in range(VCA.PAGES_PER_STEP):
-            got = CBA.walk_activities(transport, max_pages=w["pages"] + 1,
+            got = CBA.walk_activities(rec, max_pages=w["pages"] + 1,
                                       cursor=w["cursor"], rows=[],
                                       pages_done=w["pages"])
             ended = str(got.get("ended") or "")
             if ended.startswith("error"):
-                #: a transport fault says nothing about any market
-                self.last_error = ended
-                self._walk = None
+                #: a transport fault says nothing about any market. The walk
+                #: keeps its cursor and rows and retries the same page after
+                #: the backoff; only repeated faults discard it.
+                st_ = http_status(rec.exc)
+                self.last_error = ended + (
+                    "" if st_ is None else ":HTTP_%d" % st_)
+                w["errors"] = int(w.get("errors") or 0) + 1
+                w["errors_total"] = int(w.get("errors_total") or 0) + 1
                 self.next_allowed = now + VCA.ERROR_BACKOFF_S
-                return {"walk_failed": ended}
+                out_ = {"walk_failed": ended, "http_status": st_,
+                        "consecutive_errors": w["errors"],
+                        "pages_kept": w["pages"]}
+                if w["errors"] >= MAX_WALK_ERRORS:
+                    self._walk = None
+                    out_["walk_discarded"] = True
+                else:
+                    out_["resumes_at_page"] = w["pages"] + 1
+                return out_
+            w["errors"] = 0
             w["pages"] = int(got.get("pages") or w["pages"] + 1)
             for r in got.get("rows") or ():
                 self._keep(w, r)
@@ -781,6 +846,8 @@ class Pass:
                         "feed_complete": complete,
                         "feed_ended": ended,
                         "rows_overflowed": bool(w.get("overflow")),
+                        "walk_errors_survived": int(
+                            w.get("errors_total") or 0),
                         "pages": w.get("pages"), "mode": MODE_REPORT})
         self.last = _str(summary)
         self.last_t = now
@@ -897,6 +964,8 @@ class Pass:
             "state": MODE_REPORT, "applied": False,
             "passes_completed": self.passes,
             "walking_pages": None if w is None else int(w["pages"]),
+            "walk_consecutive_errors": None if w is None
+            else int(w.get("errors") or 0),
             "last_error": self.last_error,
             "summary": None if self.last is None else small(self.last),
             "labels": ("REPORT ONLY. The venue's executions beside the "
