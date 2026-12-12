@@ -105,6 +105,11 @@ COPY src/l5_pmus_realtime_observer.py src/l5_pmus_realtime_observer.py
 COPY src/pmus_interaction_classifier.py src/pmus_interaction_classifier.py
 # BTC5m calibration capture (read-only, OFF unless PMUS_BTC5M_CALIB=1)
 COPY src/pmus_btc5m_calib_capture.py src/pmus_btc5m_calib_capture.py
+# Read-only calib export (imported unconditionally by the status server;
+# OFF unless L5_RECORDER_EXPORT_TOKEN) and the one-shot calib upload
+# (OFF unless L5_RECORDER_EXPORT_UPLOAD). 3a492b43 missed this COPY.
+COPY src/l5_recorder_calib_export.py src/l5_recorder_calib_export.py
+COPY src/l5_recorder_calib_upload.py src/l5_recorder_calib_upload.py
 RUN touch src/__init__.py
 
 ENV PMUS_SERVICE_ROLE=ws-recorder \

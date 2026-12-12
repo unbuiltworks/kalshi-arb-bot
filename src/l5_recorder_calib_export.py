@@ -185,10 +185,13 @@ def stream_rows(files: List[Path], p: Mapping[str, Any], stats: dict,
                 rate: Optional[float] = None, chunk: int = CHUNK_BYTES,
                 deadline: Optional[float] = None,
                 clock: Callable[[], float] = time.monotonic,
-                sleep: Callable[[float], None] = time.sleep
+                sleep: Callable[[float], None] = time.sleep,
+                on_chunk: Optional[Callable[[bytes], None]] = None
                 ) -> Iterator[bytes]:
     """Yield matching lines, pacing disk reads to `rate` bytes/s. Sets
-    stats['complete'] True only when every file was read to its end."""
+    stats['complete'] True only when every file was read to its end.
+    `on_chunk` (optional, used by the upload mode) sees every raw byte read,
+    in order, e.g. to hash the source file in the same pass."""
     lo, hi = p["start"].timestamp(), p["end"].timestamp()
     rate = float(rate or RATE_BYTES_S)
     t0 = clock()
@@ -211,6 +214,8 @@ def stream_rows(files: List[Path], p: Mapping[str, Any], stats: dict,
                     break
                 pos += len(buf)
                 stats["bytes_read"] += len(buf)
+                if on_chunk is not None:
+                    on_chunk(buf)
                 try:
                     os.posix_fadvise(fd, 0, pos, os.POSIX_FADV_DONTNEED)
                 except (AttributeError, OSError):

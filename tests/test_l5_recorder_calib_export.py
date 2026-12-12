@@ -130,6 +130,12 @@ def test_sink_output_unchanged(tmp_path):
 def test_dockerfile_copies_src():
     df = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text()
     assert "COPY src/ src/" in df
+    # the recorder service builds from its OWN Dockerfile, which copies
+    # modules one by one: the export module must be listed there too
+    rec = (Path(__file__).resolve().parents[1] / "deploy" / "pmus_ws_recorder"
+           / "Dockerfile").read_text()
+    assert ("COPY src/l5_recorder_calib_export.py "
+            "src/l5_recorder_calib_export.py") in rec
     assert (Path(__file__).resolve().parents[1] / "src"
             / "l5_recorder_calib_export.py").is_file()
 
