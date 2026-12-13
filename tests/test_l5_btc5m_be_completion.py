@@ -222,3 +222,18 @@ def test_adaptive_be_respects_admissibility(monkeypatch):
     out = TAC.run(TAC.DOWN_HELD, [], "0.40", "0.43", 0.30, ac_loss_budget_usd=D("0.05"), room="0.00")
     tr = out["adaptive_completion"]
     assert tr["action"] == "HOLD" and tr["be_completion"]["refused"] == "CAMPAIGN_LOSS_ROOM"
+
+
+# ---------------------------------------------------------------- pure candidate action (integration API)
+def test_candidate_action_pure_and_payoff():
+    bk = {"bid": "0.30", "ask": "0.40"}
+    a, tr = BE.candidate(qty={UP: "0", DN: "0.5"}, cost={UP: "0", DN: "0.32"}, book=bk,
+                         t_in_window_s=60, complete_until_s=295, m=D("0"), p_up="0.4")
+    assert (a["side"], a["price"], a["qty"], a["post_only"]) == (UP, D("0.36"), D("0.50"), True)
+    assert D(a["payoff_after"][UP]) == D(a["payoff_after"][DN]) == D("0")    # pair cost exactly 1.00
+    assert a["min_payoff_improvement"] == D("0.32")              # floor -0.32 -> 0.00
+    assert a["ev_improvement"] == D("0.02")                      # EV -0.02 -> 0.00 at p_up 0.4
+    assert BE.candidate(qty={UP: "0", DN: "0.5"}, cost={UP: "0", DN: "0.32"}, book=bk,
+                        t_in_window_s=295, complete_until_s=295)[0] is None
+    assert BE.candidate(qty={UP: "0.5", DN: "0.5"}, cost={UP: "0.2", DN: "0.32"}, book=bk,
+                        t_in_window_s=60, complete_until_s=295)[0] is None

@@ -101,3 +101,53 @@ def price(*, side, book, heavy_avg, fee=ZERO, m=MARGIN_DEFAULT):
         return None, tr
     tr["why"] = "OK"
     return px, tr
+
+
+def candidate(*, qty, cost, book, t_in_window_s, complete_until_s, fee=ZERO, m=None, p_up=None):
+    """PURE candidate action for a single decision engine / execution owner. Submits nothing.
+
+    qty/cost: {"UP": shares, "DOWN": all-in cost} of venue-confirmed inventory. Returns (action or None, trace);
+    action = {side, price, qty, post_only: True, kind: "COMPLEMENT", state: BE_COMPLETION,
+              payoff_before, payoff_after, min_payoff_improvement, ev_improvement (None without p_up)}.
+    Settlement payoffs are net of the completion's cost and fee (no reward or rebate). The owner still runs
+    every risk check (unmatched, exposure, subset risk, reserve) and the cancel/replace protocol."""
+    m = margin() if m is None else m
+    tr = {"rule": "min(BE_cap, ask - 1 tick)"}
+    t, cut = _d(t_in_window_s), _d(complete_until_s)
+    if t is None or cut is None or t >= cut:
+        tr["why"] = "OUTSIDE_COMPLETION_CUTOFF"
+        return None, tr
+    q = {s: _d(qty.get(s)) or ZERO for s in ("UP", "DOWN")}
+    c = {s: _d(cost.get(s)) or ZERO for s in ("UP", "DOWN")}
+    if q["UP"] == q["DOWN"]:
+        tr["why"] = "NOT_ONE_SIDED"
+        return None, tr
+    h = "UP" if q["UP"] > q["DOWN"] else "DOWN"
+    lt = "DOWN" if h == "UP" else "UP"
+    gap = (q[h] - q[lt]).quantize(TICK, rounding="ROUND_FLOOR")
+    px, ptr = price(side=lt, book=book, heavy_avg=c[h] / q[h], fee=fee, m=m)
+    tr["price"] = ptr
+    if px is None or gap <= ZERO:
+        tr["why"] = ptr.get("why") if px is None else "NO_GAP"
+        return None, tr
+    fe = _d(fee) or ZERO
+
+    def pay(qq, cc):
+        tot = cc["UP"] + cc["DOWN"]
+        return {"UP": qq["UP"] - tot, "DOWN": qq["DOWN"] - tot}
+
+    before = pay(q, c)
+    q2, c2 = dict(q), dict(c)
+    q2[lt] += gap
+    c2[lt] += gap * (px + fe)
+    after = pay(q2, c2)
+    p = _d(p_up)
+    ev = None
+    if p is not None and ZERO < p < ONE:
+        ev = (p * after["UP"] + (ONE - p) * after["DOWN"]) - (p * before["UP"] + (ONE - p) * before["DOWN"])
+    act = {"side": lt, "price": px, "qty": gap, "post_only": True, "kind": "COMPLEMENT", "state": STATE,
+           "payoff_before": {k: str(v) for k, v in before.items()},
+           "payoff_after": {k: str(v) for k, v in after.items()},
+           "min_payoff_improvement": min(after.values()) - min(before.values()), "ev_improvement": ev}
+    tr["why"] = "OK"
+    return act, tr
