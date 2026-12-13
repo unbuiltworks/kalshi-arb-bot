@@ -1,0 +1,61 @@
+{
+ "opp_base": {
+  "opportunity_slots": 8298,
+  "taken": 255,
+  "missed_by_reason": {
+   "fixed_price": 1864,
+   "lone_leg_wait": 2046,
+   "one_set_at_a_time": 2825,
+   "late_cutoff": 1302,
+   "queue_or_latency": 6
+  }
+ },
+ "opp_A": {
+  "opportunity_slots": 8298,
+  "taken": 441,
+  "missed_by_reason": {
+   "fixed_price": 1911,
+   "lone_leg_wait": 2235,
+   "pair_not_profitable": 3602,
+   "late_cutoff": 100,
+   "queue_or_latency": 9
+  }
+ },
+ "opp_B": {
+  "opportunity_slots": 8298,
+  "taken": 1042,
+  "missed_by_reason": {
+   "fixed_price": 2365,
+   "lone_leg_wait": 2043,
+   "B_B:DOWN=not_cheaper,UP=not_cheaper": 1365,
+   "B_B:DOWN=not_cheaper": 104,
+   "B_B:UP=not_cheaper": 133,
+   "late_cutoff": 1187,
+   "B_B:DOWN=risk_unmatched": 5,
+   "queue_or_latency": 18,
+   "B_B:UP=risk_unmatched": 33,
+   "B_B:DOWN=risk_unmatched,UP=not_cheaper": 3
+  }
+ },
+ "opp_B270": {
+  "opportunity_slots": 8298,
+  "taken": 1308,
+  "missed_by_reason": {
+   "fixed_price": 2322,
+   "lone_leg_wait": 2139,
+   "B_B:DOWN=not_cheaper,UP=not_cheaper": 1224,
+   "B_B:DOWN=not_cheaper": 142,
+   "B_B:UP=not_cheaper": 150,
+   "B_B:DOWN=not_cheaper,UP=risk_unmatched": 171,
+   "queue_or_latency": 27,
+   "B_B:DOWN=risk_unmatched": 190,
+   "late_cutoff": 96,
+   "B_B:DOWN=risk_unmatched,UP=not_cheaper": 197,
+   "B_B:DOWN=risk_exposure,UP=not_cheaper": 128,
+   "B_B:DOWN=not_cheaper,UP=risk_exposure": 72,
+   "B_B:UP=risk_unmatched": 125,
+   "B_B:DOWN=risk_exposure": 1,
+   "B_B:UP=risk_exposure": 6
+  }
+ }
+}

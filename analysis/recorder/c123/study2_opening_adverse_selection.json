@@ -1,0 +1,413 @@
+{
+ "event_base": {
+  "n": 120,
+  "filled_side_win_rate": 0.417,
+  "drift": {
+   "5": -0.0172,
+   "15": -0.0177,
+   "30": -0.0134,
+   "60": -0.0129,
+   "120": -0.0168
+  },
+  "opp_bid_chg": {
+   "5": 0.0174,
+   "15": 0.0182,
+   "30": 0.0133,
+   "60": 0.0131,
+   "120": 0.0183
+  },
+  "pair_at_opp_bid": {
+   "5": 1.0097,
+   "15": 1.0105,
+   "30": 1.0055,
+   "60": 1.0053,
+   "120": 1.0106
+  },
+  "pre15_move_of_filled_side": -0.0206,
+  "through_share": 0.85,
+  "drift_one_sided_end": {
+   "5": -0.0337,
+   "15": -0.058,
+   "30": -0.088,
+   "60": -0.1152,
+   "120": -0.2783
+  }
+ },
+ "event_offset2": {
+  "n": 120,
+  "filled_side_win_rate": 0.458,
+  "drift": {
+   "5": -0.0311,
+   "15": -0.0223,
+   "30": -0.0246,
+   "60": -0.0095,
+   "120": -0.0141
+  },
+  "opp_bid_chg": {
+   "5": 0.0313,
+   "15": 0.0228,
+   "30": 0.0253,
+   "60": 0.01,
+   "120": 0.016
+  },
+  "pair_at_opp_bid": {
+   "5": 1.0185,
+   "15": 1.01,
+   "30": 1.0125,
+   "60": 0.9972,
+   "120": 1.0032
+  },
+  "pre15_move_of_filled_side": -0.0159,
+  "through_share": 0.858,
+  "drift_one_sided_end": {
+   "5": -0.0372,
+   "15": -0.0463,
+   "30": -0.0852,
+   "60": -0.1297,
+   "120": -0.259
+  }
+ },
+ "event_skipfast0.03": {
+  "n": 120,
+  "filled_side_win_rate": 0.5,
+  "drift": {
+   "5": -0.0067,
+   "15": -0.0027,
+   "30": -0.003,
+   "60": -0.0105,
+   "120": -0.0059
+  },
+  "opp_bid_chg": {
+   "5": 0.0068,
+   "15": 0.0033,
+   "30": 0.0031,
+   "60": 0.011,
+   "120": 0.0093
+  },
+  "pair_at_opp_bid": {
+   "5": 0.9988,
+   "15": 0.9953,
+   "30": 0.9952,
+   "60": 1.0031,
+   "120": 1.0014
+  },
+  "pre15_move_of_filled_side": -0.0141,
+  "through_share": 0.842,
+  "drift_one_sided_end": {
+   "5": -0.0234,
+   "15": -0.044,
+   "30": -0.072,
+   "60": -0.1422,
+   "120": -0.2795
+  }
+ },
+ "event_skipfast0.08": {
+  "n": 120,
+  "filled_side_win_rate": 0.458,
+  "drift": {
+   "5": -0.0145,
+   "15": -0.0115,
+   "30": -0.0039,
+   "60": 0.0003,
+   "120": -0.0099
+  },
+  "opp_bid_chg": {
+   "5": 0.015,
+   "15": 0.0124,
+   "30": 0.0042,
+   "60": 0.0005,
+   "120": 0.0119
+  },
+  "pair_at_opp_bid": {
+   "5": 1.0062,
+   "15": 1.0036,
+   "30": 0.9953,
+   "60": 0.9917,
+   "120": 1.0031
+  },
+  "pre15_move_of_filled_side": -0.0194,
+  "through_share": 0.783,
+  "drift_one_sided_end": {
+   "5": -0.0312,
+   "15": -0.0498,
+   "30": -0.0725,
+   "60": -0.0877,
+   "120": -0.2845
+  }
+ },
+ "random_time_side": {
+  "5": -0.0009,
+  "15": -0.0009,
+  "30": -0.0027,
+  "60": 0.001,
+  "120": -0.002
+ },
+ "random_bid_hit": {
+  "5": -0.0033,
+  "15": -0.0056,
+  "30": -0.0029,
+  "60": 0.0018,
+  "120": -0.0097
+ },
+ "path_base": [
+  {
+   "dt": -60,
+   "filled_mid_chg": null,
+   "opp_best_bid": null,
+   "pair_cost_at_opp_bid": null,
+   "n": 0
+  },
+  {
+   "dt": -55,
+   "filled_mid_chg": null,
+   "opp_best_bid": null,
+   "pair_cost_at_opp_bid": null,
+   "n": 0
+  },
+  {
+   "dt": -50,
+   "filled_mid_chg": null,
+   "opp_best_bid": null,
+   "pair_cost_at_opp_bid": null,
+   "n": 0
+  },
+  {
+   "dt": -45,
+   "filled_mid_chg": null,
+   "opp_best_bid": null,
+   "pair_cost_at_opp_bid": null,
+   "n": 0
+  },
+  {
+   "dt": -40,
+   "filled_mid_chg": null,
+   "opp_best_bid": null,
+   "pair_cost_at_opp_bid": null,
+   "n": 0
+  },
+  {
+   "dt": -35,
+   "filled_mid_chg": null,
+   "opp_best_bid": null,
+   "pair_cost_at_opp_bid": null,
+   "n": 0
+  },
+  {
+   "dt": -30,
+   "filled_mid_chg": null,
+   "opp_best_bid": null,
+   "pair_cost_at_opp_bid": null,
+   "n": 0
+  },
+  {
+   "dt": -25,
+   "filled_mid_chg": null,
+   "opp_best_bid": null,
+   "pair_cost_at_opp_bid": null,
+   "n": 0
+  },
+  {
+   "dt": -20,
+   "filled_mid_chg": null,
+   "opp_best_bid": null,
+   "pair_cost_at_opp_bid": null,
+   "n": 0
+  },
+  {
+   "dt": -15,
+   "filled_mid_chg": null,
+   "opp_best_bid": null,
+   "pair_cost_at_opp_bid": null,
+   "n": 0
+  },
+  {
+   "dt": -10,
+   "filled_mid_chg": 0.01,
+   "opp_best_bid": 0.5175,
+   "pair_cost_at_opp_bid": 0.9775,
+   "n": 4
+  },
+  {
+   "dt": -5,
+   "filled_mid_chg": 0.0254,
+   "opp_best_bid": 0.494,
+   "pair_cost_at_opp_bid": 0.9457,
+   "n": 120
+  },
+  {
+   "dt": 0,
+   "filled_mid_chg": 0.0,
+   "opp_best_bid": 0.5406,
+   "pair_cost_at_opp_bid": 0.9922,
+   "n": 120
+  },
+  {
+   "dt": 5,
+   "filled_mid_chg": -0.0172,
+   "opp_best_bid": 0.558,
+   "pair_cost_at_opp_bid": 1.0097,
+   "n": 120
+  },
+  {
+   "dt": 10,
+   "filled_mid_chg": -0.0192,
+   "opp_best_bid": 0.5602,
+   "pair_cost_at_opp_bid": 1.0118,
+   "n": 120
+  },
+  {
+   "dt": 15,
+   "filled_mid_chg": -0.0177,
+   "opp_best_bid": 0.5588,
+   "pair_cost_at_opp_bid": 1.0105,
+   "n": 120
+  },
+  {
+   "dt": 20,
+   "filled_mid_chg": -0.0149,
+   "opp_best_bid": 0.5556,
+   "pair_cost_at_opp_bid": 1.0072,
+   "n": 120
+  },
+  {
+   "dt": 25,
+   "filled_mid_chg": -0.0175,
+   "opp_best_bid": 0.5582,
+   "pair_cost_at_opp_bid": 1.0099,
+   "n": 120
+  },
+  {
+   "dt": 30,
+   "filled_mid_chg": -0.0134,
+   "opp_best_bid": 0.5538,
+   "pair_cost_at_opp_bid": 1.0055,
+   "n": 120
+  },
+  {
+   "dt": 35,
+   "filled_mid_chg": -0.013,
+   "opp_best_bid": 0.5538,
+   "pair_cost_at_opp_bid": 1.0055,
+   "n": 120
+  },
+  {
+   "dt": 40,
+   "filled_mid_chg": -0.0122,
+   "opp_best_bid": 0.5533,
+   "pair_cost_at_opp_bid": 1.005,
+   "n": 120
+  },
+  {
+   "dt": 45,
+   "filled_mid_chg": -0.0204,
+   "opp_best_bid": 0.561,
+   "pair_cost_at_opp_bid": 1.0127,
+   "n": 120
+  },
+  {
+   "dt": 50,
+   "filled_mid_chg": -0.0198,
+   "opp_best_bid": 0.5607,
+   "pair_cost_at_opp_bid": 1.0123,
+   "n": 120
+  },
+  {
+   "dt": 55,
+   "filled_mid_chg": -0.0107,
+   "opp_best_bid": 0.5514,
+   "pair_cost_at_opp_bid": 1.0031,
+   "n": 120
+  },
+  {
+   "dt": 60,
+   "filled_mid_chg": -0.0129,
+   "opp_best_bid": 0.5537,
+   "pair_cost_at_opp_bid": 1.0053,
+   "n": 120
+  },
+  {
+   "dt": 65,
+   "filled_mid_chg": -0.0131,
+   "opp_best_bid": 0.5539,
+   "pair_cost_at_opp_bid": 1.0056,
+   "n": 120
+  },
+  {
+   "dt": 70,
+   "filled_mid_chg": -0.0081,
+   "opp_best_bid": 0.5489,
+   "pair_cost_at_opp_bid": 1.0006,
+   "n": 120
+  },
+  {
+   "dt": 75,
+   "filled_mid_chg": -0.0141,
+   "opp_best_bid": 0.5551,
+   "pair_cost_at_opp_bid": 1.0068,
+   "n": 120
+  },
+  {
+   "dt": 80,
+   "filled_mid_chg": -0.0185,
+   "opp_best_bid": 0.5593,
+   "pair_cost_at_opp_bid": 1.011,
+   "n": 120
+  },
+  {
+   "dt": 85,
+   "filled_mid_chg": -0.0222,
+   "opp_best_bid": 0.5628,
+   "pair_cost_at_opp_bid": 1.0145,
+   "n": 120
+  },
+  {
+   "dt": 90,
+   "filled_mid_chg": -0.0185,
+   "opp_best_bid": 0.5606,
+   "pair_cost_at_opp_bid": 1.0123,
+   "n": 119
+  },
+  {
+   "dt": 95,
+   "filled_mid_chg": -0.01,
+   "opp_best_bid": 0.5508,
+   "pair_cost_at_opp_bid": 1.0025,
+   "n": 120
+  },
+  {
+   "dt": 100,
+   "filled_mid_chg": -0.008,
+   "opp_best_bid": 0.5493,
+   "pair_cost_at_opp_bid": 1.0009,
+   "n": 120
+  },
+  {
+   "dt": 105,
+   "filled_mid_chg": -0.0122,
+   "opp_best_bid": 0.5531,
+   "pair_cost_at_opp_bid": 1.0048,
+   "n": 120
+  },
+  {
+   "dt": 110,
+   "filled_mid_chg": -0.0145,
+   "opp_best_bid": 0.5557,
+   "pair_cost_at_opp_bid": 1.0073,
+   "n": 120
+  },
+  {
+   "dt": 115,
+   "filled_mid_chg": -0.0217,
+   "opp_best_bid": 0.5625,
+   "pair_cost_at_opp_bid": 1.0142,
+   "n": 120
+  },
+  {
+   "dt": 120,
+   "filled_mid_chg": -0.0168,
+   "opp_best_bid": 0.5589,
+   "pair_cost_at_opp_bid": 1.0106,
+   "n": 119
+  }
+ ]
+}
