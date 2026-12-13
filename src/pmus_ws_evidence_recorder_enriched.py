@@ -522,6 +522,9 @@ def main() -> int:
     # BTC5m calibration capture: OFF unless PMUS_BTC5M_CALIB=1 (no-op then)
     from src import pmus_btc5m_calib_capture as calib
     calib.install(base)
+    # one-shot calib upload: OFF unless L5_RECORDER_EXPORT_UPLOAD (no-op then)
+    from src import l5_recorder_calib_upload as calib_upload
+    calib_upload.install()
     return base.main()
 
 
