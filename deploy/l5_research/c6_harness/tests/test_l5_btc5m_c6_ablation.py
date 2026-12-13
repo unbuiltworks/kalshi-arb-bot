@@ -191,9 +191,14 @@ def measure(tmp_path, mp, path, settle, env, pessimistic=False):
                  and i + 1 > int(o[1:])]
         reprices += 1 if later else 0
     rep_reasons = {}
+    rep_maxfeas = []        # C7c: max feasible add size (retention/subset/venue-min) on each REJECTED decision
 
     def _walk(x):
         if isinstance(x, dict):
+            rw, rp = x.get("rep_why"), x.get("rep")
+            if isinstance(rw, list) and isinstance(rp, dict) and rp.get("max_feasible_any") is not None \
+                    and not any(str(c).startswith(("REP_PLACE", "REP_KEEP")) for c in rw):
+                rep_maxfeas.append(rp["max_feasible_any"])
             for k, v in x.items():
                 if k == "rep_why" and isinstance(v, list):
                     for c in v:
@@ -212,7 +217,7 @@ def measure(tmp_path, mp, path, settle, env, pessimistic=False):
             "accumulation_incremental": net - init_net, "matched_profit": matched, "residual_pnl": net - matched,
             "capital_utilisation": peak / D("2.00"), "steps": len(steps), "steps_blocked": blocked,
             "submits": len(sent), "cancels": cancels, "reprices": reprices,
-            "settle_px": settle, "c7_rep_reasons": rep_reasons,
+            "settle_px": settle, "c7_rep_reasons": rep_reasons, "c7_rep_maxfeas": rep_maxfeas,
             "fills": [[f[0], str(f[1]), str(f[2])] for f in fills],
             #: the simulated venue applies fills only when the book is read, never between a cancel and its
             #: confirmation, so this is 0 by construction here; it is measured on recorder tapes / live

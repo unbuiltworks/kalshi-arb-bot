@@ -538,7 +538,7 @@ def build_tapes(tdir: Path, res: List[dict]) -> List[Tuple[str, str, int, int]]:
     return sums
 
 
-ARMS_FILE = "analysis/l5/btc5m/c7_acquisition/arms_c7_research.json"
+ARMS_FILE = "analysis/l5/btc5m/c7_acquisition/arms_c7c.json"
 ABL_REF = "D"
 PARITY_ARM = "C4_parity"
 

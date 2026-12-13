@@ -76,6 +76,17 @@ def render(rows, ref):
             if h:
                 lines.append("- %s: %s" % (a, ", ".join("%s %d" % kv for kv in sorted(h.items(), key=lambda kv: -kv[1]))))
         lines.append("")
+    # C7c: max feasible size (existing retention / all-subset pending-fill / venue minimum) on REJECTED post-pair
+    # adds, logged separately from the fill-conditioned EV verdict
+    for fm in ("CENTRAL", "PESSIMISTIC"):
+        lines.append("### rejected post-pair adds: max feasible size under existing limits (%s, all windows)" % fm)
+        for a in arms:
+            v = sorted(D(x) for r in rows if r["arm"] == a and r["fill_model"] == fm
+                       for x in (r.get("c7_rep_maxfeas") or []))
+            if v:
+                lines.append("- %s: n %d, zero %d, median %s, mean %s, max %s" % (
+                    a, len(v), sum(1 for x in v if x == 0), v[len(v) // 2], (sum(v) / len(v)).quantize(Q), v[-1]))
+        lines.append("")
     # selection on TRAIN only: an arm qualifies if it beats ref on train under BOTH fill models
     #: arms named *_owner loosen the floor/retention policy: diagnostics only, never selected
     cand = [a for a in arms if a != ref and not a.endswith("_owner") and all(res[("TRAIN_even", fm, a)]["vs_ref"] > 0
