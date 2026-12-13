@@ -3683,8 +3683,12 @@ class Btc5mExecutor:
             return unknown("TRANSPORT_MISSING")
         _snap = getattr(self, "_step_acct_rows", None) \
             if step_account_snapshot_on() else None
-        _t = self._now()
-        _mono = _t.timestamp() if _t is not None else None
+        _mono = None
+        if step_account_snapshot_on():
+            #: only with the flag on is the clock consulted at all, so the
+            #: flag-off path is the original statement exactly
+            _t = self._now()
+            _mono = _t.timestamp() if _t is not None else None
         if (_snap is not None and _mono is not None
                 and 0.0 <= _mono - _snap[0] <= STEP_ACCOUNT_SNAPSHOT_MAX_AGE_S):
             open_rows, pos_rows = list(_snap[1]), list(_snap[2])
