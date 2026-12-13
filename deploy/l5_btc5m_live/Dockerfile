@@ -54,6 +54,7 @@ COPY src/l5_btc5m_winwin_seed.py src/l5_btc5m_winwin_seed.py
 COPY src/l5_btc5m_dynamic_inventory.py src/l5_btc5m_dynamic_inventory.py
 COPY src/l5_btc5m_base2.py src/l5_btc5m_base2.py
 COPY src/l5_btc5m_be_completion.py src/l5_btc5m_be_completion.py
+COPY src/l5_btc5m_c7.py src/l5_btc5m_c7.py
 COPY src/l5_btc5m_readiness.py src/l5_btc5m_readiness.py
 COPY src/l5_payoff_optimizer.py src/l5_payoff_optimizer.py
 COPY src/pmus_l5_payoff.py src/pmus_l5_payoff.py
