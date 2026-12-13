@@ -44,6 +44,24 @@ ARMS = {"C5": arm(), "C5+LAT": arm(LAT), "C5+ENGINE0": arm(ENG),
         "C5+REST": arm(ENG, GUARD), "C5+LAT+BE+REP+REST": arm(LAT, ENG, BE, REP_GUARD)}
 
 
+def extra_arms():
+    """arms passed in from outside (e.g. a C2 reproduction): L5_C6_ABLATION_EXTRA_ARMS = JSON
+    {"NAME": {"ENV_VAR": "value", ...}}. Each is ABSOLUTE (applied on a clean slate of every flag any arm sets,
+    not on top of C5) unless it carries "_base": "C5". Values must be strings."""
+    raw = os.environ.get("L5_C6_ABLATION_EXTRA_ARMS")
+    if not raw:
+        return {}
+    doc = json.loads(raw)
+    out = {}
+    for name, env in doc.items():
+        env = dict(env)
+        base = env.pop("_base", None)
+        if any(not isinstance(v, str) for v in env.values()):
+            raise ValueError("arm %s: values must be strings" % name)
+        out[name] = dict(ARMS[base], **env) if base else env
+    return out
+
+
 def tape(rows):
     rows = sorted(({"t": float(r["t"]), "bid": D(str(r["bid"])), "ask": D(str(r["ask"]))} for r in rows),
                   key=lambda r: r["t"])
@@ -62,14 +80,16 @@ def tape(rows):
 def windows():
     d = os.environ.get("L5_C6_ABLATION_WINDOWS")
     if d and os.environ.get("L5_C6_ABLATION_TAPES_ONLY") == "1":
-        out, files = {}, sorted(Path(d).glob("*.json"))
+        out, files = {}, sorted(Path(d).glob("*.json")) + sorted(Path(d).glob("*.json.gz"))
     else:
         out = {k: (v[0], v[1]) for k, v in TS.BOOKS.items()}
-        files = [ROOT / "analysis/l5/btc5m/c6_ablation/c4_1325z_steps.json"]
+        files = [Path(os.environ.get("L5_C6_ABLATION_SYNTH_FILE")
+                      or ROOT / "analysis/l5/btc5m/c6_ablation/c4_1325z_steps.json")]
         if d:
-            files += sorted(Path(d).glob("*.json"))
+            files += sorted(Path(d).glob("*.json")) + sorted(Path(d).glob("*.json.gz"))
     for f in files:
-        doc = json.loads(f.read_text())
+        import gzip
+        doc = json.loads(gzip.decompress(f.read_bytes()) if f.suffix == ".gz" else f.read_text())
         out[doc["window"]] = (tape(doc["rows"]), str(doc.get("settle_px", "0")))
     return out
 
@@ -89,16 +109,27 @@ class PessimisticSim(F.Sim):
         return q
 
 
+ARM_KEYS = set()
+
+
 def measure(tmp_path, mp, path, settle, env, pessimistic=False):
+    for k in sorted(ARM_KEYS):
+        mp.delenv(k, raising=False)
     for k in ("L5_BTC5M_OPEN_FASTMOVE_FILTER", "L5_BTC5M_STEP_PERIOD_S", "L5_BTC5M_STEP_ACCOUNT_SNAPSHOT",
               "L5_BTC5M_C6_INTEGRATED", "L5_BTC5M_BE_COMPLETION", "L5_BTC5M_C6_INTEGRATED_PARAMS",
               "L5_BTC5M_EVENT_LOOP", "L5_BTC5M_SAME_CYCLE_REPLACE", "L5_BTC5M_LATENCY_MEASURE"):
         mp.delenv(k, raising=False)
+    env = {k: v for k, v in env.items() if not k.startswith("_")}     # "_code_ref" etc.: harness metadata
     for k, v in env.items():
         mp.setenv(k, v)
     cls = PessimisticSim if pessimistic else F.Sim
-    sim = cls(tmp_path, mp, path, settle_px=settle, extra_env={
-        "L5_BTC5M_WINWIN_SEED_PARAMS": TS.TWO, "L5_BTC5M_STRADDLE_MAX_SIDE_USD": "1.20"})
+    #: the arm's own values are applied AFTER the campaign package's, so an arm dict (e.g. the C2 lane vars)
+    #: overrides the package defaults instead of being overwritten by them
+    sim = cls(tmp_path, mp, path, settle_px=settle, extra_env=dict({
+        "L5_BTC5M_WINWIN_SEED_PARAMS": TS.TWO, "L5_BTC5M_STRADDLE_MAX_SIDE_USD": "1.20"}, **env))
+    #: model p_up = the book mid 5 s earlier (the information audit: p_up is a delayed copy of the book)
+    sim.session.p_fn = (lambda m, ws, now, _s=sim: {"ok": True, "p_up": str(
+        (D(_s.path(_s.clock() - F.T0.timestamp() - 5)["bid"]) + D(_s.path(_s.clock() - F.T0.timestamp() - 5)["ask"])) / 2)})
     rep = sim.session.run()
     sent = [s for s in sim.venue.sent if s.get("reason") == WW.REASON]
     oid_of = {("v%d" % (i + 1)): s for i, s in enumerate(sim.venue.sent)}
@@ -159,7 +190,10 @@ def measure(tmp_path, mp, path, settle, env, pessimistic=False):
         later = [i for i, s in enumerate(sim.venue.sent) if s["side"] == sides.get(o)
                  and i + 1 > int(o[1:])]
         reprices += 1 if later else 0
-    return {"traded": bool(fills), "net": net, "initial_pair_profit": ipp, "initial_inventory_net": init_net,
+    first_t = next((st.get("t_in_window_s") for st in steps if st.get("placed")), None)
+    return {"traded": bool(fills), "net": net,
+            "initial_pair_completed": bool(q["UP"] > 0 and q["DOWN"] > 0),
+            "first_submit_t": None if first_t is None else str(first_t), "n_fills": len(fills), "initial_pair_profit": ipp, "initial_inventory_net": init_net,
             "accumulation_incremental": net - init_net, "matched_profit": matched, "residual_pnl": net - matched,
             "capital_utilisation": peak / D("2.00"), "steps": len(steps), "steps_blocked": blocked,
             "submits": len(sent), "cancels": cancels, "reprices": reprices,
@@ -199,16 +233,28 @@ def test_ablation_smoke(tmp_path, monkeypatch, arm_name):
 @pytest.mark.skipif(not os.environ.get("L5_C6_ABLATION_OUT"), reason="full ablation runs on request only")
 def test_ablation_full(tmp_path, monkeypatch):
     res = []
+    arms = dict(ARMS, **extra_arms())
+    if os.environ.get("L5_C6_ABLATION_ARMS"):
+        keep = os.environ["L5_C6_ABLATION_ARMS"].split(",")
+        arms = {k: v for k, v in arms.items() if k in keep}
+        missing = [k for k in keep if k not in arms]
+        assert not missing, "unknown arms: %s" % missing
+    for env in arms.values():
+        ARM_KEYS.update(env)
     for wname, (path, px) in windows().items():
-        for aname, env in ARMS.items():
+        for aname, env in arms.items():
             for pess in (False, True):
                 sub = tmp_path / ("%s_%s_%d" % (wname, aname.replace("+", "_"), pess))
                 sub.mkdir()
                 r = measure(sub, monkeypatch, path, px, env, pessimistic=pess)
                 res.append(dict({k: (str(v) if isinstance(v, D) else v) for k, v in r.items()},
                                 window=wname, arm=aname, fill_model="PESSIMISTIC" if pess else "CENTRAL"))
+    ref = os.environ.get("L5_C6_ABLATION_REF") or "C5"
+    if ref not in arms:
+        ref = next(iter(arms))
     for r in res:
-        b = next(x for x in res if x["window"] == r["window"] and x["arm"] == "C5"
+        r["reference_arm"] = ref
+        b = next(x for x in res if x["window"] == r["window"] and x["arm"] == ref
                  and x["fill_model"] == r["fill_model"])
         r.update(prevented(b, r))
         r["incremental_net_vs_C5"] = str(D(r["net"]) - D(b["net"]))

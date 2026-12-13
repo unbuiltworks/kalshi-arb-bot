@@ -1,0 +1,6306 @@
+"""Default-off execution adapter for PMUS BTC 5-minute up/down.
+
+AUTHORIZED BY THE SAME MECHANISM AS THE 15-MINUTE STRATEGY. Every order
+spends `l5_live_authorization.claim_btc5m_submission` immediately before
+`submit`: the owner's approval document must name the 5-minute series and
+enumerate this window, the strategy's exposure and settled day result must
+be inside that document's limits, the shared submission budgets must have
+room, and the order's own single-use lock is created and fsynced before the
+wire. There is no other way for this module to send an order (owner
+decision, 2026-11-11: "do not create a second, weaker authorization path").
+The local switches below (`L5_BTC5M_LIVE`, `L5_BTC5M_MARKET`,
+`L5_BTC5M_NOT_AFTER`) are an ADDITIONAL lock in front of that claim; they
+authorize nothing on their own.
+
+It was a prototype outside src/ until that claim existed. The guards that
+kept it out (`tests/test_l5_one_submission_claim.py`) now list it as a
+submission site with its claim, and still fail for any path without one.
+
+NOT YET A SERVICE. Nothing imports this module and no image copies it: it
+needs a runner that builds a venue transport for the window, installs
+`owns_venue_order_id` as that transport's cancel-ownership test, supplies
+an INDEPENDENT probability (the controller places nothing on the book mid
+alone), and calls `settle` with the venue's own settlement.
+
+`Btc5mExecutor` carries the decisions of the pure controller
+(`l5_btc5m_controller.decide`) to a transport for ONE exactly named
+5-minute market, and owns only the orders it created itself.
+
+WHAT IT MAY TOUCH. Five transport calls and one attribute, nothing else:
+`submit`, `cancel`, `order`, `open_orders`, `positions`, and a read of
+`armed`. It holds no credentials and builds no transport. Every cancel names
+one venue order id taken from this executor's own ledger; there is no sweep
+and no cancel-all. An order whose client id does not start with `b5m-` AND
+appear in this ledger is never cancelled, polled or booked, so an order of
+the 15-minute executor (`l5f-`) is invisible here except as account
+exposure.
+
+OFF UNLESS THE OWNER SAYS SO. A submission needs all of: the arm token, the
+exact market slug, a 5-minute slug, an unexpired NOT_AFTER, both shared
+halts released, a clean ledger, an armed transport, and a readable shared
+account ceiling. Anything else sends nothing; the order that would have
+gone is reported under `would_submit`.
+
+THE SHARED HALTS ARE READ AS THE 15-MINUTE SERVICE READS THEM, so the same
+variable can never mean "halted" there and "running" here:
+`L5_LIVE_HALT` blocks on any non-empty value (so on "1"), and
+`L5_SHADOW_ONLY` blocks on anything but exactly "0" (so on "1", and when
+unset).
+
+THE LEDGER IS THE RECORD. One JSON file, replaced atomically. An order is
+written to it (state NEW) BEFORE `submit` is called, so a crash between the
+two leaves a row that says an order may exist rather than no row at all.
+A row whose fate cannot be read is UNCERTAIN, and one UNCERTAIN row stops
+every new submission until a later poll reads it cleanly. An unreadable
+ledger is never overwritten and never trusted: nothing is submitted.
+
+ACCOUNTING LABELS. Fills are booked from the venue's own cumulative
+quantity at the order's own limit price (a post-only maker buy fills at its
+limit). `settle` is settlement ARITHMETIC over those booked fills; it is
+realized only when the venue credits the redemption. No rebate or reward is
+assumed anywhere in this module.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import os
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+
+from src import l5_btc5m_controller as C
+from src import l5_live_authorization as AUTH
+from src import l5_origin as ORIGIN
+from src import l5_persistent_mode as PMODE
+from src import l5_shared_reservation as RESV
+from src import l5_btc5m_attribution as ATTR
+from src import l5_btc5m_hard_expiry as HX
+
+D = Decimal
+ZERO = D("0")
+CENT = D("0.01")
+
+#: WHICH 5-MINUTE STRATEGY THIS PROCESS IS.
+#:
+#: Was the constant ORIGIN.BTC5M. One process still trades ONE series --
+#: that has not changed and is not negotiable, because the coid prefix is
+#: how the ownership registry tells lanes apart. What changed is that the
+#: series is chosen by configuration instead of being welded in, so ETH,
+#: SOL and XRP need another SERVICE rather than another executor.
+#:
+#: UNSET IS BTC5M, so every existing deployment is unchanged.
+#:
+#: IT REFUSES AT IMPORT, which is deliberate: a service that cannot say
+#: which series it trades must not start, and a bad value here would
+#: otherwise surface as orders placed under the wrong strategy's coid
+#: prefix -- indistinguishable in the ownership registry, which is what
+#: the watchdog latches on.
+#:   * an unregistered name refuses;
+#:   * a name whose horizon is not 300s refuses, so this executor can
+#:     never be pointed at the 15-minute lane and write b5m- orders into
+#:     the other strategy's series.
+STRATEGY_ENV = "L5_5M_STRATEGY"
+
+
+def _strategy() -> str:
+    want = str(os.environ.get(STRATEGY_ENV, "")).strip().upper()
+    if not want:
+        return ORIGIN.BTC5M
+    if want not in ORIGIN.STRATEGY_SERIES:
+        raise ValueError(
+            "%s=%r is not a registered strategy; known: %s"
+            % (STRATEGY_ENV, want, sorted(ORIGIN.STRATEGY_SERIES)))
+    if ORIGIN.STRATEGY_HORIZON_S.get(want) != 300.0:
+        raise ValueError(
+            "%s=%r is a %ss series; this executor is the FIVE-MINUTE one "
+            "and must not trade another lane's series"
+            % (STRATEGY_ENV, want, ORIGIN.STRATEGY_HORIZON_S.get(want)))
+    return want
+
+
+STRATEGY = _strategy()
+COID_PREFIX = ORIGIN.STRATEGY_COID_PREFIX[STRATEGY]
+MARKET_PREFIX = ORIGIN.STRATEGY_SERIES[STRATEGY]
+LIVE_ENV = "L5_BTC5M_LIVE"
+ARM_TOKEN = "ARMED_BY_OWNER"
+MARKET_ENV = "L5_BTC5M_MARKET"
+NOT_AFTER_ENV = "L5_BTC5M_NOT_AFTER"
+HALT_ENV = "L5_LIVE_HALT"
+SHADOW_ONLY_ENV = "L5_SHADOW_ONLY"
+ACCOUNT_CAP_ENV = "L5_ACCOUNT_MAX_EXPOSURE_USD"
+#: WHICH ENTRY RULE THE CONTROLLER RUNS. "ACCUMULATE" selects favorite
+#: accumulation; anything else (including unset) keeps the original
+#: edge-gated rule, so a deployment changes no behaviour until the owner
+#: sets this variable. It selects a STRATEGY; it authorizes nothing: every
+#: cap, both halts, the arm token and the per-order authorization claim are
+#: unchanged and still apply to each order in either mode.
+ENTRY_MODE_ENV = "L5_BTC5M_ENTRY_MODE"
+
+#: THE MEASURED-RATE ENTRY GATE. OFF unless exactly "ON".
+#:
+#: WHY IT EXISTS. `straddle_probability` reads p_pair_natural and
+#: p_complete from the environment; its docstring calls them "measured
+#: rates" and nothing measures them. Over 148 AUTHENTICATED BTC15m
+#: settlements the same two-sided maker mechanism prices at p_pair
+#: 0.3716, pair margin +$0.1746, residual -$0.1375, so EV -$0.0190 a
+#: market and a one-sigma lower bound of -$0.0750. On the bound that the
+#: $1/share placeholders imply it is -$0.3392 instead -- a 15.8x
+#: difference, and the gate must not be fed the wrong one.
+#:
+#: IT CAN ONLY EVER REFUSE. With no rate document it refuses; with rows
+#: it refuses unless `ev_lower` clears the floor. There is no input that
+#: makes it admit an order the existing chain would have refused, which
+#: is why switching it on cannot widen what this executor may do.
+#:
+#: NOT WIRED TO BTC5m's OWN HISTORY YET, because BTC5m has none: its
+#: ledger is on l5-btc5m-live's volume and holds one known fill (0.52
+#: DOWN at 0.5700, $0.2964, 1930z, never completed). Until that lane
+#: settles rows of its own, the honest setting is OFF, and ON refuses
+#: everything -- which is the correct answer to "may we open on
+#: unmeasured economics", not a malfunction.
+MEASURED_ENTRY_GATE_ENV = "L5_BTC5M_MEASURED_ENTRY_GATE"
+MEASURED_ENTRY_ROWS_ENV = "L5_BTC5M_MEASURED_ENTRY_ROWS"
+MEASURED_ENTRY_MIN_EV_ENV = "L5_BTC5M_MEASURED_ENTRY_MIN_EV_USD"
+
+
+def measured_entry_gate_on() -> bool:
+    """ON only on an exact match, like every other gate here."""
+    return str(os.environ.get(MEASURED_ENTRY_GATE_ENV, "")).strip() == "ON"
+
+
+def measured_entry_refusal() -> Optional[str]:
+    """Reason a new OPENING is refused on measured rates, or None.
+
+    FAIL CLOSED AT EVERY STEP: gate on but no rows path, an unreadable
+    path, a path that will not parse, too few authenticated rows, or an
+    `ev_lower` that does not clear the floor -- each refuses. Only a
+    readable file with enough authenticated rows AND a lower bound above
+    the floor returns None.
+    """
+    if not measured_entry_gate_on():
+        return None
+    path = str(os.environ.get(MEASURED_ENTRY_ROWS_ENV, "")).strip()
+    if not path:
+        return "MEASURED_ENTRY_ROWS_UNSET"
+    #: THE IMPORT IS ITS OWN FAILURE MODE, reported under its own name.
+    #: Folded in with the file read it surfaced as
+    #: MEASURED_ENTRY_ROWS_UNREADABLE:ImportError -- a refusal, so safe,
+    #: but one that sends an operator to look at the rows file for a
+    #: problem in the image. `test_lazy_src_imports_on_the_live_path_are_
+    #: shipped` caught the missing COPY; this keeps the diagnosis honest
+    #: if it ever happens again.
+    try:
+        from src import l5_measured_entry_rates as MER
+    except BaseException as exc:                           # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return "MEASURED_ENTRY_MODULE_UNAVAILABLE:%s" % type(exc).__name__
+    try:
+        rows = []
+        with open(path) as fh:
+            for line in fh:
+                line = line.strip()
+                if line:
+                    rows.append(json.loads(line))
+    except BaseException as exc:                           # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return "MEASURED_ENTRY_ROWS_UNREADABLE:%s" % type(exc).__name__
+    try:
+        est = MER.estimate(rows)
+        floor = os.environ.get(MEASURED_ENTRY_MIN_EV_ENV, "0")
+        verdict = MER.entry_is_justified(est, min_ev_usd=floor)
+    except BaseException as exc:                           # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return "MEASURED_ENTRY_UNAVAILABLE:%s" % type(exc).__name__
+    if verdict.get("justified"):
+        return None
+    return "MEASURED_ENTRY_EV:%s" % (verdict.get("why") or "REFUSED")
+#: ACCUMULATE only: how many of our own entry orders may rest at once.
+MAX_RESTING_ENV = "L5_BTC5M_MAX_RESTING_ENTRIES"
+#: dollars per entry. Tunable WITHOUT a code change because the clip trades
+#: order count against how much of the ceiling actually gets used -- measured
+#: on the 142-window tape: $0.06 places 2,239 entries and fills 86.7% of the
+#: cap, $0.10 places 1,256 and fills 82.3%, $0.15 places 957 and fills 94.5%.
+#: It does NOT change the net: every one of those settles at about -$0.020 a
+#: window, because the loss is per share and not a capacity problem.
+CLIP_USD_ENV = "L5_BTC5M_CLIP_USD"
+#: STRADDLE only; see `straddle_price`. Absent means the mode cannot trade.
+STRADDLE_PRICE_ENV = "L5_BTC5M_STRADDLE_PRICE"
+#: STRADDLE only: a comma-separated ladder, e.g. "0.05,0.06,0.07". Absent
+#: means the single `STRADDLE_PRICE_ENV` rung.
+STRADDLE_RUNGS_ENV = "L5_BTC5M_STRADDLE_RUNGS"
+#: STRADDLE only: BOUNDED REPEATED ENTRIES. Absent or not "YES" keeps the
+#: one-fill-per-side lockout, which is the historical behaviour.
+STRADDLE_REPEAT_ENV = "L5_BTC5M_STRADDLE_REPEAT"
+#: STRADDLE only, and BOTH are REQUIRED when repetition is enabled: the
+#: controller refuses the mode outright without them, because repeated
+#: entry with no unmatched ceiling is a directional bet wearing a
+#: straddle's clothes.
+STRADDLE_MAX_SIDE_USD_ENV = "L5_BTC5M_STRADDLE_MAX_SIDE_USD"
+STRADDLE_MAX_UNMATCHED_USD_ENV = "L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD"
+#: THE ONE COMPARISON OVER EVERY ALTERNATIVE. Absent or not "YES" keeps
+#: the narrower completion branch, which is the historical behaviour.
+#: Without a reader this sat at its dataclass default forever -- the
+#: defect that kept the entry-EV rates unset and the late favourite
+#: silent, and that I reintroduced here.
+INVENTORY_RANKING_ENV = "L5_BTC5M_INVENTORY_RANKING"
+#: a ranker that could price nothing must not veto the completion
+RANKER_VACUOUS_ENV = "L5_BTC5M_RANKER_VACUOUS_HOLD"
+#: The expected value we will PAY to remove a worst case, in dollars.
+#: Absent means NO budget, which `rank` treats as refusing any
+#: alternative whose EV give-up cannot be measured.
+COMPLETION_EV_GIVEUP_ENV = "L5_BTC5M_COMPLETION_EV_GIVEUP_USD"
+#: a give-up larger than this is not a risk decision, it is a donation.
+COMPLETION_EV_GIVEUP_MAX = D("0.10")
+
+#: STRADDLE only: THE ENTRY-EV GATE'S THREE MEASURED RATES.
+#:
+#: These had NO READER. `Params` declares all three as None and
+#: documents None as the value that REFUSES -- so the gate returned
+#: ENTRY_EV_P_PAIR_NATURAL_NOT_SET on every step of every window and the
+#: mode could not open a single leg. It is the same defect that silently
+#: disabled the late favourite, in the same module, for the same reason:
+#: a param with no env reader sits at its dataclass default forever, and
+#: "refused every time" reads identically to "no opportunity" in a log.
+#:
+#: THEY STAY REFUSING BY DEFAULT. The gate exists so a rung is bought
+#: because it is worth buying; a default rate would manufacture the very
+#: edge it tests for. The owner sets them deliberately. Measured over
+#: 503 shadow windows, for reference and NOT as a default:
+#: p_pair_natural 0.070, p_complete 0.131, p_lone_win 0.0981.
+STRADDLE_P_PAIR_NATURAL_ENV = "L5_BTC5M_STRADDLE_P_PAIR_NATURAL"
+STRADDLE_P_COMPLETE_ENV = "L5_BTC5M_STRADDLE_P_COMPLETE"
+STRADDLE_P_LONE_WIN_ENV = "L5_BTC5M_STRADDLE_P_LONE_WIN"
+#: WHAT BASIS THOSE THREE RATES WERE MEASURED ON. The entry-EV gate needs
+#: them CONDITIONAL ON OUR ORDER HAVING FILLED; an unconditional rate is a
+#: different number and using one is the defect below.
+STRADDLE_P_BASIS_ENV = "L5_BTC5M_STRADDLE_P_BASIS"
+P_BASIS_CONDITIONAL = "CONDITIONAL_ON_FILL"
+#: the fee charged against a rung in the gate's arithmetic, and the edge
+#: a rung must clear after it. Both default to zero, which is the
+#: historical value and the conservative direction for the second
+#: (a zero minimum admits any non-negative EV; raising it narrows).
+STRADDLE_FEE_PER_SHARE_ENV = "L5_BTC5M_STRADDLE_FEE_PER_SHARE"
+STRADDLE_MIN_EV_ENV = "L5_BTC5M_STRADDLE_MIN_EV_PER_SHARE"
+#: STRADDLE only: BOOK-RELATIVE TWO-SIDED QUOTING. Absent or not "YES"
+#: keeps the fixed-rung behaviour, which is the historical one.
+STRADDLE_BOOK_RELATIVE_ENV = "L5_BTC5M_STRADDLE_BOOK_RELATIVE"
+STRADDLE_JOIN_TICKS_ENV = "L5_BTC5M_STRADDLE_JOIN_TICKS"
+#: the COMBINED bound on the two quotes, replacing the per-leg 0.50.
+STRADDLE_PAIR_CEILING_ENV = "L5_BTC5M_STRADDLE_PAIR_CEILING"
+#: reserve the cost of completing what we are about to buy.
+STRADDLE_COMPLETION_RESERVE_ENV = "L5_BTC5M_STRADDLE_COMPLETION_RESERVE"
+#: ------------------------------------------------------------------
+#: THE MEASUREMENT PERMISSION, and why it is not a plain YES.
+#:
+#: The entry-EV gate's three rates were measured at 0.08 rungs. At
+#: book-relative prices they REFUSE (EV_NOT_POSITIVE), which is the gate
+#: working. Declaring them applicable is therefore a statement that
+#: someone has measured the fill model at these prices -- or that this is
+#: a deliberately bounded discovery run whose decisions are UNMEASURED.
+#:
+#: The token spells that out so it cannot be set by someone who thinks
+#: they are merely switching a feature on, and so it cannot silently
+#: become normal autonomous trading: it reads as what it is.
+STRADDLE_FILL_MODEL_ENV = "L5_BTC5M_STRADDLE_FILL_MODEL"
+FILL_MODEL_TOKEN = "UNMEASURED_DISCOVERY_AUTHORIZED"
+#: the ceiling must sit below 1.00 with room for fees, whatever is asked.
+STRADDLE_PAIR_CEILING_MAX = D("0.99")
+STRADDLE_JOIN_TICKS_CEILING = 3
+#: STRADDLE only: inventory-aware repricing, in ticks per clip of
+#: imbalance. Absent or zero keeps the fixed limit that cannot drift.
+STRADDLE_REPRICE_TICKS_ENV = "L5_BTC5M_STRADDLE_REPRICE_TICKS"
+#: STRADDLE book-relative only; see `Params.straddle_requote_ticks`. Absent,
+#: unreadable, zero or negative keeps requoting OFF. Over-asking is clamped.
+STRADDLE_REQUOTE_TICKS_ENV = "L5_BTC5M_STRADDLE_REQUOTE_TICKS"
+STRADDLE_REQUOTE_TICKS_CEILING = 5
+#: STRADDLE only; see `Params.straddle_max_window_loss_usd`. The most one
+#: window may lose at settlement, checked before every leg. Absent,
+#: unreadable, zero or negative keeps it OFF. Over-asking is clamped to the
+#: ceiling below (set where the other straddle ceilings are defined).
+STRADDLE_MAX_WINDOW_LOSS_USD_ENV = "L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD"
+#: STRADDLE only; see `Params.straddle_leg_max_age_s`. Seconds a leg may
+#: rest before the requote pass withdraws it. Absent, unreadable or not
+#: positive keeps it OFF; over-asking is clamped below the watchdog's 300s.
+STRADDLE_LEG_MAX_AGE_S_ENV = "L5_BTC5M_STRADDLE_LEG_MAX_AGE_S"
+STRADDLE_LEG_MAX_AGE_S_CEILING = 280.0
+#: STRADDLE only; see `completion_pair_cost`. Absent means no completion,
+#: which is the mode's historical behaviour.
+COMPLETION_PAIR_COST_ENV = "L5_BTC5M_COMPLETION_PAIR_COST"
+#: THE POLICY CEILING ON A COMPLETED PAIR, enforced here rather than left to
+#: whoever sets the variable. L5_OPERATING_MODEL keeps near-$1 pair
+#: tolerance LOCKED -- it belongs to later incentive-era L5 behaviour and
+#: stays locked until equivalent economics are source-confirmed for this
+#: account -- and puts spring discipline at "materially cheaper", 0.96.
+#: A larger value is clamped to this, so a typo or an eager operator cannot
+#: buy the locked behaviour.
+#:
+#: TIGHTENED 0.96 -> 0.90 on 2026-11-16, because 0.96 is now MEASURED to be
+#: worse than not completing at all. On 536 shadow windows, with the cheap
+#: opposite rung cancelled when a completion is placed (which is what this
+#: engine does since the 1925z defect):
+#:
+#:     completion OFF                              +7.10 c/share/window
+#:     pair 1.00  (complete at 0.92)               +2.17 c
+#:     pair 0.96  (complete at 0.88)               +5.64 c
+#:     pair 0.93  (complete at 0.85)               +6.83 c
+#:     pair 0.88  (complete at 0.80)               +8.04 c
+#:     pair 0.83  (complete at 0.75)               +8.76 c
+#:
+#: Everything at or above a 0.90 pair is worse than leaving completion off,
+#: so the clamp now refuses that whole region rather than clamping INTO it.
+#: The old 0.96 ceiling let an operator buy a configuration the data says
+#: loses 1.5 c a window against doing nothing.
+#:
+#: WHY THE CHEAP PAIR IS STILL BETTER THAN ANY COMPLETION: it pays +0.84
+#: against +0.17 at a 0.83 pair. Completion earns its place by converting
+#: the COMMON outcome -- a stranded lone leg, 89% of windows -- not by
+#: beating the rare one.
+COMPLETION_PAIR_COST_MAX = D("0.90")
+
+#: What a contract that is not ours is charged at. Its cost is unknown to
+#: this ledger and a contract cannot cost more than $1, so $1 is the bound.
+FOREIGN_USD_PER_CONTRACT = D("1.00")
+FOREIGN_BASIS = ("orders and positions this ledger did not create are "
+                 "charged at $1.00 per contract: their cost is unknown here, "
+                 "so this is the worst case and not a measured cost")
+
+NEW, LIVE, FILLED, CANCELLED, UNCERTAIN = (
+    "NEW", "LIVE", "FILLED", "CANCELLED", "UNCERTAIN")
+STATES = (NEW, LIVE, FILLED, CANCELLED, UNCERTAIN)
+TERMINAL = (FILLED, CANCELLED)
+OPEN = (NEW, LIVE, UNCERTAIN)
+
+HALT_ORDER = "ORDER_UNCERTAIN"      # cleared by a clean read of every such order
+HALT_WRITE = "LEDGER_WRITE"         # cleared by the next write that succeeds
+HALT_LEDGER = "LEDGER"              # unreadable at load: never cleared here
+
+#: sidecar written beside the ledger once one exists; see `_load`
+HISTORY_MARKER_SUFFIX = ".history"
+LEDGER_VERSION = 1
+#: a cancel already sent is sent again only after this long without a
+#: terminal read, or at once when the previous attempt raised
+CANCEL_RESEND_S = 5.0
+PRICE_MIN, PRICE_MAX = D("0.01"), D("0.99")
+MIN_QTY = D("0.01")
+
+
+# ------------------------------------------------------------------ readers
+
+def _dec(x: Any) -> Optional[Decimal]:
+    """A finite Decimal, or None. Accepts the venue's {"value": ...} form."""
+    if isinstance(x, Mapping):
+        x = x.get("value")
+    if x is None or isinstance(x, bool):
+        return None
+    try:
+        d = x if isinstance(x, Decimal) else D(str(x).strip())
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+    return d if d.is_finite() else None
+
+
+#: HOW AN ORDER'S STRATEGY IS DECIDED. The controller tags the late
+#: favourite explicitly; the straddle's own orders are identified by the
+#: reasons it has always emitted. An order we cannot place in either is
+#: attributed to UNKNOWN rather than silently to one of them, because a
+#: wrong attribution is worse than an absent one.
+STRATEGY_BY_REASON = {
+    "STRADDLE_LEG": "STRADDLE",
+    "STRADDLE_COMPLETION": "STRADDLE",
+    #: arm B's repriced maker completion is part of the straddle
+    "ADAPTIVE_COMPLETION": "STRADDLE",
+    #: the opt-in loss recovery (default off) is part of the straddle
+    C.RECOVERY_REASON: "STRADDLE",
+    "LATE_FAVORITE": "LATE_FAVORITE",
+    #: the accumulation arm (default off): its own envelope strategy
+    C.ACCUM_REASON: C.ACCUM_STRATEGY,
+    #: the Win-Win seed / PAIR mode (src/l5_btc5m_winwin_seed.py) is
+    #: inventory accumulation. Unmapped it was UNKNOWN, and a persistent
+    #: envelope (strategies STRADDLE, ACCUMULATE) refused every one of its
+    #: orders ENVELOPE:STRATEGY_NOT_AUTHORIZED once the lane was armed
+    #: (fix2, found driving the production path, 2026-12-12). It is
+    #: authorized only where the owner's envelope lists ACCUMULATE.
+    "WINWIN_SEED": C.ACCUM_STRATEGY,
+}
+UNATTRIBUTED = "UNKNOWN"
+
+
+def _strategy_of(order: Any) -> str:
+    """The strategy an order belongs to, from its own tag or its reason."""
+    tag = str((order or {}).get("strategy") or "").strip().upper()
+    if tag:
+        return tag
+    return STRATEGY_BY_REASON.get(
+        str((order or {}).get("reason") or "").strip().upper(), UNATTRIBUTED)
+
+
+def _s(d: Decimal) -> str:
+    return format(d, "f")
+
+
+def _canon(d: Decimal) -> str:
+    """One spelling per number: 0.50 and 0.5 are the same intent."""
+    return format(d.normalize(), "f")
+
+
+def _utc(x: Any) -> Optional[dt.datetime]:
+    """An aware UTC datetime from a datetime or epoch seconds, or None."""
+    if isinstance(x, dt.datetime):
+        return x.astimezone(dt.timezone.utc) if x.tzinfo is not None else None
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return None
+    try:
+        return dt.datetime.fromtimestamp(float(x), dt.timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def _parse_utc(raw: Any) -> Optional[dt.datetime]:
+    """ISO-8601 with an explicit offset (or Z). A naive time is unreadable."""
+    try:
+        got = dt.datetime.fromisoformat(str(raw).strip().replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+    return _utc(got)
+
+
+def _first(row: Mapping[str, Any], keys) -> Any:
+    for k in keys:
+        if row.get(k) is not None:
+            return row.get(k)
+    return None
+
+
+#: WHAT THE VENUE SAYS ABOUT ONE OF OUR ORDERS, kept as it was said.
+#:
+#: Observed 2026-11-21 (cpc-btc-updown-5m-2026-11-21-0620z): 13 of 20
+#: cancelled orders had no cancel of ours in the logs, and nothing recorded
+#: showed whether the venue treated the orders as post-only or when it
+#: matched them. The single-order read already returns that row; this keeps
+#: the descriptive part of it. It decides NOTHING -- no state, quantity or
+#: fee is read from here -- and it keeps only short scalar values whose key
+#: names a time, a reason, an order type, a liquidity flag or the manual
+#: indicator. Identifiers (account, user, position, client ids) are
+#: excluded by name.
+EVIDENCE_KEY_WORDS = ("time", "reason", "manual", "tif", "inforce", "post",
+                      "participate", "type", "liquidity", "maker", "taker",
+                      "state", "status", "avgpx", "text")
+EVIDENCE_KEY_EXCLUDE = ("account", "user", "position", "client", "owner",
+                        "key", "token", "secret", "sign")
+EVIDENCE_MAX_KEYS = 24
+EVIDENCE_MAX_CHARS = 64
+
+
+def venue_order_evidence(got: Any) -> Dict[str, Any]:
+    """Short descriptive scalars from a venue order row. Never raises."""
+    out: Dict[str, Any] = {}
+    if not isinstance(got, Mapping):
+        return out
+    for k in sorted(str(x) for x in got.keys()):
+        low = k.lower()
+        if any(w in low for w in EVIDENCE_KEY_EXCLUDE):
+            continue
+        if not any(w in low for w in EVIDENCE_KEY_WORDS):
+            continue
+        v = got.get(k)
+        if isinstance(v, Mapping):
+            v = v.get("value")
+        if v is None or isinstance(v, (list, tuple, dict, set)):
+            continue
+        out[k] = v if isinstance(v, bool) else str(v)[:EVIDENCE_MAX_CHARS]
+        if len(out) >= EVIDENCE_MAX_KEYS:
+            break
+    return out
+
+
+#: A CEILING ON ORDERS PER WINDOW, separate from the campaign's totals.
+#:
+#: The campaign budgets count orders across every window of an approval, so
+#: one busy window can spend what the later ones needed (2026-11-21: 47 of
+#: 60 in the first window, and the campaign could no longer open anything
+#: twelve minutes in). This bounds each window on its own. Unset: no
+#: per-window ceiling, exactly as before. Set but not a positive whole
+#: number: every risk-adding order is refused, because a limit someone
+#: tried to set must not silently vanish.
+#:
+#: LIKE THE FLAT TOTAL, IT NEVER REFUSES AN ORDER THAT REDUCES UNMATCHED
+#: INVENTORY: a count that can refuse the completing leg can only strand
+#: what the other orders created.
+WINDOW_ORDER_CAP_ENV = "L5_BTC5M_MAX_ORDERS_PER_WINDOW"
+
+
+def window_order_cap() -> Tuple[Optional[int], Optional[str]]:
+    """(cap, refusal). (None, None) when unset."""
+    raw = (os.environ.get(WINDOW_ORDER_CAP_ENV) or "").strip()
+    if not raw:
+        return None, None
+    try:
+        v = int(raw)
+    except ValueError:
+        return None, "WINDOW_ORDER_CAP_UNREADABLE"
+    if v <= 0:
+        return None, "WINDOW_ORDER_CAP_UNREADABLE"
+    return v, None
+
+
+def live_halt_engaged() -> bool:
+    return bool((os.environ.get(HALT_ENV) or "").strip())
+
+
+def shadow_only_engaged() -> bool:
+    return (os.environ.get(SHADOW_ONLY_ENV, "1") or "").strip() != "0"
+
+
+def entry_mode() -> str:
+    """The owner's entry rule, defaulting to the original edge-gated one.
+
+    An unrecognised value reads as EDGE_GATED rather than failing, so a
+    typo narrows what trades instead of widening it.
+    """
+    want = (os.environ.get(ENTRY_MODE_ENV) or "").strip().upper()
+    if want in (C.ACCUMULATE, C.STRADDLE):
+        return want
+    return C.EDGE_GATED
+
+
+def straddle_price(default: Decimal = D("0")) -> Decimal:
+    """STRADDLE only: the fixed own-price both legs rest at.
+
+    Bounded to (0, 0.50) EXCLUSIVE, because a pair costs twice this and
+    pays 1.00: at 0.50 or above it is a locked loss whatever happens. An
+    unreadable or out-of-range value keeps the default of 0, which the
+    controller refuses as PARAMS_UNREADABLE -- so selecting the MODE
+    without choosing a price trades nothing rather than guessing one.
+    """
+    raw = _dec(os.environ.get(STRADDLE_PRICE_ENV))
+    if raw is None or not (D("0") < raw < D("0.50")):
+        return default
+    return raw
+
+
+#: THE LATE-FAVORITE's inputs. None of these had an environment reader,
+#: so every one of them sat at its dataclass default of 0 and the
+#: strategy was disabled three ways over: no edge margin (refused as
+#: NO_EDGE_MARGIN_SET), no clip (qty 0), and a late window that could
+#: never be stepped. The module deliberately has NO safe default for a
+#: margin, and these keep that property: unreadable leaves 0, and 0
+#: refuses.
+LATE_WINDOW_ENV = "L5_LATE_FAVORITE_WINDOW_S"
+LATE_CLIP_ENV = "L5_LATE_FAVORITE_CLIP_USD"
+LATE_EDGE_ENV = "L5_LATE_FAVORITE_MIN_EDGE_PER_SHARE"
+LATE_FEE_ENV = "L5_LATE_FAVORITE_FEE_PER_SHARE"
+
+#: a late window must leave at least this much stepping time, or the
+#: strategy is unreachable however its other inputs are set. The session
+#: steps `while clock() < window_start + 300 - CANCEL_LEAD_S`, so a
+#: window of exactly CANCEL_LEAD_S fires from the first instant the loop
+#: has already stopped. `l5_live_safety.strategy_can_fire` is the gate
+#: that refuses the unreachable combination; this bound keeps a typo
+#: from producing one silently.
+LATE_WINDOW_MIN_S = D("36")
+#: HALF THE WINDOW, and not a round number chosen for comfort. At 150 the
+#: strategy becomes eligible from the window's exact midpoint, which is
+#: the widest band in which it is still a LATE strategy; past half the
+#: market it is simply a second opener competing with the straddle over
+#: the whole entry range, and the side-conflict rule would then refuse
+#: almost every candidate anyway because the straddle rests on both
+#: sides.
+#:
+#: Widening the band does NOT lower the bar -- it only gives the EV gate
+#: more moments to look at, and the gate is unchanged. What makes the
+#: midpoint interesting is the opposite of a weaker test: the settlement
+#: average is the 60 seconds ending at the close, so at t=150 none of it
+#: has formed and `p_up` still carries real diffusion. A level only
+#: clears break-even there when the move is ALREADY large -- and that is
+#: exactly when the book may not have repriced to 0.99 yet, so a 0.97
+#: maker bid can rest un-crossed. The edge, where it exists, is the gap
+#: between our model's confidence and the book's price, and that gap is
+#: widest before the book catches up.
+LATE_WINDOW_MAX_S = D("150")
+LATE_CLIP_MAX_USD = D("5.00")
+#: above this a "97c favourite" is not a favourite trade any more
+LATE_EDGE_MAX = D("0.20")
+
+
+def late_favorite_window_s(default: Decimal = D("0")) -> Decimal:
+    """How late the favourite may be bought, in seconds before close.
+
+    Bounded BELOW, not just above. A value at or under the cancel lead
+    describes a window the session has already stopped stepping in, and
+    the strategy would refuse TOO_EARLY on every step of every window
+    while reporting nothing unusual -- which is what the shipped default
+    of 30 did. Out of range keeps the default of 0, which refuses.
+    """
+    raw = _dec(os.environ.get(LATE_WINDOW_ENV))
+    if raw is None or not (LATE_WINDOW_MIN_S <= raw <= LATE_WINDOW_MAX_S):
+        return default
+    return raw
+
+
+def late_favorite_clip_usd(default: Decimal = D("0")) -> Decimal:
+    """Dollars one late-favourite order may spend. 0 places nothing."""
+    raw = _dec(os.environ.get(LATE_CLIP_ENV))
+    if raw is None or not (ZERO < raw <= LATE_CLIP_MAX_USD):
+        return default
+    return raw
+
+
+def late_favorite_min_edge_per_share(default: Decimal = D("0")) -> Decimal:
+    """The edge a level must clear after fees to be worth resting at.
+
+    THERE IS NO SAFE DEFAULT and this does not invent one. At 0.97 the
+    break-even win rate is about 97%: one loss cancels roughly 32 wins,
+    so the margin is the only thing standing between a modelled edge and
+    a correlated loss. Unreadable leaves 0, and the strategy refuses.
+    """
+    raw = _dec(os.environ.get(LATE_EDGE_ENV))
+    if raw is None or not (ZERO < raw <= LATE_EDGE_MAX):
+        return default
+    return raw
+
+
+def late_favorite_fee_per_share(default: Decimal = D("0")) -> Decimal:
+    """The venue's per-share commission, charged against every level.
+
+    Zero is legitimate here -- a maker order may genuinely pay no
+    commission -- so an unreadable value keeps the default rather than
+    refusing. It makes the EV gate STRICTER to overstate it, never
+    looser, and the gate still has to clear the margin above.
+    """
+    raw = _dec(os.environ.get(LATE_FEE_ENV))
+    if raw is None or raw < ZERO or raw > D("0.10"):
+        return default
+    return raw
+
+
+def straddle_repeat_enabled(default: bool = False) -> bool:
+    """Whether a side may take more than one clip. Matches the other
+    switches in this module: only an explicit YES turns it on."""
+    raw = os.environ.get(STRADDLE_REPEAT_ENV)
+    if raw is None:
+        return default
+    return raw.strip().upper() == "YES"
+
+
+def straddle_max_side_usd(default: Decimal = D("0")) -> Decimal:
+    """Per-side filled+resting ceiling. Unreadable or non-positive keeps
+    the default of 0, which REFUSES the repetition mode rather than
+    guessing a bound."""
+    raw = _dec(os.environ.get(STRADDLE_MAX_SIDE_USD_ENV))
+    if raw is None or raw <= ZERO:
+        return default
+    return min(raw, STRADDLE_MAX_SIDE_USD_CEILING)
+
+
+def inventory_ranking_enabled(default: bool = False) -> bool:
+    """Whether the one-arithmetic ranker decides the residual action."""
+    raw = os.environ.get(INVENTORY_RANKING_ENV)
+    if raw is None:
+        return default
+    return raw.strip().upper() == "YES"
+
+
+def ranker_vacuous_hold_falls_back(default: bool = False) -> bool:
+    """Does a HOLD with NO priceable alternative fall back to baseline?
+
+    OFF unless the value is exactly "FALLBACK". The ranker passes
+    `maker_fill_rate=None` deliberately, so MAKER_COMPLETE is always
+    `available=False`; with taker completion disabled the only available
+    route is HOLD, in every book. Honouring that as a decision withdrew
+    the baseline risk-reducing completion and stranded the leg.
+
+    This invents no fill rate, widens no cap and authorizes no taker: it
+    only stops a comparison that compared nothing from vetoing one.
+    """
+    raw = os.environ.get(RANKER_VACUOUS_ENV)
+    if raw is None:
+        return default
+    return raw.strip().upper() == "FALLBACK"
+
+
+def completion_ev_giveup_usd(default: Optional[Decimal] = None
+                             ) -> Optional[Decimal]:
+    """Dollars of expected value we will pay to remove a worst case.
+
+    None -- the default, and what an absent or negative value gives --
+    means no budget, and `rank` then refuses any alternative whose EV
+    give-up it cannot measure. Over-asking is CLAMPED DOWN.
+    """
+    raw = _dec(os.environ.get(COMPLETION_EV_GIVEUP_ENV))
+    if raw is None or raw < ZERO:
+        return default
+    return min(raw, COMPLETION_EV_GIVEUP_MAX)
+
+
+def straddle_book_relative(default: bool = False) -> bool:
+    """Whether both legs are priced from the live book. Explicit YES."""
+    raw = os.environ.get(STRADDLE_BOOK_RELATIVE_ENV)
+    if raw is None:
+        return default
+    return raw.strip().upper() == "YES"
+
+
+def straddle_join_ticks(default: int = 0) -> int:
+    """Ticks ABOVE our own bid. 0 joins it. Clamped down, never up; a
+    negative or unreadable value keeps the default."""
+    raw = os.environ.get(STRADDLE_JOIN_TICKS_ENV)
+    if raw is None:
+        return default
+    try:
+        v = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+    if v < 0:
+        return default
+    return min(v, STRADDLE_JOIN_TICKS_CEILING)
+
+
+def straddle_pair_ceiling(default: Decimal = D("0")) -> Decimal:
+    """The COMBINED cost the two quotes may reach.
+
+    Zero -- the default, and what an absent or non-positive value gives
+    -- disables book-relative quoting entirely. Anything at or above
+    `STRADDLE_PAIR_CEILING_MAX` is CLAMPED DOWN: at 1.00 a matched pair
+    cannot profit before costs, so the owner's intent to quote is
+    honoured and the arithmetic is not.
+    """
+    raw = _dec(os.environ.get(STRADDLE_PAIR_CEILING_ENV))
+    if raw is None or raw <= ZERO:
+        return default
+    return min(raw, STRADDLE_PAIR_CEILING_MAX)
+
+
+def straddle_completion_reserve(default: bool = False) -> bool:
+    raw = os.environ.get(STRADDLE_COMPLETION_RESERVE_ENV)
+    if raw is None:
+        return default
+    return raw.strip().upper() == "YES"
+
+
+def straddle_fill_model_measured(default: bool = False) -> bool:
+    """Whether the fill model at book-relative prices is declared
+    applicable. Needs the exact token, not YES -- see
+    `STRADDLE_FILL_MODEL_ENV`."""
+    raw = os.environ.get(STRADDLE_FILL_MODEL_ENV)
+    if raw is None:
+        return default
+    return raw.strip() == FILL_MODEL_TOKEN
+
+
+def straddle_p_basis_attested() -> bool:
+    """Has someone attested these rates are CONDITIONAL ON A FILL?
+
+    THE DEFECT THIS CLOSES, measured 2026-11-19 on two hours of real
+    1-second BRTI across 20 complete BTC5m windows. The gate was fed
+    `p_lone_win = 0.0981` -- a sound UNCONDITIONAL estimate for a leg
+    bought at 0.08, since in a prediction market the price is roughly the
+    probability. But the EV needs the rate CONDITIONAL ON OUR RESTING
+    ORDER HAVING BEEN FILLED, and those differ by exactly the adverse
+    selection: a 0.08 leg is reached BECAUSE its probability collapsed, so
+    all 20 reached legs settled worthless. Fed the unconditional rate the
+    gate returned +0.0785 a share and ADMITTED; fed conditional estimates
+    it returns -0.0643 and REFUSES.
+
+    So the gate was never wrong. Its INPUT was unconditional where
+    conditional is required, and nothing in the configuration said so.
+
+    OFF BY DEFAULT MEANS REFUSE. Absent this attestation the three rates
+    read as None and the entry gate declines, which is the correct state
+    while no conditional estimate exists. 0/20 is NOT installed as a
+    universal probability -- nothing is installed at all; the gate simply
+    stops pricing with a number that does not mean what it is used for.
+    """
+    return (os.environ.get(STRADDLE_P_BASIS_ENV) or "").strip().upper() \
+        == P_BASIS_CONDITIONAL
+
+
+def straddle_probability(env_name: str,
+                         default: Optional[Decimal] = None
+                         ) -> Optional[Decimal]:
+    """One of the entry-EV gate's measured rates.
+
+    An absent, unreadable or out-of-range value returns None, which
+    REFUSES the gate rather than guessing a rate. A probability outside
+    (0, 1] is not a probability, so it refuses too instead of being
+    clamped into one -- a clamped rate is a rate nobody measured.
+
+    AND AN UNATTESTED BASIS REFUSES TOO. See
+    `straddle_p_basis_attested`: a rate that is not conditional on a fill
+    cannot price a resting order, however carefully it was measured.
+    """
+    if not straddle_p_basis_attested():
+        return default
+    raw = _dec(os.environ.get(env_name))
+    if raw is None or raw <= ZERO or raw > D("1"):
+        return default
+    return raw
+
+
+def straddle_fee_per_share(default: Decimal = D("0")) -> Decimal:
+    raw = _dec(os.environ.get(STRADDLE_FEE_PER_SHARE_ENV))
+    if raw is None or raw < ZERO:
+        return default
+    return raw
+
+
+def straddle_min_ev_per_share(default: Decimal = D("0")) -> Decimal:
+    """The edge a rung must clear. A NEGATIVE value would admit a rung
+    the gate priced as a loss, so it refuses to the default instead."""
+    raw = _dec(os.environ.get(STRADDLE_MIN_EV_ENV))
+    if raw is None or raw < ZERO:
+        return default
+    return raw
+
+
+def straddle_max_unmatched_usd(default: Decimal = D("0")) -> Decimal:
+    """The unmatched-inventory ceiling, which is the real directional
+    exposure and the window's worst-case loss. Same discipline."""
+    raw = _dec(os.environ.get(STRADDLE_MAX_UNMATCHED_USD_ENV))
+    if raw is None or raw <= ZERO:
+        return default
+    return min(raw, STRADDLE_MAX_UNMATCHED_USD_CEILING)
+
+
+#: ONE-SIDED ACCUMULATION CONTROL. An explicit token, not a boolean: a
+#: stray "1" or "true" must not switch a decision rule on.
+STRADDLE_ONE_SIDED_ENV = "L5_BTC5M_STRADDLE_ONE_SIDED"
+ONE_SIDED_TOKEN = "REQUIRE_EDGE_WHEN_PARTNER_CLOSED"
+
+
+def straddle_one_sided_control(default: bool = False) -> bool:
+    """Whether a leg that extends the imbalance must be justified when its
+    partner can no longer be bought. See
+    `Params.straddle_one_sided_control`. Only the exact token enables it;
+    anything else, including an unreadable value, keeps the default."""
+    raw = os.environ.get(STRADDLE_ONE_SIDED_ENV)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip() == ONE_SIDED_TOKEN
+
+
+#: STOP REPLENISHING THE HEAVIER SIDE ONCE IT IS THE UNDERDOG. An explicit
+#: token, not a boolean, for the same reason as the one-sided control.
+STRADDLE_HEAVY_UNDERDOG_ENV = "L5_BTC5M_STRADDLE_HEAVY_UNDERDOG"
+HEAVY_UNDERDOG_TOKEN = "STOP_ADDING"
+STRADDLE_HEAVY_UNDERDOG_MARGIN_ENV = "L5_BTC5M_STRADDLE_HEAVY_UNDERDOG_MARGIN"
+
+
+#: =========================================================================
+#: THE CAMPAIGN LOSS HALT. One loss budget for a multi-window test, held in
+#: code rather than in the operator's arithmetic.
+#:
+#: The envelope's daily-loss room is this lane's own figure, net of the
+#: day's gains, and starts again at 00:00 UTC. A test armed one window at a
+#: time needs a bound that does none of those things. The owner states the
+#: campaign once per arm in `L5_BTC5M_CAMPAIGN_LOSS_HALT`:
+#:   {"campaign_id", "started_utc", "issued_utc", "expires_utc",
+#:    "max_loss_usd", "venue_results": {market: settled result read from the
+#:    VENUE'S position row}}
+#: and every submission under a persistent envelope is then held to
+#:   max_loss_usd - SUM over campaign markets of the LOSS in each,
+#: a market's loss being the worse of this lane's own ledger and the
+#: venue's row; a winning market offsets nothing. The remaining room also
+#: caps the reservation, so open exposure counts against it.
+#:
+#: IT FAILS CLOSED. Refused when the document is absent, unreadable,
+#: expired or not yet valid; when the lane's settled history cannot be
+#: read; when a market the venue is said to have settled is missing from
+#: the lane's ledger; when the two results for a market differ by more
+#: than half a cent; and when a market settled inside the campaign before
+#: this document was issued is not in `venue_results` -- so a window cannot
+#: be armed on top of one that was never reconciled.
+CAMPAIGN_LOSS_HALT_ENV = "L5_BTC5M_CAMPAIGN_LOSS_HALT"
+CAMPAIGN_LOSS_MAX_USD = D("5.00")
+CAMPAIGN_RESULT_TOLERANCE_USD = D("0.005")
+CAMPAIGN_MAX_LIFE_S = 36 * 3600.0
+#: what `campaign_loss_verdict` sums: the losing windows only
+CAMPAIGN_LOSS_BASIS = "GROSS_LOSSES"
+#: the refusal after which nothing more can be submitted under this
+#: campaign in this process: gross losses never shrink, so the room it
+#: measured cannot come back without a new owner document and a restart.
+CAMPAIGN_TERMINAL_REFUSAL = "CAMPAIGN_LOSS_HALT:CAMPAIGN_LOSS_EXHAUSTED"
+#: THE CONSECUTIVE-LOSS STOP (larger-package, 2026-12-10). Optional halt
+#: document fields `stop_consecutive_losses` (int K, 2..CONSEC_STOP_MAX_K)
+#: and `stop_loss_per_window_usd` (positive, <= CAMPAIGN_LOSS_MAX_USD):
+#: when K consecutive SETTLED campaign windows (settlement order, from the
+#: durable ledger) each resulted <= -stop_loss_per_window_usd, the verdict
+#: refuses CONSECUTIVE_LOSS_STOP. Any such run anywhere in the campaign
+#: counts, so a later result can never clear it; being recomputed from the
+#: durable ledger it holds across a restart. It latches the same terminal
+#: as CAMPAIGN_LOSS_EXHAUSTED (submit pause + exact-id cancel of our own
+#: resting orders). Only a new owner document can lift it. Both fields
+#: absent: no stop (legacy documents unchanged); one without the other, or
+#: out of range: the document is refused.
+CONSEC_STOP_K_FIELD = "stop_consecutive_losses"
+CONSEC_STOP_USD_FIELD = "stop_loss_per_window_usd"
+CONSEC_STOP_MAX_K = 24
+CONSEC_STOP_REASON = "CONSECUTIVE_LOSS_STOP"
+CAMPAIGN_CONSEC_TERMINAL_REFUSAL = "CAMPAIGN_LOSS_HALT:%s" % CONSEC_STOP_REASON
+CAMPAIGN_TERMINAL_REFUSALS = (CAMPAIGN_TERMINAL_REFUSAL,
+                              CAMPAIGN_CONSEC_TERMINAL_REFUSAL)
+
+
+def consecutive_stop_params(doc: Any) -> Any:
+    """(K, usd) when the document configures the stop, None when it does
+    not, "UNREADABLE" when it does so incompletely or out of range."""
+    if not isinstance(doc, Mapping):
+        return None
+    k, u = doc.get(CONSEC_STOP_K_FIELD), doc.get(CONSEC_STOP_USD_FIELD)
+    if k is None and u is None:
+        return None
+    if isinstance(k, bool) or not isinstance(k, int) \
+            or not (2 <= k <= CONSEC_STOP_MAX_K):
+        return "UNREADABLE"
+    usd = _dec(u) if isinstance(u, str) else None
+    if usd is None or not (ZERO < usd <= CAMPAIGN_LOSS_MAX_USD):
+        return "UNREADABLE"
+    return (k, usd)
+
+
+def campaign_loss_halt_doc() -> Any:
+    """The owner's campaign document: a mapping, None when unset, or the
+    string "UNREADABLE" when set but not a JSON object."""
+    raw = os.environ.get(CAMPAIGN_LOSS_HALT_ENV)
+    if raw is None or not raw.strip():
+        return None
+    try:
+        doc = json.loads(raw)
+    except (TypeError, ValueError):
+        return "UNREADABLE"
+    return doc if isinstance(doc, dict) else "UNREADABLE"
+
+
+def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
+    """May anything be submitted under this campaign, and how much may
+    still be lost? Pure: `history` is `Btc5mExecutor.settled_history()`.
+    See CAMPAIGN_LOSS_HALT_ENV."""
+    def no(reason: str, **kw: Any) -> Dict[str, Any]:
+        return dict(kw, ok=False, reason=reason)
+
+    if doc is None:
+        return no("CAMPAIGN_LOSS_HALT_NOT_SET")
+    if not isinstance(doc, Mapping):
+        return no("CAMPAIGN_LOSS_HALT_UNREADABLE")
+    cid = doc.get("campaign_id")
+    start, issued, exp = (_parse_utc(doc.get(k)) for k in
+                          ("started_utc", "issued_utc", "expires_utc"))
+    cap = _dec(doc.get("max_loss_usd"))
+    venue = doc.get("venue_results")
+    at = _utc(now)
+    if not isinstance(cid, str) or not cid.strip() or None in (
+            start, issued, exp, cap, at) or not isinstance(venue, Mapping):
+        return no("CAMPAIGN_LOSS_HALT_UNREADABLE")
+    if not (ZERO < cap <= CAMPAIGN_LOSS_MAX_USD):
+        return no("CAMPAIGN_LOSS_HALT_LIMIT_OUT_OF_RANGE")
+    if not (start <= issued <= exp) \
+            or (exp - start).total_seconds() > CAMPAIGN_MAX_LIFE_S:
+        return no("CAMPAIGN_LOSS_HALT_DATES_INCOHERENT")
+    out = {"campaign_id": cid, "max_loss_usd": _s(cap)}
+    if at < issued:
+        return no("CAMPAIGN_LOSS_HALT_NOT_YET_VALID", **out)
+    if at >= exp:
+        return no("CAMPAIGN_LOSS_HALT_EXPIRED", **out)
+    stop = consecutive_stop_params(doc)
+    if stop == "UNREADABLE":
+        return no("CAMPAIGN_LOSS_HALT_STOP_UNREADABLE", **out)
+    if not isinstance(history, Mapping):
+        return no("CAMPAIGN_HISTORY_UNREADABLE", **out)
+    lost = ZERO
+    counted: Dict[str, str] = {}
+    #: (settled at, market, result) of every campaign window, for the stop
+    seq: list = []
+    for market in sorted(venue):
+        v = _dec(venue[market])
+        if v is None:
+            return no("CAMPAIGN_VENUE_RESULT_UNREADABLE", market=str(market),
+                      **out)
+        own = history.get(market)
+        if not isinstance(own, Mapping) or own.get("pnl") is None:
+            return no("CAMPAIGN_HISTORY_MISSING", market=str(market), **out)
+        o = _dec(own["pnl"])
+        if o is None or abs(o - v) > CAMPAIGN_RESULT_TOLERANCE_USD:
+            return no("CAMPAIGN_RESULT_DISAGREES", market=str(market),
+                      own=None if o is None else _s(o), venue=_s(v), **out)
+        loss = min(ZERO, o, v)
+        lost -= loss
+        counted[str(market)] = _s(loss)
+        seq.append((own.get("at"), str(market), min(o, v)))
+    for market, row in sorted(history.items()):
+        if market in venue or not isinstance(row, Mapping):
+            continue
+        when, o = row.get("at"), _dec(row.get("pnl"))
+        if when is None or o is None:
+            return no("CAMPAIGN_HISTORY_UNREADABLE", **out)
+        if when < start:
+            continue
+        if when <= issued:
+            #: settled in this campaign before the owner wrote this
+            #: document, and not reconciled in it
+            return no("CAMPAIGN_RESULT_NOT_RECONCILED", market=str(market),
+                      **out)
+        loss = min(ZERO, o)
+        lost -= loss
+        counted[str(market)] = _s(loss)
+        seq.append((when, str(market), o))
+    room = cap - lost
+    if stop is not None:
+        k, usd = stop
+        if any(not isinstance(w, dt.datetime) for w, _m, _o in seq):
+            return no("CAMPAIGN_HISTORY_UNREADABLE", **out)
+        run, worst = [], []
+        for _w, m, o in sorted(seq, key=lambda r: (r[0], r[1])):
+            run = run + [m] if o <= -usd else []
+            if len(run) >= k and not worst:
+                worst = list(run)
+        out.update(stop_consecutive_losses=k,
+                   stop_loss_per_window_usd=_s(usd),
+                   consecutive_losses_now=len(run))
+        if worst:
+            return no(CONSEC_STOP_REASON, lost_usd=_s(lost),
+                      room_usd=_s(room), gross_lost_usd=_s(lost),
+                      gross_room_usd=_s(room), loss_basis=CAMPAIGN_LOSS_BASIS,
+                      stop_markets=worst, **out)
+    #: THE BASIS IS NAMED, not changed: only losing windows count (a
+    #: winning window does not give room back), so `lost_usd` is GROSS.
+    out.update(lost_usd=_s(lost), room_usd=_s(room), markets=counted,
+               loss_basis=CAMPAIGN_LOSS_BASIS, gross_lost_usd=_s(lost),
+               gross_room_usd=_s(room))
+    if room <= ZERO:
+        return no("CAMPAIGN_LOSS_EXHAUSTED", **out)
+    return dict(out, ok=True, reason=None)
+
+
+STRADDLE_PACE_SIDE_CAP_ENV = "L5_BTC5M_STRADDLE_SIDE_CAP_PACING"
+PACE_SIDE_CAP_TOKEN = "LINEAR_TO_ENTRY_CUTOFF"
+
+
+def straddle_pace_side_cap(default: bool = False) -> bool:
+    """See `Params.straddle_pace_side_cap`. Only the exact token enables
+    it; anything else keeps the default."""
+    raw = os.environ.get(STRADDLE_PACE_SIDE_CAP_ENV)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip() == PACE_SIDE_CAP_TOKEN
+
+
+STRADDLE_STOP_ADD_BELOW_COST_ENV = "L5_BTC5M_STRADDLE_STOP_ADD_BELOW_COST"
+
+
+STRADDLE_PAYOFF_SIZING_ENV = "L5_BTC5M_STRADDLE_PAYOFF_SIZING"
+
+
+def straddle_unified_sizing() -> bool:
+    """`Params.straddle_unified_sizing`: on only for "1"/"ON"/"TRUE"."""
+    return os.environ.get("L5_BTC5M_STRADDLE_UNIFIED_SIZING", "").strip(
+    ).upper() in ("1", "ON", "TRUE")
+
+
+#: LOG THE COMPLETION'S VERDICT IN EVERY STEP (default OFF; exactly "YES").
+#:
+#: `evaluation["completion"]` carries why the selective taker completion
+#: did or did not cross (`cross_why`, the offer it priced, its limit, fee
+#: and saving) and `evaluation["pair_completion"]` how the maker
+#: completion was priced. Neither reached the step report, and the STEP
+#: log's `hedge` block belongs to the disabled hedge path, so it is null
+#: on every step of a straddle window: a stranded leg could not say from
+#: the log whether the taker path was reached. With this on, both ride in
+#: the STEP log under sizing.completion. Reporting only.
+STEP_LOG_COMPLETION_ENV = "L5_BTC5M_STEP_LOG_COMPLETION"
+
+
+#: SUBMIT EVIDENCE LOG (default OFF; reporting only, decides nothing).
+#:
+#: Offline replay of the 2026-12-08 campaigns could not model 7 of 10
+#: opening rejects: the lane's own book at decision never crosses (the
+#: post-only guard sees to that), the venue's order row carries no reject
+#: reason, and 6 live orders have no surviving STEP line. With
+#: L5_BTC5M_SUBMIT_EVIDENCE_LOG=YES each submit prints one
+#: L5_BTC5M_SUBMIT_EVIDENCE line: the book this step priced on (as held,
+#: scalars only), the local wall clock just before and after the venue
+#: call, and the descriptive scalars of the venue's ack (same key filter
+#: as `venue_order_evidence`, so a reject reason shows if the ack has one).
+#: Nothing it computes is read back; any error in it is swallowed.
+SUBMIT_EVIDENCE_LOG_ENV = "L5_BTC5M_SUBMIT_EVIDENCE_LOG"
+
+
+def submit_evidence_log_on() -> bool:
+    return str(os.environ.get(SUBMIT_EVIDENCE_LOG_ENV) or "").strip().upper() in ("YES", "ON", "1", "TRUE")
+
+
+def _scalars(doc: Any) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    if isinstance(doc, Mapping):
+        for k, v in doc.items():
+            if isinstance(v, Mapping) or isinstance(v, (list, tuple, set)):
+                continue
+            out[str(k)] = v if (v is None or isinstance(v, bool)) else str(v)[:EVIDENCE_MAX_CHARS]
+    return out
+
+
+def submit_evidence_doc(market: Any, coid: Any, intent: Mapping[str, Any], book: Any,
+                        t_send: float, t_ack: float, ack: Any) -> Dict[str, Any]:
+    """One submit's evidence. Pure apart from its inputs; never raises."""
+    try:
+        depth = book.get("depth_at_decision") if isinstance(book, Mapping) else None
+        return {"market": market, "client_order_id": coid,
+                "side": intent.get("side"), "price": str(intent.get("price")),
+                "qty": str(intent.get("qty")), "post_only": intent.get("post_only"),
+                "t_send_local": round(t_send, 4), "t_ack_local": round(t_ack, 4),
+                "book": _scalars(book), "depth": _scalars(depth),
+                "ack": venue_order_evidence(ack) if isinstance(ack, Mapping) else {},
+                "ack_order": venue_order_evidence(ack.get("order"))
+                if isinstance(ack, Mapping) and isinstance(ack.get("order"), Mapping) else {}}
+    except Exception as exc:                                   # noqa: BLE001
+        return {"market": market, "error": type(exc).__name__}
+
+
+#: PER-PROCESS MONOTONIC SEQUENCES for log-loss detection (logging only).
+#: `_SUBMIT_EVIDENCE_SEQ` numbers every L5_BTC5M_SUBMIT_EVIDENCE line and
+#: `_STEP_ID_SEQ` numbers every executor step while the flag is on; the
+#: runner numbers its STEP lines separately. A gap in any of them, within
+#: one `proc`, means a line was lost. `proc` is a random per-process tag so
+#: a restart's reset sequence is not read as a gap. No decision reads them.
+#: stdlib only, imported where used so the module's import list (pinned by
+#: its isolation test) is unchanged. next() on itertools.count is atomic
+#: under the GIL, so concurrent steps cannot hand out one number twice.
+EVIDENCE_PROC = os.urandom(6).hex()
+_SEQS: Dict[str, Any] = {}
+
+SUBMIT_OUTCOME_ACCEPTED = "ACCEPTED"
+SUBMIT_OUTCOME_VENUE_REJECTED = "VENUE_REJECTED"
+SUBMIT_OUTCOME_EXCEPTION = "EXCEPTION"
+SUBMIT_OUTCOME_TIMEOUT = "TIMEOUT"
+SUBMIT_OUTCOME_GUARD_REFUSED = "GUARD_REFUSED"
+
+
+def _next(name: str) -> int:
+    import itertools
+    return next(_SEQS.setdefault(name, itertools.count(1)))
+
+
+def next_step_id() -> int:
+    return _next("step_id")
+
+
+def _next_submit_seq() -> int:
+    return _next("submit_evidence")
+
+
+#: what an exception message must never carry into a log line
+_REDACT_PATTERNS = (
+    r"(?i)(authorization|bearer|api[-_ ]?key|secret|token|"
+    r"signature|passw(or)?d|cookie|x-[a-z-]+)\s*[:=]?\s*\S+",
+    r"0x[0-9a-fA-F]{8,}",                                     # wallet / hex ids
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",                         # uuids (accounts)
+    r"[A-Za-z0-9+/_=-]{32,}",                                  # keys, sigs, b64
+    r"\d{8,}",                                                 # account numbers
+)
+
+
+def safe_exception_text(exc: BaseException, limit: int = 160) -> str:
+    """Exception message with anything credential- or identity-shaped
+    redacted. Never raises."""
+    try:
+        import re
+        msg = str(exc)
+        for rx in _REDACT_PATTERNS:
+            msg = re.sub(rx, "<redacted>", msg)
+        return msg[:limit]
+    except Exception:                                          # noqa: BLE001
+        return "<unprintable>"
+
+
+def _is_timeout(exc: BaseException) -> bool:
+    try:
+        import socket
+        if isinstance(exc, (TimeoutError, socket.timeout)):
+            return True
+    except Exception:                                          # noqa: BLE001
+        pass
+    return "timeout" in type(exc).__name__.lower() \
+        or "timed out" in str(exc).lower()
+
+
+#: the accumulation campaign switch; named here and in
+#: the probe module's ACCUMULATION_ENV (a test holds them equal)
+ACCUMULATION_ENV = "L5_BTC5M_ACCUMULATION"
+
+
+def _accum_evidence_fields(order: Any) -> Dict[str, Any]:
+    """The order's reason and strategy for a submit-evidence line, so a
+    line is attributable without the ledger. Empty unless the accumulation
+    switch (L5_BTC5M_ACCUMULATION) is set. Never raises."""
+    try:
+        if not (os.environ.get(ACCUMULATION_ENV) or "").strip():
+            return {}
+        return {"reason": (order or {}).get("reason"),
+                "strategy": _strategy_of(order)}
+    except Exception:                                          # noqa: BLE001
+        return {}
+
+
+def emit_submit_evidence(outcome: str, doc: Mapping[str, Any],
+                         step_id: Any, arm: Any = None) -> None:
+    """Print one L5_BTC5M_SUBMIT_EVIDENCE line. Never raises. `arm` (the
+    executor's accumulation arm for this step) is added only when set."""
+    try:
+        line = dict(doc)
+        if arm is not None:
+            line["accumulation_arm"] = arm
+        line.update({"outcome": outcome, "seq": _next_submit_seq(),
+                     "step_id": step_id, "proc": EVIDENCE_PROC})
+        print("L5_BTC5M_SUBMIT_EVIDENCE %s" % json.dumps(
+            line, sort_keys=True, default=str), flush=True)
+    except Exception:                                          # noqa: BLE001
+        pass
+
+
+_COMPLETION_VERDICT_KEYS = (
+    "why", "side", "price", "qty", "pair_cost", "cross", "cross_why",
+    "cross_ask", "cross_limit", "cross_fee_per_share",
+    "cross_saving_per_share")
+_PAIR_PLAN_KEYS = ("action", "held_side", "completing_side", "held_avg",
+                   "book_bid", "cap", "cap_price")
+
+
+def step_log_completion_on() -> bool:
+    return os.environ.get(STEP_LOG_COMPLETION_ENV) == "YES"
+
+
+def completion_verdict(comp: Any, pair_plan: Any = None
+                       ) -> Optional[Dict[str, Any]]:
+    """The compact, JSON-safe completion verdict for the STEP log, or None
+    when the decision carried none. Pure; never raises."""
+    try:
+        if not isinstance(comp, Mapping):
+            return None
+
+        def plain(v: Any) -> Any:
+            if v is None or isinstance(v, (bool, int, float, str)):
+                return v
+            return _s(v) if isinstance(v, Decimal) else str(v)
+
+        out = {k: plain(comp.get(k)) for k in _COMPLETION_VERDICT_KEYS
+               if k in comp}
+        if isinstance(pair_plan, Mapping) and pair_plan.get("action"):
+            out["maker"] = {k: plain(pair_plan.get(k))
+                            for k in _PAIR_PLAN_KEYS if k in pair_plan}
+        return out
+    except Exception as exc:                                   # noqa: BLE001
+        return {"error": type(exc).__name__}
+
+
+#: OPENING GUARD AFTER A POST-ONLY REJECT (default OFF: unset, 0 or
+#: unreadable). Seconds, capped at OPEN_AFTER_REJECT_GUARD_MAX_S.
+#:
+#: WHAT IT IS. The venue REJECTS a post-only buy whose limit is at or
+#: through the offer when it arrives: between the book this lane priced
+#: and the insert, the offer on that side fell to our bid. That is a
+#: free, millisecond-resolution observation that the side is being sold
+#: through. With the guard on, a FLAT window does not re-open the SAME
+#: side at a LOWER price for this many seconds after such a reject.
+#:
+#: EVIDENCE (analysis/l5/btc5m/completion_forensic_20261208/): formed on
+#: 16:40Z 2026-12-08 (UP 0.42 rejected, UP 0.35 sent 5.6 s later, filled
+#: in 41 ms inside a sell sweep, never completable at any pair cost
+#: below 1.00); out of sample on the 24 Friday openings it flags 4, of
+#: which 2 never paired, against 3 of the other 20. Small samples: this
+#: is a hypothesis for a bounded validation, not a proven rule.
+#:
+#: WHAT IT CANNOT DO. It only ever drops a PLACE. It never touches a
+#: window that holds inventory on either side, so it cannot delay or
+#: block a completion; it never sends, reprices, resizes or crosses.
+OPEN_AFTER_REJECT_GUARD_ENV = "L5_BTC5M_OPEN_AFTER_REJECT_GUARD_S"
+OPEN_AFTER_REJECT_GUARD_MAX_S = 60.0
+OPEN_AFTER_REJECT_REASON = "OPEN_AFTER_REJECT_GUARD"
+#: the opening legs this guard may drop; a completion is never one
+OPEN_AFTER_REJECT_ORDER_REASONS = ("STRADDLE_LEG",)
+
+
+def open_after_reject_guard_s() -> float:
+    """Seconds the opening guard holds a side after a post-only reject.
+    0.0 (off) for unset, unreadable, non-finite or non-positive."""
+    raw = os.environ.get(OPEN_AFTER_REJECT_GUARD_ENV)
+    if raw is None or not raw.strip():
+        return 0.0
+    try:
+        v = float(raw.strip())
+    except (TypeError, ValueError):
+        return 0.0
+    if not (v == v) or v in (float("inf"), float("-inf")) or v <= 0:
+        return 0.0
+    return min(v, OPEN_AFTER_REJECT_GUARD_MAX_S)
+
+
+def open_after_reject_block(order: Any, rows: Any, inventory: Any,
+                            now: Any, guard_s: float
+                            ) -> Optional[Dict[str, Any]]:
+    """Should this PLACE be dropped by the opening guard? Pure.
+
+    Returns None (send it) unless ALL hold: the guard is on; the order is
+    a post-only BUY opening leg; the window is flat on BOTH sides; and one
+    of OUR orders on the same side was REJECTED by the venue unfilled
+    within `guard_s` seconds at a price strictly above this one. Anything
+    unreadable returns None: the guard never refuses on what it cannot
+    read, and never refuses a completion.
+    """
+    try:
+        if not guard_s or guard_s <= 0 or now is None:
+            return None
+        if not isinstance(order, Mapping) or order.get("op") != "PLACE":
+            return None
+        if order.get("post_only") is not True \
+                or order.get("intent", "BUY") != "BUY" \
+                or str(order.get("reason")) not in \
+                OPEN_AFTER_REJECT_ORDER_REASONS:
+            return None
+        side, px = order.get("side"), _dec(order.get("price"))
+        if side not in (C.UP, C.DOWN) or px is None:
+            return None
+        if not isinstance(inventory, Mapping):
+            return None
+        for s_ in (C.UP, C.DOWN):
+            q = _dec((inventory.get(s_) or {}).get("qty"))
+            if q is None or q != ZERO:
+                return None                 # not flat: never our business
+        best = None
+        for r in rows or ():
+            if not isinstance(r, Mapping) or r.get("side") != side:
+                continue
+            if "REJECTED" not in str(r.get("venue_state") or "").upper():
+                continue
+            if (_dec(r.get("filled_qty")) or ZERO) != ZERO:
+                continue
+            rpx, made = _dec(r.get("price")), _parse_utc(r.get("created_at"))
+            if rpx is None or made is None or rpx <= px:
+                continue
+            age = (now - made).total_seconds()
+            if age < 0 or age > guard_s:
+                continue
+            if best is None or age < best["age_s"]:
+                best = {"rejected_price": _s(rpx), "age_s": round(age, 3),
+                        "rejected_order": r.get("venue_order_id")}
+        if best is None:
+            return None
+        return dict(best, side=side, price=_s(px), guard_s=guard_s)
+    except Exception:                                          # noqa: BLE001
+        return None                         # a guard that fails is off
+
+
+def open_after_reject_detail(order: Any, blk: Any) -> Dict[str, Any]:
+    """The structured refusal detail the STEP log carries beside the bare
+    OPEN_AFTER_REJECT_GUARD reason. Pure; reporting only."""
+    o = order if isinstance(order, Mapping) else {}
+    b = blk if isinstance(blk, Mapping) else {}
+    px = _dec(o.get("price"))
+    return {"reason": OPEN_AFTER_REJECT_REASON,
+            "side": o.get("side", b.get("side")),
+            "our_price": _s(px) if px is not None else b.get("price"),
+            "rejected_price": b.get("rejected_price"),
+            "rejected_age_s": b.get("age_s"),
+            "guard_s": b.get("guard_s")}
+
+
+def opening_leg_classification(order: Any, inventory: Any, book: Any
+                               ) -> Optional[Dict[str, Any]]:
+    """FAVOURITE / UNDERDOG / TIE for an opening leg. Pure; reporting only.
+
+    Applies to a STRADDLE_LEG PLACE in a window flat on BOTH sides. The
+    book is UP's (bid, ask); DOWN's bid is 1 - UP's ask. The side's bid is
+    compared with the other side's bid; where either bid is unreadable the
+    mids are compared instead. None when not an opening leg or nothing
+    readable: never raises.
+    """
+    try:
+        if not isinstance(order, Mapping) or order.get("op") != "PLACE" \
+                or str(order.get("reason")) != "STRADDLE_LEG":
+            return None
+        side = order.get("side")
+        if side not in (C.UP, C.DOWN) or not isinstance(inventory, Mapping):
+            return None
+        for s_ in (C.UP, C.DOWN):
+            q = _dec((inventory.get(s_) or {}).get("qty"))
+            if q is None or q != ZERO:
+                return None
+        bk = book if isinstance(book, Mapping) else {}
+        ub, ua = _dec(bk.get("bid")), _dec(bk.get("ask"))
+        bids = {C.UP: ub, C.DOWN: (D(1) - ua) if ua is not None else None}
+        mids = {C.UP: None, C.DOWN: None}
+        if ub is not None and ua is not None:
+            mids[C.UP] = (ub + ua) / 2
+            mids[C.DOWN] = D(1) - mids[C.UP]
+        other = C.DOWN if side == C.UP else C.UP
+        basis, src = "bid", bids
+        if bids[side] is None or bids[other] is None:
+            basis, src = "mid", mids
+        mine, theirs = src[side], src[other]
+        if mine is None or theirs is None:
+            cls = None
+        elif mine > theirs:
+            cls = "FAVOURITE"
+        elif mine < theirs:
+            cls = "UNDERDOG"
+        else:
+            cls = "TIE"
+        px = _dec(order.get("price"))
+        return {"side": side, "price": _s(px) if px is not None else None,
+                "class": cls, "basis": basis,
+                "side_px": _s(mine) if mine is not None else None,
+                "other_px": _s(theirs) if theirs is not None else None}
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
+STRADDLE_TRAJECTORY_DIP_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_DIP_USD"
+TRAJECTORY_DIP_MAX = D("0.10")
+
+
+def straddle_trajectory_dip_usd() -> Decimal:
+    """`Params.straddle_trajectory_dip_usd`. Accepted only in (0, 0.10];
+    unset, unreadable or out of range is 0 (off: the lock stays terminal)."""
+    try:
+        v = D((os.environ.get(STRADDLE_TRAJECTORY_DIP_ENV) or "").strip())
+    except Exception:                                  # noqa: BLE001
+        return D("0")
+    if not v.is_finite() or v <= 0 or v > TRAJECTORY_DIP_MAX:
+        return D("0")
+    return v
+
+
+STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE"
+
+
+def straddle_trajectory_lock_preserve() -> bool:
+    """`Params.straddle_trajectory_lock_preserve`: on only for the exact
+    spelling "YES"; unset or anything else (including "ALTERNATE", which
+    is resolved per window by `lock_grow_arm`) is off here."""
+    return (os.environ.get(STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV) or ""
+            ).strip() == "YES"
+
+
+STRADDLE_TRAJECTORY_LOCK_MIN_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_MIN_USD"
+LOCK_MIN_MAX = D("0.10")
+
+
+def straddle_trajectory_lock_min_usd() -> Decimal:
+    """`Params.straddle_trajectory_lock_min_usd`, accepted in [0, 0.10].
+    Unset, unreadable or out of range is 0: protect EVERY lock (the
+    stricter reading), never a larger threshold."""
+    try:
+        v = D((os.environ.get(STRADDLE_TRAJECTORY_LOCK_MIN_ENV) or "0"
+               ).strip())
+    except Exception:                                  # noqa: BLE001
+        return D("0")
+    if not v.is_finite() or v < 0 or v > LOCK_MIN_MAX:
+        return D("0")
+    return v
+
+
+STRADDLE_NO_AVG_DOWN_TOL_ENV = "L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL"
+NO_AVG_DOWN_TOL_MAX = D("0.10")
+
+
+def straddle_no_avg_down_tol() -> Optional[Decimal]:
+    """`Params.straddle_no_avg_down_tol`. UNSET (or empty) is None: the
+    guard is off and nothing changes. A value in [0, 0.10] is the
+    tolerance. Set but unreadable or out of range is 0, the STRICTEST
+    reading (never "off" because a value was mistyped)."""
+    raw = (os.environ.get(STRADDLE_NO_AVG_DOWN_TOL_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        v = D(raw)
+    except Exception:                                  # noqa: BLE001
+        return D("0")
+    if not v.is_finite() or v < 0 or v > NO_AVG_DOWN_TOL_MAX:
+        return D("0")
+    return v
+
+
+STRADDLE_EXTEND_CUTOFF_ENV = "L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S"
+LATE_EXTEND_CUTOFF_MAX_S = 300.0
+
+
+def straddle_extend_cutoff_s() -> Optional[float]:
+    """`Params.straddle_extend_cutoff_s`. UNSET (or empty) is None:
+    the cutoff is off and nothing changes. A number of seconds in
+    [0, 300] is the cutoff. Set but unreadable or out of range is 0, the
+    STRICTEST reading: completion-only for the whole window (never "off"
+    because a value was mistyped)."""
+    raw = (os.environ.get(STRADDLE_EXTEND_CUTOFF_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        v = float(raw)
+    except ValueError:
+        return 0.0
+    if not (v == v) or v < 0 or v > LATE_EXTEND_CUTOFF_MAX_S:
+        return 0.0
+    return v
+
+
+COMPLETION_DEPTH_ENV = "L5_BTC5M_STRADDLE_COMPLETION_MAX_DEPTH_TICKS"
+COMPLETION_DEPTH_MAX_TICKS = 99
+
+
+def straddle_completion_max_depth_ticks() -> Optional[int]:
+    """`Params.straddle_completion_max_depth_ticks`. UNSET (or empty) is
+    None: off, nothing changes. An integer in [0, 99] is the cap. Set but
+    unreadable or out of range is 0, the strictest reading (no deficit-side
+    buy below that side's bid), never "off"."""
+    raw = (os.environ.get(COMPLETION_DEPTH_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        v = int(raw)
+    except ValueError:
+        return 0
+    if v < 0 or v > COMPLETION_DEPTH_MAX_TICKS:
+        return 0
+    return v
+
+
+ACTION_EVAL_ENV = "L5_BTC5M_ACTION_EVAL"
+
+
+def action_eval_on() -> bool:
+    """`Params.action_eval`: True only for the exact spelling SHADOW. It is
+    evaluation only (a report field); it never changes an order."""
+    return (os.environ.get(ACTION_EVAL_ENV) or "").strip() == "SHADOW"
+
+
+def _slug_window_index(market: Any) -> Optional[int]:
+    """5-minute window index since 00:00Z from a slug ending in
+    `-YYYY-MM-DD-HHMMz`, or None. Plain string checks: this module's
+    import surface is pinned to the stdlib it already uses."""
+    if not isinstance(market, str) or len(market) < 17:
+        return None
+    tail = market[-17:]
+    if tail[0] != "-" or tail[5] != "-" or tail[8] != "-" \
+            or tail[11] != "-" or tail[-1] != "z":
+        return None
+    digits = tail[1:5] + tail[6:8] + tail[9:11] + tail[12:16]
+    if not (digits.isascii() and digits.isdigit()):
+        return None
+    hh, mm = int(tail[12:14]), int(tail[14:16])
+    if hh > 23 or mm > 59:
+        return None
+    return (hh * 60 + mm) // 5
+
+
+STRADDLE_NO_AVG_DOWN_ARM_ENV = "L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM"
+
+
+def no_avg_down_arm(market: Any) -> Dict[str, Any]:
+    """PRE-REGISTERED A/B ASSIGNMENT for the no-averaging-down guard.
+
+    Only when the guard is configured (`L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL`
+    set) AND L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM is exactly ALTERNATE. The
+    arm is a pure function of the window in the market slug, like
+    `lock_grow_arm`: 5-minute window index since 00:00Z, odd -> G (guard
+    ON), even -> C (control, guard OFF). An unparseable slug is arm C: the
+    experiment can only ever fall back to the unchanged live rule. Without
+    ALTERNATE a configured guard is on in every window. The anchor is
+    recorded in both arms (a ledger field only), so a window's arm never
+    depends on what the previous window recorded."""
+    tol = straddle_no_avg_down_tol()
+    if tol is None:
+        return {"mode": "OFF", "arm": None, "on": False}
+    mode = (os.environ.get(STRADDLE_NO_AVG_DOWN_ARM_ENV) or "").strip()
+    if mode != "ALTERNATE":
+        return {"mode": "ON", "arm": "G", "on": True, "tol": str(tol)}
+    idx = _slug_window_index(market)
+    if idx is None:
+        return {"mode": "ALTERNATE", "arm": "C", "on": False,
+                "tol": str(tol), "why": "SLUG_UNPARSEABLE"}
+    on = idx % 2 == 1
+    return {"mode": "ALTERNATE", "arm": "G" if on else "C", "on": on,
+            "tol": str(tol), "window_index": idx}
+
+
+STRADDLE_OPEN_OFFSET_TICKS_ENV = "L5_BTC5M_STRADDLE_OPEN_OFFSET_TICKS"
+STRADDLE_OPEN_OFFSET_ARM_ENV = "L5_BTC5M_STRADDLE_OPEN_OFFSET_ARM"
+
+
+def straddle_open_offset_ticks() -> int:
+    """`Params.straddle_open_offset_ticks`: exactly one of "0".."3".
+    Unset, empty, unreadable or out of range is 0 (off)."""
+    raw = (os.environ.get(STRADDLE_OPEN_OFFSET_TICKS_ENV) or "").strip()
+    if raw in ("0", "1", "2", "3"):
+        return int(raw)
+    return 0
+
+
+def open_offset_arm(market: Any) -> Dict[str, Any]:
+    """PRE-REGISTERED A/B ASSIGNMENT for the opening-leg offset probe.
+
+    Only when the offset is configured (L5_BTC5M_STRADDLE_OPEN_OFFSET_TICKS
+    in 1..3). With L5_BTC5M_STRADDLE_OPEN_OFFSET_ARM exactly ALTERNATE the
+    arm is a pure function of the window in the market slug, like
+    `no_avg_down_arm`: 5-minute window index since 00:00Z, odd -> T (offset
+    ON), even -> C (control, opening legs at the book rung). An unparseable
+    slug is arm C: the probe can only ever fall back to the unchanged live
+    rule. Without ALTERNATE a configured offset is on in every window."""
+    k = straddle_open_offset_ticks()
+    if k == 0:
+        return {"mode": "OFF", "arm": None, "on": False, "ticks": 0}
+    mode = (os.environ.get(STRADDLE_OPEN_OFFSET_ARM_ENV) or "").strip()
+    if mode != "ALTERNATE":
+        return {"mode": "ON", "arm": "T", "on": True, "ticks": k}
+    idx = _slug_window_index(market)
+    if idx is None:
+        return {"mode": "ALTERNATE", "arm": "C", "on": False, "ticks": k,
+                "why": "SLUG_UNPARSEABLE"}
+    on = idx % 2 == 1
+    return {"mode": "ALTERNATE", "arm": "T" if on else "C", "on": on,
+            "ticks": k, "window_index": idx}
+
+
+ADAPTIVE_COMPLETION_ENV = "L5_BTC5M_ADAPTIVE_COMPLETION"
+AC_LOSS_BUDGET_ENV = "L5_BTC5M_AC_LOSS_BUDGET_USD"
+AC_MIN_DWELL_ENV = "L5_BTC5M_AC_MIN_DWELL_S"
+AC_EV_MARGIN_ENV = "L5_BTC5M_AC_EV_MARGIN_USD"
+
+
+def adaptive_completion_arm(market: Any) -> Dict[str, Any]:
+    """PRE-REGISTERED A/B ASSIGNMENT for adaptive completion repricing.
+
+    L5_BTC5M_ADAPTIVE_COMPLETION: unset/anything else -> OFF (arm A, the
+    unchanged controller); exactly ON -> arm B every window; exactly
+    ALTERNATE -> a pure function of the window in the slug, odd 5-minute
+    index since 00:00Z -> B, even -> A. Unparseable slug -> A. The budget
+    (L5_BTC5M_AC_LOSS_BUDGET_USD, default 0.05), dwell (..._MIN_DWELL_S,
+    default 20) and EV margin (..._EV_MARGIN_USD, default 0.002) must read
+    as non-negative numbers, the budget at most 0.50; otherwise arm A."""
+    mode = (os.environ.get(ADAPTIVE_COMPLETION_ENV) or "").strip()
+    if mode not in ("ON", "ALTERNATE"):
+        return {"mode": "OFF", "arm": None, "on": False}
+
+    def num(env, dflt):
+        raw = (os.environ.get(env) or "").strip()
+        try:
+            v = D(raw) if raw else D(dflt)
+        except (InvalidOperation, ValueError):
+            return None
+        return v if v.is_finite() and v >= 0 else None
+    b = num(AC_LOSS_BUDGET_ENV, "0.05")
+    dw = num(AC_MIN_DWELL_ENV, "20")
+    mg = num(AC_EV_MARGIN_ENV, "0.002")
+    cfg = {"budget_usd": None if b is None else str(b),
+           "min_dwell_s": None if dw is None else str(dw),
+           "ev_margin_usd": None if mg is None else str(mg)}
+    if b is None or dw is None or mg is None or b > D("0.50"):
+        return dict(cfg, mode=mode, arm="A", on=False, why="CONFIG_UNREADABLE")
+    cfg.update(_budget=b, _dwell=float(dw), _margin=mg)
+    if mode == "ON":
+        return dict(cfg, mode="ON", arm="B", on=True)
+    idx = _slug_window_index(market)
+    if idx is None:
+        return dict(cfg, mode="ALTERNATE", arm="A", on=False,
+                    why="SLUG_UNPARSEABLE")
+    on = idx % 2 == 1
+    return dict(cfg, mode="ALTERNATE", arm="B" if on else "A", on=on,
+                window_index=idx)
+
+
+def lock_grow_arm(market: Any) -> Dict[str, Any]:
+    """PRE-REGISTERED A/B ASSIGNMENT for the lock-and-grow experiment.
+
+    Only for the exact spelling L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=
+    ALTERNATE. The arm is a pure function of the window in the market slug
+    (`...-YYYY-MM-DD-HHMMz`): 5-minute window index since 00:00Z, odd -> B
+    (lock-and-grow ON), even -> A (live rule). Deterministic, survives any
+    restart, and is reported on every STEP so each window's attribution
+    is unambiguous. An unparseable slug is arm A (the unchanged live rule):
+    the experiment can only ever fall back to the control."""
+    mode = (os.environ.get(STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV) or ""
+            ).strip()
+    if mode == "YES":
+        return {"mode": "YES", "arm": "B", "on": True}
+    if mode != "ALTERNATE":
+        return {"mode": "OFF", "arm": None, "on": False}
+    idx = _slug_window_index(market)
+    if idx is None:
+        return {"mode": "ALTERNATE", "arm": "A", "on": False,
+                "why": "SLUG_UNPARSEABLE"}
+    on = idx % 2 == 1
+    return {"mode": "ALTERNATE", "arm": "B" if on else "A", "on": on,
+            "window_index": idx}
+
+
+#: ---------------- OPT-IN LOSS RECOVERY. Every switch is DEFAULT OFF and
+#: needs an exact spelling; anything else is off.
+STRADDLE_RECOVERY_MODE_ENV = "L5_BTC5M_STRADDLE_RECOVERY_MODE"
+RECOVERY_TAKER_ENV = "L5_BTC5M_RECOVERY_TAKER"
+RECOVERY_PAIR_CAP_EXEMPT_ENV = "L5_BTC5M_RECOVERY_PAIR_CAP_EXEMPT"
+#: no recovery cross may spend more than this, whatever params say
+RECOVERY_TAKER_MAX_USD_CEILING = D("0.10")
+
+
+def recovery_taker_allowed() -> bool:
+    """Whether a recovery order may cross. Exact YES only."""
+    return (os.environ.get(RECOVERY_TAKER_ENV) or "").strip() == "YES"
+
+
+def straddle_recovery_mode() -> str:
+    """`Params.straddle_recovery_mode`. "MAKER" or "MAKER_THEN_TAKER"
+    exactly; anything else, unset included, is "OFF". MAKER_THEN_TAKER is
+    granted only together with L5_BTC5M_RECOVERY_TAKER=YES and is
+    otherwise reduced to MAKER, so the controller never plans a cross the
+    executor would refuse."""
+    raw = (os.environ.get(STRADDLE_RECOVERY_MODE_ENV) or "").strip()
+    if raw == C.RECOVERY_MAKER:
+        return C.RECOVERY_MAKER
+    if raw == C.RECOVERY_MAKER_THEN_TAKER:
+        return (C.RECOVERY_MAKER_THEN_TAKER if recovery_taker_allowed()
+                else C.RECOVERY_MAKER)
+    return C.RECOVERY_OFF
+
+
+def recovery_pair_cap_exempt() -> bool:
+    """`Params.straddle_recovery_pair_cap_exempt`. Exact YES only."""
+    return (os.environ.get(RECOVERY_PAIR_CAP_EXEMPT_ENV) or "").strip() \
+        == "YES"
+
+
+def recovery_taker_fault(order: Mapping[str, Any],
+                         inv: Mapping[str, Any],
+                         working_same_side_qty: Decimal,
+                         book: Any,
+                         max_usd: Decimal,
+                         fee_coef: Decimal,
+                         depth_haircut: Decimal) -> Optional[str]:
+    """Why this crossing RECOVERY may not be sent, or None.
+
+    Judged on the executor's OWN ledger inventory, never on the order:
+      * a fresh step book that shows the offer and enough displayed depth
+        (at most `depth_haircut` of it is taken);
+      * the price that could actually be paid -- the worse of the offer
+        plus the slippage allowance and our own limit -- times the
+        quantity within the recovery notional cap;
+      * the quantity within the held unmatched deficit on the OTHER side,
+        net of our own working orders on this side, so a recovery never
+        flips the position or doubles a hedge already working;
+      * and the worst settlement outcome, at that price plus the taker
+        fee, strictly better than without it.
+    """
+    if str(order.get("reason")) != C.RECOVERY_REASON:
+        return "RECOVERY_REASON_REQUIRED"
+    side = order.get("side")
+    if side not in C.SIDES:
+        return "SIDE_UNREADABLE"
+    qty, own = _dec(order.get("qty")), _dec(order.get("price"))
+    if qty is None or qty <= 0 or own is None or not (ZERO < own < D("1")):
+        return "ORDER_UNREADABLE"
+    if not isinstance(book, Mapping):
+        return "TAKER_BOOK_ABSENT"
+    ask, shares = _dec(book.get("ask")), _dec(book.get("ask_shares"))
+    try:
+        age = float(book.get("age_s"))
+    except (TypeError, ValueError):
+        age = None
+    if ask is None or not (ZERO < ask < D("1")):
+        return "TAKER_ASK_UNREADABLE"
+    if age is None or age < 0 or age > TAKER_BOOK_MAX_AGE_S:
+        return "TAKER_BOOK_STALE"
+    if shares is None or shares <= 0 or qty > shares * depth_haircut:
+        return "TAKER_DEPTH_SHORT"
+    worst = max(ask + (CENT * taker_slippage_ticks()), own)
+    if worst >= D("1"):
+        return "TAKER_PRICE_OFF_GRID"
+    cap = min(_dec(max_usd) or ZERO, RECOVERY_TAKER_MAX_USD_CEILING)
+    if cap <= 0:
+        return "RECOVERY_NOTIONAL_UNSET"
+    if worst * qty > cap:
+        return "RECOVERY_NOTIONAL_CAP"
+    try:
+        q = {s_: _dec((inv.get(s_) or {}).get("qty")) for s_ in C.SIDES}
+        c = {s_: _dec((inv.get(s_) or {}).get("cost")) for s_ in C.SIDES}
+    except AttributeError:
+        return "INVENTORY_UNREADABLE"
+    if None in q.values() or None in c.values():
+        return "INVENTORY_UNREADABLE"
+    other = C.DOWN if side == C.UP else C.UP
+    work = _dec(working_same_side_qty)
+    if work is None or work < 0:
+        return "RESTING_UNREADABLE"
+    if qty > q[other] - q[side] - work:
+        return "RECOVERY_EXCEEDS_DEFICIT"
+    k = worst + (_dec(fee_coef) or ZERO) * worst * (D("1") - worst)
+    tot = c[C.UP] + c[C.DOWN]
+    before = min(q[C.UP] - tot, q[C.DOWN] - tot)
+    q2 = dict(q)
+    q2[side] += qty
+    after = min(q2[C.UP] - tot - k * qty, q2[C.DOWN] - tot - k * qty)
+    if not after > before:
+        return "RECOVERY_DOES_NOT_IMPROVE_WORST"
+    return None
+
+
+def straddle_payoff_sizing() -> bool:
+    """`Params.straddle_payoff_sizing`: on only for "1"/"ON"/"TRUE"."""
+    return (os.environ.get(STRADDLE_PAYOFF_SIZING_ENV) or "").strip().upper() \
+        in ("1", "ON", "TRUE")
+
+
+def straddle_stop_adding_below_cost(default: bool = False) -> bool:
+    """`Params.straddle_stop_adding_below_cost`: on only for "1"/"ON"."""
+    raw = (os.environ.get(STRADDLE_STOP_ADD_BELOW_COST_ENV) or "").strip()
+    if not raw:
+        return default
+    return raw.upper() in ("1", "ON", "TRUE")
+
+
+def straddle_stop_adding_heavy_underdog(default: bool = False) -> bool:
+    """See `Params.straddle_stop_adding_heavy_underdog`. Only the exact
+    token enables it; anything else keeps the default."""
+    raw = os.environ.get(STRADDLE_HEAVY_UNDERDOG_ENV)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip() == HEAVY_UNDERDOG_TOKEN
+
+
+def straddle_heavy_underdog_margin(default: Decimal = ZERO) -> Decimal:
+    """How far below the other side's bid counts as the underdog. Accepted
+    only inside [0, 0.50); anything else keeps the default."""
+    raw = _dec(os.environ.get(STRADDLE_HEAVY_UNDERDOG_MARGIN_ENV))
+    if raw is None or not (ZERO <= raw < D("0.50")):
+        return default
+    return raw
+
+
+#: WHICH EXPECTED-VALUE BASIS THE ENTRY GATE USES. Only the exact token
+#: selects the whole-position basis; anything else keeps the pair basis.
+STRADDLE_EV_BASIS_ENV = "L5_BTC5M_STRADDLE_EV_BASIS"
+STRADDLE_FILL_EDGE_ENV = "L5_BTC5M_STRADDLE_FILL_EDGE"
+
+
+def straddle_ev_basis(default: str = "") -> str:
+    """See `Params.straddle_ev_basis`."""
+    raw = os.environ.get(STRADDLE_EV_BASIS_ENV)
+    if raw is None or not raw.strip():
+        return default
+    return "POSITION" if raw.strip() == "POSITION" else default
+
+
+def straddle_fill_edge_per_share(default: Optional[Decimal] = None
+                                 ) -> Optional[Decimal]:
+    """The measured value of a filled share minus its price. Unset or
+    unreadable is None -- unmeasured -- and the position basis then refuses
+    every leg. Accepted only inside (-0.50, 0.50)."""
+    raw = _dec(os.environ.get(STRADDLE_FILL_EDGE_ENV))
+    if raw is None or not (D("-0.50") < raw < D("0.50")):
+        return default
+    return raw
+
+
+STRADDLE_MAX_COMPLETED_PAIR_COST_ENV = \
+    "L5_BTC5M_STRADDLE_MAX_COMPLETED_PAIR_COST"
+
+
+def straddle_max_completed_pair_cost(default: Decimal = ZERO) -> Decimal:
+    """The most a pair may cost when a leg completes held inventory. See
+    `Params.straddle_max_completed_pair_cost`. Accepted only inside
+    (0.50, 1.00]: above 1.00 would be permission to lock a loss, which this
+    switch does not grant. Anything else keeps the default."""
+    raw = _dec(os.environ.get(STRADDLE_MAX_COMPLETED_PAIR_COST_ENV))
+    if raw is None or not (D("0.50") < raw <= D("1.00")):
+        return default
+    return raw
+
+
+STRADDLE_PAYOFF_GATE_ENV = "L5_BTC5M_STRADDLE_PAYOFF_GATE"
+STRADDLE_PAYOFF_AS_ENV = "L5_BTC5M_STRADDLE_PAYOFF_AS"
+TAKER_FEE_COEF_FLOOR_ENV = "L5_BTC5M_TAKER_FEE_COEF_FLOOR"
+
+
+STRADDLE_BELOW_TICKS_ENV = "L5_BTC5M_STRADDLE_BELOW_TICKS"
+
+
+def straddle_below_ticks(default: int = 0) -> int:
+    """`Params.straddle_below_ticks`, accepted only as an integer 0..3."""
+    raw = (os.environ.get(STRADDLE_BELOW_TICKS_ENV) or "").strip()
+    if raw in ("0", "1", "2", "3"):
+        return int(raw)
+    return default
+
+
+def straddle_payoff_gate() -> bool:
+    """`Params.straddle_payoff_gate`: on only for an explicit "1"/"ON"."""
+    return (os.environ.get(STRADDLE_PAYOFF_GATE_ENV) or "").strip().upper() \
+        in ("1", "ON", "TRUE")
+
+
+def straddle_payoff_as(default: Decimal = D("0.05")) -> Decimal:
+    """The payoff gate's adverse-selection allowance per share. Accepted
+    only in [0.05, 0.50]: it may be made MORE conservative than the
+    replay's pre-registered 0.05, never less. Anything else keeps it."""
+    raw = _dec(os.environ.get(STRADDLE_PAYOFF_AS_ENV))
+    if raw is None or not (D("0.05") <= raw <= D("0.50")):
+        return default
+    return raw
+
+
+def taker_fee_coef_floor() -> Optional[Decimal]:
+    """A taker fee coefficient the completion economics must ALSO clear,
+    or None. Accepted only in [0.095, 0.25]: it can raise the fee the
+    gates believe (the live market objects quoted feeCoefficient 0.11 on
+    2026-12-03 against the schedule's Tier-1 0.095), never lower it."""
+    raw = _dec(os.environ.get(TAKER_FEE_COEF_FLOOR_ENV))
+    if raw is None or not (D("0.095") <= raw <= D("0.25")):
+        return None
+    return raw
+
+
+STRADDLE_ENTRY_BID_BAND_ENV = "L5_BTC5M_STRADDLE_ENTRY_BID_BAND"
+#: what an unreadable band becomes: one no price can satisfy
+ENTRY_BAND_REFUSE_ALL = (D("1"), D("0"))
+
+
+def straddle_entry_bid_band(default: tuple = (ZERO, ZERO)) -> tuple:
+    """(min, max) of the quote price a side may be bid at, from "0.55:0.85".
+    See `Params.straddle_entry_bid_min`. Unset or empty keeps the default
+    (no band). SET BUT UNREADABLE REFUSES EVERY LEG: a restriction that
+    silently disappears on a typo is worse than no restriction."""
+    raw = os.environ.get(STRADDLE_ENTRY_BID_BAND_ENV)
+    if raw is None or not raw.strip():
+        return default
+    parts = raw.strip().split(":")
+    lo = _dec(parts[0]) if len(parts) == 2 else None
+    hi = _dec(parts[1]) if len(parts) == 2 else None
+    if lo is None or hi is None or not (ZERO < lo <= hi < D("1")):
+        return ENTRY_BAND_REFUSE_ALL
+    return (lo, hi)
+
+
+def straddle_reprice_ticks(default: int = 0) -> int:
+    """Ticks per clip of imbalance. Unreadable keeps 0 (disabled)."""
+    raw = os.environ.get(STRADDLE_REPRICE_TICKS_ENV)
+    if raw is None:
+        return default
+    try:
+        v = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+    if v < 0:
+        return default
+    return min(v, STRADDLE_REPRICE_TICKS_CEILING)
+
+
+def straddle_max_window_loss_usd(default: Decimal = D("0")) -> Decimal:
+    """Worst-case settlement loss one window may reach. Unreadable or not
+    positive keeps the default (0, disabled); over-asking is clamped."""
+    raw = _dec(os.environ.get(STRADDLE_MAX_WINDOW_LOSS_USD_ENV))
+    if raw is None or not raw.is_finite() or raw <= 0:
+        return default
+    return min(raw, STRADDLE_MAX_WINDOW_LOSS_USD_CEILING)
+
+
+def straddle_leg_max_age_s(default: float = 0.0) -> float:
+    raw = os.environ.get(STRADDLE_LEG_MAX_AGE_S_ENV)
+    if raw is None:
+        return default
+    try:
+        v = float(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+    if not (v == v) or v <= 0 or v == float("inf"):
+        return default
+    return min(v, STRADDLE_LEG_MAX_AGE_S_CEILING)
+
+
+def straddle_requote_ticks(default: int = 0) -> int:
+    """Ticks a resting quote may trail the book before it is withdrawn.
+    Unreadable keeps the default (0, disabled)."""
+    raw = os.environ.get(STRADDLE_REQUOTE_TICKS_ENV)
+    if raw is None:
+        return default
+    try:
+        v = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+    if v < 0:
+        return default
+    return min(v, STRADDLE_REQUOTE_TICKS_CEILING)
+
+
+def completion_pair_cost(default: Decimal = D("0")) -> Decimal:
+    """STRADDLE only: what a COMPLETED pair may cost, in total.
+
+    Zero -- the default, and what an absent or unreadable variable gives --
+    disables completion entirely and leaves the mode byte-for-byte as it
+    was. A value at or below 0.50 is refused rather than clamped up,
+    because the cheap rung already rests there and asking for a completion
+    below it is a contradiction rather than an aggressive setting.
+
+    Anything above `COMPLETION_PAIR_COST_MAX` is CLAMPED DOWN to it, not
+    refused: the owner's intent to complete is honoured, the locked
+    near-$1 behaviour is not.
+    """
+    raw = _dec(os.environ.get(COMPLETION_PAIR_COST_ENV))
+    if raw is None or raw <= D("0.50"):
+        return default
+    return min(raw, COMPLETION_PAIR_COST_MAX)
+
+
+#: Per-entry clip ceilings, PER MODE. The directional modes keep the
+#: original $0.45 -- one clip was the whole early exposure ceiling, and
+#: their worst case is the ceiling itself.
+#:
+#: STRADDLE gets its own, higher bound by owner decision 2026-11-12,
+#: because its risk shape is different: the worst case is exactly 2 x clip
+#: whatever the ladder's width, and it is bounded further by the approved
+#: cap. At $2.25 that is $4.50 a window, against roughly $45 of daily loss
+#: room. Raising the shared bound instead would have widened favorite
+#: accumulation by 5x as a side effect, which nobody asked for.
+CLIP_MAX_USD = D("0.45")
+STRADDLE_CLIP_MAX_USD = D("2.25")
+
+#: CODE CEILINGS ON THE REPETITION BOUNDS, enforced here and not left to
+#: whoever sets the variable. The unmatched ceiling IS the worst-case loss
+#: a window can take -- matched inventory pays $1.00 a pair and cannot
+#: lose -- so it is held to one clip's worth, and the per-side cap to two.
+#: Over-asking is CLAMPED DOWN, never honoured: a typo must not widen risk.
+#: =====================================================================
+#: OPTIONAL TAKER PAIR COMPLETION.
+#:
+#: NOTHING HERE IS NEW EXECUTION MACHINERY. Three gates already existed
+#: and all three are kept:
+#:   1. `_order_fault` refuses every non-post_only order outright
+#:      (`TAKER_NEVER_SENT`) -- the adapter's hard block.
+#:   2. `l5_persistent_mode.may_submit` refuses a non-post_only order
+#:      unless the standing envelope grants `taker_allowed`.
+#:   3. `pmus_q1_executor.taker_completion_ok` prices the ALL-IN pair
+#:      including the real taker fee and requires >= 1c locked.
+#: The only change is that (1) gains a narrow, completion-only exception,
+#: and that the economics of (3) are re-checked here against executable
+#: depth and a slippage allowance before it is taken.
+#:
+#: WHY COMPLETION ONLY. A taker ENTRY pays the spread to acquire
+#: directional risk; a taker COMPLETION pays it to retire risk already
+#: held, and only when the resulting pair is locked profitable. The
+#: former is never permitted by this adapter at any setting.
+TAKER_COMPLETION_ENV = "L5_BTC5M_TAKER_COMPLETION"
+#: ticks of adverse move allowed for between pricing and arrival. Charged
+#: AGAINST us, so a larger value is more conservative, not less.
+#: HOW MUCH NOTIONAL A COMPLETION MAY SPEND, which is what makes an
+#: owner's LOSS ceiling hold unconditionally. Under the economics gate a
+#: completed pair cannot lose, so the loss is just the unmatched residual
+#: -- but that argument ASSUMES THE GATE IS RIGHT. This cap bounds the
+#: damage if it is not: with it, the worst case is the unmatched clip
+#: plus this figure plus the fee, even if every contract settled
+#: worthless. Zero is the default and REFUSES completion entirely.
+TAKER_COMPLETION_MAX_USD_ENV = "L5_BTC5M_TAKER_COMPLETION_MAX_USD"
+TAKER_COMPLETION_MAX_USD_CEILING = D("1.00")
+#: the MINIMUM net settlement margin a completed pair must lock, on top
+#: of fees and slippage. `pmus_q1_executor.MIN_EDGE` (1c) is the FLOOR:
+#: this can only ask for MORE, never less, so a misconfiguration cannot
+#: loosen the economics.
+#: how much of DISPLAYED depth is believed when walking the book. The
+#: pmus-live lane prices against the same 0.25: displayed size is
+#: displayed, not guaranteed, and crossing is paying for certainty we
+#: have not got.
+TAKER_DEPTH_HAIRCUT = D("0.25")
+TAKER_MIN_MARGIN_ENV = "L5_BTC5M_TAKER_MIN_MARGIN"
+TAKER_MIN_MARGIN_CEILING = D("0.20")
+TAKER_SLIPPAGE_TICKS_ENV = "L5_BTC5M_TAKER_SLIPPAGE_TICKS"
+TAKER_SLIPPAGE_TICKS_DEFAULT = 1
+TAKER_SLIPPAGE_TICKS_CEILING = 5
+#: a book older than this cannot price a crossing order
+TAKER_BOOK_MAX_AGE_S = 3.0
+#: the reasons a completion is the ONLY thing that may cross
+TAKER_COMPLETION_REASONS = ("STRADDLE_COMPLETION",)
+
+
+def taker_completion_allowed(default: bool = False) -> bool:
+    """Whether a COMPLETION may cross the spread. Explicit YES only, and
+    this is still only one of three gates."""
+    raw = os.environ.get(TAKER_COMPLETION_ENV)
+    if raw is None:
+        return default
+    return raw.strip().upper() == "YES"
+
+
+#: the behaviour-probe campaign's completion grant, spelled as
+#: `l5_behaviour_probe.COMPLETION_PAYOFF_AWARE` (a test pins the equality;
+#: this module may not import the probe).
+PROBE_COMPLETION_GRANT = "PAYOFF_AWARE_BOUNDED"
+
+
+def completion_taker_granted(probe: Any, now: Any) -> bool:
+    """Do ALL THREE owner switches grant a completion-only cross this step?
+
+    The probe verdict must be ok AND carry completion PAYOFF_AWARE_BOUNDED,
+    the standing envelope must be in force with taker_allowed true, and
+    L5_BTC5M_TAKER_COMPLETION must be YES. Anything unreadable is False.
+    The grant admits STRADDLE_COMPLETION crossings only (see the
+    controller's `_crossing_admitted`); `completion_taker_fault` and
+    `may_submit` still re-check every order at submit time.
+    """
+    try:
+        if not (isinstance(probe, Mapping) and probe.get("ok") is True
+                and probe.get("completion") == PROBE_COMPLETION_GRANT):
+            return False
+        if not taker_completion_allowed():
+            return False
+        env = PMODE.envelope(now=now)
+        return bool(env.get("ok")
+                    and (env.get("scope") or {}).get("taker_allowed") is True)
+    except Exception:                                      # noqa: BLE001
+        return False
+
+
+def taker_min_margin() -> Decimal:
+    """Required locked margin per pair. Never below q1's 1c floor."""
+    from src import pmus_q1_executor as _q1
+    floor = _q1.MIN_EDGE
+    raw = _dec(os.environ.get(TAKER_MIN_MARGIN_ENV))
+    if raw is None or raw < floor:
+        return floor
+    return min(raw, TAKER_MIN_MARGIN_CEILING)
+
+
+def taker_completion_max_usd(default: Decimal = D("0")) -> Decimal:
+    """Notional one completion may spend. Unreadable or non-positive keeps
+    the default of 0, which refuses completion rather than guessing a
+    bound; over-asking is CLAMPED DOWN to the code ceiling."""
+    raw = _dec(os.environ.get(TAKER_COMPLETION_MAX_USD_ENV))
+    if raw is None or raw <= ZERO:
+        return default
+    return min(raw, TAKER_COMPLETION_MAX_USD_CEILING)
+
+
+def taker_slippage_ticks(default: int = TAKER_SLIPPAGE_TICKS_DEFAULT) -> int:
+    raw = os.environ.get(TAKER_SLIPPAGE_TICKS_ENV)
+    if raw is None:
+        return default
+    try:
+        v = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+    if v < 0:
+        return default
+    return min(v, TAKER_SLIPPAGE_TICKS_CEILING)
+
+
+def completion_book(side: Any, book: Any) -> Optional[Dict[str, Any]]:
+    """The offer on `side` in the step book, as `completion_taker_fault`
+    reads it, or None when the step book is unreadable."""
+    if not isinstance(book, Mapping):
+        return None
+    if side == C.UP:
+        ask, shares = _dec(book.get("ask")), book.get("ask_shares")
+    elif side == C.DOWN:
+        bid = _dec(book.get("bid"))
+        ask = None if bid is None else D("1") - bid
+        shares = book.get("bid_shares")
+    else:
+        return None
+    return {"ask": ask, "ask_shares": shares, "age_s": book.get("age_s")}
+
+
+def completion_taker_fault(order: Mapping[str, Any],
+                           held_qty: Decimal,
+                           basis_px: Optional[Decimal],
+                           resting_same_side_qty: Decimal = ZERO
+                           ) -> Optional[str]:
+    """Why this crossing COMPLETION may not be sent, or None.
+
+    `held_qty` and `basis_px` come from the executor's OWN ledger, never
+    from the order, because the first leg's cost is what decides whether
+    the pair is profitable and a caller that supplied it could make any
+    completion look good. `basis_px` is the DEAREST-LOT basis (see
+    `Btc5mExecutor.dearest_basis`), not a blended average that would let
+    cheap inventory subsidise dear inventory.
+
+    `resting_same_side_qty` is our own working quantity on the COMPLETING
+    side. A maker completion already resting would be retired by this
+    cross as well, so counting it is what stops one deficit being
+    completed twice and leaving fresh exposure on the other side.
+
+    The order must carry the book it was priced against -- `ask`,
+    `ask_shares` and `age_s` -- and all three are checked:
+      * a stale book cannot price a crossing order;
+      * `ask_shares` must cover the whole clip, because a partial
+        completion leaves exactly the unmatched leg we were retiring;
+      * the ask is charged `taker_slippage_ticks` WORSE than quoted.
+    The economics then reuse `pmus_q1_executor.taker_completion_ok`,
+    which includes the venue's real taker fee at this account's tier.
+    """
+    if str(order.get("reason")) not in TAKER_COMPLETION_REASONS:
+        return "TAKER_ONLY_FOR_COMPLETION"
+    if held_qty is None or held_qty <= 0:
+        return "NOTHING_TO_COMPLETE"
+    qty = _dec(order.get("qty"))
+    if qty is None or qty <= 0:
+        return "ORDER_UNREADABLE"
+    #: DUPLICATE EXPOSURE. The deficit this cross may fill is what is
+    #: held MINUS whatever we already have working on the completing
+    #: side; ignoring our own resting completion would complete the same
+    #: deficit twice.
+    rest = _dec(resting_same_side_qty) or ZERO
+    if rest < 0:
+        return "RESTING_UNREADABLE"
+    completable = held_qty - rest
+    if completable <= 0:
+        return "COMPLETION_ALREADY_WORKING"
+    if qty > completable:
+        #: completing MORE than is held (net of what is working) would
+        #: open new directional risk on the other side under the name of
+        #: a hedge
+        return "COMPLETION_EXCEEDS_HELD"
+    book = order.get("book")
+    if not isinstance(book, Mapping):
+        return "TAKER_BOOK_ABSENT"
+    ask = _dec(book.get("ask"))
+    shares = _dec(book.get("ask_shares"))
+    age = book.get("age_s")
+    try:
+        age = float(age)
+    except (TypeError, ValueError):
+        age = None
+    if ask is None or not (ZERO < ask < D("1")):
+        return "TAKER_ASK_UNREADABLE"
+    if age is None or age < 0 or age > TAKER_BOOK_MAX_AGE_S:
+        return "TAKER_BOOK_STALE"
+    #: EXECUTABLE DEPTH AT THE ACTUAL QUANTITY, walked over the rungs
+    #: when the book gives them, rather than trusting a single
+    #: top-of-book size. Reuses `l5_inventory_decision.walk_own_side`,
+    #: which is the same walk the pmus-live lane prices against.
+    rungs = book.get("rungs")
+    if rungs:
+        from src import l5_inventory_decision as _inv
+        try:
+            walk = _inv.walk_own_side(
+                [(D(str(px_)), D(str(q_))) for px_, q_ in rungs], qty,
+                haircut=TAKER_DEPTH_HAIRCUT)
+        except Exception:
+            return "TAKER_DEPTH_UNREADABLE"
+        if not isinstance(walk, Mapping) or not walk.get("ok"):
+            return "TAKER_DEPTH_SHORT"
+        if not walk.get("clears_in_full"):
+            return "TAKER_DEPTH_SHORT"
+        vwap = _dec(walk.get("vwap"))
+        if vwap is None:
+            return "TAKER_DEPTH_UNREADABLE"
+        if vwap > ask:
+            #: walking the book costs more than the touch, so the
+            #: economics are priced on what the walk actually pays
+            ask = vwap
+    elif shares is None or shares < qty:
+        return "TAKER_DEPTH_SHORT"
+    #: WHAT WE COULD ACTUALLY PAY, which is the worse of the quoted ask
+    #: plus the slippage allowance and OUR OWN LIMIT. Pricing only
+    #: against the book would leave a hole: a limit set above that figure
+    #: can fill above it, and the economics would have been verified at a
+    #: price we never paid.
+    own = _dec(order.get("price"))
+    if own is None or not (ZERO < own < D("1")):
+        return "ORDER_UNREADABLE"
+    worst = max(ask + (CENT * taker_slippage_ticks()), own)
+    if worst >= D("1"):
+        return "TAKER_PRICE_OFF_GRID"
+    #: ECONOMICS FIRST, so an unprofitable pair is reported as one rather
+    #: than as a notional breach -- the refusal reason is what an operator
+    #: reads at 3am.
+    if basis_px is None or basis_px <= ZERO:
+        return "COST_BASIS_UNKNOWN"
+    from src import pmus_q1_executor as _q1
+    if not _q1.taker_completion_ok(basis_px, worst,
+                                   min_edge=taker_min_margin()):
+        return "TAKER_PAIR_NOT_PROFITABLE"
+    #: AND AT THE FEE COEFFICIENT THE VENUE QUOTED, when one is set: the
+    #: schedule's tier can understate what the market object charges.
+    _coef = taker_fee_coef_floor()
+    if _coef is not None:
+        _fee = _coef * worst * (D("1") - worst)
+        if basis_px + worst + _fee > D("1") - (taker_min_margin() or ZERO):
+            return "TAKER_PAIR_NOT_PROFITABLE_AT_VENUE_FEE"
+    #: THEN the notional cap, judged at the WORST price we could pay. This
+    #: is not an economic test -- it is the bound that makes the owner's
+    #: loss ceiling hold even if the economics above are wrong.
+    cap = taker_completion_max_usd()
+    if cap <= ZERO:
+        return "TAKER_COMPLETION_NOTIONAL_UNSET"
+    if worst * qty > cap:
+        return "TAKER_COMPLETION_NOTIONAL_CAP"
+    return None
+
+
+STRADDLE_MAX_SIDE_USD_CEILING = STRADDLE_CLIP_MAX_USD * D("2")
+STRADDLE_MAX_UNMATCHED_USD_CEILING = STRADDLE_CLIP_MAX_USD
+STRADDLE_REPRICE_TICKS_CEILING = 5
+#: no looser than the unmatched ceiling: a window may not be allowed to lose
+#: more in total than it may hold unmatched.
+STRADDLE_MAX_WINDOW_LOSS_USD_CEILING = STRADDLE_MAX_UNMATCHED_USD_CEILING
+
+
+#: THE SMALLEST CLIP THAT CAN STILL BUY A VENUE LOT. The venue's verified
+#: `minimumTradeQty` is 0.01 shares (live 2026-11-19), so one lot at the
+#: cheapest tradeable price of 0.01 costs $0.0001. The previous floor here
+#: was $0.02 with the comment "two cents buys at least one share at any
+#: eligible price" -- which was true when a share was the lot, and is 200x
+#: too high now that a hundredth of a share is.
+CLIP_MIN_USD = D("0.0001")
+
+
+def clip_usd_refusal(max_usd: Decimal = CLIP_MAX_USD) -> Optional[str]:
+    """Why a CONFIGURED clip may not be used, or None.
+
+    THE DEFECT THIS CLOSES, measured against this module. `clip_usd` fell
+    back to its $0.10 DEFAULT whenever the configured value sat outside
+    [0.02, max]. Its docstring justified that as "a typo must never widen
+    the size this strategy trades in" -- but a value BELOW the floor is a
+    request to trade SMALLER, and defaulting widened it. Measured: with
+    L5_BTC5M_CLIP_USD=0.0008 the straddle sent 1.25 shares a side at 0.08,
+    $0.10 a leg against $0.0008 asked -- 125 TIMES the configured size, with
+    no refusal and nothing in the report saying the value had been ignored.
+
+    A configured-but-unusable clip now REFUSES. An ABSENT variable still
+    takes the default, because that is a choice not to configure rather than
+    a configuration that cannot be honoured.
+    """
+    raw_s = os.environ.get(CLIP_USD_ENV)
+    if raw_s is None or not str(raw_s).strip():
+        return None
+    raw = _dec(raw_s)
+    if raw is None:
+        return "CLIP_USD_UNREADABLE:%s" % str(raw_s)[:24]
+    if raw <= ZERO:
+        return "CLIP_USD_NOT_POSITIVE:%s" % raw
+    if raw < CLIP_MIN_USD:
+        return "CLIP_USD_BELOW_VENUE_LOT:%s<%s" % (raw, CLIP_MIN_USD)
+    if raw > max_usd:
+        return "CLIP_USD_ABOVE_MODE_CEILING:%s>%s" % (raw, max_usd)
+    return None
+
+
+def clip_usd(default: Decimal = D("0.10"),
+             max_usd: Decimal = CLIP_MAX_USD) -> Decimal:
+    """Dollars per entry. An ABSENT variable keeps the default.
+
+    A configured value outside [CLIP_MIN_USD, max_usd] is NOT silently
+    replaced by the default any more -- see `clip_usd_refusal`, which the
+    submit path consults so such a configuration refuses instead of trading
+    at a size nobody asked for. This function still returns the default for
+    one so that every existing caller keeps a Decimal to compute with; the
+    refusal is what stops the order.
+    """
+    raw = _dec(os.environ.get(CLIP_USD_ENV))
+    if raw is None or not (CLIP_MIN_USD <= raw <= max_usd):
+        return default
+    return raw
+
+
+def straddle_rungs(default: tuple = ()) -> tuple:
+    """STRADDLE only: the ladder, as a comma-separated list of prices.
+
+    EVERY rung must parse and sit inside (0, 0.50); one bad entry returns
+    the default rather than silently dropping it, because a ladder that was
+    not specified correctly must not half-trade. The controller applies the
+    same bound again and refuses outright, so this is belt and braces.
+
+    A LADDER IS LEVERAGE, NOT DIVERSIFICATION -- see `Params.straddle_rungs`
+    for the measured economics. Sizing keeps one side's whole ladder at
+    `clip_usd`, so widening it does not widen the worst case.
+    """
+    raw = (os.environ.get(STRADDLE_RUNGS_ENV) or "").strip()
+    if not raw:
+        return default
+    out = []
+    for part in raw.split(","):
+        v = _dec(part.strip())
+        if v is None or not (D("0") < v < D("0.50")):
+            return default
+        out.append(v)
+    return tuple(sorted(set(out)))
+
+
+def max_resting_entries(default: int = 4) -> int:
+    """How many entry orders may rest at once. Out-of-range reads keep the
+    default: a typo must not widen what the strategy may have working."""
+    raw = (os.environ.get(MAX_RESTING_ENV) or "").strip()
+    if not raw.isdigit():
+        return default
+    n = int(raw)
+    return n if 1 <= n <= 8 else default
+
+
+#: the executor's hard bound on simultaneously live orders OUTSIDE
+#: accumulation. This is the original value and the edge-gated path must
+#: keep it: that rule rests at most one entry at a time.
+EDGE_GATED_LIVE_ORDERS = 2
+
+
+def live_order_bound() -> int:
+    """The executor's hard cap on simultaneously live orders.
+
+    Each mode gets the bound ITS OWN PLAN NEEDS, because a bound smaller
+    than the plan does not shrink the strategy -- it deforms it.
+
+      ACCUMULATE  follows `max_resting_entries`.
+      STRADDLE    needs TWO ORDERS PER RUNG, one a side. OBSERVED LIVE
+                  2026-11-12 23:10Z: the mode fell through to the
+                  EDGE_GATED 2, so a six-rung ladder could rest only two
+                  orders, both landed on UP, and the window settled a
+                  purely directional -$0.55. The single-rung straddle was
+                  unaffected -- it wants exactly 2 -- which is why it had
+                  worked all evening and hid this.
+      EDGE_GATED  the original 2, unchanged.
+    """
+    mode = entry_mode()
+    if mode == C.ACCUMULATE:
+        return max(EDGE_GATED_LIVE_ORDERS, max_resting_entries())
+    if mode == C.STRADDLE:
+        rungs = len(straddle_rungs()) or 1
+        return max(EDGE_GATED_LIVE_ORDERS, 2 * rungs)
+    return EDGE_GATED_LIVE_ORDERS
+
+
+def account_cap() -> Optional[Decimal]:
+    """The shared account ceiling in dollars, or None (unset or unreadable)."""
+    cap = _dec(os.environ.get(ACCOUNT_CAP_ENV))
+    return cap if cap is not None and cap >= 0 else None
+
+
+ACCOUNT_LANES_ENV = "L5_ACCOUNT_LANES"
+
+#: the account-level aggregate across lanes. The same variable
+#: `l5_account_canonical.AGGREGATE_ENV` names; OFF unless exactly "1".
+ACCOUNT_AGGREGATE_ENV = "L5_ACCOUNT_AGGREGATE_RESERVATION"
+
+
+def account_aggregate_on() -> bool:
+    return str(os.environ.get(ACCOUNT_AGGREGATE_ENV, "") or "").strip() == "1"
+
+#: THE MOST LANES THAT MAY SHARE ONE ACCOUNT. Not a risk limit -- a
+#: typo guard. Sixteen $1 lanes already slice a $17 account past the
+#: point where any of them can buy a share.
+MAX_ACCOUNT_LANES = 16
+
+
+def account_lanes() -> Optional[int]:
+    """How many lanes share ACCOUNT_CAP_ENV, or None if unreadable.
+
+    WHY THIS EXISTS. Under FOREIGN_REPORTED the ceiling is checked
+    against `own_usd`, which is read from THIS lane's ledger. Each lane
+    of the 5-minute fleet has its own ledger -- that separation is what
+    stops two assets overwriting each other's orders -- so `own_usd`
+    for the ETH lane does not include the BTC lane's inventory. Four
+    lanes therefore each measured themselves against the WHOLE ceiling
+    and could commit 4x it between them.
+
+    UNSET IS ONE LANE, which is exactly today's behaviour for a single
+    executor and keeps this a no-op for the armed BTC5m deployment.
+
+    A VALUE THAT DOES NOT PARSE REFUSES rather than defaulting to 1,
+    because 1 is the most permissive answer: a typo must not quietly
+    hand this lane the entire account. `l5_5m_fleet` sets it from the
+    child count so the lanes cannot disagree about it.
+    """
+    raw = str(os.environ.get(ACCOUNT_LANES_ENV, "")).strip()
+    if not raw:
+        return 1
+    if not raw.isdigit():
+        return None
+    n = int(raw)
+    return n if 1 <= n <= MAX_ACCOUNT_LANES else None
+
+
+def lane_cap() -> Optional[Decimal]:
+    """This lane's SHARE of the account ceiling, or None if unreadable.
+
+    FLOORED TO THE CENT, so four lanes under a $17 ceiling get $4.25
+    each and never 4 x $4.2500000001. Unreadable either half -- no cap,
+    or a lane count that does not parse -- is None, and the caller
+    refuses on None exactly as it does for an unreadable cap.
+
+    ONE LANE IS THE CAP ITSELF, returned untouched. Not an optimisation:
+    the ceiling is set to sub-cent values in places (a $0.0986 ceiling
+    admitting exactly one 0.58 x 0.17 leg is a pinned case), and
+    flooring a single lane's share would move that boundary and refuse
+    an order the owner's ceiling allows. Dividing by one must not
+    change the number.
+    """
+    cap, lanes = account_cap(), account_lanes()
+    if cap is None or lanes is None:
+        return None
+    if lanes == 1:
+        return cap
+    return (cap / D(lanes)).quantize(CENT, rounding=ROUND_DOWN)
+
+
+#: HOW ANOTHER LANE'S INVENTORY COUNTS AGAINST OUR ACCOUNT CEILING.
+#:
+#: "CHARGED" is the default and today's behaviour: every contract this
+#: ledger did not create is charged at FOREIGN_USD_PER_CONTRACT ($1) and
+#: counted against ACCOUNT_CAP_ENV. That was right when this was the only
+#: automated lane on the account.
+#:
+#: WHY IT STOPPED BEING RIGHT, measured 2026-11-15T03:30Z. The owner's
+#: sports lane held 45 contracts, which this priced at $48.90 against a
+#: $17 ceiling, and BTC5m refused every order with ACCOUNT_EXPOSURE_CAP
+#: for five consecutive windows at $0 of its own risk. Two different
+#: things had been collapsed into one number:
+#:   - OUR risk, which the owner's ceiling exists to bound; and
+#:   - another lane's inventory, which is bounded by that lane's own
+#:     limits and is not ours to lose.
+#: The $1 charge is also a 12.5x overstatement at an 8c entry, the same
+#: defect COST_BASIS_OVERSTATEMENT.md documents for our own legs.
+#:
+#: "REPORTED" separates them. The ceiling then bounds OUR exposure, and a
+#: SECOND check -- the venue's own buying power -- bounds what the shared
+#: account can actually fund. Foreign inventory is still read, still
+#: reported in the account block, and still makes the account UNKNOWN when
+#: it cannot be read; it just stops being charged to us.
+#:
+#: FAIL CLOSED EITHER WAY: unreadable buying power refuses, exactly as an
+#: unreadable foreign book does. Unknown cash is never read as unlimited.
+FOREIGN_EXPOSURE_ENV = "L5_BTC5M_FOREIGN_EXPOSURE"
+FOREIGN_CHARGED, FOREIGN_REPORTED = "CHARGED", "REPORTED"
+
+
+def _buying_power(transport: Any) -> Optional[Decimal]:
+    """The venue's own account-scoped funds, or None if unreadable.
+
+    Both halves come from the transport: `account()` for the answer and
+    the transport class's own `buying_power` to read it. This module
+    deliberately imports nothing that holds a credential or knows a venue
+    schema (TestIsolationOfTheModule pins that), so it does not carry a
+    second copy of the balances parser -- a transport that cannot parse
+    its own answer reads as unreadable.
+
+    ANY failure -- no cash route, a network error, no parser, a shape the
+    parser does not know -- reads as unreadable, and an unreadable cash
+    figure refuses the order. Unknown cash is never unlimited.
+    """
+    parse = getattr(type(transport), "buying_power", None)
+    if parse is None:
+        return None
+    try:
+        out = parse(transport.account())
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return None
+    return out if isinstance(out, Decimal) else None
+
+
+def foreign_exposure_mode() -> str:
+    """CHARGED unless EXACTLY "REPORTED" is set. Anything else is CHARGED."""
+    raw = str(os.environ.get(FOREIGN_EXPOSURE_ENV, "")).strip().upper()
+    return FOREIGN_REPORTED if raw == FOREIGN_REPORTED else FOREIGN_CHARGED
+
+
+def auth_post_only_guard(order: Mapping[str, Any], book: Any
+                         ) -> Tuple[Mapping[str, Any], Optional[str],
+                                    Optional[Dict[str, Any]]]:
+    """(order, refusal, note) after the authenticated post-only guard.
+
+    A maker BUY at or above the authenticated offer on its side would cross
+    the book the venue matches against and be rejected (observed 0320z and
+    0325z on 2026-12-04). JOINING the authenticated best bid is allowed --
+    it is strictly below the ask -- so a price under the limit passes
+    unchanged. A price at or above it is REFUSED, never repriced: the
+    controller's payoff/WIN_WIN/trajectory sizing was validated at the
+    price it chose, and an order is only ever sent at that price. UP's
+    limit is the auth ask; DOWN's is 1 - auth bid. Applies only to
+    post-only orders on a step priced on the authenticated book. The order
+    is always returned unchanged; `note` is unused and kept for the caller.
+    """
+    if (order.get("post_only") is not True or not isinstance(book, Mapping)
+            or book.get("price_source") != "AUTH_WS"):
+        return order, None, None
+    from src import l5_live_safety as _SAFE
+    lim = _SAFE.maker_price_limit(order.get("side"), book.get("auth_bid"),
+                                  book.get("auth_ask"))
+    px = _dec(order.get("price"))
+    if lim is None or px is None:
+        return order, "AUTH_PRICE_GUARD_UNREADABLE", None
+    if px >= lim:
+        return order, "AUTH_POST_ONLY_WOULD_CROSS", None
+    return order, None, None
+
+
+#: how a fill's cost was priced. VENUE: the venue's own average execution
+#: price for the order. LIMIT: the venue gave no readable average, so the
+#: limit is booked and the account ledger's attestation is the check.
+FILL_PX_VENUE = "VENUE_AVG_PX"
+FILL_PX_LIMIT = "LIMIT_NO_VENUE_AVG"
+FILL_PX_TOLERANCE = D("0.0001")
+
+
+def venue_own_avg_price(side: Any, avg_wire: Any) -> Optional[Decimal]:
+    """The venue's average execution price for an order, in the outcome's
+    OWN terms. The venue quotes the YES side: an UP share costs p, a DOWN
+    share 1 - p. None when unreadable or outside (0, 1)."""
+    p = _dec(avg_wire)
+    if p is None or not (ZERO < p < D(1)):
+        return None
+    s = str(side or "").upper()
+    if s == C.UP:
+        return p
+    if s == C.DOWN:
+        return D(1) - p
+    return None
+
+
+def _booked_fill_price(r: Mapping[str, Any], limit: Decimal) -> Decimal:
+    """The per-share price a ledger row's fills must be booked at. A row
+    priced from the venue must carry that venue average, readable, and no
+    worse than its limit; anything else raises (the ledger is unreadable)."""
+    if r.get("fill_price_source") != FILL_PX_VENUE:
+        return limit
+    own = venue_own_avg_price(r.get("side"), r.get("venue_avg_px_wire"))
+    if own is None or own > limit + FILL_PX_TOLERANCE:
+        raise ValueError("venue-priced row without a usable venue price")
+    return own
+
+
+class PendingSettlementUnreadable(RuntimeError):
+    """The pending-settlement set cannot be derived: the durable ledger
+    did not load. Never treated as an empty set."""
+
+
+class Btc5mExecutor:
+    """The controller's hands for one 5-minute market. See the module doc."""
+
+    def __init__(self, transport: Any, ledger_path: str,
+                 params: Optional[C.Params] = None,
+                 now_fn: Optional[Callable[[], Any]] = None,
+                 max_live_orders: int = 2,
+                 ev_waiver_fn: Optional[Callable[..., Any]] = None,
+                 accum_arm_fn: Optional[Callable[..., Any]] = None) -> None:
+        #: THE ACCUMULATION-ARM HOOK, injected for the same reason as the
+        #: probe hook below. None (the default): with the switch on every
+        #: window is BASELINE (ARM_FN_NOT_WIRED) -- fail closed.
+        self._accum_arm_fn = accum_arm_fn
+        #: THE BEHAVIOUR-PROBE HOOK, and why it is injected rather than
+        #: imported. This module may import only the stdlib and five named
+        #: modules -- a guard its own test suite enforces -- and an
+        #: exception to the economic gate is the last thing that should be
+        #: reachable from every construction of the executor. So the
+        #: executor knows nothing about probes: whoever builds it may hand
+        #: it a function, the service entrypoint does, and with None --
+        #: the default -- the hook does not exist.
+        self._ev_waiver_fn = ev_waiver_fn
+        #: set once by a CAMPAIGN_LOSS_EXHAUSTED refusal; never cleared
+        self._campaign_terminal: Optional[Dict[str, Any]] = None
+        self.transport = transport
+        self.ledger_path = str(ledger_path)
+        self.params = params if params is not None else C.Params()
+        self._step_ceiling: Optional[Decimal] = None
+        self._now_fn = now_fn or (lambda: dt.datetime.now(dt.timezone.utc))
+        self.max_live_orders = int(max_live_orders)
+        self._ledger: Dict[str, Any] = {
+            "version": LEDGER_VERSION, "orders": {}, "inventory": {},
+            "settled": {}, "halted_reason": None, "halt_kind": None}
+        #: False when the file on disk could not be read. It is then never
+        #: written by this object, and nothing is submitted or cancelled:
+        #: which orders are ours is exactly what could not be read.
+        self._ledger_ok = True
+        self._on_disk: Optional[str] = None      # the last text written
+        #: rows restated at load from recorded venue prices (see
+        #: `_restate_fill_costs_from_venue`); reported, never re-applied
+        self.fill_cost_restatements: List[Dict[str, Any]] = []
+        self._load()
+
+    # ------------------------------------------------------------- ledger
+
+    @property
+    def halted_reason(self) -> Optional[str]:
+        return self._ledger.get("halted_reason")
+
+    def _halt(self, kind: str, reason: str) -> None:
+        # an order halt outlives a write failure, and nothing replaces an
+        # unreadable ledger
+        held = self._ledger.get("halt_kind")
+        if held == HALT_LEDGER or (held == HALT_ORDER and kind == HALT_WRITE):
+            return
+        self._ledger["halt_kind"] = kind
+        self._ledger["halted_reason"] = reason
+
+    def _fail_ledger(self, reason: str) -> None:
+        self._ledger_ok = False
+        self._ledger["halt_kind"] = HALT_LEDGER
+        self._ledger["halted_reason"] = reason
+
+    def _load(self) -> None:
+        try:
+            with open(self.ledger_path, "r", encoding="utf-8") as fh:
+                raw = fh.read()
+        except FileNotFoundError:
+            # A MISSING LEDGER IS ONLY A FRESH ONE ON A VOLUME THAT NEVER
+            # HELD ONE. The history marker is written beside the ledger the
+            # first time a ledger exists; if it is here and the ledger is
+            # not, the file disappeared, and an empty ledger would silently
+            # reset the consecutive-loss stop and campaign loss history.
+            if os.path.exists(self._history_marker_path()):
+                self._fail_ledger("LEDGER_UNREADABLE:MISSING_WITH_HISTORY")
+            return                                    # a true first boot
+        except OSError as exc:
+            self._fail_ledger("LEDGER_UNREADABLE:%s" % type(exc).__name__)
+            return
+        try:
+            self._ledger = self._validated(json.loads(raw))
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            self._fail_ledger("LEDGER_UNREADABLE:%s" % type(exc).__name__)
+            return
+        # a ledger that predates the marker gets one now
+        self._ensure_history_marker()
+        try:
+            if self._restate_fill_costs_from_venue():
+                self._save_or_halt()
+        except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
+            self._fail_ledger("FILL_COST_RESTATEMENT_FAILED:%s"
+                              % type(exc).__name__)
+            return
+        # A NEW row at start means the process stopped between the ledger
+        # write and the venue's answer: the order may or may not exist.
+        found = [c for c, r in sorted(self._ledger["orders"].items())
+                 if r["state"] == NEW]
+        for coid in found:
+            self._uncertain(coid, "NEW_AT_RESTART_SUBMIT_OUTCOME_UNKNOWN")
+        if found:
+            self._save_or_halt()
+
+    def _restate_fill_costs_from_venue(self) -> List[Dict[str, Any]]:
+        """ONE-TIME REPAIR of rows booked at the limit before 2026-12-04.
+
+        Every filled row that recorded the venue's own average price
+        (`venue_avg_px_wire`, read from the venue's order row when the fill
+        was booked) and whose cost differs from filled_qty * that price is
+        restated to it: the row, its inventory leg and -- if the market has
+        settled -- its settlement figures, which are recomputed from the
+        restated inventory with the SAME recorded outcome and time. Nothing
+        is booked twice: a restated row is marked venue-priced and is never
+        touched again. A row without that evidence is left exactly as it
+        was. Each restatement is kept in the row and returned."""
+        out: List[Dict[str, Any]] = []
+        touched = set()
+        for coid, r in sorted(self._ledger["orders"].items()):
+            if r.get("fill_price_source") == FILL_PX_VENUE:
+                continue
+            q, c, lim = (D(str(r["filled_qty"])), D(str(r["filled_cost"])),
+                         D(str(r["price"])))
+            own = venue_own_avg_price(r.get("side"),
+                                      r.get("venue_avg_px_wire"))
+            if q <= 0 or own is None or own > lim + FILL_PX_TOLERANCE:
+                continue
+            new = q * own
+            r["fill_price_source"] = FILL_PX_VENUE
+            if new == c:
+                continue
+            leg = (self._ledger["inventory"].get(r["market"]) or {}
+                   ).get(r["side"])
+            if not isinstance(leg, dict):
+                raise ValueError("inventory leg missing for %s" % coid)
+            leg["cost"] = _s(D(str(leg["cost"])) + (new - c))
+            r["filled_cost"] = _s(new)
+            rec = {"client_order_id": coid, "market": r["market"],
+                   "side": r["side"], "filled_qty": _s(q),
+                   "limit_price": _s(lim), "venue_own_price": _s(own),
+                   "cost_before": _s(c), "cost_after": _s(new),
+                   "evidence": "venue_avg_px_wire=%s" % r.get(
+                       "venue_avg_px_wire")}
+            r["cost_restated"] = rec
+            out.append(rec)
+            touched.add(r["market"])
+        for market in sorted(touched):
+            prior = self._ledger["settled"].get(market)
+            if not isinstance(prior, dict):
+                continue
+            fresh = self.settlement_arithmetic(market, bool(prior["up_won"]))
+            before = prior.get("settlement_pnl")
+            for k, v in fresh.items():
+                if k in ("settled_at", "already_settled"):
+                    continue
+                prior[k] = _s(v) if isinstance(v, Decimal) else v
+            prior.setdefault("restated", []).append(
+                {"settlement_pnl_before": before,
+                 "settlement_pnl_after": prior.get("settlement_pnl"),
+                 "why": "FILL_COST_RESTATED_TO_VENUE_AVG_PX"})
+        self.fill_cost_restatements = out
+        return out
+
+    @staticmethod
+    def _validated(doc: Any) -> Dict[str, Any]:
+        """The ledger exactly as this module writes it, or raise."""
+        if not isinstance(doc, dict) or doc.get("version") != LEDGER_VERSION:
+            raise ValueError("not a version-%d ledger" % LEDGER_VERSION)
+        orders, inventory = doc.get("orders"), doc.get("inventory")
+        settled = doc.get("settled", {})
+        if not all(isinstance(x, dict) for x in (orders, inventory, settled)):
+            raise ValueError("ledger sections are not objects")
+        booked: Dict[tuple, List[Decimal]] = {}
+        for coid, r in orders.items():
+            if not str(coid).startswith(COID_PREFIX) or not isinstance(r, dict):
+                raise ValueError("order row %r is not ours" % (coid,))
+            nums = [_dec(r.get(k)) for k in ("price", "qty", "filled_qty",
+                                             "filled_cost")]
+            if (not isinstance(r.get("market"), str) or not r["market"]
+                    or r.get("side") not in C.SIDES
+                    or r.get("state") not in STATES
+                    or any(n is None or n < 0 for n in nums)
+                    or nums[2] > nums[1]
+                    # every fill is booked at the order's own price, or --
+                    # when the row says so -- at the venue's own average
+                    # execution price, which a buy never pays above its limit
+                    or nums[3] != nums[2] * _booked_fill_price(r, nums[0])):
+                raise ValueError("order row %r is unreadable" % (coid,))
+            if r.get("venue_order_id") is not None and not r["venue_order_id"]:
+                raise ValueError("order row %r has a blank venue id" % (coid,))
+            got = booked.setdefault((r["market"], r["side"]), [ZERO, ZERO])
+            got[0] += nums[2]
+            got[1] += nums[3]
+        # inventory must be exactly what the order rows booked
+        stated: Dict[tuple, List[Decimal]] = {}
+        for market, legs in inventory.items():
+            if not isinstance(legs, dict):
+                raise ValueError("inventory for %r is unreadable" % (market,))
+            for side, leg in legs.items():
+                qty = _dec(leg.get("qty")) if isinstance(leg, dict) else None
+                cost = _dec(leg.get("cost")) if isinstance(leg, dict) else None
+                if side not in C.SIDES or qty is None or cost is None:
+                    raise ValueError("inventory leg is unreadable")
+                stated[(market, side)] = [qty, cost]
+        for key in set(booked) | set(stated):
+            if booked.get(key, [ZERO, ZERO]) != stated.get(key, [ZERO, ZERO]):
+                raise ValueError("inventory disagrees with booked fills")
+        reason = doc.get("halted_reason")
+        if reason is not None and not isinstance(reason, str):
+            raise ValueError("halted_reason is unreadable")
+        return {"version": LEDGER_VERSION, "orders": orders,
+                "inventory": inventory, "settled": settled,
+                "halted_reason": reason, "halt_kind": doc.get("halt_kind")}
+
+    def _save(self) -> None:
+        """Temp file, flush, then one atomic replace. Raises on failure.
+        Nothing is written when the text on disk is already this text."""
+        if not self._ledger_ok:
+            raise OSError("ledger was unreadable and is never overwritten")
+        text = json.dumps(self._ledger, sort_keys=True)
+        if text == self._on_disk:
+            return
+        folder = os.path.dirname(os.path.abspath(self.ledger_path))
+        os.makedirs(folder, exist_ok=True)
+        tmp = "%s.tmp.%d" % (self.ledger_path, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, self.ledger_path)
+        # the RENAME has to be durable too: the row written before a submit
+        # is what says an order may exist, and a rename that a crash undoes
+        # would leave a resting order this ledger never heard of
+        try:
+            dfd = os.open(folder, os.O_RDONLY)
+            try:
+                os.fsync(dfd)
+            finally:
+                os.close(dfd)
+        except OSError:
+            pass                    # the file itself is already fsynced
+        self._on_disk = text
+        self._ensure_history_marker()
+
+    def _history_marker_path(self) -> str:
+        return self.ledger_path + HISTORY_MARKER_SUFFIX
+
+    def _ensure_history_marker(self) -> None:
+        """Record, once and durably, that a ledger has existed here. Never
+        removed by this code. Best effort: a marker that cannot be written
+        only leaves the pre-fix behaviour (missing == fresh) in place."""
+        mp = self._history_marker_path()
+        if os.path.exists(mp):
+            return
+        try:
+            with open(mp, "w", encoding="utf-8") as fh:
+                fh.write("a ledger has existed at %s; if it is missing the "
+                         "executor fails closed\n" % os.path.basename(
+                             self.ledger_path))
+                fh.flush()
+                os.fsync(fh.fileno())
+        except OSError:
+            pass
+
+    def _save_or_halt(self) -> bool:
+        """Write the ledger. A failure halts submissions until a later write
+        succeeds: memory is then ahead of disk, and a restart would forget."""
+        if not self._ledger_ok:
+            return False
+        held = (self._ledger.get("halt_kind"), self._ledger.get("halted_reason"))
+        if held[0] == HALT_WRITE:
+            # the file must not say "write failed" once the write succeeded
+            self._ledger["halt_kind"] = self._ledger["halted_reason"] = None
+        try:
+            self._save()
+            return True
+        except OSError as exc:
+            if held[0] == HALT_WRITE:
+                self._ledger["halt_kind"], self._ledger["halted_reason"] = held
+            self._halt(HALT_WRITE, "LEDGER_WRITE_FAILED:%s" % type(exc).__name__)
+            return False
+
+    # -------------------------------------------------------------- reads
+
+    def _now(self) -> Optional[dt.datetime]:
+        return _utc(self._now_fn())
+
+    def orders(self) -> Dict[str, Dict[str, Any]]:
+        """Every order this executor ever created, by client order id."""
+        return {c: dict(r) for c, r in self._ledger["orders"].items()}
+
+    def live_orders(self) -> Dict[str, Dict[str, Any]]:
+        """Our orders that may still be working: NEW, LIVE or UNCERTAIN."""
+        return {c: dict(r) for c, r in self._ledger["orders"].items()
+                if r["state"] in OPEN}
+
+    def owns(self, client_order_id: Any) -> bool:
+        return (isinstance(client_order_id, str)
+                and client_order_id.startswith(COID_PREFIX)
+                and client_order_id in self._ledger["orders"])
+
+    def owns_venue_order_id(self, venue_order_id: Any) -> bool:
+        """Is this VENUE order id one this ledger recorded for its own
+        order? The venue's rows carry no client order id, so this -- not a
+        prefix -- is what proves an order on the venue is ours. A runner
+        installs it as the transport's cancel-ownership test."""
+        if not self._ledger_ok or not isinstance(venue_order_id, str) \
+                or not venue_order_id:
+            return False
+        return any(r.get("venue_order_id") == venue_order_id
+                   for r in self._ledger["orders"].values())
+
+    def day_settled_pnl(self, now: Any = None) -> Optional[Decimal]:
+        """This strategy's settled result for the UTC day of `now`, from its
+        own settlement records. None when it cannot be established: an
+        unreadable ledger, an unreadable clock, or a settled row whose time
+        or amount cannot be read. None refuses a submission; it is never
+        read as zero."""
+        at = _utc(now) if now is not None else self._now()
+        if at is None or not self._ledger_ok:
+            return None
+        total = ZERO
+        for rec in self._ledger["settled"].values():
+            when = _parse_utc(rec.get("settled_at")) \
+                if isinstance(rec, Mapping) else None
+            pnl = _dec(rec.get("settlement_pnl")) \
+                if isinstance(rec, Mapping) else None
+            if when is None or pnl is None:
+                return None
+            if when.date() == at.date():
+                total += pnl
+        return total
+
+    def day_settled_by_market(self, now: Any = None
+                              ) -> Optional[Dict[str, Decimal]]:
+        """`day_settled_pnl`, one market at a time. None under exactly the
+        conditions that method returns None."""
+        at = _utc(now) if now is not None else self._now()
+        if at is None or not self._ledger_ok:
+            return None
+        out: Dict[str, Decimal] = {}
+        for market, rec in self._ledger["settled"].items():
+            when = _parse_utc(rec.get("settled_at")) \
+                if isinstance(rec, Mapping) else None
+            pnl = _dec(rec.get("settlement_pnl")) \
+                if isinstance(rec, Mapping) else None
+            if when is None or pnl is None:
+                return None
+            if when.date() == at.date():
+                out[str(market)] = pnl
+        return out
+
+    def settled_history(self) -> Optional[Dict[str, Dict[str, Any]]]:
+        """EVERY market this strategy has ever settled: when, and at what
+        result. From the durable ledger, which only ever adds to `settled`.
+        None when the ledger or any row's time or amount cannot be read --
+        a history with a hole in it is not a history."""
+        if not self._ledger_ok:
+            return None
+        out: Dict[str, Dict[str, Any]] = {}
+        for market, rec in self._ledger["settled"].items():
+            when = _parse_utc(rec.get("settled_at")) \
+                if isinstance(rec, Mapping) else None
+            pnl = _dec(rec.get("settlement_pnl")) \
+                if isinstance(rec, Mapping) else None
+            if when is None or pnl is None:
+                return None
+            out[str(market)] = {"at": when, "pnl": pnl,
+                                #: read by the campaign reconciliation:
+                                #: None when the row does not carry them
+                                "residual_qty": _dec(rec.get("residual_qty")),
+                                "cost_basis": rec.get("cost_basis"),
+                                "provisional": rec.get("provisional"),
+                                "fees_in_cost": rec.get("fees_in_cost"),
+                                "venue_fees_usd": _dec(
+                                    (rec.get("attribution") or {}).get(
+                                        "fees_usd"))
+                                if isinstance(rec.get("attribution"),
+                                              Mapping)
+                                and (rec.get("attribution") or {}).get("ok")
+                                is not False else None,
+                                "unresolved_orders":
+                                    rec.get("unresolved_orders")}
+        return out
+
+    def _order_class(self, market: str, side: str, qty: Decimal) -> tuple:
+        """(class, reducing) for the shared submission budgets.
+
+        COMPLETE and reducing: the order buys the side we are SHORT of and,
+        with what is already working on that side, does not exceed the
+        unmatched quantity -- it can only reduce it. REPLACE: an order of
+        ours on this side in this market was cancelled before. OPEN:
+        everything else, the only class that adds exposure.
+        """
+        legs = self.inventory(market)
+        other = C.DOWN if side == C.UP else C.UP
+        unmatched = legs[other]["qty"] - legs[side]["qty"]
+        working = sum((D(r["qty"]) - D(r["filled_qty"])
+                       for r in self._ledger["orders"].values()
+                       if r["market"] == market and r["side"] == side
+                       and r["state"] in OPEN), ZERO)
+        if unmatched > 0 and qty + working <= unmatched:
+            return "COMPLETE", True
+        replaced = any(r["market"] == market and r["side"] == side
+                       and r["state"] == CANCELLED
+                       for r in self._ledger["orders"].values())
+        return ("REPLACE" if replaced else "OPEN"), False
+
+    def inventory(self, market: str) -> Dict[str, Dict[str, Decimal]]:
+        """{side: {"qty", "cost"}} for one market, from OUR fills only.
+
+        With dynamic payoff sizing on, each side's cost ALSO carries the
+        fees paid on it: the venue's reported commission where it gave one,
+        else -- for a filled crossing order -- the fee at the venue's
+        coefficient (floor 0.11) rounded UP to the cent. Higher cost only
+        ever makes the win-win test stricter."""
+        legs = self._ledger["inventory"].get(market) or {}
+        out = {side: {"qty": D(str((legs.get(side) or {}).get("qty", "0"))),
+                      "cost": D(str((legs.get(side) or {}).get("cost", "0")))}
+               for side in C.SIDES}
+        if straddle_payoff_sizing():
+            for side, fee in self.fees_paid(market).items():
+                out[side]["cost"] += fee
+        return out
+
+    def _with_fill_lots(self, market: str, inv: Mapping[str, Any]
+                        ) -> Dict[str, Any]:
+        """A COPY of `inv` with each side's filled orders as lots
+        [[qty, cost], ...] in order of creation (fill order under the
+        one-outstanding-order discipline). Used only while
+        L5_BTC5M_PAIR_CAP_UNMATCHED_BASIS is ON; the controller fails
+        closed on lots that do not add up to the side's quantity."""
+        out = {k: (dict(v) if isinstance(v, Mapping) else v)
+               for k, v in inv.items()}
+        rows = sorted((r for r in self._ledger["orders"].values()
+                       if r.get("market") == market),
+                      key=lambda r: str(r.get("created_at") or ""))
+        for side in C.SIDES:
+            lots = []
+            for r in rows:
+                if r.get("side") != side:
+                    continue
+                q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
+                if q is not None and c is not None and q > 0:
+                    lots.append([str(q), str(c)])
+            if isinstance(out.get(side), dict):
+                out[side]["lots"] = lots
+        return out
+
+    def _safe_inventory(self, market: str) -> Optional[Dict[str, Any]]:
+        """`inventory` for reporting: None instead of raising."""
+        try:
+            return self.inventory(market)
+        except Exception:                                      # noqa: BLE001
+            return None
+
+    def last_fill_px(self, market: str) -> Dict[str, Decimal]:
+        """{side: our last fill price} for one market, from the ledger's
+        inventory legs (recorded at every booked fill while the guard is
+        configured, and persisted with the ledger, so it survives a
+        restart unchanged).
+
+        RECONSTRUCTED, STRICTER, WHEN ABSENT. A side we hold whose leg has
+        no readable `last_px` (fills booked before the guard was configured,
+        or a ledger written by an older build) gets the HIGHEST average fill
+        price among our filled orders on that side in this market: never
+        below the true last fill, so the guard can only be stricter. A side
+        with no filled order is absent; the controller then treats a held
+        side with no anchor as completion-only."""
+        out: Dict[str, Decimal] = {}
+        legs = self._ledger["inventory"].get(market) or {}
+        for side in C.SIDES:
+            leg = legs.get(side) or {}
+            v = _dec(leg.get("last_px"))
+            if v is not None and v.is_finite() and v > 0:
+                out[side] = v
+                continue
+            best = None
+            for r in self._ledger["orders"].values():
+                if r.get("market") != market or r.get("side") != side:
+                    continue
+                q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
+                if q is None or c is None or not q > 0:
+                    continue
+                px = c / q
+                if px.is_finite() and px > 0 and (best is None or px > best):
+                    best = px
+            if best is not None:
+                out[side] = best
+        return out
+
+    def fees_paid(self, market: str) -> Dict[str, Decimal]:
+        """Fees on our filled orders in `market`, per side (see above)."""
+        coef = taker_fee_coef_floor() or D("0.11")
+        out = {side: ZERO for side in C.SIDES}
+        for r in self._ledger["orders"].values():
+            if r.get("market") != market or r.get("side") not in out:
+                continue
+            q = _dec(r.get("filled_qty")) or ZERO
+            if q <= 0:
+                continue
+            f = _dec(r.get("venue_fees"))
+            if f is None or f < 0:
+                if r.get("post_only") is False:
+                    px = _dec(r.get("price")) or ZERO
+                    f = (coef * q * px * (D("1") - px)).quantize(
+                        CENT, rounding="ROUND_CEILING")
+                else:
+                    f = ZERO
+            out[r["side"]] += f
+        return out
+
+    def held_lots(self, market: str, side: str) -> List[tuple]:
+        """Filled LOTS on one side as (price, qty), DEAREST FIRST.
+
+        Derived from the order rows, the same source `attribution` uses --
+        never a second ledger. Each filled order is one lot at its own
+        average fill price, which is what makes a lot-level cost basis
+        possible at all.
+        """
+        out = []
+        for r in self._ledger["orders"].values():
+            if r.get("market") != market or r.get("side") != side:
+                continue
+            q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
+            if q is None or c is None or q <= 0:
+                continue
+            out.append((c / q, q))
+        out.sort(key=lambda t: t[0], reverse=True)
+        return out
+
+    def dearest_basis(self, market: str, side: str,
+                      qty: Decimal) -> Optional[Decimal]:
+        """Weighted average price of the DEAREST `qty` contracts held.
+
+        WHY NOT THE BLENDED AVERAGE. Completing N contracts retires N held
+        contracts, and a blended average lets cheap inventory subsidise
+        dear inventory inside one number: a side holding 5 at 0.08 and 5
+        at 0.60 averages 0.34, so a completion priced against 0.34 looks
+        profitable while the 0.60 lot it is actually retiring is not. The
+        dearest lots are therefore the basis, which can only refuse
+        completions the average would have allowed -- never the reverse.
+        """
+        want = _dec(qty)
+        if want is None or want <= 0:
+            return None
+        taken, cost = ZERO, ZERO
+        for px, q in self.held_lots(market, side):
+            use = min(q, want - taken)
+            if use <= 0:
+                break
+            taken += use
+            cost += px * use
+            if taken >= want:
+                break
+        if taken < want or taken <= 0:
+            return None
+        return cost / taken
+
+    def attribution(self, market: str,
+                    up_won: Optional[bool] = None) -> Dict[str, Any]:
+        """Filled quantity, cost, fees and settled result PER STRATEGY.
+
+        DERIVED FROM THE ORDER ROWS, never from a second ledger. Each
+        share was bought by one order, which belongs to one strategy, and
+        a winning share redeems $1 whoever bought it -- so this is EXACT
+        arithmetic, not a pro-rata allocation.
+
+        WHAT IS NOT ATTRIBUTABLE, stated because the omission is
+        deliberate: `matched_qty` and `pair_cost`. A matched pair can be
+        one strategy's leg against another's, so pairing is a property of
+        the MARKET and is reported there, not split between strategies.
+        """
+        out: Dict[str, Any] = {}
+        for r in self._ledger["orders"].values():
+            if r.get("market") != market:
+                continue
+            q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
+            if q is None or c is None or q <= 0:
+                continue
+            who = str(r.get("strategy") or UNATTRIBUTED)
+            side = r.get("side")
+            if side not in C.SIDES:
+                continue
+            row = out.setdefault(who, {s: {"qty": ZERO, "cost": ZERO}
+                                       for s in C.SIDES})
+            row[side]["qty"] += q
+            row[side]["cost"] += c
+        for who, row in out.items():
+            cost = row[C.UP]["cost"] + row[C.DOWN]["cost"]
+            row["cost_total"] = cost
+            row["filled_qty"] = row[C.UP]["qty"] + row[C.DOWN]["qty"]
+            if up_won is None:
+                row["redemption_total"] = None
+                row["settled_net_usd"] = None
+            else:
+                red = row[C.UP]["qty"] if up_won else row[C.DOWN]["qty"]
+                row["redemption_total"] = red
+                row["settled_net_usd"] = red - cost
+        return out
+
+    def _resting(self, market: str, now: Optional[dt.datetime]
+                 ) -> List[Dict[str, Any]]:
+        """Our possibly-working orders in `market`, as the controller reads
+        them. An UNCERTAIN order is included: it may be resting."""
+        out = []
+        for coid, r in sorted(self._ledger["orders"].items()):
+            if r["market"] != market or r["state"] not in OPEN:
+                continue
+            left = D(r["qty"]) - D(r["filled_qty"])
+            if left <= 0:
+                continue
+            made = _parse_utc(r.get("created_at"))
+            age = ((now - made).total_seconds()
+                   if now is not None and made is not None else 0.0)
+            out.append({"id": coid, "side": r["side"], "price": D(r["price"]),
+                        "qty": left, "age_s": max(0.0, age),
+                        "reason": r.get("reason"),
+                        #: a cancel in flight can still fill; the unified
+                        #: controller counts it, every other mode ignores it
+                        "cancel_pending": bool(r.get("cancel_requested"))})
+        return out
+
+    def recovery_history(self, market: str, now: Optional[dt.datetime]
+                         ) -> Optional[Dict[str, Any]]:
+        """This window's opt-in recovery orders, from our OWN ledger: how
+        many were sent maker and taker, what they filled, and how long ago
+        the first was sent. None when it cannot be read, and the
+        controller then attempts no recovery."""
+        try:
+            rows = [r for r in self._ledger["orders"].values()
+                    if r.get("market") == market
+                    and r.get("reason") == C.RECOVERY_REASON]
+            made = [_parse_utc(r.get("created_at")) for r in rows]
+            if any(m is None for m in made) or (rows and now is None):
+                return None
+            return {
+                "maker_sent": sum(1 for r in rows
+                                  if r.get("post_only") is not False),
+                "taker_sent": sum(1 for r in rows
+                                  if r.get("post_only") is False),
+                "filled_qty": _s(sum((D(r["filled_qty"]) for r in rows),
+                                     ZERO)),
+                "filled_usd": _s(sum((D(r["filled_cost"]) for r in rows),
+                                     ZERO)),
+                "first_age_s": (None if not rows else max(
+                    0.0, (now - min(made)).total_seconds())),
+                "campaign": self.recovery_campaign()}
+        except Exception:                                  # noqa: BLE001
+            return None
+
+    def recovery_campaign(self) -> Dict[str, Any]:
+        """Every recovery order of THIS campaign (created at or after the
+        campaign document's `started_utc`), from our own ledger, for the
+        controller's campaign guards:
+
+        * `locked_loss_usd`: minus the recovery orders' net contribution,
+          i.e. redemption less cost and fee, floored at 0. A settled market
+          counts at its settled outcome. An unsettled one counts at the
+          recovery leg's worst outcome, the hedge side losing, so
+          settlement lag cannot hide a loss.
+        * `expected_cost_usd`: the sum over filled recovery orders of
+          filled qty x (price + fee - mid at send). Taker recovery pays a
+          positive amount; maker recovery pays <= 0.
+
+        RAISES when the campaign document, a row's time, or a filled
+        row's recorded mid or fee cannot be read. The caller then returns
+        no history and the controller attempts no recovery."""
+        doc = campaign_loss_halt_doc()
+        start = _parse_utc(doc.get("started_utc")) \
+            if isinstance(doc, Mapping) else None
+        if start is None:
+            raise ValueError("CAMPAIGN_START_UNREADABLE")
+        net, cost, markets = ZERO, ZERO, set()
+        for r in self._ledger["orders"].values():
+            if r.get("reason") != C.RECOVERY_REASON:
+                continue
+            made = _parse_utc(r.get("created_at"))
+            if made is None:
+                raise ValueError("RECOVERY_ROW_TIME_UNREADABLE")
+            if made < start:
+                continue
+            markets.add(str(r.get("market")))
+            q, c = D(r["filled_qty"]), D(r["filled_cost"])
+            if q <= 0:
+                continue
+            meta = r.get("recovery") or {}
+            fee = D(meta["fee_per_share"]) * q
+            cost += c + fee - D(meta["mid"]) * q
+            st = self._ledger["settled"].get(r.get("market"))
+            won = st.get("up_won") if isinstance(st, Mapping) else None
+            if isinstance(won, bool):
+                pay = q if (r.get("side") == C.UP) == won else ZERO
+            else:
+                pay = ZERO
+            net += pay - c - fee
+        return {"episodes": len(markets),
+                "locked_loss_usd": _s(max(ZERO, -net)),
+                "expected_cost_usd": _s(cost)}
+
+    def recovery_attribution(self, market: str,
+                             up_won: Optional[bool] = None
+                             ) -> Dict[str, Any]:
+        """The opt-in recovery's orders in `market`, MAKER and TAKER
+        accounted separately. Report only; this is not realized P&L.
+
+        For each kind:
+        * what was sent and what filled (qty, cost);
+        * the fee recorded at send;
+        * the EXPECTED trading cost at mid, i.e. filled qty x (price +
+          fee - mid). This is recorded independently of the planned
+          WORST-CASE improvement (`d_worst` at send) and of the fill
+          fraction;
+        * the recovery leg's own settled result, when the outcome is
+          known.
+
+        Venue fees are added by the session report, keyed by order id.
+        Empty when the market has no recovery order."""
+        out: Dict[str, Any] = {}
+        for coid, r in sorted(self._ledger["orders"].items()):
+            if r.get("market") != market \
+                    or r.get("reason") != C.RECOVERY_REASON:
+                continue
+            meta = r.get("recovery") or {}
+            kind = meta.get("kind") or (
+                "TAKER" if r.get("post_only") is False else "MAKER")
+            row = out.setdefault(kind, {
+                "orders": [], "sent_qty": ZERO, "filled_qty": ZERO,
+                "filled_cost_usd": ZERO, "recorded_fee_usd": ZERO,
+                "expected_cost_at_mid_usd": ZERO,
+                "planned_d_worst_usd": ZERO, "planned_d_ev_mid_usd": ZERO,
+                "settled_leg_usd": None if up_won is None else ZERO})
+            q, c = D(r["filled_qty"]), D(r["filled_cost"])
+            fee_ps = _dec(meta.get("fee_per_share")) or ZERO
+            mid = _dec(meta.get("mid"))
+            row["orders"].append({
+                "client_order_id": coid, "side": r.get("side"),
+                "price": r.get("price"), "qty": r.get("qty"),
+                "filled_qty": r["filled_qty"], "state": r.get("state"),
+                "class": meta.get("class"),
+                "d_worst": meta.get("d_worst"),
+                "d_ev_mid": meta.get("d_ev_mid"),
+                "worst_before": meta.get("worst_before"),
+                "worst_after": meta.get("worst_after")})
+            row["sent_qty"] += D(r["qty"])
+            row["filled_qty"] += q
+            row["filled_cost_usd"] += c
+            row["recorded_fee_usd"] += fee_ps * q
+            if mid is not None:
+                row["expected_cost_at_mid_usd"] += c + fee_ps * q - mid * q
+            row["planned_d_worst_usd"] += _dec(meta.get("d_worst")) or ZERO
+            row["planned_d_ev_mid_usd"] += _dec(meta.get("d_ev_mid")) \
+                or ZERO
+            if up_won is not None:
+                pay = q if (r.get("side") == C.UP) == bool(up_won) else ZERO
+                row["settled_leg_usd"] += pay - c - fee_ps * q
+        for row in out.values():
+            for k, v in list(row.items()):
+                if isinstance(v, Decimal):
+                    row[k] = _s(v)
+        return out
+
+    def _seq(self, market: str) -> int:
+        """How many of our orders in `market` have ended. The same intent
+        keeps its id while its order is open and gets a new one after."""
+        return sum(1 for r in self._ledger["orders"].values()
+                   if r["market"] == market and r["state"] in TERMINAL)
+
+    def coid(self, market: Any, seq: Any, side: Any, price: Any, qty: Any,
+             slot: Any = 0) -> str:
+        """This intent's one id. The SAME intent must hash the same, so a
+        replayed decision is caught as DUPLICATE_INTENT instead of sent
+        twice; a DIFFERENT intent must hash differently, or a legitimate
+        order is refused as a duplicate.
+
+        `slot` is which of the strategy's concurrent entries this is --
+        always 0 outside ACCUMULATE, where accumulation deliberately rests
+        several identical clips at once and `seq` alone cannot tell them
+        apart. It is left out of the hashed string when it is 0, so every
+        id this method produced before accumulation existed is unchanged.
+        A slot is reused only after the order holding it went terminal,
+        which has already moved `seq`, so no two orders collide."""
+        px, q = _dec(price), _dec(qty)
+        parts = [str(market), str(int(seq)), str(side),
+                 _canon(px) if px is not None else str(price),
+                 _canon(q) if q is not None else str(qty)]
+        if int(slot) != 0:
+            parts.append("s%d" % int(slot))
+        raw = "|".join(parts)
+        return COID_PREFIX + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+    # ------------------------------------------------------------- arming
+
+    def arming_refusal(self, market: Any, now: Any) -> Optional[str]:
+        """Why nothing may be submitted for `market` at `now`, or None."""
+        if os.environ.get(LIVE_ENV) != ARM_TOKEN:
+            return "NOT_ARMED"
+        configured = os.environ.get(MARKET_ENV)
+        if not configured:
+            return "MARKET_NOT_CONFIGURED"
+        if not isinstance(market, str) or market != configured:
+            return "MARKET_MISMATCH"
+        if not market.startswith(MARKET_PREFIX):
+            return "NOT_A_BTC5M_MARKET"
+        raw = os.environ.get(NOT_AFTER_ENV)
+        if raw is None or not raw.strip():
+            return "NOT_AFTER_MISSING"
+        deadline = _parse_utc(raw)
+        if deadline is None:
+            return "NOT_AFTER_UNREADABLE"
+        at = _utc(now)
+        if at is None:
+            return "NOW_UNREADABLE"
+        if at > deadline:
+            return "NOT_AFTER_PASSED"
+        #: HARD CAMPAIGN EXPIRY: the MIN of every configured deadline (env
+        #: and documents), and no order for a window that ends after it.
+        #: See src/l5_btc5m_hard_expiry.py (incident 2026-12-11).
+        hx = HX.refusal(market, at)
+        if hx:
+            return hx
+        if live_halt_engaged():
+            return HALT_ENV
+        if shadow_only_engaged():
+            return SHADOW_ONLY_ENV
+        if self.halted_reason:
+            return "LEDGER_HALTED:%s" % self.halted_reason
+        if self.transport is None:
+            return "TRANSPORT_MISSING"
+        if getattr(self.transport, "armed", None) is not True:
+            return "TRANSPORT_NOT_ARMED"
+        return None
+
+    # ------------------------------------------------------ account-wide
+
+    def _own_exposure(self) -> Dict[str, Decimal]:
+        """Our resting notional and filled cost, unsettled markets only."""
+        resting = filled = ZERO
+        for r in self._ledger["orders"].values():
+            if r["market"] in self._ledger["settled"]:
+                continue
+            filled += D(r["filled_cost"])
+            if r["state"] in OPEN:
+                resting += (D(r["qty"]) - D(r["filled_qty"])) * D(r["price"])
+        return {"resting": resting, "filled": filled}
+
+    def _own_exposure_by_state(self) -> Dict[str, Optional[Decimal]]:
+        """`_own_exposure` with the open notional split: `resting` is what
+        the venue acknowledged (LIVE); `uncertain` is everything whose
+        outcome is not known (NEW, UNCERTAIN). Unreadable is None, which
+        the reader refuses on."""
+        try:
+            rest = unc = filled = ZERO
+            for r in self._ledger["orders"].values():
+                if r["market"] in self._ledger["settled"]:
+                    continue
+                filled += D(r["filled_cost"])
+                if r["state"] in OPEN:
+                    left = (D(r["qty"]) - D(r["filled_qty"])) * D(r["price"])
+                    if r["state"] == LIVE:
+                        rest += left
+                    else:
+                        unc += left
+            return {"resting": rest, "uncertain": unc, "filled": filled}
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            return {"resting": None, "uncertain": None, "filled": None}
+
+    def _reduces_exposure(self, market: str, side: str, qty: Any) -> bool:
+        """True when this order buys the side we are NOT already long.
+
+        Buying the complement of a held leg completes a pair and reduces
+        worst-case loss; buying more of the held side adds risk. An
+        unreadable inventory returns False, so an order of unknown effect
+        is treated as risk-adding and must pass the gate.
+        """
+        try:
+            inv = self.inventory(market)
+            exp = C.exposure(inv, [])
+            if exp is None:
+                return False
+            held = exp.get("unmatched_side")
+            return bool(held) and str(side) != str(held)
+        except BaseException:                              # noqa: BLE001
+            return False
+
+    #: HOW MANY per-order lookups one exposure read may make. A venue that
+    #: omits the quantity on every row must not become an unbounded request
+    #: storm on the submit path; past the bound the read refuses, which is
+    #: where it started.
+    FOREIGN_QTY_LOOKUP_MAX = 8
+
+    def _foreign_remaining(self, vid: Any) -> Dict[str, Any]:
+        """Remaining quantity for ONE foreign order, from `/v1/order/{id}`.
+
+        READ-ONLY AND FAIL-CLOSED. Returns {"ok": True, "remaining": Decimal}
+        only when the venue's own numbers are present, non-negative and
+        mutually consistent. Every other outcome is {"ok": False, "why": ...}
+        and the caller keeps its refusal.
+
+        NOTHING HERE CLAIMS OWNERSHIP. It is called only for orders this
+        ledger does NOT own, it submits nothing, cancels nothing, and the
+        quantity it returns is charged at the foreign upper bound exactly as
+        a readable row would be.
+
+        CONSISTENCY IS CHECKED, not assumed. `leavesQuantity` is preferred,
+        and where `quantity` and `cumQuantity` are also present their
+        difference must agree with it -- a venue answer that contradicts
+        itself is less trustworthy than no answer, so it refuses.
+        """
+        out: Dict[str, Any] = {"ok": False, "why": None}
+        if vid is None or not str(vid).strip():
+            out["why"] = "NO_VENUE_ORDER_ID"
+            return out
+        used = int(getattr(self, "_foreign_qty_lookups", 0))
+        if used >= int(self.FOREIGN_QTY_LOOKUP_MAX):
+            out["why"] = "LOOKUP_BUDGET_EXHAUSTED"
+            return out
+        self._foreign_qty_lookups = used + 1
+        #: NO SECOND ALIAS. `t = self.transport` exists exactly once in this
+        #: module and the architecture guard pins that, plus the fact that
+        #: the alias only ever reads open_orders/positions. Aliasing here
+        #: broke both clauses for no benefit, so this reads the attribute
+        #: directly -- `order` is already in the guard's permitted set.
+        if self.transport is None or not hasattr(self.transport, "order"):
+            out["why"] = "NO_ORDER_READ_AVAILABLE"
+            return out
+        try:
+            row = self.transport.order(str(vid))
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            out["why"] = "ORDER_READ_FAILED:%s" % type(exc).__name__
+            return out
+        if not isinstance(row, Mapping) or not row:
+            out["why"] = "ORDER_READ_NOT_A_ROW"
+            return out
+        leaves = _dec(_first(row, ("leavesQuantity", "leaves_quantity")))
+        total = _dec(_first(row, ("quantity", "orderQuantity")))
+        cum = _dec(_first(row, ("cumQuantity", "cum_quantity",
+                                "filledQuantity")))
+        #: a derived value is used ONLY when leaves is absent
+        derived = None
+        if total is not None and cum is not None:
+            if total < 0 or cum < 0 or cum > total:
+                out["why"] = "ORDER_READ_QUANTITIES_INCOHERENT"
+                return out
+            derived = total - cum
+        if leaves is None and derived is None:
+            out["why"] = "ORDER_READ_NO_QUANTITY"
+            return out
+        if leaves is not None and leaves < 0:
+            out["why"] = "ORDER_READ_NEGATIVE_LEAVES"
+            return out
+        if leaves is not None and derived is not None and leaves != derived:
+            #: the venue disagreeing with itself is not a basis for charging
+            #: a number against a risk limit
+            out["why"] = "ORDER_READ_LEAVES_DISAGREES_WITH_FILLS"
+            return out
+        remaining = leaves if leaves is not None else derived
+        out.update(ok=True, remaining=remaining, why=None,
+                   basis=("leavesQuantity" if leaves is not None
+                          else "quantity-cumQuantity"))
+        return out
+
+    def account_exposure(self) -> Dict[str, Any]:
+        """Dollars at risk on the whole account, every market.
+
+        Ours is exact: this ledger's resting notional plus filled cost.
+        Everything else the venue lists is charged at $1.00 a contract.
+        `unknown` is True when either list could not be read in full, and
+        an unknown account refuses every submission.
+        """
+        own = self._own_exposure()
+        #: PER-READ, not per-process. Left cumulative it would refuse every
+        #: exposure read forever once eight lifetime lookups had happened,
+        #: which is a slow-acting permanent halt rather than a bound.
+        self._foreign_qty_lookups = 0
+        out: Dict[str, Any] = {
+            "own_usd": own["resting"] + own["filled"],
+            "own_resting_usd": own["resting"], "own_filled_cost_usd": own["filled"],
+            "other_usd": ZERO, "other_open_order_contracts": ZERO,
+            "other_position_contracts": ZERO, "other_basis": FOREIGN_BASIS,
+            "unknown": False, "unknown_reason": None}
+
+        def unknown(why: str) -> Dict[str, Any]:
+            out["unknown"], out["unknown_reason"] = True, why
+            out["total_usd"] = out["own_usd"] + out["other_usd"]
+            return out
+
+        t = self.transport
+        if t is None:
+            return unknown("TRANSPORT_MISSING")
+        try:
+            open_rows, pos_rows = t.open_orders(), t.positions()
+        except Exception as exc:                               # noqa: BLE001
+            return unknown("ACCOUNT_READ_FAILED:%s" % type(exc).__name__)
+        if not isinstance(open_rows, (list, tuple)) or not isinstance(
+                pos_rows, (list, tuple)):
+            return unknown("ACCOUNT_ROWS_NOT_A_LIST")
+        our_vids = {r["venue_order_id"] for r in self._ledger["orders"].values()
+                    if r.get("venue_order_id")}
+        for row in open_rows:
+            if not isinstance(row, Mapping):
+                return unknown("OPEN_ORDER_ROW_UNREADABLE")
+            cid = _first(row, ("clientOrderId", "client_order_id"))
+            vid = _first(row, ("id", "order_id", "orderId"))
+            if self.owns(cid) or (vid is not None and str(vid) in our_vids):
+                continue                       # already counted, exactly
+            left = _dec(_first(row, ("remainingQuantity", "remaining_qty",
+                                     "leavesQuantity", "qty", "quantity")))
+            if left is None or left < 0:
+                #: THE OPEN-ORDERS LIST DOES NOT ALWAYS CARRY A QUANTITY.
+                #: Measured 2026-11-19: the owner's hand-placed
+                #: DT0VCZR013ZK came back with every one of those five
+                #: fields absent, so account exposure read UNKNOWN and
+                #: BTC5m refused every submission -- correctly, but
+                #: permanently, because nothing was going to change that
+                #: row.
+                #:
+                #: `/v1/order/{id}` is the authoritative single-order
+                #: read and DOES carry quantity, cumQuantity and
+                #: leavesQuantity. It is a GET and mutates nothing. This
+                #: asks it, for FOREIGN orders only, and only when the
+                #: list left the quantity unreadable.
+                #:
+                #: IT WIDENS NOTHING. The outcome is either a real number
+                #: charged at the foreign $1-a-contract basis exactly as
+                #: a readable row would be, or the same refusal as
+                #: before. A missing, negative or self-contradictory
+                #: answer is NOT read as zero.
+                _looked = self._foreign_remaining(vid)
+                if _looked.get("ok"):
+                    left = _looked["remaining"]
+                    out.setdefault("foreign_qty_recovered", []).append(
+                        {"venue_order_id": str(vid), "remaining": str(left),
+                         "source": "GET /v1/order/{id}",
+                         "basis": _looked.get("basis")})
+                else:
+                    out["foreign_qty_lookup_failed"] = {
+                        "venue_order_id": None if vid is None else str(vid),
+                        "why": _looked.get("why")}
+                    return unknown("OPEN_ORDER_QUANTITY_UNREADABLE")
+            out["other_open_order_contracts"] += left
+        for row in pos_rows:
+            if not isinstance(row, Mapping):
+                return unknown("POSITION_ROW_UNREADABLE")
+            market = _first(row, ("marketSlug", "market_slug", "market", "slug"))
+            if market is None or not str(market).strip():
+                return unknown("POSITION_MARKET_UNREADABLE")
+            #: THE DECIMAL FIELDS FIRST. The venue row carries both
+            #: `qtyBought` and `qtyBoughtDecimal`; contracts here are
+            #: fractional (0.05 clips) and the plain field is a WHOLE
+            #: number. Observed 2026-11-21 06:23:17Z: with 0.39 bought and
+            #: 0.56 sold in this lane's own market the plain fields read as
+            #: 0 and 1, so 1 - 0.95 = 0.05 contracts were charged as a
+            #: FOREIGN position for two steps. The same rounding reads a
+            #: genuinely foreign 0.40 as 0 -- under-counting, which is the
+            #: direction that matters. The account service has always read
+            #: the decimal field first (`VENUE_POSITION_BOUGHT_KEYS`).
+            bought = _dec(_first(row, ("qtyBoughtDecimal", "qtyBought")))
+            sold = _dec(_first(row, ("qtySoldDecimal", "qtySold")))
+            net = _dec(_first(row, ("netPositionDecimal", "netPosition",
+                                    "net_position")))
+            if bought is not None and sold is not None:
+                held = abs(bought) + abs(sold)   # both outcome legs, gross
+            elif net is not None:
+                held = abs(net)
+            else:
+                return unknown("POSITION_QUANTITY_UNREADABLE")
+            if str(market) not in self._ledger["settled"]:
+                legs = self.inventory(str(market))
+                held = max(ZERO, held - legs[C.UP]["qty"] - legs[C.DOWN]["qty"])
+            out["other_position_contracts"] += held
+        out["other_usd"] = FOREIGN_USD_PER_CONTRACT * (
+            out["other_open_order_contracts"] + out["other_position_contracts"])
+        out["total_usd"] = out["own_usd"] + out["other_usd"]
+        return out
+
+    # --------------------------------------------------------------- poll
+
+    def _uncertain(self, coid: str, why: str) -> None:
+        row = self._ledger["orders"][coid]
+        row["state"], row["uncertain_reason"] = UNCERTAIN, why
+        self._halt(HALT_ORDER, "%s:%s:%s" % (HALT_ORDER, coid, why))
+
+    def _refresh_halt(self) -> None:
+        """An order halt lifts only when no order is UNCERTAIN any more."""
+        if self._ledger.get("halt_kind") != HALT_ORDER:
+            return
+        still = [c for c, r in sorted(self._ledger["orders"].items())
+                 if r["state"] == UNCERTAIN]
+        if not still:
+            self._ledger["halt_kind"] = self._ledger["halted_reason"] = None
+        else:
+            r = self._ledger["orders"][still[0]]
+            self._ledger["halted_reason"] = "%s:%s:%s" % (
+                HALT_ORDER, still[0], r.get("uncertain_reason"))
+
+    def _read(self, coid: str, fills: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Read one of OUR orders by venue id and book what it says.
+
+        The venue's cumulative quantity is the authority; the delta against
+        what is already booked is the fill, so reading twice books once.
+        """
+        row = self._ledger["orders"][coid]
+        vid = row.get("venue_order_id")
+
+        def bad(why: str) -> Dict[str, Any]:
+            self._uncertain(coid, why)
+            return {"ok": False, "terminal": False, "filled": ZERO, "error": why}
+
+        if not vid:
+            return bad("NO_VENUE_ORDER_ID")
+        try:
+            got = self.transport.order(vid)
+        except Exception as exc:                               # noqa: BLE001
+            return bad("ORDER_READ_FAILED:%s" % type(exc).__name__)
+        if not isinstance(got, Mapping):
+            return bad("ORDER_ROW_UNREADABLE")
+        qty, booked = D(row["qty"]), D(row["filled_qty"])
+        cum = _dec(got.get("cumQuantity"))
+        if cum is None or cum < booked or cum > qty:
+            return bad("ORDER_ROW_INCOHERENT")
+        word = str(got.get("state") or "").upper()
+        # a PENDING cancel has not ended anything yet
+        ended = "PENDING" not in word and (
+            any(w in word for w in ("CANCEL", "EXPIRED", "REJECTED"))
+            or ("FILLED" in word and "PARTIAL" not in word))
+        if got.get("leavesQuantity") is not None:
+            leaves = _dec(got.get("leavesQuantity"))
+            if leaves is None or leaves < 0:
+                return bad("ORDER_ROW_INCOHERENT")
+            if leaves == 0 and not (ended or cum == qty):
+                # nothing left, yet not ended and not filled: no such order
+                return bad("ORDER_ROW_INCOHERENT")
+            terminal = leaves == 0
+        else:
+            terminal = ended or cum == qty
+        # THE VENUE'S OWN COMMISSION ON THIS ORDER, when it states one.
+        # Recorded as reported (cumulative per order) and never estimated.
+        _fee = _dec(got.get("commissionNotionalTotalCollected"))
+        if _fee is not None and _fee >= 0:
+            _prev = row.get("venue_fees")
+            if _prev is not None and _dec(_prev) != _fee:
+                # A LATER READ STATING A DIFFERENT COMMISSION OVERRIDES the
+                # earlier one, and the change is kept, never silently lost.
+                row.setdefault("venue_fees_corrections", []).append(
+                    {"from": _prev, "to": _s(_fee), "venue_state":
+                     str(got.get("state") or "") or None})
+            row["venue_fees"] = _s(_fee)
+        _avg = _dec(got.get("avgPx"))
+        if _avg is not None:
+            row["venue_avg_px_wire"] = _s(_avg)
+        delta = cum - booked
+        if delta > 0:
+            # THE VENUE'S EXECUTION PRICE, NOT OUR LIMIT (2026-12-04, 1405z).
+            # A crossing order fills at the book, which can be better than
+            # its limit; booking the limit mis-states cost and the account
+            # ledger then refuses the attestation. avgPx is the venue's
+            # cumulative average for the order, in WIRE (YES) terms, so the
+            # cumulative own cost is cum * own(avg) and this read books the
+            # difference from what is already booked: partial fills at
+            # several prices close exactly. A buy can never execute worse
+            # than its limit; a row saying so is incoherent.
+            own = venue_own_avg_price(row["side"], _avg)
+            limit = D(row["price"])
+            if own is not None and own > limit + FILL_PX_TOLERANCE:
+                return bad("ORDER_FILL_PRICE_WORSE_THAN_LIMIT")
+            if own is not None:
+                cost = cum * own - D(row["filled_cost"])
+                price = cost / delta
+                row["fill_price_source"] = FILL_PX_VENUE
+            else:
+                price = limit
+                cost = delta * price
+                row["fill_price_source"] = FILL_PX_LIMIT
+            row["filled_qty"] = _s(cum)
+            row["filled_cost"] = _s(D(row["filled_cost"]) + cost)
+            leg = self._ledger["inventory"].setdefault(
+                row["market"], {}).setdefault(row["side"], {"qty": "0", "cost": "0"})
+            leg["qty"] = _s(D(leg["qty"]) + delta)
+            leg["cost"] = _s(D(leg["cost"]) + cost)
+            #: the no-averaging-down anchor: OUR last fill price on this
+            #: side. Written only while the guard is configured, so an
+            #: unset guard leaves the ledger byte-identical.
+            if straddle_no_avg_down_tol() is not None:
+                leg["last_px"] = _s(price)
+            fills.append({"client_order_id": coid, "venue_order_id": vid,
+                          "market": row["market"], "side": row["side"],
+                          "qty": delta, "price": price, "cost": cost})
+        row["venue_state"] = word or None
+        row["venue_evidence"] = venue_order_evidence(got)
+        row["state"] = ((FILLED if cum == qty else CANCELLED) if terminal else LIVE)
+        # TERMINAL FEE EVIDENCE (start latency, 2026-12-04). The commission
+        # stated by THIS read, when this read is the one that found the
+        # order terminal -- the only value `Session.fees` may reuse without
+        # asking the venue again. A terminal read with no readable fee
+        # (missing, null, unparseable) leaves no evidence, so the report
+        # reads the order back; a stated "0.0000" IS evidence of zero.
+        # A non-terminal read's fee is never promoted to terminal evidence.
+        if terminal and _fee is not None and _fee >= 0:
+            row["venue_fees_terminal"] = _s(_fee)
+        else:
+            row.pop("venue_fees_terminal", None)
+        row.pop("uncertain_reason", None)
+        return {"ok": True, "terminal": terminal, "filled": delta, "error": None}
+
+    def _locate(self, coid: str) -> None:
+        """Find the venue id of an order whose submit gave none, by OUR
+        client order id in the venue's open list. A read; sends nothing."""
+        try:
+            rows = self.transport.open_orders()
+        except Exception:                                      # noqa: BLE001
+            return
+        for row in rows if isinstance(rows, (list, tuple)) else ():
+            if (isinstance(row, Mapping) and _first(
+                    row, ("clientOrderId", "client_order_id")) == coid):
+                vid = _first(row, ("id", "order_id", "orderId"))
+                if vid:
+                    self._ledger["orders"][coid]["venue_order_id"] = str(vid)
+                return
+
+    def poll(self) -> Dict[str, Any]:
+        """Read every one of OUR open orders and book new fills."""
+        out: Dict[str, Any] = {"fills": [], "read": [], "uncertain": [],
+                               "error": None}
+        if not self._ledger_ok:
+            out["error"] = self.halted_reason
+            return out
+        open_now = [c for c, r in sorted(self._ledger["orders"].items())
+                    if r["state"] in OPEN]
+        if not open_now:
+            return out
+        if self.transport is None:
+            out["error"] = "TRANSPORT_MISSING"
+            return out
+        for coid in open_now:
+            row = self._ledger["orders"][coid]
+            if not row.get("venue_order_id"):
+                self._locate(coid)
+            if not row.get("venue_order_id"):
+                # nothing to ask the venue by: it stays UNCERTAIN, with the
+                # reason it was given when its submit went unanswered
+                out["uncertain"].append(coid)
+                continue
+            res = self._read(coid, out["fills"])
+            (out["read"] if res["ok"] else out["uncertain"]).append(coid)
+        self._refresh_halt()
+        self._save_or_halt()
+        return out
+
+    # ------------------------------------------------------------- cancel
+
+    def _cancel(self, coid: Any, now: Optional[dt.datetime],
+                fills: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Cancel ONE order of ours by its exact venue id, then re-read it.
+
+        The cancel's return value decides nothing: only the re-read does.
+        A fill that beat the cancel is booked by that same re-read.
+        """
+        if not self.owns(coid):
+            return {"id": coid, "refused": "NOT_OWNED"}
+        row = self._ledger["orders"][coid]
+        out: Dict[str, Any] = {"id": coid, "venue_order_id": row.get("venue_order_id"),
+                               "market": row["market"], "side": row["side"],
+                               "refused": None, "sent": False, "terminal": False,
+                               "filled": ZERO, "cancel_error": None}
+        if row["state"] in TERMINAL:
+            out["terminal"] = True
+            return out
+        vid = row.get("venue_order_id")
+        if not vid:
+            out["refused"] = "NO_VENUE_ORDER_ID"
+            return out
+        if self.transport is None:
+            out["refused"] = "TRANSPORT_MISSING"
+            return out
+        sent_at = _parse_utc(row.get("cancel_sent_at"))
+        due = (sent_at is None or row.get("cancel_error") is not None
+               or now is None
+               or (now - sent_at).total_seconds() >= CANCEL_RESEND_S)
+        if due:
+            row["cancel_requested"] = True
+            row["cancel_sent_at"] = now.isoformat() if now is not None else None
+            try:
+                self.transport.cancel(vid, market_slug=row["market"])
+                row["cancel_error"] = None
+            except Exception as exc:                           # noqa: BLE001
+                # not a failure yet: the venue may already have retired it
+                row["cancel_error"] = type(exc).__name__
+            out["sent"], out["cancel_error"] = True, row["cancel_error"]
+        res = self._read(coid, fills)
+        out["terminal"], out["filled"] = res["terminal"], res["filled"]
+        out["state"], out["read_error"] = row["state"], res["error"]
+        return out
+
+    def _cancel_pending(self, market: str) -> List[str]:
+        """Our orders in `market` asked to cancel and not yet read terminal."""
+        return [c for c, r in sorted(self._ledger["orders"].items())
+                if r["market"] == market and r["state"] in OPEN
+                and r.get("cancel_requested")]
+
+    # --------------------------------------------------------------- place
+
+    @staticmethod
+    def _order_fault(order: Mapping[str, Any],
+                     taker_ok: bool = False) -> Optional[str]:
+        """Why this PLACE can never be sent by this adapter, or None.
+
+        `taker_ok` defaults False, so every existing caller keeps the
+        unconditional maker-only block. It is True only when the env
+        switch is on, the order is a COMPLETION, and its all-in pair
+        economics passed against executable depth -- see
+        `completion_taker_fault`. The standing envelope refuses a
+        crossing order separately in `may_submit`, so this is one of
+        three gates and not the only one.
+        """
+        if order.get("post_only") is not True and not taker_ok:
+            return "TAKER_NEVER_SENT"
+        if order.get("intent") != "BUY":
+            return "ONLY_MAKER_BUY_SENT"
+        if order.get("side") not in C.SIDES:
+            return "SIDE_UNREADABLE"
+        price, qty = _dec(order.get("price")), _dec(order.get("qty"))
+        if price is None or qty is None:
+            return "ORDER_UNREADABLE"
+        if not (PRICE_MIN <= price <= PRICE_MAX) or price % CENT != 0:
+            return "PRICE_OFF_GRID"
+        if qty < MIN_QTY:
+            return "QTY_BELOW_MIN"
+        if qty % CENT != 0:
+            return "QTY_OFF_GRID"
+        return None
+
+    def _place(self, market: str, order: Mapping[str, Any],
+               now: Optional[dt.datetime], report: Dict[str, Any]) -> None:
+        def refuse(why: str, **more: Any) -> None:
+            report["refused"].append(dict(more, order=dict(order), reason=why))
+            if why in CAMPAIGN_TERMINAL_REFUSALS \
+                    and getattr(self, "_campaign_terminal", None) is None:
+                _d = more.get("detail") if isinstance(
+                    more.get("detail"), Mapping) else {}
+                self._campaign_terminal = {
+                    "reason": why, "campaign_id": _d.get("campaign_id"),
+                    "loss_basis": _d.get("loss_basis"),
+                    "gross_lost_usd": _d.get("gross_lost_usd"),
+                    "gross_room_usd": _d.get("gross_room_usd"),
+                    "max_loss_usd": _d.get("max_loss_usd"),
+                    "market": market,
+                    "at": now.isoformat() if now is not None else None,
+                    "logged": False}
+            #: SUBMIT_UNCERTAIN is logged at the venue call with its cause
+            if why != "SUBMIT_UNCERTAIN" and submit_evidence_log_on():
+                try:
+                    emit_submit_evidence(SUBMIT_OUTCOME_GUARD_REFUSED, {
+                        "market": market,
+                        "client_order_id": more.get("client_order_id"),
+                        "side": order.get("side"),
+                        "price": str(order.get("price")),
+                        "qty": str(order.get("qty")),
+                        "post_only": order.get("post_only"),
+                        "refusal": why,
+                        **_accum_evidence_fields(order)},
+                        getattr(self, "_step_id", None),
+                        getattr(self, "_accum_arm", None))
+                except Exception:                              # noqa: BLE001
+                    pass
+
+        #: THE CROSSING PERMISSION, computed here and nowhere else. A
+        #: maker order never reaches any of this. Held inventory comes
+        #: from our OWN ledger so the first leg's cost cannot be supplied
+        #: by the caller.
+        #: ONLY A COMPLETION ENTERS THE NEW PATH. Any other crossing order
+        #: -- a SELL, an exit, a flip, a taker entry -- falls through to
+        #: `_order_fault` and keeps its original TAKER_NEVER_SENT refusal,
+        #: unchanged. Narrowing it here rather than inside the gate keeps
+        #: every pre-existing refusal reason exactly as it was.
+        taker_ok = False
+        if (order.get("post_only") is not True
+                and str(order.get("reason")) in TAKER_COMPLETION_REASONS):
+            if not taker_completion_allowed():
+                return refuse("TAKER_COMPLETION_DISABLED")
+            if not isinstance(order.get("book"), Mapping):
+                #: THE BOOK THIS STEP WAS PRICED ON, from the step itself
+                #: and never from the caller: the completing side's offer
+                #: (DOWN's is 1 - UP's bid), its displayed size and age.
+                order = dict(order, book=completion_book(
+                    order.get("side"), getattr(self, "_step_book", None)))
+            inv = self.inventory(market)
+            opp = C.DOWN if order.get("side") == C.UP else C.UP
+            leg = inv.get(opp) or {}
+            held_qty = _dec(leg.get("qty")) or ZERO
+            want = _dec(order.get("qty")) or ZERO
+            #: DEAREST-LOT basis for exactly the quantity being completed
+            basis = self.dearest_basis(market, opp, want)
+            #: our own working quantity on the COMPLETING side
+            working = sum((o["qty"] for o in self._resting(market, now)
+                           if o.get("side") == order.get("side")), ZERO)
+            tf = completion_taker_fault(order, held_qty, basis, working)
+            if tf:
+                return refuse(tf)
+            taker_ok = True
+        elif (order.get("post_only") is not True
+              and str(order.get("reason")) == C.RECOVERY_REASON):
+            #: THE OPT-IN RECOVERY CROSS, under its OWN switch and its own
+            #: checks on our own ledger. Off unless
+            #: L5_BTC5M_RECOVERY_TAKER=YES; the envelope's taker_allowed
+            #: is still required separately by `may_submit`.
+            if not recovery_taker_allowed():
+                return refuse("RECOVERY_TAKER_DISABLED")
+            _rbook = order.get("book") if isinstance(
+                order.get("book"), Mapping) else completion_book(
+                    order.get("side"), getattr(self, "_step_book", None))
+            working = sum((o["qty"] for o in self._resting(market, now)
+                           if o.get("side") == order.get("side")), ZERO)
+            tf = recovery_taker_fault(
+                order, self.inventory(market), working, _rbook,
+                self.params.straddle_recovery_max_usd,
+                max(self.params.straddle_recovery_fee_coef,
+                    taker_fee_coef_floor() or ZERO),
+                self.params.straddle_recovery_depth_haircut)
+            if tf:
+                return refuse(tf)
+            taker_ok = True
+        fault = self._order_fault(order, taker_ok)
+        if fault:
+            return refuse(fault)
+        #: POST-ONLY GUARD ON THE AUTHENTICATED BOOK; see
+        #: `auth_post_only_guard`.
+        _, _gref, _ = auth_post_only_guard(
+            order, getattr(self, "_step_book", None))
+        if _gref:
+            return refuse(_gref)
+        side, price, qty = order["side"], _dec(order["price"]), _dec(order["qty"])
+        slot = order.get("slot") or 0
+        coid = self.coid(market, self._seq(market), side, price, qty, slot)
+        if coid in self._ledger["orders"]:
+            return refuse("DUPLICATE_INTENT", client_order_id=coid)
+        pending = self._cancel_pending(market)
+        if pending:
+            return refuse("CANCEL_PENDING", waiting_on=pending)
+        if len(self.live_orders()) >= self.max_live_orders:
+            return refuse("MAX_LIVE_ORDERS")
+        exp = C.exposure(self.inventory(market), self._resting(market, now))
+        notional = price * qty
+        if exp is None:
+            return refuse("EXPOSURE_UNREADABLE")
+        #: OPENINGS ONLY. A hedge/completion REDUCES risk, and refusing it
+        #: would convert held inventory into inventory that cannot be
+        #: closed -- the same asymmetry the sports lane's
+        #: is_completion_stage draws. `klass` is computed below for the
+        #: authorization claim; the cheap structural test is whether this
+        #: order buys the side we are already long.
+        if not self._reduces_exposure(market, side, qty):
+            _mer = measured_entry_refusal()
+            if _mer:
+                return refuse(_mer)
+            #: A CONFIGURED CLIP THAT CANNOT BE HONOURED REFUSES, rather than
+            #: silently reverting to the $0.10 default -- which, for a value
+            #: BELOW the floor, traded 125x the size that was asked for.
+            #: Openings only: a completion or hedge reduces risk and must not
+            #: be blocked by the size of an entry it is not.
+            _cur = clip_usd_refusal(
+                STRADDLE_CLIP_MAX_USD
+                if self.params.entry_mode == C.STRADDLE else CLIP_MAX_USD)
+            if _cur:
+                return refuse(_cur)
+        _wcap, _wbad = window_order_cap()
+        if (_wcap is not None or _wbad) and not self._reduces_exposure(
+                market, side, qty):
+            if _wbad:
+                return refuse(_wbad, env=WINDOW_ORDER_CAP_ENV)
+            _sent = sum(1 for r in self._ledger["orders"].values()
+                        if r.get("market") == market)
+            if _sent >= _wcap:
+                return refuse("WINDOW_ORDER_CAP", sent=_sent, cap=_wcap,
+                              note="orders that reduce unmatched inventory "
+                                   "are not refused by this ceiling")
+        if exp["total_exposure_usd"] + notional > self.params.max_exposure_usd:
+            return refuse("BTC5M_EXPOSURE_CAP",
+                          exposure_usd=exp["total_exposure_usd"],
+                          cap_usd=self.params.max_exposure_usd)
+        _rc = getattr(self, "_step_ceiling", None)
+        if _rc is not None and exp["total_exposure_usd"] + notional > _rc \
+                and not (exp.get("unmatched_side")
+                         and str(side) != str(exp.get("unmatched_side"))
+                         and _dec(qty) is not None
+                         and _dec(qty) <= exp.get("unmatched_qty", ZERO)):
+            #: THE ROOM-BOUND CEILING of this step (min of the approved
+            #: ceiling and the account's remaining loss room). Only an
+            #: order that completes unmatched inventory -- and lowers the
+            #: worst case -- may pass it.
+            return refuse("BTC5M_ROOM_CEILING",
+                          exposure_usd=exp["total_exposure_usd"],
+                          cap_usd=_rc)
+        intent = {"client_order_id": coid, "market": market, "side": side,
+                  "price": _s(price), "qty": _s(qty), "mode": "MAKER",
+                  "post_only": True, "action": "BUY",
+                  "reason": order.get("reason")}
+        if taker_ok:
+            #: THE CROSS MUST BE SENT AS ONE. The intent was hard-coded
+            #: MAKER/post_only, so a completion that passed every taker
+            #: gate still reached the venue as post-only at or through
+            #: the offer -- rejected, never filled -- and `may_submit`
+            #: judged it as maker, never consulting the envelope's
+            #: taker_allowed. `taker_ok` is True only for a
+            #: STRADDLE_COMPLETION that passed `completion_taker_fault`,
+            #: or an opt-in STRADDLE_RECOVERY that passed
+            #: `recovery_taker_fault`.
+            intent.update(mode="TAKER", post_only=False)
+        blocked = self.arming_refusal(market, now)
+        if blocked:
+            report["would_submit"].append(dict(intent, blocked_by=blocked))
+            return None
+        cap = account_cap()
+        if cap is None:
+            return refuse("ACCOUNT_CAP_UNSET_OR_UNREADABLE")
+        lanes = account_lanes()
+        lcap = lane_cap()
+        if lanes is None or lcap is None:
+            return refuse("ACCOUNT_LANES_UNREADABLE",
+                          lanes_raw=str(os.environ.get(ACCOUNT_LANES_ENV, "")))
+        acct = self.account_exposure()
+        report["exposure"]["account"] = acct
+        if acct["unknown"]:
+            return refuse("ACCOUNT_STATE_UNKNOWN", detail=acct["unknown_reason"])
+        mode = foreign_exposure_mode()
+        report["exposure"]["foreign_mode"] = mode
+        if mode == FOREIGN_REPORTED:
+            #: OUR exposure against the owner's ceiling, and the venue's own
+            #: buying power against what we are about to commit. Foreign
+            #: inventory is reported above and charged to nobody here.
+            #: THIS LANE'S SHARE, not the whole ceiling. `own_usd` is read
+            #: from this lane's own ledger and sees none of its siblings'
+            #: inventory, so checking it against the undivided cap let
+            #: every lane claim the account independently. The CHARGED
+            #: branch below keeps the undivided cap on purpose: there a
+            #: sibling lane IS foreign inventory and is already counted.
+            report["exposure"]["account_lanes"] = lanes
+            report["exposure"]["lane_cap_usd"] = _s(lcap)
+            if acct["own_usd"] + notional > lcap:
+                return refuse("ACCOUNT_EXPOSURE_CAP",
+                              total_usd=acct["own_usd"], cap_usd=lcap,
+                              account_cap_usd=_s(cap), account_lanes=lanes,
+                              foreign_mode=mode,
+                              other_usd_reported=_s(acct["other_usd"]))
+            bp = _buying_power(self.transport)
+            report["exposure"]["buying_power_usd"] = (None if bp is None
+                                                      else _s(bp))
+            if bp is None:
+                return refuse("ACCOUNT_CASH_UNREADABLE")
+            if acct["own_usd"] + notional > bp:
+                return refuse("ACCOUNT_CASH_SHORT",
+                              own_usd=_s(acct["own_usd"]),
+                              buying_power_usd=_s(bp))
+        elif acct["total_usd"] + notional > cap:
+            return refuse("ACCOUNT_EXPOSURE_CAP", total_usd=acct["total_usd"],
+                          other_usd=acct["other_usd"], cap_usd=cap)
+        # THE AUTHORIZATION CLAIM. The owner's approval for THIS 5-minute
+        # window, the strategy's own exposure and day-result limits from
+        # that approval, the shared submission budgets, and this order's
+        # single-use lock -- created and fsynced before anything is sent,
+        # and never returned by a cancel, a fill, a restart or a rejection.
+        # A refusal sends nothing and writes no order row.
+        klass, reducing = self._order_class(market, side, qty)
+        #: THE ACCOUNT-LEVEL AGGREGATE (owner direction 2026-12-07), OFF
+        #: unless L5_ACCOUNT_AGGREGATE_RESERVATION=1. Every other lane on
+        #: the account must be readable, fresh, on the same cap and split
+        #: and inside its own share, and this lane's resting, uncertain
+        #: and filled dollars plus this order must fit both its share and
+        #: -- with the other lanes' -- the account cap
+        #: (`l5_account_canonical.aggregate_gate`). It can only refuse:
+        #: every check above and the reservation below are unchanged. An
+        #: order that reduces exposure is not held up by another lane's
+        #: record.
+        #:
+        #: THIS MODULE STILL READS NOTHING OVER THE NETWORK. The verdict is
+        #: a callable the runner hands in (`account_aggregate`), as the
+        #: transport is; with the switch on and no callable there is no
+        #: verdict, and no verdict refuses.
+        if account_aggregate_on() and not reducing:
+            _fn = getattr(self, "account_aggregate", None)
+            try:
+                _agg = _fn(self._own_exposure_by_state(), notional, now) \
+                    if callable(_fn) else {"ok": False, "reason": "NOT_WIRED"}
+            except Exception as exc:                           # noqa: BLE001
+                _agg = {"ok": False,
+                        "reason": "VERDICT_RAISED:%s" % type(exc).__name__}
+            if not isinstance(_agg, Mapping):
+                _agg = {"ok": False, "reason": "VERDICT_UNREADABLE"}
+            report["exposure"]["account_aggregate"] = {
+                k: v for k, v in _agg.items() if k != "ok"}
+            if _agg.get("ok") is not True:
+                return refuse("ACCOUNT_AGGREGATE:%s" % _agg.get("reason"),
+                              detail={k: v for k, v in _agg.items()
+                                      if k not in ("ok", "reason")})
+        #: THE STANDING ENVELOPE, when one is configured. Checked BEFORE
+        #: the reservation because it has no side effect: a scope or
+        #: daily-loss refusal then leaks no hold. It enforces what the
+        #: reservation cannot -- which strategy, which market, which
+        #: DEPLOYMENT, maker-only, the per-market ceiling, and the
+        #: worst-case daily loss counting realized losses PLUS everything
+        #: already at risk PLUS this order.
+        #:
+        #: THE ACCOUNT-WIDE FIGURE IT JUDGES IS THE SHARED RESERVATION's,
+        #: not this lane's ledger: that is the whole point, since this
+        #: lane's books cannot see its siblings.
+        #:
+        #: An envelope that is absent leaves the bounded path exactly as
+        #: it was; one that is present and UNUSABLE refuses.
+        env_raw = os.environ.get(PMODE.ENVELOPE_ENV)
+        if env_raw is not None and str(env_raw).strip():
+            agg = RESV.aggregate()
+            if not agg.get("ok"):
+                return refuse("SHARED_RESERVATION:%s" % agg.get("reason"))
+            gate = PMODE.may_submit(
+                market=market, strategy=_strategy_of(order),
+                post_only=intent.get("post_only"),
+                notional_usd=notional,
+                market_exposure_usd=exp["total_exposure_usd"],
+                aggregate_exposure_usd=agg["usd"],
+                day_realized_usd=self.day_settled_pnl(now),
+                now=now)
+            report["exposure"]["envelope"] = {
+                k: v for k, v in gate.items() if k != "ok"}
+            if not gate.get("ok"):
+                return refuse("ENVELOPE:%s" % gate.get("reason"),
+                              client_order_id=coid,
+                              detail={k: v for k, v in gate.items()
+                                      if k not in ("ok", "reason")})
+        #: AFTER THE OWNER'S CLAIM, BEFORE THE VENUE. Authorization
+        #: precedes risk: shared budget is not spent on an order
+        #: nobody authorized. The cost is that a full budget burns
+        #: one single-use claim, which is bounded and shows in the
+        #: submission budget -- the other order would consume the
+        #: budget on unauthorized attempts instead.
+        #: THE ACCOUNT-WIDE RESERVATION, and the only place every lane
+        #: meets. The four lanes are separate processes with separate
+        #: ledgers, so `own_usd` above is this lane's alone: four lanes
+        #: each clearing a $10 cap against their own books commit $40
+        #: between them. This takes the worst case -- the WHOLE outlay,
+        #: because a losing contract pays nothing -- out of one shared
+        #: budget under an exclusive lock, before the venue is called.
+        #:
+        #: It is released by syncing to this ledger each step, never by a
+        #: timer: an order whose outcome is unknown keeps holding its
+        #: risk, because an uncertain order IS exposure.
+        #: THE CAP THE HOLD ENFORCES IS THE EFFECTIVE ONE, and this is
+        #: the difference between a bound and a hope.
+        #:
+        #: OBSERVED in the four-process test: `may_submit` checks the
+        #: worst-case daily loss against an aggregate it READ A MOMENT
+        #: AGO, outside the lock. Four lanes each passed that check on a
+        #: stale figure and together reserved $8 against a $5 daily-loss
+        #: budget. Every individual check was correct and the collective
+        #: result was not.
+        #:
+        #: So the daily-loss room is folded into the cap the RESERVATION
+        #: enforces, where it is evaluated under the same exclusive hold
+        #: as the aggregate. Only then is "$5 daily loss" a ceiling on
+        #: worst-case loss rather than a statement about settled losses.
+        _cap, _why = self._reservation_cap(market, now, report["exposure"])
+        if _why is not None:
+            return refuse(_why[0], client_order_id=coid,
+                          **({} if _why[1] is None else {"detail": _why[1]}))
+        #: THE CLAIM COMES AFTER EVERY SIDE-EFFECT-FREE GUARD (exec
+        #: hygiene, 2026-12-10). Observed live: once the campaign loss halt
+        #: was exhausted, each step's refused opening still consumed one
+        #: OPEN ticket (44->150 over 15 minutes) until
+        #: OPEN_BUDGET_EXHAUSTED, although nothing reached the venue. The
+        #: envelope, daily-loss and campaign checks above have no side
+        #: effect, so a refusal there now spends no ticket. The claim still
+        #: precedes the reservation, the ledger row and the POST.
+        try:
+            claim = AUTH.claim_btc5m_submission(
+                market, coid,
+                {"side": side, "price": _s(price), "qty": _s(qty),
+                 "reason": order.get("reason")},
+                worst_case_usd=exp["total_exposure_usd"] + notional,
+                day_realized_usd=self.day_settled_pnl(now),
+                klass=klass, reducing=reducing, now=now)
+        except AUTH.Refused as exc:
+            return refuse("AUTHORIZATION:%s" % exc.reason,
+                          client_order_id=coid, klass=klass,
+                          detail=exc.detail)
+        except Exception as exc:                               # noqa: BLE001
+            return refuse("AUTHORIZATION_UNAVAILABLE", client_order_id=coid,
+                          detail=type(exc).__name__)
+        resv = RESV.reserve(lane=STRATEGY, key=coid, usd=notional,
+                            now=now, cap_usd=_cap)
+        report["exposure"]["reservation"] = {
+            k: v for k, v in resv.items() if k != "ok"}
+        if not resv.get("ok"):
+            return refuse("SHARED_RESERVATION:%s" % resv.get("reason"),
+                          client_order_id=coid,
+                          detail={k: v for k, v in resv.items()
+                                  if k not in ("ok", "reason")})
+        # THE LEDGER NEXT. If this write fails nothing is sent.
+        self._ledger["orders"][coid] = {
+            "client_order_id": coid, "market": market, "side": side,
+            "price": _s(price), "qty": _s(qty), "venue_order_id": None,
+            "state": NEW, "filled_qty": "0", "filled_cost": "0",
+            "created_at": now.isoformat() if now is not None else None,
+            "reason": order.get("reason"), "slot": int(slot),
+            "klass": klass, "claim_sid": claim.get("sid"),
+            #: WHICH STRATEGY BOUGHT THIS. On the durable order row, not
+            #: in memory, so attribution survives a restart -- and on the
+            #: ORDER rather than the inventory aggregate, so a partial
+            #: fill attributes exactly what filled and a fill that races a
+            #: cancel attributes to whoever placed it.
+            "strategy": _strategy_of(order),
+            #: what this lane SENT, for the per-order record. The intent
+            #: is the only thing handed to the transport.
+            "post_only": intent.get("post_only"),
+            "mode": intent.get("mode")}
+        if order.get("reason") == C.RECOVERY_REASON \
+                and isinstance(order.get("recovery"), Mapping):
+            #: the opt-in recovery's own record: kind (MAKER / TAKER),
+            #: class, mid and fee at send, expected cost and worst-case
+            #: improvement. Only on recovery rows, so OFF is unchanged.
+            self._ledger["orders"][coid]["recovery"] = {
+                str(k): str(v) for k, v in order["recovery"].items()}
+        if not self._save_or_halt():
+            del self._ledger["orders"][coid]
+            return refuse("LEDGER_WRITE_FAILED")
+        _ev_on = submit_evidence_log_on()
+        _t_send = dt.datetime.now(dt.timezone.utc).timestamp() if _ev_on else 0.0
+
+        def _evidence(outcome: str, ack: Any, **extra: Any) -> None:
+            if not _ev_on:
+                return
+            try:
+                doc = submit_evidence_doc(
+                    market, coid, intent, getattr(self, "_step_book", None),
+                    _t_send, dt.datetime.now(dt.timezone.utc).timestamp(), ack)
+                doc.update(extra)
+                doc.update(_accum_evidence_fields(order))
+                emit_submit_evidence(outcome, doc,
+                                     getattr(self, "_step_id", None),
+                                     getattr(self, "_accum_arm", None))
+            except Exception:                                  # noqa: BLE001
+                pass
+
+        try:
+            ack = self.transport.submit(dict(intent))
+        except Exception as exc:                               # noqa: BLE001
+            # sent or not, we cannot tell. Never sent again.
+            if _ev_on:
+                _evidence(SUBMIT_OUTCOME_TIMEOUT if _is_timeout(exc)
+                          else SUBMIT_OUTCOME_EXCEPTION, None,
+                          exc_type=type(exc).__name__,
+                          exc_message=safe_exception_text(exc))
+            self._uncertain(coid, "SUBMIT_RAISED:%s" % type(exc).__name__)
+            self._save_or_halt()
+            return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
+                          detail=type(exc).__name__)
+        vid = None
+        if isinstance(ack, Mapping):
+            vid = _first(ack, ("order_id", "id", "orderId"))
+            if vid is None and isinstance(ack.get("order"), Mapping):
+                vid = _first(ack["order"], ("id", "order_id", "orderId"))
+        if _ev_on:
+            _evidence(SUBMIT_OUTCOME_ACCEPTED if vid
+                      else SUBMIT_OUTCOME_VENUE_REJECTED, ack,
+                      venue_order_id=str(vid) if vid else None,
+                      ack_type=type(ack).__name__)
+        if not vid:
+            self._uncertain(coid, "SUBMIT_RETURNED_NO_ORDER_ID")
+            self._save_or_halt()
+            return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
+                          detail="NO_ORDER_ID")
+        row = self._ledger["orders"][coid]
+        row["venue_order_id"], row["state"] = str(vid), LIVE
+        self._save_or_halt()
+        report["placed"].append(dict(intent, venue_order_id=str(vid)))
+        return None
+
+    # ---------------------------------------------------------------- step
+
+    def effective_params(self, ceiling_usd: Any = None) -> "C.Params":
+        """The controller's parameters with the ceiling that actually binds.
+
+        The controller budgets entries against `max_exposure_usd`; left at
+        its $5.00 default under a $0.45 account cap, entries could use the
+        whole real cap and leave nothing for the completing order, which
+        `_place` would then refuse. So the controller is given the smallest
+        of: its own ceiling, the account cap (`L5_ACCOUNT_MAX_EXPOSURE_USD`)
+        and the caller's approved ceiling for this window, and it reserves
+        the completion cost inside that ("COMPLETION" mode). This only ever
+        LOWERS the budget the controller plans with; every hard check in
+        `_place` (strategy cap, account-wide cap, the authorization claim)
+        is unchanged and still applies to each order."""
+        eff = self.params.max_exposure_usd
+        for c in (account_cap(), _dec(ceiling_usd)):
+            if c is not None:
+                eff = min(eff, c)
+        over: Dict[str, Any] = {"max_exposure_usd": max(ZERO, eff)}
+        mode = entry_mode()
+        if mode == C.ACCUMULATE:
+            # FAVORITE ACCUMULATION. A directional inventory: no completing
+            # order is ever placed, so there is nothing to reserve for and
+            # entries may use the whole binding ceiling. The ceiling itself
+            # is NOT raised -- it is still the smallest of the adapter's
+            # own, the account cap and the owner's approved figure, and the
+            # worst case of a one-sided book is exactly that ceiling, which
+            # is what the runner already checks against the account's loss
+            # room before it arms.
+            over.update(entry_mode=C.ACCUMULATE, hedge_enabled=False,
+                        reserve_mode="NONE",
+                        clip_usd=clip_usd(self.params.clip_usd),
+                        max_resting_entries=max_resting_entries(
+                            self.params.max_resting_entries))
+        elif mode == C.STRADDLE:
+            # FIXED TWO-SIDED LIMITS. No favorite, no band, no requote, and
+            # no completion: both legs are opened deliberately, so there is
+            # nothing to reserve for. The price is NOT derived from the
+            # book -- that is the point, since a fixed limit cannot drift
+            # and the pair cost is therefore known before either leg fills.
+            # `hedge_enabled` stays False ON PURPOSE even when a
+            # completion is configured. The hedge path CANCELS anything on
+            # the hedge side that is not at its own price, which would kill
+            # the cheap rung; measured on 183 windows that is worse than
+            # doing nothing (-1.33 c/window against +2.86). The completion
+            # below is additive and lives in the straddle branch instead.
+            over.update(entry_mode=C.STRADDLE, hedge_enabled=False,
+                        reserve_mode="NONE",
+                        #: THE GATE'S RATES, which had no reader and so
+                        #: refused the mode on every step. Still refusing
+                        #: unless the owner sets them.
+                        straddle_p_pair_natural=straddle_probability(
+                            STRADDLE_P_PAIR_NATURAL_ENV,
+                            self.params.straddle_p_pair_natural),
+                        straddle_p_complete=straddle_probability(
+                            STRADDLE_P_COMPLETE_ENV,
+                            self.params.straddle_p_complete),
+                        straddle_p_lone_win=straddle_probability(
+                            STRADDLE_P_LONE_WIN_ENV,
+                            self.params.straddle_p_lone_win),
+                        straddle_fee_per_share=straddle_fee_per_share(
+                            self.params.straddle_fee_per_share),
+                        straddle_min_ev_per_share=straddle_min_ev_per_share(
+                            self.params.straddle_min_ev_per_share),
+                        straddle_completion_pair_cost=completion_pair_cost(
+                            self.params.straddle_completion_pair_cost),
+                        #: HOW that completion is executed. Driven by the
+                        #: SAME owner switches as the adapter's crossing
+                        #: gate on purpose: one variable to set, two
+                        #: independent places that enforce it. The
+                        #: controller decides against the book it was
+                        #: given; `completion_taker_fault` re-verifies
+                        #: against the live book at submit time with its
+                        #: own depth haircut and notional cap, and either
+                        #: refusing is enough to keep the order resting.
+                        #: BOOK-RELATIVE PLACEMENT. Readers exist so
+                        #: these cannot sit at their dataclass defaults
+                        #: forever -- the defect that kept the entry-EV
+                        #: rates unset and the late favourite silent.
+                        inventory_ranking_enabled=(
+                            inventory_ranking_enabled(
+                                self.params.inventory_ranking_enabled)),
+                        ranker_vacuous_hold_falls_back=(
+                            ranker_vacuous_hold_falls_back(
+                                self.params
+                                .ranker_vacuous_hold_falls_back)),
+                        max_completion_ev_giveup_usd=(
+                            completion_ev_giveup_usd(
+                                self.params.max_completion_ev_giveup_usd)),
+                        straddle_book_relative=straddle_book_relative(
+                            self.params.straddle_book_relative),
+                        straddle_join_ticks=straddle_join_ticks(
+                            self.params.straddle_join_ticks),
+                        straddle_pair_ceiling=straddle_pair_ceiling(
+                            self.params.straddle_pair_ceiling),
+                        straddle_completion_reserve=(
+                            straddle_completion_reserve(
+                                self.params.straddle_completion_reserve)),
+                        straddle_fill_model_measured=(
+                            straddle_fill_model_measured(
+                                self.params.straddle_fill_model_measured)),
+                        completion_cross_enabled=taker_completion_allowed(),
+                        straddle_payoff_gate=straddle_payoff_gate(),
+                        straddle_below_ticks=straddle_below_ticks(
+                            self.params.straddle_below_ticks),
+                        straddle_payoff_as=straddle_payoff_as(
+                            self.params.straddle_payoff_as),
+                        taker_fee_coef=max(
+                            self.params.taker_fee_coef,
+                            taker_fee_coef_floor() or ZERO),
+                        completion_cross_slippage_ticks=taker_slippage_ticks(),
+                        completion_cross_min_margin=taker_min_margin(),
+                        straddle_price=straddle_price(
+                            self.params.straddle_price),
+                        straddle_rungs=straddle_rungs(
+                            self.params.straddle_rungs),
+                        #: THE REPETITION BOUNDS RIDE HERE for the same
+                        #: reason the late-favorite's four do: a param
+                        #: with no env reader sits at its dataclass
+                        #: default forever, and "refused every time"
+                        #: reads identically to "no opportunity" in a log.
+                        straddle_repeat_enabled=straddle_repeat_enabled(
+                            self.params.straddle_repeat_enabled),
+                        straddle_max_side_usd=straddle_max_side_usd(
+                            self.params.straddle_max_side_usd),
+                        straddle_max_unmatched_usd=(
+                            straddle_max_unmatched_usd(
+                                self.params.straddle_max_unmatched_usd)),
+                        straddle_reprice_ticks_per_clip=(
+                            straddle_reprice_ticks(
+                                self.params.straddle_reprice_ticks_per_clip)),
+                        straddle_one_sided_control=(
+                            straddle_one_sided_control(
+                                self.params.straddle_one_sided_control)),
+                        straddle_max_completed_pair_cost=(
+                            straddle_max_completed_pair_cost(
+                                self.params.straddle_max_completed_pair_cost)),
+                        straddle_ev_basis=straddle_ev_basis(
+                            self.params.straddle_ev_basis),
+                        straddle_fill_edge_per_share=(
+                            straddle_fill_edge_per_share(
+                                self.params.straddle_fill_edge_per_share)),
+                        straddle_pace_side_cap=straddle_pace_side_cap(
+                            self.params.straddle_pace_side_cap),
+                        straddle_payoff_sizing=straddle_payoff_sizing(),
+                        straddle_unified_sizing=straddle_unified_sizing(),
+                        straddle_trajectory_dip_usd=(
+                            straddle_trajectory_dip_usd()
+                            if straddle_unified_sizing() else D("0")),
+                        straddle_trajectory_lock_preserve=(
+                            straddle_trajectory_lock_preserve()),
+                        straddle_trajectory_lock_min_usd=(
+                            straddle_trajectory_lock_min_usd()),
+                        straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
+                        straddle_extend_cutoff_s=(
+                            straddle_extend_cutoff_s()),
+                        action_eval=action_eval_on(),
+                        straddle_completion_max_depth_ticks=(
+                            straddle_completion_max_depth_ticks()),
+                        straddle_open_offset_ticks=(
+                            straddle_open_offset_ticks()),
+                        straddle_stop_adding_below_cost=(
+                            straddle_stop_adding_below_cost(
+                                self.params.straddle_stop_adding_below_cost)),
+                        straddle_stop_adding_heavy_underdog=(
+                            straddle_stop_adding_heavy_underdog(
+                                self.params
+                                .straddle_stop_adding_heavy_underdog)),
+                        straddle_heavy_underdog_margin=(
+                            straddle_heavy_underdog_margin(
+                                self.params.straddle_heavy_underdog_margin)),
+                        straddle_recovery_mode=straddle_recovery_mode(),
+                        straddle_recovery_pair_cap_exempt=(
+                            recovery_pair_cap_exempt()),
+                        straddle_entry_bid_min=straddle_entry_bid_band(
+                            (self.params.straddle_entry_bid_min,
+                             self.params.straddle_entry_bid_max))[0],
+                        straddle_entry_bid_max=straddle_entry_bid_band(
+                            (self.params.straddle_entry_bid_min,
+                             self.params.straddle_entry_bid_max))[1],
+                        straddle_requote_ticks=straddle_requote_ticks(
+                            self.params.straddle_requote_ticks),
+                        straddle_max_window_loss_usd=(
+                            straddle_max_window_loss_usd(
+                                self.params.straddle_max_window_loss_usd)),
+                        straddle_leg_max_age_s=straddle_leg_max_age_s(
+                            self.params.straddle_leg_max_age_s),
+                        clip_usd=clip_usd(self.params.clip_usd,
+                                          STRADDLE_CLIP_MAX_USD),
+                        #: THE LATE-FAVORITE RIDES IN THIS BRANCH, because
+                        #: `decide()` evaluates it inside the straddle arm
+                        #: and the arbiter chooses between the two. Without
+                        #: these four it is evaluated and refuses every
+                        #: time, which reads identically to "no
+                        #: opportunity" in a log.
+                        late_favorite_window_s=late_favorite_window_s(
+                            self.params.late_favorite_window_s),
+                        late_favorite_clip_usd=late_favorite_clip_usd(
+                            self.params.late_favorite_clip_usd),
+                        late_favorite_min_edge_per_share=(
+                            late_favorite_min_edge_per_share(
+                                self.params.late_favorite_min_edge_per_share)),
+                        late_favorite_fee_per_share=late_favorite_fee_per_share(
+                            self.params.late_favorite_fee_per_share))
+        else:
+            over.update(entry_mode=C.EDGE_GATED, reserve_mode="COMPLETION")
+        return type(self.params)(**dict(vars(self.params), **over))
+
+    def stop(self, *, reason: Any, now: Optional[dt.datetime] = None
+             ) -> Dict[str, Any]:
+        """The operator STOP. Latch first, then unwind. IDEMPOTENT.
+
+        THE LATCH IS WRITTEN BEFORE ANYTHING IS CANCELLED, and the order
+        matters more than it looks. Cancellation talks to a venue and can
+        fail, hang or race a fill; if the latch came second, a STOP whose
+        cancels failed would leave a lane still able to submit. Latching
+        first means the worst case is "stopped with orders we could not
+        withdraw" -- bad, and visible -- rather than "still trading".
+        The latch is durable, so it survives the restart that a hung
+        cancel might otherwise invite.
+
+        IT NEVER BELIEVES A CANCEL REQUEST. `_cancel` sends by exact
+        venue id and then RE-READS the order; only the re-read decides,
+        and a fill that beat the cancel is booked by that same re-read.
+        So a partial fill or a fill racing the cancellation is reconciled
+        rather than lost, and an order the venue will not confirm
+        terminal is reported as still open instead of assumed gone.
+
+        HOLDS ARE NOT RELEASED BY STOPPING. An order whose state is
+        uncertain, and inventory that has not settled, both still carry
+        risk; freeing their budget here would let a restart re-spend
+        money that is still at stake. `sync_reservation` releases only
+        what the ledger shows is genuinely finished.
+
+        FAILS CLOSED. `ok` is True only when every order of ours reached
+        a terminal state AND the latch was written. Anything else leaves
+        `ok` False with the orders named, and the lane stays latched.
+        """
+        at = _utc(now) if now is not None else self._now()
+        latched = PMODE.write_state(PMODE.STOPPED, why=reason, now=at)
+        out: Dict[str, Any] = {
+            "ok": False, "latched": bool(latched.get("ok")),
+            "latch_reason": latched.get("reason"),
+            "cancelled": [], "still_open": [], "refused": [],
+            "fills_during_stop": [], "reservation": None,
+            "label": ("STOP latches first and never treats a cancel request "
+                      "as a confirmed cancellation: only the re-read of each "
+                      "order decides, and holds stay on anything still at "
+                      "risk")}
+        fills: List[Dict[str, Any]] = []
+        #: a snapshot, because cancelling mutates the ledger as it goes
+        open_now = [c for c, r in sorted(self._ledger["orders"].items())
+                    if r.get("state") in OPEN]
+        for coid in open_now:
+            res = self._cancel(coid, at, fills)
+            if res.get("refused"):
+                out["refused"].append({"id": coid,
+                                       "reason": res["refused"]})
+                continue
+            if res.get("filled", ZERO) > 0:
+                out["fills_during_stop"].append(
+                    {"id": coid, "qty": _s(res["filled"])})
+            if res.get("terminal"):
+                out["cancelled"].append(coid)
+            else:
+                out["still_open"].append(coid)
+        if fills:
+            out["fills_during_stop"].append({"booked": len(fills)})
+        self._refresh_halt()
+        saved = self._save_or_halt()
+        out["ledger_saved"] = bool(saved)
+        #: release only what is genuinely finished; uncertain orders and
+        #: unsettled inventory keep their holds.
+        out["reservation"] = self.sync_reservation()
+        out["ok"] = bool(latched.get("ok")) and saved \
+            and not out["still_open"] and not out["refused"]
+        return out
+
+    def pending_worst_case_usd(self, exclude: Any = None) -> Decimal:
+        """The most the unsettled markets (other than `exclude`) can still
+        lose: for each, its filled cost less min(UP, DOWN) -- a matched pair
+        redeems 1.00 whichever side wins, an unmatched share may redeem 0.
+        Never negative per market.
+
+        AN ORDER NOT YET READ TERMINAL IS STILL RESERVED (owner 2026-12-10,
+        #251 7592640485). A NEW / LIVE / UNCERTAIN order in another market
+        -- a cancel requested but not confirmed, a timed-out submit -- may
+        still fill until the venue's own re-read says it ended, so its
+        unfilled remainder counts at full price (payout 0) on top of the
+        filled worst case, and its market counts even before any fill. It
+        can only lower the room."""
+        open_by_m: Dict[str, Decimal] = {}
+        for r in self._ledger["orders"].values():
+            if r.get("state") not in OPEN or not r.get("market"):
+                continue
+            left = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty"))
+                                                   or ZERO)
+            px = _dec(r.get("price"))
+            if left <= 0:
+                continue
+            if px is None:
+                raise PendingSettlementUnreadable("OPEN_ORDER_PRICE_UNREADABLE")
+            m = str(r["market"])
+            open_by_m[m] = open_by_m.get(m, ZERO) + left * px
+        total = ZERO
+        for m in sorted(set(self.pending_settlement()) | set(open_by_m)):
+            if exclude is not None and str(m) == str(exclude):
+                continue
+            legs = self.inventory(m)
+            cost = legs[C.UP]["cost"] + legs[C.DOWN]["cost"]
+            sure = min(legs[C.UP]["qty"], legs[C.DOWN]["qty"])
+            total += max(ZERO, cost - sure) + open_by_m.get(m, ZERO)
+        return total
+
+    def pending_settlement(self) -> List[str]:
+        """Markets we hold fills in that the venue has not settled for us.
+
+        DERIVED, NOT STORED. A window is pending exactly when it has
+        filled orders and is absent from `settled`, both of which are
+        already on the durable ledger -- so the pending set survives a
+        restart with no second place to forget to write, and a crash
+        between closing a window and settling it loses nothing.
+
+        AN UNREADABLE LEDGER IS NOT AN EMPTY ONE. When the durable ledger
+        failed to load (corrupt, truncated, foreign rows) the in-memory
+        ledger is blank, and answering [] would report "nothing pending"
+        for windows that still hold fills. It raises instead, so every
+        caller's existing fail-closed path (reconcile_pending's `error`,
+        the campaign gate's PENDING_SETTLEMENT_UNREADABLE) applies.
+        """
+        if not self._ledger_ok:
+            raise PendingSettlementUnreadable(
+                self._ledger.get("halted_reason") or "LEDGER_UNREADABLE")
+        settled = self._ledger["settled"]
+        out = set()
+        for r in self._ledger["orders"].values():
+            q = _dec(r.get("filled_qty")) or ZERO
+            m = r.get("market")
+            if q > 0 and m and m not in settled:
+                out.add(str(m))
+        return sorted(out)
+
+    def sync_reservation(self) -> Dict[str, Any]:
+        """Bring this lane's holds down to what its ledger shows at risk.
+
+        WHAT EACH ORDER STILL HOLDS, read from the durable ledger:
+
+          NEW / LIVE / UNCERTAIN   the whole hold. It may still fill, and
+                                   an order whose fate cannot be read IS
+                                   exposure. A cancel that was only
+                                   requested, or timed out, leaves the row
+                                   here: only the venue's own re-read moves
+                                   an order to a terminal state.
+          terminal, filled > 0,    what the fill cost. The unfilled
+            market not settled     remainder can no longer trade; the
+                                   filled part is inventory, and a losing
+                                   contract pays nothing.
+          terminal, nothing filled nothing. The venue confirmed it ended
+            or market settled      with no fill, or settlement has paid.
+
+        A HOLD OUTLIVES ITS ORDER. Releasing on terminal order state alone
+        would drop exactly the risk that just became real.
+
+        ONE RULE FOR EVERY AWKWARD ENDING. A partial fill, a cancel that
+        raced a fill, a submission that timed out, a process that
+        restarted -- all are "what does this order still carry, according
+        to the ledger". It is a statement of state, so repeating it frees
+        nothing twice, and it touches only this lane's holds.
+
+        CALLED EVERY STEP as well as between windows. Until 2026-11-20 it
+        ran only between windows, so a cancelled quote kept its hold for
+        the rest of the window and requoting alone exhausted the envelope.
+        """
+        settled = self._ledger["settled"]
+        keep: Dict[str, Any] = {}
+        for c, r in self._ledger["orders"].items():
+            if r.get("state") in OPEN:
+                keep[c] = None                       # may still fill
+                continue
+            filled = _dec(r.get("filled_qty")) or ZERO
+            if filled > 0 and r.get("market") not in settled:
+                cost = _dec(r.get("filled_cost"))
+                #: an unreadable cost keeps the WHOLE hold, never a guess
+                keep[c] = cost if cost is not None and cost > ZERO else None
+        return RESV.settle_to(lane=STRATEGY, keep=keep)
+
+    def step(self, *, market: str, book: Any, t_in_window_s: Any,
+             p_up: Any = None, p_source: Any = None,
+             p_age_s: Any = None, loss_room_usd: Any = None,
+             exposure_ceiling_usd: Any = None,
+             settle_est: Any = None) -> Dict[str, Any]:
+        """Poll, decide, cancel, place. One pass; returns what happened.
+
+        `settle_est` (default None) is the settlement-filter estimate
+        (L5_BTC5M_VALUATION_SETTLE_FILTER); it is handed to the dynamic
+        accumulation arm only, and only when given."""
+        now = self._now()
+        #: logging only: the id every evidence line of this step carries
+        self._step_id = next_step_id() if submit_evidence_log_on() else None
+        report: Dict[str, Any] = {
+            "market": market, "action": None, "why": None, "placed": [],
+            "cancelled": [], "refused": [], "would_submit": [], "fills": [],
+            "inventory": None, "exposure": {}, "halted_reason": None,
+            "arming_refusal": None}
+
+        def done() -> Dict[str, Any]:
+            report["arming_refusal"] = self.arming_refusal(market, now)
+            if self._ledger_ok:
+                report["inventory"] = self.inventory(market)
+                report["exposure"]["btc5m"] = C.exposure(
+                    report["inventory"], self._resting(market, now))
+            report["halted_reason"] = self.halted_reason
+            #: WHERE THE RESIDUAL IS, as one named phase. REPORTED, not
+            #: enforced: uncertainty is already enforced upstream by the
+            #: HALT_ORDER latch and the CANCEL_PENDING refusal, and a
+            #: second enforcement point over the same facts is how two
+            #: records of one truth start disagreeing. This is the
+            #: observable an operator reads.
+            if self._ledger_ok:
+                try:
+                    from src import l5_residual_phase as _rp
+                    report["residual_phase"] = _rp.phase(
+                        orders=[r for r in self._ledger["orders"].values()
+                                if r.get("market") == market],
+                        inventory=report["inventory"] or {},
+                        halted=bool(self.halted_reason),
+                        window_closed=bool(report.get("window_closed")),
+                        chosen_action=report.get("action"))
+                except Exception as exc:                   # noqa: BLE001
+                    #: an observable must never be able to fail a step
+                    report["residual_phase"] = {
+                        "phase": None,
+                        "why": "PHASE_UNAVAILABLE:%s" % type(exc).__name__}
+            return report
+
+        if not self._ledger_ok or not isinstance(market, str) or not market:
+            report["action"] = "HALTED" if not self._ledger_ok else "MARKET_UNREADABLE"
+            report["why"] = self.halted_reason
+            return done()
+        if self._ledger.get("halt_kind") == HALT_WRITE:
+            self._save_or_halt()                  # the disk may be back
+        # 1. the venue's word on our orders, before anything is decided
+        report["fills"].extend(self.poll()["fills"])
+        self._step_book = book
+        #: GIVE BACK WHAT THE POLL JUST PROVED FINISHED, before this step
+        #: asks for room. Only when the ledger that proves it is on disk: a
+        #: release justified by state a restart would not find is not one.
+        #: A sync that fails releases nothing, which refuses and never
+        #: permits.
+        if self._ledger_ok and self._ledger.get("halt_kind") != HALT_WRITE:
+            try:
+                _sync = self.sync_reservation()
+            except Exception as exc:                           # noqa: BLE001
+                _sync = {"ok": False, "reason": type(exc).__name__}
+            report["exposure"]["reservation_sync"] = _sync
+        #: THE CONSECUTIVE-LOSS STOP is checked every step, not only when
+        #: an order is attempted: after a restart with resting orders and
+        #: no new decision it must still pause and cancel.
+        if getattr(self, "_campaign_terminal", None) is None:
+            _hd = campaign_loss_halt_doc()
+            if consecutive_stop_params(_hd) not in (None, "UNREADABLE"):
+                _cv = campaign_loss_verdict(_hd, self.settled_history(), now)
+                if _cv.get("reason") == CONSEC_STOP_REASON:
+                    self._campaign_terminal = {
+                        "reason": CAMPAIGN_CONSEC_TERMINAL_REFUSAL,
+                        "campaign_id": _cv.get("campaign_id"),
+                        "loss_basis": _cv.get("loss_basis"),
+                        "gross_lost_usd": _cv.get("gross_lost_usd"),
+                        "gross_room_usd": _cv.get("gross_room_usd"),
+                        "max_loss_usd": _cv.get("max_loss_usd"),
+                        "stop_markets": _cv.get("stop_markets"),
+                        "market": market,
+                        "at": now.isoformat() if now is not None else None,
+                        "logged": False}
+        #: HARD CAMPAIGN EXPIRY, every step and independent of any order
+        #: attempt: past the effective expiry (or with an unreadable
+        #: deadline) our resting orders are cancelled by exact id and the
+        #: durable state leaves ARMED, so a restart cannot resume. Every
+        #: submit is refused by `arming_refusal` (the `_place` gate);
+        #: polling and reconciliation go on. Nothing here re-arms.
+        if now is not None and HX.passed(now):
+            self._hard_expiry_unwind(now, report)
+        #: CAMPAIGN TERMINAL: once the campaign loss halt has refused as
+        #: exhausted, nothing is decided or submitted again by this
+        #: process. Our resting orders are withdrawn by exact id and the
+        #: step reports the latch. Nothing here clears it.
+        if getattr(self, "_campaign_terminal", None) is not None:
+            report["action"], report["why"] = "CAMPAIGN_TERMINAL", \
+                self._campaign_terminal.get("reason")
+            self._campaign_terminal_unwind(now, report)
+            return done()
+        # 2. the pure decision, on the ledger's inventory and resting orders
+        try:
+            self._step_ceiling = _dec(exposure_ceiling_usd)
+            _params = self.effective_params(exposure_ceiling_usd)
+            #: LOCK-AND-GROW A/B: the arm is decided by the window alone
+            #: and is the ONLY parameter that differs between arms.
+            _lg = lock_grow_arm(market)
+            if _lg["mode"] == "ALTERNATE":
+                _params = type(_params)(**dict(
+                    vars(_params),
+                    straddle_trajectory_lock_preserve=_lg["on"]))
+            #: NO-AVERAGING-DOWN A/B: likewise decided by the window alone.
+            _nv = no_avg_down_arm(market)
+            if _nv["mode"] == "ALTERNATE" and not _nv["on"]:
+                _params = type(_params)(**dict(
+                    vars(_params), straddle_no_avg_down_tol=None))
+            if _nv["mode"] != "OFF":
+                report["no_avg_down_arm"] = dict(_nv)
+            #: OPENING-OFFSET PROBE: likewise decided by the window alone;
+            #: the control arm runs with the offset at 0.
+            _oo = open_offset_arm(market)
+            if _oo["mode"] == "ALTERNATE" and not _oo["on"]:
+                _params = type(_params)(**dict(
+                    vars(_params), straddle_open_offset_ticks=0))
+            if _oo["mode"] != "OFF":
+                report["open_offset_arm"] = dict(_oo, ticks_applied=0)
+            #: ADAPTIVE COMPLETION A/B: likewise decided by the window.
+            #: Arm A (and OFF) leaves Params untouched.
+            _ac = adaptive_completion_arm(market)
+            if _ac["on"]:
+                _params = type(_params)(**dict(
+                    vars(_params), adaptive_completion=True,
+                    ac_loss_budget_usd=_ac["_budget"],
+                    ac_min_dwell_s=_ac["_dwell"],
+                    ac_ev_margin_usd=_ac["_margin"]))
+            from src import l5_btc5m_fcv as _FCV
+            _fa = _FCV.arm(_slug_window_index(market))
+            if _fa["mode"] == "ALTERNATE" and _fa["on"]:
+                _params = type(_params)(**dict(vars(_params),
+                                               winwin_fcv=True))
+            if _fa["mode"] != "OFF":
+                report["winwin_fcv_arm"] = dict(_fa)
+            #: PROFIT A/B/C ROTATION (default off): one env read when unset.
+            _pabc = self._profit_abc(market)
+            if _pabc["mode"] != "OFF":
+                report["profit_abc_arm"] = dict(_pabc)
+            if _ac["mode"] != "OFF":
+                report["adaptive_completion_arm"] = {
+                    k: v for k, v in _ac.items() if not k.startswith("_")}
+            if _lg["mode"] != "OFF":
+                report["lock_grow"] = dict(
+                    _lg, min_usd=str(_params.straddle_trajectory_lock_min_usd),
+                    dip_usd=str(_params.straddle_trajectory_dip_usd))
+            #: THE BEHAVIOUR PROBE. With no document in the environment
+            #: this is one dict lookup and changes nothing -- not even the
+            #: report. With one, the verdict is ALWAYS reported, and the
+            #: waiver is attached only when the document is valid for THIS
+            #: market at THIS instant and the effective configuration meets
+            #: every precondition. It arms nothing: `_place` and the whole
+            #: arming chain below are untouched.
+            if self._ev_waiver_fn is not None:
+                _probe = self._ev_waiver_fn(market=market, now=now,
+                                            params=_params)
+                if isinstance(_probe, Mapping) and _probe.get("present"):
+                    report["behaviour_probe"] = {
+                        k: _probe.get(k) for k in (
+                            "present", "ok", "reason", "class", "market",
+                            "max_window_loss_usd", "expires_utc",
+                            "completion")
+                        if k in _probe}
+                    if _probe.get("ok") is True:
+                        _params = C.with_ev_waiver(_params)
+                        if completion_taker_granted(_probe, now):
+                            _params = C.with_completion_taker(_params)
+                            report["behaviour_probe"][
+                                "taker_completion_only"] = True
+            #: ACCUMULATION CAMPAIGN ARM (default off; the injected
+            #: `accum_arm_fn`). Off: nothing here runs
+            #: beyond one environment read, and nothing is reported.
+            _acc = None
+            _accm = (os.environ.get(ACCUMULATION_ENV) or "").strip()
+            if _accm in ("ALTERNATE", "ALL"):
+                _pv = _probe if self._ev_waiver_fn is not None else None
+                try:
+                    _acc = (dict(self._accum_arm_fn(market, _pv))
+                            if self._accum_arm_fn is not None else
+                            {"mode": _accm, "arm": "BASELINE",
+                             "on": False, "why": "ARM_FN_NOT_WIRED"})
+                except Exception as _e:                    # noqa: BLE001
+                    _acc = {"mode": _accm, "arm": "BASELINE",
+                            "on": False,
+                            "why": "ARM_ERROR:%s" % type(_e).__name__}
+                report["accumulation_arm"] = dict(_acc)
+                #: DYNAMIC ACCUMULATION (default off): its recorder-freshness
+                #: input. Only fetched with L5_BTC5M_DYNAMIC_ACCUM set and the
+                #: arm on; unset changes nothing here.
+                if _acc.get("on") is True and (os.environ.get(
+                        "L5_BTC5M_DYNAMIC_ACCUM") or "").strip():
+                    try:
+                        from src import l5_btc5m_recorder_gate as _RG
+                        _acc = dict(_acc, recorder=dict(_RG.check(market)))
+                    except Exception as _e:                # noqa: BLE001
+                        _acc = dict(_acc, recorder={
+                            "ok": False,
+                            "why": "ERROR:%s" % type(_e).__name__})
+                if _acc.get("on") is True and settle_est is not None:
+                    _acc = dict(_acc, settle=(
+                        dict(settle_est) if isinstance(settle_est, Mapping)
+                        else {"ok": False, "reason": "UNREADABLE"}))
+            self._accum_arm = (_acc or {}).get("arm")
+            _inv_now = self.inventory(market)
+            if isinstance(report.get("open_offset_arm"), dict):
+                #: FLAT = no inventory on either side: the state in which a
+                #: leg is an OPENING leg. Known in BOTH arms, so the control
+                #: arm's opening legs can be counted the same way.
+                report["open_offset_arm"]["flat"] = all(
+                    (_inv_now.get(s_) or {}).get("qty", 0) == 0
+                    for s_ in C.SIDES)
+            decision = C.decide(
+                book=book, t_in_window_s=t_in_window_s,
+                inventory=(self._with_fill_lots(market, _inv_now)
+                           if C.unmatched_basis_on() else _inv_now),
+                resting=self._resting(market, now),
+                params=_params,
+                p_up=p_up, p_source=p_source,
+                #: BOTH OF THESE WERE DROPPED HERE, and the late
+                #: favourite cannot clear its own gates without them.
+                #: `decide` defaults each to None; `LF.evaluate` then
+                #: refuses PROBABILITY_STALE on an unreadable age and
+                #: BUDGET_UNREADABLE on an unreadable loss room. Worse
+                #: than refusing, it refused INVISIBLY: `why_s` keeps
+                #: whatever the straddle decided, so the step reported
+                #: ENTRY_EV_P_PAIR_NATURAL_NOT_SET and pointed the
+                #: investigation at the straddle's parameters while the
+                #: real cause was a value this signature never carried.
+                p_age_s=p_age_s, loss_room_usd=loss_room_usd,
+                recovery_history=(
+                    self.recovery_history(market, now)
+                    if _params.straddle_recovery_mode != C.RECOVERY_OFF
+                    else None),
+                last_fill_px=(
+                    self.last_fill_px(market)
+                    if _params.straddle_no_avg_down_tol is not None
+                    else None),
+                **({"accumulation": _acc} if _acc is not None
+                   and _acc.get("on") is True else {}))
+        except Exception as exc:                               # noqa: BLE001
+            report["action"], report["why"] = "CONTROLLER_ERROR", type(exc).__name__
+            return done()
+        report["action"], report["why"] = decision["action"], decision["why"]
+        #: DYNAMIC SIZING TRACE (observability only): present only when the
+        #: sizing layer ran, so a flag-off step reports byte-identically.
+        if isinstance(decision.get("dynamic_sizing"), Mapping):
+            report["dynamic_sizing"] = decision["dynamic_sizing"]
+        #: HYBRID LADDER TRACE (observability only): rung chosen per order,
+        #: queue keeps and taker verdicts. Present only with HYBRID_EXEC on.
+        if isinstance(decision.get("hybrid_exec"), Mapping):
+            report["hybrid_exec"] = decision["hybrid_exec"]
+        #: ADAPTIVE COMPLETION TRACE: payoffs, EVs, chosen action. Arm B only.
+        if isinstance(decision.get("adaptive_completion"), Mapping):
+            report["adaptive_completion"] = decision["adaptive_completion"]
+        if isinstance((decision.get("evaluation") or {}).get("accumulation"),
+                      Mapping):
+            report["accumulation_eval"] = dict(
+                decision["evaluation"]["accumulation"])
+        #: WIN-WIN ACCUMULATION CANDIDATE TRACE (logging only): present
+        #: only when the Win-Win step narrowed an accumulation add.
+        if isinstance((decision.get("evaluation") or {}).get(
+                "winwin_accum_trace"), Mapping):
+            report["winwin_trace"] = dict(
+                decision["evaluation"]["winwin_accum_trace"])
+        report["entry_eval"] = {k: (_s(v) if isinstance(v, Decimal) else v)
+                                for k, v in ((decision.get("evaluation") or {})
+                                             .get("entry") or {}).items()}
+        report["hedge_eval"] = {k: (_s(v) if isinstance(v, Decimal) else v)
+                                for k, v in ((decision.get("evaluation") or {})
+                                             .get("hedge") or {}).items()}
+        _se = decision.get("evaluation") or {}
+        if isinstance(report.get("open_offset_arm"), dict):
+            #: the offset ACTUALLY applied this step: k only while the
+            #: window is flat on both sides in the treatment arm, else 0
+            _ooe = _se.get("open_offset") if isinstance(_se, Mapping) \
+                else None
+            if isinstance(_ooe, Mapping):
+                report["open_offset_arm"]["ticks_applied"] = \
+                    _ooe.get("ticks_applied", 0)
+        if isinstance(_se, Mapping) and "recovery" in _se:
+            #: present only when the opt-in recovery is on
+            report["recovery_eval"] = _se.get("recovery")
+        if isinstance(_se, Mapping) and ("payoff_sizing" in _se
+                                         or "side_refusals" in _se):
+            report["sizing_eval"] = {
+                "payoff_sizing": _se.get("payoff_sizing"),
+                "side_refusals": _se.get("side_refusals")}
+            #: present only while the no-averaging-down guard is on
+            if isinstance(_se.get("no_avg_down"), Mapping):
+                report["sizing_eval"]["no_avg_down"] = {
+                    k: v for k, v in _se["no_avg_down"].items()
+                    if not str(k).startswith("_")}
+            #: present only while the action evaluation is on: a compact
+            #: summary, so the STEP log stays small
+            if isinstance(_se.get("action_eval"), Mapping):
+                _a = _se["action_eval"]
+                report["action_eval"] = {
+                    k: _a.get(k) for k in (
+                        "fair", "worst_before", "best", "best_guarantee",
+                        "lock_growing", "hard_blocked_guarantee",
+                        "n_candidates", "n_positive", "blocked_positive",
+                        "why", "error") if k in _a}
+                report["action_eval"]["top"] = list(_a.get("top") or [])[:3]
+            #: present only while the late-extension cutoff is configured
+            if isinstance(_se.get("completion_depth_cap"), Mapping):
+                report["sizing_eval"]["completion_depth_cap"] = dict(
+                    _se["completion_depth_cap"])
+            if isinstance(_se.get("late_extend_cutoff"), Mapping):
+                report["sizing_eval"]["late_extend_cutoff"] = {
+                    k: v for k, v in _se["late_extend_cutoff"].items()
+                    if not str(k).startswith("_")}
+        #: THE COMPLETION'S OWN VERDICT (default off; see
+        #: STEP_LOG_COMPLETION_ENV). Reporting only, built after the
+        #: decision: it cannot alter an order.
+        if step_log_completion_on() and isinstance(_se, Mapping):
+            _cv = completion_verdict(_se.get("completion"),
+                                     _se.get("pair_completion"))
+            if _cv is not None:
+                if not isinstance(report.get("sizing_eval"), dict):
+                    report["sizing_eval"] = {}
+                report["sizing_eval"]["completion"] = _cv
+        #: THE MISSED OPPORTUNITIES, which were being thrown away.
+        #:
+        #: Only `entry` and `hedge` were lifted out of the decision, so
+        #: the late favourite's own evaluation never reached the step
+        #: report or the log. That evaluation is the ONLY record of a
+        #: qualifying opportunity we did not take: it carries the side,
+        #: the favourite's ask and depth, and `considered` -- every one
+        #: of 0.97/0.98/0.99 with its EV per share, its break-even
+        #: probability and, when refused, whether it WOULD_CROSS or fell
+        #: EDGE_BELOW_MARGIN.
+        #:
+        #: Without it a window that passed up a fill is indistinguishable
+        #: from a window that had nothing to pass up, and the adverse-
+        #: selection question -- were the ones we skipped the ones that
+        #: would have lost? -- cannot be asked of the tape afterwards.
+        #: The arbiter's choice goes beside it for the same reason: a
+        #: candidate refused because a straddle rung outranked it is a
+        #: different fact from one that never qualified.
+        _ev = decision.get("evaluation") or {}
+        report["late_eval"] = {
+            k: (_s(v) if isinstance(v, Decimal) else v)
+            for k, v in (_ev.get("late_favorite") or {}).items()}
+        report["arbiter_eval"] = {
+            k: (_s(v) if isinstance(v, Decimal) else v)
+            for k, v in (_ev.get("arbiter") or {}).items()}
+        if decision["action"] == C.DISABLED:
+            return done()
+        todo = [o for o in decision["orders"] if isinstance(o, Mapping)]
+        #: ACCUMULATION HOUSEKEEPING. Only when the ledger holds one of our
+        #: own accumulation orders, so a lane that never accumulated is
+        #: untouched: (a) outside an ON arm every such order is withdrawn by
+        #: its exact id; (b) inside one, when the core wants a PLACE that
+        #: the live-order limit would refuse, ours yields its slot first.
+        if any(r.get("reason") == C.ACCUM_REASON and r.get("state") in OPEN
+               for r in self._ledger["orders"].values()):
+            todo = self._accum_housekeeping(
+                market, now, todo, bool(_acc and _acc.get("on") is True),
+                report)
+        #: TWO-SIDED OPEN (default off): the mode owns its own resting set
+        #: and withdraws it itself (by exact id, on a failed subset-risk
+        #: check, a reserve breach or a re-price); the core's per-step
+        #: cancels of WINWIN_SEED orders would otherwise re-peg them every
+        #: step (no patience). Hard expiry, campaign-terminal and halt
+        #: unwinds still cancel every order of ours.
+        if self._winwin_two_sided_on():
+            _wwo = {c_ for c_, r in self._ledger["orders"].items()
+                    if r.get("market") == market
+                    and r.get("reason") == "WINWIN_SEED"}
+            _skip = [o for o in todo if o.get("op") == "CANCEL"
+                     and o.get("id") in _wwo]
+            if _skip:
+                report["winwin_core_cancel_skipped"] = [o.get("id")
+                                                        for o in _skip]
+                todo = [o for o in todo if not (
+                    o.get("op") == "CANCEL" and o.get("id") in _wwo)]
+        # 3. cancels: only ours, by exact id, each proved by a re-read
+        raced = False
+        for op in (o for o in todo if o.get("op") == "CANCEL"):
+            res = self._cancel(op.get("id"), now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append({"order": dict(op),
+                                          "reason": res["refused"]})
+                continue
+            report["cancelled"].append(res)
+            raced = raced or res["filled"] > 0
+        if report["cancelled"]:
+            self._refresh_halt()
+            self._save_or_halt()
+        # 4. places. A fill found while cancelling changed the inventory the
+        #    decision was made on, so that decision's orders are not sent.
+        for op in (o for o in todo if o.get("op") == "PLACE"):
+            if raced:
+                report["refused"].append({
+                    "order": dict(op),
+                    "reason": "DECISION_STALE_FILL_DURING_CANCEL"})
+                continue
+            #: OPENING-LEG CLASSIFICATION. Reporting only: computed from
+            #: the step's own book, appended to the report, never read.
+            _ol = opening_leg_classification(
+                op, self._safe_inventory(market),
+                getattr(self, "_step_book", None))
+            if _ol is not None:
+                report.setdefault("opening_legs", []).append(_ol)
+            #: OPENING GUARD (default off; see OPEN_AFTER_REJECT_GUARD_ENV)
+            _gs = open_after_reject_guard_s()
+            if _gs > 0:
+                _blk = open_after_reject_block(
+                    op, [r for r in self._ledger["orders"].values()
+                         if r.get("market") == market],
+                    self.inventory(market), now, _gs)
+                if _blk is not None:
+                    report["refused"].append({
+                        "order": dict(op),
+                        "reason": OPEN_AFTER_REJECT_REASON,
+                        "detail": _blk})
+                    #: structured twin of the bare reason (reporting only)
+                    report.setdefault("refused_detail", []).append(
+                        open_after_reject_detail(op, _blk))
+                    continue
+            #: WIN-WIN SEED MODE (default off; src/l5_btc5m_winwin_seed.py):
+            #: the mode owns every new PLACE of this market; the core's
+            #: cancels still run above.
+            if (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON":
+                report["refused"].append({
+                    "order": dict(op), "reason": "WINWIN_MODE_OWNS_PLACEMENT"})
+                continue
+            #: PROFIT LOCK (default off; see src/l5_btc5m_profit_lock.py).
+            #: Unset: one environment read, nothing imported or reported.
+            if self._profit_lock_on(market):
+                _pl = self._profit_lock_verdict(market, op, now)
+                report.setdefault("profit_lock", []).append(_pl)
+                if not _pl.get("ok"):
+                    report["refused"].append({
+                        "order": dict(op), "reason": _pl.get("reason"),
+                        "detail": _pl.get("detail")})
+                    continue
+            self._place(market, op, now, report)
+            if getattr(self, "_campaign_terminal", None) is not None:
+                #: the rest of this decision's orders would be refused on
+                #: the same verdict; they are not attempted
+                break
+        #: PROFIT-FUNDED ACCUMULATION (default off): one env read when unset.
+        if (self._profit_accum_on(market)
+                and not raced and decision["action"] != C.DISABLED
+                and getattr(self, "_campaign_terminal", None) is None):
+            try:
+                self._profit_accum_step(market, now, t_in_window_s, report)
+            except Exception as exc:                           # noqa: BLE001
+                report["profit_accum"] = {
+                    "why": "ERROR:%s" % type(exc).__name__}
+        #: WIN-WIN SEED / PROTECTED ACCUMULATION (default off): one env read.
+        if ((os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON"
+                and not raced and decision["action"] != C.DISABLED
+                and getattr(self, "_campaign_terminal", None) is None):
+            try:
+                self._winwin_step(market, now, t_in_window_s, report)
+            except Exception as exc:                           # noqa: BLE001
+                report["winwin"] = {"why": "ERROR:%s" % type(exc).__name__}
+        if getattr(self, "_campaign_terminal", None) is not None:
+            self._campaign_terminal_unwind(now, report)
+        return done()
+
+    def _profit_abc(self, market: Any) -> Dict[str, Any]:
+        """The PROFIT A/B/C arm of this window (L5_BTC5M_PROFIT_ABC=ROTATE),
+        a pure function of the slug's slot; {"mode": "OFF"} when unset
+        (nothing is imported)."""
+        if (os.environ.get("L5_BTC5M_PROFIT_ABC") or "").strip() != "ROTATE":
+            return {"mode": "OFF", "arm": None, "lock": False, "accum": False}
+        from src import l5_btc5m_profit_lock as PL
+        return PL.abc_arm(_slug_window_index(market))
+
+    def _profit_lock_on(self, market: Any) -> bool:
+        """ROTATE decides alone (arm A runs no veto even with
+        L5_BTC5M_PROFIT_LOCK=ON); otherwise the existing flag."""
+        a = self._profit_abc(market)
+        if a["mode"] == "ROTATE":
+            return bool(a["lock"])
+        return (os.environ.get("L5_BTC5M_PROFIT_LOCK") or "").strip() == "ON"
+
+    def _profit_accum_on(self, market: Any) -> bool:
+        a = self._profit_abc(market)
+        if a["mode"] == "ROTATE":
+            return bool(a["accum"])
+        return (os.environ.get("L5_BTC5M_PROFIT_ACCUM") or "").strip() == "ON"
+
+    def _profit_lock_state(self, market: str) -> Dict[str, Any]:
+        """Durable-ledger state for the profit lock / profit accumulation:
+        {"ok": True, qty, cost, fills, pending, cfg} or {"ok": False,
+        "reason", "detail"}. Any doubt -> not ok (fail closed). `pending`
+        is EVERY outstanding order (resting, cancel in flight, UNCERTAIN),
+        reserved BEFORE any admission decision is made."""
+        from src import l5_btc5m_profit_lock as PL
+        def no(reason: str, why: str) -> Dict[str, Any]:
+            return {"ok": False, "reason": reason, "detail": {"why": why}}
+        try:
+            cfg = PL.config()
+            if self._profit_abc(market)["mode"] == "ROTATE":
+                cfg = PL.abc_lock_cfg(cfg)          # retain_frac forced to 1.0
+            if cfg == PL.INVALID:
+                return no(PL.R_PARAMS, "PARAMS_UNREADABLE")
+            if not self._ledger_ok or self.halted_reason:
+                return no(PL.R_STATE, "LEDGER_HALTED")
+            rows = sorted((r for r in self._ledger["orders"].values()
+                           if r.get("market") == market),
+                          key=lambda r: str(r.get("created_at") or ""))
+            if any(r.get("state") == UNCERTAIN for r in rows):
+                return no(PL.R_STATE, "ORDER_UNCERTAIN")
+            coef = taker_fee_coef_floor() or D("0.11")
+            fills, rq = [], {s_: ZERO for s_ in C.SIDES}
+            fee_side = {s_: ZERO for s_ in C.SIDES}
+            pending = []
+            for r in rows:
+                side = r.get("side")
+                if side not in C.SIDES:
+                    return no(PL.R_STATE, "ROW_SIDE_UNREADABLE")
+                q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
+                px = _dec(r.get("price"))
+                if q is None or px is None:
+                    return no(PL.R_STATE, "ROW_UNREADABLE")
+                if q > 0:
+                    if c is None:
+                        return no(PL.R_STATE, "ROW_COST_UNREADABLE")
+                    f = _dec(r.get("venue_fees"))
+                    if f is None or f < 0:
+                        f = ((coef * q * px * (D("1") - px)).quantize(
+                            CENT, rounding="ROUND_CEILING")
+                            if r.get("post_only") is False else ZERO)
+                    fills.append((side, q, c + f))
+                    rq[side] += q
+                    fee_side[side] += f
+                if r.get("state") in OPEN:
+                    left = (_dec(r.get("qty")) or ZERO) - q
+                    if left > 0:
+                        pending.append((side, left, px, PL.order_fee(
+                            left, px, r.get("post_only"), cfg)))
+            legs = self._ledger["inventory"].get(market) or {}
+            qty, cost = {}, {}
+            for s_ in C.SIDES:
+                lq = _dec((legs.get(s_) or {}).get("qty", "0"))
+                lc = _dec((legs.get(s_) or {}).get("cost", "0"))
+                if lq is None or lc is None or lq != rq[s_]:
+                    return no(PL.R_STATE, "INVENTORY_MISMATCH")
+                qty[s_], cost[s_] = lq, lc + fee_side[s_]
+            return {"ok": True, "qty": qty, "cost": cost, "fills": fills,
+                    "pending": pending, "cfg": cfg}
+        except Exception as exc:                               # noqa: BLE001
+            return no(PL.R_STATE, "ERROR:%s" % type(exc).__name__)
+
+    def _unmatched_cap(self) -> Optional[Decimal]:
+        try:
+            v = _dec(getattr(self.params, "straddle_max_unmatched_usd", None))
+        except Exception:                                      # noqa: BLE001
+            return None
+        return v if v is not None and v > 0 else None
+
+    def _profit_lock_verdict(self, market: str, order: Mapping[str, Any],
+                             now: Optional[dt.datetime]) -> Dict[str, Any]:
+        """The profit-lock gate on one PLACE (only with L5_BTC5M_PROFIT_LOCK=ON).
+
+        State from `_profit_lock_state`. Any doubt refuses the add; it never
+        touches a cancel and never relaxes a cap (`_place` still runs every
+        existing check on whatever passes)."""
+        from src import l5_btc5m_profit_lock as PL
+        st_ = self._profit_lock_state(market)
+        if not st_.get("ok"):
+            return {"ok": False, "reason": st_.get("reason"),
+                    "detail": st_.get("detail")}
+        try:
+            cfg = st_["cfg"]
+            qty, cost, pending = st_["qty"], st_["cost"], st_["pending"]
+            side = order.get("side")
+            oq, opx = _dec(order.get("qty")), _dec(order.get("price"))
+            fee = (PL.order_fee(oq, opx, order.get("post_only"), cfg)
+                   if oq is not None and opx is not None else None)
+            _bk = getattr(self, "_step_book", None)
+            ok, reason, det = PL.gate(
+                qty=qty, cost=cost, fills=st_["fills"], pending=pending,
+                candidate=(side, oq, opx, fee), book=_bk, cfg=cfg)
+            det = dict(det, n_reserved=len(pending),
+                       complement=PL.complement_target(
+                           qty=qty, cost=cost, pending=pending,
+                           book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                           cfg=cfg, max_downside_usd=self._unmatched_cap()))
+            return {"ok": ok, "reason": reason, "detail": det,
+                    "side": side, "price": None if opx is None else _s(opx),
+                    "qty": None if oq is None else _s(oq)}
+        except Exception as exc:                               # noqa: BLE001
+            return {"ok": False, "reason": PL.R_STATE,
+                    "detail": {"why": "ERROR:%s" % type(exc).__name__}}
+
+    def _profit_accum_step(self, market: str, now: Optional[dt.datetime],
+                           t_in_window_s: Any, report: Dict[str, Any]) -> None:
+        """PROFIT-FUNDED ACCUMULATION (only with L5_BTC5M_PROFIT_ACCUM=ON).
+
+        At most ONE resting PROFIT_ACCUM order. State is the profit-lock
+        state (fail closed on any doubt: no add; a cancel of our own
+        accumulation order still runs). The proposal is vetoed by the
+        profit lock inside `propose`, again here on the current state, and
+        is then sent through `_place`, so every existing cap, the post-only
+        guard and the arming chain still apply. The class (FLOOR_RAISING /
+        UPSIDE_SPEND) is logged on every decision."""
+        from src import l5_btc5m_profit_accum as PA
+        from src import l5_btc5m_profit_lock as PL
+        tr: Dict[str, Any] = {}
+        report["profit_accum"] = tr
+        mine = [(c, r) for c, r in sorted(self._ledger["orders"].items())
+                if r.get("market") == market and r.get("reason") == PA.REASON
+                and r.get("state") in OPEN]
+        st_ = self._profit_lock_state(market)
+        prop = None
+        if not st_.get("ok"):
+            tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
+        else:
+            _bk = getattr(self, "_step_book", None)
+            #: our OWN resting accumulation order is the one being kept or
+            #: replaced, so the proposal is computed without it; a new one is
+            #: only ever placed once it is terminal (never two at once).
+            _own = [(r.get("side"), (_dec(r.get("qty")) or ZERO)
+                     - (_dec(r.get("filled_qty")) or ZERO), _dec(r.get("price")))
+                    for _c, r in mine]
+            _pend = []
+            for p_ in st_["pending"]:
+                if p_[:3] in _own:
+                    _own.remove(p_[:3])
+                    continue
+                _pend.append(p_)
+            _rot = self._profit_abc(market)["mode"] == "ROTATE"
+            _pacfg = PA.config()
+            if _rot and isinstance(_pacfg, dict):
+                _pacfg = dict(_pacfg, upside_spend=ZERO)
+            prop, ptr = PA.propose(
+                qty=st_["qty"], cost=st_["cost"], fills=st_["fills"],
+                pending=_pend,
+                book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                t_in_window_s=t_in_window_s, lock_cfg=st_["cfg"],
+                cfg=_pacfg, cap_usd=self._unmatched_cap())
+            tr.update(ptr)
+            #: LOGGING ONLY: the proposal as computed, before the ROTATE
+            #: check below may forbid it. Strings, no ids; never raises.
+            if prop is not None:
+                try:
+                    tr["proposed"] = {k: _s(prop[k]) if isinstance(
+                        prop.get(k), Decimal) else prop.get(k) for k in (
+                        "side", "price", "qty", "kind", "class",
+                        "floor_before", "floor_after")}
+                except Exception:                              # noqa: BLE001
+                    tr["proposed"] = {"error": "UNSERIALISABLE"}
+            if _rot and prop is not None:
+                #: UPSIDE_SPEND is impossible under ROTATE: independent of the
+                #: proposal's own label, the order must strictly raise the
+                #: reserved floor (every other outstanding order at its worst).
+                _fee = PL.order_fee(prop["qty"], prop["price"], True, st_["cfg"])
+                _p = PL.outcome_payoffs(st_["qty"], st_["cost"], _pend)
+                _c = PL.contrib(prop["side"], prop["qty"], prop["price"], _fee)
+                _f0 = min(_p.values())
+                _f1 = min(_p[o] + _c[o] for o in PL.SIDES)
+                if prop.get("class") != PA.FLOOR_RAISING or not _f1 > _f0:
+                    tr["why"] = "UPSIDE_SPEND_FORBIDDEN"
+                    tr["forbidden"] = {"class": prop.get("class"),
+                                       "floor_before": _s(_f0),
+                                       "floor_after": _s(_f1)}
+                    prop = None
+        for coid, r in mine:
+            if (prop is not None and r.get("side") == prop["side"]
+                    and _dec(r.get("price")) == prop["price"]):
+                tr["kept"] = coid
+                return
+            if r.get("cancel_requested"):
+                continue
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append({"order": {"op": "CANCEL", "id": coid},
+                                          "reason": res["refused"]})
+            else:
+                report["cancelled"].append(res)
+            tr["cancelled"] = coid
+        if prop is None or mine:
+            #: a replaced order is re-proposed next step, on the new reservation
+            return
+        op = {"op": "PLACE", "side": prop["side"], "price": prop["price"],
+              "qty": prop["qty"], "post_only": True, "intent": "BUY",
+              "reason": PA.REASON, "slot": 7}
+        _pl = self._profit_lock_verdict(market, op, now)
+        report.setdefault("profit_lock", []).append(_pl)
+        if not _pl.get("ok"):
+            report["refused"].append({"order": dict(op),
+                                      "reason": _pl.get("reason")})
+            return
+        tr["placed_kind"] = prop["kind"]
+        tr["placed_class"] = prop["class"]
+        n = len(report["placed"])
+        self._place(market, op, now, report)
+        tr["placed"] = len(report["placed"]) > n
+
+    def _winwin_bound_cfg(self, cfg: Dict[str, Any],
+                          tr: Dict[str, Any]) -> Dict[str, Any]:
+        """THE OWNER'S WINDOW LIMITS BIND THE WIN-WIN SEED TOO (fix2).
+
+        The seed sizes every add so the any-subset reserved floor (min over
+        outcomes of payoff minus all-in cost, every outstanding order
+        filled or not) stays >= -seed_downside_usd before protection and
+        >= -downside_usd in DOWNSIDE mode. Its module defaults (0.60 /
+        0.10) were applied as-is, so with the lane's
+        L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD=0.40 and
+        L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD=0.50 a no-reversal window
+        could reach a $0.599 worst case (found driving the production
+        path). Here both downside budgets are clamped to the smaller of
+        the configured unmatched and window-loss limits (each only when
+        set, > 0). It can only TIGHTEN: a smaller module value is kept.
+        Any-subset floor >= -L is exactly `cost - min(UP, DOWN) <= L` over
+        every subset, the straddle's WINDOW_LOSS_CEILING definition."""
+        lims = [x for x in (
+            straddle_max_unmatched_usd(
+                getattr(self.params, "straddle_max_unmatched_usd", ZERO)),
+            straddle_max_window_loss_usd(
+                getattr(self.params, "straddle_max_window_loss_usd", ZERO)))
+            if x is not None and x > ZERO]
+        if not lims:
+            return cfg
+        lim = min(lims)
+        out = dict(cfg)
+        for k in ("seed_downside_usd", "downside_usd"):
+            if out.get(k) is not None and out[k] > lim:
+                out[k] = lim
+        tr["downside_limit_usd"] = str(lim)
+        return out
+
+    def _winwin_step(self, market: str, now: Optional[dt.datetime],
+                     t_in_window_s: Any, report: Dict[str, Any]) -> None:
+        """WIN-WIN SEED MODE (only with L5_BTC5M_WINWIN_SEED=ON).
+
+        Venue-confirmed inventory, all-in cost and EVERY outstanding order of
+        this market (resting, partial, cancel-pending, just submitted) come
+        from the durable-ledger state reader, which fails closed on any doubt
+        (UNCERTAIN order, inventory mismatch, halted ledger): then no add, but
+        a cancel of our own mode order still runs. At most ONE order of this
+        mode rests, and none is placed while any other order of ours is open
+        in this market (one outstanding order). The proposal is post-only and
+        goes through `_place`, so every existing cap and guard applies; the
+        profit-lock veto also applies when that flag is on. The full state
+        snapshot (payoffs, floor, reserved floor, high water, budget, max
+        next size, position state) is logged in report["winwin"]."""
+        from src import l5_btc5m_winwin_seed as WW
+        tr: Dict[str, Any] = {}
+        report["winwin"] = tr
+        mine = [(c_, r) for c_, r in sorted(self._ledger["orders"].items())
+                if r.get("market") == market and r.get("reason") == WW.REASON
+                and r.get("state") in OPEN]
+        others = [r for r in self._ledger["orders"].values()
+                  if r.get("market") == market and r.get("reason") != WW.REASON
+                  and r.get("state") in OPEN]
+        st_ = self._profit_lock_state(market)
+        cfg = WW.config()
+        if cfg != WW.INVALID:
+            cfg = self._winwin_bound_cfg(cfg, tr)
+        if cfg != WW.INVALID and WW.two_sided(cfg):
+            #: TWO-SIDED OPEN (default off): a resting SET, one bid a side
+            return self._winwin_set_step(market, now, t_in_window_s, report,
+                                         tr, mine, others, st_, cfg)
+        prop = None
+        if not st_.get("ok"):
+            tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
+        elif cfg == WW.INVALID:
+            tr["why"] = "PARAMS_INVALID"
+        else:
+            _bk = getattr(self, "_step_book", None)
+            _own = [(r.get("side"), (_dec(r.get("qty")) or ZERO)
+                     - (_dec(r.get("filled_qty")) or ZERO), _dec(r.get("price")))
+                    for _c, r in mine]
+            _pend = []
+            for p_ in st_["pending"]:
+                if p_[:3] in _own:
+                    _own.remove(p_[:3])
+                    continue
+                _pend.append(p_)
+            cap = _dec(getattr(self.params, "max_exposure_usd", None))
+            prop, ptr = WW.propose(
+                qty=st_["qty"], cost=st_["cost"], pending=_pend,
+                fills=st_["fills"],
+                book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap)
+            tr.update(ptr)
+            tr["full_snapshot"] = WW.snapshot(
+                qty=st_["qty"], cost=st_["cost"], pending=st_["pending"],
+                fills=st_["fills"], t_in_window_s=t_in_window_s, cfg=cfg,
+                book=dict(_bk) if isinstance(_bk, Mapping) else None)
+        #: PER-SIDE CEILING (fix2): when L5_BTC5M_STRADDLE_MAX_SIDE_USD is
+        #: set, a seed buy is shrunk so that side's filled cost plus every
+        #: outstanding order of that side plus this one stays within it;
+        #: below the minimum it is withdrawn. Only ever tightens.
+        if prop is not None and st_.get("ok"):
+            _sc = straddle_max_side_usd(
+                getattr(self.params, "straddle_max_side_usd", ZERO))
+            if _sc is not None and _sc > ZERO:
+                _sd = prop["side"]
+                _com = (_dec(st_["cost"].get(_sd)) or ZERO) + sum(
+                    ((_dec(p_[1]) or ZERO) * (_dec(p_[2]) or ZERO))
+                    for p_ in st_["pending"] if p_[0] == _sd)
+                _px = _dec(prop["price"]) or ZERO
+                _room = _sc - _com
+                if _px > ZERO and prop["qty"] * _px > _room:
+                    _q = (max(ZERO, _room) / _px).quantize(
+                        D("0.01"), rounding=ROUND_DOWN)
+                    tr["side_cap"] = {"cap_usd": str(_sc),
+                                      "committed_usd": str(_com),
+                                      "qty_before": str(prop["qty"]),
+                                      "qty_after": str(_q)}
+                    if _q < (cfg.get("min_qty") or D("0.01")):
+                        tr["why"] = "SIDE_CAP"
+                        prop = None
+                    else:
+                        prop = dict(prop, qty=_q)
+        if (prop is not None and st_.get("ok") and cfg != WW.INVALID
+                and WW.reserve_breach(qty=st_["qty"], cost=st_["cost"],
+                                      pending=st_["pending"],
+                                      fills=st_["fills"], cfg=cfg)):
+            #: the protected floor would not survive every outstanding order
+            #: filling: withdraw ours, propose again on the next step
+            tr["why"] = "RESERVE_BREACH_CANCEL"
+            prop = None
+        for coid, r in mine:
+            if (prop is not None and r.get("side") == prop["side"]
+                    and _dec(r.get("price")) == prop["price"]):
+                tr["kept"] = coid
+                return
+            if r.get("cancel_requested"):
+                continue
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append({"order": {"op": "CANCEL", "id": coid},
+                                          "reason": res["refused"]})
+            else:
+                report["cancelled"].append(res)
+            tr["cancelled"] = coid
+        if prop is None or mine:
+            return
+        if others:
+            tr["why"] = "ONE_OUTSTANDING_ORDER"
+            return
+        if prop.get("post_only") is not True:      # structurally impossible; fail closed
+            tr["why"] = "NOT_POST_ONLY"
+            return
+        op = {"op": "PLACE", "side": prop["side"], "price": prop["price"],
+              "qty": prop["qty"], "post_only": True, "intent": "BUY",
+              "reason": WW.REASON, "slot": 8}
+        if self._profit_lock_on(market):
+            _pl = self._profit_lock_verdict(market, op, now)
+            report.setdefault("profit_lock", []).append(_pl)
+            if not _pl.get("ok"):
+                report["refused"].append({"order": dict(op),
+                                          "reason": _pl.get("reason")})
+                return
+        tr["placed_kind"] = prop["kind"]
+        n = len(report["placed"])
+        self._place(market, op, now, report)
+        tr["placed"] = len(report["placed"]) > n
+
+    @staticmethod
+    def _winwin_two_sided_on() -> bool:
+        if (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() != "ON":
+            return False
+        from src import l5_btc5m_winwin_seed as WW
+        cfg = WW.config()
+        return cfg != WW.INVALID and WW.two_sided(cfg)
+
+    def _winwin_limits(self) -> Dict[str, Any]:
+        """The owner's window limits as configured on this lane (each only
+        when set > 0); the module's two-sided limits are only tightened."""
+        out: Dict[str, Any] = {}
+        for k, v in (
+                ("unmatched_usd", straddle_max_unmatched_usd(
+                    getattr(self.params, "straddle_max_unmatched_usd", ZERO))),
+                ("window_loss_usd", straddle_max_window_loss_usd(
+                    getattr(self.params, "straddle_max_window_loss_usd", ZERO))),
+                ("side_usd", straddle_max_side_usd(
+                    getattr(self.params, "straddle_max_side_usd", ZERO))),
+                ("exposure_usd", _dec(getattr(self.params, "max_exposure_usd",
+                                              None)))):
+            if v is not None and v > ZERO:
+                out[k] = v
+        return out
+
+    def _winwin_set_step(self, market: str, now: Optional[dt.datetime],
+                         t_in_window_s: Any, report: Dict[str, Any],
+                         tr: Dict[str, Any], mine: List[Any],
+                         others: List[Any], st_: Dict[str, Any],
+                         cfg: Dict[str, Any]) -> None:
+        """TWO-SIDED OPEN (only with two_sided_open in PAIR mode).
+
+        At most ONE resting order of this mode PER SIDE (slot 8 UP, slot 9
+        DOWN), never more than the executor's hard `max_live_orders`, and
+        none while any other order of ours is open in this market. Before a
+        set is kept or any order of it placed, the settlement payoff of
+        every subset of the outstanding orders filling (each at every fill
+        level on the clip grid) on top of venue-confirmed inventory must stay
+        inside the unmatched, window-loss, per-side and exposure limits
+        (`WW.subset_risk`); a set that fails is cancelled by exact id. Every
+        placement still goes through `_place` (post-only guard, exposure cap
+        reserving all resting notional, arming chain, reservation)."""
+        from src import l5_btc5m_winwin_seed as WW
+        tr["two_sided"] = True
+        if isinstance(report.get("accumulation_eval"), dict):
+            #: WINWIN owns placement here; the core's evaluation is a trace
+            report["accumulation_eval"]["advisory"] = True
+            report["accumulation_eval"]["placement_owner"] = "WINWIN"
+        lims = self._winwin_limits()
+        f = cfg.get("maker_fee_per_share") or ZERO
+        want: List[Dict[str, Any]] = []
+        if not st_.get("ok"):
+            tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
+        else:
+            _bk = getattr(self, "_step_book", None)
+            _own = [(r.get("side"), (_dec(r.get("qty")) or ZERO)
+                     - (_dec(r.get("filled_qty")) or ZERO), _dec(r.get("price")))
+                    for _c, r in mine]
+            _pend = []
+            for p_ in st_["pending"]:
+                if p_[:3] in _own:
+                    _own.remove(p_[:3])
+                    continue
+                _pend.append(p_)
+            cap = _dec(getattr(self.params, "max_exposure_usd", None))
+            _mine_rest = [(r.get("side"), (_dec(r.get("qty")) or ZERO)
+                           - (_dec(r.get("filled_qty")) or ZERO),
+                           _dec(r.get("price")))
+                          for _c, r in mine if not r.get("cancel_requested")]
+            want, ptr = WW.propose_set(
+                qty=st_["qty"], cost=st_["cost"], pending=_pend,
+                fills=st_["fills"],
+                book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
+                limits=lims, own=_mine_rest)
+            tr.update(ptr)
+            #: protected floor, judged on the set the controller WANTS
+            #: (every other outstanding order + the wanted set), not on the
+            #: orders it is about to replace: a set that would breach is
+            #: never placed (so it is not placed one step and cancelled the
+            #: next), and once a residual fill has put the filled floor
+            #: below the high-water threshold, a COMPLETE that cannot lower
+            #: it in any fill subset is still allowed (WW.set_reserve_ok)
+            if want and not WW.set_reserve_ok(
+                    qty=st_["qty"], cost=st_["cost"],
+                    pending=list(_pend) + [(w["side"], w["qty"], w["price"],
+                                            w["qty"] * f) for w in want],
+                    fills=st_["fills"], cfg=cfg):
+                tr["why"] = "RESERVE_BREACH_CANCEL"
+                want = []
+        keep: List[Any] = []
+        left = list(want)
+        cancelled = []
+        for coid, r in mine:
+            rem = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty")) or ZERO)
+            hit = next((w for w in left if w["side"] == r.get("side")
+                        and w["price"] == _dec(r.get("price"))
+                        and rem <= w["qty"]), None)
+            if hit is not None:
+                left.remove(hit)
+                keep.append(coid)
+                continue
+            _cr = tr.get("completion_reprice")
+            _crs = (_cr if isinstance(_cr, dict)
+                    and _cr.get("side") == r.get("side") else None)
+            if r.get("cancel_requested"):
+                cancelled.append(coid)
+                if _crs is not None:
+                    #: an earlier cancel is not yet confirmed terminal: the
+                    #: old order stays OPEN and reserved, nothing new placed
+                    _crs["cancel_state"] = "PENDING_HOLD_RESERVATION"
+                continue
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append({"order": {"op": "CANCEL", "id": coid},
+                                          "reason": res["refused"]})
+            else:
+                report["cancelled"].append(res)
+            cancelled.append(coid)
+            if _crs is not None:
+                #: COMPLETION REPRICE: the stale partner is withdrawn by exact
+                #: id; the new price is placed only on a later step, after
+                #: the cancel is confirmed (a cancel_requested order stays
+                #: OPEN and reserved until then)
+                _crs["cancel_state"] = (
+                    "REFUSED:%s" % res["refused"] if res.get("refused")
+                    else "CONFIRMED_TERMINAL" if res.get("terminal")
+                    else "PENDING_HOLD_RESERVATION")
+        tr["kept"] = keep
+        if cancelled:
+            tr["cancelled"] = cancelled
+            #: the set is re-proposed next step on the new reservation
+            return
+        if not left:
+            return
+        if others:
+            tr["why"] = "ONE_OUTSTANDING_ORDER"
+            return
+        placed = []
+        #: ATOMIC SET (2026-12-13): a multi-leg set is pre-checked WHOLE
+        #: (free slots, shared-reservation room, subset risk + reserve on
+        #: the full set, profit lock per leg) before any leg is placed; if
+        #: it would fail, no new leg is placed, except a light-side
+        #: COMPLETE (kind COMPLEMENT) that is admissible on its own. Every
+        #: per-leg check below still runs unchanged on each leg.
+        legs: List[Dict[str, Any]] = []
+        tr["set_legs"] = legs
+        if len(left) > 1:
+            pre = self._winwin_set_precheck(market, now, left, lims, f, cfg)
+            tr["set_precheck"] = pre
+            if not pre["ok"]:
+                solo = [w for w in left if w.get("kind") == "COMPLEMENT"]
+                if solo and self._winwin_set_precheck(
+                        market, now, solo[:1], lims, f, cfg)["ok"]:
+                    dropped = [w for w in left if w is not solo[0]]
+                    left = solo[:1]
+                else:
+                    dropped, left = list(left), []
+                for w in dropped:
+                    report["refused"].append({
+                        "order": dict(w),
+                        "reason": ("WINWIN_SUBSET_RISK"
+                                   if pre["why"] in ("SUBSET_RISK", "RESERVE")
+                                   else "WINWIN_SET_PRECHECK:%s" % pre["why"]),
+                        "detail": pre})
+                    legs.append({"side": w["side"], "kind": w.get("kind"),
+                                 "outcome": "refused",
+                                 "why": "SET_PRECHECK:%s" % pre["why"]})
+                if not left:
+                    tr["why"] = "SET_PRECHECK:%s" % pre["why"]
+                    tr["placed_kinds"] = []
+                    tr["placed"] = False
+                    return
+        done: List[Any] = []                 # (leg, client_order_id)
+        refused_after = False
+        for w in left:
+            if w.get("post_only") is not True:     # structurally impossible
+                tr["why"] = "NOT_POST_ONLY"
+                return
+            refused_after = True
+            if len(self.live_orders()) >= self.max_live_orders:
+                tr["why"] = "SLOT_BOUND"
+                break
+            #: re-check on the exact outstanding set as it now stands:
+            #: venue-confirmed inventory + every open order + this one
+            st2 = self._profit_lock_state(market)
+            if not st2.get("ok"):
+                tr["why"] = "STATE_RECHECK"
+                break
+            rk = WW.subset_risk(st2["qty"], st2["cost"],
+                                list(st2["pending"]) + [(w["side"], w["qty"],
+                                                         w["price"],
+                                                         w["qty"] * f)],
+                                lims)
+            if rk["ok"] and not WW.set_reserve_ok(
+                    qty=st2["qty"], cost=st2["cost"],
+                    pending=list(st2["pending"]) + [(w["side"], w["qty"],
+                                                     w["price"],
+                                                     w["qty"] * f)],
+                    fills=st2["fills"], cfg=cfg):
+                rk = dict(rk, ok=False, breach=list(rk["breach"]) + ["RESERVE"])
+            if not rk["ok"]:
+                tr["why"] = "SUBSET_RISK_REFUSED"
+                tr["recheck"] = rk
+                report["refused"].append({"order": dict(w),
+                                          "reason": "WINWIN_SUBSET_RISK",
+                                          "detail": rk["breach"]})
+                break
+            op = {"op": "PLACE", "side": w["side"], "price": w["price"],
+                  "qty": w["qty"], "post_only": True, "intent": "BUY",
+                  "reason": WW.REASON, "slot": 8 if w["side"] == "UP" else 9}
+            if self._profit_lock_on(market):
+                _pl = self._profit_lock_verdict(market, op, now)
+                report.setdefault("profit_lock", []).append(_pl)
+                if not _pl.get("ok"):
+                    report["refused"].append({"order": dict(op),
+                                              "reason": _pl.get("reason")})
+                    break
+            n = len(report["placed"])
+            self._place(market, op, now, report)
+            if len(report["placed"]) > n:
+                placed.append(w["kind"])
+                leg = {"side": w["side"], "kind": w.get("kind"),
+                       "outcome": "placed",
+                       "client_order_id": report["placed"][-1].get(
+                           "client_order_id")}
+                legs.append(leg)
+                done.append(leg)
+                refused_after = False
+            else:
+                break
+        if refused_after:
+            w_ref = left[len(done)]
+            legs.append({"side": w_ref["side"], "kind": w_ref.get("kind"),
+                         "outcome": "refused", "why": tr.get("why")
+                         or (report["refused"][-1].get("reason")
+                             if report["refused"] else None)})
+            #: ROLLBACK: a later leg was refused after earlier new legs
+            #: were placed; withdraw them by exact id now, unless the only
+            #: placed leg is the light-side COMPLETE (admissible alone).
+            if done and not (len(done) == 1
+                             and done[0]["kind"] == "COMPLEMENT"):
+                for leg in done:
+                    coid = leg.get("client_order_id")
+                    res = self._cancel(coid, now, report["fills"])
+                    if res.get("refused"):
+                        report["refused"].append(
+                            {"order": {"op": "CANCEL", "id": coid},
+                             "reason": res["refused"]})
+                        leg["outcome"] = "rollback_refused"
+                    else:
+                        report["cancelled"].append(res)
+                        #: only a re-read terminal order is rolled back; one
+                        #: whose cancel is uncertain or not yet acknowledged
+                        #: stays OPEN (cancel_requested, still reserved) and
+                        #: is reconciled by exact id on later steps
+                        leg["outcome"] = ("rolled_back" if res.get("terminal")
+                                          else "rollback_pending")
+                        if leg["kind"] in placed:
+                            placed.remove(leg["kind"])
+                tr["rollback"] = [l_.get("client_order_id") for l_ in done]
+        tr["placed_kinds"] = placed
+        tr["placed"] = bool(placed)
+
+    def _reservation_cap(self, market: str, now: Optional[dt.datetime],
+                         exposure: Dict[str, Any]) -> Tuple[Any, Any]:
+        """The cap the shared reservation enforces for a submission in
+        `market`: the aggregate ceiling, lowered under a standing envelope
+        by its aggregate cap, the daily-loss room, the campaign loss halt
+        and unsettled worst cases. Side-effect free apart from writing its
+        evidence into `exposure`. Returns (cap, None) or (None, (why,
+        detail)). The ONE computation shared by `_place` and the atomic
+        Win-Win set pre-check, so the two can never disagree."""
+        _cap = RESV.MAX_AGGREGATE_USD
+        _env = PMODE.envelope(now=now)
+        if _env.get("ok"):
+            _scope = _env["scope"]
+            _day = self.day_settled_pnl(now)
+            if _day is None:
+                return None, ("DAY_RESULT_UNREADABLE", None)
+            _lost = -_day if _day < ZERO else ZERO
+            _room = _scope["max_daily_loss_usd"] - _lost
+            _cap = min(_scope["max_aggregate_usd"], _room)
+            if _cap <= ZERO:
+                return None, ("WORST_CASE_DAILY_LOSS_EXHAUSTED",
+                              {"realized_today_usd": _s(_day),
+                               "halt_usd": _s(_scope["max_daily_loss_usd"])})
+            #: THE CAMPAIGN LOSS HALT, required under a persistent envelope.
+            #: It can only lower the cap the reservation enforces.
+            _cl = campaign_loss_verdict(campaign_loss_halt_doc(),
+                                        self.settled_history(), now)
+            exposure["campaign_loss_halt"] = {
+                k: v for k, v in _cl.items() if k != "markets"}
+            if not _cl.get("ok"):
+                return None, ("CAMPAIGN_LOSS_HALT:%s" % _cl.get("reason"),
+                              {k: v for k, v in _cl.items()
+                               if k not in ("ok", "markets")})
+            _cap = min(_cap, D(_cl["room_usd"]))
+            #: WINDOWS STILL AWAITING SETTLEMENT COUNT AT THEIR WORST CASE.
+            #: The campaign halt above is judged on SETTLED results, so
+            #: with an earlier window unsettled it would lend the same
+            #: room twice. Each unsettled market's worst case -- its whole
+            #: cost less the pairs that redeem whichever side wins -- comes
+            #: off the room first. It can only lower the cap.
+            _pw = self.pending_worst_case_usd(exclude=market)
+            exposure["pending_worst_case_usd"] = _s(_pw)
+            _cap = min(_cap, D(_cl["room_usd"]) - _pw)
+            if _cap <= ZERO:
+                return None, (
+                    "CAMPAIGN_LOSS_HALT:UNSETTLED_WORST_CASE_EXHAUSTS_ROOM",
+                    {"room_usd": _cl["room_usd"],
+                     "pending_worst_case_usd": _s(_pw)})
+        return _cap, None
+
+    def _winwin_set_precheck(self, market: str, now: Optional[dt.datetime],
+                             legs: List[Dict[str, Any]], lims: Dict[str, Any],
+                             f: Any, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        """Side-effect-free admission of a WHOLE set before any leg is
+        placed: free order slots, shared-reservation room for the summed
+        new notional (against exactly the cap `_place` enforces, via
+        `_reservation_cap`; an unreadable reservation fails closed), subset
+        risk and reserve on every open order plus the full set, and the profit lock on each leg."""
+        from src import l5_btc5m_winwin_seed as WW
+        if len(self.live_orders()) + len(legs) > self.max_live_orders:
+            return {"ok": False, "why": "SLOT_BOUND"}
+        st2 = self._profit_lock_state(market)
+        if not st2.get("ok"):
+            return {"ok": False, "why": "STATE_RECHECK"}
+        add = [(w["side"], w["qty"], w["price"], w["qty"] * f) for w in legs]
+        rk = WW.subset_risk(st2["qty"], st2["cost"],
+                            list(st2["pending"]) + add, lims)
+        if not rk["ok"]:
+            return {"ok": False, "why": "SUBSET_RISK", "breach": rk["breach"]}
+        if not WW.set_reserve_ok(qty=st2["qty"], cost=st2["cost"],
+                                 pending=list(st2["pending"]) + add,
+                                 fills=st2["fills"], cfg=cfg):
+            return {"ok": False, "why": "RESERVE"}
+        notional = sum((w["price"] * w["qty"] for w in legs), ZERO)
+        #: the SAME cap `_place` hands the reservation (envelope, daily
+        #: loss, campaign loss halt, unsettled worst case), and an
+        #: unreadable shared budget is not an empty one: fail closed.
+        cap, why = self._reservation_cap(market, now, {})
+        if why is not None:
+            return {"ok": False, "why": "SHARED_RESERVATION",
+                    "reason": why[0]}
+        agg = RESV.aggregate()
+        if not agg.get("ok"):
+            return {"ok": False, "why": "SHARED_RESERVATION",
+                    "reason": agg.get("reason") or "RESERVATION_UNREADABLE"}
+        if agg["usd"] + notional > cap:
+            return {"ok": False, "why": "SHARED_RESERVATION",
+                    "reason": "RESERVATION_WOULD_EXCEED_CAP",
+                    "aggregate_usd": _s(agg["usd"]), "adding": _s(notional),
+                    "cap_usd": _s(cap)}
+        if self._profit_lock_on(market):
+            for w in legs:
+                _pl = self._profit_lock_verdict(market, {
+                    "op": "PLACE", "side": w["side"], "price": w["price"],
+                    "qty": w["qty"], "post_only": True, "intent": "BUY",
+                    "reason": WW.REASON}, now)
+                if not _pl.get("ok"):
+                    return {"ok": False, "why": "PROFIT_LOCK",
+                            "reason": _pl.get("reason")}
+        return {"ok": True, "why": None}
+
+    def _hard_expiry_unwind(self, now: dt.datetime,
+                            report: Dict[str, Any]) -> None:
+        """Past the hard expiry: cancel every resting order of ours by
+        exact id (`_cancel`, which re-reads and books racing fills), latch
+        the durable state once per process, report it. Sends no order."""
+        why = HX.passed(now)
+        cancelled, unresolved = [], []
+        for coid in sorted(self.live_orders()):
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused") or res.get("read_error") \
+                    or not res.get("terminal"):
+                unresolved.append(coid)
+            else:
+                cancelled.append(coid)
+                report["cancelled"].append(res)
+        if cancelled:
+            self._refresh_halt()
+            self._save_or_halt()
+        latch = getattr(self, "_hard_expiry_state", None)
+        if latch is None:
+            latch = self._hard_expiry_state = self._hard_expiry_latch(now, why)
+            try:
+                print("L5_BTC5M_CAMPAIGN_HARD_EXPIRY %s" % json.dumps(
+                    dict(latch, cancelled_now=cancelled,
+                         still_open=unresolved),
+                    sort_keys=True, default=str), flush=True)
+            except Exception:                                  # noqa: BLE001
+                pass
+        report["hard_expiry"] = dict(latch, cancelled_now=cancelled,
+                                     still_open=unresolved, can_submit=False)
+
+    @staticmethod
+    def _hard_expiry_latch(now: dt.datetime, why: str) -> Dict[str, Any]:
+        """ARMED -> MONITOR, durably, at the hard expiry. A latch (HALTED /
+        STOPPED) is never overwritten; MONITOR re-arms only through a new
+        `enter_armed`, which itself refuses past the hard expiry."""
+        eff = HX.effective()
+        out: Dict[str, Any] = {
+            "reason": why, "binding": eff.get("binding"),
+            "expiry_utc": (eff["expiry"].isoformat()
+                           if eff.get("expiry") else None),
+            "state_before": None, "state_written": None}
+        try:
+            st = PMODE.read_state()
+            out["state_before"] = st.get("state")
+            if st.get("ok") and st.get("state") == PMODE.ARMED:
+                w = PMODE.write_state(
+                    PMODE.MONITOR, why="%s:%s" % (why, out["expiry_utc"]),
+                    now=now)
+                out["state_written"] = PMODE.MONITOR if w.get("ok") else (
+                    "WRITE_FAILED:%s" % w.get("reason"))
+        except Exception as exc:                               # noqa: BLE001
+            out["state_written"] = "ERROR:%s" % type(exc).__name__
+        return out
+
+    def _campaign_terminal_unwind(self, now: Optional[dt.datetime],
+                                  report: Dict[str, Any]) -> None:
+        """Cancel every resting order of ours, by exact id (`_cancel`), and
+        print ONE L5_BTC5M_CAMPAIGN_TERMINAL line per process. Sends no
+        order; never clears the latch."""
+        term = self._campaign_terminal
+        cancelled, unresolved = 0, 0
+        for coid in sorted(self.live_orders()):
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused") or res.get("read_error") \
+                    or not res.get("terminal"):
+                unresolved += 1
+            else:
+                cancelled += 1
+                report["cancelled"].append(res)
+        if cancelled:
+            self._refresh_halt()
+            self._save_or_halt()
+        report["campaign_terminal"] = {
+            k: v for k, v in term.items() if k != "logged"}
+        report["campaign_terminal"].update(
+            cancelled_now=cancelled, still_open=unresolved, can_submit=False)
+        if not term.get("logged"):
+            term["logged"] = True
+            try:
+                print("L5_BTC5M_CAMPAIGN_TERMINAL %s" % json.dumps(dict(
+                    report["campaign_terminal"],
+                    note=("campaign loss halt terminal (%s); "
+                          "no further submissions in this process, resting "
+                          "orders cancelled by exact id, process stays up "
+                          "disarmed for the watchdog registry; nothing "
+                          "rearms" % term.get("reason"))),
+                    sort_keys=True, default=str),
+                      flush=True)
+            except Exception:                                  # noqa: BLE001
+                pass
+
+    def _accum_housekeeping(self, market, now, todo, arm_on, report):
+        own = [o["id"] for o in self._resting(market, now)
+               if o.get("reason") == C.ACCUM_REASON
+               and not o.get("cancel_pending")]
+        have = {o.get("id") for o in todo if o.get("op") == "CANCEL"}
+        own = [i for i in own if i not in have]
+        if not own:
+            return todo
+        why = None
+        if not arm_on:
+            why = "ACCUM_ARM_NOT_ON"
+        else:
+            core = [o for o in todo if o.get("op") == "PLACE"
+                    and o.get("reason") != C.ACCUM_REASON]
+            live = set(self.live_orders())
+            after = (len(live) - len(have & live) + len(core)
+                     + sum(1 for o in todo if o.get("op") == "PLACE"
+                           and o.get("reason") == C.ACCUM_REASON))
+            if core and after > self.max_live_orders:
+                why = "ACCUM_YIELD_SLOT"
+                todo = [o for o in todo if not (
+                    o.get("op") == "PLACE"
+                    and o.get("reason") == C.ACCUM_REASON)]
+        if why is None:
+            return todo
+        report.setdefault("accumulation_housekeeping", []).append(
+            {"why": why, "n": len(own)})
+        return [{"op": "CANCEL", "id": i, "reason": why}
+                for i in own] + list(todo)
+
+    # ------------------------------------------------------ window's end
+
+    def end_of_window(self, market: str) -> Dict[str, Any]:
+        """Cancel every one of OUR open orders in `market`, each by its own
+        venue id, and say what each one read as afterwards."""
+        now = self._now()
+        report: Dict[str, Any] = {
+            "market": market, "cancelled": [], "filled": [], "still_open": [],
+            "unresolved": [], "fills": [], "inventory": None,
+            "halted_reason": None}
+        if self._ledger_ok:
+            for coid, row in sorted(self.live_orders().items()):
+                if row["market"] != market:
+                    continue
+                res = self._cancel(coid, now, report["fills"])
+                if res.get("refused") or res.get("read_error"):
+                    report["unresolved"].append(res)
+                elif not res["terminal"]:
+                    report["still_open"].append(res)
+                elif res["state"] == FILLED:
+                    report["filled"].append(res)
+                else:
+                    report["cancelled"].append(res)
+            self._refresh_halt()
+            self._save_or_halt()
+            report["inventory"] = self.inventory(market)
+        report["halted_reason"] = self.halted_reason
+        return report
+
+    # ---------------------------------------------------------- settlement
+
+    def settlement_arithmetic(self, market: str, up_won: bool
+                              ) -> Dict[str, Any]:
+        """What `market` would settle to from OUR booked fills. READ-ONLY.
+
+        Each winning share redeems $1, each losing share nothing. This is
+        arithmetic, not a credit: label it realized only once the venue has
+        paid. With an order still unresolved the result is provisional.
+        """
+        if not isinstance(up_won, bool):
+            raise ValueError("up_won must be True or False")
+        legs = self.inventory(market)
+        up, down = legs[C.UP], legs[C.DOWN]
+        matched = min(up["qty"], down["qty"])
+        pair = (up["cost"] / up["qty"] + down["cost"] / down["qty"]
+                if matched > 0 else None)
+        if up["qty"] > down["qty"]:
+            residual_side, residual = C.UP, up["qty"] - down["qty"]
+        elif down["qty"] > up["qty"]:
+            residual_side, residual = C.DOWN, down["qty"] - up["qty"]
+        else:
+            residual_side, residual = None, ZERO
+        cost = up["cost"] + down["cost"]
+        redemption = up["qty"] if up_won else down["qty"]
+        unresolved = sorted(c for c, r in self._ledger["orders"].items()
+                            if r["market"] == market and r["state"] in OPEN)
+        #: WHERE THE RESULT CAME FROM. Reporting only: nothing below reads
+        #: it, and a failure to build it never fails a settlement.
+        try:
+            attribution = ATTR.attribute(
+                [{"side": r["side"], "qty": r["filled_qty"],
+                  "cost": r["filled_cost"], "fee": r.get("venue_fees")}
+                 for _c, r in sorted(
+                     self._ledger["orders"].items(),
+                     key=lambda kv: (str(kv[1].get("created_at") or ""),
+                                     kv[0]))
+                 if r["market"] == market], up_won)
+            #: strings throughout: this record is written to the ledger
+            #: and logged, and a Decimal is not JSON
+            attribution = {
+                k: ({kk: (_s(vv) if isinstance(vv, Decimal) else vv)
+                     for kk, vv in v.items()} if isinstance(v, dict)
+                    else _s(v) if isinstance(v, Decimal) else v)
+                for k, v in attribution.items()}
+        except Exception as exc:                               # noqa: BLE001
+            attribution = {"ok": False, "reason": type(exc).__name__}
+        return {"market": market, "up_won": up_won, "matched_qty": matched,
+                "attribution": attribution,
+                "pair_cost": pair, "residual_side": residual_side,
+                "residual_qty": residual, "cost_total": cost,
+                "redemption_total": redemption,
+                "settlement_pnl": redemption - cost,
+                "unresolved_orders": unresolved,
+                "provisional": bool(unresolved),
+                #: whether cost_total carries the venue fees (see inventory)
+                "fees_in_cost": bool(straddle_payoff_sizing()),
+                "origin": STRATEGY,
+                "cost_basis": ORIGIN.BASIS_AUTHENTICATED,
+                "label": ("settlement arithmetic from booked fills; realized "
+                          "only when the venue credits the redemption")}
+
+    def settle(self, market: str, up_won: bool) -> Dict[str, Any]:
+        """Record the settlement of `market`, ONCE. `up_won` must be the
+        venue's own settlement, never a mark or a guess.
+
+        With an order still unresolved nothing is recorded and the market
+        keeps counting as exposure. Once recorded, the same outcome returns
+        the same figures and writes nothing; the OTHER outcome raises --
+        a settled result is not something a later call may reverse.
+        """
+        out = self.settlement_arithmetic(market, up_won)
+        prior = self._ledger["settled"].get(market)
+        if prior is not None:
+            if prior.get("up_won") is not up_won:
+                raise ValueError("%s is already settled with the other "
+                                 "outcome" % market)
+            return dict(out, already_settled=True,
+                        settled_at=prior.get("settled_at"))
+        if self._ledger_ok and not out["provisional"]:
+            now = self._now()
+            out["settled_at"] = now.isoformat() if now is not None else None
+            self._ledger["settled"][market] = {
+                k: (_s(v) if isinstance(v, Decimal) else v)
+                for k, v in out.items()}
+            self._save_or_halt()
+        return out

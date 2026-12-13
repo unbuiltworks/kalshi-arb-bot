@@ -538,14 +538,24 @@ def build_tapes(tdir: Path, res: List[dict]) -> List[Tuple[str, str, int, int]]:
     return sums
 
 
-def run_ablation(tdir: Path, work: Path, budget_s: float) -> str:
+ARMS_FILE = "analysis/l5/btc5m/c6_integrated/arms_c2_restore.json"
+ABL_REF = "B"
+PARITY_ARM = "C4_parity"
+
+
+def run_ablation(tdir: Path, work: Path, budget_s: float, parity_json: Path) -> str:
     """Runs the pinned C6 ablation entry point (c6_harness/, commit in c6_harness/PIN):
-    `python scripts/l5_btc5m_c6_ablation.py <TAPE_DIR>`. Child env has no bucket credentials.
+    `python scripts/l5_btc5m_c6_ablation.py <TAPE_DIR> --arms-file arms_c2_restore.json --ref B
+    --parity c4_window_fills.json --parity-arm C4_parity --json <tmp>`; _code_ref arms (C2 97eec329,
+    C4 9cc8cdf2) run on vendored trees c6_harness/refs/<sha> (see refs/PINS). Child env has no bucket credentials.
     Returns its stdout (the summary tables)."""
     import subprocess
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(work), "LANG": "C.UTF-8",
            "PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0", "TMPDIR": str(work)}
-    cmd = [sys.executable, "scripts/l5_btc5m_c6_ablation.py", str(tdir)]
+    cmd = [sys.executable, "scripts/l5_btc5m_c6_ablation.py", str(tdir),
+           "--arms-file", ARMS_FILE, "--ref", ABL_REF,
+           "--parity", str(parity_json), "--parity-arm", PARITY_ARM,
+           "--json", str(work / "ablation_out.json")]
     try:
         p = subprocess.run(cmd, cwd=str(HARNESS), env=env, capture_output=True, text=True,
                            timeout=max(budget_s, 1))
@@ -656,7 +666,7 @@ def run() -> int:
             out(f"\n== C6 ablation harness pinned at {pin}")
             budget = HARD_TIMEOUT_S - (time.monotonic() - t_start) - 30
             out("(SIMULATED fills on recorder tapes; diagnostic only, no parameter tuned)")
-            out(run_ablation(tmp / "tapes", tmp, budget).rstrip())
+            out(run_ablation(tmp / "tapes", tmp, budget, fills_path).rstrip())
         check_resources(tmp)
     out(f"\nl5-research done in {time.monotonic() - t_start:.1f} s, "
         f"peak rss {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB")

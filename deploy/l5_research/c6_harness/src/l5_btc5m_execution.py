@@ -6070,7 +6070,9 @@ class Btc5mExecutor:
             elif dcfg is not None:
                 #: DYNAMIC INVENTORY (L5_BTC5M_DYNAMIC_INVENTORY=ON only)
                 from src import l5_btc5m_dynamic_inventory as DI
-                _ekw = {"fast_move": fm} if dcfg.get("engine") else {}
+                _ekw = ({"fast_move": fm,
+                         "p_up": (getattr(self, "_step_p", None) or (None,))[0]}
+                        if dcfg.get("engine") else {})
                 want, ptr = (DI.engine if dcfg.get("engine") else DI.propose)(
                     qty=st_["qty"], cost=st_["cost"], pending=_pend,
                     fills=st_["fills"],
@@ -6169,7 +6171,14 @@ class Btc5mExecutor:
         if others:
             tr["why"] = "ONE_OUTSTANDING_ORDER"
             return
-        if fm is not None and fm.get("skip") and st_.get("ok") and not (
+        #: L5_BTC5M_OPEN_FASTMOVE_SCOPE=SINGLE (default: ALL): the filter
+        #: blocks only a single-side opening; a two-sided set is placed
+        _fm_two_exempt = ((os.environ.get("L5_BTC5M_OPEN_FASTMOVE_SCOPE")
+                           or "").strip().upper() == "SINGLE"
+                          and len({w["side"] for w in left}) == 2)
+        if fm is not None and _fm_two_exempt and fm.get("skip"):
+            tr["open_fastmove_exempt"] = "TWO_SIDED_SET"
+        if fm is not None and fm.get("skip") and not _fm_two_exempt and st_.get("ok") and not (
                 st_["qty"]["UP"] > ZERO or st_["qty"]["DOWN"] > ZERO
                 or st_["fills"] or st_["pending"]):
             #: OPENING FAST-MOVE FILTER: blocks ONLY a new initial
@@ -6193,7 +6202,7 @@ class Btc5mExecutor:
         #: per-leg check below still runs unchanged on each leg.
         legs: List[Dict[str, Any]] = []
         tr["set_legs"] = legs
-        if len(left) > 1:
+        if len(left) > 1 and WW.atomic_set_on():
             pre = self._winwin_set_precheck(market, now, left, lims, f, cfg,
                                             dcfg)
             tr["set_precheck"] = pre
@@ -6303,7 +6312,12 @@ class Btc5mExecutor:
             #: DYNAMIC INVENTORY: every placed leg already passed the
             #: worst-case + retention re-check on the exact outstanding set
             #: alone, so it is kept (no rollback)
-            if done and dcfg is None and not (len(done) == 1
+            #: L5_BTC5M_WINWIN_ATOMIC_SET=OFF (C2 behaviour): no rollback
+            #: either; each placed leg passed the worst-case recheck on the
+            #: exact outstanding set, so the unmatched/reserve limits bound it
+            if not WW.atomic_set_on():
+                tr["rollback_skipped"] = "ATOMIC_SET_OFF" if done else None
+            if done and dcfg is None and WW.atomic_set_on() and not (len(done) == 1
                                               and done[0]["kind"] == "COMPLEMENT"):
                 for leg in done:
                     coid = leg.get("client_order_id")

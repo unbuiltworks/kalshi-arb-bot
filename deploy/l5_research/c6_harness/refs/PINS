@@ -1,0 +1,6 @@
+# _code_ref trees (byte-exact traced copies; files the ablation harness opened when run on each release)
+97eec3294049351003f7ac371767dd8ed8edc677  C2  refs/97eec3294049351003f7ac371767dd8ed8edc677
+9cc8cdf239a4b8fcbf9352326dd2452666ee91a3  C4  refs/9cc8cdf239a4b8fcbf9352326dd2452666ee91a3
+# main tree: origin/dev/l5-btc5m-c6-integrated @ PIN. Every file byte-exact EXCEPT
+# scripts/l5_btc5m_c6_ablation.py, adapted by deploy/l5_research/patch_harness.py (_code_root copies
+# refs/<sha> instead of `git worktree add`; no `git worktree remove`).

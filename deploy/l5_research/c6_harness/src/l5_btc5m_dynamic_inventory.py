@@ -387,7 +387,7 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits
 # HYSTERESIS: a resting own order is kept instead of re-pegged when the chosen price is within
 # `hysteresis_ticks` of it and its EV loss is below `min_improve_usd` (each cancel costs a confirmed-cancel step).
 ENGINE_ENV = "L5_BTC5M_C6_INTEGRATED"
-ENGINE_DEFAULTS = {"replenish": "OFF", "rest_scoring": "OFF", "momentum": D("0.5"), "hysteresis_ticks": D("1"), "min_improve_usd": D("0.002"),
+ENGINE_DEFAULTS = {"replenish": "OFF", "rest_scoring": "OFF", "momentum": D("0.5"), "model_gap": D("0.10"), "model_gap_gate": "OFF", "hysteresis_ticks": D("1"), "min_improve_usd": D("0.002"),
                    "fill_adverse_ticks": D("1")}
 
 
@@ -412,7 +412,7 @@ def engine_config(env=None):
             for k, v in doc.items():
                 if k not in ENGINE_DEFAULTS or isinstance(v, bool):
                     return INVALID
-                if k in ("replenish", "rest_scoring"):
+                if k in ("replenish", "rest_scoring", "model_gap_gate"):
                     if v not in ("ON", "OFF"):
                         return INVALID
                     out[k] = v
@@ -503,10 +503,14 @@ def choose(cands, own, dcfg):
 
 
 def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=None, own=None, cap_usd=None,
-           prob_fn=None, fast_move=None):
+           prob_fn=None, fast_move=None, p_up=None):
     """(orders, trace): the single action list of the C6 integrated engine (see the block comment above).
     REST SCORING (param rest_scoring ON, default OFF): every resting own order is re-scored on each decision
-    as HOLD vs CANCEL vs REPRICE, not by a blanket volatility rule. See `rest_value`."""
+    as HOLD vs CANCEL vs REPRICE, not by a blanket volatility rule. See `rest_value`. The move signal is the
+    book's own mid change (the opening filter's reading), never p_up; fair value is the book mid (estimator
+    "mid"). With rest_scoring OFF the same scoring still runs as a SHADOW: trace `would_cancel` only.
+    MODEL GAP: when the model p_up differs from the book mid by more than model_gap (0.10) it is treated as
+    model error, not edge: no NEW opening (flat) candidate is admitted on that step (trace OPEN_MODEL_GAP)."""
     from src import l5_btc5m_be_completion as BE
     t = WW._d(t_in_window_s)
     tr = {"engine": True, "dynamic_inventory": True}
@@ -526,12 +530,25 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
     finally:
         WW._be_on = _saved
     tr["base"] = {"why": btr.get("why"), "n": len(base)}
+    flat = qty[UP] == 0 and qty[DOWN] == 0 and not fills
+    pu, bm = WW._d(p_up), mid_estimator(UP, book)
+    gap_hit = (dcfg.get("model_gap_gate") == "ON" and pu is not None and bm is not None
+               and abs(pu - bm) > dcfg["model_gap"])
+    # MODEL GAP (default OFF, owner 2026-12-13): gates ONLY single-side speculative admission -- a flat
+    # single-order opening and SPECULATIVE replenishment. Never a two-sided set, never a completion.
+    if gap_hit and flat and len(base) == 1:
+        tr["open_model_gap"] = {"p_up": str(pu), "book_mid": str(bm), "gap": str(abs(pu - bm))}
+        tr["base"]["why"] = "OPEN_MODEL_GAP"
+        base = []
     for o in base:
         ev, et = action_ev(o["side"], o["price"], o["qty"], book, t, f, dcfg, prob_fn)
         cands.append(dict(o, src="BASE", ev=ev, ev_detail=et))
     if dcfg.get("replenish") == "ON" and t < dcfg["add_cutoff_s"] and (qty[UP] > 0 or qty[DOWN] > 0):
         for o in propose(qty=qty, cost=cost, pending=pending, fills=fills, book=book, t_in_window_s=t, cfg=cfg,
                          dcfg=dcfg, limits=limits, own=own, cap_usd=cap_usd, prob_fn=prob_fn)[0]:
+            if gap_hit and o.get("class") == "SPECULATIVE":
+                tr.setdefault("model_gap_blocked", []).append({"side": o["side"], "price": str(o["price"])})
+                continue
             ev, et = action_ev(o["side"], o["price"], o["qty"], book, t, f, dcfg, prob_fn)
             cands.append(dict(o, src="REPLENISH", kind="REPLENISH_" + o["class"], ev=ev, ev_detail=et))
     if BE.on():
@@ -552,8 +569,9 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
             ev_k, _ = action_ev(c["side"], r[1], min(r[0], c["qty"]), book, t, f, dcfg, prob_fn)
             c["ev_loss_keep"] = None if ev_k is None else c["ev"] - ev_k
     picks, ctr = choose(cands, own_d, dcfg)
-    if dcfg.get("rest_scoring") == "ON":
+    if own_d:
         rs = {}
+        live = dcfg.get("rest_scoring") == "ON"
         for s_, (rq, rp) in own_d.items():
             hv, d_ = rest_value(s_, rp, rq, book, t, f, dcfg, fast_move, prob_fn)
             rs[s_] = d_
@@ -561,12 +579,16 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
             keeping = pk is not None and pk["price"] == rp
             if keeping and hv is not None and hv < -dcfg["min_improve_usd"]:
                 # HOLD is worth less than CANCEL (0) by more than the queue-reset margin: withdraw it
-                del picks[s_]
-                ctr[s_] = "CANCEL_REST_SCORED"
-                d_["decision"] = "CANCEL"
+                d_["would_cancel"] = True
+                if live:
+                    del picks[s_]
+                    ctr[s_] = "CANCEL_REST_SCORED"
+                    d_["decision"] = "CANCEL"
+                else:
+                    d_["decision"] = "HOLD_SHADOW_WOULD_CANCEL"
             else:
                 d_["decision"] = "HOLD" if keeping else ("REPRICE" if pk is not None else "CANCEL_NO_CANDIDATE")
-        tr["rest_scoring"] = rs
+        tr["rest_scoring" if live else "would_cancel"] = rs
     tr["choice"] = ctr
     tr["candidates"] = [{"side": c["side"], "kind": c["kind"], "src": c["src"], "price": str(c["price"]),
                          "qty": str(c["qty"]), "ev": None if c["ev"] is None else str(c["ev"]),

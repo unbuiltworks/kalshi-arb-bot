@@ -1,0 +1,976 @@
+#!/usr/bin/env python3
+"""Generate (and self-validate) the BTC5m bounded-campaign arming package.
+
+OFFLINE. Reads no environment variable, no credential, no venue; prints
+JSON documents only. It arms nothing: the owner sets the printed values
+by hand, for an exact SHA, under their own approval.
+
+Prints, for N consecutive 5-minute windows from T0:
+  L5_PERSISTENT_ENVELOPE              (l5_persistent_mode.parse_envelope)
+  L5_CAMPAIGN_APPROVAL_BTC5M          (l5_campaign_approval.ApprovalGate;
+                                       the fleet maps it into the child as
+                                       L5_CAMPAIGN_APPROVAL)
+  L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN   (l5_behaviour_probe.read_campaign_document)
+  L5_BTC5M_CAMPAIGN_LOSS_HALT         (l5_btc5m_execution.campaign_loss_verdict)
+  L5_BTC5M_NOT_AFTER / L5_LIVE_AUTH_NOT_AFTER (last window end)
+
+and then validates every document through the release's OWN parsers at
+each window's start, plus `PMODE.enter_armed` (against a throwaway state
+file in a temp dir) and the preflight's `self_closing_rows`.
+
+NOT PRINTED, NOT NEEDED: PMUS_Q1_ARM. The owner sets it equal to the
+existing PMUS_Q1_SESSION_ID value; this script never reads either.
+
+Usage:
+  python scripts/l5_btc5m_arming_package.py --t0 2026-12-08T07:15Z \
+      --campaign-id btc5m-campaign-20261208-0715z --deployment <L5_DEPLOYMENT_ID>
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import secrets
+import sys
+import tempfile
+from decimal import Decimal as D
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from src import l5_behaviour_probe as PROBE            # noqa: E402
+from src import l5_btc5m_campaign_preflight as PRE     # noqa: E402
+from src import l5_btc5m_execution as X                # noqa: E402
+from src import l5_btc5m_hard_expiry as HX             # noqa: E402
+from src import l5_campaign_approval as CA             # noqa: E402
+from src import l5_persistent_mode as PMODE            # noqa: E402
+
+UTC = dt.timezone.utc
+SERIES = "cpc-btc-updown-5m-"
+STRATEGY = "STRADDLE"
+N_WINDOWS = 12
+#: NO DEFAULT (owner #251 16:37Z): the campaign loss cap is sized to the
+#: FRESH remaining room the owner supplies (--campaign-loss-usd). It may
+#: never exceed the previously approved ceiling below.
+#:
+#: LARGER PACKAGE (2026-12-10, LARGER_PACKAGE.md): the HARD upper ceilings
+#: are raised to the owner's package (campaign loss 2.00, exposure 2.00,
+#: window loss 0.50). They are ceilings, not defaults: every value is still
+#: the owner's explicit flag, and the legacy defaults below are unchanged.
+CAMPAIGN_LOSS_CEILING_USD = "2.00"
+#: hard ceiling for --exposure-usd (envelope aggregate/per-market and the
+#: approval's max_total_exposure_usd)
+CAMPAIGN_EXPOSURE_CEILING_USD = "2.00"
+#: legacy default exposure when --exposure-usd is not given
+CAMPAIGN_EXPOSURE_USD = "0.60"
+#: hard ceiling for an EXPLICIT --window-loss-usd
+MAX_WINDOW_LOSS_CEILING_USD = "0.50"
+#: the per-window cap derived when --window-loss-usd is not given (legacy)
+DEFAULT_WINDOW_LOSS_USD = "0.20"
+#: hard ceiling for --daily-loss-usd: the envelope's own code ceiling (and
+#: never above the approval gate's)
+DAILY_LOSS_CEILING_USD = str(min(PMODE.MAX_DAILY_LOSS_USD,
+                                 CA.MAX_DAILY_LOSS_USD))
+#: hard ceilings for the per-window unmatched cap (never above the window
+#: loss cap; the lane clamps to its own ceiling as well)
+MAX_UNMATCHED_CEILING_USD = "0.40"
+#: consecutive-loss stop (X.CONSEC_STOP_*): K and the per-window loss
+STOP_K_RANGE = (2, 6)
+TAKER_ALLOWED = True
+WINDOW = dt.timedelta(seconds=300)
+
+
+def _z(t: dt.datetime) -> str:
+    return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse_t(s: str) -> dt.datetime:
+    s = s.strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    t = dt.datetime.fromisoformat(s)
+    if t.tzinfo is None:
+        raise SystemExit("time must carry a zone (use ...Z)")
+    return t.astimezone(UTC)
+
+
+def slug(t: dt.datetime) -> str:
+    return "%s%s-%sz" % (SERIES, t.strftime("%Y-%m-%d"), t.strftime("%H%M"))
+
+
+#: ACCUMULATION CAMPAIGN (owner #251 7541577569): 24 windows alternating
+#: baseline / accumulation, maker-only (envelope taker_allowed false), the
+#: same loss and exposure limits as above.
+ACCUM_WINDOWS = 24
+
+#: ALL-WINDOWS ACCUMULATION (owner #251: 24 CONSECUTIVE windows with
+#: dynamic accumulation ON): document `accumulation: ALL_WINDOWS`, env
+#: L5_BTC5M_ACCUMULATION=ALL, maker-only. Same limits as above.
+ACCUM_MODE_ENV = {PROBE.ACCUMULATION_SCHEDULE: "ALTERNATE",
+                  PROBE.ACCUMULATION_SCHEDULE_ALL: PROBE.ACCUMULATION_MODE_ALL}
+#: L5_BTC5M_DYNAMIC_ACCUM_VALUATION values the package may print
+DYNAMIC_VALUATIONS = ("CONSERVATIVE", "MODEL", "MID")
+
+
+#: SELECTIVE TAKER COMPLETION (owner #251 15:53Z): capability only. The
+#: envelope grants taker_allowed so the EXISTING completion-only grant can
+#: apply; nothing but a STRADDLE_COMPLETION BUY may cross, under the
+#: dynamic sizing layer's economics and the executor's own fault check.
+TAKER_COMPLETION_VARS = {
+    "L5_BTC5M_TAKER_COMPLETION": "YES",
+    "L5_BTC5M_TAKER_COMPLETION_MAX_USD": "0.05",
+    "L5_BTC5M_TAKER_MIN_MARGIN": "0.02",
+    "L5_BTC5M_TAKER_SLIPPAGE_TICKS": "1",
+}
+
+
+def loss_limits(loss_usd, window_loss_usd=None):
+    """(campaign loss cap, per-window loss cap) from the owner's FRESH
+    remaining room. Required; positive; never above the approved ceiling;
+    the per-window cap never exceeds the campaign cap."""
+    if loss_usd is None or str(loss_usd).strip() == "":
+        raise SystemExit("--campaign-loss-usd is required (fresh remaining "
+                         "room); there is no default")
+    try:
+        v = D(str(loss_usd).strip())
+    except Exception:                                      # noqa: BLE001
+        raise SystemExit("--campaign-loss-usd unreadable")
+    if v <= 0:
+        raise SystemExit("--campaign-loss-usd must be positive")
+    if v > D(CAMPAIGN_LOSS_CEILING_USD):
+        raise SystemExit("--campaign-loss-usd above the approved ceiling "
+                         "%s; a higher limit needs owner approval"
+                         % CAMPAIGN_LOSS_CEILING_USD)
+    w = min(v, D(DEFAULT_WINDOW_LOSS_USD))
+    if window_loss_usd is not None and str(window_loss_usd).strip():
+        #: an explicit per-window cap: never above min(campaign, the hard
+        #: window ceiling); it is the owner's figure, never a default
+        w = min(v, D(MAX_WINDOW_LOSS_CEILING_USD))
+        try:
+            wv = D(str(window_loss_usd).strip())
+        except Exception:                                  # noqa: BLE001
+            raise SystemExit("--window-loss-usd unreadable")
+        if wv <= 0 or wv > w or wv != wv.quantize(D("0.0001")):
+            raise SystemExit("--window-loss-usd must be positive, at most "
+                             "%s and at most 4 decimals" % w)
+        w = wv
+    if v != v.quantize(D("0.0001")):
+        raise SystemExit("--campaign-loss-usd: at most 4 decimals")
+    return str(v), str(w)
+
+
+def _usd(name, raw, ceiling, default=None):
+    """A positive dollar flag, at most 4 decimals, never above `ceiling`."""
+    if raw is None or str(raw).strip() == "":
+        if default is None:
+            raise SystemExit("%s is required" % name)
+        raw = default
+    try:
+        v = D(str(raw).strip())
+    except Exception:                                      # noqa: BLE001
+        raise SystemExit("%s unreadable" % name)
+    if not v.is_finite() or v <= 0 or v != v.quantize(D("0.0001")):
+        raise SystemExit("%s must be positive with at most 4 decimals"
+                         % name)
+    if v > D(ceiling):
+        raise SystemExit("%s above the code ceiling %s" % (name, ceiling))
+    return v
+
+
+def exposure_limit(exposure_usd=None) -> str:
+    """Envelope aggregate/per-market and approval exposure. Legacy default
+    0.60; never above CAMPAIGN_EXPOSURE_CEILING_USD."""
+    return str(_usd("--exposure-usd", exposure_usd,
+                    CAMPAIGN_EXPOSURE_CEILING_USD, CAMPAIGN_EXPOSURE_USD))
+
+
+def daily_limit(daily_usd, loss: str, exposure: str) -> str:
+    """The daily ceiling (envelope and approval max_daily_loss_usd).
+
+    Not given: the campaign loss (legacy). Given: at most the code ceiling
+    and AT LEAST campaign loss + exposure -- the envelope's
+    WORST_CASE_DAILY_LOSS is realized-today loss + at-risk exposure + the
+    order, so on a fresh day (realized 0) the campaign can lose its whole
+    allowance while still holding its whole exposure."""
+    if daily_usd is None or str(daily_usd).strip() == "":
+        return loss
+    v = _usd("--daily-loss-usd", daily_usd, DAILY_LOSS_CEILING_USD)
+    need = D(loss) + D(exposure) - D("0")
+    if v < need:
+        raise SystemExit("--daily-loss-usd %s below campaign loss %s + "
+                         "exposure %s = %s (envelope worst case)"
+                         % (v, loss, exposure, need))
+    return str(v)
+
+
+def _pos_int(name, raw, lo=1, hi=None):
+    try:
+        v = int(str(raw).strip())
+    except (TypeError, ValueError):
+        raise SystemExit("%s must be an integer" % name)
+    if v < lo or (hi is not None and v > hi):
+        raise SystemExit("%s out of range [%s, %s]" % (name, lo, hi))
+    return v
+
+
+def stop_fields(stop_k=None, stop_usd=None, wloss=None) -> dict:
+    """Consecutive-loss stop fields for the halt document, or {}."""
+    if stop_k is None and stop_usd is None:
+        return {}
+    if stop_k is None or stop_usd is None:
+        raise SystemExit("--stop-consecutive-losses and "
+                         "--stop-loss-per-window-usd go together")
+    k = _pos_int("--stop-consecutive-losses", stop_k, *STOP_K_RANGE)
+    u = _usd("--stop-loss-per-window-usd", stop_usd,
+             wloss if wloss is not None else MAX_WINDOW_LOSS_CEILING_USD)
+    return {X.CONSEC_STOP_K_FIELD: k, X.CONSEC_STOP_USD_FIELD: str(u)}
+
+
+def _taker_allowed(accumulation: bool, selective_taker: bool,
+                   maker_only: bool = False) -> bool:
+    """Envelope taker grant. MAKER-ONLY (accumulation, or --maker-only for
+    the baseline campaign) never grants it; --selective-taker is its own,
+    separately approved config and cannot be combined with --maker-only."""
+    if maker_only and selective_taker:
+        raise SystemExit("--maker-only and --selective-taker are exclusive")
+    return bool(selective_taker
+                or (TAKER_ALLOWED and not accumulation and not maker_only))
+
+
+PROFIT_LOCK_RETAINS = ("0.5", "0.75", "0.9", "1.0")
+
+
+def profit_lock_vars(retain):
+    """{} when `retain` is None (feature OFF: neither variable emitted).
+    Otherwise the two profit-lock variables for ONE tested retain fraction;
+    anything else refuses the package (SystemExit)."""
+    if retain is None:
+        return {}
+    r = str(retain).strip()
+    if r not in PROFIT_LOCK_RETAINS:
+        raise SystemExit("--profit-lock-retain must be one of %s"
+                         % "/".join(PROFIT_LOCK_RETAINS))
+    return {"L5_BTC5M_PROFIT_LOCK": "ON",
+            "L5_BTC5M_PROFIT_LOCK_PARAMS": json.dumps(
+                {"retain_frac": float(r)}, sort_keys=True)}
+
+
+def profit_accum_vars(enabled, retain, upside_spend="1"):
+    """{} unless enabled. The active component is never emitted without
+    the profit-lock veto (refuses the package otherwise)."""
+    if not enabled:
+        return {}
+    if retain is None:
+        raise SystemExit("--profit-accum needs --profit-lock-retain (veto)")
+    if str(upside_spend) not in ("0", "1"):
+        raise SystemExit("--profit-accum-upside-spend must be 0 or 1")
+    return {"L5_BTC5M_PROFIT_ACCUM": "ON",
+            "L5_BTC5M_PROFIT_ACCUM_PARAMS": json.dumps(
+                {"upside_spend": int(upside_spend)}, sort_keys=True)}
+
+
+def profit_abc_vars(enabled, retain=None, accum=False, upside_spend="1"):
+    """{} unless enabled. The live A/B/C rotation (L5_BTC5M_PROFIT_ABC=
+    ROTATE; arm per window slot: A baseline, B veto retain 1.0, C veto
+    retain 1.0 + accumulation upside_spend 0). The lock/accum variables are
+    emitted consistently with arms B/C (the executor also forces retain 1.0
+    and refuses UPSIDE_SPEND in code under ROTATE). Exclusive with the
+    single-arm flags (refuses the package otherwise)."""
+    if not enabled:
+        return {}
+    if retain is not None or accum or str(upside_spend) != "1":
+        raise SystemExit("--profit-abc is exclusive with --profit-lock-retain"
+                         " / --profit-accum / --profit-accum-upside-spend")
+    return {"L5_BTC5M_PROFIT_ABC": "ROTATE",
+            "L5_BTC5M_PROFIT_LOCK": "ON",
+            "L5_BTC5M_PROFIT_LOCK_PARAMS": json.dumps(
+                {"retain_frac": 1.0}, sort_keys=True),
+            "L5_BTC5M_PROFIT_ACCUM": "ON",
+            "L5_BTC5M_PROFIT_ACCUM_PARAMS": json.dumps(
+                {"upside_spend": 0}, sort_keys=True)}
+
+
+def winwin_phased_vars(enabled, *, profit_abc=False, profit_accum=False,
+                       selective_taker=False, hybrid=None, mode=1,
+                       two_sided_open=False):
+    """{} unless enabled. The phased Win-Win mode (src/l5_btc5m_winwin_seed.py,
+    phased=`mode`: 1 PHASED, 2 PAIR aggregate pair acquisition; every other
+    parameter at its module default): maker-only, it
+    owns every new PLACE of the market. Exclusive with the other placing
+    modes and with any taker path (refuses the package otherwise)."""
+    if not enabled:
+        return {}
+    if int(mode) not in (1, 2):
+        raise SystemExit("--winwin-phased takes mode 1 or 2")
+    if profit_abc or profit_accum or selective_taker or hybrid:
+        raise SystemExit("--winwin-phased is maker-only and exclusive with "
+                         "--profit-abc / --profit-accum / --selective-taker"
+                         " / --hybrid")
+    params = {"phased": int(mode)}
+    if two_sided_open:
+        #: DEFAULT OFF: the PAIR mode's two-sided resting open
+        #: (src/l5_btc5m_winwin_seed.py `propose_set`); PAIR mode only
+        if int(mode) != 2:
+            raise SystemExit("--two-sided-open needs --winwin-phased 2")
+        params["two_sided_open"] = True
+    return {"L5_BTC5M_WINWIN_SEED": "ON",
+            "L5_BTC5M_WINWIN_SEED_PARAMS": json.dumps(params,
+                                                       sort_keys=True)}
+
+
+#: THE EXECUTOR'S OWN ARM (fix2, live 2026-12-12 cf7ec2d79): without it
+#: `Btc5mExecutor.arming_refusal` returns NOT_ARMED on every order while
+#: the transport preflight passes. Owner-set, listed in every arm set.
+EXECUTOR_ARM_VARS = {"L5_BTC5M_LIVE": "ARMED_BY_OWNER"}
+
+#: the per-side cost ceiling the PAIR mode's subset-risk check reads
+#: (L5_BTC5M_STRADDLE_MAX_SIDE_USD; only tightens, capped in the executor)
+SIDE_CAP_VARS = {"L5_BTC5M_STRADDLE_MAX_SIDE_USD": "1.20"}
+
+#: the controller switch (every step is DISABLED without it)
+CONTROLLER_VARS = {"L5_BTC5M_CONTROLLER": "ON"}
+
+#: the shared live locks, released for the campaign by the arm set and
+#: restored by the close-out set
+LOCK_RELEASE_VARS = {"L5_SHADOW_ONLY": "0", "L5_SUBMIT_PAUSE": ""}
+
+#: the owner's PMUS arm token, as a Railway REFERENCE to the session id
+#: (the value is never printed by this script)
+PMUS_ARM_REFERENCE = {"PMUS_Q1_ARM": "${{PMUS_Q1_SESSION_ID}}",
+                      "PMUS_Q1_LIVE": "YES"}
+
+#: CLOSE-OUT (DISARM): clears the executor arm and the PMUS arm token
+#: (reference removed), restores the shadow lock and the deploy pause, so
+#: no later boot can rearm from left-over variables.
+CLOSEOUT_VARS = {"L5_BTC5M_LIVE": "", "PMUS_Q1_ARM": "",
+                 "L5_SHADOW_ONLY": "1", "L5_SUBMIT_PAUSE": "1"}
+
+
+def arm_set(pkg: dict, also: dict) -> dict:
+    """ONE complete arm variable set: the package, its mode variables, the
+    executor arm, the lock release and the PMUS arm reference."""
+    out = dict(pkg)
+    out.update({k: v for k, v in also.items() if k not in ("note",
+                                                           "PMUS_Q1_ARM")})
+    out.update(EXECUTOR_ARM_VARS)
+    out.update(SIDE_CAP_VARS)
+    out.update(CONTROLLER_VARS)
+    out.update(LOCK_RELEASE_VARS)
+    out.update(PMUS_ARM_REFERENCE)
+    return out
+
+
+def closeout_set() -> dict:
+    return dict(CLOSEOUT_VARS)
+
+
+def build(t0: dt.datetime, campaign_id: str, deployment: str,
+          issued: dt.datetime, n: int = N_WINDOWS,
+          completion: bool = True, accumulation: bool = False,
+          selective_taker: bool = False, loss_usd=None,
+          maker_only: bool = False, recorder_url: str = None,
+          window_loss_usd=None, accum_selection: bool = False,
+          hybrid: str = None, accumulation_all: bool = False,
+          dynamic_accum: bool = False, dynamic_valuation: str = None,
+          exposure_usd=None, daily_loss_usd=None, unmatched_usd=None,
+          orders_per_window=None, max_submissions=None, max_replace=None,
+          stop_k=None, stop_usd=None, hard_expiry=None,
+          adaptive_completion=None, ac_budget_usd=None) -> dict:
+    if adaptive_completion not in (None, "ALTERNATE", "ON"):
+        raise SystemExit("--adaptive-completion is ALTERNATE or ON")
+    if adaptive_completion and ac_budget_usd is None:
+        raise SystemExit("--adaptive-completion needs an explicit "
+                         "--ac-budget-usd (the owner's approved value)")
+    loss, wloss = loss_limits(loss_usd, window_loss_usd)
+    expo = exposure_limit(exposure_usd)
+    daily = daily_limit(daily_loss_usd, loss, expo)
+    stop = stop_fields(stop_k, stop_usd, wloss)
+    unm = None
+    if unmatched_usd is not None:
+        unm = _usd("--unmatched-usd", unmatched_usd,
+                   min(D(MAX_UNMATCHED_CEILING_USD), D(wloss)))
+    budgets = {}
+    for env, raw in (("L5_BTC5M_MAX_ORDERS_PER_WINDOW", orders_per_window),
+                     ("L5_LIVE_AUTH_MAX_SUBMISSIONS", max_submissions),
+                     ("L5_LIVE_AUTH_MAX_REPLACE", max_replace)):
+        if raw is not None:
+            budgets[env] = str(_pos_int(env, raw, 1, 4000))
+    if accumulation_all and not accumulation:
+        raise SystemExit("accumulation_all needs accumulation")
+    if dynamic_accum and not accumulation:
+        raise SystemExit("--dynamic-accum needs an accumulation campaign")
+    if dynamic_valuation is not None and (
+            not dynamic_accum or dynamic_valuation not in DYNAMIC_VALUATIONS):
+        raise SystemExit("--dynamic-valuation needs --dynamic-accum and is "
+                         "one of %s" % ", ".join(DYNAMIC_VALUATIONS))
+    if accum_selection and not accumulation:
+        raise SystemExit("--accum-selection needs --accumulation")
+    if hybrid not in (None, "A", "C"):
+        raise SystemExit("--hybrid is A or C (B is not packaged)")
+    if t0.minute % 5 or t0.second or t0.microsecond:
+        raise SystemExit("T0 must be a 5-minute window start")
+    starts = [t0 + i * WINDOW for i in range(n)]
+    end = starts[-1] + WINDOW
+    #: HARD EXPIRY (incident 2026-12-11: owner end 01:00Z, package
+    #: regenerated for a later T0 printed 01:25Z everywhere). The owner's
+    #: authorized end, when given, must be EXACTLY the package end: a
+    #: package that outlives it is refused, never silently truncated.
+    if hard_expiry is not None:
+        hx = hard_expiry if isinstance(hard_expiry, dt.datetime) \
+            else _parse_t(str(hard_expiry))
+        if hx != end:
+            raise SystemExit(
+                "OWNER_HARD_EXPIRY_DIFFERS_FROM_PACKAGE_END: owner %s, last "
+                "window ends %s; get a new owner approval for the new start"
+                % (_z(hx), _z(end)))
+    tag = campaign_id.strip()
+    nonce = lambda k: "%s-%s-%s" % (tag, k, secrets.token_hex(4))  # noqa: E731
+    envelope = {
+        "approved": True, "mode": "PERSISTENT", "deployment": deployment,
+        "strategies": [STRATEGY] + (["ACCUMULATE"] if accumulation else []),
+        "series": [SERIES],
+        "taker_allowed": _taker_allowed(accumulation, selective_taker,
+                                        maker_only),
+        "max_aggregate_usd": expo,
+        "max_per_market_usd": expo,
+        "max_daily_loss_usd": daily,
+        "expires_utc": _z(end), "nonce": nonce("env")}
+    approval = {
+        "approved": True, "nonce": nonce("appr"), "series": SERIES,
+        "issued_utc": _z(issued), "expires_utc": _z(end),
+        "hard_expiry_utc": _z(end),
+        "starts_utc": _z(t0), "last_open_utc": _z(starts[-1]),
+        "window_starts": [_z(t) for t in starts],
+        "max_windows": n,
+        "max_total_exposure_usd": expo,
+        "max_daily_loss_usd": daily}
+    probe = {
+        "class": PROBE.CAMPAIGN_CLASS,
+        "acknowledgement": PROBE.CAMPAIGN_ACKNOWLEDGEMENT,
+        "entry_ev": "UNPROVEN", "markets": [slug(t) for t in starts],
+        "issued_utc": _z(issued), "expires_utc": _z(end),
+        "max_window_loss_usd": wloss,
+        "max_campaign_loss_usd": loss, "nonce": nonce("probe")}
+    if completion:
+        probe["completion"] = PROBE.COMPLETION_PAYOFF_AWARE
+    if accumulation:
+        probe["accumulation"] = (PROBE.ACCUMULATION_SCHEDULE_ALL
+                                 if accumulation_all else
+                                 PROBE.ACCUMULATION_SCHEDULE)
+    halt = {"campaign_id": tag, "started_utc": _z(issued),
+            "issued_utc": _z(issued), "expires_utc": _z(end),
+            "max_loss_usd": loss, "venue_results": {}, **stop}
+    c = lambda d: json.dumps(d, separators=(",", ":"))  # noqa: E731
+    extra = ({"L5_BTC5M_ACCUMULATION_DOC_SHA256":
+              PROBE.campaign_document_sha256(c(probe))}
+             if accumulation else {})
+    return {
+        **extra,
+        "L5_PERSISTENT_ENVELOPE": c(envelope),
+        "L5_CAMPAIGN_APPROVAL_BTC5M": c(approval),
+        "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN": c(probe),
+        "L5_BTC5M_CAMPAIGN_LOSS_HALT": c(halt),
+        "L5_BTC5M_NOT_AFTER": _z(end),
+        "L5_LIVE_AUTH_NOT_AFTER": _z(end),
+        HX.HARD_EXPIRY_ENV: _z(end),
+        # D2: printed so the env budget can never silently differ from the
+        # approved count (2026-12-09: a stale 12 bound a 24-window approval)
+        "L5_LIVE_AUTH_MAX_WINDOWS": str(n),
+        # 2026-12-09 21:00Z block A defect: the lane ceiling (0.20) was
+        # looser than the document's (0.0807) and the probe refused every
+        # step. The package now sets the lane ceiling EQUAL to the document.
+        "L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD": wloss,
+        "L5_WINDOW_BUDGET_EXACT": "ON",
+        # dynamic sizing is ON in every package this script now prints
+        # (owner #251 15:53Z); it fails closed if sizing is unavailable
+        # ... except the accum-selection package (owner #251 2026-12-09):
+        # the sizer zeroed every order at 19:00Z and re-enabling it was not
+        # asked; CORRECTED/ON there needs a separate owner approval
+        "L5_BTC5M_DYNAMIC_SIZING": "OFF" if (accum_selection or dynamic_accum) else "ON",
+        **(TAKER_COMPLETION_VARS if selective_taker else
+           {"L5_BTC5M_TAKER_COMPLETION": "NO"}),
+        # the mechanical recorder prerequisite (owner #251 15:31Z)
+        **({"L5_BTC5M_ACCUM_SELECTION": "FLOOR_NO_UNDERDOG_HEAVY"}
+           if accum_selection else {}),
+        **({"L5_BTC5M_HYBRID_EXEC": hybrid,
+            "L5_BTC5M_HYBRID_TAKER_POLICY": "LOCK"} if hybrid else {}),
+        **({"L5_BTC5M_DYNAMIC_ACCUM": "ON"} if dynamic_accum else {}),
+        # arm B (release candidate adaptive completion); default absent = A
+        **({"L5_BTC5M_ADAPTIVE_COMPLETION": adaptive_completion,
+            "L5_BTC5M_AC_LOSS_BUDGET_USD": str(D(str(ac_budget_usd)))}
+           if adaptive_completion else {}),
+        **({"L5_BTC5M_DYNAMIC_ACCUM_VALUATION": dynamic_valuation}
+           if dynamic_valuation else {}),
+        **({"L5_BTC5M_RECORDER_GATE": "ON",
+            "L5_BTC5M_RECORDER_FRESHNESS_URL": recorder_url}
+           if recorder_url else {}),
+        **({"L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD": str(unm)}
+           if unm is not None else {}),
+        **budgets,
+    }
+
+
+def window_count_failures(pkg: dict, n: int,
+                          live_env_max_windows=None) -> list:
+    """Every window count in the package must equal the approved count n.
+
+    `live_env_max_windows` is the value the operator reports is currently
+    set for L5_LIVE_AUTH_MAX_WINDOWS (this script never reads it); when
+    given it must also equal n.
+    """
+    bad = []
+    appr = json.loads(pkg["L5_CAMPAIGN_APPROVAL_BTC5M"])
+    probe = json.loads(pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"])
+    counts = {"approval.max_windows": appr.get("max_windows"),
+              "approval.window_starts": len(appr.get("window_starts") or []),
+              "probe.markets": len(probe.get("markets") or []),
+              "L5_LIVE_AUTH_MAX_WINDOWS": pkg.get("L5_LIVE_AUTH_MAX_WINDOWS")}
+    if live_env_max_windows is not None:
+        counts["live_env"] = live_env_max_windows
+    for k, v in counts.items():
+        try:
+            ok = int(v) == int(n)
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:
+            bad.append(("window_count", k, "%s != approved %d" % (v, n)))
+    return bad
+
+
+def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
+             issued: dt.datetime, n: int = N_WINDOWS,
+             accumulation: bool = False,
+             selective_taker: bool = False, loss_usd=None,
+             maker_only: bool = False, recorder_url: str = None,
+             window_loss_usd=None, exposure_usd=None, daily_loss_usd=None,
+             stop_k=None, stop_usd=None) -> list:
+    loss, wloss = loss_limits(loss_usd, window_loss_usd)
+    expo = exposure_limit(exposure_usd)
+    daily = daily_limit(daily_loss_usd, loss, expo)
+    stop = stop_fields(stop_k, stop_usd, wloss)
+    """Every document through the release's own parsers. Returns a list of
+    failures (empty = valid)."""
+    bad = []
+    starts = [t0 + i * WINDOW for i in range(n)]
+    env = {PROBE.CAMPAIGN_DOC_ENV: pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"],
+           PROBE.LOSS_HALT_ENV: pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"]}
+    halt = json.loads(pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
+    env_doc = json.loads(pkg["L5_PERSISTENT_ENVELOPE"])
+
+    class _Store:
+        def get(self, key):
+            return (pkg["L5_CAMPAIGN_APPROVAL_BTC5M"].encode()
+                    if key == CA.APPROVAL_KEY else None)
+
+    for t in starts:
+        at = t + dt.timedelta(seconds=1)
+        e = PMODE.parse_envelope(pkg["L5_PERSISTENT_ENVELOPE"],
+                                 deployment=deployment, now=at)
+        if not e.get("ok"):
+            bad.append(("envelope", _z(t), e.get("reason")))
+        else:
+            s = e["scope"]
+            if not (s["taker_allowed"] is _taker_allowed(accumulation,
+                                                         selective_taker,
+                                                         maker_only)
+                    and s["strategies"] == ((STRATEGY, "ACCUMULATE")
+                                            if accumulation else (STRATEGY,))
+                    and s["series"] == (SERIES,)
+                    and s["max_aggregate_usd"] == D(expo)
+                    and s["max_per_market_usd"] == D(expo)
+                    and s["max_daily_loss_usd"] == D(daily)):
+                bad.append(("envelope_scope", _z(t), "LIMITS_DIFFER"))
+        a = CA.ApprovalGate(_Store(), max_age_s=CA.MAX_CAMPAIGN_S,
+                            now_fn=lambda at=at: at).state()
+        if not a.get("approved"):
+            bad.append(("approval", _z(t), a.get("why")))
+        else:
+            sc = a["scope"]
+            if any(sc["clamped"].values()) or sc["max_windows"] != n \
+                    or sc["series"] != X.MARKET_PREFIX \
+                    or D(sc["max_total_exposure_usd"]) != D(expo) \
+                    or D(sc["max_daily_loss_usd"]) != D(daily):
+                bad.append(("approval_scope", _z(t), "CLAMPED_OR_DIFFERS"))
+        p = PROBE.read_campaign_document(slug(t), at, env=env)
+        if not p.get("ok"):
+            bad.append(("probe_campaign", _z(t), p.get("reason")))
+        elif p["max_window_loss_usd"] != D(wloss) \
+                or p["campaign_windows"] != n:
+            bad.append(("probe_campaign", _z(t), "LIMITS_DIFFER"))
+        h = X.campaign_loss_verdict(halt, {}, at)
+        if not h.get("ok") or D(h["max_loss_usd"]) != D(loss):
+            bad.append(("loss_halt", _z(t), h.get("reason")))
+        elif stop and (h.get("stop_consecutive_losses")
+                       != stop[X.CONSEC_STOP_K_FIELD]
+                       or D(h["stop_loss_per_window_usd"])
+                       != D(stop[X.CONSEC_STOP_USD_FIELD])):
+            bad.append(("loss_halt_stop", _z(t), "STOP_NOT_READ"))
+    bad += window_count_failures(pkg, n)
+    if not stop and (X.CONSEC_STOP_K_FIELD in halt
+                     or X.CONSEC_STOP_USD_FIELD in halt):
+        bad.append(("loss_halt_stop", None, "UNEXPECTED_STOP_FIELDS"))
+    #: the envelope worst case and the code ceilings, re-checked on output
+    if D(env_doc["max_daily_loss_usd"]) > D(DAILY_LOSS_CEILING_USD) \
+            or D(env_doc["max_aggregate_usd"]) \
+            > D(CAMPAIGN_EXPOSURE_CEILING_USD) \
+            or D(str(halt["max_loss_usd"])) > D(CAMPAIGN_LOSS_CEILING_USD):
+        bad.append(("ceilings", None, "ABOVE_CODE_CEILING"))
+    if daily_loss_usd is not None and D(env_doc["max_daily_loss_usd"]) < \
+            D(str(halt["max_loss_usd"])) + D(env_doc["max_aggregate_usd"]):
+        bad.append(("envelope_worst_case", None, "DAILY_BELOW_LOSS_PLUS_EXPOSURE"))
+    unm = pkg.get("L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD")
+    if unm is not None and (D(unm) > D(wloss)
+                            or D(unm) > X.STRADDLE_MAX_UNMATCHED_USD_CEILING):
+        bad.append(("unmatched", unm, "ABOVE_WINDOW_LOSS_OR_CEILING"))
+    # lane ceiling == document ceiling; halt max <= document campaign cap
+    pdoc = json.loads(pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"])
+    lane = pkg.get("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD")
+    if lane is None or D(lane) != D(str(pdoc["max_window_loss_usd"])) \
+            or D(lane) > D(X.STRADDLE_MAX_WINDOW_LOSS_USD_CEILING):
+        bad.append(("lane_window_loss", lane, "NOT_EQUAL_TO_DOCUMENT"))
+    if D(str(halt["max_loss_usd"])) > D(str(pdoc["max_campaign_loss_usd"])):
+        bad.append(("loss_halt", None, "LOOSER_THAN_DOCUMENT"))
+    if pkg.get("L5_BTC5M_ACCUM_SELECTION") not in (
+            None, "FLOOR_NO_UNDERDOG_HEAVY"):
+        bad.append(("accum_selection", None, "INVALID"))
+    if pkg.get("L5_BTC5M_HYBRID_EXEC") not in (None, "A", "C"):
+        bad.append(("hybrid_exec", None, "INVALID"))
+    if pkg.get("L5_BTC5M_ADAPTIVE_COMPLETION") is not None:
+        _acb = D(str(pkg.get("L5_BTC5M_AC_LOSS_BUDGET_USD")))
+        if pkg["L5_BTC5M_ADAPTIVE_COMPLETION"] not in ("ALTERNATE", "ON"):
+            bad.append(("adaptive_completion", None, "INVALID"))
+        if not (D("0") <= _acb <= D(MAX_WINDOW_LOSS_CEILING_USD)):
+            bad.append(("ac_budget", None, "OUTSIDE_WINDOW_LOSS"))
+    na = X._parse_utc(pkg["L5_BTC5M_NOT_AFTER"])
+    if na != starts[-1] + WINDOW:
+        bad.append(("not_after", None, "NOT_THE_LAST_WINDOW_END"))
+    #: one campaign, one end: every document's deadline, the owner's hard
+    #: expiry and the last window end must agree
+    bad += HX.package_failures(pkg)
+    # the durable arming transition, against a throwaway state file
+    with tempfile.TemporaryDirectory() as d:
+        r = PMODE.enter_armed(
+            raw_campaign=pkg["L5_CAMPAIGN_APPROVAL_BTC5M"],
+            first_window_utc=t0, not_after_utc=pkg["L5_BTC5M_NOT_AFTER"],
+            now=issued, raw_envelope=pkg["L5_PERSISTENT_ENVELOPE"],
+            deployment=deployment, path=os.path.join(d, "state.json"))
+        if not r.get("ok"):
+            bad.append(("enter_armed", _z(issued), r.get("reason")))
+    for row in PRE.self_closing_rows(pkg):
+        if not PRE._is_pass(row):
+            bad.append(("self_closing", row.get("name"), row.get("why")))
+    if env_doc["taker_allowed"] is not _taker_allowed(accumulation,
+                                                      selective_taker,
+                                                      maker_only):
+        bad.append(("envelope_taker", None, "TAKER_FLAG_DIFFERS"))
+    if pkg.get("L5_BTC5M_DYNAMIC_SIZING") != (
+            "OFF" if (pkg.get("L5_BTC5M_ACCUM_SELECTION")
+                      or pkg.get("L5_BTC5M_DYNAMIC_ACCUM") == "ON") else "ON"):
+        bad.append(("dynamic_sizing", None, "NOT_ON"))
+    if selective_taker and any(pkg.get(k) != v
+                               for k, v in TAKER_COMPLETION_VARS.items()):
+        bad.append(("taker_completion", None, "VARS_DIFFER"))
+    if not selective_taker and pkg.get("L5_BTC5M_TAKER_COMPLETION") != "NO":
+        bad.append(("taker_completion", None, "NOT_NO_IN_MAKER_ONLY"))
+    if maker_only and env_doc["taker_allowed"] is not False:
+        bad.append(("maker_only", None, "ENVELOPE_GRANTS_TAKER"))
+    if recorder_url and (pkg.get("L5_BTC5M_RECORDER_GATE") != "ON"
+                         or pkg.get("L5_BTC5M_RECORDER_FRESHNESS_URL")
+                         != recorder_url):
+        bad.append(("recorder_gate", None, "VARS_DIFFER"))
+    if accumulation and pdoc.get("accumulation") \
+            == PROBE.ACCUMULATION_SCHEDULE_ALL:
+        def _arms(mode):
+            return [PROBE.accumulation_arm(
+                slug(t), {"ok": True, "market": slug(t)},
+                env={PROBE.ACCUMULATION_ENV: mode,
+                     PROBE.ACCUMULATION_DOC_SHA256_ENV:
+                         pkg["L5_BTC5M_ACCUMULATION_DOC_SHA256"],
+                     PROBE.CAMPAIGN_DOC_ENV:
+                         pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"]})["arm"]
+                for t in starts]
+        if _arms(PROBE.ACCUMULATION_MODE_ALL) != ["ACCUMULATION"] * n:
+            bad.append(("accumulation_schedule", None, "NOT_ALL_WINDOWS"))
+        if _arms("ALTERNATE") != ["BASELINE"] * n:
+            bad.append(("accumulation_schedule", None,
+                        "MODE_MISMATCH_NOT_FAIL_CLOSED"))
+        if env_doc["taker_allowed"] is not False:
+            bad.append(("maker_only", None, "ENVELOPE_GRANTS_TAKER"))
+    elif accumulation:
+        arms = [PROBE.accumulation_arm(
+            slug(t), {"ok": True, "market": slug(t)},
+            env={PROBE.ACCUMULATION_ENV: "ALTERNATE",
+                 PROBE.ACCUMULATION_DOC_SHA256_ENV:
+                     pkg["L5_BTC5M_ACCUMULATION_DOC_SHA256"],
+                 PROBE.CAMPAIGN_DOC_ENV:
+                     pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"]})["arm"]
+            for t in starts]
+        want = ["BASELINE" if i % 2 == 0 else "ACCUMULATION"
+                for i in range(n)]
+        if arms != want:
+            bad.append(("accumulation_schedule", None, "NOT_ALTERNATING"))
+    if pkg.get("L5_BTC5M_DYNAMIC_ACCUM") not in (None, "ON") \
+            or (pkg.get("L5_BTC5M_DYNAMIC_ACCUM") and not accumulation):
+        bad.append(("dynamic_accum", None, "INVALID"))
+    if pkg.get("L5_BTC5M_DYNAMIC_ACCUM_VALUATION") not in (
+            (None,) + DYNAMIC_VALUATIONS) or (
+            pkg.get("L5_BTC5M_DYNAMIC_ACCUM_VALUATION")
+            and pkg.get("L5_BTC5M_DYNAMIC_ACCUM") != "ON"):
+        bad.append(("dynamic_accum_valuation", None, "INVALID"))
+    return bad
+
+
+def daily_headroom_failures(pkg: dict, day_realized_usd,
+                            worst_case: bool = False) -> list:
+    """The daily ceiling must leave the WHOLE campaign allowance after the
+    losses already realized today (UTC). 2026-12-10 18:10Z: a package with
+    daily ceiling 0.087 was armed after -0.1757 had settled that day; every
+    order was refused ENVELOPE:WORST_CASE_DAILY_LOSS. `day_realized_usd` is
+    the account publisher's `day_realized.utc_day_realized_usd` for the
+    campaign's UTC day (the same figure the execution guard sums). Absent
+    or unreadable FAILS; it is never read as zero."""
+    day = None
+    try:
+        day = D(str(day_realized_usd)) if day_realized_usd is not None \
+            else None
+    except Exception:
+        day = None
+    if day is None or not day.is_finite():
+        return [("daily_headroom", day_realized_usd,
+                 "DAY_REALIZED_NOT_SUPPLIED")]
+    lost = -day if day < 0 else D("0")
+    halt = D(str(json.loads(pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"])["max_loss_usd"]))
+    bad = []
+    for key in ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M"):
+        cap = D(str(json.loads(pkg[key])["max_daily_loss_usd"]))
+        room = cap - lost
+        need = halt
+        if worst_case and key == "L5_PERSISTENT_ENVELOPE":
+            #: the envelope's WORST_CASE_DAILY_LOSS also holds the at-risk
+            #: exposure against the daily ceiling
+            need = halt + D(str(json.loads(pkg[key])["max_aggregate_usd"]))
+        if room < need:
+            bad.append(("daily_headroom", key,
+                        "DAILY_CEILING_EXHAUSTED: ceiling %s - realized "
+                        "today %s = room %s < required %s; needs "
+                        "ceiling >= %s (owner approval)"
+                        % (cap, lost, room, need, lost + need)))
+    return bad
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--t0", required=True, help="first window start, UTC")
+    ap.add_argument("--campaign-id", required=True)
+    ap.add_argument("--deployment", default="<L5_DEPLOYMENT_ID>",
+                    help="the lane's L5_DEPLOYMENT_ID (not a secret)")
+    ap.add_argument("--issued", default=None,
+                    help="issue time (default now); must precede T0")
+    ap.add_argument("--windows", type=int, default=N_WINDOWS)
+    ap.add_argument("--no-completion", action="store_true",
+                    help="omit the probe's PAYOFF_AWARE_BOUNDED completion")
+    ap.add_argument("--accumulation", action="store_true",
+                    help="24-window maker-only campaign alternating "
+                         "BASELINE / ACCUMULATION, baseline first")
+    ap.add_argument("--hard-expiry", default=None,
+                    help="the OWNER-AUTHORIZED campaign end, UTC; the "
+                         "package is refused unless the last window ends "
+                         "exactly then")
+    ap.add_argument("--live-max-windows", default=None,
+                    help="the L5_LIVE_AUTH_MAX_WINDOWS value currently set "
+                         "on the lane, as the operator reports it; the "
+                         "package fails unless it equals the window count "
+                         "(or pass 'unset')")
+    ap.add_argument("--campaign-loss-usd", default=None,
+                    help="REQUIRED: campaign loss cap = fresh remaining "
+                         "loss room (e.g. 0.2566); no default")
+    ap.add_argument("--day-realized-usd", default=None,
+                    help="REQUIRED: today's (UTC) realized result from the "
+                         "account publisher, day_realized."
+                         "utc_day_realized_usd; the package fails if the "
+                         "daily ceiling cannot hold the campaign loss on "
+                         "top of it")
+    ap.add_argument("--maker-only", action="store_true",
+                    help="baseline campaign with the envelope taker grant "
+                         "OFF (accumulation is always maker-only)")
+    ap.add_argument("--recorder-url", default=None,
+                    help="recorder /freshness URL; emits "
+                         "L5_BTC5M_RECORDER_GATE=ON with it")
+    ap.add_argument("--window-loss-usd", default=None,
+                    help="explicit per-window loss cap, at most the derived "
+                         "min(campaign, %s); the lane ceiling is set equal" % MAX_WINDOW_LOSS_CEILING_USD)
+    ap.add_argument("--accum-selection", action="store_true",
+                    help="L5_BTC5M_ACCUM_SELECTION=FLOOR_NO_UNDERDOG_HEAVY")
+    ap.add_argument("--hybrid", default=None, choices=["A", "C"],
+                    help="L5_BTC5M_HYBRID_EXEC for every window")
+    ap.add_argument("--accumulation-all", action="store_true",
+                    help="maker-only campaign, EVERY window ACCUMULATION: "
+                         "document accumulation ALL_WINDOWS, "
+                         "L5_BTC5M_ACCUMULATION=ALL")
+    ap.add_argument("--dynamic-accum", action="store_true",
+                    help="L5_BTC5M_DYNAMIC_ACCUM=ON (accumulation only)")
+    ap.add_argument("--dynamic-valuation", default=None,
+                    choices=list(DYNAMIC_VALUATIONS),
+                    help="L5_BTC5M_DYNAMIC_ACCUM_VALUATION")
+    ap.add_argument("--exposure-usd", default=None,
+                    help="envelope aggregate/per-market + approval exposure "
+                         "(default %s, ceiling %s)"
+                         % (CAMPAIGN_EXPOSURE_USD,
+                            CAMPAIGN_EXPOSURE_CEILING_USD))
+    ap.add_argument("--daily-loss-usd", default=None,
+                    help="envelope + approval daily ceiling (default = "
+                         "campaign loss); must be >= campaign loss + "
+                         "exposure and <= %s" % DAILY_LOSS_CEILING_USD)
+    ap.add_argument("--unmatched-usd", default=None,
+                    help="L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD (<= window "
+                         "loss and <= %s)" % MAX_UNMATCHED_CEILING_USD)
+    ap.add_argument("--orders-per-window", default=None,
+                    help="L5_BTC5M_MAX_ORDERS_PER_WINDOW")
+    ap.add_argument("--max-submissions", default=None,
+                    help="L5_LIVE_AUTH_MAX_SUBMISSIONS")
+    ap.add_argument("--max-replace", default=None,
+                    help="L5_LIVE_AUTH_MAX_REPLACE")
+    ap.add_argument("--stop-consecutive-losses", default=None,
+                    help="halt doc: stop after K consecutive settled "
+                         "windows each <= -stop-loss-per-window-usd")
+    ap.add_argument("--stop-loss-per-window-usd", default=None)
+    ap.add_argument("--selective-taker", action="store_true",
+                    help="separately-authorized config: envelope "
+                         "taker_allowed + completion-only taker vars")
+    ap.add_argument("--adaptive-completion", default=None,
+                    choices=["ALTERNATE", "ON"],
+                    help="arm B: L5_BTC5M_ADAPTIVE_COMPLETION (ALTERNATE = "
+                         "odd windows B, even windows A)")
+    ap.add_argument("--ac-budget-usd", default=None,
+                    help="L5_BTC5M_AC_LOSS_BUDGET_USD (inside window loss)")
+    ap.add_argument("--profit-lock-retain", default=None,
+                    help="emit L5_BTC5M_PROFIT_LOCK=ON with "
+                         "L5_BTC5M_PROFIT_LOCK_PARAMS retain_frac (one of "
+                         "0.5/0.75/0.9/1.0); absent -> neither variable is "
+                         "emitted (feature OFF)")
+    ap.add_argument("--profit-accum", action="store_true",
+                    help="emit L5_BTC5M_PROFIT_ACCUM=ON (+ _PARAMS); needs "
+                         "--profit-lock-retain (the veto); absent -> OFF")
+    ap.add_argument("--profit-accum-upside-spend", default="1",
+                    choices=["0", "1"],
+                    help="0 disables UPSIDE_SPEND (FLOOR_RAISING only)")
+    ap.add_argument("--profit-abc", action="store_true",
+                    help="emit L5_BTC5M_PROFIT_ABC=ROTATE (per-window A/B/C; "
+                         "exclusive with the single-arm profit flags)")
+    ap.add_argument("--winwin-phased", nargs="?", const="1", default=None,
+                    choices=["1", "2"],
+                    help="emit L5_BTC5M_WINWIN_SEED=ON with phased=MODE "
+                         "(1 PHASED, default when no value; 2 PAIR) "
+                         "(maker-only; exclusive with the other placing "
+                         "modes and any taker path)")
+    ap.add_argument("--two-sided-open", action="store_true",
+                    help="with --winwin-phased 2: add two_sided_open=true "
+                         "to L5_BTC5M_WINWIN_SEED_PARAMS (default off)")
+    a = ap.parse_args(argv)
+    if a.two_sided_open and a.winwin_phased != "2":
+        raise SystemExit("--two-sided-open needs --winwin-phased 2")
+    _ww_vars = winwin_phased_vars(a.winwin_phased is not None,
+                                  mode=int(a.winwin_phased or 1),
+                                  profit_abc=a.profit_abc,
+                                  profit_accum=a.profit_accum,
+                                  selective_taker=a.selective_taker,
+                                  hybrid=a.hybrid,
+                                  two_sided_open=a.two_sided_open)
+    _abc_vars = profit_abc_vars(a.profit_abc, a.profit_lock_retain,
+                                a.profit_accum, a.profit_accum_upside_spend)
+    _pl_vars = profit_lock_vars(a.profit_lock_retain)
+    _pl_vars.update(profit_accum_vars(a.profit_accum, a.profit_lock_retain,
+                                      a.profit_accum_upside_spend))
+    _pl_vars.update(_abc_vars)
+    _pl_vars.update(_ww_vars)
+    if a.accumulation_all:
+        if a.accumulation:
+            raise SystemExit("--accumulation and --accumulation-all are "
+                             "exclusive")
+        if a.selective_taker or a.accum_selection:
+            raise SystemExit("--accumulation-all is maker-only and takes "
+                             "no --selective-taker / --accum-selection")
+        a.accumulation = True
+    if a.accumulation:
+        if a.windows not in (N_WINDOWS, ACCUM_WINDOWS):
+            raise SystemExit("the accumulation package is %d or %d "
+                             "windows" % (N_WINDOWS, ACCUM_WINDOWS))
+        if not a.accum_selection:
+            a.windows = ACCUM_WINDOWS
+    elif a.windows != N_WINDOWS:
+        raise SystemExit("this package is fixed at %d windows" % N_WINDOWS)
+    t0 = _parse_t(a.t0)
+    issued = (_parse_t(a.issued) if a.issued
+              else dt.datetime.now(UTC).replace(microsecond=0))
+    if issued >= t0:
+        raise SystemExit("issue time must precede T0 (enter_armed refuses a "
+                         "campaign whose first window has started)")
+    pkg = build(t0, a.campaign_id, a.deployment, issued,
+                n=a.windows, completion=not a.no_completion,
+                accumulation=a.accumulation,
+                selective_taker=a.selective_taker,
+                loss_usd=a.campaign_loss_usd,
+                maker_only=a.maker_only, recorder_url=a.recorder_url,
+                window_loss_usd=a.window_loss_usd,
+                accum_selection=a.accum_selection, hybrid=a.hybrid,
+                accumulation_all=a.accumulation_all,
+                dynamic_accum=a.dynamic_accum,
+                dynamic_valuation=a.dynamic_valuation,
+                exposure_usd=a.exposure_usd, daily_loss_usd=a.daily_loss_usd,
+                unmatched_usd=a.unmatched_usd,
+                orders_per_window=a.orders_per_window,
+                max_submissions=a.max_submissions, max_replace=a.max_replace,
+                stop_k=a.stop_consecutive_losses,
+                stop_usd=a.stop_loss_per_window_usd,
+                hard_expiry=a.hard_expiry,
+                adaptive_completion=a.adaptive_completion,
+                ac_budget_usd=a.ac_budget_usd)
+    bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
+                   n=a.windows, accumulation=a.accumulation,
+                   selective_taker=a.selective_taker,
+                   loss_usd=a.campaign_loss_usd,
+                   maker_only=a.maker_only, recorder_url=a.recorder_url,
+                   window_loss_usd=a.window_loss_usd,
+                   exposure_usd=a.exposure_usd,
+                   daily_loss_usd=a.daily_loss_usd,
+                   stop_k=a.stop_consecutive_losses,
+                   stop_usd=a.stop_loss_per_window_usd)
+    bad += daily_headroom_failures(pkg, a.day_realized_usd,
+                                   worst_case=a.daily_loss_usd is not None)
+    if a.live_max_windows not in (None, "unset"):
+        bad += window_count_failures(pkg, a.windows,
+                                     live_env_max_windows=a.live_max_windows)
+    print(json.dumps({
+        "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
+        "hard_expiry_utc": pkg[HX.HARD_EXPIRY_ENV],
+        "hard_expiry_source": ("OWNER (--hard-expiry)" if a.hard_expiry
+                               else "DERIVED FROM T0 -- NOT OWNER-CONFIRMED; "
+                                    "pass --hard-expiry"),
+        "campaign_document_sha256": PROBE.campaign_document_sha256(
+            pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"]),
+        "variables": pkg,
+        "also": {
+            "L5_BTC5M_CAMPAIGN": "ON",
+            **({"L5_BTC5M_ACCUMULATION": "ALL" if a.accumulation_all
+                else "ALTERNATE"}
+               if a.accumulation else {}),
+            **_pl_vars,
+            **EXECUTOR_ARM_VARS,
+            "PMUS_Q1_ARM": ("owner sets it equal to the existing "
+                            "PMUS_Q1_SESSION_ID; never printed here"),
+            "note": ("generated offline; arms nothing. Owner approval for "
+                     "an exact SHA is required before any value is set."),
+        },
+        "arm_set": arm_set(pkg, {
+            "L5_BTC5M_CAMPAIGN": "ON",
+            **({"L5_BTC5M_ACCUMULATION": "ALL" if a.accumulation_all
+                else "ALTERNATE"} if a.accumulation else {}),
+            **_pl_vars}),
+        "closeout_set": closeout_set(),
+        "validation": {"ok": not bad, "failures": bad},
+    }, indent=2))
+    return 0 if not bad else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
