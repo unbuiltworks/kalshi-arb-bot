@@ -1,0 +1,143 @@
+{
+ "meta": {
+  "windows": 120,
+  "outcome_src": {
+   "026-12-13-0455z": "last_trade"
+  },
+  "campaign_windows": {
+   "c1": 24,
+   "c2": 24,
+   "c3": 14
+  },
+  "ups": 70
+ },
+ "recommended_arm": {
+  "seed": 0.75,
+  "clip": 0.0,
+  "comp": "existing",
+  "mode": "join",
+  "qm": 1.0
+ },
+ "recommended": {
+  "all": {
+   "windows": 120,
+   "net": 2.1726,
+   "matched_seed": 10.3211,
+   "matched_clip": 0.0,
+   "resid": -8.1485,
+   "w_traded": 120,
+   "w_seed_paired": 93,
+   "pairs_qty": 65.59,
+   "adds": 0,
+   "w_pos": 93,
+   "w_neg": 27,
+   "worst_w": -0.399,
+   "best_w": 0.1588,
+   "one_sided_w": 27,
+   "one_sided_loss_w": 27,
+   "one_sided_loss_sum": -8.1485,
+   "one_sided_loss_med": -0.33,
+   "one_sided_win_sum": 0,
+   "fills": 253,
+   "through_share": 0.557,
+   "adv_d30_mean": 0.0163,
+   "adv_d60_mean": 0.0189,
+   "adv_dset_mean": 0.0544,
+   "adv_d30_complete": 0.0442,
+   "max_cost_w": 0.735,
+   "blocks": {
+    "seed_cut": 73
+   }
+  },
+  "c1": {
+   "windows": 24,
+   "net": 0.4647,
+   "matched_seed": 1.9841,
+   "matched_clip": 0.0,
+   "resid": -1.5194,
+   "w_traded": 24,
+   "w_seed_paired": 19,
+   "pairs_qty": 13.25,
+   "adds": 0,
+   "w_pos": 19,
+   "w_neg": 5,
+   "worst_w": -0.3525,
+   "best_w": 0.15,
+   "one_sided_w": 5,
+   "one_sided_loss_w": 5,
+   "one_sided_loss_sum": -1.5194,
+   "one_sided_loss_med": -0.3375,
+   "one_sided_win_sum": 0,
+   "fills": 50,
+   "through_share": 0.56,
+   "adv_d30_mean": 0.0109,
+   "adv_d60_mean": 0.0223,
+   "adv_dset_mean": 0.0828,
+   "adv_d30_complete": 0.0444,
+   "max_cost_w": 0.705,
+   "blocks": {
+    "seed_cut": 17
+   }
+  },
+  "c2": {
+   "windows": 24,
+   "net": 1.5589,
+   "matched_seed": 2.2789,
+   "matched_clip": 0.0,
+   "resid": -0.72,
+   "w_traded": 24,
+   "w_seed_paired": 22,
+   "pairs_qty": 15.74,
+   "adds": 0,
+   "w_pos": 22,
+   "w_neg": 2,
+   "worst_w": -0.36,
+   "best_w": 0.15,
+   "one_sided_w": 2,
+   "one_sided_loss_w": 2,
+   "one_sided_loss_sum": -0.72,
+   "one_sided_loss_med": -0.36,
+   "one_sided_win_sum": 0,
+   "fills": 57,
+   "through_share": 0.509,
+   "adv_d30_mean": 0.0267,
+   "adv_d60_mean": 0.0411,
+   "adv_dset_mean": 0.0758,
+   "adv_d30_complete": 0.0515,
+   "max_cost_w": 0.735,
+   "blocks": {
+    "seed_cut": 10
+   }
+  },
+  "c3": {
+   "windows": 14,
+   "net": -0.3977,
+   "matched_seed": 0.89,
+   "matched_clip": 0.0,
+   "resid": -1.2877,
+   "w_traded": 14,
+   "w_seed_paired": 9,
+   "pairs_qty": 6.29,
+   "adds": 0,
+   "w_pos": 9,
+   "w_neg": 5,
+   "worst_w": -0.399,
+   "best_w": 0.144,
+   "one_sided_w": 5,
+   "one_sided_loss_w": 5,
+   "one_sided_loss_sum": -1.2877,
+   "one_sided_loss_med": -0.2079,
+   "one_sided_win_sum": 0,
+   "fills": 26,
+   "through_share": 0.577,
+   "adv_d30_mean": -0.0056,
+   "adv_d60_mean": 0.0225,
+   "adv_dset_mean": 0.0012,
+   "adv_d30_complete": 0.003,
+   "max_cost_w": 0.72,
+   "blocks": {
+    "seed_cut": 12
+   }
+  }
+ }
+}

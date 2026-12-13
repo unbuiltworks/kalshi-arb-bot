@@ -1,0 +1,27 @@
+OK    COMPLETE.json matches MANIFEST.json
+OK    calib/btc5m_20261212_18.jsonl (0 bytes, 0 records)
+OK    calib/btc5m_20261212_19.jsonl (30709145 bytes, 119455 records)
+OK    calib/btc5m_20261212_20.jsonl (28338331 bytes, 110656 records)
+OK    calib/btc5m_20261212_21.jsonl (26304077 bytes, 101703 records)
+OK    calib/btc5m_20261212_22.jsonl (28497976 bytes, 111219 records)
+OK    calib/btc5m_20261212_23.jsonl (25682760 bytes, 99229 records)
+OK    calib/btc5m_20261213_00.jsonl (26398025 bytes, 101597 records)
+OK    calib/btc5m_20261213_01.jsonl (32080545 bytes, 124643 records)
+OK    calib/btc5m_20261213_02.jsonl (29846254 bytes, 115943 records)
+OK    calib/btc5m_20261213_03.jsonl (24431185 bytes, 94849 records)
+OK    calib/btc5m_20261213_04.jsonl (25997515 bytes, 100640 records)
+OK    md/md_20261212T185737_1_00007.jsonl.gz (37994277 bytes, 547638 records)
+OK    md/md_20261212T195737_1_00008.jsonl.gz (31647223 bytes, 482371 records)
+OK    md/md_20261212T205737_1_00009.jsonl.gz (26013305 bytes, 409641 records)
+OK    md/md_20261212T215737_1_00010.jsonl.gz (22651405 bytes, 389494 records)
+OK    md/md_20261212T225737_1_00011.jsonl.gz (21044395 bytes, 357901 records)
+OK    md/md_20261212T235737_1_00012.jsonl.gz (17828999 bytes, 329075 records)
+OK    md/md_20261213T005737_1_00013.jsonl.gz (22101183 bytes, 416117 records)
+OK    md/md_20261213T015737_1_00014.jsonl.gz (24198872 bytes, 422944 records)
+OK    md/md_20261213T025737_1_00015.jsonl.gz (29057657 bytes, 403050 records)
+OK    md/md_20261213T035737_1_00016.jsonl.gz (35598308 bytes, 449887 records)
+OK    md/md_20261213T045737_1_00017.jsonl.gz (858848 bytes, 10018 records)
+OK    c1 covered
+OK    c2 covered
+OK    c3 covered
+22 objects, total bytes=547280285 records=5298070; problems=0
