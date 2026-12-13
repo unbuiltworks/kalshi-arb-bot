@@ -108,3 +108,84 @@ Selection rule (fixed in advance):
   promotion.
 
 Labels: everything here is a historical replay or a simulation. None of it is realized.
+
+---
+
+# C7b: marginal replenishment only (owner direction after Campaign 6 windows 1-6)
+
+Scope: the **initial two-sided acquisition is exactly D**. Every arm in `arms_c7_replenish.json` is D plus
+`L5_BTC5M_C7_PARAMS` with `acq_complete` OFF. That is enforced by
+`test_replenish_arms_file_keeps_d_and_no_policy_relaxation_outside_owner_arms`. Retention, floor and risk limits
+are unchanged in every arm whose name does not end in `_owner`.
+
+## What `replenish: "MARGINAL"` does (src/l5_btc5m_c7.py `marginal`, `_leg`)
+
+It runs only after the initial pair exists and before `rep_cutoff_s` (270 s). Each add is scored by its
+**marginal net against holding**, using the maker fill probability P at that offset and time left (training table
+`WW.PAIR_DROP`), fees, and an adverse-selection allowance `rep_adverse` (0.02, equal to D's haircut, not fitted)
+on any leg that can fill alone.
+
+| inventory | add | marginal value per share |
+|---|---|---|
+| balanced, both bids fee-safe ≤ 1 − rep_margin | atomic pair add | Pu·Pd·(1 − pair − 2fee) − (Pu + Pd − 2PuPd)·adverse |
+| balanced, tight book (a simultaneous pair costs 1 − spread) | one leg of a **sequential pair** | P_leg·(p·(1 − px − C(p) − 2fee) − (1 − p)·adverse), where C(p) = other bid − PAIR_DROP[p] is the complement achievable with probability p (best of 0.75/0.5/0.25), and the pair at C(p) must be ≤ 1 − rep_margin |
+| imbalanced | light-side top-up at min(1 − heavy_avg − fee − rep_margin, ask − 1 tick) | P·(1 − heavy_avg − px − fee − adverse) |
+
+- **Sizing.** The size is economic, not forced. Bisection finds the largest q in [max(venue min_qty, rep_min_qty),
+  rep_qty] that passes the engine's any-subset hard limits **and** STRICT retention, over every partial fill of:
+  every outstanding order, **every own resting order on a side the add would replace** (it may fill before its
+  cancel lands: uncertain), and the add itself.
+- **Queue.** A resting own order that is still pair-safe is **kept**. It is re-emitted at its own price and size,
+  so the executor does not cancel it, unless the replacement's marginal value beats keeping it by
+  `rep_min_improve` (0.002). Directional rest-scoring does not cancel C7 orders.
+- **Re-evaluation.** The engine already re-scores every step. Event-driven wakes use the existing
+  `L5_BTC5M_OWN_FILL_WAKE` + `_REPAY` (no extra reads), tested in arm `R_marg15_wake`. Those wakes are global and
+  also move the *acquisition* timing, so that arm is not "acquisition exactly D". In the simulator it lost 0.125
+  to 0.22 under PESSIMISTIC (fewer initial pairs). **Do not use it.** A post-pair-only wake would need a runner
+  change, which I have not made.
+- **Reason codes.** Every replenishment decision is logged with a code from `C7.REP_CODES`:
+  - `REP_PLACE`, `REP_KEEP_RESTING`, `REP_CUTOFF`, `REP_BOOK`
+  - `REP_PAIR_NOT_FEE_SAFE`, `REP_TOPUP_NOT_PAIR_SAFE`, `REP_NO_FILL_PROB`, `REP_EV_NONPOS`, `REP_BELOW_MIN_QTY`
+  - `REP_RISK_{RETENTION,WINDOW_LOSS,UNMATCHED,PER_SIDE,EXPOSURE,SUBSET}`, `REP_SET_REFUSED`
+
+  They appear on the STEP line (`winwin_dyn.c7.rep_why`). The harness counts them per window
+  (`c7_rep_reasons`) and `split_report.py` prints a histogram per arm. Selection excludes `_owner` arms.
+
+## Refusal diagnosis
+
+- **D itself.** C6 `replenish` cannot fire: the directional EV gate at the bid is always about −0.02 per share,
+  and STRICT retention refuses legging risk (§1). Live late-window reasons `PAYOFF_NO_QUANTITY` /
+  `HEAVY_SIDE_BELOW_COST` come from the core straddle step (`l5_btc5m_controller.py`). Under C6_INTEGRATED that
+  step is advisory, so they are not what blocks the engine.
+- **MARGINAL on the 5 diagnostic windows.** Pairs complete late (t ≥ 220 s), where the achievable complement is
+  thin, so every decision is `REP_EV_NONPOS` (18 central). Nothing is forced, and the result equals D exactly.
+- **MARGINAL on 3 synthetic oscillating tapes.** These tapes are mine (`synthetic_osc_tapes/`): early pair, 2-tick
+  spread, ±0.10 to 0.14 swings. Central decisions: `REP_KEEP_RESTING` 40, `REP_EV_NONPOS` 34, `REP_PLACE` 28.
+  - With fixed 0.05 minimum clips (`R_fixed05`), 27 decisions become `REP_RISK_RETENTION`: STRICT retention
+    allows only about 0.03 shares of legging when the pair profit is small. That is why economic sizing beats a
+    fixed clip.
+
+## Diagnostic numbers (simulated, not evidence; no parameter fitted to these windows)
+
+| set | arm | central vs D | pessimistic vs D |
+|---|---|---|---|
+| 5 diag windows | R_marg15 / R_marg05 / R_fixed05 | 0.0000 | 0.0000 |
+| 5 diag windows | R_marg15_wake | 0.0000 | −0.2200 |
+| 3 synthetic osc | R_marg15 | +0.0235 (all post-pair) | +0.0235 |
+| 3 synthetic osc | R_marg05 | +0.0231 | +0.0231 |
+| 3 synthetic osc | R_fixed05 | +0.0070 | +0.0070 |
+| 3 synthetic osc | R_marg15_wake | +0.0140 | −0.1250 |
+| 3 synthetic osc | R_marg15_SPLIT_owner (retention loosened; owner decision) | +0.0795 | +0.1032 |
+
+- Acquisition net is identical to D in every non-wake arm. The gain is entirely post-pair.
+- Selection on the synthetic train half picks `R_marg15`, with test +0.0091 under both fill models. That test half
+  is a single window of my own construction: it shows the mechanism works, not that the strategy makes money.
+
+## 24-window run (research service)
+
+```
+python scripts/l5_btc5m_c6_ablation.py <C4_TAPE_DIR> --arms-file analysis/l5/btc5m/c7_acquisition/arms_c7_replenish.json --ref D --json c7b_24w.json > c7b_24w_table.md
+python analysis/l5/btc5m/c7_acquisition/split_report.py c7b_24w.json --ref D > c7b_24w_split.md
+```
+The selection rule is the same as in §4. Campaign 4's own pairs mostly completed late, so replenishment may
+rarely fire there: read the reason histogram before reading the net.
