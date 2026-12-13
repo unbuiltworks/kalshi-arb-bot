@@ -5947,12 +5947,13 @@ class Btc5mExecutor:
             elif dcfg is not None:
                 #: DYNAMIC INVENTORY (L5_BTC5M_DYNAMIC_INVENTORY=ON only)
                 from src import l5_btc5m_dynamic_inventory as DI
+                _ekw = {"fast_move": fm} if dcfg.get("engine") else {}
                 want, ptr = (DI.engine if dcfg.get("engine") else DI.propose)(
                     qty=st_["qty"], cost=st_["cost"], pending=_pend,
                     fills=st_["fills"],
                     book=dict(_bk) if isinstance(_bk, Mapping) else None,
                     t_in_window_s=t_in_window_s, cfg=cfg, dcfg=dcfg,
-                    limits=lims, own=_mine_rest, cap_usd=cap)
+                    limits=lims, own=_mine_rest, cap_usd=cap, **_ekw)
             else:
                 want, ptr = WW.propose_set(
                     qty=st_["qty"], cost=st_["cost"], pending=_pend,

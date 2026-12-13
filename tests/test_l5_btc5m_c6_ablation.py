@@ -25,6 +25,8 @@ LAT = {"L5_BTC5M_STEP_PERIOD_S": "2", "L5_BTC5M_STEP_ACCOUNT_SNAPSHOT": "ON"}
 ENG = {"L5_BTC5M_C6_INTEGRATED": "ON"}
 BE = {"L5_BTC5M_BE_COMPLETION": "ON"}
 REP = {"L5_BTC5M_C6_INTEGRATED_PARAMS": json.dumps({"replenish": "ON"})}
+GUARD = {"L5_BTC5M_C6_INTEGRATED_PARAMS": json.dumps({"open_guard": "ON"})}
+REP_GUARD = {"L5_BTC5M_C6_INTEGRATED_PARAMS": json.dumps({"replenish": "ON", "open_guard": "ON"})}
 
 
 def arm(*parts):
@@ -37,7 +39,8 @@ def arm(*parts):
 ARMS = {"C5": arm(), "C5+LAT": arm(LAT), "C5+ENGINE0": arm(ENG),
         "C5+BE": arm(ENG, BE), "C5+REP": arm(ENG, REP),
         "C5+LAT+BE": arm(LAT, ENG, BE), "C5+LAT+REP": arm(LAT, ENG, REP), "C5+BE+REP": arm(ENG, BE, REP),
-        "C5+LAT+BE+REP": arm(LAT, ENG, BE, REP)}
+        "C5+LAT+BE+REP": arm(LAT, ENG, BE, REP),
+        "C5+GUARD": arm(ENG, GUARD), "C5+LAT+BE+REP+GUARD": arm(LAT, ENG, BE, REP_GUARD)}
 
 
 def tape(rows):

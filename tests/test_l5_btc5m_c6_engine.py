@@ -158,3 +158,42 @@ def test_engine_off_byte_identical_to_base(tmp_path, monkeypatch, name):
     path, px = TS.BOOKS[name]
     sim, rep, r = TS.run(tmp_path, monkeypatch, path, px, TS.TWO)
     assert T.fingerprint(sim, rep, r) == T.GOLDEN[name]
+
+
+# ------------------------------------------------------------------ open guard (resting-open lifetime)
+def test_open_guard_unit():
+    fm = {"skip": True, "why": "FAST_MOVE", "move": "0.10", "threshold": "0.07"}
+    kw = dict(qty=dict(Z), cost=dict(Z), pending=[], fills=[], book={"bid": D("0.49"), "ask": D("0.51")},
+              t_in_window_s=20, cfg=CFG, limits=LIM, own=[("UP", D("0.5"), D("0.45"))], fast_move=fm)
+    out, tr = DI.engine(dcfg=ecfg(open_guard="ON"), **kw)
+    assert out == [] and tr["why"] == "OPEN_GUARD_CANCEL"
+    out, tr = DI.engine(dcfg=ecfg(), **kw)                                  # guard OFF: unchanged
+    assert tr["why"] != "OPEN_GUARD_CANCEL"
+    kw["qty"], kw["cost"] = {"UP": D("0.5"), "DOWN": Z0}, {"UP": D("0.22"), "DOWN": Z0}
+    out, tr = DI.engine(dcfg=ecfg(open_guard="ON"), **kw)                   # a leg filled: never applies
+    assert tr["why"] != "OPEN_GUARD_CANCEL"
+
+
+def drift_up(t):
+    mid = D("0.50") if t < 20 else min(D("0.62"), D("0.50") + D("0.004") * D(int(t - 20)))
+    return {"bid": mid - D("0.01"), "ask": mid + D("0.01"), "age_s": 0.1}
+
+
+def test_open_guard_cancels_resting_open_before_the_fast_move_fills_it(tmp_path, monkeypatch):
+    extra = {"L5_BTC5M_OPEN_FASTMOVE_FILTER": "ON",
+             "L5_BTC5M_OPEN_FASTMOVE_PARAMS": json.dumps({"threshold": 0.03, "lookback_s": 15})}
+    a = tmp_path / "off"
+    a.mkdir()
+    sim0, _, log0, _ = run_engine(a, monkeypatch, drift_up, extra=extra)
+    b = tmp_path / "on"
+    b.mkdir()
+    sim1, _, log1, _ = run_engine(b, monkeypatch, drift_up, extra=dict(
+        extra, L5_BTC5M_C6_INTEGRATED_PARAMS=json.dumps({"open_guard": "ON"})))
+    first_fill = lambda lg: next((e for e in lg if e[0] == "fill"), None)
+    assert first_fill(log0) is not None                      # without the guard the resting open is picked off
+    guard = [s for s in sim1.steps() if (s.get("winwin_dyn") or {}).get("why") == "OPEN_GUARD_CANCEL"]
+    assert guard
+    i_guard = next(i for i, e in enumerate(log1) if e[0] == "cancel")
+    f1 = first_fill(log1)
+    assert f1 is None or log1.index(f1) > i_guard
+    T.assert_cancel_confirmed_before_replace(log1)

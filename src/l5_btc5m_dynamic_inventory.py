@@ -387,7 +387,7 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits
 # HYSTERESIS: a resting own order is kept instead of re-pegged when the chosen price is within
 # `hysteresis_ticks` of it and its EV loss is below `min_improve_usd` (each cancel costs a confirmed-cancel step).
 ENGINE_ENV = "L5_BTC5M_C6_INTEGRATED"
-ENGINE_DEFAULTS = {"replenish": "OFF", "hysteresis_ticks": D("1"), "min_improve_usd": D("0.002"),
+ENGINE_DEFAULTS = {"replenish": "OFF", "open_guard": "OFF", "hysteresis_ticks": D("1"), "min_improve_usd": D("0.002"),
                    "fill_adverse_ticks": D("1")}
 
 
@@ -412,7 +412,7 @@ def engine_config(env=None):
             for k, v in doc.items():
                 if k not in ENGINE_DEFAULTS or isinstance(v, bool):
                     return INVALID
-                if k == "replenish":
+                if k in ("replenish", "open_guard"):
                     if v not in ("ON", "OFF"):
                         return INVALID
                     out[k] = v
@@ -478,8 +478,13 @@ def choose(cands, own, dcfg):
 
 
 def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=None, own=None, cap_usd=None,
-           prob_fn=None):
-    """(orders, trace): the single action list of the C6 integrated engine (see the block comment above)."""
+           prob_fn=None, fast_move=None):
+    """(orders, trace): the single action list of the C6 integrated engine (see the block comment above).
+    OPEN GUARD (param open_guard ON, default OFF; needs the opening fast-move filter's per-step reading in
+    `fast_move`): the opening action covers the whole life of the resting opening orders, not only their
+    admission. While flat (no fill yet) and the filter reads a fast move, CANCEL beats HOLD for a resting
+    opening order: the engine returns no order, so the executor withdraws them by exact id (confirmed before
+    anything new). Once any leg has filled the guard never applies (completion is never blocked)."""
     from src import l5_btc5m_be_completion as BE
     t = WW._d(t_in_window_s)
     tr = {"engine": True, "dynamic_inventory": True}
@@ -487,6 +492,12 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
         tr["why"] = "BOOK_OR_TIME_UNREADABLE"
         return [], tr
     f = cfg.get("maker_fee_per_share") or ZERO
+    if (dcfg.get("open_guard") == "ON" and isinstance(fast_move, dict) and fast_move.get("skip")
+            and fast_move.get("why") == "FAST_MOVE" and qty[UP] == 0 and qty[DOWN] == 0 and not fills):
+        tr["why"] = "OPEN_GUARD_CANCEL"
+        tr["open_guard"] = {"move": fast_move.get("move"), "threshold": fast_move.get("threshold"),
+                            "resting_open": len(own or [])}
+        return [], tr
     own_l = [(sd, WW._d(q) or ZERO, WW._d(p)) for sd, q, p in (own or [])]
     own_d = {sd: (q, p) for sd, q, p in own_l if p is not None}
     cands = []
