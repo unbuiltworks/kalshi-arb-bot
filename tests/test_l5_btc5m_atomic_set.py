@@ -89,7 +89,7 @@ def test_second_leg_reservation_room_short_nothing_placed(monkeypatch):
 
 def test_second_leg_refused_at_place_first_rolled_back(monkeypatch):
     ex, live, sent = _make(monkeypatch, SET, refuse_side=DN,
-                           refuse_reason=RESV_REASON)       # precheck cannot see it
+                           refuse_reason=RESV_REASON, agg="0")   # precheck cannot see it
     report, tr = _step(ex)
     assert live == {}
     assert sent["cancelled"] == sent["placed"] == ["c-UP-0"]
@@ -128,7 +128,8 @@ def test_light_side_complete_alone_still_placed(monkeypatch):
 
 def test_light_side_complete_kept_when_later_leg_refused_at_place(monkeypatch):
     want = [_leg(UP, "0.30", "0.4", "COMPLEMENT"), _leg(DN, "0.50", "0.5", "EXTEND")]
-    ex, live, sent = _make(monkeypatch, want, refuse_side=DN, refuse_reason=RESV_REASON)
+    ex, live, sent = _make(monkeypatch, want, refuse_side=DN,
+                           refuse_reason=RESV_REASON, agg="0")
     report, tr = _step(ex)
     assert list(live) == ["c-UP-0"] and sent["cancelled"] == []
 
@@ -139,3 +140,11 @@ def test_both_legs_ok_both_placed(monkeypatch):
     assert sorted(live) == ["c-DOWN-1", "c-UP-0"] and sent["cancelled"] == []
     assert tr["placed_kinds"] == ["OPEN_2S", "OPEN_2S"]
     assert [l_["outcome"] for l_ in tr["set_legs"]] == ["placed", "placed"]
+
+
+def test_unreadable_reservation_fails_closed_nothing_placed(monkeypatch):
+    ex, live, sent = _make(monkeypatch, SET, agg=None)
+    report, tr = _step(ex)
+    assert live == {} and sent["placed"] == []
+    assert tr["why"] == "SET_PRECHECK:SHARED_RESERVATION"
+    assert tr["set_precheck"]["reason"] == "RESERVATION_PATH_UNSET"

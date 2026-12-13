@@ -4328,48 +4328,10 @@ class Btc5mExecutor:
         #: enforces, where it is evaluated under the same exclusive hold
         #: as the aggregate. Only then is "$5 daily loss" a ceiling on
         #: worst-case loss rather than a statement about settled losses.
-        _cap = RESV.MAX_AGGREGATE_USD
-        _env = PMODE.envelope(now=now)
-        if _env.get("ok"):
-            _scope = _env["scope"]
-            _day = self.day_settled_pnl(now)
-            if _day is None:
-                return refuse("DAY_RESULT_UNREADABLE", client_order_id=coid)
-            _lost = -_day if _day < ZERO else ZERO
-            _room = _scope["max_daily_loss_usd"] - _lost
-            _cap = min(_scope["max_aggregate_usd"], _room)
-            if _cap <= ZERO:
-                return refuse("WORST_CASE_DAILY_LOSS_EXHAUSTED",
-                              client_order_id=coid,
-                              detail={"realized_today_usd": _s(_day),
-                                      "halt_usd": _s(_scope["max_daily_loss_usd"])})
-            #: THE CAMPAIGN LOSS HALT, required under a persistent envelope.
-            #: It can only lower the cap the reservation enforces.
-            _cl = campaign_loss_verdict(campaign_loss_halt_doc(),
-                                        self.settled_history(), now)
-            report["exposure"]["campaign_loss_halt"] = {
-                k: v for k, v in _cl.items() if k != "markets"}
-            if not _cl.get("ok"):
-                return refuse("CAMPAIGN_LOSS_HALT:%s" % _cl.get("reason"),
-                              client_order_id=coid,
-                              detail={k: v for k, v in _cl.items()
-                                      if k not in ("ok", "markets")})
-            _cap = min(_cap, D(_cl["room_usd"]))
-            #: WINDOWS STILL AWAITING SETTLEMENT COUNT AT THEIR WORST CASE.
-            #: The campaign halt above is judged on SETTLED results, so
-            #: with an earlier window unsettled it would lend the same
-            #: room twice. Each unsettled market's worst case -- its whole
-            #: cost less the pairs that redeem whichever side wins -- comes
-            #: off the room first. It can only lower the cap.
-            _pw = self.pending_worst_case_usd(exclude=market)
-            report["exposure"]["pending_worst_case_usd"] = _s(_pw)
-            _cap = min(_cap, D(_cl["room_usd"]) - _pw)
-            if _cap <= ZERO:
-                return refuse(
-                    "CAMPAIGN_LOSS_HALT:UNSETTLED_WORST_CASE_EXHAUSTS_ROOM",
-                    client_order_id=coid,
-                    detail={"room_usd": _cl["room_usd"],
-                            "pending_worst_case_usd": _s(_pw)})
+        _cap, _why = self._reservation_cap(market, now, report["exposure"])
+        if _why is not None:
+            return refuse(_why[0], client_order_id=coid,
+                          **({} if _why[1] is None else {"detail": _why[1]}))
         #: THE CLAIM COMES AFTER EVERY SIDE-EFFECT-FREE GUARD (exec
         #: hygiene, 2026-12-10). Observed live: once the campaign loss halt
         #: was exhausted, each step's refused opening still consumed one
@@ -5975,21 +5937,76 @@ class Btc5mExecutor:
                         leg["outcome"] = "rollback_refused"
                     else:
                         report["cancelled"].append(res)
-                        leg["outcome"] = "rolled_back"
+                        #: only a re-read terminal order is rolled back; one
+                        #: whose cancel is uncertain or not yet acknowledged
+                        #: stays OPEN (cancel_requested, still reserved) and
+                        #: is reconciled by exact id on later steps
+                        leg["outcome"] = ("rolled_back" if res.get("terminal")
+                                          else "rollback_pending")
                         if leg["kind"] in placed:
                             placed.remove(leg["kind"])
                 tr["rollback"] = [l_.get("client_order_id") for l_ in done]
         tr["placed_kinds"] = placed
         tr["placed"] = bool(placed)
 
+    def _reservation_cap(self, market: str, now: Optional[dt.datetime],
+                         exposure: Dict[str, Any]) -> Tuple[Any, Any]:
+        """The cap the shared reservation enforces for a submission in
+        `market`: the aggregate ceiling, lowered under a standing envelope
+        by its aggregate cap, the daily-loss room, the campaign loss halt
+        and unsettled worst cases. Side-effect free apart from writing its
+        evidence into `exposure`. Returns (cap, None) or (None, (why,
+        detail)). The ONE computation shared by `_place` and the atomic
+        Win-Win set pre-check, so the two can never disagree."""
+        _cap = RESV.MAX_AGGREGATE_USD
+        _env = PMODE.envelope(now=now)
+        if _env.get("ok"):
+            _scope = _env["scope"]
+            _day = self.day_settled_pnl(now)
+            if _day is None:
+                return None, ("DAY_RESULT_UNREADABLE", None)
+            _lost = -_day if _day < ZERO else ZERO
+            _room = _scope["max_daily_loss_usd"] - _lost
+            _cap = min(_scope["max_aggregate_usd"], _room)
+            if _cap <= ZERO:
+                return None, ("WORST_CASE_DAILY_LOSS_EXHAUSTED",
+                              {"realized_today_usd": _s(_day),
+                               "halt_usd": _s(_scope["max_daily_loss_usd"])})
+            #: THE CAMPAIGN LOSS HALT, required under a persistent envelope.
+            #: It can only lower the cap the reservation enforces.
+            _cl = campaign_loss_verdict(campaign_loss_halt_doc(),
+                                        self.settled_history(), now)
+            exposure["campaign_loss_halt"] = {
+                k: v for k, v in _cl.items() if k != "markets"}
+            if not _cl.get("ok"):
+                return None, ("CAMPAIGN_LOSS_HALT:%s" % _cl.get("reason"),
+                              {k: v for k, v in _cl.items()
+                               if k not in ("ok", "markets")})
+            _cap = min(_cap, D(_cl["room_usd"]))
+            #: WINDOWS STILL AWAITING SETTLEMENT COUNT AT THEIR WORST CASE.
+            #: The campaign halt above is judged on SETTLED results, so
+            #: with an earlier window unsettled it would lend the same
+            #: room twice. Each unsettled market's worst case -- its whole
+            #: cost less the pairs that redeem whichever side wins -- comes
+            #: off the room first. It can only lower the cap.
+            _pw = self.pending_worst_case_usd(exclude=market)
+            exposure["pending_worst_case_usd"] = _s(_pw)
+            _cap = min(_cap, D(_cl["room_usd"]) - _pw)
+            if _cap <= ZERO:
+                return None, (
+                    "CAMPAIGN_LOSS_HALT:UNSETTLED_WORST_CASE_EXHAUSTS_ROOM",
+                    {"room_usd": _cl["room_usd"],
+                     "pending_worst_case_usd": _s(_pw)})
+        return _cap, None
+
     def _winwin_set_precheck(self, market: str, now: Optional[dt.datetime],
                              legs: List[Dict[str, Any]], lims: Dict[str, Any],
                              f: Any, cfg: Dict[str, Any]) -> Dict[str, Any]:
         """Side-effect-free admission of a WHOLE set before any leg is
         placed: free order slots, shared-reservation room for the summed
-        new notional (against the aggregate ceiling; `_place` still enforces
-        the envelope's lower cap), subset risk and reserve on every open
-        order plus the full set, and the profit lock on each leg."""
+        new notional (against exactly the cap `_place` enforces, via
+        `_reservation_cap`; an unreadable reservation fails closed), subset
+        risk and reserve on every open order plus the full set, and the profit lock on each leg."""
         from src import l5_btc5m_winwin_seed as WW
         if len(self.live_orders()) + len(legs) > self.max_live_orders:
             return {"ok": False, "why": "SLOT_BOUND"}
@@ -6006,10 +6023,22 @@ class Btc5mExecutor:
                                  fills=st2["fills"], cfg=cfg):
             return {"ok": False, "why": "RESERVE"}
         notional = sum((w["price"] * w["qty"] for w in legs), ZERO)
-        agg = RESV.aggregate()
-        if agg.get("ok") and agg["usd"] + notional > RESV.MAX_AGGREGATE_USD:
+        #: the SAME cap `_place` hands the reservation (envelope, daily
+        #: loss, campaign loss halt, unsettled worst case), and an
+        #: unreadable shared budget is not an empty one: fail closed.
+        cap, why = self._reservation_cap(market, now, {})
+        if why is not None:
             return {"ok": False, "why": "SHARED_RESERVATION",
-                    "aggregate_usd": _s(agg["usd"]), "adding": _s(notional)}
+                    "reason": why[0]}
+        agg = RESV.aggregate()
+        if not agg.get("ok"):
+            return {"ok": False, "why": "SHARED_RESERVATION",
+                    "reason": agg.get("reason") or "RESERVATION_UNREADABLE"}
+        if agg["usd"] + notional > cap:
+            return {"ok": False, "why": "SHARED_RESERVATION",
+                    "reason": "RESERVATION_WOULD_EXCEED_CAP",
+                    "aggregate_usd": _s(agg["usd"]), "adding": _s(notional),
+                    "cap_usd": _s(cap)}
         if self._profit_lock_on(market):
             for w in legs:
                 _pl = self._profit_lock_verdict(market, {
