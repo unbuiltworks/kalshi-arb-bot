@@ -224,3 +224,10 @@ def test_ablation_harness_runs_on_tapes(env, capsys):
     assert "Per window (CENTRAL), net by arm:" in o and "20261213-1330z:" in o and "C5+LAT+BE+REP" in o
     assert " passed" not in o
     assert not (bucket / "research-results").exists()
+
+
+def test_vendored_ablation_script_has_no_git_calls():
+    """The image has no git: _code_ref trees must come from refs/ (patch_harness.py)."""
+    p = Path(__file__).resolve().parents[1] / "deploy/l5_research/c6_harness/scripts/l5_btc5m_c6_ablation.py"
+    s = p.read_text()
+    assert '["git"' not in s and "vendored byte-exact" in s

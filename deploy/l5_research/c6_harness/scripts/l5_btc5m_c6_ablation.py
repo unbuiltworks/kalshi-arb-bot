@@ -126,7 +126,11 @@ def _code_root(ref, td):
     import shutil
     import subprocess
     wt = os.path.join(td, "ref_" + ref)
-    subprocess.check_call(["git", "-C", str(ROOT), "worktree", "add", "-q", "--detach", wt, ref])
+    # l5-research image: no git; vendored byte-exact tree of `ref` (see refs/PINS)
+    src = ROOT / "refs" / ref
+    if not (src / "src").is_dir():
+        raise SystemExit("ABLATION_FAILED no vendored tree for _code_ref %s" % ref)
+    shutil.copytree(src, wt)
     shutil.copy(ROOT / "tests" / "test_l5_btc5m_c6_ablation.py", os.path.join(wt, "tests"))
     return wt
 
@@ -171,11 +175,7 @@ def main(argv=None):
                 rows += _run(a.tapes, arms, a.ref if a.ref in arms else next(iter(arms)), a.with_synthetic,
                              sub, root)
         finally:
-            import subprocess
-            for ref in groups:
-                if ref is not None:
-                    subprocess.call(["git", "-C", str(ROOT), "worktree", "remove", "--force",
-                                     os.path.join(td, "ref_" + ref)])
+            pass  # l5-research image: copied trees are removed with the temp dir
     # one reference across every group
     for r in rows:
         b = next((x for x in rows if x["window"] == r["window"] and x["arm"] == a.ref
