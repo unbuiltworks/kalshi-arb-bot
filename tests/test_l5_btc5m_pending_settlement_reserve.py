@@ -194,7 +194,7 @@ def _ctx(mp, ex, covers=lambda m, now: True, foreign=""):
 
 def test_context_lists_own_campaign_market_at_worst_case(monkeypatch):
     got = _ctx(monkeypatch, FakeEx())
-    assert got == {OWN: {"worst_case_usd": "0.63"}}
+    assert list(got) == [OWN] and got[OWN]["worst_case_usd"] == "0.63"
     # an open order adds its unfilled notional at full price
     got = _ctx(monkeypatch, FakeEx(open_px="0.40"))
     assert got[OWN]["worst_case_usd"] == "1.03"

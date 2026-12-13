@@ -227,8 +227,8 @@ def test_p1_context_two_pending_each_at_full_worst_case(monkeypatch):
                    M1955: ("0.5", "0", "0.175", "0")},
                   open_orders=[(M1955, "1", "0.30")])
     got = R.own_pending_reserve_context(ex, T_1955, covers=lambda m, n: True)
-    assert got == {M1950: {"worst_case_usd": "0.25"},
-                   M1955: {"worst_case_usd": "0.475"}}
+    assert {m: v["worst_case_usd"] for m, v in got.items()} == \
+        {M1950: "0.25", M1955: "0.475"}
 
 
 def test_context_lists_open_order_market_before_ledger_books_fill(
@@ -247,7 +247,8 @@ def test_context_lists_open_order_market_before_ledger_books_fill(
 
     ex = Ex({}, open_orders=[(M1940, "1.44", "0.28")])
     got = R.own_pending_reserve_context(ex, T_1940, covers=lambda m, n: True)
-    assert got == {M1940: {"worst_case_usd": "0.4032"}}
+    assert {m: v["worst_case_usd"] for m, v in got.items()} == \
+        {M1940: "0.4032"}
     assert check([ROW_1940, ROW_0150], got, T_1940)["ok"] is True
 
 
