@@ -5726,6 +5726,77 @@ class Btc5mExecutor:
                 out[k] = v
         return out
 
+    def _open_fastmove(self, market: str, now: Optional[dt.datetime],
+                       tr: Dict[str, Any]) -> Any:
+        """OPENING FAST-MOVE FILTER (L5_BTC5M_OPEN_FASTMOVE_FILTER=ON only;
+        None otherwise, with no state kept). Records the step's UP mid and
+        reports skip=True when |mid now - mid at any point in the last
+        lookback_s| > threshold (params L5_BTC5M_OPEN_FASTMOVE_PARAMS, JSON
+        {"threshold": 0.08, "lookback_s": 15}). Unreadable params, book or
+        clock fail closed (skip)."""
+        if (os.environ.get("L5_BTC5M_OPEN_FASTMOVE_FILTER") or "").strip() != "ON":
+            return None
+        out: Dict[str, Any] = {"skip": True}
+        tr["open_fastmove"] = out
+        try:
+            raw = (os.environ.get("L5_BTC5M_OPEN_FASTMOVE_PARAMS") or "").strip()
+            doc = json.loads(raw) if raw else {}
+            if not isinstance(doc, dict) or set(doc) - {"threshold", "lookback_s"}:
+                raise ValueError("keys")
+            thr = D(str(doc.get("threshold", "0.08")))
+            lb = D(str(doc.get("lookback_s", "15")))
+            if not (thr.is_finite() and lb.is_finite()
+                    and ZERO < thr <= D("1") and ZERO < lb <= D("300")):
+                raise ValueError("bounds")
+        except Exception:
+            out["why"] = "PARAMS_INVALID"
+            return out
+        out.update(threshold=_s(thr), lookback_s=_s(lb))
+        bk = getattr(self, "_step_book", None)
+        b = _dec(bk.get("bid")) if isinstance(bk, Mapping) else None
+        a = _dec(bk.get("ask")) if isinstance(bk, Mapping) else None
+        if now is None or b is None or a is None:
+            out["why"] = "BOOK_OR_CLOCK_UNREADABLE"
+            return out
+        mid, ts = (b + a) / 2, D(str(now.timestamp()))
+        hist = getattr(self, "_fastmove_hist", None)
+        if hist is None:
+            hist = self._fastmove_hist = {}
+        h = [x for x in hist.get(market, []) if ts - x[0] <= lb]
+        h.append((ts, mid))
+        hist[market] = h
+        move = max(abs(mid - m) for _t, m in h)
+        #: WARMUP: one sample cannot show a move; the first step never seeds
+        warm = len(hist.get("_n_" + market, [])) == 0
+        hist["_n_" + market] = [1]
+        out.update(move=_s(move), samples=len(h), skip=warm or move > thr,
+                   why="WARMUP" if warm else "FAST_MOVE" if move > thr else "OK")
+        return out
+
+    @staticmethod
+    def _dyninv_cfg(tr: Dict[str, Any]) -> Any:
+        """None unless L5_BTC5M_DYNAMIC_INVENTORY=ON exactly (then the
+        module is not even imported); the params, or "INVALID"."""
+        if (os.environ.get("L5_BTC5M_DYNAMIC_INVENTORY") or "").strip() != "ON":
+            return None
+        from src import l5_btc5m_dynamic_inventory as DI
+        dcfg = DI.config()
+        tr["dynamic_inventory"] = True
+        return "INVALID" if dcfg == DI.INVALID else dcfg
+
+    @staticmethod
+    def _winwin_reserve_ok(st_: Dict[str, Any], pending: List[Any],
+                           cfg: Dict[str, Any], dcfg: Any,
+                           lims: Dict[str, Any]) -> bool:
+        from src import l5_btc5m_winwin_seed as WW
+        if dcfg is None:
+            return WW.set_reserve_ok(qty=st_["qty"], cost=st_["cost"],
+                                     pending=pending, fills=st_["fills"],
+                                     cfg=cfg)
+        from src import l5_btc5m_dynamic_inventory as DI
+        return DI.set_ok(st_["qty"], st_["cost"], pending, st_["fills"],
+                         dcfg, lims)["ok"]
+
     def _winwin_set_step(self, market: str, now: Optional[dt.datetime],
                          t_in_window_s: Any, report: Dict[str, Any],
                          tr: Dict[str, Any], mine: List[Any],
@@ -5752,6 +5823,13 @@ class Btc5mExecutor:
         lims = self._winwin_limits()
         f = cfg.get("maker_fee_per_share") or ZERO
         want: List[Dict[str, Any]] = []
+        dcfg = self._dyninv_cfg(tr)
+        fm = self._open_fastmove(market, now, tr)
+        if dcfg == "INVALID":
+            #: fail closed: no placement; cancels of our own orders still run
+            tr["why"] = "DYNINV_PARAMS_INVALID"
+            st_ = dict(st_, ok=False, detail={"why": "DYNINV_PARAMS_INVALID"})
+            dcfg = None
         if not st_.get("ok"):
             tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
         else:
@@ -5770,12 +5848,22 @@ class Btc5mExecutor:
                            - (_dec(r.get("filled_qty")) or ZERO),
                            _dec(r.get("price")))
                           for _c, r in mine if not r.get("cancel_requested")]
-            want, ptr = WW.propose_set(
-                qty=st_["qty"], cost=st_["cost"], pending=_pend,
-                fills=st_["fills"],
-                book=dict(_bk) if isinstance(_bk, Mapping) else None,
-                t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
-                limits=lims, own=_mine_rest)
+            if dcfg is None:
+                want, ptr = WW.propose_set(
+                    qty=st_["qty"], cost=st_["cost"], pending=_pend,
+                    fills=st_["fills"],
+                    book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                    t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
+                    limits=lims, own=_mine_rest)
+            else:
+                #: DYNAMIC INVENTORY (L5_BTC5M_DYNAMIC_INVENTORY=ON only)
+                from src import l5_btc5m_dynamic_inventory as DI
+                want, ptr = DI.propose(
+                    qty=st_["qty"], cost=st_["cost"], pending=_pend,
+                    fills=st_["fills"],
+                    book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                    t_in_window_s=t_in_window_s, cfg=cfg, dcfg=dcfg,
+                    limits=lims, own=_mine_rest, cap_usd=cap)
             tr.update(ptr)
             #: protected floor, judged on the set the controller WANTS
             #: (every other outstanding order + the wanted set), not on the
@@ -5784,11 +5872,10 @@ class Btc5mExecutor:
             #: next), and once a residual fill has put the filled floor
             #: below the high-water threshold, a COMPLETE that cannot lower
             #: it in any fill subset is still allowed (WW.set_reserve_ok)
-            if want and not WW.set_reserve_ok(
-                    qty=st_["qty"], cost=st_["cost"],
-                    pending=list(_pend) + [(w["side"], w["qty"], w["price"],
-                                            w["qty"] * f) for w in want],
-                    fills=st_["fills"], cfg=cfg):
+            if want and not self._winwin_reserve_ok(
+                    st_, list(_pend) + [(w["side"], w["qty"], w["price"],
+                                         w["qty"] * f) for w in want],
+                    cfg, dcfg, lims):
                 tr["why"] = "RESERVE_BREACH_CANCEL"
                 want = []
         keep: List[Any] = []
@@ -5839,6 +5926,18 @@ class Btc5mExecutor:
         if others:
             tr["why"] = "ONE_OUTSTANDING_ORDER"
             return
+        if fm is not None and fm.get("skip") and st_.get("ok") and not (
+                st_["qty"]["UP"] > ZERO or st_["qty"]["DOWN"] > ZERO
+                or st_["fills"] or st_["pending"]):
+            #: OPENING FAST-MOVE FILTER: no initial seed while the mid moved
+            #: more than the threshold within the lookback; re-checked every
+            #: step until the policy's own open cutoff
+            tr["why"] = ("OPEN_FASTMOVE_SKIP" if fm.get("why") != "WARMUP"
+                         else "OPEN_FASTMOVE_WARMUP")
+            report.setdefault("refused", []).extend(
+                {"order": dict(w), "reason": "OPEN_FASTMOVE_SKIP",
+                 "detail": dict(fm)} for w in left)
+            return
         placed = []
         #: ATOMIC SET (2026-12-13): a multi-leg set is pre-checked WHOLE
         #: (free slots, shared-reservation room, subset risk + reserve on
@@ -5849,12 +5948,18 @@ class Btc5mExecutor:
         legs: List[Dict[str, Any]] = []
         tr["set_legs"] = legs
         if len(left) > 1:
-            pre = self._winwin_set_precheck(market, now, left, lims, f, cfg)
+            pre = self._winwin_set_precheck(market, now, left, lims, f, cfg,
+                                            dcfg)
             tr["set_precheck"] = pre
             if not pre["ok"]:
-                solo = [w for w in left if w.get("kind") == "COMPLEMENT"]
+                if dcfg is None:
+                    solo = [w for w in left if w.get("kind") == "COMPLEMENT"]
+                else:
+                    #: DYNAMIC INVENTORY: any single leg admissible alone
+                    solo = [w for w in left if self._winwin_set_precheck(
+                        market, now, [w], lims, f, cfg, dcfg)["ok"]]
                 if solo and self._winwin_set_precheck(
-                        market, now, solo[:1], lims, f, cfg)["ok"]:
+                        market, now, solo[:1], lims, f, cfg, dcfg)["ok"]:
                     dropped = [w for w in left if w is not solo[0]]
                     left = solo[:1]
                 else:
@@ -5890,12 +5995,20 @@ class Btc5mExecutor:
             if not st2.get("ok"):
                 tr["why"] = "STATE_RECHECK"
                 break
-            rk = WW.subset_risk(st2["qty"], st2["cost"],
-                                list(st2["pending"]) + [(w["side"], w["qty"],
-                                                         w["price"],
-                                                         w["qty"] * f)],
-                                lims)
-            if rk["ok"] and not WW.set_reserve_ok(
+            if dcfg is not None:
+                from src import l5_btc5m_dynamic_inventory as DI
+                rk = DI.set_ok(st2["qty"], st2["cost"],
+                               list(st2["pending"]) + [(w["side"], w["qty"],
+                                                        w["price"],
+                                                        w["qty"] * f)],
+                               st2["fills"], dcfg, lims)
+            else:
+                rk = WW.subset_risk(st2["qty"], st2["cost"],
+                                    list(st2["pending"]) + [(w["side"], w["qty"],
+                                                             w["price"],
+                                                             w["qty"] * f)],
+                                    lims)
+            if dcfg is None and rk["ok"] and not WW.set_reserve_ok(
                     qty=st2["qty"], cost=st2["cost"],
                     pending=list(st2["pending"]) + [(w["side"], w["qty"],
                                                      w["price"],
@@ -5941,8 +6054,11 @@ class Btc5mExecutor:
             #: ROLLBACK: a later leg was refused after earlier new legs
             #: were placed; withdraw them by exact id now, unless the only
             #: placed leg is the light-side COMPLETE (admissible alone).
-            if done and not (len(done) == 1
-                             and done[0]["kind"] == "COMPLEMENT"):
+            #: DYNAMIC INVENTORY: every placed leg already passed the
+            #: worst-case + retention re-check on the exact outstanding set
+            #: alone, so it is kept (no rollback)
+            if done and dcfg is None and not (len(done) == 1
+                                              and done[0]["kind"] == "COMPLEMENT"):
                 for leg in done:
                     coid = leg.get("client_order_id")
                     res = self._cancel(coid, now, report["fills"])
@@ -6017,7 +6133,8 @@ class Btc5mExecutor:
 
     def _winwin_set_precheck(self, market: str, now: Optional[dt.datetime],
                              legs: List[Dict[str, Any]], lims: Dict[str, Any],
-                             f: Any, cfg: Dict[str, Any]) -> Dict[str, Any]:
+                             f: Any, cfg: Dict[str, Any],
+                             dcfg: Any = None) -> Dict[str, Any]:
         """Side-effect-free admission of a WHOLE set before any leg is
         placed: free order slots, shared-reservation room for the summed
         new notional (against exactly the cap `_place` enforces, via
@@ -6030,14 +6147,23 @@ class Btc5mExecutor:
         if not st2.get("ok"):
             return {"ok": False, "why": "STATE_RECHECK"}
         add = [(w["side"], w["qty"], w["price"], w["qty"] * f) for w in legs]
-        rk = WW.subset_risk(st2["qty"], st2["cost"],
-                            list(st2["pending"]) + add, lims)
-        if not rk["ok"]:
-            return {"ok": False, "why": "SUBSET_RISK", "breach": rk["breach"]}
-        if not WW.set_reserve_ok(qty=st2["qty"], cost=st2["cost"],
-                                 pending=list(st2["pending"]) + add,
-                                 fills=st2["fills"], cfg=cfg):
-            return {"ok": False, "why": "RESERVE"}
+        if dcfg is not None:
+            from src import l5_btc5m_dynamic_inventory as DI
+            dk = DI.set_ok(st2["qty"], st2["cost"], list(st2["pending"]) + add,
+                           st2["fills"], dcfg, lims)
+            if not dk["ok"]:
+                return {"ok": False, "why": ("RESERVE" if dk["breach"] == ["RETENTION"]
+                                             else "SUBSET_RISK"),
+                        "breach": dk["breach"]}
+        else:
+            rk = WW.subset_risk(st2["qty"], st2["cost"],
+                                list(st2["pending"]) + add, lims)
+            if not rk["ok"]:
+                return {"ok": False, "why": "SUBSET_RISK", "breach": rk["breach"]}
+            if not WW.set_reserve_ok(qty=st2["qty"], cost=st2["cost"],
+                                     pending=list(st2["pending"]) + add,
+                                     fills=st2["fills"], cfg=cfg):
+                return {"ok": False, "why": "RESERVE"}
         notional = sum((w["price"] * w["qty"] for w in legs), ZERO)
         #: the SAME cap `_place` hands the reservation (envelope, daily
         #: loss, campaign loss halt, unsettled worst case), and an

@@ -391,6 +391,25 @@ def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
         return {"winwin_set": {"error": type(exc).__name__}}
 
 
+def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
+    """DYNAMIC INVENTORY / OPENING FAST-MOVE trace on the STEP line. LOGGING
+    ONLY. Present only when L5_BTC5M_DYNAMIC_INVENTORY or
+    L5_BTC5M_OPEN_FASTMOVE_FILTER is ON (the executor then writes
+    `dynamic_inventory` / `open_fastmove` into report["winwin"]); otherwise
+    the STEP record is byte-identical. Never raises."""
+    try:
+        tr = rep.get("winwin") if isinstance(rep, Mapping) else None
+        if not isinstance(tr, Mapping) or not any(
+                k in tr for k in ("dynamic_inventory", "open_fastmove")):
+            return {}
+        out = {k: _sle_plain(tr.get(k)) for k in
+               ("why", "open_fastmove", "sizing", "admission", "seed_set",
+                "placed_kinds") if k in tr}
+        return {"winwin_dyn": out}
+    except Exception as exc:                            # noqa: BLE001
+        return {"winwin_dyn": {"error": type(exc).__name__}}
+
+
 def winwin_trace_step_fields(rep: Any, state: Optional[Dict[str, Any]] = None,
                              market: Any = None, now: Any = None,
                              book: Any = None) -> Dict[str, Any]:
@@ -5919,6 +5938,7 @@ class Session:
                     #: COMPLETION REPRICE decision (logging only; absent
                     #: unless the two-sided Win-Win set step wrote them)
                     **winwin_set_step_fields(rep),
+                    **winwin_dyn_step_fields(rep),
                     #: PROFIT A/B/C arm, lock and accumulation traces
                     #: (logging only; absent when unset: byte-identical)
                     **profit_trace_step_fields(rep),
