@@ -4889,6 +4889,9 @@ class Btc5mExecutor:
         # 1. the venue's word on our orders, before anything is decided
         report["fills"].extend(self.poll()["fills"])
         self._step_book = book
+        #: the step's model probability, read only by the default-OFF
+        #: loss-cap completion (L5_BTC5M_LOSSCAP_COMPLETION)
+        self._step_p = (p_up, p_age_s)
         #: GIVE BACK WHAT THE POLL JUST PROVED FINISHED, before this step
         #: asks for room. Only when the ledger that proves it is on disk: a
         #: release justified by state a restart would not find is not one.
@@ -5770,12 +5773,21 @@ class Btc5mExecutor:
                            - (_dec(r.get("filled_qty")) or ZERO),
                            _dec(r.get("price")))
                           for _c, r in mine if not r.get("cancel_requested")]
+            #: BOUNDED LOSS-CAP COMPLETION: default OFF -> propose_set is
+            #: called exactly as before; INVALID config -> OFF, traced
+            _lc = WW.losscap_config()
+            _lc_kw = {}
+            if _lc == WW.INVALID:
+                tr["losscap_config"] = "INVALID_OFF"
+            elif _lc:
+                _sp = getattr(self, "_step_p", None) or (None, None)
+                _lc_kw = {"losscap": _lc, "p_up": _sp[0], "p_age_s": _sp[1]}
             want, ptr = WW.propose_set(
                 qty=st_["qty"], cost=st_["cost"], pending=_pend,
                 fills=st_["fills"],
                 book=dict(_bk) if isinstance(_bk, Mapping) else None,
                 t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
-                limits=lims, own=_mine_rest)
+                limits=lims, own=_mine_rest, **_lc_kw)
             tr.update(ptr)
             #: protected floor, judged on the set the controller WANTS
             #: (every other outstanding order + the wanted set), not on the

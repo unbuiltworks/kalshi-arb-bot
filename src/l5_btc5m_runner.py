@@ -363,7 +363,8 @@ def _q4(v: Any) -> Optional[str]:
 
 
 WW_SET_LOG_KEYS = ("set_legs", "set_precheck", "rollback", "completion_reprice",
-                   "kept_prices", "why", "placed_kinds")
+                   "kept_prices", "why", "placed_kinds", "losscap",
+                   "losscap_config")
 
 
 def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
@@ -379,7 +380,7 @@ def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
         tr = rep.get("winwin") if isinstance(rep, Mapping) else None
         if not isinstance(tr, Mapping) or not any(
                 k in tr for k in ("set_legs", "set_precheck", "rollback",
-                                  "completion_reprice")):
+                                  "completion_reprice", "losscap_config")):
             return {}
         out = {k: _sle_plain(tr.get(k)) for k in WW_SET_LOG_KEYS if k in tr}
         out["rollback_pending"] = [
