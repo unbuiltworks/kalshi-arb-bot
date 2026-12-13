@@ -973,6 +973,97 @@ def _be_late(*, qty, cost, pending, book, f, cap_usd, limits, cfg):
     return [o], tr
 
 
+# C2-RESTORATION GATES (2026-12-13, C2_VS_LATER audit). Every default preserves today's behaviour exactly.
+ATOMIC_SET_ENV = "L5_BTC5M_WINWIN_ATOMIC_SET"                 # OFF: no rollback of placed set legs (C2)
+COMPLETION_REPRICE_ENV = "L5_BTC5M_WINWIN_COMPLETION_REPRICE"  # OFF (C2) | DYNAMIC; unset = C4 reprice
+POSTPAIR_SIZING_ENV = "L5_BTC5M_WINWIN_POSTPAIR_SIZING"        # LADDER: 1/0.5/0.25 after the pair (C2)
+COMPLETION_CAP_ENV = "L5_BTC5M_WINWIN_COMPLETION_CAP"          # DYNAMIC only: pair-cost cap, 0.50..0.98
+COMPLETION_RISK_ENV = "L5_BTC5M_WINWIN_COMPLETION_RISK"        # DYNAMIC only: weight of the unpaired loss
+COMPLETION_CAP_MAX = D("0.98")      # near-$1 completion stays locked: anything above is clamped down
+
+
+def _envu(k):
+    return (os.environ.get(k) or "").strip().upper()
+
+
+def atomic_set_on():
+    return _envu(ATOMIC_SET_ENV) != "OFF"
+
+
+def completion_reprice_mode():
+    v = _envu(COMPLETION_REPRICE_ENV)
+    return v if v in ("OFF", "DYNAMIC") else "C4"
+
+
+def postpair_ladder():
+    return _envu(POSTPAIR_SIZING_ENV) == "LADDER"
+
+
+def completion_cap(default):
+    v = _d(os.environ.get(COMPLETION_CAP_ENV))
+    if v is None or v <= D("0.50"):
+        return default
+    return min(v, COMPLETION_CAP_MAX)
+
+
+def dynamic_completion_price(*, side, book, heavy_avg, fee, cap, t, rest=None, risk=None):
+    """EXPECTED-NET completion price of the missing leg (REPRICE=DYNAMIC). Candidates: every cent from 6 ticks
+    below the bid up to min(bid, cap - fee - heavy_avg) (joining the bid is allowed whenever the pair at the bid
+    is within the cap after fees; never crosses). For each price p:
+      gain(p) = P_fill(p, time left) * [ (1 - heavy - p - fee) - (mid_heavy - heavy) + risk * heavy * (1 - mid_heavy) ]
+    i.e. the value of the locked pair over staying one-sided at the book's fair value, plus the weighted loss
+    avoided if the heavy side loses. P_fill is the training-tape maker fill table by offset below the bid and
+    time remaining (interpolated). HOLD_BETTER is replaced by this comparison: a deeper price is chosen only when its extra
+    discount outweighs the lower fill probability. A resting price is KEPT unless the new price scores strictly
+    higher AND is more likely to fill (higher), so queue position is never thrown away for a cheaper quote."""
+    def fill_prob(off, left):
+        # piecewise-linear through the training-tape table points (offset at which P = 0.75 / 0.5 / 0.25 in
+        # this time bucket), P = 1 at the bid (joining), 0 at twice the 0.25 offset; a missing point is skipped
+        if left <= 0:
+            return ZERO
+        i = min(len(PAIR_DROP[D("0.25")]) - 1, int(left // PAIR_BUCKET_S))
+        pts = [(ZERO, ONE)] + [(PAIR_DROP[q][i], q) for q in (D("0.75"), D("0.5"), D("0.25"))
+                                if PAIR_DROP[q][i] is not None]
+        pts.append((max(pts[-1][0] * 2, pts[-1][0] + TICK), ZERO))
+        off = max(ZERO, off)
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            if off <= x1:
+                return y0 if x1 <= x0 else y0 + (y1 - y0) * (off - x0) / (x1 - x0)
+        return ZERO
+    b = bid_of(side, book)
+    o = DOWN if side == UP else UP
+    if b is None:
+        return None, {"why": "BOOK_UNREADABLE"}
+    mid_up = (_d(book["bid"]) + _d(book["ask"])) / 2
+    mid_h = mid_up if o == UP else ONE - mid_up
+    risk = D("1") if risk is None else risk
+    hi = min(b, _cent(cap - fee - heavy_avg))
+    tr = {"cap": str(cap), "hi": str(hi), "bid": str(b), "mid_heavy": str(mid_h)}
+    if hi < TICK:
+        tr["why"] = "CAP_BELOW_TICK"
+        return None, tr
+    left = D("300") - t
+
+    def gain(p):
+        pf = fill_prob(b - p, left)
+        return pf * ((ONE - heavy_avg - p - fee) - (mid_h - heavy_avg) + risk * heavy_avg * (ONE - mid_h)), pf
+    best, bg, bpf = None, None, None
+    p = hi
+    while p >= TICK and p >= hi - 6 * TICK:
+        g, pf = gain(p)
+        if bg is None or g > bg:
+            best, bg, bpf = p, g, pf
+        p -= TICK
+    tr.update(price=str(best), gain=str(bg), p_fill=str(bpf))
+    if rest is not None and rest <= hi:
+        rg, rpf = gain(rest)
+        if not (bg > rg and best > rest):
+            tr.update(why="KEEP_RESTING", price=str(rest), gain=str(rg), p_fill=str(rpf))
+            return rest, tr
+    tr["why"] = "OK" if bg is not None and bg > 0 else "NO_POSITIVE_GAIN"
+    return best, tr
+
+
 def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None, limits=None, own=None,
                 losscap=None, p_up=None, p_age_s=None):
     """TWO-SIDED PAIR policy: (list of orders, at most one per side; trace). `pending` = every outstanding
@@ -1046,9 +1137,26 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     # never crosses), never above lim_px (pair target / profitable completion), sizes unchanged.
     m0 = min(qty[UP], qty[DOWN])
     est0 = m0 >= cfg["add_qty"] or (m0 > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"])
+    _rp = completion_reprice_mode()
+    tr["completion_reprice_mode"] = _rp
     for s in SIDES:
         o = DOWN if s == UP else UP
-        if est0 or not qty[o] > qty[s]:
+        if _rp == "OFF" or est0 or not qty[o] > qty[s]:
+            continue
+        if _rp == "DYNAMIC":
+            _cap = completion_cap(T)
+            _dp, tr["completion_dynamic"] = dynamic_completion_price(
+                side=s, book=book, heavy_avg=cost[o] / qty[o], fee=f, cap=_cap, t=t,
+                rest=rest.get(s), risk=_d(os.environ.get(COMPLETION_RISK_ENV)))
+            if _dp is None:
+                continue
+            lim_px[s] = max(_dp, min(b[s], _cent(_cap - f - cost[o] / qty[o])))
+            px[s] = _dp
+            if s in rest and rest[s] == _dp:
+                if s not in kept:
+                    kept.append(s)
+            elif s in kept:
+                kept.remove(s)
             continue
         tgt = min(b[s], lim_px[s])
         if _be:
@@ -1165,7 +1273,10 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     # light-side COMPLETE alone at the full gap (completing an additional pair beats shrinking both sides),
     # then the largest admissible size of each candidate instead of a fixed 1 / 0.5 / 0.25 ladder. Before the
     # initial pair is established the original ladder is unchanged.
-    if est:
+    if est and postpair_ladder():
+        tr["postpair_sizing"] = "LADDER"
+        plan = [(ss, k) for ss in sets for k in (ONE, D("0.5"), D("0.25"))]
+    elif est:
         plan = [(sets[0], ONE)] if sets else []
         plan += [((s,), ONE) for s in light if s in ok_side]
         plan += [(ss, None) for ss in sets]
