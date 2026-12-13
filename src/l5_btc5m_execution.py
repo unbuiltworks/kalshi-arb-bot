@@ -5783,6 +5783,10 @@ class Btc5mExecutor:
         reserving all resting notional, arming chain, reservation)."""
         from src import l5_btc5m_winwin_seed as WW
         tr["two_sided"] = True
+        if isinstance(report.get("accumulation_eval"), dict):
+            #: WINWIN owns placement here; the core's evaluation is a trace
+            report["accumulation_eval"]["advisory"] = True
+            report["accumulation_eval"]["placement_owner"] = "WINWIN"
         lims = self._winwin_limits()
         f = cfg.get("maker_fee_per_share") or ZERO
         want: List[Dict[str, Any]] = []
@@ -5858,10 +5862,47 @@ class Btc5mExecutor:
             tr["why"] = "ONE_OUTSTANDING_ORDER"
             return
         placed = []
+        #: ATOMIC SET (2026-12-13): a multi-leg set is pre-checked WHOLE
+        #: (free slots, shared-reservation room, subset risk + reserve on
+        #: the full set, profit lock per leg) before any leg is placed; if
+        #: it would fail, no new leg is placed, except a light-side
+        #: COMPLETE (kind COMPLEMENT) that is admissible on its own. Every
+        #: per-leg check below still runs unchanged on each leg.
+        legs: List[Dict[str, Any]] = []
+        tr["set_legs"] = legs
+        if len(left) > 1:
+            pre = self._winwin_set_precheck(market, now, left, lims, f, cfg)
+            tr["set_precheck"] = pre
+            if not pre["ok"]:
+                solo = [w for w in left if w.get("kind") == "COMPLEMENT"]
+                if solo and self._winwin_set_precheck(
+                        market, now, solo[:1], lims, f, cfg)["ok"]:
+                    dropped = [w for w in left if w is not solo[0]]
+                    left = solo[:1]
+                else:
+                    dropped, left = list(left), []
+                for w in dropped:
+                    report["refused"].append({
+                        "order": dict(w),
+                        "reason": ("WINWIN_SUBSET_RISK"
+                                   if pre["why"] in ("SUBSET_RISK", "RESERVE")
+                                   else "WINWIN_SET_PRECHECK:%s" % pre["why"]),
+                        "detail": pre})
+                    legs.append({"side": w["side"], "kind": w.get("kind"),
+                                 "outcome": "refused",
+                                 "why": "SET_PRECHECK:%s" % pre["why"]})
+                if not left:
+                    tr["why"] = "SET_PRECHECK:%s" % pre["why"]
+                    tr["placed_kinds"] = []
+                    tr["placed"] = False
+                    return
+        done: List[Any] = []                 # (leg, client_order_id)
+        refused_after = False
         for w in left:
             if w.get("post_only") is not True:     # structurally impossible
                 tr["why"] = "NOT_POST_ONLY"
                 return
+            refused_after = True
             if len(self.live_orders()) >= self.max_live_orders:
                 tr["why"] = "SLOT_BOUND"
                 break
@@ -5904,10 +5945,81 @@ class Btc5mExecutor:
             self._place(market, op, now, report)
             if len(report["placed"]) > n:
                 placed.append(w["kind"])
+                leg = {"side": w["side"], "kind": w.get("kind"),
+                       "outcome": "placed",
+                       "client_order_id": report["placed"][-1].get(
+                           "client_order_id")}
+                legs.append(leg)
+                done.append(leg)
+                refused_after = False
             else:
                 break
+        if refused_after:
+            w_ref = left[len(done)]
+            legs.append({"side": w_ref["side"], "kind": w_ref.get("kind"),
+                         "outcome": "refused", "why": tr.get("why")
+                         or (report["refused"][-1].get("reason")
+                             if report["refused"] else None)})
+            #: ROLLBACK: a later leg was refused after earlier new legs
+            #: were placed; withdraw them by exact id now, unless the only
+            #: placed leg is the light-side COMPLETE (admissible alone).
+            if done and not (len(done) == 1
+                             and done[0]["kind"] == "COMPLEMENT"):
+                for leg in done:
+                    coid = leg.get("client_order_id")
+                    res = self._cancel(coid, now, report["fills"])
+                    if res.get("refused"):
+                        report["refused"].append(
+                            {"order": {"op": "CANCEL", "id": coid},
+                             "reason": res["refused"]})
+                        leg["outcome"] = "rollback_refused"
+                    else:
+                        report["cancelled"].append(res)
+                        leg["outcome"] = "rolled_back"
+                        if leg["kind"] in placed:
+                            placed.remove(leg["kind"])
+                tr["rollback"] = [l_.get("client_order_id") for l_ in done]
         tr["placed_kinds"] = placed
         tr["placed"] = bool(placed)
+
+    def _winwin_set_precheck(self, market: str, now: Optional[dt.datetime],
+                             legs: List[Dict[str, Any]], lims: Dict[str, Any],
+                             f: Any, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        """Side-effect-free admission of a WHOLE set before any leg is
+        placed: free order slots, shared-reservation room for the summed
+        new notional (against the aggregate ceiling; `_place` still enforces
+        the envelope's lower cap), subset risk and reserve on every open
+        order plus the full set, and the profit lock on each leg."""
+        from src import l5_btc5m_winwin_seed as WW
+        if len(self.live_orders()) + len(legs) > self.max_live_orders:
+            return {"ok": False, "why": "SLOT_BOUND"}
+        st2 = self._profit_lock_state(market)
+        if not st2.get("ok"):
+            return {"ok": False, "why": "STATE_RECHECK"}
+        add = [(w["side"], w["qty"], w["price"], w["qty"] * f) for w in legs]
+        rk = WW.subset_risk(st2["qty"], st2["cost"],
+                            list(st2["pending"]) + add, lims)
+        if not rk["ok"]:
+            return {"ok": False, "why": "SUBSET_RISK", "breach": rk["breach"]}
+        if not WW.set_reserve_ok(qty=st2["qty"], cost=st2["cost"],
+                                 pending=list(st2["pending"]) + add,
+                                 fills=st2["fills"], cfg=cfg):
+            return {"ok": False, "why": "RESERVE"}
+        notional = sum((w["price"] * w["qty"] for w in legs), ZERO)
+        agg = RESV.aggregate()
+        if agg.get("ok") and agg["usd"] + notional > RESV.MAX_AGGREGATE_USD:
+            return {"ok": False, "why": "SHARED_RESERVATION",
+                    "aggregate_usd": _s(agg["usd"]), "adding": _s(notional)}
+        if self._profit_lock_on(market):
+            for w in legs:
+                _pl = self._profit_lock_verdict(market, {
+                    "op": "PLACE", "side": w["side"], "price": w["price"],
+                    "qty": w["qty"], "post_only": True, "intent": "BUY",
+                    "reason": WW.REASON}, now)
+                if not _pl.get("ok"):
+                    return {"ok": False, "why": "PROFIT_LOCK",
+                            "reason": _pl.get("reason")}
+        return {"ok": True, "why": None}
 
     def _hard_expiry_unwind(self, now: dt.datetime,
                             report: Dict[str, Any]) -> None:
