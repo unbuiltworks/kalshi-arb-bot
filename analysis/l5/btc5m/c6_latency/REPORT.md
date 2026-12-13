@@ -4,7 +4,7 @@ Branch `dev/l5-btc5m-c6-latency`: the Campaign 5 release (18f912b3), merged with
 
 Labels: Campaign 4 (C4) numbers are **MEASURED** from lane logs (`latency/LATENCY_C4.md`). Every C6 number is **MODELLED**. Nothing here is venue evidence or realized P&L.
 
-## What changed (`src/l5_btc5m_latency.py`, with small hooks in the executor and runner; the Dockerfile copies the module)
+## What changed (`src/l5_btc5m_c6_timing.py`, with small hooks in the executor and runner; the Dockerfile copies the module)
 
 | Flag (default OFF) | Effect |
 |---|---|
@@ -29,6 +29,33 @@ Labels: Campaign 4 (C4) numbers are **MEASURED** from lane logs (`latency/LATENC
 - **a 12-update book flicker produces 0 extra submits or cancels with the guard on** (the control run without the guard churns);
 - the guard never keeps the more expensive order;
 - the event loop: heartbeat; size-only updates not waking; rate limit holding under a price change every slice; an owned hint waking and a foreign one not; a pending cancel waking; bounds; runner routing only with the flag on.
+
+## Engine plumbing: the shared engine's hook (owner scope revision)
+
+There is **no blanket fast-move cancel rule**. One was drafted and then removed before push; it is not in the branch. The decision to keep or cancel a resting order belongs to the shared engine on `dev/l5-btc5m-c6-integrated`. This branch supplies only the plumbing the engine needs.
+
+- **Hook, behind `L5_BTC5M_ENGINE_HOOK=ON`.**
+  - The engine registers itself with `ex.set_resting_hook(fn)`.
+  - The executor calls `fn(view)` on every step, after the signed poll and before the decision. With the event loop on, that means every market-move, fill-hint or cancel wake.
+  - `view` holds our open orders (client ids only, no venue ids), the ledger inventory, the step's book, and the wake event (reason plus local detection time).
+  - The engine returns `{"cancel": [client_order_id, ...]}`.
+  - Each named order that is ours and open is cancelled at once by exact venue id through `_cancel`. Only the reconciliation re-read in `_read` confirms it.
+  - The hook cannot place orders or touch orders it does not own. An exception or a malformed answer does nothing.
+  - The replacement follows in the same cycle through the normal decision and `_place`; the Win-Win cancel path also uses `SAME_CYCLE_REPLACE`.
+- **MEASURED, with `L5_BTC5M_LATENCY_MEASURE=ON`:**
+  - `event_to_cancel_request_s`: from detection of the wake event to the first cancel request.
+  - `cancel_request_to_confirm_s`: from the cancel request to the terminal re-read, in the same step or a later poll.
+  - `fills_while_cancel_in_flight`: quantities booked on an order whose cancel had already been sent.
+- **Tests:**
+  - the flag off means no call;
+  - exact-id cancel, then the terminal re-read, then a replacement submit in the same step;
+  - foreign or unknown ids are refused;
+  - a hook error does nothing;
+  - the MEASURED intervals, including a fill that beats the cancel (booked by the re-read);
+  - an unconfirmed cancel is confirmed on a later poll, with nothing placed while it is in flight;
+  - the event loop hands the wake event to the executor.
+
+The module is `src/l5_btc5m_c6_timing.py`. The executor imports it lazily so that its import allow-list stays unchanged.
 
 ## Latency on its own, against C5 (MODELLED)
 
@@ -81,3 +108,4 @@ The harness `c6_sim_harness.py` runs the real runner, executor and Win-Win path 
 
 ## Owner gates
 Turning on any of these flags is a live configuration change. It requires the owner's explicit approval for the exact SHA.
+

@@ -4,7 +4,7 @@ Not venue evidence."""
 import json, os
 from decimal import Decimal as D
 import pytest
-from src import l5_btc5m_latency as LAT
+from src import l5_btc5m_c6_timing as LAT
 from src import l5_btc5m_winwin_seed as WW
 from tests import test_l5_btc5m_winwin_live_fix2 as F
 

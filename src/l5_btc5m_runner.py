@@ -61,7 +61,7 @@ from src import l5_live_authorization as AUTH
 from src import l5_asset_spec as ASPEC
 from src import l5_btc5m_lifecycle as LC
 from src import l5_btc5m_order_stream as OSTREAM
-from src import l5_btc5m_latency as LAT
+from src import l5_btc5m_c6_timing as LAT
 
 D = Decimal
 UTC = dt.timezone.utc

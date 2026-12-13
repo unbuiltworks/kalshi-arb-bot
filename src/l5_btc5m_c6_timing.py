@@ -49,6 +49,26 @@ FLAGS (exact spelling ON, unless a number; unset = behaviour unchanged):
   (a cancel not yet terminal, a refused cancel, a fill found, a second
   re-entry) keeps the old behaviour: the replacement waits.
 
+* ``L5_BTC5M_ENGINE_HOOK=ON``: the executor calls the hook the shared
+  engine registered (``Btc5mExecutor.set_resting_hook(fn)``) once per step,
+  after the signed poll and before the decision, i.e. on every event-driven
+  wake. ``fn(view)`` receives a read-only copy of our open orders, the
+  ledger inventory, the step's book and the wake event; it returns
+  ``{"cancel": [client_order_id, ...]}``. Each named order that we own and
+  that is open is cancelled at once by exact venue id through `_cancel`,
+  which re-reads it (reconciliation is the only confirmation). The hook
+  cannot place, cannot cancel an order we do not own, and an exception or
+  malformed answer does nothing. The keep-or-cancel POLICY lives in the
+  engine, not here. A replacement then follows in the same step through the
+  normal decision and `_place` (and SAME_CYCLE_REPLACE for the Win-Win
+  cancel path).
+
+  MEASURED with ``L5_BTC5M_LATENCY_MEASURE=ON``: ``event_to_cancel_request_s``
+  (the wake event's detection to the cancel being sent), ``cancel_request_
+  to_confirm_s`` (the cancel sent to the re-read that found it terminal, in
+  this or a later step), and ``fills_while_cancel_in_flight`` (fills booked
+  on an order whose cancel was already sent).
+
 * ``L5_BTC5M_REPRICE_MIN_TICKS=<n>`` (1..5; unset/0/unreadable = off):
   a resting Win-Win order is KEPT instead of cancel-and-replace when the
   controller only wants to RAISE its price on the same side by fewer than
@@ -70,6 +90,7 @@ EVENT_LOOP_MIN_INTERVAL_ENV = "L5_BTC5M_EVENT_LOOP_MIN_INTERVAL_S"
 EVENT_LOOP_HEARTBEAT_ENV = "L5_BTC5M_EVENT_LOOP_HEARTBEAT_S"
 SAME_CYCLE_ENV = "L5_BTC5M_SAME_CYCLE_REPLACE"
 REPRICE_MIN_TICKS_ENV = "L5_BTC5M_REPRICE_MIN_TICKS"
+ENGINE_HOOK_ENV = "L5_BTC5M_ENGINE_HOOK"
 
 MIN_INTERVAL_DEFAULT_S = 1.0
 MIN_INTERVAL_FLOOR_S = 0.5
@@ -85,6 +106,10 @@ WAKE_ORDER_HINT, WAKE_CANCEL_PENDING, WAKE_BOOK, WAKE_HEARTBEAT, WAKE_STOP = (
 
 def _on(env: str) -> bool:
     return (os.environ.get(env) or "").strip() == "ON"
+
+
+def engine_hook_on() -> bool:
+    return _on(ENGINE_HOOK_ENV)
 
 
 def measure_on() -> bool:
@@ -195,7 +220,8 @@ def _first_ts(row: Any, keys) -> Optional[float]:
 def _state(ex: Any) -> Dict[str, Any]:
     st = vars(ex).get("_lat")
     if st is None:
-        st = {"pending_fills": [], "cancel_confirm": {}, "step": None}
+        st = {"pending_fills": [], "cancel_confirm": {}, "step": None,
+              "cancel_sent": {}}
         ex._lat = st
     return st
 
@@ -214,6 +240,8 @@ def begin_step(ex: Any, market: str) -> None:
         "cancel_confirm_to_replace_submit_s": [],
         "decision_to_ack_s": [], "decision_to_venue_create_s": [],
         "submit_rtt_s": [], "cancels_confirmed": 0,
+        "event_to_cancel_request_s": [], "cancel_request_to_confirm_s": [],
+        "fills_while_cancel_in_flight": [],
         "same_cycle_replace": 0}
 
 
@@ -240,11 +268,98 @@ def note_fill(ex: Any, venue_row: Any) -> None:
     _state(ex)["pending_fills"].append(_first_ts(venue_row, FILL_TS_KEYS))
 
 
-def note_cancel_confirmed(ex: Any, market: Any) -> None:
+def note_cancel_sent(ex: Any, coid: Any) -> None:
+    """A cancel request is about to be sent for this order of ours."""
     st = _state(ex)
-    st["cancel_confirm"][str(market)] = wall()
+    t = wall()
+    st["cancel_sent"][str(coid)] = t
+    ev = vars(ex).get("_c6_event")
+    rec = st["step"]
+    if (rec is not None and isinstance(ev, dict) and ev.get("t") is not None
+            and not ev.get("cancel_timed")):
+        #: the FIRST cancel request after the event that woke this step
+        rec["event_to_cancel_request_s"].append(round(t - ev["t"], 3))
+        ev["cancel_timed"] = True
+
+
+def note_cancel_confirmed(ex: Any, market: Any, coid: Any = None) -> None:
+    st = _state(ex)
+    t = wall()
+    st["cancel_confirm"][str(market)] = t
+    sent = st["cancel_sent"].pop(str(coid), None) if coid is not None else None
     if st["step"] is not None:
         st["step"]["cancels_confirmed"] += 1
+        if sent is not None:
+            st["step"]["cancel_request_to_confirm_s"].append(round(t - sent, 3))
+
+
+def note_terminal(ex: Any, market: Any, coid: Any) -> None:
+    """Any re-read found an order terminal: if its cancel was in flight,
+    that is the confirmation (it may come in a later step's poll)."""
+    if str(coid) in _state(ex)["cancel_sent"]:
+        note_cancel_confirmed(ex, market, coid)
+
+
+def note_fill_in_flight(ex: Any, coid: Any, qty: Any) -> None:
+    rec = _state(ex)["step"]
+    if rec is not None:
+        rec["fills_while_cancel_in_flight"].append(str(qty))
+
+
+# ------------------------------------------------------------ engine hook
+
+def hook_view(ex: Any, market: str, book: Any) -> Dict[str, Any]:
+    """A read-only copy for the engine; no venue id is exposed."""
+    keep = ("side", "price", "qty", "filled_qty", "state", "reason",
+            "cancel_requested", "slot")
+    orders = []
+    for coid, r in sorted(ex.live_orders().items()):
+        if r.get("market") == market:
+            orders.append(dict({k: r.get(k) for k in keep},
+                               client_order_id=coid))
+    ev = vars(ex).get("_c6_event")
+    return {"market": market, "orders": orders,
+            "inventory": {k: dict(v) for k, v in ex.inventory(market).items()},
+            "book": dict(book) if isinstance(book, Mapping) else None,
+            "event": dict(ev) if isinstance(ev, Mapping) else None}
+
+
+def run_hook(ex: Any, market: str, book: Any, now: Any,
+             report: Dict[str, Any]) -> None:
+    """Call the engine's hook; cancel what it names, ours and open only."""
+    fn = vars(ex).get("_c6_hook")
+    if fn is None:
+        return
+    out: Dict[str, Any] = {"called": True, "asked": 0, "cancelled": [],
+                           "refused": []}
+    report["engine_hook"] = out
+    try:
+        ans = fn(hook_view(ex, market, book))
+        ids = list((ans or {}).get("cancel") or ()) if isinstance(
+            ans, Mapping) else []
+    except Exception as exc:                                   # noqa: BLE001
+        out["error"] = type(exc).__name__
+        return
+    out["asked"] = len(ids)
+    live = ex.live_orders()
+    for coid in ids:
+        r = live.get(coid) if isinstance(coid, str) else None
+        if r is None or r.get("market") != market or not ex.owns(coid):
+            out["refused"].append("NOT_OWN_OPEN_ORDER")
+            continue
+        if r.get("cancel_requested"):
+            out["refused"].append("CANCEL_ALREADY_IN_FLIGHT")
+            continue
+        res = ex._cancel(coid, now, report["fills"])
+        if res.get("refused"):
+            report["refused"].append({"order": {"op": "CANCEL", "id": coid},
+                                      "reason": res["refused"]})
+            out["refused"].append(res["refused"])
+            continue
+        report["cancelled"].append(res)
+        out["cancelled"].append({"client_order_id": coid,
+                                 "terminal": bool(res.get("terminal")),
+                                 "filled": str(res.get("filled"))})
 
 
 def note_submit(ex: Any, market: Any, t_sent: float, t_ack: float,
@@ -305,6 +420,8 @@ def step_fields(rep: Any) -> Dict[str, Any]:
                                          "reprice_suppressed") if k in ww}
         if c6:
             out["c6_winwin"] = c6
+    if isinstance(rep.get("engine_hook"), Mapping):
+        out["engine_hook"] = _plain(rep["engine_hook"])
     return out
 
 
@@ -368,6 +485,7 @@ def event_wait(sess: Any, stop_at: float, step_s: float = 5.0,
     heartbeat = t0 + cfg["heartbeat_s"]
     reason = None
     pending = None
+    t_event = None
     while True:
         now = sess.clock()
         if now >= stop_at:
@@ -398,12 +516,22 @@ def event_wait(sess: Any, stop_at: float, step_s: float = 5.0,
                     pending = WAKE_BOOK
                 if top is not None:
                     st["top"] = top
+            if pending is not None:
+                t_event = wall()
         else:
             top = _top_prices(sess)
             if top is not None:
                 st["top"] = top
             _owned_hint(sess, st)
     st["wakes"][reason] = st["wakes"].get(reason, 0) + 1
+    try:
+        #: the executor's view of WHY this step runs and WHEN the event was
+        #: seen (local clock): read by the engine hook and the MEASURED
+        #: event-to-cancel-request interval. Books nothing.
+        sess.ex._c6_event = {"reason": reason,
+                             "t": t_event if t_event is not None else wall()}
+    except Exception:                                          # noqa: BLE001
+        pass
     st["last"] = {"reason": reason,
                   "waited_s": round(sess.clock() - t0, 3),
                   "min_interval_s": cfg["min_interval_s"],

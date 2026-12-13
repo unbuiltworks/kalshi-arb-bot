@@ -11,7 +11,7 @@ from decimal import Decimal as D
 import pytest
 
 from src import l5_btc5m_execution as X
-from src import l5_btc5m_latency as LAT
+from src import l5_btc5m_c6_timing as LAT
 from src import l5_btc5m_runner as RUN
 from src import l5_btc5m_winwin_seed as WW
 from src import l5_shared_reservation as RESV
@@ -389,8 +389,11 @@ def test_runner_wake_wait_routes_only_with_flag(monkeypatch):
 def _session_steps(tmp_path, monkeypatch, capsys):
     from tests import test_l5_btc5m_ac_steplog as AS
     AS._SEEN.clear()
-    rig = AS.run_session(tmp_path, monkeypatch)
-    return rig, AS.printed(capsys, "L5_BTC5M_STEP")
+    try:
+        rig = AS.run_session(tmp_path, monkeypatch)
+        return rig, AS.printed(capsys, "L5_BTC5M_STEP")
+    finally:
+        AS._SEEN.clear()
 
 
 def test_session_flags_off_step_line_unchanged(tmp_path, monkeypatch, capsys):
@@ -410,3 +413,109 @@ def test_session_measured_and_event_loop(tmp_path, monkeypatch, capsys):
         assert s["latency"]["decisions"] >= 1
     assert any("event_loop" in s for s in steps_on)
     assert any(x for s in steps_on for x in s["latency"]["decision_to_ack_s"])
+
+
+
+# ------------------------------------------------------- engine hook
+
+def _hook_rig(rig, monkeypatch, fn, on=True):               # noqa: F811
+    if on:
+        monkeypatch.setenv(LAT.ENGINE_HOOK_ENV, "ON")
+    rig.step(bid="0.30", ask="0.32", t=30.0)
+    assert len(rig.venue.sent) == 2
+    rig.ex.set_resting_hook(fn)
+    rig.tick(1)
+
+
+def _cancel_side(side, seen=None):
+    def fn(view):
+        if seen is not None:
+            seen.append(view)
+        return {"cancel": [o["client_order_id"] for o in view["orders"]
+                           if o["side"] == side]}
+    return fn
+
+
+def test_hook_not_called_with_flag_off(rig, ww, calls, monkeypatch):  # noqa: F811
+    seen = []
+    _hook_rig(rig, monkeypatch, _cancel_side(UP, seen), on=False)
+    rep = rig.step(bid="0.30", ask="0.32", t=31.0)
+    assert seen == [] and "engine_hook" not in rep
+    assert rig.venue.cancelled == []
+
+
+def test_hook_cancel_exact_id_confirmed_then_same_cycle_replacement(
+        rig, ww, calls, monkeypatch):                        # noqa: F811
+    seen = []
+    _hook_rig(rig, monkeypatch, _cancel_side(UP, seen))
+    n = len(calls)
+    rep = rig.step(bid="0.30", ask="0.32", t=31.0)
+    assert seen and all("venue_order_id" not in o for o in seen[0]["orders"])
+    assert rep["engine_hook"]["cancelled"][0]["terminal"] is True
+    seq = calls[n:]
+    i_c = seq.index(("cancel", "v1"))
+    i_r = next(i for i, c in enumerate(seq) if i > i_c and c[0] == "read"
+               and c[1] == "v1" and "CANCEL" in c[2])
+    subs = [i for i, c in enumerate(seq) if c[0] == "submit"]
+    # the replacement is placed in the same step, after the confirmation
+    assert subs and subs[0] > i_r and seq[subs[0]][1] == UP
+    assert live_per_side(rig) == {UP: 1, DN: 1}
+
+
+def test_hook_cannot_cancel_foreign_or_unknown(rig, ww, calls, monkeypatch):  # noqa: F811
+    _hook_rig(rig, monkeypatch, lambda v: {"cancel": ["nope", 7, None]})
+    rep = rig.step(bid="0.30", ask="0.32", t=31.0)
+    assert rig.venue.cancelled == []
+    assert rep["engine_hook"]["refused"] == ["NOT_OWN_OPEN_ORDER"] * 3
+
+
+def test_hook_error_does_nothing(rig, ww, calls, monkeypatch):  # noqa: F811
+    def boom(view):
+        raise RuntimeError("x")
+    _hook_rig(rig, monkeypatch, boom)
+    rep = rig.step(bid="0.30", ask="0.32", t=31.0)
+    assert rep["engine_hook"]["error"] == "RuntimeError"
+    assert rig.venue.cancelled == []
+
+
+def test_hook_measured_intervals_and_fill_in_flight(
+        rig, ww, calls, monkeypatch):                        # noqa: F811
+    monkeypatch.setenv(LAT.MEASURE_ENV, "ON")
+    clock = iter(1767225600.0 + 0.1 * i for i in range(100000))
+    monkeypatch.setattr(LAT, "wall", lambda: next(clock))
+    _hook_rig(rig, monkeypatch, _cancel_side(DN))
+    rig.ex._c6_event = {"reason": LAT.WAKE_BOOK, "t": LAT.wall()}
+    rig.venue.fill_on_cancel.add("v2")           # the fill beats the cancel
+    rep = rig.step(bid="0.30", ask="0.32", t=31.0)
+    L = rep["latency"]
+    assert len(L["event_to_cancel_request_s"]) == 1
+    assert L["event_to_cancel_request_s"][0] > 0
+    # the hook's DOWN cancel, then the Win-Win step's own withdrawal of the
+    # UP opening after the fill changed the state: each confirmed by re-read
+    assert len(L["cancel_request_to_confirm_s"]) == len(rep["cancelled"])
+    assert all(x >= 0 for x in L["cancel_request_to_confirm_s"])
+    assert [D(x) for x in L["fills_while_cancel_in_flight"]] == [D("0.5")]
+    assert rig.ex.inventory(M)[DN]["qty"] == D("0.5")    # booked by re-read
+
+
+def test_unconfirmed_hook_cancel_confirmed_on_a_later_poll(
+        rig, ww, calls, monkeypatch):                        # noqa: F811
+    monkeypatch.setenv(LAT.MEASURE_ENV, "ON")
+    _hook_rig(rig, monkeypatch, _cancel_side(UP))
+    rig.venue.lag["v1"] = 1
+    rep = rig.step(bid="0.30", ask="0.32", t=31.0)
+    assert rep["latency"]["cancel_request_to_confirm_s"] == []
+    assert len(rig.venue.sent) == 2              # nothing while in flight
+    rig.ex.set_resting_hook(lambda v: {})
+    rig.tick(1)
+    rep = rig.step(bid="0.30", ask="0.32", t=32.0)
+    assert len(rep["latency"]["cancel_request_to_confirm_s"]) == 1
+
+
+def test_event_wait_hands_the_event_to_the_executor():
+    def tick(sess):
+        sess.t.ws_book.bid = "0.31"
+    s = Sess(tick)
+    LAT.event_wait(s, 2000.0)
+    assert s.ex._c6_event["reason"] == LAT.WAKE_BOOK
+    assert s.ex._c6_event["t"] is not None

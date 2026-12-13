@@ -98,7 +98,7 @@ COPY src/l5_two_sided_probe.py src/l5_two_sided_probe.py
 COPY src/pmus_auth.py src/pmus_auth.py
 COPY src/pmus_private_ws.py src/pmus_private_ws.py
 COPY src/l5_btc5m_order_stream.py src/l5_btc5m_order_stream.py
-COPY src/l5_btc5m_latency.py src/l5_btc5m_latency.py
+COPY src/l5_btc5m_c6_timing.py src/l5_btc5m_c6_timing.py
 COPY src/pmus_fees.py src/pmus_fees.py
 #: reached lazily by l5_btc5m_execution.completion_taker_fault for the
 #: all-in taker pair economics; it imports only pmus_fees, shipped above
