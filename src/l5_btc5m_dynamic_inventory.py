@@ -364,3 +364,182 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits
     tr["admission"] = evals
     tr["why"] = "OK" if out else "NO_ADMISSIBLE_BUY"
     return out, tr
+
+
+# ====================================================================== C6 INTEGRATED DECISION ENGINE
+# L5_BTC5M_C6_INTEGRATED=ON (exact; default OFF). One engine decides every action of the two-sided Win-Win set
+# step; the executor's set step is the only code path that submits or cancels during a window (core step
+# cancels/places are advisory under the flag). Candidates, at most one resting order per side:
+#   HOLD        always a candidate, value 0 (keep what rests if it is still admissible; place nothing new)
+#   BASE        the C5 policy's own proposals (WW.propose_set: opening set, cheap completion at the pair
+#               target, post-pair adds), with the break-even override OFF; kept as the C5 behaviour
+#   REPLENISH   either side at its bid, clip sized, admitted by `admit` (RISK_REDUCING / SPECULATIVE)
+#   BE_COMPLETE the break-even completion candidate() of src/l5_btc5m_be_completion.py (only its output)
+# Scoring is EXPECTED NET PROFIT under maker execution, kept separate from the guaranteed floor:
+#   EV = P_fill(offset below bid, seconds left) * q * (p_hat - haircut - fill_adverse_ticks*tick - px - fee)
+# P_fill comes from WW.PAIR_DROP (offline, TRAINING tapes only, simulated maker fills: touch-through by one
+# tick, queue share 0.5, 2 s latency): the largest fill probability whose achievable offset covers ours. A fill
+# means the book traded through our price, so the fill-conditional value is at least one tick lower
+# (fill_adverse_ticks=1, from the same fill model; not fitted). The floor is a CONSTRAINT (every action passes
+# the any-subset limits and retention), never the objective: a completion that only raises the floor with
+# EV <= 0 loses to HOLD. BASE proposals are kept unless a feature candidate on the same side scores higher, so
+# the engine with every feature OFF reproduces C5's placement policy.
+# HYSTERESIS: a resting own order is kept instead of re-pegged when the chosen price is within
+# `hysteresis_ticks` of it and its EV loss is below `min_improve_usd` (each cancel costs a confirmed-cancel step).
+ENGINE_ENV = "L5_BTC5M_C6_INTEGRATED"
+ENGINE_DEFAULTS = {"replenish": "OFF", "hysteresis_ticks": D("1"), "min_improve_usd": D("0.002"),
+                   "fill_adverse_ticks": D("1")}
+
+
+def engine_on(env=None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(ENGINE_ENV) or "").strip() == "ON"
+
+
+def engine_config(env=None):
+    """the dynamic-inventory params plus the engine params (L5_BTC5M_C6_INTEGRATED_PARAMS JSON)."""
+    env = os.environ if env is None else env
+    base = config(env)
+    if base == INVALID:
+        return INVALID
+    out = dict(base, **ENGINE_DEFAULTS)
+    raw = (env.get(ENGINE_ENV + "_PARAMS") or "").strip()
+    if raw:
+        try:
+            doc = json.loads(raw)
+            if not isinstance(doc, dict):
+                return INVALID
+            for k, v in doc.items():
+                if k not in ENGINE_DEFAULTS or isinstance(v, bool):
+                    return INVALID
+                if k == "replenish":
+                    if v not in ("ON", "OFF"):
+                        return INVALID
+                    out[k] = v
+                    continue
+                x = D(str(v))
+                if not x.is_finite() or not ZERO <= x <= D("5"):
+                    return INVALID
+                out[k] = x
+        except (ValueError, InvalidOperation, TypeError):
+            return INVALID
+    out["engine"] = True
+    return out
+
+
+def fill_prob(offset, t_left):
+    """maker fill probability of a bid `offset` below the side's bid with `t_left` seconds to go."""
+    if t_left is None or t_left <= 0:
+        return ZERO
+    i = min(len(WW.PAIR_DROP[D("0.25")]) - 1, int(t_left // WW.PAIR_BUCKET_S))
+    off = max(ZERO, offset)
+    for p in (D("0.75"), D("0.5"), D("0.25")):
+        e = WW.PAIR_DROP[p][i]
+        if e is not None and off <= e:
+            return p
+    return ZERO
+
+
+def action_ev(side, px, q, book, t, fee, dcfg, prob_fn=None):
+    prob_fn = prob_fn or ESTIMATORS[dcfg["estimator"]]
+    p = prob_fn(side, book)
+    b = WW.bid_of(side, book)
+    if p is None or b is None:
+        return None, {}
+    edge = p - dcfg["adverse_haircut"] - dcfg["fill_adverse_ticks"] * TICK - px - fee
+    pf = fill_prob(b - px, D("300") - t)
+    return pf * q * edge, {"p_hat": str(p), "edge_if_filled": str(edge), "p_fill": str(pf)}
+
+
+def choose(cands, own, dcfg):
+    """per side: the best candidate by EV (BASE kept unless out-scored; feature candidates need EV >
+    ev_margin*q, else HOLD), then hysteresis against the resting own order. Pure; returns (picks, trace)."""
+    picks, tr = {}, {}
+    for s in SIDES:
+        best, why = None, "HOLD"
+        for c in (c for c in cands if c["side"] == s):
+            ok = c["src"] == "BASE" or (c["ev"] is not None and c["ev"] > dcfg["ev_margin"] * c["qty"])
+            if not ok:
+                continue
+            if best is None or (c["ev"] if c["ev"] is not None else D("-9")) > \
+                    (best["ev"] if best["ev"] is not None else D("-9")):
+                best = c
+        if best is not None:
+            why = best["kind"]
+            r = own.get(s)
+            if r is not None and r[1] != best["price"] and abs(r[1] - best["price"]) <= \
+                    dcfg["hysteresis_ticks"] * TICK and best.get("ev_loss_keep") is not None \
+                    and best["ev_loss_keep"] < dcfg["min_improve_usd"]:
+                best = dict(best, price=r[1], qty=r[0], hysteresis="KEPT_RESTING")
+                why += ":KEPT"
+            picks[s] = best
+        tr[s] = why
+    return picks, tr
+
+
+def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=None, own=None, cap_usd=None,
+           prob_fn=None):
+    """(orders, trace): the single action list of the C6 integrated engine (see the block comment above)."""
+    from src import l5_btc5m_be_completion as BE
+    t = WW._d(t_in_window_s)
+    tr = {"engine": True, "dynamic_inventory": True}
+    if t is None or WW.bid_of(UP, book) is None:
+        tr["why"] = "BOOK_OR_TIME_UNREADABLE"
+        return [], tr
+    f = cfg.get("maker_fee_per_share") or ZERO
+    own_l = [(sd, WW._d(q) or ZERO, WW._d(p)) for sd, q, p in (own or [])]
+    own_d = {sd: (q, p) for sd, q, p in own_l if p is not None}
+    cands = []
+    # BASE: the C5 policy, with the unconditional break-even override switched off for this call
+    _saved = WW._be_on
+    WW._be_on = lambda: False
+    try:
+        base, btr = WW.propose_set(qty=qty, cost=cost, pending=pending, fills=fills, book=book,
+                                   t_in_window_s=t, cfg=cfg, cap_usd=cap_usd, limits=limits, own=own_l)
+    finally:
+        WW._be_on = _saved
+    tr["base"] = {"why": btr.get("why"), "n": len(base)}
+    for o in base:
+        ev, et = action_ev(o["side"], o["price"], o["qty"], book, t, f, dcfg, prob_fn)
+        cands.append(dict(o, src="BASE", ev=ev, ev_detail=et))
+    if dcfg.get("replenish") == "ON" and t < dcfg["add_cutoff_s"] and (qty[UP] > 0 or qty[DOWN] > 0):
+        for o in propose(qty=qty, cost=cost, pending=pending, fills=fills, book=book, t_in_window_s=t, cfg=cfg,
+                         dcfg=dcfg, limits=limits, own=own, cap_usd=cap_usd, prob_fn=prob_fn)[0]:
+            ev, et = action_ev(o["side"], o["price"], o["qty"], book, t, f, dcfg, prob_fn)
+            cands.append(dict(o, src="REPLENISH", kind="REPLENISH_" + o["class"], ev=ev, ev_detail=et))
+    if BE.on():
+        a, bt = BE.candidate(qty=qty, cost=cost, book=book, t_in_window_s=t,
+                             complete_until_s=cfg["complete_until_s"], fee=f)
+        tr["be_candidate"] = bt.get("why")
+        if a is not None:
+            tot = qty[a["side"]] + sum(q for sd, q, _, _ in pending if sd == a["side"])
+            o_ = DOWN if a["side"] == UP else UP
+            q = WW._q(min(a["qty"], qty[o_] - tot))
+            if q >= cfg["min_qty"]:
+                ev, et = action_ev(a["side"], a["price"], q, book, t, f, dcfg, prob_fn)
+                cands.append({"side": a["side"], "price": a["price"], "qty": q, "post_only": True,
+                              "kind": "BE_COMPLETE", "state": BE.STATE, "src": "BE", "ev": ev, "ev_detail": et})
+    for c in cands:      # EV given up by keeping the resting price instead (hysteresis input)
+        r = own_d.get(c["side"])
+        if r is not None and c["ev"] is not None:
+            ev_k, _ = action_ev(c["side"], r[1], min(r[0], c["qty"]), book, t, f, dcfg, prob_fn)
+            c["ev_loss_keep"] = None if ev_k is None else c["ev"] - ev_k
+    picks, ctr = choose(cands, own_d, dcfg)
+    tr["choice"] = ctr
+    tr["candidates"] = [{"side": c["side"], "kind": c["kind"], "src": c["src"], "price": str(c["price"]),
+                         "qty": str(c["qty"]), "ev": None if c["ev"] is None else str(c["ev"]),
+                         **c.get("ev_detail", {})} for c in cands]
+    # every admitted action, alone and together, passes the any-subset limits (both the C5 metric and the
+    # separate floor/unmatched metric) and retention, over every fill combination incl. partial fills
+    out = [picks[s] for s in SIDES if s in picks]
+    sets = [out] + ([[o] for o in sorted(out, key=lambda o: -(o["ev"] or D("-9")))] if len(out) > 1 else [])
+    for ss in sets:
+        allo = list(pending) + [(o["side"], o["qty"], o["price"], o["qty"] * f) for o in ss]
+        if WW.subset_risk(qty, cost, allo, limits)["ok"] and set_ok(qty, cost, allo, fills, dcfg, limits)["ok"]:
+            tr["why"] = "OK" if ss else "HOLD"
+            return [{"side": o["side"], "price": o["price"], "qty": o["qty"], "post_only": True,
+                     "kind": o["kind"], "state": o.get("state", "C6_ENGINE"), "phase": o.get("phase", "C6"),
+                     "class": o.get("class", o["src"]), "ev": None if o["ev"] is None else str(o["ev"])}
+                    for o in ss], tr
+    tr["why"] = "HOLD_RISK"
+    return [], tr

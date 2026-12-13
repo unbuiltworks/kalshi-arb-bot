@@ -5270,6 +5270,16 @@ class Btc5mExecutor:
                                                         for o in _skip]
                 todo = [o for o in todo if not (
                     o.get("op") == "CANCEL" and o.get("id") in _wwo)]
+        #: C6 INTEGRATED (default off): the engine's set step is the ONLY
+        #: submitter/canceller during the window; the core's ops are a trace.
+        #: Hard expiry, campaign-terminal, halt and end-of-window unwinds
+        #: are separate paths and still cancel every order of ours.
+        if (self._winwin_two_sided_on() and (os.environ.get(
+                "L5_BTC5M_C6_INTEGRATED") or "").strip() == "ON" and todo):
+            report["c6_core_ops_advisory"] = [
+                {"op": o.get("op"), "side": o.get("side"),
+                 "price": _s(_dec(o.get("price")) or ZERO)} for o in todo]
+            todo = []
         # 3. cancels: only ours, by exact id, each proved by a re-read
         raced = False
         for op in (o for o in todo if o.get("op") == "CANCEL"):
@@ -5338,6 +5348,8 @@ class Btc5mExecutor:
                 break
         #: PROFIT-FUNDED ACCUMULATION (default off): one env read when unset.
         if (self._profit_accum_on(market)
+                and not (self._winwin_two_sided_on() and (os.environ.get(
+                    "L5_BTC5M_C6_INTEGRATED") or "").strip() == "ON")
                 and not raced and decision["action"] != C.DISABLED
                 and getattr(self, "_campaign_terminal", None) is None):
             try:
@@ -5781,10 +5793,12 @@ class Btc5mExecutor:
     def _dyninv_cfg(tr: Dict[str, Any]) -> Any:
         """None unless L5_BTC5M_DYNAMIC_INVENTORY=ON exactly (then the
         module is not even imported); the params, or "INVALID"."""
-        if (os.environ.get("L5_BTC5M_DYNAMIC_INVENTORY") or "").strip() != "ON":
+        _eng = (os.environ.get("L5_BTC5M_C6_INTEGRATED") or "").strip() == "ON"
+        if not _eng and (os.environ.get("L5_BTC5M_DYNAMIC_INVENTORY") or "").strip() != "ON":
             return None
         from src import l5_btc5m_dynamic_inventory as DI
-        dcfg = DI.config()
+        #: C6 INTEGRATED: one decision engine, this set step the only submitter
+        dcfg = DI.engine_config() if _eng else DI.config()
         tr["dynamic_inventory"] = True
         return "INVALID" if dcfg == DI.INVALID else dcfg
 
@@ -5909,7 +5923,7 @@ class Btc5mExecutor:
                 _sp = getattr(self, "_step_p", None) or (None, None)
                 _lc_kw = {"losscap": _lc, "p_up": _sp[0], "p_age_s": _sp[1]}
             from src import l5_btc5m_base2 as B2
-            if B2.on():
+            if B2.on() and not (dcfg is not None and dcfg.get("engine")):
                 #: opening-filter history (in memory; a restart starts an
                 #: empty lookback, so a filter that is ON refuses to open)
                 _filt = B2.filter_config()
@@ -5933,7 +5947,7 @@ class Btc5mExecutor:
             elif dcfg is not None:
                 #: DYNAMIC INVENTORY (L5_BTC5M_DYNAMIC_INVENTORY=ON only)
                 from src import l5_btc5m_dynamic_inventory as DI
-                want, ptr = DI.propose(
+                want, ptr = (DI.engine if dcfg.get("engine") else DI.propose)(
                     qty=st_["qty"], cost=st_["cost"], pending=_pend,
                     fills=st_["fills"],
                     book=dict(_bk) if isinstance(_bk, Mapping) else None,
