@@ -2722,6 +2722,8 @@ class Btc5mExecutor:
         held = self._ledger.get("halt_kind")
         if held == HALT_LEDGER or (held == HALT_ORDER and kind == HALT_WRITE):
             return
+        if held == "CAMPAIGN_STOP" and kind != HALT_LEDGER:
+            return                  # a campaign stop latches (default-OFF control)
         self._ledger["halt_kind"] = kind
         self._ledger["halted_reason"] = reason
 
@@ -3919,6 +3921,46 @@ class Btc5mExecutor:
         return out
 
     # ------------------------------------------------------------- cancel
+
+    def apply_campaign_stops(self, now: Optional[dt.datetime],
+                             report: Dict[str, Any], *, windows: Any = (),
+                             latency_samples: Any = (),
+                             journal_rows: Any = ()) -> Dict[str, Any]:
+        """CAMPAIGN STOP CONTROLS (default OFF; src/l5_btc5m_campaign_stops).
+
+        DISARM-ONLY. When an enabled control fires: latch a durable ledger
+        halt (kind CAMPAIGN_STOP; `_why_not_submit` refuses every later
+        submit and no code path clears it) and cancel each of OUR open
+        orders by exact id through `_cancel`. Never places an order. With
+        every control OFF this returns {"trigger": False} and touches
+        nothing."""
+        from src import l5_btc5m_campaign_stops as CS
+        cfg = CS.config()
+        if not (cfg["onesided"] or cfg["latency"] or cfg["maker_fee"]):
+            return {"trigger": False, "controls": {}, "why": "ALL_OFF"}
+        v = CS.evaluate(cfg, windows=windows, latency_samples=latency_samples,
+                        order_rows=list(self._ledger["orders"].values()),
+                        journal_rows=journal_rows)
+        report["campaign_stops"] = v
+        if not v["trigger"] and self._ledger.get("halt_kind") != CS.HALT_KIND:
+            return v
+        if self._ledger.get("halt_kind") != CS.HALT_KIND:
+            self._halt(CS.HALT_KIND, "%s:%s" % (CS.HALT_KIND, ",".join(v["fired"])))
+            self._save_or_halt()
+        report.setdefault("cancelled", [])
+        report.setdefault("refused", [])
+        report.setdefault("fills", [])
+        for coid, r in sorted(self.live_orders().items()):
+            if r.get("cancel_requested"):
+                continue
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append({"order": {"op": "CANCEL", "id": coid},
+                                          "reason": res["refused"]})
+            else:
+                report["cancelled"].append(res)
+        self._save_or_halt()
+        return v
 
     def _cancel(self, coid: Any, now: Optional[dt.datetime],
                 fills: List[Dict[str, Any]]) -> Dict[str, Any]:
