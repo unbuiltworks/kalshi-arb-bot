@@ -387,6 +387,7 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits
 # HYSTERESIS: a resting own order is kept instead of re-pegged when the chosen price is within
 # `hysteresis_ticks` of it and its EV loss is below `min_improve_usd` (each cancel costs a confirmed-cancel step).
 ENGINE_ENV = "L5_BTC5M_C6_INTEGRATED"
+C7_SRCS = ("C7_ACQ", "C7_REP")
 ENGINE_DEFAULTS = {"replenish": "OFF", "rest_scoring": "OFF", "momentum": D("0.5"), "model_gap": D("0.10"), "model_gap_gate": "OFF", "hysteresis_ticks": D("1"), "min_improve_usd": D("0.002"),
                    "fill_adverse_ticks": D("1")}
 
@@ -484,7 +485,13 @@ def choose(cands, own, dcfg):
         best, why = None, "HOLD"
         for c in (c for c in cands if c["side"] == s):
             ok = c["src"] == "BASE" or (c["ev"] is not None and c["ev"] > dcfg["ev_margin"] * c["qty"])
-            if not ok:
+            if c["src"] in C7_SRCS:
+                #: C7 (L5_BTC5M_C7_PARAMS only): valued by locked pair economics, not a directional edge; it
+                #: takes its side over every non-C7 candidate (the units of the two scores differ)
+                if best is None or best["src"] not in C7_SRCS or c["ev"] > best["ev"]:
+                    best = c
+                continue
+            if not ok or (best is not None and best["src"] in C7_SRCS):
                 continue
             if best is None or (c["ev"] if c["ev"] is not None else D("-9")) > \
                     (best["ev"] if best["ev"] is not None else D("-9")):
@@ -540,6 +547,13 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
         tr["open_model_gap"] = {"p_up": str(pu), "book_mid": str(bm), "gap": str(abs(pu - bm))}
         tr["base"]["why"] = "OPEN_MODEL_GAP"
         base = []
+    from src import l5_btc5m_c7 as C7
+    c7 = C7.config()
+    if c7 == C7.INVALID:
+        tr["c7"] = "INVALID_OFF"
+        c7 = None
+    if c7 is not None and flat:
+        base = C7.cap_opening(base, fills, c7)
     for o in base:
         ev, et = action_ev(o["side"], o["price"], o["qty"], book, t, f, dcfg, prob_fn)
         cands.append(dict(o, src="BASE", ev=ev, ev_detail=et))
@@ -563,6 +577,10 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
                 ev, et = action_ev(a["side"], a["price"], q, book, t, f, dcfg, prob_fn)
                 cands.append({"side": a["side"], "price": a["price"], "qty": q, "post_only": True,
                               "kind": "BE_COMPLETE", "state": BE.STATE, "src": "BE", "ev": ev, "ev_detail": et})
+    if c7 is not None:
+        c7c, tr["c7"] = C7.candidates(qty=qty, cost=cost, pending=pending, fills=fills, book=book,
+                                      t_in_window_s=t, fee=f, c7=c7, min_qty=cfg.get("min_qty") or Q01)
+        cands += [dict(o, ev_detail={"c7_locked_pair_usd": str(o["ev"])}) for o in c7c]
     for c in cands:      # EV given up by keeping the resting price instead (hysteresis input)
         r = own_d.get(c["side"])
         if r is not None and c["ev"] is not None:
@@ -577,6 +595,9 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
             rs[s_] = d_
             pk = picks.get(s_)
             keeping = pk is not None and pk["price"] == rp
+            if keeping and pk.get("src") in C7_SRCS:
+                d_["decision"] = "HOLD_C7_PAIR_ECONOMICS"      # not re-scored on a directional edge
+                continue
             if keeping and hv is not None and hv < -dcfg["min_improve_usd"]:
                 # HOLD is worth less than CANCEL (0) by more than the queue-reset margin: withdraw it
                 d_["would_cancel"] = True
@@ -596,7 +617,8 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
     # every admitted action, alone and together, passes the any-subset limits (both the C5 metric and the
     # separate floor/unmatched metric) and retention, over every fill combination incl. partial fills
     out = [picks[s] for s in SIDES if s in picks]
-    sets = [out] + ([[o] for o in sorted(out, key=lambda o: -(o["ev"] or D("-9")))] if len(out) > 1 else [])
+    sets = [out] + ([[o] for o in sorted(out, key=lambda o: -(o["ev"] or D("-9")))
+                     if not o.get("atomic")] if len(out) > 1 else [])
     for ss in sets:
         allo = list(pending) + [(o["side"], o["qty"], o["price"], o["qty"] * f) for o in ss]
         if WW.subset_risk(qty, cost, allo, limits)["ok"] and set_ok(qty, cost, allo, fills, dcfg, limits)["ok"]:
@@ -605,5 +627,24 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
                      "kind": o["kind"], "state": o.get("state", "C6_ENGINE"), "phase": o.get("phase", "C6"),
                      "class": o.get("class", o["src"]), "ev": None if o["ev"] is None else str(o["ev"])}
                     for o in ss], tr
+    if any(o.get("src") in C7_SRCS for o in out):
+        #: C7 never displaces an admissible non-C7 action: diagnose the breach, then retry without C7
+        allo = list(pending) + [(o["side"], o["qty"], o["price"], o["qty"] * f) for o in out]
+        so = set_ok(qty, cost, allo, fills, dcfg, limits)
+        c7tr = tr.get("c7") if isinstance(tr.get("c7"), dict) else {}
+        c7tr["refused"] = {"breach": so["breach"], "subset_risk_ok": WW.subset_risk(qty, cost, allo, limits)["ok"],
+                           "retention": so["retention"]}
+        tr["c7"] = c7tr
+        rest = [c for c in cands if c["src"] not in C7_SRCS]
+        picks2, _ = choose(rest, own_d, dcfg)
+        out = [picks2[s] for s in SIDES if s in picks2]
+        for ss in [out] + ([[o] for o in out] if len(out) > 1 else []):
+            allo = list(pending) + [(o["side"], o["qty"], o["price"], o["qty"] * f) for o in ss]
+            if WW.subset_risk(qty, cost, allo, limits)["ok"] and set_ok(qty, cost, allo, fills, dcfg, limits)["ok"]:
+                tr["why"] = ("OK" if ss else "HOLD") + ":C7_REFUSED"
+                return [{"side": o["side"], "price": o["price"], "qty": o["qty"], "post_only": True,
+                         "kind": o["kind"], "state": o.get("state", "C6_ENGINE"), "phase": o.get("phase", "C6"),
+                         "class": o.get("class", o["src"]), "ev": None if o["ev"] is None else str(o["ev"])}
+                        for o in ss], tr
     tr["why"] = "HOLD_RISK"
     return [], tr

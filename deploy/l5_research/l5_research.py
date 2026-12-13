@@ -538,8 +538,8 @@ def build_tapes(tdir: Path, res: List[dict]) -> List[Tuple[str, str, int, int]]:
     return sums
 
 
-ARMS_FILE = "analysis/l5/btc5m/c6_integrated/arms_c2_restore.json"
-ABL_REF = "B"
+ARMS_FILE = "analysis/l5/btc5m/c7_acquisition/arms_c7_research.json"
+ABL_REF = "D"
 PARITY_ARM = "C4_parity"
 
 
@@ -567,7 +567,14 @@ def run_ablation(tdir: Path, work: Path, budget_s: float, parity_json: Path) -> 
     # the entry point prints pytest progress first; keep from the first table on
     txt = p.stdout
     k = txt.find("## fill model")
-    return txt[k:] if k >= 0 else txt
+    txt = txt[k:] if k >= 0 else txt
+    sp = HARNESS / "analysis/l5/btc5m/c7_acquisition/split_report.py"
+    if sp.is_file():  # pre-registered even(train)/odd(test) split vs ABL_REF
+        q = subprocess.run([sys.executable, str(sp), str(work / "ablation_out.json"), "--ref", ABL_REF],
+                           cwd=str(HARNESS), env=env, capture_output=True, text=True, timeout=120)
+        txt += "\n## HELD-OUT SPLIT (even=train, odd=test)\n" + (q.stdout if q.returncode == 0
+                                                                  else "split_report failed: " + q.stderr[-300:])
+    return txt
 
 
 # ---------------------------------------------------------------- report
