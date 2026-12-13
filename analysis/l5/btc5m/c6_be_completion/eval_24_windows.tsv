@@ -1,0 +1,56 @@
+## case: central {"RTT": "1.0", "CXL_S": "0.5", "QMULT": "1", "AT": "True", "P_FILL": "0.9", "BE_OFF": "0.01"}
+window	kind	actual_net	BE_fill_or_assumption	how	loss_recovered	profit_sacrificed	net_delta
+1300z	paired	0.5362	BE 0.34 vs actual 0.26 (dt 15.8s, P_cancel 1.00)	modeled	0	-0.0360	-0.0360
+1305z	paired	0.0257	BE 0.77 vs actual 0.73 (dt 91.0s, P_cancel 1.00)	modeled	0	-0.0180	-0.0180
+1310z	paired	0.0527	BE 0.73 vs actual 0.66 (dt 3.6s, P_cancel 0.58)	modeled	0	-0.0182	-0.0182
+1315z	paired	0.0188	BE 0.47 vs actual 0.41 (dt 37.7s, P_cancel 1.00)	modeled	0	-0.0270	-0.0270
+1320z	paired	0.0266	BE 0.55 vs actual 0.51 (dt 128.7s, P_cancel 1.00)	modeled	0	-0.0180	-0.0180
+1325z	one-sided	-0.125	-	no fill	0	0	0
+1330z	paired	0.0476	BE 0.68 vs actual 0.6 (dt 11.4s, P_cancel 1.00)	modeled	0	-0.0360	-0.0360
+1335z	one-sided	-0.115	0.77 @13:35:44.9	THROUGH	0.1150	0	0.1150
+1340z	paired	0.0384	BE 0.62 vs actual 0.57 (dt 110.6s, P_cancel 1.00)	modeled	0	-0.0225	-0.0225
+1345z	paired	0.0252	BE 0.49 vs actual 0.43 (dt 76.2s, P_cancel 1.00)	modeled	0	-0.0270	-0.0270
+1350z	one-sided	-0.135	0.73 @13:50:39.6	THROUGH	0.1350	0	0.1350
+1355z	one-sided	-0.115	-	no fill	0	0	0
+1400z	one-sided	-0.16	-	no fill	0	0	0
+1405z	paired	0.0191	BE 0.64 vs actual 0.58 (dt 78.8s, P_cancel 1.00)	modeled	0	-0.0270	-0.0270
+1410z	paired	0.0327	BE 0.75 vs actual 0.65 (dt 3.5s, P_cancel 0.57)	modeled	0	-0.0255	-0.0255
+1415z	one-sided	-0.26	-	no fill	0	0	0
+1420z	paired	0.0638	BE 0.67 vs actual 0.59 (dt 35.2s, P_cancel 1.00)	modeled	0	-0.0360	-0.0360
+1425z	paired	0.0504	BE 0.33 vs actual 0.25 (dt 2.0s, P_cancel 0.29)	modeled	0	-0.0104	-0.0104
+1430z	paired	0.01	BE 0.60 vs actual 0.59 (dt 197.2s, P_cancel 1.00)	modeled	0	-0.0045	-0.0045
+1435z	one-sided	-0.17	0.66 @14:36:28.4	THROUGH	0.1700	0	0.1700
+1440z	paired	0.0377	BE 0.47 vs actual 0.41 (dt 81.6s, P_cancel 1.00)	modeled	0	-0.0270	-0.0270
+1445z	paired	0.015	BE 0.42 vs actual 0.4 (dt 139.7s, P_cancel 1.00)	modeled	0	-0.0090	-0.0090
+1450z	paired	0.0662	BE 0.69 vs actual 0.57 (dt 38.8s, P_cancel 1.00)	modeled	0	-0.0540	-0.0540
+1455z	paired	0.0436	BE 0.49 vs actual 0.41 (dt 17.2s, P_cancel 1.00)	modeled	0	-0.0360	-0.0360
+TOTAL					0.4200	-0.4321	-0.0121
+
+## case: pessimistic {"RTT": "2.0", "CXL_S": "1.0", "QMULT": "2", "AT": "False", "P_FILL": "1.0", "BE_OFF": "0"}
+window	kind	actual_net	BE_fill_or_assumption	how	loss_recovered	profit_sacrificed	net_delta
+1300z	paired	0.5362	BE 0.35 vs actual 0.26 (dt 15.8s, P_cancel 1.00)	modeled	0	-0.0450	-0.0450
+1305z	paired	0.0257	BE 0.78 vs actual 0.73 (dt 91.0s, P_cancel 1.00)	modeled	0	-0.0250	-0.0250
+1310z	paired	0.0527	BE 0.74 vs actual 0.66 (dt 3.6s, P_cancel 0.48)	modeled	0	-0.0194	-0.0194
+1315z	paired	0.0188	BE 0.48 vs actual 0.41 (dt 37.7s, P_cancel 1.00)	modeled	0	-0.0350	-0.0350
+1320z	paired	0.0266	BE 0.56 vs actual 0.51 (dt 128.7s, P_cancel 1.00)	modeled	0	-0.0250	-0.0250
+1325z	one-sided	-0.125	-	no fill	0	0	0
+1330z	paired	0.0476	BE 0.69 vs actual 0.6 (dt 11.4s, P_cancel 1.00)	modeled	0	-0.0450	-0.0450
+1335z	one-sided	-0.115	0.77 @13:35:44.9	THROUGH	0.1150	0	0.1150
+1340z	paired	0.0384	BE 0.63 vs actual 0.57 (dt 110.6s, P_cancel 1.00)	modeled	0	-0.0300	-0.0300
+1345z	paired	0.0252	BE 0.5 vs actual 0.43 (dt 76.2s, P_cancel 1.00)	modeled	0	-0.0350	-0.0350
+1350z	one-sided	-0.135	0.73 @13:50:39.6	THROUGH	0.1350	0	0.1350
+1355z	one-sided	-0.115	-	no fill	0	0	0
+1400z	one-sided	-0.16	-	no fill	0	0	0
+1405z	paired	0.0191	BE 0.65 vs actual 0.58 (dt 78.8s, P_cancel 1.00)	modeled	0	-0.0350	-0.0350
+1410z	paired	0.0327	BE 0.76 vs actual 0.65 (dt 3.5s, P_cancel 0.47)	modeled	0	-0.0260	-0.0260
+1415z	one-sided	-0.26	-	no fill	0	0	0
+1420z	paired	0.0638	BE 0.68 vs actual 0.59 (dt 35.2s, P_cancel 1.00)	modeled	0	-0.0450	-0.0450
+1425z	paired	0.0504	BE 0.34 vs actual 0.25 (dt 2.0s, P_cancel 0.20)	modeled	0	-0.0088	-0.0088
+1430z	paired	0.01	BE 0.61 vs actual 0.59 (dt 197.2s, P_cancel 1.00)	modeled	0	-0.0100	-0.0100
+1435z	one-sided	-0.17	0.66 @14:36:28.4	THROUGH	0.1700	0	0.1700
+1440z	paired	0.0377	BE 0.48 vs actual 0.41 (dt 81.6s, P_cancel 1.00)	modeled	0	-0.0350	-0.0350
+1445z	paired	0.015	BE 0.43 vs actual 0.4 (dt 139.7s, P_cancel 1.00)	modeled	0	-0.0150	-0.0150
+1450z	paired	0.0662	BE 0.7 vs actual 0.57 (dt 38.8s, P_cancel 1.00)	modeled	0	-0.0650	-0.0650
+1455z	paired	0.0436	BE 0.5 vs actual 0.41 (dt 17.2s, P_cancel 1.00)	modeled	0	-0.0450	-0.0450
+TOTAL					0.4200	-0.5441	-0.1241
+

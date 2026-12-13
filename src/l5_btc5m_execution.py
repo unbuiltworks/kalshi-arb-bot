@@ -4937,6 +4937,9 @@ class Btc5mExecutor:
         # 1. the venue's word on our orders, before anything is decided
         report["fills"].extend(self.poll()["fills"])
         self._step_book = book
+        #: the step's model probability, read only by the default-OFF
+        #: loss-cap completion (L5_BTC5M_LOSSCAP_COMPLETION)
+        self._step_p = (p_up, p_age_s)
         #: GIVE BACK WHAT THE POLL JUST PROVED FINISHED, before this step
         #: asks for room. Only when the ledger that proves it is on disk: a
         #: release justified by state a restart would not find is not one.
@@ -5896,14 +5899,38 @@ class Btc5mExecutor:
                            - (_dec(r.get("filled_qty")) or ZERO),
                            _dec(r.get("price")))
                           for _c, r in mine if not r.get("cancel_requested")]
-            if dcfg is None:
-                want, ptr = WW.propose_set(
+            #: BOUNDED LOSS-CAP COMPLETION: default OFF -> propose_set is
+            #: called exactly as before; INVALID config -> OFF, traced
+            _lc = WW.losscap_config()
+            _lc_kw = {}
+            if _lc == WW.INVALID:
+                tr["losscap_config"] = "INVALID_OFF"
+            elif _lc:
+                _sp = getattr(self, "_step_p", None) or (None, None)
+                _lc_kw = {"losscap": _lc, "p_up": _sp[0], "p_age_s": _sp[1]}
+            from src import l5_btc5m_base2 as B2
+            if B2.on():
+                #: opening-filter history (in memory; a restart starts an
+                #: empty lookback, so a filter that is ON refuses to open)
+                _filt = B2.filter_config()
+                _h = self.__dict__.setdefault("_b2_hist", {}).setdefault(market, [])
+                _tw = _dec(t_in_window_s)
+                if _h and _tw is not None and _dec(_h[-1][0]) > _tw:
+                    del _h[:]                     # a new window
+
+                #: BASE2 PAIR-FIRST SCHEDULE (default OFF): replaces only
+                #: the proposal; every check below and in _place still runs
+                want, ptr = B2.propose_base2(
                     qty=st_["qty"], cost=st_["cost"], pending=_pend,
-                    fills=st_["fills"],
                     book=dict(_bk) if isinstance(_bk, Mapping) else None,
-                    t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
-                    limits=lims, own=_mine_rest)
-            else:
+                    t_in_window_s=t_in_window_s, own=_mine_rest,
+                    limits=lims, cap_usd=cap, fee=f,
+                    losscap=_lc if _lc and _lc != WW.INVALID else None,
+                    hist=list(_h), filt=_filt)
+                if isinstance(_bk, Mapping) and _tw is not None:
+                    _h.append((_tw, _bk.get("bid"), _bk.get("ask")))
+                    del _h[:-60]
+            elif dcfg is not None:
                 #: DYNAMIC INVENTORY (L5_BTC5M_DYNAMIC_INVENTORY=ON only)
                 from src import l5_btc5m_dynamic_inventory as DI
                 want, ptr = DI.propose(
@@ -5912,6 +5939,13 @@ class Btc5mExecutor:
                     book=dict(_bk) if isinstance(_bk, Mapping) else None,
                     t_in_window_s=t_in_window_s, cfg=cfg, dcfg=dcfg,
                     limits=lims, own=_mine_rest, cap_usd=cap)
+            else:
+                want, ptr = WW.propose_set(
+                    qty=st_["qty"], cost=st_["cost"], pending=_pend,
+                    fills=st_["fills"],
+                    book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                    t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
+                    limits=lims, own=_mine_rest, **_lc_kw)
             tr.update(ptr)
             #: protected floor, judged on the set the controller WANTS
             #: (every other outstanding order + the wanted set), not on the

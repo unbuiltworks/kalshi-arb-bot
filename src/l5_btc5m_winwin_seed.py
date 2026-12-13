@@ -135,6 +135,9 @@ PAIR_DROP = {D("0.25"): (_N,) + tuple(D(x) for x in ("0.01", "0.13", "0.21", "0.
              D("0.75"): (_N, _N, _N, _N) + tuple(D(x) for x in ("0.01", "0.02", "0.04", "0.07", "0.09", "0.11"))}
 
 
+from src import l5_btc5m_be_completion as BE  # noqa: E402
+
+
 def on(env=None) -> bool:
     env = os.environ if env is None else env
     return (env.get(ENV) or "").strip() == "ON"
@@ -622,6 +625,90 @@ def c_target(side, book, t, cfg):
     return max(TICK, b - d) + cfg["maker_fee_per_share"]
 
 
+LOSSCAP_ENV = "L5_BTC5M_LOSSCAP_COMPLETION"
+LOSSCAP_PARAMS_ENV = "L5_BTC5M_LOSSCAP_PARAMS"
+LOSSCAP_MODES = ("OFF", "BREAKEVEN", "EV")
+LOSSCAP_DEFAULTS = {"cap": D("1.00"), "ev_margin": D("0.01"), "max_p_age_s": D("10"), "haircut": D("0.028")}
+#: haircut: adverse-selection haircut on the mid-implied probability, read only by the BASE2 payoff completion
+#: (src/l5_btc5m_base2.payoff_completion)
+LOSSCAP_BOUNDS = {"cap": (D("0.50"), D("1.00")), "ev_margin": (ZERO, D("0.05")), "max_p_age_s": (ZERO, D("60")),
+                  "haircut": (ZERO, D("0.10"))}
+
+
+def losscap_config(env=None):
+    """BOUNDED LOSS-CAP COMPLETION (2026-12-13, C4 13:25Z), default OFF. Returns None (OFF / unset), INVALID
+    (unparseable: the caller treats it as OFF and logs it) or {"mode", "cap", "ev_margin", "max_p_age_s"}.
+    The cap is the all-in pair cost (both legs' prices + fees) it may complete at; it can never exceed 1.00."""
+    env = os.environ if env is None else env
+    mode = (env.get(LOSSCAP_ENV) or "").strip().upper() or "OFF"
+    if mode not in LOSSCAP_MODES:
+        return INVALID
+    if mode == "OFF":
+        return None
+    out = dict(LOSSCAP_DEFAULTS, mode=mode)
+    raw = (env.get(LOSSCAP_PARAMS_ENV) or "").strip()
+    if raw:
+        try:
+            doc = json.loads(raw)
+            if not isinstance(doc, dict):
+                return INVALID
+            for k, v in doc.items():
+                if k not in LOSSCAP_DEFAULTS or isinstance(v, bool):
+                    return INVALID
+                x = D(str(v))
+                lo, hi = LOSSCAP_BOUNDS[k]
+                if not x.is_finite() or not lo <= x <= hi:
+                    return INVALID
+                out[k] = x
+        except (ValueError, InvalidOperation, TypeError):
+            return INVALID
+    return out
+
+
+def losscap_price(*, side, heavy_avg, fee, bid, base_px, p_up, p_age_s, lc):
+    """Maker price for the missing leg under the loss cap, or None, plus a trace. PURE.
+
+    Applies only when the existing completion price `base_px` (min(bid, T - fee - heavy avg)) sits BELOW the
+    side's own bid, i.e. the missing side moved away. Candidate: min(bid, cap - fee - heavy_avg) floored to the
+    tick -- never above the bid (a resting maker bid; post-only, never crosses), pair cost never above `cap`.
+    BREAKEVEN: complete when the expected loss of holding the residual, P(missing side wins) x heavy avg cost,
+    exceeds the locked loss of completing max(0, heavy_avg + px + fee - 1).
+    EV: complete only if EV(complete) >= EV(hold) - ev_margin, per share 1 - heavy_avg - px - fee versus
+    (1 - p_s) - heavy_avg, i.e. px + fee <= p_s + ev_margin. p_up is the step's model probability; unreadable
+    or stale -> refused. A quote is not a fill; no reward or rebate enters."""
+    tr = {"mode": lc["mode"], "cap": str(lc["cap"]), "side": side, "base_px": str(base_px)}
+    if base_px >= bid:
+        tr["why"] = "NOT_MOVED_AWAY"
+        return None, tr
+    p = _d(p_up)
+    age = _d(p_age_s)
+    if p is None or not ZERO <= p <= ONE:
+        tr["why"] = "P_UNREADABLE"
+        return None, tr
+    if age is None or age > lc["max_p_age_s"]:
+        tr["why"] = "P_STALE"
+        return None, tr
+    ps = p if side == UP else ONE - p
+    px = min(bid, _cent(lc["cap"] - fee - heavy_avg))
+    tr.update(p_side=str(ps), px=str(px))
+    if px <= base_px or px < TICK or px + fee >= ONE:
+        tr["why"] = "CAP_NOT_ABOVE_BASE"
+        return None, tr
+    locked = max(ZERO, heavy_avg + px + fee - ONE)
+    el_hold = ps * heavy_avg
+    ev_c, ev_h = ONE - heavy_avg - px - fee, (ONE - ps) - heavy_avg
+    tr.update(locked_loss=str(locked), exp_loss_hold=str(el_hold), ev_complete=str(ev_c), ev_hold=str(ev_h))
+    if lc["mode"] == "BREAKEVEN":
+        ok = el_hold > locked
+    else:
+        ok = ev_c >= ev_h - lc["ev_margin"]
+    if not ok:
+        tr["why"] = "HOLD_PREFERRED"
+        return None, tr
+    tr["why"] = "LOSSCAP_COMPLETE"
+    return px, tr
+
+
 def pair_margin(t, cfg):
     """required aggregate margin per paired share: pair_margin_early at t=0, linear to pair_margin_late at
     late_from_s."""
@@ -852,7 +939,42 @@ def subset_risk(qty, cost, orders, limits, gran=D("0.01")):
             "n_vertices": 2 ** len(orders), "n_states": n}
 
 
-def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None, limits=None, own=None):
+def _be_on():
+    from src import l5_btc5m_be_completion as _B
+    return _B.on()
+
+
+def _be_late(*, qty, cost, pending, book, f, cap_usd, limits, cfg):
+    """([order] or [], trace), or (None, None) when the inventory is not one-sided, i.e. balanced or the
+    initial pair already established (the caller then falls through to the unchanged late path)."""
+    m0 = min(qty[UP], qty[DOWN])
+    if qty[UP] == qty[DOWN] or m0 >= cfg["add_qty"] or (m0 > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"]):
+        return None, None
+    h = UP if qty[UP] > qty[DOWN] else DOWN
+    s = DOWN if h == UP else UP
+    tot_s = qty[s] + sum(q for sd, q, _, _ in pending if sd == s)
+    gap = _q(qty[h] - tot_s)
+    px, btr = BE.price(side=s, book=book, heavy_avg=cost[h] / qty[h], fee=f, m=BE.margin())
+    tr = {"two_sided": "LATE_BE_COMPLETION", "be_completion": btr}
+    if px is None or gap <= ZERO:
+        return None, None
+    o = {"side": s, "price": px, "qty": gap, "post_only": True, "kind": "COMPLEMENT", "state": BE.STATE}
+    if cap_usd is not None:
+        committed = cost[UP] + cost[DOWN] + sum(q * p + fe for _, q, p, fe in pending)
+        if committed + gap * (px + f) > D(str(cap_usd)):
+            tr["why"] = "CAP_ROOM"
+            return [], tr
+    rk = subset_risk(qty, cost, list(pending) + [(s, gap, px, gap * f)], limits)
+    tr["subset_risk"] = rk
+    if not rk["ok"]:
+        tr["why"] = "SUBSET_RISK_REFUSED"
+        return [], tr
+    tr["why"] = "OK"
+    return [o], tr
+
+
+def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None, limits=None, own=None,
+                losscap=None, p_up=None, p_age_s=None):
     """TWO-SIDED PAIR policy: (list of orders, at most one per side; trace). `pending` = every outstanding
     order NOT of this mode's set; `own` = this mode's resting set [(side, q_left, px)], re-proposed each step.
     PATIENCE: an own resting bid keeps its price while it is still at or below the side's bid, the pair target
@@ -867,6 +989,15 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         return [], {"why": "BOOK_UNREADABLE"}
     ph = phase_of(t, cfg)
     f = cfg["maker_fee_per_share"]
+    _be = _be_on()
+    if _be and ph != LATE and t < cfg["complete_until_s"]:
+        # BREAK-EVEN COMPLETION (default OFF), late single-order path: the light-side completion of a
+        # one-sided inventory is priced min(BE_cap, ask - 1 tick) and risk-checked exactly as below
+        o, tr = _be_late(qty=qty, cost=cost, pending=pending, book=book, f=f, cap_usd=cap_usd, limits=limits,
+                         cfg=cfg) \
+            if (ph == LATE_COMPLETION or t >= cfg["last_add_s"]) else (None, None)
+        if tr is not None:
+            return o, tr
     if ph in (LATE, LATE_COMPLETION) or t >= cfg["last_add_s"]:
         # late: exactly the single-order PAIR policy (profitable floor-improving COMPLETE only), risk-checked
         o, tr = propose(qty=qty, cost=cost, pending=pending, fills=fills, book=book, t_in_window_s=t,
@@ -920,6 +1051,25 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         if est0 or not qty[o] > qty[s]:
             continue
         tgt = min(b[s], lim_px[s])
+        if _be:
+            # (2a'') BREAK-EVEN COMPLETION (default OFF): min(BE_cap, ask - 1 tick), jumped to at once and
+            # re-evaluated every step; never crosses, never above BE_cap
+            _bp, tr["be_completion"] = BE.price(side=s, book=book, heavy_avg=cost[o] / qty[o], fee=f,
+                                                m=BE.margin())
+            if _bp is not None:
+                tgt = _bp
+                lim_px[s] = _bp
+                if s in kept and rest[s] != _bp:
+                    kept.remove(s)
+        if losscap:
+            # (2a') BOUNDED LOSS-CAP COMPLETION (default OFF): the missing side moved away; a maker completion
+            # up to the cap may replace the target when holding the residual is expected to cost more
+            _lp, tr["losscap"] = losscap_price(side=s, heavy_avg=cost[o] / qty[o], fee=f, bid=b[s], base_px=tgt,
+                                               p_up=p_up, p_age_s=p_age_s, lc=losscap)
+            if _lp is not None and not (_be and tr.get("be_completion", {}).get("why") == "OK"
+                                        and _lp <= tgt):
+                tgt = _lp
+                lim_px[s] = max(lim_px[s], _lp)
         px[s] = tgt
         if s in rest:
             if s in kept and tgt > rest[s]:
