@@ -189,3 +189,39 @@ python analysis/l5/btc5m/c7_acquisition/split_report.py c7b_24w.json --ref D > c
 ```
 The selection rule is the same as in §4. Campaign 4's own pairs mostly completed late, so replenishment may
 rarely fire there: read the reason histogram before reading the net.
+
+
+# C7c: seed-and-replenish + defensive touch completion (owner #251 22:05Z / 22:32Z; offline only)
+
+All numbers are **MODELED** (simulated replay). Nothing here is realized profit. Flags default OFF; with
+`L5_BTC5M_C7_PARAMS` unset arm D is byte-identical (tests `test_c7c_flag_off_*`, incl. a full simulated session
+against the 70ad5829 C7b module loaded from git). No limit, retention rule, subset check, maker-only default or
+opening behaviour changed; no FV gate on the opening.
+
+## What was added (src/l5_btc5m_c7.py, under the flag)
+- `acq_complete: "TOUCH"` (DEFENSIVE COMPLETION, isolated arm): while the first pair is incomplete, peg the light side
+  to its own touch bid only when `bid + heavy_avg + fee <= 1 - acq_margin` (arm: 0.04, i.e. <= 0.96). Otherwise
+  no candidate: D's adaptive completion stays in charge.
+- `replenish: "SEED"` (SEED-AND-REPLENISH): D's 0.50/side opening is the seed (untouched). After the initial pair,
+  every step enumerates post-only maker candidates (each side, bid .. bid-`rep_ticks`, sizes {min, gap, `rep_qty`
+  clip}) plus HOLD, scored in dollars: `P_fill(offset,t) * queue * (paired part locked profit + one-sided part *
+  sequential value with the fill-conditioned adverse allowance rep_adverse)`. Paired parts must be fee-safe.
+  Size is capped at the max feasible size under the existing retention / all-subset / venue-minimum rules, and
+  that max feasible size is logged for every decision (trace `max_feasible`, harness `c7_rep_maxfeas`), separately
+  from the EV verdict. Placements are coded REP_PLACE_PAIRED vs REP_PLACE_ONESIDED.
+- Offline-only comparison arms (capped marketable dual seed, maker-first selective taker completion) live ONLY
+  in `c7c_tape_study.py`; they are not in src and cannot be enabled live.
+
+## Results
+- Harness, 8 local windows (4 suite books + c4-1325z + 3 synthetic osc; the C4 24-window tapes are NOT in this
+  environment): `c7c_diag8w_table.md`, `c7c_diag8w_split.md`. Selected on train: DEF_touch_SR_clip10; it does
+  NOT beat D on the held-out windows under both fill models.
+- Tape study, 1,093 recorder windows Nov 17-20 (`c7c_tape_study.txt`): DEF_touch beats the D proxy on train and test
+  under both fill models, but every arm (D proxy included) is net negative; the marketable dual seed never
+  triggers (simultaneous pair costs 1 + spread).
+
+## 24-window run (research service)
+```
+python scripts/l5_btc5m_c6_ablation.py <C4_TAPE_DIR> --arms-file analysis/l5/btc5m/c7_acquisition/arms_c7c.json --ref D --json c7c_24w.json > c7c_24w_table.md
+python analysis/l5/btc5m/c7_acquisition/split_report.py c7c_24w.json --ref D > c7c_24w_split.md
+```

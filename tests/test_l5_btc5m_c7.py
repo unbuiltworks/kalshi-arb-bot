@@ -240,3 +240,120 @@ def test_replenish_arms_file_keeps_d_and_no_policy_relaxation_outside_owner_arms
         if C7.ENV in a:
             d = C7.config({C7.ENV: a[C7.ENV]})
             assert d not in (None, C7.INVALID) and d["acq_complete"] == "OFF"     # acquisition exactly as D
+
+
+# ====================================================================== C7c: defensive completion + seed-replenish
+def test_c7c_config_new_modes_and_bounds():
+    assert c7(acq_complete="TOUCH")["acq_complete"] == "TOUCH"
+    assert c7(replenish="SEED")["replenish"] == "SEED"
+    d = c7()
+    assert d["rep_ticks"] == D("3") and d["rep_queue"] == D("1")
+    for bad in ('{"rep_ticks": 11}', '{"rep_queue": 1.5}', '{"replenish": "TAKER"}', '{"acq_complete": "TAKE"}'):
+        assert C7.config({C7.ENV: bad}) == C7.INVALID
+
+
+def test_c7c_flag_off_never_touches_c7_logic(monkeypatch):
+    """flag OFF: arm D's engine output is identical and no C7 function other than config() is ever called."""
+    for qty, cost, fills, book, t in STATES:
+        ref, _ = _eng(monkeypatch, None, qty, cost, fills, book, t)
+
+        def boom(*a, **k):
+            raise AssertionError("C7 logic called with the flag OFF")
+        for fn in ("candidates", "cap_opening", "seed_replenish", "marginal", "_seq_value", "complete_price"):
+            monkeypatch.setattr(C7, fn, boom)
+        out, tr = _eng(monkeypatch, None, qty, cost, fills, book, t)
+        monkeypatch.undo()
+        assert out == ref and "c7" not in tr
+
+
+def test_c7c_flag_off_arm_d_byte_identical_to_c7b_release(monkeypatch, tmp_path):
+    """arm D through the full simulated session: C7c module (flag OFF) vs the C7b module of 70ad5829 loaded from
+    git. Same fills, submits, cancels, steps and net."""
+    import importlib.util
+    import subprocess
+    import sys
+    from tests import test_l5_btc5m_c6_ablation as H
+    try:
+        src = subprocess.check_output(["git", "show", "70ad5829:src/l5_btc5m_c7.py"], cwd=str(H.ROOT),
+                                      stderr=subprocess.DEVNULL)
+    except Exception:
+        import pytest
+        pytest.skip("git history unavailable")
+    old = tmp_path / "c7_old.py"
+    old.write_bytes(src)
+    arms = json.loads((H.ROOT / "analysis/l5/btc5m/c7_acquisition/arms_c7c.json").read_text())
+    env = arms["D"]
+    assert "L5_BTC5M_C7_PARAMS" not in env
+    H.ARM_KEYS.update(env)
+    path, px = TS.BOOKS["oscillating"]
+    new = H.measure(tmp_path / "a", monkeypatch, path, px, env)
+    spec = importlib.util.spec_from_file_location("src.l5_btc5m_c7", old)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setitem(sys.modules, "src.l5_btc5m_c7", mod)
+    import src
+    monkeypatch.setattr(src, "l5_btc5m_c7", mod, raising=False)
+    ref = H.measure(tmp_path / "b", monkeypatch, path, px, env)
+    for k in ("net", "fills", "submits", "cancels", "n_fills", "steps", "c7_rep_reasons"):
+        assert new[k] == ref[k], k
+
+
+def test_c7c_touch_completion_only_when_fee_safe():
+    qty, cost = {"UP": D("0.5"), "DOWN": Z0}, {"UP": D("0.135"), "DOWN": Z0}     # UP avg 0.27 (C6 20:25Z)
+    f = [("UP", D("0.5"), D("0.135"))]
+    p = c7(acq_complete="TOUCH", acq_margin="0.04")
+    # DOWN touch 0.66/0.67 (UP 0.33/0.34): 0.27 + 0.66 = 0.93 <= 0.96 -> peg DOWN at its touch 0.66
+    out, tr = C7.candidates(qty=qty, cost=cost, pending=[], fills=f, book={"bid": D("0.33"), "ask": D("0.34")},
+                            t_in_window_s=25, fee=Z0, c7=p)
+    assert [(o["side"], o["price"], o["qty"], o["post_only"]) for o in out] == [("DOWN", D("0.66"), D("0.5"), True)]
+    assert out[0]["ev"] == D("0.5") * (1 - D("0.27") - D("0.66"))
+    # DOWN touch 0.70: 0.97 > 0.96 -> no candidate (D's own completion stays in charge)
+    out, tr = C7.candidates(qty=qty, cost=cost, pending=[], fills=f, book={"bid": D("0.29"), "ask": D("0.30")},
+                            t_in_window_s=25, fee=Z0, c7=p)
+    assert out == [] and tr["acq"]["fee_safe"] is False
+
+
+BAL2_Q = {"UP": D("0.5"), "DOWN": D("0.5")}
+BAL2_C = {"UP": D("0.20"), "DOWN": D("0.24")}
+
+
+def test_c7c_seed_enumerates_logs_max_feasible_and_splits_paired_vs_onesided():
+    p = c7(replenish="SEED", rep_qty="0.10", rep_margin="0.04", rep_adverse="0.035")
+    pend0 = {"UP": Z0, "DOWN": Z0}
+    # imbalanced: UP heavier by 0.10 (UP 0.6 @ avg 0.30, DOWN 0.5 @ 0.24 avg) -> PAIRED top-up of DOWN
+    q = {"UP": D("0.6"), "DOWN": D("0.5")}
+    cst = {"UP": D("0.18"), "DOWN": D("0.12")}
+    out, why, tr = C7.seed_replenish(q, cst, pend0, {"bid": D("0.40"), "ask": D("0.41")}, D("100"), Z0, p,
+                                     D("0.01"), [], _fits_all)
+    assert why == ["REP_PLACE_PAIRED"] and out[0]["side"] == "DOWN" and out[0]["post_only"]
+    assert out[0]["qty"] <= D("0.10") and D(tr["best"]["one_sided"]) == 0 and tr["n_candidates"] > 4
+    assert tr["max_feasible"] == {"UP": "0.10", "DOWN": "0.10"}
+    # retention admits only 0.03: size capped, max feasible logged separately from the EV verdict
+    out, why, tr = C7.seed_replenish(q, cst, pend0, {"bid": D("0.40"), "ask": D("0.41")}, D("100"), Z0, p,
+                                     D("0.01"), [], lambda o: (o[0]["qty"] <= D("0.03"), ["RETENTION"], True))
+    assert out[0]["qty"] <= D("0.03") and tr["max_feasible_any"] == "0.03"
+    # nothing feasible -> risk code, never forced
+    out, why, tr = C7.seed_replenish(q, cst, pend0, {"bid": D("0.40"), "ask": D("0.41")}, D("100"), Z0, p,
+                                     D("0.01"), [], lambda o: (False, ["RETENTION"], True))
+    assert out == [] and why == ["REP_RISK_RETENTION"]
+    # cutoff
+    assert C7.seed_replenish(q, cst, pend0, {"bid": D("0.40"), "ask": D("0.41")}, D("280"), Z0, p, D("0.01"),
+                             [], _fits_all)[1] == ["REP_CUTOFF"]
+
+
+def test_c7c_seed_late_onesided_add_is_held_not_forced():
+    p = c7(replenish="SEED", rep_qty="0.10", rep_margin="0.04", rep_adverse="0.035")
+    # balanced, late, price dropped: any add is one-sided with no achievable complement -> HOLD (EV <= 0)
+    out, why, tr = C7.seed_replenish(BAL2_Q, BAL2_C, {"UP": Z0, "DOWN": Z0}, {"bid": D("0.10"), "ask": D("0.11")},
+                                     D("265"), Z0, p, D("0.01"), [], _fits_all)
+    assert out == [] and why[0] in ("REP_HOLD_BEST", "REP_NO_FILL_PROB") and "max_feasible_any" in tr
+
+
+def test_c7c_arms_file_keeps_d_and_only_c7_params_change():
+    from tests import test_l5_btc5m_c6_ablation as H
+    arms = json.loads((H.ROOT / "analysis/l5/btc5m/c7_acquisition/arms_c7c.json").read_text())
+    d = arms["D"]
+    for name, env in arms.items():
+        assert {k: v for k, v in env.items() if k != C7.ENV} == d, name
+        if name != "D":
+            assert C7.config({C7.ENV: env[C7.ENV]}) not in (None, C7.INVALID)

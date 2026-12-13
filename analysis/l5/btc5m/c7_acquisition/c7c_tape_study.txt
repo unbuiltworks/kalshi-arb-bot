@@ -1,0 +1,37 @@
+MODELED (offline replay of public 2 s quotes; not realized). 1093 windows; 0.5 shares/leg; $ per window.
+
+### TRAIN_even / CENTRAL
+| arm | n | net $ | vs D_proxy $ | paired (maker) | paired (taker) | one-sided | none | completion rate | one-sided net $ |
+|---|---|---|---|---|---|---|---|---|---|
+| D_proxy | 547 | -18.725 | +0.000 | 333 | 0 | 214 | 0 | 0.609 | -37.130 |
+| DEF_touch | 547 | -15.590 | +3.135 | 379 | 0 | 168 | 0 | 0.693 | -28.390 |
+| MKT_dual_cap | 547 | +0.000 | +18.725 | 0 | 0 | 0 | 547 | 0.000 | +0.000 |
+| SEL_taker | 547 | -13.552 | +5.173 | 84 | 305 | 158 | 0 | 0.711 | -26.825 |
+| DEF+SEL | 547 | -14.318 | +4.407 | 221 | 172 | 154 | 0 | 0.718 | -25.930 |
+
+### TRAIN_even / PESSIMISTIC
+| arm | n | net $ | vs D_proxy $ | paired (maker) | paired (taker) | one-sided | none | completion rate | one-sided net $ |
+|---|---|---|---|---|---|---|---|---|---|
+| D_proxy | 547 | -22.450 | +0.000 | 320 | 0 | 227 | 0 | 0.585 | -40.125 |
+| DEF_touch | 547 | -21.255 | +1.195 | 354 | 0 | 193 | 0 | 0.647 | -33.820 |
+| MKT_dual_cap | 547 | +0.000 | +22.450 | 0 | 0 | 0 | 547 | 0.000 | +0.000 |
+| SEL_taker | 547 | -20.661 | +1.789 | 83 | 276 | 188 | 0 | 0.656 | -33.315 |
+| DEF+SEL | 547 | -20.974 | +1.476 | 227 | 137 | 183 | 0 | 0.665 | -32.020 |
+
+### TEST_odd / CENTRAL
+| arm | n | net $ | vs D_proxy $ | paired (maker) | paired (taker) | one-sided | none | completion rate | one-sided net $ |
+|---|---|---|---|---|---|---|---|---|---|
+| D_proxy | 546 | -12.035 | +0.000 | 374 | 0 | 172 | 0 | 0.685 | -32.850 |
+| DEF_touch | 546 | -11.850 | +0.185 | 409 | 0 | 137 | 0 | 0.749 | -26.015 |
+| MKT_dual_cap | 546 | +0.000 | +12.035 | 0 | 0 | 0 | 546 | 0.000 | +0.000 |
+| SEL_taker | 546 | -10.364 | +1.671 | 91 | 326 | 129 | 0 | 0.764 | -25.065 |
+| DEF+SEL | 546 | -11.414 | +0.621 | 231 | 190 | 125 | 0 | 0.771 | -24.380 |
+
+### TEST_odd / PESSIMISTIC
+| arm | n | net $ | vs D_proxy $ | paired (maker) | paired (taker) | one-sided | none | completion rate | one-sided net $ |
+|---|---|---|---|---|---|---|---|---|---|
+| D_proxy | 546 | -19.295 | +0.000 | 347 | 0 | 198 | 1 | 0.637 | -38.615 |
+| DEF_touch | 546 | -17.475 | +1.820 | 380 | 0 | 165 | 1 | 0.697 | -31.605 |
+| MKT_dual_cap | 546 | +0.000 | +19.295 | 0 | 0 | 0 | 546 | 0.000 | +0.000 |
+| SEL_taker | 546 | -17.448 | +1.847 | 92 | 293 | 160 | 1 | 0.706 | -31.205 |
+| DEF+SEL | 546 | -18.347 | +0.948 | 228 | 160 | 157 | 1 | 0.712 | -30.650 |
