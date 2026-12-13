@@ -174,9 +174,19 @@ def test_moto_s3_no_secret_echo(env, capsys):
         for p in (tmp / "src").rglob("*"):
             if p.is_file() and p.name != "fills.json":
                 c.put_object(Bucket="unit-bucket", Key=str(p.relative_to(tmp / "src")), Body=p.read_bytes())
+        before = sorted((o["Key"], o["ETag"]) for o in c.list_objects_v2(Bucket="unit-bucket")["Contents"])
         assert load().main() == 0
-        keys = [o["Key"] for o in c.list_objects_v2(Bucket="unit-bucket",
-                                                    Prefix="research-results/")["Contents"]]
-        assert any(k.endswith("tapes/MANIFEST.json") for k in keys)
+        after = sorted((o["Key"], o["ETag"]) for o in c.list_objects_v2(Bucket="unit-bucket")["Contents"])
+        assert after == before          # read-only: no object written, changed or deleted
+        st = load().S3Store()
+        import pytest as _pt
+        for op in (lambda: st.put("x", b"y", "text/plain"),
+                   lambda: st.c.put_object(Bucket="unit-bucket", Key="x", Body=b"y"),
+                   lambda: st.c.delete_object(Bucket="unit-bucket", Key=before[0][0]),
+                   lambda: st.c.delete_objects(Bucket="unit-bucket", Delete={"Objects": [{"Key": before[0][0]}]}),
+                   lambda: st.c.copy_object(Bucket="unit-bucket", Key="z", CopySource={"Bucket": "unit-bucket", "Key": before[0][0]})):
+            with _pt.raises(PermissionError):
+                op()
+        assert sorted((o["Key"], o["ETag"]) for o in c.list_objects_v2(Bucket="unit-bucket")["Contents"]) == before
     o = capsys.readouterr().out
     assert secret not in o and "AKIATESTKEYID00" not in o and "unit-bucket" not in o

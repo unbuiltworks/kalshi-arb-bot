@@ -103,6 +103,14 @@ class S3Store:
             aws_secret_access_key=cfg["sk"], region_name=region,
             config=Config(s3={"addressing_style": style}, retries={"max_attempts": 3},
                           connect_timeout=20, read_timeout=120))
+        # READ-ONLY GUARD: the bucket credential can write, so refuse every
+        # S3 operation except reads, before any request is signed or sent.
+        allowed = {"HeadObject", "GetObject", "ListObjectsV2"}
+
+        def _guard(model, **_kw):
+            if model.name not in allowed:
+                raise PermissionError("l5-research is read-only; refused S3 " + model.name)
+        self.c.meta.events.register("before-call.s3", _guard)
 
     def head(self, key: str) -> Optional[int]:
         from botocore.exceptions import ClientError
@@ -127,8 +135,7 @@ class S3Store:
                 fh.write(chunk)
 
     def put(self, key: str, data: bytes, ctype: str) -> None:
-        self.c.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=ctype,
-                          Metadata={"sha256": hashlib.sha256(data).hexdigest()})
+        raise PermissionError("l5-research is read-only; bucket writes are disabled")
 
 
 class DirStore:
@@ -618,10 +625,12 @@ def run() -> int:
         check_resources(tmp)
         res = analyse(col, fills, lo, hi)
         report(res)
-        sums = write_tapes(st, prefix, res)
-        out(f"\n== tapes written to research-results/{prefix.split('/')[-1]}/tapes/ (sha256)")
-        for k, s, n in sums:
-            out(f"{s}  {k}  {n} B")
+        if isinstance(st, DirStore):   # tests only; S3 is read-only
+            sums = write_tapes(st, prefix, res)
+            for k, s, n in sums:
+                out(f"{s}  {k}  {n} B")
+        else:
+            out("\n== tapes: not written (read-only service)")
         check_resources(tmp)
     out(f"\nl5-research done in {time.monotonic() - t_start:.1f} s, "
         f"peak rss {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB")
