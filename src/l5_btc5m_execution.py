@@ -5726,6 +5726,54 @@ class Btc5mExecutor:
                 out[k] = v
         return out
 
+    def _open_fastmove(self, market: str, now: Optional[dt.datetime],
+                       tr: Dict[str, Any]) -> Any:
+        """OPENING FAST-MOVE FILTER (L5_BTC5M_OPEN_FASTMOVE_FILTER=ON only;
+        None otherwise, with no state kept). Records the step's UP mid and
+        reports skip=True when |mid now - mid at any point in the last
+        lookback_s| > threshold (L5_BTC5M_OPEN_FASTMOVE_PARAMS, JSON
+        {"threshold": 0.07, "lookback_s": 15}). The first observed step of a
+        market is a WARMUP skip (one sample cannot show a move). Unreadable
+        params, book or clock fail closed (skip). It only ever blocks a new
+        initial acquisition (see `_winwin_set_step`)."""
+        if (os.environ.get("L5_BTC5M_OPEN_FASTMOVE_FILTER") or "").strip() != "ON":
+            return None
+        out: Dict[str, Any] = {"skip": True}
+        tr["open_fastmove"] = out
+        try:
+            raw = (os.environ.get("L5_BTC5M_OPEN_FASTMOVE_PARAMS") or "").strip()
+            doc = json.loads(raw) if raw else {}
+            if not isinstance(doc, dict) or set(doc) - {"threshold", "lookback_s"}:
+                raise ValueError("keys")
+            thr = D(str(doc.get("threshold", "0.07")))
+            lb = D(str(doc.get("lookback_s", "15")))
+            if not (thr.is_finite() and lb.is_finite()
+                    and ZERO < thr <= D("1") and ZERO < lb <= D("300")):
+                raise ValueError("bounds")
+        except Exception:                                # noqa: BLE001
+            out["why"] = "PARAMS_INVALID"
+            return out
+        out.update(threshold=_s(thr), lookback_s=_s(lb))
+        bk = getattr(self, "_step_book", None)
+        b = _dec(bk.get("bid")) if isinstance(bk, Mapping) else None
+        a = _dec(bk.get("ask")) if isinstance(bk, Mapping) else None
+        if now is None or b is None or a is None:
+            out["why"] = "BOOK_OR_CLOCK_UNREADABLE"
+            return out
+        mid, ts = (b + a) / 2, D(str(now.timestamp()))
+        hist = getattr(self, "_fastmove_hist", None)
+        if hist is None:
+            hist = self._fastmove_hist = {}
+        prev = hist.get(market)
+        h = [x for x in (prev or []) if ts - x[0] <= lb]
+        h.append((ts, mid))
+        hist[market] = h
+        move = max(abs(mid - m) for _t, m in h)
+        warm = prev is None
+        out.update(move=_s(move), samples=len(h), skip=warm or move > thr,
+                   why="WARMUP" if warm else "FAST_MOVE" if move > thr else "OK")
+        return out
+
     def _winwin_set_step(self, market: str, now: Optional[dt.datetime],
                          t_in_window_s: Any, report: Dict[str, Any],
                          tr: Dict[str, Any], mine: List[Any],
@@ -5752,6 +5800,7 @@ class Btc5mExecutor:
         lims = self._winwin_limits()
         f = cfg.get("maker_fee_per_share") or ZERO
         want: List[Dict[str, Any]] = []
+        fm = self._open_fastmove(market, now, tr)
         if not st_.get("ok"):
             tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
         else:
@@ -5838,6 +5887,21 @@ class Btc5mExecutor:
             return
         if others:
             tr["why"] = "ONE_OUTSTANDING_ORDER"
+            return
+        if fm is not None and fm.get("skip") and st_.get("ok") and not (
+                st_["qty"]["UP"] > ZERO or st_["qty"]["DOWN"] > ZERO
+                or st_["fills"] or st_["pending"]):
+            #: OPENING FAST-MOVE FILTER: blocks ONLY a new initial
+            #: acquisition (flat: no filled inventory, no fill this window,
+            #: no outstanding order). With any inventory or order it never
+            #: applies, so completion, the complement reprice, cancels and
+            #: any exposure-reducing order are never blocked. Re-checked
+            #: every step; the policy's own open cutoff is unchanged.
+            tr["why"] = ("OPEN_FASTMOVE_WARMUP" if fm.get("why") == "WARMUP"
+                         else "OPEN_FASTMOVE_SKIP")
+            report.setdefault("refused", []).extend(
+                {"order": dict(w), "reason": tr["why"], "detail": dict(fm)}
+                for w in left)
             return
         placed = []
         #: ATOMIC SET (2026-12-13): a multi-leg set is pre-checked WHOLE
