@@ -217,7 +217,7 @@ def test_ablation_harness_runs_on_tapes(env, capsys):
     mp.delenv("L5_RESEARCH_SKIP_ABLATION")
     assert load().main() == 0
     o = capsys.readouterr().out
-    assert "C6 ablation harness pinned at 8f8fc899dcc7c91447dfad4697c14fc573a09cf8" in o
+    assert "C6 ablation harness pinned at 70ad58298e84868ea22cdf18ba7195bc6ec18b2b" in o
     assert "SIMULATOR PARITY: arm C4_parity" in o and "| 1330z |" in o and "pairing match" in o
     assert "| D |" in o and "F_acq_be01" in o and "HELD-OUT SPLIT" in o
     assert "## fill model CENTRAL" in o and "## fill model PESSIMISTIC" in o

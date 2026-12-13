@@ -543,6 +543,10 @@ ABL_REF = "D"
 PARITY_ARM = "C4_parity"
 
 
+class AblationError(RuntimeError):
+    """Harness child failed; its env carries no credentials, so the tail is safe to print."""
+
+
 def run_ablation(tdir: Path, work: Path, budget_s: float, parity_json: Path) -> str:
     """Runs the pinned C6 ablation entry point (c6_harness/, commit in c6_harness/PIN):
     `python scripts/l5_btc5m_c6_ablation.py <TAPE_DIR> --arms-file arms_c2_restore.json --ref B
@@ -563,7 +567,7 @@ def run_ablation(tdir: Path, work: Path, budget_s: float, parity_json: Path) -> 
         raise ResourceError("ablation harness exceeded the remaining time budget")
     if p.returncode != 0:
         tail = [l for l in (p.stdout + "\n" + p.stderr).splitlines() if l.strip()][-3:]
-        raise RuntimeError("ablation harness failed: " + " | ".join(tail)[:400])
+        raise AblationError("ablation harness failed: " + " | ".join(tail)[:600])
     # the entry point prints pytest progress first; keep from the first table on
     txt = p.stdout
     k = txt.find("## fill model")
@@ -696,6 +700,9 @@ def main() -> int:
     except ResourceError as e:
         out(f"FAIL resource bound: {e}")
         return 4
+    except AblationError as e:
+        out(f"FAIL ablation: {e}")
+        return 5
     except Exception as e:  # message type only: botocore messages can echo endpoints
         out(f"FAIL: {type(e).__name__}")
         return 1

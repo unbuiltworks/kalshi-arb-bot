@@ -190,6 +190,21 @@ def measure(tmp_path, mp, path, settle, env, pessimistic=False):
         later = [i for i, s in enumerate(sim.venue.sent) if s["side"] == sides.get(o)
                  and i + 1 > int(o[1:])]
         reprices += 1 if later else 0
+    rep_reasons = {}
+
+    def _walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k == "rep_why" and isinstance(v, list):
+                    for c in v:
+                        rep_reasons[c] = rep_reasons.get(c, 0) + 1
+                else:
+                    _walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                _walk(v)
+    for st in steps:          # C7 replenishment reason codes, one histogram per window (empty unless C7 is on)
+        _walk(st)
     first_t = next((st.get("t_in_window_s") for st in steps if st.get("placed")), None)
     return {"traded": bool(fills), "net": net,
             "initial_pair_completed": bool(q["UP"] > 0 and q["DOWN"] > 0),
@@ -197,7 +212,7 @@ def measure(tmp_path, mp, path, settle, env, pessimistic=False):
             "accumulation_incremental": net - init_net, "matched_profit": matched, "residual_pnl": net - matched,
             "capital_utilisation": peak / D("2.00"), "steps": len(steps), "steps_blocked": blocked,
             "submits": len(sent), "cancels": cancels, "reprices": reprices,
-            "settle_px": settle,
+            "settle_px": settle, "c7_rep_reasons": rep_reasons,
             "fills": [[f[0], str(f[1]), str(f[2])] for f in fills],
             #: the simulated venue applies fills only when the book is read, never between a cancel and its
             #: confirmation, so this is 0 by construction here; it is measured on recorder tapes / live

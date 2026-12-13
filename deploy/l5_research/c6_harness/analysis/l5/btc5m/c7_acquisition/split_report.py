@@ -64,8 +64,21 @@ def render(rows, ref):
                         x["n_one_sided"], x["paired_net"].quantize(Q), x["acquisition_net"].quantize(Q),
                         x["post_pair_net"].quantize(Q), x["paired"], x["worst_window"].quantize(Q)))
             lines.append("")
+    # replenishment reason-code histogram per arm (all windows, per fill model)
+    from collections import Counter
+    for fm in ("CENTRAL", "PESSIMISTIC"):
+        lines.append("### replenishment decisions by reason code (%s, all windows; one per step)" % fm)
+        for a in arms:
+            h = Counter()
+            for r in rows:
+                if r["arm"] == a and r["fill_model"] == fm:
+                    h.update(r.get("c7_rep_reasons") or {})
+            if h:
+                lines.append("- %s: %s" % (a, ", ".join("%s %d" % kv for kv in sorted(h.items(), key=lambda kv: -kv[1]))))
+        lines.append("")
     # selection on TRAIN only: an arm qualifies if it beats ref on train under BOTH fill models
-    cand = [a for a in arms if a != ref and all(res[("TRAIN_even", fm, a)]["vs_ref"] > 0
+    #: arms named *_owner loosen the floor/retention policy: diagnostics only, never selected
+    cand = [a for a in arms if a != ref and not a.endswith("_owner") and all(res[("TRAIN_even", fm, a)]["vs_ref"] > 0
                                                 for fm in ("CENTRAL", "PESSIMISTIC"))]
     if cand:
         best = max(cand, key=lambda a: min(res[("TRAIN_even", fm, a)]["vs_ref"] for fm in ("CENTRAL", "PESSIMISTIC")))

@@ -50,10 +50,19 @@ ZERO, ONE, TICK = D("0"), D("1"), D("0.01")
 ACQ_SRC, REP_SRC = "C7_ACQ", "C7_REP"
 
 DEFAULTS = {"acq_complete": "OFF", "acq_margin": D("0.00"), "acq_first_leg_max": None,
-            "replenish": "OFF", "rep_margin": D("0.02"), "rep_qty": D("0.15"), "rep_cutoff_s": D("270")}
-ENUMS = {"acq_complete": ("OFF", "BE"), "replenish": ("OFF", "PAIR")}
+            "replenish": "OFF", "rep_margin": D("0.02"), "rep_qty": D("0.15"), "rep_cutoff_s": D("270"),
+            "rep_min_qty": D("0.01"), "rep_adverse": D("0.02"), "rep_min_improve": D("0.002")}
+ENUMS = {"acq_complete": ("OFF", "BE"), "replenish": ("OFF", "PAIR", "MARGINAL")}
 BOUNDS = {"acq_margin": (ZERO, D("0.10")), "acq_first_leg_max": (TICK, D("2")),
-          "rep_margin": (ZERO, D("0.20")), "rep_qty": (TICK, D("0.5")), "rep_cutoff_s": (ZERO, D("295"))}
+          "rep_margin": (ZERO, D("0.20")), "rep_qty": (TICK, D("0.5")), "rep_cutoff_s": (ZERO, D("295")),
+          "rep_min_qty": (TICK, D("0.5")), "rep_adverse": (ZERO, D("0.20")), "rep_min_improve": (ZERO, D("0.05"))}
+
+#: REPLENISHMENT REFUSAL CODES (replenish MARGINAL; one per side-or-pair decision per step, traced as
+#: tr["c7"]["rep_why"] and counted by the ablation harness as a per-arm histogram)
+REP_CODES = ("REP_PLACE", "REP_KEEP_RESTING", "REP_CUTOFF", "REP_BOOK", "REP_PAIR_NOT_FEE_SAFE",
+             "REP_TOPUP_NOT_PAIR_SAFE", "REP_NO_FILL_PROB", "REP_EV_NONPOS", "REP_BELOW_MIN_QTY",
+             "REP_RISK_RETENTION", "REP_RISK_WINDOW_LOSS", "REP_RISK_UNMATCHED", "REP_RISK_PER_SIDE",
+             "REP_RISK_EXPOSURE", "REP_RISK_SUBSET", "REP_SET_REFUSED")
 
 
 def config(env=None):
@@ -128,7 +137,8 @@ def sides_ever_filled(fills):
     return out
 
 
-def candidates(*, qty, cost, pending, fills, book, t_in_window_s, fee, c7, min_qty=D("0.01")):
+def candidates(*, qty, cost, pending, fills, book, t_in_window_s, fee, c7, min_qty=D("0.01"), own=None,
+               fits=None):
     """(cands, trace). Each cand: {side, price, qty, kind, state, src, ev, atomic?}. ev = locked pair profit if
     every share of the candidate fills (>= 0 by construction; never a directional estimate)."""
     tr = {"c7": True}
@@ -160,7 +170,9 @@ def candidates(*, qty, cost, pending, fills, book, t_in_window_s, fee, c7, min_q
     elif len(ever) == 2:
         # ------------------------------------------------ CONTINUOUS REPLENISHMENT (after the initial pair)
         tr["stage"] = "REPLENISHMENT"
-        if c7["replenish"] == "PAIR" and t < c7["rep_cutoff_s"]:
+        if c7["replenish"] == "MARGINAL":
+            out, tr["rep_why"], tr["rep"] = marginal(q, c, pend, book, t, fee, c7, min_qty, own or [], fits)
+        elif c7["replenish"] == "PAIR" and t < c7["rep_cutoff_s"]:
             Q = {s: q[s] + pend[s] for s in SIDES}
             imb = Q[UP] - Q[DOWN]
             rq = c7["rep_qty"]
@@ -198,3 +210,168 @@ def cap_opening(orders, fills, c7):
     if m is None or fills:
         return orders
     return [dict(o, qty=min(o["qty"], m)) for o in orders]
+
+
+# ====================================================================== MARGINAL REPLENISHMENT
+def _fill_p(side, px, book, t):
+    from src import l5_btc5m_dynamic_inventory as DI
+    b, _ = quote(side, book)
+    return DI.fill_prob(b - px, D("300") - t)
+
+
+def _largest(lo, hi, test):
+    a, b, best = int(lo / TICK), int(hi / TICK), None
+    while a <= b:
+        m = (a + b) // 2
+        if test(D(m) * TICK):
+            best, a = D(m) * TICK, m + 1
+        else:
+            b = m - 1
+    return best
+
+
+def _risk_code(breach, subset_ok):
+    if not subset_ok:
+        return "REP_RISK_SUBSET"
+    for k in ("RETENTION", "WINDOW_LOSS", "UNMATCHED", "PER_SIDE", "EXPOSURE"):
+        if k in (breach or []):
+            return "REP_RISK_" + k
+    return "REP_RISK_SUBSET"
+
+
+def marginal(q, c, pend, book, t, fee, c7, min_qty, own, fits):
+    """(cands, reason codes, trace). Replenishment after the initial pair, each add scored by its MARGINAL net
+    versus holding (no add), with an adverse-selection allowance on any leg that can fill alone:
+      pair add (balanced)  q*(Pu*Pd*(1 - pair - 2 fee) - (Pu + Pd - 2 Pu Pd)*adverse)
+      top-up (imbalanced)  Pl*q*(1 - heavy_avg - px - fee - adverse)
+    P = maker fill probability at that offset and time left (training table, WW.PAIR_DROP). Size: the LARGEST q
+    in [max(venue min, rep_min_qty), rep_qty] for which `fits(orders)` holds -- the engine's any-subset hard limits
+    AND retention over every partial fill of every outstanding order, uncertain orders (a resting order this
+    step would replace) included. QUEUE: a resting own order on that side that is still pair-safe is KEPT unless
+    the replacement's marginal value beats keeping it by rep_min_improve. Retention / limits are never relaxed."""
+    why, rtr = [], {"mode": "MARGINAL"}
+    if t >= c7["rep_cutoff_s"]:
+        return [], ["REP_CUTOFF"], rtr
+    b = {s: quote(s, book)[0] for s in SIDES}
+    if b[UP] is None or b[DOWN] is None:
+        return [], ["REP_BOOK"], rtr
+    lo = max(min_qty, c7["rep_min_qty"])
+    hi = c7["rep_qty"]
+    adv = c7["rep_adverse"]
+    ownd = {sd: (qq, pp) for sd, qq, pp in own if pp is not None and qq and qq > 0}
+    Q = {s: q[s] + pend[s] for s in SIDES}
+    imb = Q[UP] - Q[DOWN]
+    if abs(imb) < min_qty:
+        pair = b[UP] + b[DOWN] + 2 * fee
+        rtr.update(kind="PAIR_ADD", pair_cost=str(pair))
+        if pair > ONE - c7["rep_margin"]:
+            # SEQUENTIAL PAIR (one leg now, the complement later at an achievable price): the simultaneous pair
+            # costs 1 - spread, so on a tight book replenishment can only be sequential
+            return _leg(q, c, b, book, t, fee, c7, lo, hi, adv, ownd, fits, rtr)
+        pu, pd = _fill_p(UP, b[UP], book, t), _fill_p(DOWN, b[DOWN], book, t)
+        per = pu * pd * (ONE - pair) - (pu + pd - 2 * pu * pd) * adv
+        rtr.update(p_fill={"UP": str(pu), "DOWN": str(pd)}, marginal_per_share=str(per))
+        if pu == 0 or pd == 0:
+            return [], ["REP_NO_FILL_PROB"], rtr
+        if per <= 0:
+            return [], ["REP_EV_NONPOS"], rtr
+        # queue: both sides already resting pair-safe -> keep
+        if all(s in ownd for s in SIDES) and ownd[UP][1] + ownd[DOWN][1] + 2 * fee <= ONE - c7["rep_margin"]:
+            return [{"side": s, "price": ownd[s][1], "qty": ownd[s][0], "post_only": True,
+                     "kind": "C7_REPLENISH_PAIR", "state": "C7_REPLENISH", "phase": "C7", "class": REP_SRC,
+                     "src": REP_SRC, "atomic": True, "ev": ZERO, "kept": True} for s in SIDES], \
+                ["REP_KEEP_RESTING"], rtr
+
+        def legs(x):
+            return [{"side": s, "price": b[s], "qty": x} for s in SIDES]
+        qx = _largest(lo, hi, lambda x: fits(legs(x))[0]) if fits else hi
+        if qx is None:
+            ok, br, sub = fits(legs(lo))
+            return [], [_risk_code(br, sub)], rtr
+        rtr["qty"] = str(qx)
+        return [{"side": s, "price": b[s], "qty": qx, "post_only": True, "kind": "C7_REPLENISH_PAIR",
+                 "state": "C7_REPLENISH", "phase": "C7", "class": REP_SRC, "src": REP_SRC, "atomic": True,
+                 "ev": qx * per / 2} for s in SIDES], ["REP_PLACE"], rtr
+    h = UP if imb > 0 else DOWN
+    lt = DOWN if h == UP else UP
+    avg = c[h] / q[h] if q[h] > 0 else None
+    px = complete_price(lt, book, avg, fee, c7["rep_margin"])
+    rtr.update(kind="TOP_UP", light=lt, price=None if px is None else str(px))
+    if px is None:
+        return [], ["REP_TOPUP_NOT_PAIR_SAFE"], rtr
+    pl = _fill_p(lt, px, book, t)
+    per = pl * (ONE - avg - px - fee - adv)
+    rtr.update(p_fill=str(pl), marginal_per_share=str(per))
+    if pl == 0:
+        return [], ["REP_NO_FILL_PROB"], rtr
+    if per <= 0:
+        return [], ["REP_EV_NONPOS"], rtr
+    gap = _q(min(abs(imb), hi))
+    if gap < lo:
+        return [], ["REP_BELOW_MIN_QTY"], rtr
+    r = ownd.get(lt)
+    if r is not None and r[1] is not None and r[1] + avg + fee <= ONE - c7["rep_margin"]:
+        keep = _fill_p(lt, r[1], book, t) * (ONE - avg - r[1] - fee - adv) * min(r[0], gap)
+        if per * gap - keep <= c7["rep_min_improve"]:
+            rtr["kept"] = {"price": str(r[1]), "keep_value": str(keep)}
+            return [{"side": lt, "price": r[1], "qty": r[0], "post_only": True, "kind": "COMPLEMENT",
+                     "state": "C7_REPLENISH_TOPUP", "phase": "C7", "class": REP_SRC, "src": REP_SRC,
+                     "ev": keep, "kept": True}], ["REP_KEEP_RESTING"], rtr
+    qx = _largest(lo, gap, lambda x: fits([{"side": lt, "price": px, "qty": x}])[0]) if fits else gap
+    if qx is None:
+        ok, br, sub = fits([{"side": lt, "price": px, "qty": lo}])
+        return [], [_risk_code(br, sub)], rtr
+    rtr["qty"] = str(qx)
+    return [{"side": lt, "price": px, "qty": qx, "post_only": True, "kind": "COMPLEMENT",
+             "state": "C7_REPLENISH_TOPUP", "phase": "C7", "class": REP_SRC, "src": REP_SRC,
+             "ev": qx * per}], ["REP_PLACE"], rtr
+
+
+def _leg(q, c, b, book, t, fee, c7, lo, hi, adv, ownd, fits, rtr):
+    """balanced inventory, one leg of a SEQUENTIAL pair add at a side's bid. The complement is valued at the
+    achievable price C(p) = other bid - WW.PAIR_DROP[p][time bucket] (training table: a maker bid that far below
+    filled before the close in >= p of training samples), reached with probability p; otherwise the leg is a
+    residual worth -adverse per share (no directional edge assumed):
+        marginal/share = P_fill(leg) * (p*(1 - leg_px - C(p) - 2 fee) - (1 - p)*adverse)      best p of .75/.5/.25
+    admitted only if p*(...) uses a pair cost <= 1 - rep_margin and the marginal value is > 0; sized by `fits`."""
+    from src import l5_btc5m_winwin_seed as WW
+    i = min(len(WW.PAIR_DROP[D("0.25")]) - 1, int((D("300") - t) // WW.PAIR_BUCKET_S))
+    best = None
+    for s in SIDES:
+        o = DOWN if s == UP else UP
+        pf = _fill_p(s, b[s], book, t)
+        for p in (D("0.75"), D("0.5"), D("0.25")):
+            e = WW.PAIR_DROP[p][i]
+            if e is None:
+                continue
+            ct = b[o] - e
+            if b[s] + ct + 2 * fee > ONE - c7["rep_margin"]:
+                continue
+            per = pf * (p * (ONE - b[s] - ct - 2 * fee) - (ONE - p) * adv)
+            if best is None or per > best[0]:
+                best = (per, s, p, ct, pf)
+    rtr["kind"] = "SEQ_LEG"
+    if best is None:
+        return [], ["REP_PAIR_NOT_FEE_SAFE"], rtr
+    per, s, p, ct, pf = best
+    rtr.update(side=s, p_complete=str(p), c_target=str(ct), p_fill=str(pf), marginal_per_share=str(per))
+    if pf == 0:
+        return [], ["REP_NO_FILL_PROB"], rtr
+    if per <= 0:
+        return [], ["REP_EV_NONPOS"], rtr
+    r = ownd.get(s)
+    if r is not None and r[1] is not None and r[1] <= b[s]:
+        keep = _fill_p(s, r[1], book, t) * (p * (ONE - r[1] - ct - 2 * fee) - (ONE - p) * adv) * r[0]
+        if per * min(hi, r[0]) - keep <= c7["rep_min_improve"]:
+            rtr["kept"] = {"price": str(r[1]), "keep_value": str(keep)}
+            return [{"side": s, "price": r[1], "qty": r[0], "post_only": True, "kind": "C7_REPLENISH_LEG",
+                     "state": "C7_REPLENISH", "phase": "C7", "class": REP_SRC, "src": REP_SRC,
+                     "ev": keep, "kept": True}], ["REP_KEEP_RESTING"], rtr
+    qx = _largest(lo, hi, lambda x: fits([{"side": s, "price": b[s], "qty": x}])[0]) if fits else hi
+    if qx is None:
+        ok, br, sub = fits([{"side": s, "price": b[s], "qty": lo}])
+        return [], [_risk_code(br, sub)], rtr
+    rtr["qty"] = str(qx)
+    return [{"side": s, "price": b[s], "qty": qx, "post_only": True, "kind": "C7_REPLENISH_LEG",
+             "state": "C7_REPLENISH", "phase": "C7", "class": REP_SRC, "src": REP_SRC,
+             "ev": qx * per}], ["REP_PLACE"], rtr
