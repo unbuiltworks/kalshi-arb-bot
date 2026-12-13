@@ -107,6 +107,9 @@ def run_engine(tmp_path, mp, path, extra=None, **inst):
         mp.setenv(k, v)
     sim = F.Sim(tmp_path, mp, path, settle_px="1", extra_env={
         "L5_BTC5M_WINWIN_SEED_PARAMS": TS.TWO, "L5_BTC5M_STRADDLE_MAX_SIDE_USD": "1.20"})
+    #: model p_up = the book mid 5 s earlier (the information audit: p_up is a delayed copy of the book)
+    sim.session.p_fn = (lambda m, ws, now, _s=sim: {"ok": True, "p_up": str(
+        (D(_s.path(_s.clock() - F.T0.timestamp() - 5)["bid"]) + D(_s.path(_s.clock() - F.T0.timestamp() - 5)["ask"])) / 2)})
     log = T.instrument(sim, **inst)
     callers = []
     v = sim.venue
@@ -212,3 +215,28 @@ def test_rest_scoring_withdraws_the_side_the_move_runs_toward(tmp_path, monkeypa
     first = next((i for i, e in enumerate(log1) if e[0] == "fill" and side.get(e[1]) == "DOWN"), None)
     assert first is None or first > log1.index(cx[0])
     T.assert_cancel_confirmed_before_replace(log1)
+
+
+def test_shadow_would_cancel_logged_when_rest_scoring_off():
+    kw = dict(qty=dict(Z), cost=dict(Z), pending=[], fills=[], book={"bid": D("0.53"), "ask": D("0.55")},
+              t_in_window_s=30, cfg=CFG, limits=LIM,
+              own=[("UP", D("0.5"), D("0.45")), ("DOWN", D("0.5"), D("0.45"))],
+              fast_move={"skip": True, "why": "FAST_MOVE", "signed_move": "0.08"})
+    out_off, tr_off = DI.engine(dcfg=ecfg(), **kw)
+    assert "rest_scoring" not in tr_off and "would_cancel" in tr_off
+    out_on, tr_on = DI.engine(dcfg=ecfg(rest_scoring="ON"), **kw)
+    # the shadow verdict equals the live one; only the live mode acts on it
+    for s_ in ("UP", "DOWN"):
+        assert tr_off["would_cancel"][s_].get("would_cancel") == tr_on["rest_scoring"][s_].get("would_cancel")
+
+
+def test_model_gap_never_blocks_two_sided_set_or_completion():
+    """owner 2026-12-13: the p_up/mid gap gates only single-side speculative admission; default OFF."""
+    book = {"bid": D("0.49"), "ask": D("0.51")}
+    kw = dict(pending=[], fills=[], book=book, t_in_window_s=20, cfg=CFG, limits=LIM)
+    out0, _ = DI.engine(qty=dict(Z), cost=dict(Z), p_up=D("0.63"), dcfg=ecfg(), **kw)    # gate OFF (default)
+    out, tr = DI.engine(qty=dict(Z), cost=dict(Z), p_up=D("0.63"), dcfg=ecfg(model_gap_gate="ON"), **kw)
+    assert len(out) == 2 and out == out0 and "open_model_gap" not in tr      # two-sided set still opens
+    qty, cost = {"UP": D("0.5"), "DOWN": Z0}, {"UP": D("0.22"), "DOWN": Z0}
+    out, tr = DI.engine(qty=qty, cost=cost, p_up=D("0.90"), dcfg=ecfg(model_gap_gate="ON"), **kw)
+    assert "open_model_gap" not in tr and any(o["side"] == "DOWN" for o in out)   # completion not blocked
