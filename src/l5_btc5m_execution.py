@@ -4400,8 +4400,10 @@ class Btc5mExecutor:
         if not resv.get("ok"):
             return refuse("SHARED_RESERVATION:%s" % resv.get("reason"),
                           client_order_id=coid,
-                          detail={k: v for k, v in resv.items()
-                                  if k not in ("ok", "reason")})
+                          detail=dict({k: v for k, v in resv.items()
+                                       if k not in ("ok", "reason")},
+                                      reducing=bool(reducing),
+                                      request_usd=_s(notional)))
         # THE LEDGER NEXT. If this write fails nothing is sent.
         self._ledger["orders"][coid] = {
             "client_order_id": coid, "market": market, "side": side,
@@ -5828,6 +5830,14 @@ class Btc5mExecutor:
         keep: List[Any] = []
         left = list(want)
         cancelled = []
+        #: SAME-STEP REPLACEMENT (completion-real, M4): a cancel proved
+        #: terminal by its re-read with nothing filled frees its side now;
+        #: a cancel in flight, refused, or racing a fill defers to next step
+        confirmed = True
+        #: SAME-STEP REPLACEMENT (completion-real, M4): a cancel counts as
+        #: proved only when its re-read is terminal with no fill raced in;
+        #: a cancel already in flight, refused, unread or filled is not
+        cancel_proved = True
         for coid, r in mine:
             rem = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty")) or ZERO)
             hit = next((w for w in left if w["side"] == r.get("side")
@@ -5839,19 +5849,30 @@ class Btc5mExecutor:
                 continue
             if r.get("cancel_requested"):
                 cancelled.append(coid)
+                confirmed = False
                 continue
             res = self._cancel(coid, now, report["fills"])
             if res.get("refused"):
                 report["refused"].append({"order": {"op": "CANCEL", "id": coid},
                                           "reason": res["refused"]})
+                confirmed = False
             else:
                 report["cancelled"].append(res)
+                if not res.get("terminal") or (res.get("filled") or ZERO) > ZERO:
+                    confirmed = False
             cancelled.append(coid)
         tr["kept"] = keep
         if cancelled:
             tr["cancelled"] = cancelled
-            #: the set is re-proposed next step on the new reservation
-            return
+            if not confirmed or not left:
+                #: the set is re-proposed next step on the new reservation
+                return
+            #: every cancel is venue-terminal with no fill: inventory is
+            #: unchanged and the wanted set already excluded these orders,
+            #: so its remaining orders are placed now; each is re-checked
+            #: below on the outstanding set as it now stands
+            self._save_or_halt()
+            tr["replaced_same_step"] = True
         if not left:
             return
         if others:

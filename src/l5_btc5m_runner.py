@@ -314,6 +314,29 @@ def adaptive_completion_step_fields(rep: Any) -> Dict[str, Any]:
         return {"adaptive_completion_log_error": type(exc).__name__}
 
 
+def reservation_refusal_fields(rep: Any) -> List[Dict[str, Any]]:
+    """SHARED_RESERVATION refusals of this step: order side/price/qty and
+    reason, with aggregate_usd, adding, cap_usd, request_usd and reducing
+    from the refusal detail. LOGGING ONLY; never raises."""
+    out: List[Dict[str, Any]] = []
+    try:
+        for r in (rep.get("refused") or ()) if isinstance(rep, Mapping) else ():
+            if not isinstance(r, Mapping) or not str(
+                    r.get("reason") or "").startswith("SHARED_RESERVATION"):
+                continue
+            o = r.get("order") if isinstance(r.get("order"), Mapping) else {}
+            d = r.get("detail") if isinstance(r.get("detail"), Mapping) else {}
+            out.append({"reason": r.get("reason"), "side": o.get("side"),
+                        "price": str(o.get("price")), "qty": str(o.get("qty")),
+                        "order_reason": o.get("reason"),
+                        **{k: (None if d.get(k) is None else str(d.get(k)))
+                           for k in ("aggregate_usd", "adding", "cap_usd",
+                                     "request_usd", "reducing")}})
+    except Exception as exc:                                   # noqa: BLE001
+        return [{"error": type(exc).__name__}]
+    return out
+
+
 _WW_ROW_KEYS = ("side", "decision", "reason", "role", "cand_px",
                 "cand_qty", "px", "qty", "fair_used", "ev_tried", "own_bid",
                 "own_ask", "mid_value", "payoff_after", "pair_cost_all_in")
@@ -5799,6 +5822,9 @@ class Session:
                               for f in rep.get("fills") or ()],
                     "refused": [r.get("reason")
                                 for r in rep.get("refused") or ()],
+                    #: M2 (log only): a SHARED_RESERVATION refusal with the
+                    #: aggregate holds, the request and the cap it hit
+                    "reservation_refusals": reservation_refusal_fields(rep),
                     "would_submit_not_sent": len(rep.get("would_submit")
                                                  or ()),
                     "halted_reason": rep.get("halted_reason"),
