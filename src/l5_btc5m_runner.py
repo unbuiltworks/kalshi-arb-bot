@@ -948,6 +948,38 @@ CANCEL_GRACE_S = 60.0
 #: a PASSED preflight, and never after the deadline.
 PREFLIGHT_BACKOFF_S = (3.0, 6.0, 12.0, 24.0)
 PREFLIGHT_UNTIL_S = 90.0
+
+#: PRE-OPEN START (owner engineering direction 2026-12-13). Default OFF:
+#: unset or any spelling but exactly "ON" leaves `Session.start()` exactly
+#: as it was (sleep to the open, full preflight, readiness, arm). ON: the
+#: parts that do not need an open market run BEFORE the open, and at the
+#: open only a fresh, cheap validation runs before the arm. Nothing is
+#: submitted before the open; no pre-open result is reused for the arm;
+#: any doubt falls back to the full path or leaves the window unarmed.
+PREOPEN_START_ENV = "L5_BTC5M_PREOPEN_START"
+#: how long before the open the preparation starts
+PREOPEN_LEAD_S = 20.0
+#: a start with less than this left before the open (e.g. a restart) does
+#: not try the split path at all: it takes the full path
+PREOPEN_MIN_LEAD_S = 2.0
+#: the pre-open transport report is only accepted at the open this fresh
+PREOPEN_MAX_AGE_S = 60.0
+#: at the open, how long to wait for a book frame for THIS market newer
+#: than the pre-open one, and how often to look
+AT_OPEN_BOOK_WAIT_S = 3.0
+AT_OPEN_POLL_S = 0.1
+#: at-open preflight failures that are identity, not timing: no fallback
+AT_OPEN_IDENTITY_CHECKS = frozenset({"market_slug_matches",
+                                     "slug_is_btc5m_series",
+                                     "market_series_is_btc5m",
+                                     "slug_is_btc15m_series",
+                                     "market_series_is_btc15m",
+                                     "market_resolves"})
+
+
+def preopen_start_on() -> bool:
+    """Exact spelling ON. Anything else, or unset: start-up is unchanged."""
+    return (os.getenv(PREOPEN_START_ENV) or "").strip() == "ON"
 SETTLE_WAIT_S = 1800.0
 SETTLE_POLL_S = 15.0
 #: the account-wide risk document must be at most this old
@@ -5486,6 +5518,12 @@ class Session:
             return {"ok": False, "reason": "NOT_A_BTC5M_MARKET"}
         if self.clock() >= ws.timestamp() + WINDOW_S - CANCEL_LEAD_S:
             return {"ok": False, "reason": "WINDOW_ALREADY_PAST"}
+        if preopen_start_on():
+            #: SPLIT START (L5_BTC5M_PREOPEN_START=ON). None means "fall
+            #: back to the full path below", which is the unchanged code.
+            fast = self._start_preopen(ws)
+            if fast is not None:
+                return fast
         while self.clock() < ws.timestamp():
             self.sleep(min(STEP_S, ws.timestamp() - self.clock()))
         attempts: List[Dict[str, Any]] = []
@@ -5545,6 +5583,241 @@ class Session:
                # window is spent finding out that one of them binds
                "submission_budget": submission_budget(),
                "window_start_utc": ws.isoformat()}
+        if getattr(self, "_preopen_note", None) is not None:
+            #: flag ON only: the split path fell back to this full path
+            rep["start_mode"] = "FULL_FALLBACK"
+            rep["preopen"] = self._preopen_note
+            self._open_latency_mark("armed" if armed else None, ws)
+        self._log("L5_BTC5M_START", rep)
+        return rep
+
+    # ---------------------------------------------------------------
+    # SPLIT START (L5_BTC5M_PREOPEN_START=ON only)
+    # ---------------------------------------------------------------
+    def _open_latency_mark(self, name: Optional[str], ws: Any,
+                           at: Optional[float] = None) -> None:
+        """Record one start-up latency milestone (seconds after the window
+        open), once. Flag ON only; reporting only, never raises."""
+        try:
+            lat = self.__dict__.setdefault("_open_latency", {})
+            if name is None or name in lat:
+                return
+            wst = ws.timestamp() if hasattr(ws, "timestamp") else float(ws)
+            lat[name] = round((self.clock() if at is None else at) - wst, 3)
+            if name != "armed":
+                self._log("L5_BTC5M_OPEN_LATENCY", {
+                    "milestone": name, "latency_s": dict(lat)})
+        except Exception:                                      # noqa: BLE001
+            pass
+
+    def _trade_latency(self, ws: float, rep: Mapping[str, Any],
+                       decision_utc: str) -> None:
+        """first submit (the decision that sent it) -> ack (its step
+        returned with a placed order) -> first fill -> first completed pair.
+        Flag ON only; reporting only, never raises."""
+        try:
+            if rep.get("placed"):
+                self._open_latency_mark(
+                    "first_submit", ws,
+                    at=dt.datetime.fromisoformat(decision_utc).timestamp())
+                self._open_latency_mark("first_ack", ws)
+            if rep.get("fills"):
+                self._open_latency_mark("first_fill", ws)
+            inv = self.ex.inventory(self.market) or {}
+            held = [k for k, v in inv.items()
+                    if _dec((v or {}).get("qty")) not in (None, Decimal(0))]
+            if held:
+                self._open_latency_mark("first_fill", ws)
+            if len(held) >= 2:
+                self._open_latency_mark("first_completed_pair", ws)
+        except Exception:                                      # noqa: BLE001
+            pass
+
+    def _auth_book_window(self) -> Dict[str, Any]:
+        """This market's entry in the authenticated socket ({} if none)."""
+        try:
+            bk = vars(self.t).get("ws_book")
+            if bk is None or not hasattr(bk, "window_report"):
+                return {}
+            return dict(bk.window_report(self.market) or {})
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            return {}
+
+    def _preopen_unarmed(self, ws: Any, reason: str, pf: Any,
+                         readiness: Any = None) -> Dict[str, Any]:
+        """The split path refused at the open: stay UNARMED (no fallback),
+        report it in the same shape as the full path."""
+        self._preopen_note["refused"] = reason
+        pf = dict(pf or {})
+        pf["preflight"] = "FAILED"
+        pf["checks"] = list(pf.get("checks") or ()) + [
+            {"check": "at_open:%s" % reason, "passed": False,
+             "blocking": True}]
+        self.last_preflight = pf
+        rep = {"ok": True, "preflight": "FAILED",
+               "preflight_failed": self._failed_checks(pf),
+               "preflight_attempts": [],
+               "transport_armed": False, "arm_error": None,
+               "readiness_blockers": (None if readiness is None
+                                      else readiness.get("blockers")),
+               "executor_arming_refusal": self._executor_refusal_now(),
+               "submission_budget": submission_budget(),
+               "window_start_utc": ws.isoformat(),
+               "start_mode": "PREOPEN", "preopen": self._preopen_note}
+        self._log("L5_BTC5M_START", rep)
+        return rep
+
+    def _start_preopen(self, ws: Any) -> Optional[Dict[str, Any]]:
+        """Pre-open preparation, then fresh at-open validation, then arm.
+
+        Returns the START report, or None to fall back to the unchanged
+        full path. Never submits anything; the only arming is `arm_fn`,
+        exactly as on the full path, after every at-open check passed."""
+        wst = ws.timestamp()
+        note: Dict[str, Any] = {"mode": "PREOPEN"}
+        self._preopen_note = note
+
+        def fallback(why: str) -> None:
+            note["fallback"] = why
+            return None
+
+        if self.clock() > wst - PREOPEN_MIN_LEAD_S:
+            #: a restart (or a late launch) inside the lead: nothing was
+            #: prepared for this window, so nothing is reused
+            return fallback("LATE_START_OR_RESTART")
+        tt = type(self.t)
+        if not (callable(getattr(tt, "preflight_preopen", None))
+                and callable(getattr(tt, "preflight_open_confirm", None))):
+            return fallback("TRANSPORT_UNSUPPORTED")
+        target = wst - PREOPEN_LEAD_S
+        while self.clock() < target:
+            self.sleep(min(STEP_S, target - self.clock()))
+        # ---------------- PRE-OPEN: nothing here needs an open market
+        t0 = self.clock()
+        if self.bounds_fn(self.market) is None:
+            return fallback("WINDOW_BOUNDS_UNKNOWN")
+        try:
+            pre = self.t.preflight_preopen()
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            pre = {"preflight": "PREOPEN_FAILED",
+                   "error": type(exc).__name__}
+        note["preopen_preflight"] = (pre or {}).get("preflight")
+        if (pre or {}).get("preflight") != "PREOPEN_PASSED":
+            note["preopen_failed"] = self._failed_checks(pre)
+            return fallback("PREOPEN_PREFLIGHT_FAILED")
+        rd0 = self._readiness()
+        if not rd0.get("ready"):
+            note["preopen_readiness_blockers"] = rd0.get("blockers")
+            return fallback("PREOPEN_NOT_READY")
+        wr0 = self._auth_book_window()
+        if wr0.get("subscribed_before_open") is not True:
+            return fallback("AUTH_BOOK_NOT_SUBSCRIBED_BEFORE_OPEN")
+        u0 = int(wr0.get("book_updates") or 0)
+        note["preopen"] = {"t_rel_open_s": round(t0 - wst, 3),
+                           "took_s": round(self.clock() - t0, 3),
+                           "book_updates": u0,
+                           "submission_budget": submission_budget()}
+        if self.clock() >= wst + AT_OPEN_BOOK_WAIT_S:
+            return fallback("PREOPEN_OVERRAN_OPEN")
+        # ---------------- WAIT FOR THE OPEN (no submission before it)
+        while self.clock() < wst:
+            self.sleep(min(STEP_S, wst - self.clock()))
+        t_open = self.clock()
+        # ---------------- AT OPEN: fresh, cheap, nothing reused
+        h = self.halt_fn() or {}
+        if not h.get("ok"):
+            return self._preopen_unarmed(ws, "SHARED_HALT:%s"
+                                         % h.get("reason"), pre)
+        if AUTH.operator_halt_engaged():
+            return self._preopen_unarmed(ws, "OPERATOR_HALT", pre)
+        #: THIS market's book, newer than the pre-open look (a per-market
+        #: counter, so another window's frames can never satisfy it)
+        fresh = False
+        while True:
+            wr = self._auth_book_window()
+            if int(wr.get("book_updates") or 0) > u0:
+                fresh = True
+                break
+            if self.clock() + AT_OPEN_POLL_S > t_open + AT_OPEN_BOOK_WAIT_S:
+                break
+            self.sleep(AT_OPEN_POLL_S)
+        if not fresh:
+            return fallback("BOOK_NOT_FRESH_AT_OPEN")
+        try:
+            pf = self.t.preflight_open_confirm(
+                max_preopen_age_s=PREOPEN_MAX_AGE_S)
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            rep_ = getattr(self.t, "preflight_report", None)
+            pf = dict(rep_) if isinstance(rep_, Mapping) else {}
+            pf["preflight"] = "FAILED"
+            pf["error"] = type(exc).__name__
+        if (pf or {}).get("preflight") != "PASSED":
+            failed = self._failed_checks(pf)
+            note["at_open_failed"] = failed
+            if set(failed) & AT_OPEN_IDENTITY_CHECKS:
+                return self._preopen_unarmed(ws, "MARKET_IDENTITY", pf)
+            #: closed / slow / unreadable: the full path, with its own
+            #: retry ladder, decides
+            return fallback("AT_OPEN_PREFLIGHT_FAILED")
+        try:
+            own = self._own_unaccounted()
+        except ValueError:
+            return self._preopen_unarmed(ws, "OWN_SETTLED_RESULT_UNREADABLE",
+                                         pf)
+        r = self.risk_fn(self._now(), own) or {}
+        if not r.get("ok"):
+            return self._preopen_unarmed(ws, "ACCOUNT_RISK:%s"
+                                         % r.get("reason"), pf)
+        room = _dec(r.get("loss_room_usd"))
+        cap = self.exposure_ceiling()
+        if room is None or cap is None:
+            return self._preopen_unarmed(ws, "LOSS_ROOM_UNREADABLE", pf)
+        if min(room, cap) <= 0:
+            return self._preopen_unarmed(ws, "LOSS_ROOM_EXHAUSTED", pf)
+        readiness = self._readiness()
+        if not readiness.get("ready"):
+            pf = dict(pf)
+            pf["checks"] = list(pf.get("checks") or ()) + [
+                {"check": "readiness:%s" % b, "passed": False,
+                 "blocking": True}
+                for b in readiness.get("blockers") or ()]
+            return self._preopen_unarmed(ws, "NOT_READY_AT_OPEN", pf,
+                                         readiness)
+        self.t.cancel_owner_oracle = self.ex.owns_venue_order_id
+        self.last_preflight = pf
+        armed = False
+        arm_error = None
+        try:
+            self.arm_fn(self.t)
+            armed = bool(getattr(self.t, "armed", False))
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            arm_error = "%s: %s" % (
+                getattr(exc, "reason", None) or type(exc).__name__,
+                str(getattr(exc, "detail", "") or exc)[:200])
+        if armed:
+            self._open_latency_mark("armed", ws)
+        note["at_open"] = {"took_s": round(self.clock() - t_open, 3),
+                           "book_updates": int(wr.get("book_updates") or 0)}
+        rep = {"ok": True, "preflight": "PASSED",
+               "preflight_failed": [],
+               "preflight_attempts": [{
+                   "t_in_window_s": round(self.clock() - wst, 2),
+                   "preflight": "PASSED", "failed": [], "error": None}],
+               "transport_armed": armed, "arm_error": arm_error,
+               "readiness_blockers": readiness.get("blockers"),
+               "executor_arming_refusal": self._executor_refusal_now(),
+               "submission_budget": submission_budget(),
+               "window_start_utc": ws.isoformat(),
+               "start_mode": "PREOPEN", "preopen": note,
+               "open_latency_s": dict(getattr(self, "_open_latency", {}))}
         self._log("L5_BTC5M_START", rep)
         return rep
 
@@ -5702,6 +5975,9 @@ class Session:
                     **({"settle_est": est["settle_filter"]}
                        if "settle_filter" in est else {}))
                 self.would_submit += len(rep.get("would_submit") or ())
+                if getattr(self, "_preopen_note", None) is not None:
+                    #: flag ON only: start-up latency milestones
+                    self._trade_latency(ws, rep, _decision_utc)
                 try:
                     LC.ECON.observe_step(self.market, now - ws, rep,
                                          self.ex.inventory(self.market))

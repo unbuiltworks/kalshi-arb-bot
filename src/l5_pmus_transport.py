@@ -785,6 +785,9 @@ class PmusTransport:
         #: evidence from the same venue, market and credentials; it is never
         #: consulted when the REST read succeeds.
         self.ws_book: Optional[Any] = None
+        #: the pre-open half of a split start (L5_BTC5M_PREOPEN_START); never
+        #: read by `arm()`, which accepts only `preflight_report`.
+        self.preopen_report: Optional[Dict[str, Any]] = None
         self.preflight_report: Optional[Dict[str, Any]] = None
         self.identity_probe: Dict[str, Any] = {}
         #: the venue's own execution grid, filled in by preflight(). None
@@ -1406,6 +1409,211 @@ class PmusTransport:
             "labels": ("read-only; no credential value appears anywhere in "
                        "this report"),
         }
+        self.preflight_report = report
+        if not ok:
+            raise PreflightFailed(json.dumps(report))
+        return report
+
+    # ------------------------------------------------------------------
+    # PRE-OPEN PREPARATION + AT-OPEN CONFIRMATION (L5_BTC5M_PREOPEN_START)
+    #
+    # A 5-minute market reads CLOSED/UNOPENED until its window opens, so
+    # `preflight()` cannot pass before the open, and run after the open it
+    # costs ~7.8 s (live, campaign 3). These two methods split it: the
+    # pre-open half proves everything that does not need an open market
+    # and NEVER sets `preflight_report` (so `arm()` cannot pass on it); the
+    # at-open half re-reads everything that can change -- market status
+    # and identity, account binding, positions/open orders, the fresh
+    # authenticated book -- and only it can produce a PASSED report.
+    # Used only by the runner behind the default-OFF flag.
+    # ------------------------------------------------------------------
+    PREOPEN_STATES_ACCEPTED = ("MARKET_STATE_UNOPENED", "UNOPENED",
+                               "MARKET_STATE_OPEN", "OPEN",
+                               "MARKET_STATE_CLOSED", "CLOSED")
+
+    def _preopen_market_gates(self, gate, mk: Mapping[str, Any]) -> bool:
+        _ser, _ser_re, _g_slug, _g_market = SERIES[
+            getattr(self, "series", "BTC15M")]
+        ok = gate("market_resolves", bool(mk), mk.get("slug"))
+        ok &= gate("market_slug_matches",
+                   str(mk.get("slug") or "") == str(self.market_slug or ""),
+                   mk.get("slug"))
+        ok &= gate(_g_market, _ser in str(mk.get("seriesSlug")
+                                          or mk.get("slug") or ""),
+                   mk.get("seriesSlug") or mk.get("slug"))
+        return bool(ok)
+
+    def preflight_preopen(self, *, expect_account: Optional[str] = None
+                          ) -> Dict[str, Any]:
+        """Pre-open half. Read-only, never raises, never arms, and never
+        writes `preflight_report`. Result: PREOPEN_PASSED or PREOPEN_FAILED."""
+        checks: List[Dict[str, Any]] = []
+
+        def gate(name: str, ok: bool, detail: Any = None) -> bool:
+            checks.append({"check": name, "passed": bool(ok),
+                           "detail": redact(detail) if detail is not None
+                           else None})
+            return bool(ok)
+
+        def done(ok: bool, **extra: Any) -> Dict[str, Any]:
+            rep = dict({"preflight": "PREOPEN_PASSED" if ok
+                        else "PREOPEN_FAILED",
+                        "market_slug": self.market_slug,
+                        "utc": self._now().isoformat(),
+                        "t": self._now().timestamp(),
+                        "checks": checks}, **extra)
+            self.preopen_report = rep
+            return rep
+
+        self.preopen_report = None
+        try:
+            ok = gate("credentials_present", Q1.has_credentials())
+            _ser, _ser_re, _g_slug, _g_market = SERIES[
+                getattr(self, "series", "BTC15M")]
+            ok &= gate(_g_slug, bool(_ser_re.match(self.market_slug or "")),
+                       self.market_slug)
+            if not ok:
+                return done(False)
+            acct = self.account()
+            ok &= gate("account_binding_proven",
+                       bool(self.account_binding(acct)))
+            if expect_account is not None:
+                fp = self.key_fingerprint()
+                ok &= gate("account_matches_expected",
+                           fp is not None and str(fp) == str(expect_account))
+            mk = self.market(self.market_slug) or {}
+            ok &= self._preopen_market_gates(gate, mk)
+            state = str(mk.get("state") or mk.get("status") or "").upper()
+            ok &= gate("market_state_preopen_acceptable",
+                       state in self.PREOPEN_STATES_ACCEPTED
+                       and not bool(mk.get("archived")),
+                       {"state": state or None,
+                        "archived": mk.get("archived")})
+            tick = mk.get(Q1.TICK_FIELD) or mk.get("tickSize")
+            minq = (mk.get("orderMinQuantity") or mk.get("minimumTradeQty")
+                    or mk.get("minOrderSize"))
+            ok &= gate("tick_constraint_known", tick is not None, tick)
+            ok &= gate("quantity_constraint_known", minq is not None, minq)
+            pos = self.positions()
+            oo = self.open_orders()
+            lane_ids, _notes = self._managed_lane_ids()
+            unexpected = [r for r in oo
+                          if str(r.get("id") or "").strip() not in lane_ids]
+            ok &= gate("no_unexpected_open_orders", not unexpected,
+                       {"unexpected": len(unexpected)})
+            ok &= gate("executor_starts_disarmed", self.armed is False)
+            return done(bool(ok), tick=None if tick is None else str(tick),
+                        min_qty=None if minq is None else str(minq),
+                        positions_n=len(pos or ()))
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            gate("preopen_read", False, type(exc).__name__)
+            return done(False, error=type(exc).__name__)
+
+    def preflight_open_confirm(self, *, max_preopen_age_s: float = 60.0
+                               ) -> Dict[str, Any]:
+        """At-open half: FRESH reads of everything that can change since the
+        pre-open half, without the REST book retry ladder (the book is taken
+        from the authenticated socket, which must have subscribed before the
+        open and be fresh and OPEN for this very slug). Sets
+        `preflight_report` (PASSED or FAILED) exactly like `preflight()`,
+        and raises PreflightFailed on any failure."""
+        checks: List[Dict[str, Any]] = []
+
+        def gate(name: str, ok: bool, detail: Any = None) -> bool:
+            checks.append({"check": name, "passed": bool(ok),
+                           "detail": redact(detail) if detail is not None
+                           else None})
+            return bool(ok)
+
+        def fail_with(name: str, detail: Any) -> None:
+            gate(name, False, detail)
+            rep = {"preflight": "FAILED", "checks": checks,
+                   "mode": "AT_OPEN_CONFIRM",
+                   "market_slug": self.market_slug,
+                   "armed_after_preflight": False}
+            self.preflight_report = rep
+            raise PreflightFailed(json.dumps(rep))
+
+        self.preflight_report = None
+        pre = getattr(self, "preopen_report", None) or {}
+        age = None
+        try:
+            age = self._now().timestamp() - float(pre.get("t"))
+        except (TypeError, ValueError):
+            age = None
+        if not (pre.get("preflight") == "PREOPEN_PASSED"
+                and pre.get("market_slug") == self.market_slug
+                and age is not None and 0 <= age <= float(max_preopen_age_s)):
+            fail_with("preopen_report_fresh_for_this_market",
+                      {"preopen": pre.get("preflight"),
+                       "slug": pre.get("market_slug"), "age_s": age})
+        ok = gate("credentials_present", Q1.has_credentials())
+        try:
+            mk = self.market(self.market_slug) or {}
+        except Exception as exc:                               # noqa: BLE001
+            fail_with("market_readable", type(exc).__name__)
+        ok &= self._preopen_market_gates(gate, mk)
+        state = str(mk.get("state") or mk.get("status") or "")
+        live = state.upper().endswith("OPEN") and "UNOPENED" not in \
+            state.upper()
+        if not live and ("active" in mk or "closed" in mk):
+            live = bool(mk.get("active")) and not bool(mk.get("closed")) \
+                and not bool(mk.get("archived"))
+        ok &= gate("market_open_tradable", live, {"state": state or None})
+        tick = mk.get(Q1.TICK_FIELD) or mk.get("tickSize")
+        minq = (mk.get("orderMinQuantity") or mk.get("minimumTradeQty")
+                or mk.get("minOrderSize"))
+        ok &= gate("tick_constraint_unchanged",
+                   tick is not None and str(tick) == pre.get("tick"), tick)
+        ok &= gate("quantity_constraint_unchanged",
+                   minq is not None and str(minq) == pre.get("min_qty"), minq)
+        if ok:
+            self.tick_size = _as_decimal(tick)
+            self.quantity_increment = _as_decimal(minq)
+        try:
+            acct = self.account()
+        except Exception as exc:                               # noqa: BLE001
+            fail_with("account_readable", type(exc).__name__)
+        ok &= gate("account_binding_proven",
+                   bool(self.account_binding(acct)))
+        # the book: the authenticated socket's own readiness for THIS slug
+        src = self.ws_book
+        rd: Dict[str, Any] = {}
+        try:
+            if src is not None and hasattr(src, "readiness"):
+                rd = dict(src.readiness(self.market_slug,
+                                        WS_BOOK_FALLBACK_MAX_AGE_S) or {})
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            rd = {"ok": False, "reason": type(exc).__name__}
+        ok &= gate("auth_book_ready_for_this_market",
+                   bool(rd.get("ok")) and rd.get("slug") in
+                   (None, self.market_slug),
+                   {"reason": rd.get("reason"),
+                    "book_updates": rd.get("book_updates")})
+        try:
+            pos = self.positions()
+            oo = self.open_orders()
+        except Exception as exc:                               # noqa: BLE001
+            fail_with("positions_readable", type(exc).__name__)
+        lane_ids, lane_notes = self._managed_lane_ids() if oo else (set(), [])
+        unexpected = [r for r in oo
+                      if str(r.get("id") or "").strip() not in lane_ids]
+        ok &= gate("no_unexpected_open_orders", not unexpected,
+                   {"unexpected": len(unexpected), "venue_open": len(oo)})
+        ok &= gate("executor_starts_disarmed", self.armed is False)
+        report = {"preflight": "PASSED" if ok else "FAILED",
+                  "mode": "AT_OPEN_CONFIRM",
+                  "utc": self._now().isoformat(),
+                  "market_slug": self.market_slug, "checks": checks,
+                  "worst_case": self.worst_case_from_venue(mk),
+                  "identity_probe": self.identity_probe,
+                  "preopen_age_s": round(age, 3),
+                  "positions_n": len(pos or ()),
+                  "armed_after_preflight": False}
         self.preflight_report = report
         if not ok:
             raise PreflightFailed(json.dumps(report))
