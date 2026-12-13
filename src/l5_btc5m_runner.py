@@ -409,6 +409,21 @@ def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
         return {"winwin_dyn": {"error": type(exc).__name__}}
 
 
+def winwin_open_filter_step_fields(rep: Any) -> Dict[str, Any]:
+    """OPENING FAST-MOVE FILTER trace on the STEP line. LOGGING ONLY.
+    Present only when L5_BTC5M_OPEN_FASTMOVE_FILTER=ON (the executor then
+    writes `open_fastmove` into report["winwin"]); otherwise the STEP record
+    is byte-identical. Never raises."""
+    try:
+        tr = rep.get("winwin") if isinstance(rep, Mapping) else None
+        if not isinstance(tr, Mapping) or "open_fastmove" not in tr:
+            return {}
+        return {"winwin_open_filter": {"decision": _sle_plain(tr.get("why")),
+                                       **_sle_plain(tr["open_fastmove"])}}
+    except Exception as exc:                            # noqa: BLE001
+        return {"winwin_open_filter": {"error": type(exc).__name__}}
+
+
 def winwin_trace_step_fields(rep: Any, state: Optional[Dict[str, Any]] = None,
                              market: Any = None, now: Any = None,
                              book: Any = None) -> Dict[str, Any]:
@@ -5938,6 +5953,7 @@ class Session:
                     #: unless the two-sided Win-Win set step wrote them)
                     **winwin_set_step_fields(rep),
                     **winwin_dyn_step_fields(rep),
+                    **winwin_open_filter_step_fields(rep),
                     #: PROFIT A/B/C arm, lock and accumulation traces
                     #: (logging only; absent when unset: byte-identical)
                     **profit_trace_step_fields(rep),
