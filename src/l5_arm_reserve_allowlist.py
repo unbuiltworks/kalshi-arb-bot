@@ -78,6 +78,105 @@ OWN_PENDING_GRACE_S = 600.0
 #: than this (rounding); a larger reserve is a ledger/venue mismatch
 OWN_PENDING_TOLERANCE_USD = Decimal("0.01")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+#: POSITIONS_LAGGING AS TRANSIENT (opt-in, default OFF). The publisher
+#: (`l5_account_journal.build_snapshot`) raises the ALERT
+#: `POSITIONS_LAGGING:<n>` while the venue /positions net differs from the
+#: net of the trade-history fills its journal has paged in, for up to its
+#: POSITION_GRACE_S (900 s); past that it becomes the REASON
+#: `POSITION_MISMATCH` (which still refuses here). Right after this lane's own
+#: fills/settlements /positions moves before the journal pages the fill in.
+#: With the flag set, a lag alert is accepted ONLY when: it is the ONLY
+#: alert; reconciliation.positions is evaluated, its mismatch_count equals
+#: <n> and its mismatch list is complete; every lagging market has a readable
+#: journal net and is in `own_pending` (this campaign's own fills / open
+#: order / just-settled window, with a readable worst case already counted
+#: against the loss room); and each market has been lagging, as first seen by
+#: this process, no longer than the grace below. Anything else refuses
+#: exactly as before. Nothing here changes a number or the snapshot.
+POSITIONS_LAGGING_ENV = "L5_ALLOWLIST_POSITIONS_LAGGING_TRANSIENT"
+POSITIONS_LAGGING_GRACE_ENV = "L5_ALLOWLIST_POSITIONS_LAGGING_GRACE_S"
+POSITIONS_LAGGING_GRACE_S = 180.0
+POSITIONS_LAGGING_GRACE_MAX_S = 600.0
+#: {market: first time this process saw it lagging}; cleared when no alert
+_LAG_FIRST_SEEN: Dict[str, dt.datetime] = {}
+_LAG_RE = re.compile(r"^POSITIONS_LAGGING:([1-9][0-9]*)$")
+
+
+def _lag_grace_s(e: Mapping[str, str]) -> float:
+    raw = str(e.get(POSITIONS_LAGGING_GRACE_ENV, "") or "").strip()
+    if not raw:
+        return POSITIONS_LAGGING_GRACE_S
+    try:
+        g = float(raw)
+    except ValueError:
+        return 0.0
+    if not (g > 0):
+        return 0.0
+    return min(g, POSITIONS_LAGGING_GRACE_MAX_S)
+
+
+def _positions_lagging_transient(alerts: List[Any], rec: Mapping[str, Any],
+                                 own_pending: Optional[Mapping[str, Any]],
+                                 now: dt.datetime,
+                                 env: Optional[Mapping[str, str]]
+                                 ) -> Optional[Dict[str, Any]]:
+    """None when the flag is off or the alerts are not a lone lag alert
+    (strict); else {"ok": bool, "why"|"markets": ...}."""
+    e = os.environ if env is None else env
+    if str(e.get(POSITIONS_LAGGING_ENV, "") or "").strip() != "1":
+        return None
+    if len(alerts) != 1 or not isinstance(alerts[0], str):
+        return None
+    mt = _LAG_RE.match(alerts[0])
+    if not mt:
+        return None
+    n = int(mt.group(1))
+
+    def bad(why: str, **kw: Any) -> Dict[str, Any]:
+        return dict({"ok": False, "why": why}, **kw)
+
+    grace = _lag_grace_s(e)
+    if grace <= 0:
+        return bad("GRACE_UNREADABLE")
+    if now.tzinfo is None:
+        return bad("NOW_NAIVE")
+    pos = rec.get("positions")
+    if not isinstance(pos, Mapping) or pos.get("evaluated") is not True:
+        return bad("POSITIONS_UNREADABLE")
+    mm = pos.get("mismatches")
+    cnt = pos.get("mismatch_count")
+    if isinstance(cnt, bool) or cnt != n or not isinstance(mm, list) \
+            or len(mm) != n:
+        return bad("MISMATCH_LIST_INCOMPLETE")
+    lane = own_pending if isinstance(own_pending, Mapping) else {}
+    markets: List[str] = []
+    for row in mm:
+        m = row.get("market") if isinstance(row, Mapping) else None
+        if not isinstance(m, str) or not m or m in markets:
+            return bad("MISMATCH_ROW_UNREADABLE")
+        if row.get("journal_net") is None or \
+                _dec(row.get("journal_net")) is None or \
+                _dec(row.get("venue_net")) is None:
+            return bad("JOURNAL_NET_UNREADABLE", market=m[:80])
+        info = lane.get(m)
+        w = _dec(info.get("worst_case_usd")) \
+            if isinstance(info, Mapping) else None
+        if w is None or w < 0:
+            return bad("NOT_OWN_RECENT_MARKET", market=m[:80])
+        markets.append(m)
+    for m in list(_LAG_FIRST_SEEN):
+        if m not in markets:
+            del _LAG_FIRST_SEEN[m]
+    ages: Dict[str, float] = {}
+    for m in markets:
+        first = _LAG_FIRST_SEEN.setdefault(m, now)
+        age = (now - first).total_seconds()
+        ages[m[:80]] = round(age, 1)
+        if age > grace:
+            return bad("PAST_GRACE", market=m[:80], age_s=round(age, 1),
+                       grace_s=grace)
+    return {"ok": True, "markets": ages, "grace_s": grace}
 _SLUG_TS = re.compile(r"-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})z$")
 
 
@@ -220,8 +319,17 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
     reasons, alerts = rec.get("reasons"), rec.get("alerts")
     if not isinstance(reasons, list) or reasons:
         return _no("REASONS_PRESENT", **base)
-    if not isinstance(alerts, list) or alerts:
+    if not isinstance(alerts, list):
         return _no("ALERTS_PRESENT", **base)
+    if alerts:
+        lag = _positions_lagging_transient(alerts, rec, own_pending, now, env)
+        if lag is None:
+            return _no("ALERTS_PRESENT", **base)
+        if not lag.get("ok"):
+            return _no("ALERTS_PRESENT", positions_lagging=lag, **base)
+        base["positions_lagging"] = lag
+    else:
+        _LAG_FIRST_SEEN.clear()
     if rs.get("unquantified_markets") != 0:
         return _no("UNQUANTIFIED_PRESENT", **base)
     items: List[Mapping[str, Any]] = al["items"]
