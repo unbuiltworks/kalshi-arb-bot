@@ -625,8 +625,11 @@ def c_target(side, book, t, cfg):
 LOSSCAP_ENV = "L5_BTC5M_LOSSCAP_COMPLETION"
 LOSSCAP_PARAMS_ENV = "L5_BTC5M_LOSSCAP_PARAMS"
 LOSSCAP_MODES = ("OFF", "BREAKEVEN", "EV")
-LOSSCAP_DEFAULTS = {"cap": D("1.00"), "ev_margin": D("0.01"), "max_p_age_s": D("10")}
-LOSSCAP_BOUNDS = {"cap": (D("0.50"), D("1.00")), "ev_margin": (ZERO, D("0.05")), "max_p_age_s": (ZERO, D("60"))}
+LOSSCAP_DEFAULTS = {"cap": D("1.00"), "ev_margin": D("0.01"), "max_p_age_s": D("10"), "haircut": D("0.028")}
+#: haircut: adverse-selection haircut on the mid-implied probability, read only by the BASE2 payoff completion
+#: (src/l5_btc5m_base2.payoff_completion)
+LOSSCAP_BOUNDS = {"cap": (D("0.50"), D("1.00")), "ev_margin": (ZERO, D("0.05")), "max_p_age_s": (ZERO, D("60")),
+                  "haircut": (ZERO, D("0.10"))}
 
 
 def losscap_config(env=None):
