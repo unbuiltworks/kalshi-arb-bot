@@ -387,7 +387,7 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits
 # HYSTERESIS: a resting own order is kept instead of re-pegged when the chosen price is within
 # `hysteresis_ticks` of it and its EV loss is below `min_improve_usd` (each cancel costs a confirmed-cancel step).
 ENGINE_ENV = "L5_BTC5M_C6_INTEGRATED"
-ENGINE_DEFAULTS = {"replenish": "OFF", "open_guard": "OFF", "hysteresis_ticks": D("1"), "min_improve_usd": D("0.002"),
+ENGINE_DEFAULTS = {"replenish": "OFF", "rest_scoring": "OFF", "momentum": D("0.5"), "hysteresis_ticks": D("1"), "min_improve_usd": D("0.002"),
                    "fill_adverse_ticks": D("1")}
 
 
@@ -412,7 +412,7 @@ def engine_config(env=None):
             for k, v in doc.items():
                 if k not in ENGINE_DEFAULTS or isinstance(v, bool):
                     return INVALID
-                if k in ("replenish", "open_guard"):
+                if k in ("replenish", "rest_scoring"):
                     if v not in ("ON", "OFF"):
                         return INVALID
                     out[k] = v
@@ -451,6 +451,31 @@ def action_ev(side, px, q, book, t, fee, dcfg, prob_fn=None):
     return pf * q * edge, {"p_hat": str(p), "edge_if_filled": str(edge), "p_fill": str(pf)}
 
 
+def rest_value(side, px, q, book, t, fee, dcfg, fast_move=None, prob_fn=None):
+    """value of HOLDING a resting maker bid on `side` at `px` (CANCEL is worth 0; the queue position it would
+    lose is the hold value itself, since a fresh order starts at the back of the queue).
+      move_side  signed mid change of `side` over the filter lookback (UP move from the filter; DOWN = -UP)
+      toward     a fall of the side's price moves the market TOWARD our bid: fills become likely and, given a
+                 fill, the price has kept going: the fill-conditional value is lowered by momentum*|move|
+                 (momentum 0.5: halfway between a random walk (0) and full continuation (1); not fitted)
+      away       a rise moves the market away: fill probability falls (offset grows), no extra haircut, so
+                 HOLD keeps its cheap queue position (a favourable fill, if it comes, is kept)
+    HOLD value = P_fill(offset, seconds left) * q * (p_hat - haircut - fill_adverse - momentum*toward - px - fee).
+    The floor is not scored; inventory enters through the limits each action must pass."""
+    prob_fn = prob_fn or ESTIMATORS[dcfg["estimator"]]
+    p, b = prob_fn(side, book), WW.bid_of(side, book)
+    if p is None or b is None or px is None:
+        return None, {"why": "UNREADABLE"}
+    mv = WW._d((fast_move or {}).get("signed_move")) or ZERO
+    ms = mv if side == UP else -mv
+    toward = -ms if ms < 0 else ZERO
+    edge = p - dcfg["adverse_haircut"] - dcfg["fill_adverse_ticks"] * TICK - dcfg["momentum"] * toward - px - fee
+    pf = fill_prob(b - px, D("300") - t)
+    hv = pf * q * edge
+    return hv, {"price": str(px), "qty": str(q), "move_side": str(ms), "toward": str(toward),
+                "edge_if_filled": str(edge), "p_fill": str(pf), "hold_value": str(hv)}
+
+
 def choose(cands, own, dcfg):
     """per side: the best candidate by EV (BASE kept unless out-scored; feature candidates need EV >
     ev_margin*q, else HOLD), then hysteresis against the resting own order. Pure; returns (picks, trace)."""
@@ -480,11 +505,8 @@ def choose(cands, own, dcfg):
 def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=None, own=None, cap_usd=None,
            prob_fn=None, fast_move=None):
     """(orders, trace): the single action list of the C6 integrated engine (see the block comment above).
-    OPEN GUARD (param open_guard ON, default OFF; needs the opening fast-move filter's per-step reading in
-    `fast_move`): the opening action covers the whole life of the resting opening orders, not only their
-    admission. While flat (no fill yet) and the filter reads a fast move, CANCEL beats HOLD for a resting
-    opening order: the engine returns no order, so the executor withdraws them by exact id (confirmed before
-    anything new). Once any leg has filled the guard never applies (completion is never blocked)."""
+    REST SCORING (param rest_scoring ON, default OFF): every resting own order is re-scored on each decision
+    as HOLD vs CANCEL vs REPRICE, not by a blanket volatility rule. See `rest_value`."""
     from src import l5_btc5m_be_completion as BE
     t = WW._d(t_in_window_s)
     tr = {"engine": True, "dynamic_inventory": True}
@@ -492,12 +514,6 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
         tr["why"] = "BOOK_OR_TIME_UNREADABLE"
         return [], tr
     f = cfg.get("maker_fee_per_share") or ZERO
-    if (dcfg.get("open_guard") == "ON" and isinstance(fast_move, dict) and fast_move.get("skip")
-            and fast_move.get("why") == "FAST_MOVE" and qty[UP] == 0 and qty[DOWN] == 0 and not fills):
-        tr["why"] = "OPEN_GUARD_CANCEL"
-        tr["open_guard"] = {"move": fast_move.get("move"), "threshold": fast_move.get("threshold"),
-                            "resting_open": len(own or [])}
-        return [], tr
     own_l = [(sd, WW._d(q) or ZERO, WW._d(p)) for sd, q, p in (own or [])]
     own_d = {sd: (q, p) for sd, q, p in own_l if p is not None}
     cands = []
@@ -536,6 +552,21 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
             ev_k, _ = action_ev(c["side"], r[1], min(r[0], c["qty"]), book, t, f, dcfg, prob_fn)
             c["ev_loss_keep"] = None if ev_k is None else c["ev"] - ev_k
     picks, ctr = choose(cands, own_d, dcfg)
+    if dcfg.get("rest_scoring") == "ON":
+        rs = {}
+        for s_, (rq, rp) in own_d.items():
+            hv, d_ = rest_value(s_, rp, rq, book, t, f, dcfg, fast_move, prob_fn)
+            rs[s_] = d_
+            pk = picks.get(s_)
+            keeping = pk is not None and pk["price"] == rp
+            if keeping and hv is not None and hv < -dcfg["min_improve_usd"]:
+                # HOLD is worth less than CANCEL (0) by more than the queue-reset margin: withdraw it
+                del picks[s_]
+                ctr[s_] = "CANCEL_REST_SCORED"
+                d_["decision"] = "CANCEL"
+            else:
+                d_["decision"] = "HOLD" if keeping else ("REPRICE" if pk is not None else "CANCEL_NO_CANDIDATE")
+        tr["rest_scoring"] = rs
     tr["choice"] = ctr
     tr["candidates"] = [{"side": c["side"], "kind": c["kind"], "src": c["src"], "price": str(c["price"]),
                          "qty": str(c["qty"]), "ev": None if c["ev"] is None else str(c["ev"]),

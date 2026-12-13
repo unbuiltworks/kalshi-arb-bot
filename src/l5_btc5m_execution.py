@@ -5858,6 +5858,10 @@ class Btc5mExecutor:
         hist[market] = h
         move = max(abs(mid - m) for _t, m in h)
         warm = prev is None
+        if (os.environ.get("L5_BTC5M_C6_INTEGRATED") or "").strip() == "ON":
+            #: C6 engine input (rest scoring): signed UP-mid change over the
+            #: lookback (now - oldest sample kept); trace only otherwise
+            out["signed_move"] = _s(mid - h[0][1])
         out.update(move=_s(move), samples=len(h), skip=warm or move > thr,
                    why="WARMUP" if warm else "FAST_MOVE" if move > thr else "OK")
         return out

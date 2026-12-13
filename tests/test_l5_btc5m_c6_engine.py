@@ -160,18 +160,31 @@ def test_engine_off_byte_identical_to_base(tmp_path, monkeypatch, name):
     assert T.fingerprint(sim, rep, r) == T.GOLDEN[name]
 
 
-# ------------------------------------------------------------------ open guard (resting-open lifetime)
-def test_open_guard_unit():
-    fm = {"skip": True, "why": "FAST_MOVE", "move": "0.10", "threshold": "0.07"}
-    kw = dict(qty=dict(Z), cost=dict(Z), pending=[], fills=[], book={"bid": D("0.49"), "ask": D("0.51")},
-              t_in_window_s=20, cfg=CFG, limits=LIM, own=[("UP", D("0.5"), D("0.45"))], fast_move=fm)
-    out, tr = DI.engine(dcfg=ecfg(open_guard="ON"), **kw)
-    assert out == [] and tr["why"] == "OPEN_GUARD_CANCEL"
-    out, tr = DI.engine(dcfg=ecfg(), **kw)                                  # guard OFF: unchanged
-    assert tr["why"] != "OPEN_GUARD_CANCEL"
-    kw["qty"], kw["cost"] = {"UP": D("0.5"), "DOWN": Z0}, {"UP": D("0.22"), "DOWN": Z0}
-    out, tr = DI.engine(dcfg=ecfg(open_guard="ON"), **kw)                   # a leg filled: never applies
-    assert tr["why"] != "OPEN_GUARD_CANCEL"
+# ------------------------------------------------------------------ rest scoring (hold / cancel / reprice)
+def test_rest_value_depends_on_move_direction():
+    c = ecfg(rest_scoring="ON")
+    book = {"bid": D("0.53"), "ask": D("0.55")}            # UP mid 0.54, DOWN mid 0.46
+    # DOWN bid resting at 0.45; UP just rose 0.08 -> DOWN fell toward our bid
+    hv_t, d_t = DI.rest_value("DOWN", D("0.45"), D("0.5"), book, D("30"), Z0, c, {"signed_move": "0.08"})
+    hv_0, _ = DI.rest_value("DOWN", D("0.45"), D("0.5"), book, D("30"), Z0, c, {"signed_move": "0"})
+    assert D(d_t["toward"]) == D("0.08") and hv_t < hv_0 and hv_t < 0
+    # UP bid resting at 0.45: the same move is AWAY from it -> no extra haircut, value unchanged by the move
+    hv_a, d_a = DI.rest_value("UP", D("0.45"), D("0.5"), book, D("30"), Z0, c, {"signed_move": "0.08"})
+    hv_a0, _ = DI.rest_value("UP", D("0.45"), D("0.5"), book, D("30"), Z0, c, {"signed_move": "0"})
+    assert D(d_a["toward"]) == 0 and hv_a == hv_a0
+
+
+def test_rest_scoring_off_by_default_and_no_blanket_cancel():
+    c = ecfg()
+    assert c["rest_scoring"] == "OFF"
+    # a fast move AWAY from both? (only one side can be away) -> the away side is held, not cancelled
+    kw = dict(qty=dict(Z), cost=dict(Z), pending=[], fills=[], book={"bid": D("0.53"), "ask": D("0.55")},
+              t_in_window_s=30, cfg=CFG, limits=LIM, own=[("UP", D("0.5"), D("0.45")), ("DOWN", D("0.5"), D("0.45"))],
+              fast_move={"skip": True, "why": "FAST_MOVE", "signed_move": "0.08"})
+    out, tr = DI.engine(dcfg=ecfg(rest_scoring="ON"), **kw)
+    rs = tr["rest_scoring"]
+    assert rs["DOWN"]["decision"] in ("CANCEL", "CANCEL_NO_CANDIDATE", "REPRICE")
+    assert rs["UP"]["decision"] != "CANCEL"
 
 
 def drift_up(t):
@@ -179,7 +192,7 @@ def drift_up(t):
     return {"bid": mid - D("0.01"), "ask": mid + D("0.01"), "age_s": 0.1}
 
 
-def test_open_guard_cancels_resting_open_before_the_fast_move_fills_it(tmp_path, monkeypatch):
+def test_rest_scoring_withdraws_the_side_the_move_runs_toward(tmp_path, monkeypatch):
     extra = {"L5_BTC5M_OPEN_FASTMOVE_FILTER": "ON",
              "L5_BTC5M_OPEN_FASTMOVE_PARAMS": json.dumps({"threshold": 0.03, "lookback_s": 15})}
     a = tmp_path / "off"
@@ -188,12 +201,14 @@ def test_open_guard_cancels_resting_open_before_the_fast_move_fills_it(tmp_path,
     b = tmp_path / "on"
     b.mkdir()
     sim1, _, log1, _ = run_engine(b, monkeypatch, drift_up, extra=dict(
-        extra, L5_BTC5M_C6_INTEGRATED_PARAMS=json.dumps({"open_guard": "ON"})))
-    first_fill = lambda lg: next((e for e in lg if e[0] == "fill"), None)
-    assert first_fill(log0) is not None                      # without the guard the resting open is picked off
-    guard = [s for s in sim1.steps() if (s.get("winwin_dyn") or {}).get("why") == "OPEN_GUARD_CANCEL"]
-    assert guard
-    i_guard = next(i for i, e in enumerate(log1) if e[0] == "cancel")
-    f1 = first_fill(log1)
-    assert f1 is None or log1.index(f1) > i_guard
+        extra, L5_BTC5M_C6_INTEGRATED_PARAMS=json.dumps({"rest_scoring": "ON"})))
+    fills0 = [e for e in log0 if e[0] == "fill"]
+    assert fills0                                            # without scoring the DOWN open is picked off
+    side = {e[1]: e[2] for e in log1 if e[0] == "submit"}
+    scored = [s for s in sim1.steps() if "CANCEL_REST_SCORED" in json.dumps(s.get("winwin_dyn") or {})]
+    assert scored
+    cx = [e for e in log1 if e[0] == "cancel"]
+    assert cx and side[cx[0][1]] == "DOWN"                    # the side the move runs toward
+    first = next((i for i, e in enumerate(log1) if e[0] == "fill" and side.get(e[1]) == "DOWN"), None)
+    assert first is None or first > log1.index(cx[0])
     T.assert_cancel_confirmed_before_replace(log1)

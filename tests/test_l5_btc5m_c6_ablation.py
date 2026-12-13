@@ -25,8 +25,8 @@ LAT = {"L5_BTC5M_STEP_PERIOD_S": "2", "L5_BTC5M_STEP_ACCOUNT_SNAPSHOT": "ON"}
 ENG = {"L5_BTC5M_C6_INTEGRATED": "ON"}
 BE = {"L5_BTC5M_BE_COMPLETION": "ON"}
 REP = {"L5_BTC5M_C6_INTEGRATED_PARAMS": json.dumps({"replenish": "ON"})}
-GUARD = {"L5_BTC5M_C6_INTEGRATED_PARAMS": json.dumps({"open_guard": "ON"})}
-REP_GUARD = {"L5_BTC5M_C6_INTEGRATED_PARAMS": json.dumps({"replenish": "ON", "open_guard": "ON"})}
+GUARD = {"L5_BTC5M_C6_INTEGRATED_PARAMS": json.dumps({"rest_scoring": "ON"})}
+REP_GUARD = {"L5_BTC5M_C6_INTEGRATED_PARAMS": json.dumps({"replenish": "ON", "rest_scoring": "ON"})}
 
 
 def arm(*parts):
@@ -40,7 +40,7 @@ ARMS = {"C5": arm(), "C5+LAT": arm(LAT), "C5+ENGINE0": arm(ENG),
         "C5+BE": arm(ENG, BE), "C5+REP": arm(ENG, REP),
         "C5+LAT+BE": arm(LAT, ENG, BE), "C5+LAT+REP": arm(LAT, ENG, REP), "C5+BE+REP": arm(ENG, BE, REP),
         "C5+LAT+BE+REP": arm(LAT, ENG, BE, REP),
-        "C5+GUARD": arm(ENG, GUARD), "C5+LAT+BE+REP+GUARD": arm(LAT, ENG, BE, REP_GUARD)}
+        "C5+REST": arm(ENG, GUARD), "C5+LAT+BE+REP+REST": arm(LAT, ENG, BE, REP_GUARD)}
 
 
 def tape(rows):
@@ -144,7 +144,31 @@ def measure(tmp_path, mp, path, settle, env, pessimistic=False):
     return {"traded": bool(fills), "net": net, "initial_pair_profit": ipp, "initial_inventory_net": init_net,
             "accumulation_incremental": net - init_net, "matched_profit": matched, "residual_pnl": net - matched,
             "capital_utilisation": peak / D("2.00"), "steps": len(steps), "steps_blocked": blocked,
-            "submits": len(sent), "cancels": cancels, "reprices": reprices}
+            "submits": len(sent), "cancels": cancels, "reprices": reprices,
+            "settle_px": settle,
+            "fills": [[f[0], str(f[1]), str(f[2])] for f in fills],
+            #: the simulated venue applies fills only when the book is read, never between a cancel and its
+            #: confirmation, so this is 0 by construction here; it is measured on recorder tapes / live
+            "fills_during_cancel_in_flight": 0,
+            "event_to_cancel_confirm_s": None}
+
+
+def prevented(base, armr):
+    """fills present in the C5 run but not in the arm's: (adverse prevented, profitable sacrificed), each
+    as (count, settlement P&L of those fills) -- a fill pays 1 - px if its side won, else -px."""
+    from collections import Counter
+    b = Counter((s, p, q) for s, q, p in base["fills"])
+    a = Counter((s, p, q) for s, q, p in armr["fills"])
+    up = base["settle_px"] == "1"
+    adv, prof = [D(0), D(0)], [D(0), D(0)]
+    for (s, p, q), n in (b - a).items():
+        won = (s == "UP") == up
+        v = n * D(q) * ((1 - D(p)) if won else -D(p))
+        tgt = prof if won else adv
+        tgt[0] += n
+        tgt[1] += v
+    return {"adverse_prevented_n": str(adv[0]), "adverse_prevented_usd": str(-adv[1]),
+            "profitable_sacrificed_n": str(prof[0]), "profitable_sacrificed_usd": str(prof[1])}
 
 
 @pytest.mark.parametrize("arm_name", ["C5", "C5+LAT+BE+REP"])
@@ -165,4 +189,9 @@ def test_ablation_full(tmp_path, monkeypatch):
                 r = measure(sub, monkeypatch, path, px, env, pessimistic=pess)
                 res.append(dict({k: (str(v) if isinstance(v, D) else v) for k, v in r.items()},
                                 window=wname, arm=aname, fill_model="PESSIMISTIC" if pess else "CENTRAL"))
+    for r in res:
+        b = next(x for x in res if x["window"] == r["window"] and x["arm"] == "C5"
+                 and x["fill_model"] == r["fill_model"])
+        r.update(prevented(b, r))
+        r["incremental_net_vs_C5"] = str(D(r["net"]) - D(b["net"]))
     Path(os.environ["L5_C6_ABLATION_OUT"]).write_text(json.dumps(res, indent=0))
