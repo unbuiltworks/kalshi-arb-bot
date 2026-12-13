@@ -930,9 +930,21 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     # the heavy side (more filled + pending, own excluded) is never quoted -- no averaging down before the
     # pair is locked; only the light side completes the gap. Balanced totals (flat open, equal partials)
     # have no heavy side and still quote both. Once established: unchanged full accumulation.
+    # PARTIAL-PAIR GATE (2026-12-13): partial fills can leave matched qty below add_qty with an imbalance
+    # >= min_qty forever. Established iff (a) the legacy shape rule OR filled matched >= min_qty (minimum
+    # executable size), AND (b) the FILLED inventory's settlement floor min(qty) - all-in cost (fills incl.
+    # fees) is > 0 -- an unprofitable pair, full or partial, never unlocks, nor does a profitable matched lot
+    # whose residual makes the floor <= 0 -- AND (c) the worst-subset risk of the filled inventory with every
+    # outstanding non-own order is within limits. Stateless: recomputed from the ledger every step.
     m = min(qty[UP], qty[DOWN])
-    est = m >= cfg["add_qty"] or (m > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"])
+    floor_f = m - (cost[UP] + cost[DOWN])
+    shape = m >= cfg["add_qty"] or (m > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"]) \
+        or m >= cfg["min_qty"]
+    risk0 = subset_risk(qty, cost, list(pending), limits)["ok"] if shape and floor_f > 0 else False
+    est = shape and floor_f > 0 and risk0
     tr["initial_pair"] = "ESTABLISHED" if est else "PENDING"
+    tr["initial_pair_gate"] = {"matched": str(m), "filled_floor": str(floor_f), "shape": shape,
+                               "risk_ok": risk0}
     held = [] if est else [s for s in SIDES if tot[s] > tot[DOWN if s == UP else UP]]
     if held:
         tr["refused"] = {s: "INITIAL_PAIR_FIRST" for s in held}

@@ -1,7 +1,8 @@
 """INITIAL PAIR FIRST for the two-sided Win-Win PAIR mode ({"phased": 2,
 "two_sided_open": true}).
 
-Before the initial pair is established from FILLED inventory
+Before the initial pair is established from FILLED inventory (since 2026-12-13 also
+filled floor > 0 and worst-subset risk ok: tests/test_l5_btc5m_partialpair_gate.py)
 (min(qty) >= add_qty, or min(qty) > 0 with |qty[UP] - qty[DOWN]| < min_qty)
 the heavy side (more filled + pending) is never quoted: no averaging down
 before the pair is locked. Only the light side quotes the gap at the
@@ -260,7 +261,13 @@ def test_unit_heavy_side_suppressed_until_established():
     # established (one full lot matched) and imbalanced: identical to the pre-change policy
     old = _old_module()
     if old is not None:
+        # partial-pair gate (2026-12-13): this full-lot state has filled floor 0.5 - 0.85 < 0, so it
+        # no longer unlocks; a profitable full-lot state (floor 0.5 - 0.45 > 0) is identical to pre-change
         q, c = {"UP": D("1.0"), "DOWN": D("0.5")}, {"UP": D("0.70"), "DOWN": D("0.15")}
+        _o, _t = WW.propose_set(qty=q, cost=c, pending=[], fills=[], book=book, t_in_window_s=30, cfg=CFG,
+                                cap_usd=D("2"), limits=dict(LIM, unmatched_usd=D("2"), window_loss_usd=D("2")))
+        assert _t["initial_pair"] == "PENDING"
+        q, c = {"UP": D("1.0"), "DOWN": D("0.5")}, {"UP": D("0.30"), "DOWN": D("0.15")}
         kw = dict(qty=q, cost=c, pending=[], fills=[], book=book, t_in_window_s=30,
                   cap_usd=D("2"), limits=dict(LIM, unmatched_usd=D("2"), window_loss_usd=D("2")))
         new_out, new_tr = WW.propose_set(cfg=CFG, **kw)

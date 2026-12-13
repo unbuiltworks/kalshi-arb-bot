@@ -109,8 +109,9 @@ def test_propose_set_shrinks_or_drops_a_set_that_would_breach():
     cfg = WW.config({WW.PARAMS_ENV: TWO})
     # an ESTABLISHED, imbalanced inventory (pre-pair, the heavy side is not quoted at all:
     # tests/test_l5_btc5m_pairfirst.py)
+    # (partial-pair gate 2026-12-13: established also needs filled floor > 0, so costs 0.45 / 0.04)
     q = {"UP": D("1.0"), "DOWN": D("0.5")}
-    c = {"UP": D("0.65"), "DOWN": D("0.15")}
+    c = {"UP": D("0.45"), "DOWN": D("0.04")}
     out, tr = WW.propose_set(qty=q, cost=c, pending=[], fills=[],
                              book={"bid": "0.55", "ask": "0.57"},
                              t_in_window_s=30, cfg=cfg, cap_usd=D("2"),
