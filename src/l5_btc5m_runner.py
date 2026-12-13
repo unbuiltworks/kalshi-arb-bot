@@ -1355,13 +1355,38 @@ def own_pending_reserve_context(ex: Any, now: dt.datetime,
                 cost += sum(ex.fees_paid(m).values(), D(0))
             sure = min(legs[C.UP]["qty"], legs[C.DOWN]["qty"])
             worst = max(D(0), cost - sure)
+            #: every order not read terminal (NEW, LIVE, UNCERTAIN -- which
+            #: includes cancel-requested rows and submits/cancels of unknown
+            #: outcome) at its FULL unfilled size and limit price: a late
+            #: fill cannot cost more. Stated so the allowlist can check it.
+            n_open = n_unc = n_cxl = 0
+            left_q = left_usd = D(0)
             for r in ex._ledger["orders"].values():            # noqa: SLF001
                 if r.get("market") == m and r.get("state") in X.OPEN:
                     left = D(str(r.get("qty"))) - D(str(
                         r.get("filled_qty") or "0"))
+                    n_open += 1
+                    n_unc += int(r.get("state") == X.UNCERTAIN)
+                    n_cxl += int(bool(r.get("cancel_requested")))
+                    if left < 0:
+                        return None
                     if left > 0:
-                        worst += left * D(str(r.get("price")))
-            out[str(m)] = {"worst_case_usd": str(worst)}
+                        notional = left * D(str(r.get("price")))
+                        worst += notional
+                        left_q += left
+                        left_usd += notional
+            if n_open and left_q == 0:
+                #: an open row with nothing left is not a state we read
+                return None
+            out[str(m)] = {
+                "worst_case_usd": str(worst),
+                "coverage": {
+                    "basis": RALLOW.POSITIONS_LAGGING_COVERAGE_BASIS,
+                    "filled_qty": str(legs[C.UP]["qty"] + legs[C.DOWN]["qty"]),
+                    "open_left_qty": str(left_q),
+                    "open_left_usd": str(left_usd),
+                    "open_orders": n_open, "uncertain_orders": n_unc,
+                    "cancel_requested_orders": n_cxl}}
         return out
     except BaseException as exc:                               # noqa: BLE001
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
@@ -2481,7 +2506,13 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                       "own_pending_lane": _op})
             if not _ra.get("ok"):
                 return no("ACCOUNT_SNAPSHOT:%s" % _ra.get("reason"), **out)
-        elif _reserve_cls_changed({}):
+        else:
+            #: a RECONCILED snapshot closes open lag episodes (never refunds)
+            RALLOW.positions_lag_clean(
+                now=now, campaign_id=(os.environ.get(RALLOW.CAMPAIGN_ENV)
+                                      or "").strip())
+        if _sv.get("reconciliation_status") == SNAP.RECONCILED and \
+                _reserve_cls_changed({}):
             emit("L5_BTC5M_RESERVE_CLASSIFICATION",
                  {"ok": True, "reason": None, "classification": [],
                   "cleared": True})

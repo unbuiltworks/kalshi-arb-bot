@@ -91,16 +91,46 @@ _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 #: <n> and its mismatch list is complete; every lagging market has a readable
 #: journal net and is in `own_pending` (this campaign's own fills / open
 #: order / just-settled window, with a readable worst case already counted
-#: against the loss room); and each market has been lagging, as first seen by
-#: this process, no longer than the grace below. Anything else refuses
+#: against the loss room) whose stated coverage includes every open, partly
+#: filled, cancel-requested and uncertain order at full unfilled size and
+#: whose lag in contracts does not exceed the lane's own quantity; and each
+#: market's lagged seconds in the rolling budget below stay within the grace,
+#: with a per-campaign cap on lag episodes. Anything else refuses
 #: exactly as before. Nothing here changes a number or the snapshot.
 POSITIONS_LAGGING_ENV = "L5_ALLOWLIST_POSITIONS_LAGGING_TRANSIENT"
 POSITIONS_LAGGING_GRACE_ENV = "L5_ALLOWLIST_POSITIONS_LAGGING_GRACE_S"
 POSITIONS_LAGGING_GRACE_S = 180.0
 POSITIONS_LAGGING_GRACE_MAX_S = 600.0
-#: {market: first time this process saw it lagging}; cleared when no alert
-_LAG_FIRST_SEEN: Dict[str, dt.datetime] = {}
+#: ROLLING BUDGET, NOT A RESTARTABLE TIMER. A market's lagged seconds are
+#: summed over every lag episode inside the lookback; a snapshot that briefly
+#: shows no mismatch closes an episode but never refunds it, and each episode
+#: is charged at least POSITIONS_LAGGING_MIN_EPISODE_S, so on/off flicker
+#: cannot extend the grace. A gap longer than the step between two lag
+#: observations is charged in full up to the step.
+POSITIONS_LAGGING_LOOKBACK_S = 900.0
+POSITIONS_LAGGING_STEP_MAX_S = 60.0
+POSITIONS_LAGGING_MIN_EPISODE_S = 30.0
+#: distinct lag episodes (any market) that may pass per campaign
+POSITIONS_LAGGING_EPISODES_ENV = "L5_ALLOWLIST_POSITIONS_LAGGING_MAX_EPISODES"
+POSITIONS_LAGGING_EPISODES = 6
+POSITIONS_LAGGING_EPISODES_MAX = 20
+#: Durable budget file. A fresh budget (no file, a new process without one,
+#: another campaign's file) STARTS STRICT: no lag passes until the budget has
+#: been observed for a full lookback. An unreadable file or a failed write
+#: refuses. A restart therefore never makes the budget more permissive.
+POSITIONS_LAGGING_STATE_ENV = "L5_ALLOWLIST_POSITIONS_LAGGING_STATE_PATH"
+#: the lane's coverage basis a lagging market's own_pending row must state:
+#: worst case = filled cost (+fees) less matched qty, PLUS the full unfilled
+#: notional of every ledger order still NEW / LIVE / UNCERTAIN, which covers
+#: resting and pending orders, partial fills, late fills on cancel-requested
+#: orders and cancels/submits of unknown outcome (all at full size)
+POSITIONS_LAGGING_COVERAGE_BASIS = "LEDGER_FULL_UNFILLED_NOTIONAL_V1"
+_LAG_STATE: Optional[Dict[str, Any]] = None
 _LAG_RE = re.compile(r"^POSITIONS_LAGGING:([1-9][0-9]*)$")
+
+
+class _LagStateError(Exception):
+    pass
 
 
 def _lag_grace_s(e: Mapping[str, str]) -> float:
@@ -116,10 +146,152 @@ def _lag_grace_s(e: Mapping[str, str]) -> float:
     return min(g, POSITIONS_LAGGING_GRACE_MAX_S)
 
 
+def _lag_max_episodes(e: Mapping[str, str]) -> int:
+    raw = str(e.get(POSITIONS_LAGGING_EPISODES_ENV, "") or "").strip()
+    if not raw:
+        return POSITIONS_LAGGING_EPISODES
+    try:
+        n = int(raw)
+    except ValueError:
+        return 0
+    return max(0, min(n, POSITIONS_LAGGING_EPISODES_MAX))
+
+
+def _iso(t: dt.datetime) -> str:
+    return t.isoformat()
+
+
+def _lag_state(cid: str, now: dt.datetime,
+               e: Mapping[str, str]) -> Dict[str, Any]:
+    """The budget for campaign `cid`; raises _LagStateError if unreadable."""
+    global _LAG_STATE
+    path = str(e.get(POSITIONS_LAGGING_STATE_ENV, "") or "").strip()
+    st = _LAG_STATE
+    if st is not None and st.get("campaign_id") == cid \
+            and st.get("path") == path:
+        return st
+    st = None
+    if path and os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                doc = json.load(f)
+            if not isinstance(doc, dict) or doc.get("v") != 1:
+                raise ValueError("version")
+            if doc.get("campaign_id") == cid:
+                if _when(doc.get("born")) is None or \
+                        not isinstance(doc.get("episodes"), dict) or \
+                        not isinstance(doc.get("open"), dict) or \
+                        isinstance(doc.get("count"), bool) or \
+                        not isinstance(doc.get("count"), int):
+                    raise ValueError("shape")
+                st = doc
+        except (OSError, ValueError) as exc:
+            raise _LagStateError("STATE_UNREADABLE") from exc
+    if st is None:
+        st = {"v": 1, "campaign_id": cid, "born": _iso(now),
+              "episodes": {}, "open": {}, "count": 0, "last": _iso(now)}
+        st["path"] = path
+        _lag_save(st)
+    st["path"] = path
+    _LAG_STATE = st
+    return st
+
+
+def _lag_save(st: Dict[str, Any]) -> None:
+    path = st.get("path") or ""
+    if not path:
+        return
+    doc = {k: v for k, v in st.items() if k != "path"}
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(doc, f, sort_keys=True)
+        os.replace(tmp, path)
+    except OSError as exc:
+        raise _LagStateError("STATE_WRITE_FAILED") from exc
+
+
+def _lag_close(st: Dict[str, Any], m: str, end: dt.datetime) -> None:
+    last = _when(st["open"].pop(m, None))
+    eps = st["episodes"].get(m) or []
+    if last is None or not eps:
+        return
+    s = _when(eps[-1][0])
+    stop = min(end, last + dt.timedelta(seconds=POSITIONS_LAGGING_STEP_MAX_S))
+    if s is not None:
+        stop = max(stop, s + dt.timedelta(
+            seconds=POSITIONS_LAGGING_MIN_EPISODE_S))
+    eps[-1][1] = _iso(stop)
+
+
+def _lag_used_s(st: Dict[str, Any], m: str, now: dt.datetime) -> float:
+    lo = now - dt.timedelta(seconds=POSITIONS_LAGGING_LOOKBACK_S)
+    used = 0.0
+    keep = []
+    for s_, e_ in st["episodes"].get(m) or []:
+        s, t = _when(s_), _when(e_)
+        if s is None or t is None:
+            raise _LagStateError("STATE_UNREADABLE")
+        if m in st["open"] and [s_, e_] == st["episodes"][m][-1]:
+            t = max(t, s + dt.timedelta(
+                seconds=POSITIONS_LAGGING_MIN_EPISODE_S))
+        if t < lo:
+            continue
+        keep.append([s_, e_])
+        used += max(0.0, (t - max(s, lo)).total_seconds())
+    st["episodes"][m] = keep
+    return used
+
+
+def positions_lag_clean(*, now: dt.datetime, campaign_id: Optional[str],
+                        env: Optional[Mapping[str, str]] = None) -> None:
+    """A snapshot with no lag alert (or RECONCILED): close open episodes.
+    Never refunds budget. Starts the strict warm-up of a fresh budget."""
+    e = os.environ if env is None else env
+    if str(e.get(POSITIONS_LAGGING_ENV, "") or "").strip() != "1" or \
+            not campaign_id or now.tzinfo is None:
+        return
+    try:
+        st = _lag_state(campaign_id, now, e)
+        if st["open"]:
+            for m in list(st["open"]):
+                _lag_close(st, m, now)
+            _lag_save(st)
+    except Exception:                                          # noqa: BLE001
+        return
+
+
+def _coverage_ok(info: Mapping[str, Any], venue: Decimal,
+                 journal: Decimal) -> Optional[str]:
+    """None when the lane's worst case provably covers this lag."""
+    cov = info.get("coverage")
+    if not isinstance(cov, Mapping) or \
+            cov.get("basis") != POSITIONS_LAGGING_COVERAGE_BASIS:
+        return "COVERAGE_NOT_STATED"
+    vals: Dict[str, Decimal] = {}
+    for k in ("filled_qty", "open_left_qty", "open_left_usd",
+              "open_orders", "uncertain_orders", "cancel_requested_orders"):
+        d = _dec(cov.get(k))
+        if d is None or d < 0:
+            return "COVERAGE_UNREADABLE"
+        vals[k] = d
+    if vals["uncertain_orders"] + vals["cancel_requested_orders"] > \
+            vals["open_orders"] * 2 or \
+            (vals["open_orders"] == 0) != (vals["open_left_qty"] == 0):
+        return "COVERAGE_INCONSISTENT"
+    w = _dec(info.get("worst_case_usd"))
+    if w is None or w < vals["open_left_usd"]:
+        return "WORST_CASE_BELOW_OPEN_NOTIONAL"
+    if abs(venue - journal) > vals["filled_qty"] + vals["open_left_qty"]:
+        return "LAG_EXCEEDS_OWN_QUANTITY"
+    return None
+
+
 def _positions_lagging_transient(alerts: List[Any], rec: Mapping[str, Any],
                                  own_pending: Optional[Mapping[str, Any]],
                                  now: dt.datetime,
-                                 env: Optional[Mapping[str, str]]
+                                 env: Optional[Mapping[str, str]],
+                                 campaign_id: Optional[str] = None
                                  ) -> Optional[Dict[str, Any]]:
     """None when the flag is off or the alerts are not a lone lag alert
     (strict); else {"ok": bool, "why"|"markets": ...}."""
@@ -139,8 +311,13 @@ def _positions_lagging_transient(alerts: List[Any], rec: Mapping[str, Any],
     grace = _lag_grace_s(e)
     if grace <= 0:
         return bad("GRACE_UNREADABLE")
+    cap = _lag_max_episodes(e)
+    if cap <= 0:
+        return bad("EPISODE_CAP_UNREADABLE")
     if now.tzinfo is None:
         return bad("NOW_NAIVE")
+    if not campaign_id:
+        return bad("NO_CAMPAIGN")
     pos = rec.get("positions")
     if not isinstance(pos, Mapping) or pos.get("evaluated") is not True:
         return bad("POSITIONS_UNREADABLE")
@@ -155,28 +332,59 @@ def _positions_lagging_transient(alerts: List[Any], rec: Mapping[str, Any],
         m = row.get("market") if isinstance(row, Mapping) else None
         if not isinstance(m, str) or not m or m in markets:
             return bad("MISMATCH_ROW_UNREADABLE")
-        if row.get("journal_net") is None or \
-                _dec(row.get("journal_net")) is None or \
-                _dec(row.get("venue_net")) is None:
+        jn, vn = (_dec(row.get("journal_net")), _dec(row.get("venue_net"))) \
+            if row.get("journal_net") is not None else (None, None)
+        if jn is None or vn is None:
             return bad("JOURNAL_NET_UNREADABLE", market=m[:80])
         info = lane.get(m)
         w = _dec(info.get("worst_case_usd")) \
             if isinstance(info, Mapping) else None
         if w is None or w < 0:
             return bad("NOT_OWN_RECENT_MARKET", market=m[:80])
+        why = _coverage_ok(info, vn, jn)
+        if why is not None:
+            return bad(why, market=m[:80])
         markets.append(m)
-    for m in list(_LAG_FIRST_SEEN):
-        if m not in markets:
-            del _LAG_FIRST_SEEN[m]
+    try:
+        st = _lag_state(campaign_id, now, e)
+        last = _when(st.get("last"))
+        if last is not None and now < last:
+            return bad("CLOCK_REGRESSED")
+        st["last"] = _iso(now)
+        for m in list(st["open"]):
+            if m not in markets:
+                _lag_close(st, m, now)
+        step = dt.timedelta(seconds=POSITIONS_LAGGING_STEP_MAX_S)
+        for m in markets:
+            seen = _when(st["open"].get(m))
+            if seen is not None and now - seen <= step:
+                st["episodes"][m][-1][1] = _iso(now)
+            else:
+                if seen is not None:
+                    _lag_close(st, m, now)
+                st["episodes"].setdefault(m, []).append([_iso(now), _iso(now)])
+                st["count"] = int(st["count"]) + 1
+            st["open"][m] = _iso(now)
+        used = {m: _lag_used_s(st, m, now) for m in markets}
+        _lag_save(st)
+    except _LagStateError as exc:
+        return bad(str(exc))
+    born = _when(st.get("born"))
+    if born is None or (now - born).total_seconds() < \
+            POSITIONS_LAGGING_LOOKBACK_S:
+        return bad("BUDGET_WARMING_UP",
+                   observed_s=None if born is None
+                   else round((now - born).total_seconds(), 1))
+    if st["count"] > cap:
+        return bad("EPISODE_CAP", episodes=st["count"], cap=cap)
     ages: Dict[str, float] = {}
     for m in markets:
-        first = _LAG_FIRST_SEEN.setdefault(m, now)
-        age = (now - first).total_seconds()
-        ages[m[:80]] = round(age, 1)
-        if age > grace:
-            return bad("PAST_GRACE", market=m[:80], age_s=round(age, 1),
+        ages[m[:80]] = round(used[m], 1)
+        if used[m] > grace:
+            return bad("PAST_GRACE", market=m[:80], age_s=round(used[m], 1),
                        grace_s=grace)
-    return {"ok": True, "markets": ages, "grace_s": grace}
+    return {"ok": True, "markets": ages, "grace_s": grace,
+            "episodes": st["count"], "episode_cap": cap}
 _SLUG_TS = re.compile(r"-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})z$")
 
 
@@ -322,14 +530,15 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
     if not isinstance(alerts, list):
         return _no("ALERTS_PRESENT", **base)
     if alerts:
-        lag = _positions_lagging_transient(alerts, rec, own_pending, now, env)
+        lag = _positions_lagging_transient(alerts, rec, own_pending, now, env,
+                                           campaign_id)
         if lag is None:
             return _no("ALERTS_PRESENT", **base)
         if not lag.get("ok"):
             return _no("ALERTS_PRESENT", positions_lagging=lag, **base)
         base["positions_lagging"] = lag
     else:
-        _LAG_FIRST_SEEN.clear()
+        positions_lag_clean(now=now, campaign_id=campaign_id, env=env)
     if rs.get("unquantified_markets") != 0:
         return _no("UNQUANTIFIED_PRESENT", **base)
     items: List[Mapping[str, Any]] = al["items"]
