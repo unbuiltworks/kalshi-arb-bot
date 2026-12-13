@@ -21,7 +21,8 @@ from tests import test_l5_btc5m_winwin_twosided as TS
 
 ROOT = Path(__file__).resolve().parents[1]
 C5 = {"L5_BTC5M_OPEN_FASTMOVE_FILTER": "ON"}
-LAT = {"L5_BTC5M_STEP_PERIOD_S": "2", "L5_BTC5M_STEP_ACCOUNT_SNAPSHOT": "ON"}
+LAT = {"L5_BTC5M_STEP_PERIOD_S": "2", "L5_BTC5M_STEP_ACCOUNT_SNAPSHOT": "ON", "L5_BTC5M_EVENT_LOOP": "ON",
+       "L5_BTC5M_SAME_CYCLE_REPLACE": "ON", "L5_BTC5M_LATENCY_MEASURE": "ON"}
 ENG = {"L5_BTC5M_C6_INTEGRATED": "ON"}
 BE = {"L5_BTC5M_BE_COMPLETION": "ON"}
 REP = {"L5_BTC5M_C6_INTEGRATED_PARAMS": json.dumps({"replenish": "ON"})}
@@ -59,11 +60,14 @@ def tape(rows):
 
 
 def windows():
-    out = {k: (v[0], v[1]) for k, v in TS.BOOKS.items()}
-    files = [ROOT / "analysis/l5/btc5m/c6_ablation/c4_1325z_steps.json"]
     d = os.environ.get("L5_C6_ABLATION_WINDOWS")
-    if d:
-        files += sorted(Path(d).glob("*.json"))
+    if d and os.environ.get("L5_C6_ABLATION_TAPES_ONLY") == "1":
+        out, files = {}, sorted(Path(d).glob("*.json"))
+    else:
+        out = {k: (v[0], v[1]) for k, v in TS.BOOKS.items()}
+        files = [ROOT / "analysis/l5/btc5m/c6_ablation/c4_1325z_steps.json"]
+        if d:
+            files += sorted(Path(d).glob("*.json"))
     for f in files:
         doc = json.loads(f.read_text())
         out[doc["window"]] = (tape(doc["rows"]), str(doc.get("settle_px", "0")))
@@ -87,7 +91,8 @@ class PessimisticSim(F.Sim):
 
 def measure(tmp_path, mp, path, settle, env, pessimistic=False):
     for k in ("L5_BTC5M_OPEN_FASTMOVE_FILTER", "L5_BTC5M_STEP_PERIOD_S", "L5_BTC5M_STEP_ACCOUNT_SNAPSHOT",
-              "L5_BTC5M_C6_INTEGRATED", "L5_BTC5M_BE_COMPLETION", "L5_BTC5M_C6_INTEGRATED_PARAMS"):
+              "L5_BTC5M_C6_INTEGRATED", "L5_BTC5M_BE_COMPLETION", "L5_BTC5M_C6_INTEGRATED_PARAMS",
+              "L5_BTC5M_EVENT_LOOP", "L5_BTC5M_SAME_CYCLE_REPLACE", "L5_BTC5M_LATENCY_MEASURE"):
         mp.delenv(k, raising=False)
     for k, v in env.items():
         mp.setenv(k, v)
@@ -99,7 +104,6 @@ def measure(tmp_path, mp, path, settle, env, pessimistic=False):
     oid_of = {("v%d" % (i + 1)): s for i, s in enumerate(sim.venue.sent)}
     fills = [(f[0], D(str(f[1])), D(str(f[2])), f[3]) for st in sim.steps() for f in st["fills"]]
     up = settle == "1"
-    seed_oids = {("v%d" % (i + 1)) for i, s in enumerate(sim.venue.sent[:2])}
 
     def pnl(fl):
         q = {"UP": D(0), "DOWN": D(0)}
@@ -109,7 +113,21 @@ def measure(tmp_path, mp, path, settle, env, pessimistic=False):
             c += qq * px
         return (q["UP"] if up else q["DOWN"]) - c, q, c
     net, q, c = pnl(fills)
-    init_net, _, _ = pnl([f for f in fills if f[3] in seed_oids])
+    # INITIAL INVENTORY: every fill up to and including the one that first gives both sides a fill (the
+    # initial pair); if both sides never fill, the fills of the first filled order. Accumulation = net of
+    # everything after it, measured as net(all) - net(holding the initial inventory to settlement).
+    init, seen = [], set()
+    for f_ in fills:
+        if seen == {"UP", "DOWN"}:
+            break
+        if not seen or f_[0] in seen and len(seen) == 1 and f_[3] == init[-1][3] or f_[0] not in seen:
+            init.append(f_)
+            seen.add(f_[0])
+        else:
+            init.append(f_)
+    if seen != {"UP", "DOWN"}:
+        init = [f_ for f_ in fills if fills and f_[3] == fills[0][3]]
+    init_net, _, _ = pnl(init)
     # initial pair profit: matched quantity at the first moment both sides held fills
     Q, C, ipp = {"UP": D(0), "DOWN": D(0)}, {"UP": D(0), "DOWN": D(0)}, D(0)
     for s, qq, px, _ in fills:
