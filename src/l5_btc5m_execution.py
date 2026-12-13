@@ -2478,6 +2478,28 @@ ACCOUNT_AGGREGATE_ENV = "L5_ACCOUNT_AGGREGATE_RESERVATION"
 def account_aggregate_on() -> bool:
     return str(os.environ.get(ACCOUNT_AGGREGATE_ENV, "") or "").strip() == "1"
 
+
+#: STEP ACCOUNT SNAPSHOT (latency fix, default OFF). Campaign 4
+#: (2026-12-13 13:00-14:35Z) measured the SECOND order of a two-order step
+#: reaching the venue 1.58 s (p50; p95 1.64, n=49) after the first, against
+#: 0.45 s for the first. Each `_place` re-reads open orders and positions
+#: (two signed READS) through the shared read limiter (PMUS_RPS default
+#: 1.5/s, burst 4), and by the second order the bucket is empty: two reads
+#: at 1.5/s is 1.33 s of limiter wait plus two round trips. With this flag
+#: set to exactly "1", the venue rows read by the FIRST `account_exposure`
+#: of an executor step are reused by later calls in the SAME step, for at
+#: most STEP_ACCOUNT_SNAPSHOT_MAX_AGE_S. Everything derived from OUR ledger
+#: (own exposure, which venue rows are ours, our inventory netting) is
+#: still recomputed on every call; only the two venue lists are reused. A
+#: failed read is never cached, and every step starts with no snapshot.
+STEP_ACCOUNT_SNAPSHOT_ENV = "L5_BTC5M_STEP_ACCOUNT_SNAPSHOT"
+STEP_ACCOUNT_SNAPSHOT_MAX_AGE_S = 3.0
+
+
+def step_account_snapshot_on() -> bool:
+    return str(os.environ.get(STEP_ACCOUNT_SNAPSHOT_ENV, "")
+               or "").strip() == "1"
+
 #: THE MOST LANES THAT MAY SHARE ONE ACCOUNT. Not a risk limit -- a
 #: typo guard. Sixteen $1 lanes already slice a $17 account past the
 #: point where any of them can buy a share.
@@ -3659,10 +3681,26 @@ class Btc5mExecutor:
         t = self.transport
         if t is None:
             return unknown("TRANSPORT_MISSING")
-        try:
-            open_rows, pos_rows = t.open_orders(), t.positions()
-        except Exception as exc:                               # noqa: BLE001
-            return unknown("ACCOUNT_READ_FAILED:%s" % type(exc).__name__)
+        _snap = getattr(self, "_step_acct_rows", None) \
+            if step_account_snapshot_on() else None
+        _t = self._now()
+        _mono = _t.timestamp() if _t is not None else None
+        if (_snap is not None and _mono is not None
+                and 0.0 <= _mono - _snap[0] <= STEP_ACCOUNT_SNAPSHOT_MAX_AGE_S):
+            open_rows, pos_rows = list(_snap[1]), list(_snap[2])
+            out["rows_source"] = "STEP_SNAPSHOT"
+            out["rows_age_s"] = round(_mono - _snap[0], 3)
+        else:
+            try:
+                open_rows, pos_rows = t.open_orders(), t.positions()
+            except Exception as exc:                           # noqa: BLE001
+                return unknown("ACCOUNT_READ_FAILED:%s" % type(exc).__name__)
+            if (step_account_snapshot_on() and _mono is not None
+                    and getattr(self, "_step_acct_armed", False)
+                    and isinstance(open_rows, (list, tuple))
+                    and isinstance(pos_rows, (list, tuple))):
+                self._step_acct_rows = (_mono, tuple(open_rows),
+                                        tuple(pos_rows))
         if not isinstance(open_rows, (list, tuple)) or not isinstance(
                 pos_rows, (list, tuple)):
             return unknown("ACCOUNT_ROWS_NOT_A_LIST")
@@ -4844,6 +4882,10 @@ class Btc5mExecutor:
         now = self._now()
         #: logging only: the id every evidence line of this step carries
         self._step_id = next_step_id() if submit_evidence_log_on() else None
+        #: STEP ACCOUNT SNAPSHOT: every step starts without one; it is armed
+        #: only for the duration of this step (see STEP_ACCOUNT_SNAPSHOT_ENV)
+        self._step_acct_rows = None
+        self._step_acct_armed = step_account_snapshot_on()
         report: Dict[str, Any] = {
             "market": market, "action": None, "why": None, "placed": [],
             "cancelled": [], "refused": [], "would_submit": [], "fills": [],
@@ -4851,6 +4893,8 @@ class Btc5mExecutor:
             "arming_refusal": None}
 
         def done() -> Dict[str, Any]:
+            #: the step snapshot never outlives its step
+            self._step_acct_rows, self._step_acct_armed = None, False
             report["arming_refusal"] = self.arming_refusal(market, now)
             if self._ledger_ok:
                 report["inventory"] = self.inventory(market)
