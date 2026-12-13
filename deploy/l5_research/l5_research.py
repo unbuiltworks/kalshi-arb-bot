@@ -14,9 +14,10 @@ Runs once, then exits. No orders, no venue sockets, no polling, no retries of th
                 the break-even price (1 - p1) and the cheap-completion price (0.96 - p1), using
                 traded-through volume after arrival, queue ahead = displayed size at our price,
                 arrival = first-leg fill + DELAY_S + RTT. Paired and one-sided (loss) windows.
-  4. tapes      per window C6-ablation tape (format: ABLATION_TAPE_FORMAT.md on
-                dev/l5-btc5m-c6-integrated; extra keys depth/trades) gzip-uploaded to
-                research-results/<basename(EXPORT_PREFIX)>/tapes/ with MANIFEST.json (sha256).
+  4. tapes      per window C6-ablation tape (ABLATION_TAPE_FORMAT.md, extra keys bids/asks/trades)
+                built in the temp dir only (nothing is uploaded: the service is read-only), then
+                the pinned C6 ablation harness (c6_harness/, commit in c6_harness/PIN) runs on them
+                in a child process without bucket credentials; only its summary tables are printed.
 
 stdout: summary tables, per-window numbers, checksums. Never credentials, env values, ids,
 wallets, balances or positions. Exit codes: 0 ok, 2 verification failed, 3 timeout,
@@ -46,6 +47,7 @@ _REPO_TOOLS = HERE.parent.parent / "analysis" / "recorder" / "c123" / "tools"
 TOOLS = Path(os.environ.get("L5_RESEARCH_TOOLS_DIR")
              or (HERE / "tools" if (HERE / "tools" / "sim.py").is_file() else _REPO_TOOLS))
 sys.path.insert(0, str(TOOLS))
+HARNESS = Path(os.environ.get("L5_RESEARCH_HARNESS_DIR") or HERE / "c6_harness")
 import sim  # noqa: E402  analysis/recorder/c123/tools/sim.py at 105cd4fd
 
 UTC = dt.timezone.utc
@@ -163,9 +165,7 @@ class DirStore:
         shutil.copyfile(self._p(key), dest)
 
     def put(self, key: str, data: bytes, ctype: str) -> None:
-        p = self._p(key)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(data)
+        raise PermissionError("l5-research is read-only; bucket writes are disabled")
 
 
 # ---------------------------------------------------------------- helpers
@@ -190,7 +190,8 @@ def sha256_file(p: Path) -> str:
 
 
 def check_resources(tmp: Path) -> None:
-    rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    rss_mb = max(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                 resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss) / 1024
     if rss_mb > MEM_LIMIT_MB:
         raise ResourceError(f"memory {rss_mb:.0f} MB > {MEM_LIMIT_MB} MB")
     used = sum(f.stat().st_size for f in tmp.rglob("*") if f.is_file())
@@ -386,7 +387,7 @@ def coverage(col: Collector, lo: float, hi: float) -> List[dict]:
         m = by_t0.get(t0)
         a, b = max(t0, lo), min(t0 + WINDOW_S, hi)
         row = {"slot": slot_name(t0), "market": m, "records": 0, "max_gap_s": None,
-               "gaps": [], "ok": False}
+               "gaps": [], "info": [], "ok": False}
         if m is None:
             row["gaps"].append((a, b))
             res.append(row)
@@ -401,11 +402,14 @@ def coverage(col: Collector, lo: float, hi: float) -> List[dict]:
         if after:
             pts[-1] = after[0]
         g = [(pts[i], pts[i + 1]) for i in range(len(pts) - 1) if pts[i + 1] - pts[i] > MAX_GAP_S]
+        info = []
         for mm, reason, s, e in col.marks:
             if (mm == "*" or mm == m) and s < b and e > a:
-                g.append((s, e))
+                # fatal only when the marked gap itself lasts longer than MAX_GAP_S
+                (g if e - s > MAX_GAP_S else info).append((s, e))
         row["max_gap_s"] = round(max(pts[i + 1] - pts[i] for i in range(len(pts) - 1)), 2)
         row["gaps"] = g
+        row["info"] = info
         row["ok"] = not g
         res.append(row)
     return res
@@ -519,28 +523,41 @@ def tape_for(row: dict) -> dict:
             "trades": [[round(t, 3), px, q, agg] for (t, px, q, agg) in w.trades]}
 
 
-def write_tapes(st, prefix: str, res: List[dict]) -> List[Tuple[str, str, int]]:
-    base = prefix.rstrip("/").split("/")[-1]
-    root = f"research-results/{base}/tapes"
-    man = []
+def build_tapes(tdir: Path, res: List[dict]) -> List[Tuple[str, str, int, int]]:
+    """C6 ablation tapes as <tdir>/<window>.json (local temp only; never uploaded)."""
+    tdir.mkdir(parents=True, exist_ok=True)
+    sums = []
     for row in res:
         tp = tape_for(row)
         if not tp["rows"]:
             continue
         raw = json.dumps(tp, separators=(",", ":"), sort_keys=True).encode()
-        gz = gzip.compress(raw, compresslevel=9, mtime=0)
-        key = f"{root}/{tp['window']}.json.gz"
-        st.put(key, gz, "application/gzip")
-        man.append({"key": key.split("/")[-1], "bytes": len(gz), "sha256": hashlib.sha256(gz).hexdigest(),
-                    "json_sha256": hashlib.sha256(raw).hexdigest(), "rows": len(tp["rows"]),
-                    "trades": len(tp["trades"]), "window": tp["window"]})
-    body = json.dumps({"schema": 1, "export_prefix_basename": base,
-                       "format": "ABLATION_TAPE_FORMAT.md (dev/l5-btc5m-c6-integrated); gunzip "
-                                 "into a dir for L5_C6_ABLATION_WINDOWS; extra keys bids/asks/trades",
-                       "files": man}, indent=1, sort_keys=True).encode()
-    st.put(f"{root}/MANIFEST.json", body, "application/json")
-    return [(m["key"], m["sha256"], m["bytes"]) for m in man] + [
-        ("MANIFEST.json", hashlib.sha256(body).hexdigest(), len(body))]
+        (tdir / f"{tp['window']}.json").write_bytes(raw)
+        sums.append((f"{tp['window']}.json", hashlib.sha256(raw).hexdigest(), len(tp["rows"]),
+                     len(tp["trades"])))
+    return sums
+
+
+def run_ablation(tdir: Path, work: Path, budget_s: float) -> str:
+    """Runs the pinned C6 ablation entry point (c6_harness/, commit in c6_harness/PIN):
+    `python scripts/l5_btc5m_c6_ablation.py <TAPE_DIR>`. Child env has no bucket credentials.
+    Returns its stdout (the summary tables)."""
+    import subprocess
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(work), "LANG": "C.UTF-8",
+           "PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0", "TMPDIR": str(work)}
+    cmd = [sys.executable, "scripts/l5_btc5m_c6_ablation.py", str(tdir)]
+    try:
+        p = subprocess.run(cmd, cwd=str(HARNESS), env=env, capture_output=True, text=True,
+                           timeout=max(budget_s, 1))
+    except subprocess.TimeoutExpired:
+        raise ResourceError("ablation harness exceeded the remaining time budget")
+    if p.returncode != 0:
+        tail = [l for l in (p.stdout + "\n" + p.stderr).splitlines() if l.strip()][-3:]
+        raise RuntimeError("ablation harness failed: " + " | ".join(tail)[:400])
+    # the entry point prints pytest progress first; keep from the first table on
+    txt = p.stdout
+    k = txt.find("## fill model")
+    return txt[k:] if k >= 0 else txt
 
 
 # ---------------------------------------------------------------- report
@@ -613,11 +630,13 @@ def run() -> int:
             out(f"{r['sha256']}  {r['key']}  {r['status']}" + (f" lines={r['lines']}" if 'lines' in r else ""))
         cov = coverage(col, lo, hi)
         out(f"\n== coverage per BTC5m market stream (max gap allowed {MAX_GAP_S:.0f} s)")
+        fmt = lambda gl: "; ".join(
+            f"{dt.datetime.fromtimestamp(a, UTC):%H:%M:%S}-{dt.datetime.fromtimestamp(b, UTC):%H:%M:%S}"
+            f" ({b - a:.1f}s)" for a, b in gl)
         for c in cov:
-            gs = "; ".join(f"{dt.datetime.fromtimestamp(a, UTC):%H:%M:%S}-{dt.datetime.fromtimestamp(b, UTC):%H:%M:%S}"
-                           f" ({b - a:.0f}s)" for a, b in c["gaps"])
             out(f"{c['slot']} records={c['records']} max_gap_s={c['max_gap_s']} "
-                f"{'OK' if c['ok'] else 'GAP ' + gs}")
+                f"{'OK' if c['ok'] else 'GAP ' + fmt(c['gaps'])}"
+                + (f" INFO markers<={MAX_GAP_S:.0f}s: {fmt(c['info'])}" if c["info"] else ""))
         bad = [c for c in cov if not c["ok"]]
         if bad:
             raise VerifyError(f"{len(bad)} market streams with gaps > {MAX_GAP_S:.0f} s or missing")
@@ -625,12 +644,19 @@ def run() -> int:
         check_resources(tmp)
         res = analyse(col, fills, lo, hi)
         report(res)
-        if isinstance(st, DirStore):   # tests only; S3 is read-only
-            sums = write_tapes(st, prefix, res)
-            for k, s, n in sums:
-                out(f"{s}  {k}  {n} B")
+        sums = build_tapes(tmp / "tapes", res)
+        out(f"\n== tapes (local temp only, not uploaded; sha256 of the JSON fed to the harness)")
+        for k, sh, n, nt in sums:
+            out(f"{sh}  {k}  rows={n} trades={nt}")
+        check_resources(tmp)
+        if os.environ.get("L5_RESEARCH_SKIP_ABLATION") == "1":
+            out("\n== C6 ablation: skipped (L5_RESEARCH_SKIP_ABLATION=1)")
         else:
-            out("\n== tapes: not written (read-only service)")
+            pin = (HARNESS / "PIN").read_text().strip() if (HARNESS / "PIN").is_file() else "unknown"
+            out(f"\n== C6 ablation harness pinned at {pin}")
+            budget = HARD_TIMEOUT_S - (time.monotonic() - t_start) - 30
+            out("(SIMULATED fills on recorder tapes; diagnostic only, no parameter tuned)")
+            out(run_ablation(tmp / "tapes", tmp, budget).rstrip())
         check_resources(tmp)
     out(f"\nl5-research done in {time.monotonic() - t_start:.1f} s, "
         f"peak rss {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB")

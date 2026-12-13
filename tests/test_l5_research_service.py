@@ -27,8 +27,11 @@ def slug(t0):
     return "cpc-btc-updown-5m-" + dt.datetime.fromtimestamp(t0, UTC).strftime("%Y-%m-%d-%H%M") + "z"
 
 
-def md_records(gap_at=None):
+def md_records(gap_at=None, markers=()):
     recs = []
+    for m, a, b in markers:
+        recs.append({"k": "gap", "m": m, "rw": int(b * 1e9), "reason": "ws_reconnect",
+                     "start_rw": int(a * 1e9), "end_rw": int(b * 1e9), "n": 1})
     for t0 in (T_A, T_A + 300):
         m = slug(t0)
         for i in range(-30, 160):
@@ -49,11 +52,11 @@ def md_records(gap_at=None):
     return recs
 
 
-def build_export(root: Path, gap_at=None):
+def build_export(root: Path, gap_at=None, markers=()):
     base = root / PREFIX
     (base / "md").mkdir(parents=True)
     (base / "calib").mkdir(parents=True)
-    md = md_records(gap_at)
+    md = md_records(gap_at, markers)
     raw = "".join(json.dumps(r) + "\n" for r in md).encode()
     gz = gzip.compress(raw, mtime=0)
     (base / "md/md_20261213T130000_1_00001.jsonl.gz").write_bytes(gz)
@@ -96,6 +99,7 @@ def env(tmp_path, monkeypatch):
             monkeypatch.delenv(k)
     monkeypatch.setenv("EXPORT_PREFIX", PREFIX)
     monkeypatch.setenv("ANALYSIS_WINDOW", "2026-12-13T13:25Z/2026-12-13T13:35Z")
+    monkeypatch.setenv("L5_RESEARCH_SKIP_ABLATION", "1")
     return tmp_path, monkeypatch
 
 
@@ -113,15 +117,8 @@ def test_ok_local(env, capsys):
     assert load().main() == 0
     o = capsys.readouterr().out
     assert "verification: PASS" in o and "paired windows (n=1)" in o and "one-sided windows (n=1)" in o
-    tdir = bucket / "research-results/20261213T1300Z_20261213T1400Z/tapes"
-    man = json.loads((tdir / "MANIFEST.json").read_text())
-    assert len(man["files"]) == 2
-    for f in man["files"]:
-        gz = (tdir / f["key"]).read_bytes()
-        assert hashlib.sha256(gz).hexdigest() == f["sha256"] and f["sha256"] in o
-        tp = json.loads(gzip.decompress(gz))
-        assert tp["window"] and tp["settle_px"] in ("0", "1") and tp["rows"]
-        assert all(0 < float(r["bid"]) < float(r["ask"]) < 1 for r in tp["rows"])
+    assert not (bucket / "research-results").exists()     # read-only: nothing written to the store
+    assert "tapes (local temp only" in o and "rows=" in o
     assert "20261213-1325z" in o
     line = [l for l in o.splitlines() if l.startswith("1330z  paired")][0]
     assert line.split()[7] == "1.00"          # BE completion filled (traded through)
@@ -190,3 +187,38 @@ def test_moto_s3_no_secret_echo(env, capsys):
         assert sorted((o["Key"], o["ETag"]) for o in c.list_objects_v2(Bucket="unit-bucket")["Contents"]) == before
     o = capsys.readouterr().out
     assert secret not in o and "AKIATESTKEYID00" not in o and "unit-bucket" not in o
+
+
+def test_short_markers_at_open_are_info(env, capsys):
+    """Regression (run 45923216): 1-2 s recorder gap markers at each window open, max_gap_s ~1-3 s,
+    were flagged GAP. They are INFO; only gaps or markers longer than 60 s fail."""
+    tmp, mp = env
+    marks = [(slug(T_A), T_A - 0.5, T_A + 1.2), ("*", T_A + 299.4, T_A + 301.3),
+             (slug(T_A + 300), T_A + 300.2, T_A + 302.0)]
+    run_local(tmp, mp, capsys, markers=marks)
+    assert load().main() == 0
+    o = capsys.readouterr().out
+    assert "verification: PASS" in o and "GAP" not in o
+    assert o.count("INFO markers<=60s") == 2
+
+
+def test_long_marker_fails(env, capsys):
+    tmp, mp = env
+    run_local(tmp, mp, capsys, markers=[(slug(T_A), T_A + 50, T_A + 115)])
+    assert load().main() == 2
+    o = capsys.readouterr().out
+    assert "1325z" in o and "GAP" in o and "(65.0s)" in o
+
+
+def test_ablation_harness_runs_on_tapes(env, capsys):
+    """Full path: tapes in temp -> pinned C6 entry point (child process) -> summary tables only."""
+    tmp, mp = env
+    bucket, base, _ = run_local(tmp, mp, capsys)
+    mp.delenv("L5_RESEARCH_SKIP_ABLATION")
+    assert load().main() == 0
+    o = capsys.readouterr().out
+    assert "C6 ablation harness pinned at 7c9afd39bd355c9f83237a3b7bd8b504e7c13279" in o
+    assert "## fill model CENTRAL" in o and "## fill model PESSIMISTIC" in o
+    assert "Per window (CENTRAL), net by arm:" in o and "20261213-1330z:" in o and "C5+LAT+BE+REP" in o
+    assert " passed" not in o
+    assert not (bucket / "research-results").exists()
