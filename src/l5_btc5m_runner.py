@@ -61,6 +61,7 @@ from src import l5_live_authorization as AUTH
 from src import l5_asset_spec as ASPEC
 from src import l5_btc5m_lifecycle as LC
 from src import l5_btc5m_order_stream as OSTREAM
+from src import l5_btc5m_latency as LAT
 
 D = Decimal
 UTC = dt.timezone.utc
@@ -4725,6 +4726,11 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
     One caller, one thread: a wake is returned only between steps, so
     no decision ever overlaps another.
     """
+    if LAT.event_loop_on():
+        #: C6 EVENT LOOP (default off): every wake is a FULL reconciliation
+        #: step (gates, signed poll, step, `_place`); a private-stream
+        #: event is only a hint that starts it sooner, rate-limited.
+        return LAT.event_wait(sess, stop_at, STEP_S, drain=OSTREAM.drain)
     st = getattr(sess, "_wake", None)
     if st is None:
         sess.sleep(max(0.0, min(step_wait_s(sess), stop_at - sess.clock())))
@@ -6221,6 +6227,11 @@ class Session:
                     #: (logging only; absent when unset: byte-identical)
                     **profit_trace_step_fields(rep),
                     **wake_log_fields(self, _wk),
+                    #: C6 LATENCY (default off): MEASURED intervals and the
+                    #: event-loop wake reason; absent with the flags off
+                    **LAT.step_fields(rep),
+                    **(LAT.event_loop_fields(self)
+                       if LAT.event_loop_on() else {}),
                     #: ACCUMULATION CAMPAIGN (logging only; present only
                     #: while L5_BTC5M_ACCUMULATION is set, so the
                     #: switch-off line is byte-identical)
