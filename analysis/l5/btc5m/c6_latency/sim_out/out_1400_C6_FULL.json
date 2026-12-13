@@ -1,0 +1,67 @@
+{
+ "label": "MODELLED_SIM_FILLS",
+ "window": "1400",
+ "config": "C6_FULL",
+ "steps": 220,
+ "submits": 6,
+ "cancels": 5,
+ "fills": {
+  "UP": [
+   "0.50",
+   "0.2250"
+  ],
+  "DOWN": [
+   "0",
+   "0"
+  ]
+ },
+ "fill_to_decision_s_modelled": [
+  0.15
+ ],
+ "cancel_confirm_to_replace_submit_s": [
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "same_cycle_replace": 4,
+ "settlement_pnl_sim": "-0.2250",
+ "orders": [
+  [
+   0.0,
+   "UP",
+   "0.45",
+   "0.50"
+  ],
+  [
+   0.0,
+   "DOWN",
+   "0.44",
+   "0.50"
+  ],
+  [
+   27.0,
+   "DOWN",
+   "0.46",
+   "0.50"
+  ],
+  [
+   79.5,
+   "DOWN",
+   "0.48",
+   "0.50"
+  ],
+  [
+   131.2,
+   "DOWN",
+   "0.50",
+   "0.50"
+  ],
+  [
+   184.2,
+   "DOWN",
+   "0.52",
+   "0.50"
+  ]
+ ]
+}

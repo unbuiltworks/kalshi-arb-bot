@@ -390,6 +390,13 @@ MIN_QTY = D("0.01")
 
 # ------------------------------------------------------------------ readers
 
+def _LAT() -> Any:
+    """C6 execution timing (src/l5_btc5m_c6_timing.py), imported lazily:
+    stdlib-only, no credential, no venue schema; every flag default off."""
+    from src import l5_btc5m_c6_timing as m
+    return m
+
+
 def _dec(x: Any) -> Optional[Decimal]:
     """A finite Decimal, or None. Accepts the venue's {"value": ...} form."""
     if isinstance(x, Mapping):
@@ -3899,6 +3906,13 @@ class Btc5mExecutor:
             fills.append({"client_order_id": coid, "venue_order_id": vid,
                           "market": row["market"], "side": row["side"],
                           "qty": delta, "price": price, "cost": cost})
+            if _LAT().measure_on():
+                #: C6 LATENCY (default off): the venue's own fill time
+                _LAT().note_fill(self, got)
+                if row.get("cancel_requested"):
+                    _LAT().note_fill_in_flight(self, coid, delta)
+        if terminal and _LAT().measure_on():
+            _LAT().note_terminal(self, row["market"], coid)
         row["venue_state"] = word or None
         row["venue_evidence"] = venue_order_evidence(got)
         row["state"] = ((FILLED if cum == qty else CANCELLED) if terminal else LIVE)
@@ -3991,6 +4005,8 @@ class Btc5mExecutor:
                or now is None
                or (now - sent_at).total_seconds() >= CANCEL_RESEND_S)
         if due:
+            if _LAT().measure_on():
+                _LAT().note_cancel_sent(self, coid)
             row["cancel_requested"] = True
             row["cancel_sent_at"] = now.isoformat() if now is not None else None
             try:
@@ -4003,6 +4019,8 @@ class Btc5mExecutor:
         res = self._read(coid, fills)
         out["terminal"], out["filled"] = res["terminal"], res["filled"]
         out["state"], out["read_error"] = row["state"], res["error"]
+        #: C6 LATENCY (default off): the confirmation is timed inside
+        #: `_read` (note_terminal), the exact-id re-read that proves it
         return out
 
     def _cancel_pending(self, market: str) -> List[str]:
@@ -4452,6 +4470,8 @@ class Btc5mExecutor:
             except Exception:                                  # noqa: BLE001
                 pass
 
+        _lat_on = _LAT().measure_on()
+        _lat_t0 = _LAT().wall() if _lat_on else 0.0
         try:
             ack = self.transport.submit(dict(intent))
         except Exception as exc:                               # noqa: BLE001
@@ -4465,6 +4485,8 @@ class Btc5mExecutor:
             self._save_or_halt()
             return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
                           detail=type(exc).__name__)
+        if _lat_on:
+            _LAT().note_submit(self, market, _lat_t0, _LAT().wall(), ack)
         vid = None
         if isinstance(ack, Mapping):
             vid = _first(ack, ("order_id", "id", "orderId"))
@@ -4890,6 +4912,10 @@ class Btc5mExecutor:
         #: only for the duration of this step (see STEP_ACCOUNT_SNAPSHOT_ENV)
         self._step_acct_rows = None
         self._step_acct_armed = step_account_snapshot_on()
+        #: C6 LATENCY MEASUREMENT (default off): one env read when unset
+        _lat_on = _LAT().measure_on()
+        if _lat_on:
+            _LAT().begin_step(self, market)
         report: Dict[str, Any] = {
             "market": market, "action": None, "why": None, "placed": [],
             "cancelled": [], "refused": [], "would_submit": [], "fills": [],
@@ -4899,6 +4925,10 @@ class Btc5mExecutor:
         def done() -> Dict[str, Any]:
             #: the step snapshot never outlives its step
             self._step_acct_rows, self._step_acct_armed = None, False
+            if _lat_on:
+                _lr = _LAT().end_step(self)
+                if _lr is not None:
+                    report["latency"] = _lr
             report["arming_refusal"] = self.arming_refusal(market, now)
             if self._ledger_ok:
                 report["inventory"] = self.inventory(market)
@@ -4940,6 +4970,19 @@ class Btc5mExecutor:
         #: the step's model probability, read only by the default-OFF
         #: loss-cap completion (L5_BTC5M_LOSSCAP_COMPLETION)
         self._step_p = (p_up, p_age_s)
+        if _lat_on:
+            _LAT().note_decision(self)
+        #: C6 ENGINE HOOK (default off): the shared engine's keep-or-cancel
+        #: call on every step/wake; cancels by exact id, confirmed by re-read
+        if (vars(self).get("_c6_hook") is not None
+                and _LAT().engine_hook_on() and self._ledger_ok):
+            try:
+                _LAT().run_hook(self, market, book, now, report)
+            except Exception as exc:                           # noqa: BLE001
+                report["engine_hook"] = {"error": type(exc).__name__}
+            if report["cancelled"]:
+                self._refresh_halt()
+                self._save_or_halt()
         #: GIVE BACK WHAT THE POLL JUST PROVED FINISHED, before this step
         #: asks for room. Only when the ledger that proves it is on disk: a
         #: release justified by state a restart would not find is not one.
@@ -5727,21 +5770,44 @@ class Btc5mExecutor:
             #: filling: withdraw ours, propose again on the next step
             tr["why"] = "RESERVE_BREACH_CANCEL"
             prop = None
+        _mt = _LAT().reprice_min_ticks()
+        _sc = {"ok": bool(mine), "fills0": len(report["fills"])}
         for coid, r in mine:
             if (prop is not None and r.get("side") == prop["side"]
                     and _dec(r.get("price")) == prop["price"]):
                 tr["kept"] = coid
                 return
+            if (_mt and prop is not None and r.get("side") == prop["side"]
+                    and not r.get("cancel_requested")
+                    and _LAT().keep_instead_of_reprice(
+                        r.get("price"),
+                        (_dec(r.get("qty")) or ZERO)
+                        - (_dec(r.get("filled_qty")) or ZERO),
+                        prop["price"], prop["qty"], _mt)):
+                #: C6 REPRICE GUARD (default off): a raise of fewer than
+                #: n ticks keeps the cheaper resting order
+                tr["kept"] = coid
+                tr["reprice_suppressed"] = {
+                    "side": r.get("side"), "resting_px": r.get("price"),
+                    "wanted_px": str(prop["price"]), "min_ticks": _mt}
+                return
             if r.get("cancel_requested"):
+                _sc["ok"] = False
                 continue
             res = self._cancel(coid, now, report["fills"])
             if res.get("refused"):
                 report["refused"].append({"order": {"op": "CANCEL", "id": coid},
                                           "reason": res["refused"]})
+                _sc["ok"] = False
             else:
                 report["cancelled"].append(res)
+                if not res.get("terminal"):
+                    _sc["ok"] = False
             tr["cancelled"] = coid
         if prop is None or mine:
+            if prop is not None and self._same_cycle_ok(_sc, report):
+                self._winwin_same_cycle(market, now, t_in_window_s,
+                                        report, tr)
             return
         if others:
             tr["why"] = "ONE_OUTSTANDING_ORDER"
@@ -5763,6 +5829,59 @@ class Btc5mExecutor:
         n = len(report["placed"])
         self._place(market, op, now, report)
         tr["placed"] = len(report["placed"]) > n
+
+    def set_resting_hook(self, fn: Any) -> None:
+        """Register the shared engine's per-event keep-or-cancel hook (see
+        src/l5_btc5m_c6_timing.py, L5_BTC5M_ENGINE_HOOK). None removes it.
+        It is called only with that flag ON."""
+        self._c6_hook = fn
+
+    def _same_cycle_ok(self, sc: Mapping[str, Any],
+                       report: Mapping[str, Any]) -> bool:
+        """C6 SAME-CYCLE REPLACE (default off): may the replacement be
+        proposed in this cycle? Only when every cancel of the pass was
+        confirmed terminal by its exact-id re-read, those re-reads booked
+        no fill, the ledger is healthy and this is not already a re-entry."""
+        if not _LAT().same_cycle_on():
+            return False
+        if getattr(self, "_c6_reentered", False):
+            return False
+        if not sc.get("ok") or len(report["fills"]) != sc.get("fills0"):
+            return False
+        return bool(self._ledger_ok) and not self.halted_reason
+
+    def _winwin_same_cycle(self, market: str, now: Optional[dt.datetime],
+                           t_in_window_s: Any,
+                           report: Dict[str, Any],
+                           tr: Dict[str, Any]) -> None:
+        """Re-run the Win-Win step ONCE, on state re-derived from the
+        durable ledger after the confirmed cancels. Every check of the
+        normal path runs again; `_place` is the only way out."""
+        self._refresh_halt()
+        if not self._save_or_halt() or self.halted_reason:
+            return
+        if self._ledger.get("halt_kind") == HALT_WRITE:
+            return
+        try:
+            _sync = self.sync_reservation()
+        except Exception as exc:                               # noqa: BLE001
+            _sync = {"ok": False, "reason": type(exc).__name__}
+        first = {k: tr.get(k) for k in ("cancelled", "completion_reprice",
+                                        "why", "kept") if k in tr}
+        self._c6_reentered = True
+        try:
+            if _LAT().measure_on():
+                st = vars(self).get("_lat") or {}
+                if st.get("step") is not None:
+                    st["step"]["same_cycle_replace"] += 1
+                _LAT().note_decision(self)
+            self._winwin_step(market, now, t_in_window_s, report)
+        finally:
+            self._c6_reentered = False
+        if isinstance(report.get("winwin"), dict):
+            report["winwin"]["same_cycle_replace"] = {
+                "first_pass": first, "reservation_sync_ok": bool(
+                    isinstance(_sync, Mapping) and _sync.get("ok"))}
 
     @staticmethod
     def _winwin_two_sided_on() -> bool:
@@ -5982,11 +6101,24 @@ class Btc5mExecutor:
         keep: List[Any] = []
         left = list(want)
         cancelled = []
+        _mt = _LAT().reprice_min_ticks()
+        _sc = {"ok": bool(mine), "fills0": len(report["fills"])}
         for coid, r in mine:
             rem = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty")) or ZERO)
             hit = next((w for w in left if w["side"] == r.get("side")
                         and w["price"] == _dec(r.get("price"))
                         and rem <= w["qty"]), None)
+            if hit is None and _mt and not r.get("cancel_requested"):
+                #: C6 REPRICE GUARD (default off): a raise of fewer than n
+                #: ticks keeps the cheaper, already-checked resting order
+                hit = next((w for w in left if w["side"] == r.get("side")
+                            and _LAT().keep_instead_of_reprice(
+                                r.get("price"), rem, w["price"], w["qty"],
+                                _mt)), None)
+                if hit is not None:
+                    tr.setdefault("reprice_suppressed", []).append({
+                        "side": r.get("side"), "resting_px": r.get("price"),
+                        "wanted_px": str(hit["price"]), "min_ticks": _mt})
             if hit is not None:
                 left.remove(hit)
                 keep.append(coid)
@@ -5995,6 +6127,7 @@ class Btc5mExecutor:
             _crs = (_cr if isinstance(_cr, dict)
                     and _cr.get("side") == r.get("side") else None)
             if r.get("cancel_requested"):
+                _sc["ok"] = False
                 cancelled.append(coid)
                 if _crs is not None:
                     #: an earlier cancel is not yet confirmed terminal: the
@@ -6005,8 +6138,11 @@ class Btc5mExecutor:
             if res.get("refused"):
                 report["refused"].append({"order": {"op": "CANCEL", "id": coid},
                                           "reason": res["refused"]})
+                _sc["ok"] = False
             else:
                 report["cancelled"].append(res)
+                if not res.get("terminal"):
+                    _sc["ok"] = False
             cancelled.append(coid)
             if _crs is not None:
                 #: COMPLETION REPRICE: the stale partner is withdrawn by exact
@@ -6020,7 +6156,13 @@ class Btc5mExecutor:
         tr["kept"] = keep
         if cancelled:
             tr["cancelled"] = cancelled
-            #: the set is re-proposed next step on the new reservation
+            #: the set is re-proposed next step on the new reservation --
+            #: or, with L5_BTC5M_SAME_CYCLE_REPLACE=ON and every cancel of
+            #: this pass confirmed terminal by its exact-id re-read with no
+            #: fill, in this same cycle on a fully re-derived state
+            if want and self._same_cycle_ok(_sc, report):
+                self._winwin_same_cycle(market, now, t_in_window_s,
+                                        report, tr)
             return
         if not left:
             return
