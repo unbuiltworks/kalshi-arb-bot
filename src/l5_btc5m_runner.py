@@ -3807,9 +3807,11 @@ def latched_registry_document(ex: Any, base: Mapping[str, Any],
         doc["orders"] = list(doc.get("orders") or [])
         doc.pop("as_of_utc", None)
         doc["unreadable_reasons"] = sorted(set(why))
-    #: transport dropped and verified disarmed on entry: nothing in this
-    #: process can submit, whatever any variable says.
-    doc["submission_disabled"] = True
+    #: Strict rule (owner-required): the transport is dropped on entry, but
+    #: the registry still publishes the env-derived predicate, so a halt
+    #: reset keeps refusing until the operator has disarmed the variables
+    #: (a later restart must never come up armed after a passed reset).
+    doc["submission_disabled"] = bool(REG.submission_disabled())
     doc["latched_resident"] = True
     doc["stored_state"] = _LATCHED_RESIDENT.get("state")
     return doc

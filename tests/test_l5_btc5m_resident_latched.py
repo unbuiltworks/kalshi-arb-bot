@@ -187,8 +187,9 @@ def test_no_place_call_even_with_arming_variables(latched, monkeypatch):
         max_passes=4) == 0
     assert [c[0] for c in t.calls] == ["disarm"]
     assert ex.transport is None
-    assert seen and all(d["submission_disabled"] is True for d in seen)
-    # SHADOW_ONLY=0 would publish False outside this mode; here it cannot.
+    # Strict rule: with arming variables still set the registry publishes
+    # submission_disabled False, so the halt reset keeps refusing.
+    assert seen and all(d["submission_disabled"] is False for d in seen)
     assert REG.submission_disabled() is False
 
 
@@ -266,8 +267,19 @@ def _reset_gate(doc):
     return R.registry_evidence("http://lane", opener=_opener_for(doc))
 
 
-def test_clean_latched_document_passes_reset_gate(latched, monkeypatch):
+def test_armed_vars_make_reset_gate_refuse(latched, monkeypatch):
     monkeypatch.setenv("L5_SHADOW_ONLY", "0")
+    monkeypatch.setenv("L5_BTC5M_LIVE", "ARMED_BY_OWNER")
+    _active()
+    doc = RUN.latched_registry_document(Ex(), REG.registry(Ex()))
+    assert doc["submission_disabled"] is False
+    with pytest.raises(Exception):
+        _reset_gate(doc)
+
+
+def test_clean_latched_document_passes_reset_gate(latched, monkeypatch):
+    monkeypatch.setenv("L5_SHADOW_ONLY", "1")
+    monkeypatch.delenv("L5_BTC5M_LIVE", raising=False)
     _active()
     doc = RUN.latched_registry_document(Ex(), REG.registry(Ex()))
     assert doc["readable"] is True and doc["orders"] == []
