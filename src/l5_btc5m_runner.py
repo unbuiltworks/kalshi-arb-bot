@@ -2670,8 +2670,9 @@ def serve_fills(ex: "X.Btc5mExecutor", port: int):
                 #: `l5_account_canonical` switch is on; off, the document
                 #: is `REG.registry(ex)` and nothing else.
                 body, code = json.dumps(
-                    dict(REG.registry(ex), **account_lane_block(
-                        ex, dt.datetime.now(dt.timezone.utc))),
+                    latched_registry_document(ex, dict(
+                        REG.registry(ex), **account_lane_block(
+                            ex, dt.datetime.now(dt.timezone.utc)))),
                     default=str).encode(), 200
                 self.send_response(code)
                 self.send_header("Content-Type", "application/json")
@@ -3656,6 +3657,8 @@ def resident_after_campaign(ex: Any, emit: Callable[[str, Any], None], *,
                  {"reason": ("STATE_%s" % st.get("state") if st.get("ok")
                              else str(st.get("reason"))),
                   "utc": now_.isoformat()})
+            if st.get("ok"):
+                return latched_exit(ex, emit)
             return 0
         if st.get("state") != PMODE.MONITOR:
             #: this loop is only ever entered after MONITOR was written.
@@ -3675,7 +3678,7 @@ def resident_after_campaign(ex: Any, emit: Callable[[str, Any], None], *,
             emit("L5_BTC5M_PERSISTENT_HALTED",
                  {"reason": wd.get("reason"), "source": "WATCHDOG",
                   "stop": unwound, "utc": now_.isoformat()})
-            return 0
+            return latched_exit(ex, emit)
         t = getattr(ex, "transport", None)
         recon = ({"pending": [], "settled": [], "unreadable": [],
                   "deferred": [], "error": "NO_TRANSPORT"}
@@ -3711,6 +3714,204 @@ def resident_after_campaign(ex: Any, emit: Callable[[str, Any], None], *,
         if max_passes is not None and passes >= max_passes:
             return 0
         sleep(RESIDENT_POLL_S)
+
+
+# ------------------------------------- resident while LATCHED (opt-in)
+#
+#: WHY. A latched lane (HALTED/STOPPED) used to return from main(), and the
+#: registry -- served from a daemon thread -- died with the process. The
+#: owner-gated four-check halt reset needs that registry READABLE, FRESH and
+#: EMPTY to clear the latch, so the latch blocked its own reset and only a
+#: redeploy could produce a witness. With this switch on, a positively read
+#: latch keeps the process resident, DISARMED, serving the registry and
+#: nothing else.
+#:
+#: WHAT IT CANNOT DO. It never writes the state (so the latch and its files
+#: are untouched), never calls a window, a lifecycle step or the arming
+#: ceremony, and drops the transport, so nothing in the process can POST.
+#: A cleared or unreadable latch EXITS the process: re-arming still needs a
+#: fresh boot and the existing clear procedures. Default OFF; off, every
+#: latch site returns 0 exactly as before.
+RESIDENT_WHEN_LATCHED_ENV = "L5_BTC5M_RESIDENT_WHEN_LATCHED"
+#: a venue read older than this cannot support a zero-order claim; kept
+#: below the halt reset's own registry bound.
+LATCHED_VENUE_MAX_AGE_S = 60.0
+
+#: process-wide, read by the registry handler. Empty = not latched-resident,
+#: and the served document is then exactly what it was.
+_LATCHED_RESIDENT: Dict[str, Any] = {}
+
+
+def resident_when_latched() -> bool:
+    return str(os.environ.get(RESIDENT_WHEN_LATCHED_ENV, "")).strip() \
+        == "YES"
+
+
+def latched_registry_document(ex: Any, base: Mapping[str, Any],
+                              *, now: Optional[dt.datetime] = None
+                              ) -> Dict[str, Any]:
+    """The registry document while latched-resident. Never fresh-and-empty
+    on uncertain evidence.
+
+    A zero-order claim is what lets the halt reset clear the latch, so it
+    is published only when every input positively supports it. Anything
+    that could be hiding a working order turns the document UNREADABLE --
+    which the reset's gate 4(c) and the watchdog both refuse on:
+      * the ledger unreadable, or the executor holding an order halt;
+      * an UNCERTAIN row, a cancel in flight, or a live row with no venue
+        id (the base document skips such rows, so it would read as empty);
+      * a venue read that was configured and is missing, failed, stale,
+        or shows UNCERTAIN rows or an open order this ledger owns.
+    Outside latched-resident mode `base` is returned unchanged.
+    """
+    doc = dict(base)
+    if not _LATCHED_RESIDENT.get("active"):
+        return doc
+    now = now or dt.datetime.now(UTC)
+    why: List[str] = []
+    try:
+        if getattr(ex, "_ledger_ok", True) is not True:
+            why.append("LEDGER_UNREADABLE")
+        if getattr(ex, "halted_reason", None):
+            why.append("EXECUTOR_HALTED:%s" % ex.halted_reason)
+        for coid, row in sorted((ex.live_orders() or {}).items()):
+            row = row or {}
+            if str(row.get("state") or "") == X.UNCERTAIN:
+                why.append("ORDER_UNCERTAIN")
+            if row.get("cancel_requested"):
+                why.append("CANCEL_IN_FLIGHT")
+            if not str(row.get("venue_order_id") or "").strip():
+                why.append("LIVE_ROW_WITHOUT_VENUE_ID")
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        why.append("LEDGER_READ_FAILED:%s" % type(exc).__name__)
+    if _LATCHED_RESIDENT.get("venue_configured"):
+        v = _LATCHED_RESIDENT.get("venue") or {}
+        at = v.get("at")
+        if not v:
+            why.append("VENUE_NOT_YET_READ")
+        elif v.get("ok") is not True:
+            why.append("VENUE_UNREADABLE")
+        elif (not isinstance(at, dt.datetime)
+              or (now - at).total_seconds() > LATCHED_VENUE_MAX_AGE_S
+              or (now - at).total_seconds() < -5):
+            why.append("VENUE_STALE")
+        else:
+            if v.get("uncertain"):
+                why.append("VENUE_UNCERTAIN_ROWS")
+            if v.get("own_open"):
+                why.append("VENUE_SHOWS_OWN_OPEN_ORDERS")
+    if why:
+        doc["readable"] = False
+        doc["orders"] = list(doc.get("orders") or [])
+        doc.pop("as_of_utc", None)
+        doc["unreadable_reasons"] = sorted(set(why))
+    #: transport dropped and verified disarmed on entry: nothing in this
+    #: process can submit, whatever any variable says.
+    doc["submission_disabled"] = True
+    doc["latched_resident"] = True
+    doc["stored_state"] = _LATCHED_RESIDENT.get("state")
+    return doc
+
+
+def _venue_snapshot(ex: Any, venue_read: Callable[[], Any],
+                    now: dt.datetime) -> Dict[str, Any]:
+    """One READ-ONLY venue poll, summarised. Never raises; a failure is
+    recorded as unreadable, never as an empty book."""
+    try:
+        got = venue_read()
+        if not isinstance(got, Mapping) or got.get("ok") is not True:
+            return {"ok": False, "at": now}
+        rows = list(got.get("orders") or [])
+        own = []
+        uncertain = bool(got.get("uncertain"))
+        for r in rows:
+            r = r or {}
+            vid = str(r.get("id") or r.get("venue_order_id") or "")
+            if str(r.get("state") or "").upper() == X.UNCERTAIN:
+                uncertain = True
+            if vid and ex.owns_venue_order_id(vid):
+                own.append(vid)
+        return {"ok": True, "at": now, "own_open": len(own),
+                "uncertain": uncertain}
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {"ok": False, "at": now}
+
+
+def resident_while_latched(ex: Any, emit: Callable[[str, Any], None], *,
+                           sleep: Callable[[float], None] = time.sleep,
+                           now: Callable[[], dt.datetime] = (
+                               lambda: dt.datetime.now(UTC)),
+                           venue_read: Optional[Callable[[], Any]] = None,
+                           max_passes: Optional[int] = None) -> int:
+    """Stay up, disarmed, while the durable state reads LATCHED.
+
+    Each pass re-reads the state. Still latched: keep serving. Anything
+    else (cleared, unreadable, MONITOR, ARMED written from outside): exit
+    0 -- this function never resumes and never arms. Returns the exit code.
+    `venue_read` is an optional READ-ONLY open-orders poll; nothing here
+    cancels. `max_passes` exists for tests.
+    """
+    t0 = getattr(ex, "transport", None)
+    if t0 is not None:
+        try:
+            t0.disarm("BTC5M_RESIDENT_WHILE_LATCHED")
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+        if bool(getattr(t0, "armed", False)):
+            emit("L5_BTC5M_RESIDENT_EXIT",
+                 {"reason": "TRANSPORT_STILL_ARMED",
+                  "utc": now().isoformat()})
+            return 0
+        ex.transport = None
+    passes = 0
+    try:
+        while True:
+            passes += 1
+            now_ = now()
+            st = PMODE.read_state()
+            if not st.get("ok") or st.get("state") not in PMODE.LATCHED:
+                emit("L5_BTC5M_RESIDENT_EXIT",
+                     {"reason": ("LATCH_GONE:%s" % st.get("state")
+                                 if st.get("ok")
+                                 else str(st.get("reason"))),
+                      "note": "exits; re-arming needs a fresh boot",
+                      "utc": now_.isoformat()})
+                return 0
+            if getattr(ex, "transport", None) is not None:
+                emit("L5_BTC5M_RESIDENT_EXIT",
+                     {"reason": "TRANSPORT_REAPPEARED",
+                      "utc": now_.isoformat()})
+                return 0
+            _LATCHED_RESIDENT.update(
+                active=True, state=st.get("state"),
+                venue_configured=venue_read is not None)
+            if venue_read is not None:
+                _LATCHED_RESIDENT["venue"] = _venue_snapshot(
+                    ex, venue_read, now_)
+            emit("L5_BTC5M_RESIDENT_LATCHED",
+                 dict(resident_state_fields(),
+                      can_submit=False, submission_disabled=True,
+                      serving_registry=bool(
+                          (os.getenv(FILLS_PORT_ENV) or "").strip()),
+                      utc=now_.isoformat()))
+            if max_passes is not None and passes >= max_passes:
+                return 0
+            sleep(RESIDENT_POLL_S)
+    finally:
+        _LATCHED_RESIDENT.clear()
+
+
+def latched_exit(ex: Any, emit: Callable[[str, Any], None]) -> int:
+    """What every latch site returns: 0 as before, or resident when the
+    switch is on."""
+    if not resident_when_latched():
+        return 0
+    return resident_while_latched(ex, emit)
 
 
 #: the refusal `_submit` emits when the shared hold cannot be taken
@@ -6754,7 +6955,11 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                      dict(gate, utc=now_.isoformat()))
                 if gate.get("exit") and not stay_resident(gate):
                     #: NOTHING REARMS. The loop ends; it does not wait
-                    #: for somebody to clear a latch.
+                    #: for somebody to clear a latch. With the opt-in
+                    #: switch a POSITIVELY READ latch stays resident,
+                    #: disarmed, serving the registry (never resumes).
+                    if gate.get("state") in PMODE.LATCHED:
+                        return latched_exit(ex, emit)
                     return 0
                 if gate.get("exit"):
                     #: THE EXPLICIT TRANSITION, through the SAME single
@@ -6846,7 +7051,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                 emit("L5_BTC5M_PERSISTENT_HALTED",
                      {"reason": wd.get("reason"), "source": "WATCHDOG",
                       "stop": unwound, "utc": now_.isoformat()})
-                return 0
+                return latched_exit(ex, emit)
             #: ============ A FINISHED CAMPAIGN IS NOT AN ARMED LANE ======
             #:
             #: Observed 2026-11-16: after NOT_AFTER 19:30Z the campaign
@@ -6881,7 +7086,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                                       now=now_)
                     emit("L5_BTC5M_PERSISTENT_HALTED",
                          {"reason": "NOT_AFTER_UNREADABLE", "raw": _na[:40]})
-                    return 0
+                    return latched_exit(ex, emit)
                 if now_ >= _end:
                     if LC.configured():
                         #: lifecycle expiry first: cancel, reconcile,
@@ -6980,7 +7185,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                      {"reason": ex.halted_reason, "source": "LEDGER",
                       "stop": unwound,
                       "utc": dt.datetime.now(UTC).isoformat()})
-                return 0
+                return latched_exit(ex, emit)
             if not (rep.get("close") or {}).get("clean", True):
                 PMODE.write_state(PMODE.HALTED, why="CLOSE_NOT_CLEAN",
                                   now=dt.datetime.now(UTC))
@@ -6990,7 +7195,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                      {"reason": "CLOSE_NOT_CLEAN", "source": "CLOSE",
                       "stop": unwound,
                       "utc": dt.datetime.now(UTC).isoformat()})
-                return 0
+                return latched_exit(ex, emit)
 
     if not plan["markets"]:
         emit("L5_BTC5M_IDLE", {"reason": "NO_MARKET_CONFIGURED",
