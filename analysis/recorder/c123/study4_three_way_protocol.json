@@ -1,0 +1,607 @@
+{
+ "split": {
+  "tune": [
+   "026-12-12-1900z",
+   "026-12-12-2355z"
+  ],
+  "select": [
+   "026-12-13-0000z",
+   "026-12-13-0225z"
+  ],
+  "final": [
+   "026-12-13-0230z",
+   "026-12-13-0455z"
+  ]
+ },
+ "n_grid": 880,
+ "candidates": [
+  {
+   "name": "C4|nofilter",
+   "cfg": {
+    "ctrl": "C4",
+    "seed": 0.5
+   },
+   "tune": -0.015,
+   "select": 0.8071
+  },
+  {
+   "name": "C4|filter0.07",
+   "cfg": {
+    "ctrl": "C4",
+    "seed": 0.5,
+    "skip_fast": 0.07
+   },
+   "tune": 0.2259,
+   "select": 0.735
+  },
+  {
+   "name": "BASE2|nofilter",
+   "cfg": {
+    "ctrl": "BASE2",
+    "seed": 0.86,
+    "add_cutoff": 240.0
+   },
+   "tune": 1.804,
+   "select": 1.8738
+  },
+  {
+   "name": "BASE2|filter0.07",
+   "cfg": {
+    "ctrl": "BASE2",
+    "seed": 0.86,
+    "add_cutoff": 240.0,
+    "skip_fast": 0.07
+   },
+   "tune": 2.3648,
+   "select": 2.3086
+  },
+  {
+   "name": "A|nofilter",
+   "cfg": {
+    "ctrl": "A",
+    "seed": 0.75,
+    "capA": 0.96,
+    "clip": 0.15,
+    "add_cutoff": 210.0
+   },
+   "tune": 0.5292,
+   "select": 1.2101
+  },
+  {
+   "name": "A|filter0.07",
+   "cfg": {
+    "ctrl": "A",
+    "seed": 0.75,
+    "capA": 0.96,
+    "clip": 0.15,
+    "add_cutoff": 210.0,
+    "skip_fast": 0.07
+   },
+   "tune": 0.8554,
+   "select": 1.1745
+  },
+  {
+   "name": "B-RA-RRonly|nofilter",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RA",
+    "budget": 0.0,
+    "seed": 0.86,
+    "clip": 0.05,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": false
+   },
+   "tune": -0.1179,
+   "select": 0.0206
+  },
+  {
+   "name": "B-RA-RRonly|filter0.07",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RA",
+    "budget": 0.0,
+    "seed": 0.86,
+    "clip": 0.05,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": false,
+    "skip_fast": 0.07
+   },
+   "tune": 0.9782,
+   "select": 0.4086
+  },
+  {
+   "name": "B-RA-spec|nofilter",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RA",
+    "budget": 0.0,
+    "seed": 0.86,
+    "clip": 0.15,
+    "rr_cap": 1.0,
+    "add_cutoff": 210.0,
+    "spec": true,
+    "haircut": 0.0016,
+    "margin": 0.01
+   },
+   "tune": 0.2321,
+   "select": 0.2124
+  },
+  {
+   "name": "B-RA-spec|filter0.03",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RA",
+    "budget": 0.0,
+    "seed": 0.86,
+    "clip": 0.15,
+    "rr_cap": 1.0,
+    "add_cutoff": 210.0,
+    "spec": true,
+    "haircut": 0.0016,
+    "margin": 0.01,
+    "skip_fast": 0.03
+   },
+   "tune": 2.0144,
+   "select": -0.7619
+  },
+  {
+   "name": "B-RB-RRonly|nofilter",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RB",
+    "budget": 0.0,
+    "seed": 0.86,
+    "clip": 0.05,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": false
+   },
+   "tune": -0.1179,
+   "select": 0.0206
+  },
+  {
+   "name": "B-RB-RRonly|filter0.07",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RB",
+    "budget": 0.0,
+    "seed": 0.86,
+    "clip": 0.05,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": false,
+    "skip_fast": 0.07
+   },
+   "tune": 0.9782,
+   "select": 0.4086
+  },
+  {
+   "name": "B-RB-spec|nofilter",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RB",
+    "budget": 0.0,
+    "seed": 0.86,
+    "clip": 0.15,
+    "rr_cap": 1.0,
+    "add_cutoff": 210.0,
+    "spec": true,
+    "haircut": 0.0016,
+    "margin": 0.01
+   },
+   "tune": 0.2321,
+   "select": 0.2124
+  },
+  {
+   "name": "B-RB-spec|filter0.03",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RB",
+    "budget": 0.0,
+    "seed": 0.86,
+    "clip": 0.15,
+    "rr_cap": 1.0,
+    "add_cutoff": 210.0,
+    "spec": true,
+    "haircut": 0.0016,
+    "margin": 0.01,
+    "skip_fast": 0.03
+   },
+   "tune": 2.0144,
+   "select": -0.7619
+  },
+  {
+   "name": "B-RC0.1-RRonly|nofilter",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.1,
+    "seed": 0.86,
+    "clip": 0.05,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": false
+   },
+   "tune": -0.1179,
+   "select": 0.0206
+  },
+  {
+   "name": "B-RC0.1-RRonly|filter0.07",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.1,
+    "seed": 0.86,
+    "clip": 0.05,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": false,
+    "skip_fast": 0.07
+   },
+   "tune": 0.9782,
+   "select": 0.4086
+  },
+  {
+   "name": "B-RC0.1-spec|nofilter",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.1,
+    "seed": 0.86,
+    "clip": 0.15,
+    "rr_cap": 0.98,
+    "add_cutoff": 285.0,
+    "spec": true,
+    "haircut": 0.0016,
+    "margin": 0.0
+   },
+   "tune": 0.4809,
+   "select": -0.5261
+  },
+  {
+   "name": "B-RC0.1-spec|filter0.05",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.1,
+    "seed": 0.86,
+    "clip": 0.15,
+    "rr_cap": 0.98,
+    "add_cutoff": 285.0,
+    "spec": true,
+    "haircut": 0.0016,
+    "margin": 0.0,
+    "skip_fast": 0.05
+   },
+   "tune": -0.1557,
+   "select": -0.7222
+  },
+  {
+   "name": "B-RC0.2-RRonly|nofilter",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.2,
+    "seed": 0.86,
+    "clip": 0.05,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": false
+   },
+   "tune": -0.1179,
+   "select": 0.0206
+  },
+  {
+   "name": "B-RC0.2-RRonly|filter0.07",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.2,
+    "seed": 0.86,
+    "clip": 0.05,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": false,
+    "skip_fast": 0.07
+   },
+   "tune": 0.9782,
+   "select": 0.4086
+  },
+  {
+   "name": "B-RC0.2-spec|nofilter",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.2,
+    "seed": 0.75,
+    "clip": 0.15,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": true,
+    "haircut": 0.0016,
+    "margin": 0.01
+   },
+   "tune": 0.9085,
+   "select": -0.5515
+  },
+  {
+   "name": "B-RC0.2-spec|filter0.03",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.2,
+    "seed": 0.75,
+    "clip": 0.15,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": true,
+    "haircut": 0.0016,
+    "margin": 0.01,
+    "skip_fast": 0.03
+   },
+   "tune": 1.9252,
+   "select": -1.2272
+  },
+  {
+   "name": "B-RC0.4-RRonly|nofilter",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.4,
+    "seed": 0.86,
+    "clip": 0.05,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": false
+   },
+   "tune": -0.1179,
+   "select": 0.0206
+  },
+  {
+   "name": "B-RC0.4-RRonly|filter0.07",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.4,
+    "seed": 0.86,
+    "clip": 0.05,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": false,
+    "skip_fast": 0.07
+   },
+   "tune": 0.9782,
+   "select": 0.4086
+  },
+  {
+   "name": "B-RC0.4-spec|nofilter",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.4,
+    "seed": 0.86,
+    "clip": 0.15,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": true,
+    "haircut": 0.0016,
+    "margin": 0.01
+   },
+   "tune": 0.9348,
+   "select": -0.2702
+  },
+  {
+   "name": "B-RC0.4-spec|filter0.03",
+   "cfg": {
+    "ctrl": "B",
+    "retention": "RC",
+    "budget": 0.4,
+    "seed": 0.86,
+    "clip": 0.15,
+    "rr_cap": 1.0,
+    "add_cutoff": 285.0,
+    "spec": true,
+    "haircut": 0.0016,
+    "margin": 0.01,
+    "skip_fast": 0.03
+   },
+   "tune": 1.9891,
+   "select": -0.8399
+  }
+ ],
+ "winner": {
+  "name": "BASE2|filter0.07",
+  "cfg": {
+   "ctrl": "BASE2",
+   "seed": 0.86,
+   "add_cutoff": 240.0,
+   "skip_fast": 0.07
+  },
+  "tune": 2.3648,
+  "select": 2.3086
+ },
+ "result": {
+  "tune": {
+   "n": 60,
+   "net": 2.3648,
+   "se": 1.256,
+   "net_ex_best_resid": 2.3648,
+   "seed_pnl": 2.3648,
+   "acc_pnl": -0.0,
+   "mean_w": 0.0394,
+   "median_w": 0.1208,
+   "profitable_adds_per_w": 0.0,
+   "adds_per_w": 0.0,
+   "cap_util": 0.262,
+   "cap_max": 0.794,
+   "resid_losses": -3.1079,
+   "max_dd": -0.7577,
+   "worst": -0.396,
+   "loss_w": 13,
+   "win_w": 47,
+   "loss_to_win": 0.568,
+   "max_asym": 0.83,
+   "pnl_by_tag": {
+    "seed": [
+     -0.2754,
+     63,
+     42.3
+    ],
+    "complete": [
+     2.6402,
+     63,
+     33.8
+    ]
+   }
+  },
+  "select": {
+   "n": 30,
+   "net": 2.3086,
+   "se": 0.754,
+   "net_ex_best_resid": 2.3086,
+   "seed_pnl": 2.3086,
+   "acc_pnl": -0.0,
+   "mean_w": 0.077,
+   "median_w": 0.123,
+   "profitable_adds_per_w": 0.0,
+   "adds_per_w": 0.0,
+   "cap_util": 0.306,
+   "cap_max": 0.764,
+   "resid_losses": -0.7952,
+   "max_dd": -0.3984,
+   "worst": -0.3984,
+   "loss_w": 2,
+   "win_w": 28,
+   "loss_to_win": 0.256,
+   "max_asym": 0.83,
+   "pnl_by_tag": {
+    "seed": [
+     -0.5547,
+     30,
+     22.13
+    ],
+    "complete": [
+     2.8633,
+     40,
+     20.66
+    ]
+   }
+  },
+  "final": {
+   "n": 30,
+   "net": 0.0559,
+   "se": 1.061,
+   "net_ex_best_resid": -0.0026,
+   "seed_pnl": 0.0559,
+   "acc_pnl": -0.0,
+   "mean_w": 0.0019,
+   "median_w": 0.1,
+   "profitable_adds_per_w": 0.0,
+   "adds_per_w": 0.0,
+   "cap_util": 0.258,
+   "cap_max": 0.764,
+   "resid_losses": -2.3809,
+   "max_dd": -1.3425,
+   "worst": -0.399,
+   "loss_w": 8,
+   "win_w": 22,
+   "loss_to_win": 0.977,
+   "max_asym": 0.83,
+   "pnl_by_tag": {
+    "seed": [
+     2.0674,
+     32,
+     21.13
+    ],
+    "complete": [
+     -2.0115,
+     26,
+     15.07
+    ]
+   }
+  },
+  "all": {
+   "n": 120,
+   "net": 4.7293,
+   "se": 1.816,
+   "net_ex_best_resid": 4.6708,
+   "seed_pnl": 4.7293,
+   "acc_pnl": -0.0,
+   "mean_w": 0.0394,
+   "median_w": 0.1208,
+   "profitable_adds_per_w": 0.0,
+   "adds_per_w": 0.0,
+   "cap_util": 0.272,
+   "cap_max": 0.794,
+   "resid_losses": -6.284,
+   "max_dd": -1.3425,
+   "worst": -0.399,
+   "loss_w": 23,
+   "win_w": 97,
+   "loss_to_win": 0.571,
+   "max_asym": 0.83,
+   "pnl_by_tag": {
+    "seed": [
+     1.2373,
+     125,
+     85.56
+    ],
+    "complete": [
+     3.492,
+     129,
+     69.53
+    ]
+   }
+  },
+  "adv_final": {
+   "seed": {
+    "n": 32,
+    "drift5": -0.0211,
+    "drift30": -0.003,
+    "drift60": 0.0109,
+    "p_mid_minus_win": -0.0961,
+    "pnl": 2.0674
+   },
+   "complete": {
+    "n": 26,
+    "drift5": -0.0456,
+    "drift30": 0.0058,
+    "drift60": 0.0845,
+    "p_mid_minus_win": 0.1508,
+    "pnl": -2.0115
+   }
+  },
+  "adv_all": {
+   "seed": {
+    "n": 125,
+    "drift5": -0.0143,
+    "drift30": 0.0002,
+    "drift60": 0.0027,
+    "p_mid_minus_win": -0.0091,
+    "pnl": 1.2373
+   },
+   "complete": {
+    "n": 129,
+    "drift5": -0.013,
+    "drift30": 0.0311,
+    "drift60": 0.0446,
+    "p_mid_minus_win": -0.0951,
+    "pnl": 3.492
+   }
+  }
+ },
+ "sens": {
+  "lat2.0_fee0.0": {
+   "tune": 1.5805,
+   "select": 2.1282,
+   "final": -1.0647
+  },
+  "lat0.2_fee0.01": {
+   "tune": 0.7758,
+   "select": 1.5701,
+   "final": -0.1369
+  }
+ }
+}
