@@ -4670,6 +4670,52 @@ def wake_mark_step(sess) -> None:
     return None
 
 
+#: DEADLINE-ALIGNED STEP PERIOD (latency fix, default OFF). Campaign 4
+#: (2026-12-13 13:00-14:35Z, 932 loop iterations) measured the interval
+#: between consecutive iterations at p50 5.28 s, p95 5.79 s, max 8.18 s:
+#: a FIXED STEP_S = 5.0 s sleep taken AFTER the work (p50 0.13 s before
+#: the decision, 0.16 s in the step; 2.1 s at p95 when a step sends two
+#: orders; +3 s on an account-risk read timeout). The fixed sleep is 95%
+#: of the interval and the only part that is pure waiting. With
+#: L5_BTC5M_STEP_PERIOD_S set to a number in [STEP_PERIOD_MIN_S, STEP_S],
+#: the wait is that PERIOD MINUS the time this iteration already spent,
+#: so iterations start on a fixed cadence and work no longer adds to it.
+#: Unset, empty or unreadable: exactly the original `STEP_S` sleep. Out of
+#: range values are clamped, never extended past STEP_S. Only the reconcile
+#: wait changes; every gate, the event-wakeup path and the stop are as
+#: before. Each iteration spends signed reads (order polls, account
+#: exposure), so a shorter period must be run with the read limiter's
+#: budget in view (see L5_BTC5M_STEP_ACCOUNT_SNAPSHOT).
+STEP_PERIOD_ENV = "L5_BTC5M_STEP_PERIOD_S"
+STEP_PERIOD_MIN_S = 1.0
+
+
+def step_period_s() -> Optional[float]:
+    """The configured period, clamped, or None (the original behaviour)."""
+    raw = str(os.environ.get(STEP_PERIOD_ENV, "") or "").strip()
+    if not raw:
+        return None
+    try:
+        v = float(raw)
+    except ValueError:
+        return None
+    if v != v:                                     # NaN
+        return None
+    return min(STEP_S, max(STEP_PERIOD_MIN_S, v))
+
+
+def step_wait_s(sess) -> float:
+    """How long the reconcile wait sleeps: STEP_S with the flag off; with
+    it on, the period less what this iteration has already used."""
+    period = step_period_s()
+    if period is None:
+        return STEP_S
+    t0 = getattr(sess, "_iter_t0", None)
+    if t0 is None:
+        return period
+    return max(0.0, period - max(0.0, sess.clock() - t0))
+
+
 def wake_wait(sess, stop_at: float, prev: Any = None,
                g: Any = None) -> Optional[Dict[str, Any]]:
     """Wait for the next step. Returns None when the RECONCILIATION step
@@ -4681,7 +4727,7 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
     """
     st = getattr(sess, "_wake", None)
     if st is None:
-        sess.sleep(max(0.0, min(STEP_S, stop_at - sess.clock())))
+        sess.sleep(max(0.0, min(step_wait_s(sess), stop_at - sess.clock())))
         return None
     cfg = st["cfg"]
     fl = st["fill"]
@@ -5888,6 +5934,8 @@ class Session:
         _wk = wake_begin(self)
         while self.clock() < stop_at:
             now = self.clock()
+            #: iteration start, read only by `step_wait_s` (flag-gated)
+            self._iter_t0 = now
             if _wk is None:
                 #: HEALTH BEFORE ANY BRANCH: blocked steps emit it too
                 loop_health_tick(vars(self.t).get("ws_book"), now)
