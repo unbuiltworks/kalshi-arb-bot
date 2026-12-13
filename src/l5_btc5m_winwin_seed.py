@@ -135,6 +135,9 @@ PAIR_DROP = {D("0.25"): (_N,) + tuple(D(x) for x in ("0.01", "0.13", "0.21", "0.
              D("0.75"): (_N, _N, _N, _N) + tuple(D(x) for x in ("0.01", "0.02", "0.04", "0.07", "0.09", "0.11"))}
 
 
+from src import l5_btc5m_be_completion as BE  # noqa: E402
+
+
 def on(env=None) -> bool:
     env = os.environ if env is None else env
     return (env.get(ENV) or "").strip() == "ON"
@@ -936,6 +939,40 @@ def subset_risk(qty, cost, orders, limits, gran=D("0.01")):
             "n_vertices": 2 ** len(orders), "n_states": n}
 
 
+def _be_on():
+    from src import l5_btc5m_be_completion as _B
+    return _B.on()
+
+
+def _be_late(*, qty, cost, pending, book, f, cap_usd, limits, cfg):
+    """([order] or [], trace), or (None, None) when the inventory is not one-sided, i.e. balanced or the
+    initial pair already established (the caller then falls through to the unchanged late path)."""
+    m0 = min(qty[UP], qty[DOWN])
+    if qty[UP] == qty[DOWN] or m0 >= cfg["add_qty"] or (m0 > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"]):
+        return None, None
+    h = UP if qty[UP] > qty[DOWN] else DOWN
+    s = DOWN if h == UP else UP
+    tot_s = qty[s] + sum(q for sd, q, _, _ in pending if sd == s)
+    gap = _q(qty[h] - tot_s)
+    px, btr = BE.price(side=s, book=book, heavy_avg=cost[h] / qty[h], fee=f, m=BE.margin())
+    tr = {"two_sided": "LATE_BE_COMPLETION", "be_completion": btr}
+    if px is None or gap <= ZERO:
+        return None, None
+    o = {"side": s, "price": px, "qty": gap, "post_only": True, "kind": "COMPLEMENT", "state": BE.STATE}
+    if cap_usd is not None:
+        committed = cost[UP] + cost[DOWN] + sum(q * p + fe for _, q, p, fe in pending)
+        if committed + gap * (px + f) > D(str(cap_usd)):
+            tr["why"] = "CAP_ROOM"
+            return [], tr
+    rk = subset_risk(qty, cost, list(pending) + [(s, gap, px, gap * f)], limits)
+    tr["subset_risk"] = rk
+    if not rk["ok"]:
+        tr["why"] = "SUBSET_RISK_REFUSED"
+        return [], tr
+    tr["why"] = "OK"
+    return [o], tr
+
+
 def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None, limits=None, own=None,
                 losscap=None, p_up=None, p_age_s=None):
     """TWO-SIDED PAIR policy: (list of orders, at most one per side; trace). `pending` = every outstanding
@@ -952,6 +989,15 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         return [], {"why": "BOOK_UNREADABLE"}
     ph = phase_of(t, cfg)
     f = cfg["maker_fee_per_share"]
+    _be = _be_on()
+    if _be and ph != LATE and t < cfg["complete_until_s"]:
+        # BREAK-EVEN COMPLETION (default OFF), late single-order path: the light-side completion of a
+        # one-sided inventory is priced min(BE_cap, ask - 1 tick) and risk-checked exactly as below
+        o, tr = _be_late(qty=qty, cost=cost, pending=pending, book=book, f=f, cap_usd=cap_usd, limits=limits,
+                         cfg=cfg) \
+            if (ph == LATE_COMPLETION or t >= cfg["last_add_s"]) else (None, None)
+        if tr is not None:
+            return o, tr
     if ph in (LATE, LATE_COMPLETION) or t >= cfg["last_add_s"]:
         # late: exactly the single-order PAIR policy (profitable floor-improving COMPLETE only), risk-checked
         o, tr = propose(qty=qty, cost=cost, pending=pending, fills=fills, book=book, t_in_window_s=t,
@@ -1005,12 +1051,23 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         if est0 or not qty[o] > qty[s]:
             continue
         tgt = min(b[s], lim_px[s])
+        if _be:
+            # (2a'') BREAK-EVEN COMPLETION (default OFF): min(BE_cap, ask - 1 tick), jumped to at once and
+            # re-evaluated every step; never crosses, never above BE_cap
+            _bp, tr["be_completion"] = BE.price(side=s, book=book, heavy_avg=cost[o] / qty[o], fee=f,
+                                                m=BE.margin())
+            if _bp is not None:
+                tgt = _bp
+                lim_px[s] = _bp
+                if s in kept and rest[s] != _bp:
+                    kept.remove(s)
         if losscap:
             # (2a') BOUNDED LOSS-CAP COMPLETION (default OFF): the missing side moved away; a maker completion
             # up to the cap may replace the target when holding the residual is expected to cost more
             _lp, tr["losscap"] = losscap_price(side=s, heavy_avg=cost[o] / qty[o], fee=f, bid=b[s], base_px=tgt,
                                                p_up=p_up, p_age_s=p_age_s, lc=losscap)
-            if _lp is not None:
+            if _lp is not None and not (_be and tr.get("be_completion", {}).get("why") == "OK"
+                                        and _lp <= tgt):
                 tgt = _lp
                 lim_px[s] = max(lim_px[s], _lp)
         px[s] = tgt

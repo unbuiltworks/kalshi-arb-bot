@@ -32,6 +32,7 @@ from __future__ import annotations
 import os
 from decimal import Decimal as D
 
+from src import l5_btc5m_be_completion as BE
 from src import l5_btc5m_winwin_seed as WW
 
 ENV = "L5_BTC5M_BASE2"
@@ -234,6 +235,13 @@ def propose_base2(*, qty, cost, pending, book, t_in_window_s, own=None, limits=N
         px = completion_price(lt, book, t, h_avg, fee)
         tr["completion"] = {"side": lt, "d": str(d_of(t)), "heavy_avg": str(h_avg),
                             "price": None if px is None else str(px), "qty": str(gap)}
+        if BE.on():
+            # BREAK-EVEN COMPLETION (default OFF): min(BE_cap, ask - 1 tick) replaces the d(t) schedule price,
+            # at once and every step; never crosses, never above BE_cap
+            bp, tr["be_completion"] = BE.price(side=lt, book=book, heavy_avg=h_avg, fee=fee, m=BE.margin())
+            if bp is not None:
+                px = bp
+                tr["completion"]["price"] = str(px)
         if losscap:
             lp, tr["losscap"] = payoff_completion(
                 qty=qty, cost=cost, side=lt, book=book, base_px=px, fee=fee,

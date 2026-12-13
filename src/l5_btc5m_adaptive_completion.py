@@ -249,6 +249,23 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
             best = (val, px)
     tr["candidates"] = cand_tr
     want = best is not None and best[0] > ev_hold + margin
+    #: BREAK-EVEN COMPLETION (default OFF): a maker completion at
+    #: min(BE_cap, ask - 1 tick) overrides HOLD_BETTER / DWELL / the 2-tick
+    #: move rule for this completion only -- the price is <= BE_cap by
+    #: construction and must pass the same admissibility checks.
+    be_px = None
+    from src import l5_btc5m_be_completion as BE
+    if BE.on() and U > 0 and inv[hv][0] > 0:
+        _bp, btr = BE.price(side=lt, book=bk, heavy_avg=inv[hv][1] / inv[hv][0],
+                            fee=ZERO, m=BE.margin())
+        tr["be_completion"] = btr
+        if _bp is not None:
+            why_be, _ = admissible(_bp)
+            btr["refused"] = why_be
+            if why_be is None:
+                be_px = _bp
+                best = (scored(_bp, U)[0], _bp)
+                want = True
     tr["ev_reprice"] = None if best is None else str(_q2(best[0]))
 
     if ours:
@@ -259,10 +276,16 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
             for r in ours:
                 cancel(r, "AC_QTY_EXCEEDS_UNMATCHED")
             tr.update(action="CANCEL", why="QTY_EXCEEDS_UNMATCHED")
-        elif bad is not None or ev_o <= ev0:
+        elif bad is not None or (ev_o <= ev0 and be_px is None):
             #: no longer worth more than holding the position bare
             cancel(o, "AC_NOT_WORTH_HOLD")
             tr.update(action="CANCEL", why="NOT_WORTH:%s" % (bad or "EV"))
+        elif be_px is not None and o["price"] != be_px:
+            cancel(o, "AC_BE_REPRICE")
+            tr.update(action="CANCEL_TO_REPRICE", why="BE_TRACK",
+                      target=str(be_px))
+        elif be_px is not None:
+            tr.update(action="KEEP", why="BE_AT_TARGET")
         elif want and abs(best[1] - o["price"]) >= MOVE_TICKS * TICK \
                 and o["age_s"] >= dwell:
             cancel(o, "AC_REPRICE")
@@ -282,7 +305,7 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
         return out
     young = [r for r in core_rest if r["age_s"] < dwell
              and not r.get("cancel_pending")]
-    if young:
+    if young and be_px is None:
         tr.update(action="HOLD", why="DWELL")
         out["orders"] = orders
         return out
