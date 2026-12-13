@@ -392,18 +392,17 @@ def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
 
 
 def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
-    """DYNAMIC INVENTORY / OPENING FAST-MOVE trace on the STEP line. LOGGING
-    ONLY. Present only when L5_BTC5M_DYNAMIC_INVENTORY or
-    L5_BTC5M_OPEN_FASTMOVE_FILTER is ON (the executor then writes
-    `dynamic_inventory` / `open_fastmove` into report["winwin"]); otherwise
-    the STEP record is byte-identical. Never raises."""
+    """DYNAMIC INVENTORY trace on the STEP line. LOGGING ONLY. Present only
+    when L5_BTC5M_DYNAMIC_INVENTORY is ON (the executor then writes
+    `dynamic_inventory` into report["winwin"]); otherwise the STEP record is
+    byte-identical. Never raises."""
     try:
         tr = rep.get("winwin") if isinstance(rep, Mapping) else None
         if not isinstance(tr, Mapping) or not any(
-                k in tr for k in ("dynamic_inventory", "open_fastmove")):
+                k in tr for k in ("dynamic_inventory",)):
             return {}
         out = {k: _sle_plain(tr.get(k)) for k in
-               ("why", "open_fastmove", "sizing", "admission", "seed_set",
+               ("why", "sizing", "admission", "seed_set",
                 "placed_kinds") if k in tr}
         return {"winwin_dyn": out}
     except Exception as exc:                            # noqa: BLE001

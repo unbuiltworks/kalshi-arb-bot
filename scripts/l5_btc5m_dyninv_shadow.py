@@ -66,7 +66,7 @@ def replay(rows, *, dynamic=False, fastmove=False, settle="1", params=None, extr
         rep = sim.session.run()
         sent = [{"side": s["side"], "price": str(s["price"]), "qty": str(s["qty"]),
                  "post_only": s.get("post_only")} for s in sim.venue.sent if s.get("reason") == WW.REASON]
-        skips = sum(1 for st in sim.steps() if (st.get("winwin_dyn") or {}).get("why") == "OPEN_FASTMOVE_SKIP")
+        skips = sum(1 for st in sim.steps() if (st.get("winwin_open_filter") or {}).get("decision") == "OPEN_FASTMOVE_SKIP")
         return {"label": "HISTORICAL_REPLAY_SIMULATED_FILLS", "would_submit": sent,
                 "cancels": len(sim.venue.cancelled), "fastmove_skips": skips,
                 "settlement_pnl_simulated": str((rep.get("settlement") or {}).get("settlement_pnl"))}

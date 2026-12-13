@@ -5726,53 +5726,6 @@ class Btc5mExecutor:
                 out[k] = v
         return out
 
-    def _open_fastmove(self, market: str, now: Optional[dt.datetime],
-                       tr: Dict[str, Any]) -> Any:
-        """OPENING FAST-MOVE FILTER (L5_BTC5M_OPEN_FASTMOVE_FILTER=ON only;
-        None otherwise, with no state kept). Records the step's UP mid and
-        reports skip=True when |mid now - mid at any point in the last
-        lookback_s| > threshold (params L5_BTC5M_OPEN_FASTMOVE_PARAMS, JSON
-        {"threshold": 0.08, "lookback_s": 15}). Unreadable params, book or
-        clock fail closed (skip)."""
-        if (os.environ.get("L5_BTC5M_OPEN_FASTMOVE_FILTER") or "").strip() != "ON":
-            return None
-        out: Dict[str, Any] = {"skip": True}
-        tr["open_fastmove"] = out
-        try:
-            raw = (os.environ.get("L5_BTC5M_OPEN_FASTMOVE_PARAMS") or "").strip()
-            doc = json.loads(raw) if raw else {}
-            if not isinstance(doc, dict) or set(doc) - {"threshold", "lookback_s"}:
-                raise ValueError("keys")
-            thr = D(str(doc.get("threshold", "0.08")))
-            lb = D(str(doc.get("lookback_s", "15")))
-            if not (thr.is_finite() and lb.is_finite()
-                    and ZERO < thr <= D("1") and ZERO < lb <= D("300")):
-                raise ValueError("bounds")
-        except Exception:
-            out["why"] = "PARAMS_INVALID"
-            return out
-        out.update(threshold=_s(thr), lookback_s=_s(lb))
-        bk = getattr(self, "_step_book", None)
-        b = _dec(bk.get("bid")) if isinstance(bk, Mapping) else None
-        a = _dec(bk.get("ask")) if isinstance(bk, Mapping) else None
-        if now is None or b is None or a is None:
-            out["why"] = "BOOK_OR_CLOCK_UNREADABLE"
-            return out
-        mid, ts = (b + a) / 2, D(str(now.timestamp()))
-        hist = getattr(self, "_fastmove_hist", None)
-        if hist is None:
-            hist = self._fastmove_hist = {}
-        h = [x for x in hist.get(market, []) if ts - x[0] <= lb]
-        h.append((ts, mid))
-        hist[market] = h
-        move = max(abs(mid - m) for _t, m in h)
-        #: WARMUP: one sample cannot show a move; the first step never seeds
-        warm = len(hist.get("_n_" + market, [])) == 0
-        hist["_n_" + market] = [1]
-        out.update(move=_s(move), samples=len(h), skip=warm or move > thr,
-                   why="WARMUP" if warm else "FAST_MOVE" if move > thr else "OK")
-        return out
-
     @staticmethod
     def _dyninv_cfg(tr: Dict[str, Any]) -> Any:
         """None unless L5_BTC5M_DYNAMIC_INVENTORY=ON exactly (then the
@@ -5824,7 +5777,6 @@ class Btc5mExecutor:
         f = cfg.get("maker_fee_per_share") or ZERO
         want: List[Dict[str, Any]] = []
         dcfg = self._dyninv_cfg(tr)
-        fm = self._open_fastmove(market, now, tr)
         if dcfg == "INVALID":
             #: fail closed: no placement; cancels of our own orders still run
             tr["why"] = "DYNINV_PARAMS_INVALID"
@@ -5925,18 +5877,6 @@ class Btc5mExecutor:
             return
         if others:
             tr["why"] = "ONE_OUTSTANDING_ORDER"
-            return
-        if fm is not None and fm.get("skip") and st_.get("ok") and not (
-                st_["qty"]["UP"] > ZERO or st_["qty"]["DOWN"] > ZERO
-                or st_["fills"] or st_["pending"]):
-            #: OPENING FAST-MOVE FILTER: no initial seed while the mid moved
-            #: more than the threshold within the lookback; re-checked every
-            #: step until the policy's own open cutoff
-            tr["why"] = ("OPEN_FASTMOVE_SKIP" if fm.get("why") != "WARMUP"
-                         else "OPEN_FASTMOVE_WARMUP")
-            report.setdefault("refused", []).extend(
-                {"order": dict(w), "reason": "OPEN_FASTMOVE_SKIP",
-                 "detail": dict(fm)} for w in left)
             return
         placed = []
         #: ATOMIC SET (2026-12-13): a multi-leg set is pre-checked WHOLE

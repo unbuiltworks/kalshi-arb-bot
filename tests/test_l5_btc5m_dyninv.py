@@ -369,46 +369,6 @@ def test_invalid_params_fail_closed(tmp_path, monkeypatch):
     assert [e for e in log if e[0] == "submit"] == []
 
 
-# ------------------------------------------------------------------ opening fast-move filter
-def fast_then_calm(t):
-    """UP mid jumps 0.10 two seconds into the window, then sits still."""
-    mid = D("0.40") if t < 2 else D("0.50")
-    return {"bid": mid - D("0.01"), "ask": mid + D("0.01"), "age_s": 0.1}
-
-
-@pytest.mark.parametrize("dynamic", [False, True])
-def test_fastmove_skip_blocks_transport_then_seeds_when_calm(tmp_path, monkeypatch, dynamic):
-    monkeypatch.setenv("L5_BTC5M_OPEN_FASTMOVE_FILTER", "ON")
-    if dynamic:
-        monkeypatch.setenv("L5_BTC5M_DYNAMIC_INVENTORY", "ON")
-    sim = F.Sim(tmp_path, monkeypatch, fast_then_calm, settle_px="1", extra_env={
-        "L5_BTC5M_WINWIN_SEED_PARAMS": TS.TWO, "L5_BTC5M_STRADDLE_MAX_SIDE_USD": "1.20"})
-    log = instrument(sim)
-    sim.session.run()
-    steps = sim.steps()
-    skips = [i for i, s in enumerate(steps) if (s.get("winwin_dyn") or {}).get("why") == "OPEN_FASTMOVE_SKIP"]
-    assert skips, [(s.get("winwin_dyn") or {}).get("open_fastmove") for s in steps[:6]]
-    for i in skips:
-        fm = steps[i]["winwin_dyn"]["open_fastmove"]
-        assert fm["why"] == "FAST_MOVE" and D(fm["move"]) > D("0.08")
-        assert "OPEN_FASTMOVE_SKIP" in json.dumps(steps[i].get("refused"), default=str)
-    subs = [e for e in log if e[0] == "submit"]
-    assert subs, "the seed is placed once the move subsides"
-    first_sub_step = next(i for i, s in enumerate(steps) if s.get("placed"))
-    assert first_sub_step > max(skips)
-    assert steps[first_sub_step]["winwin_dyn"]["open_fastmove"]["why"] == "OK"
-
-
-def test_fastmove_threshold_and_lookback_from_params(tmp_path, monkeypatch):
-    monkeypatch.setenv("L5_BTC5M_OPEN_FASTMOVE_FILTER", "ON")
-    monkeypatch.setenv("L5_BTC5M_OPEN_FASTMOVE_PARAMS", json.dumps({"threshold": 0.2, "lookback_s": 15}))
-    sim = F.Sim(tmp_path, monkeypatch, fast_then_calm, settle_px="1", extra_env={
-        "L5_BTC5M_WINWIN_SEED_PARAMS": TS.TWO, "L5_BTC5M_STRADDLE_MAX_SIDE_USD": "1.20"})
-    sim.session.run()
-    assert not any((s.get("winwin_dyn") or {}).get("why") == "OPEN_FASTMOVE_SKIP" for s in sim.steps())
-    assert F.ww_orders(sim)
-
-
 # ------------------------------------------------------------------ shadow replay harness
 def test_shadow_replay_harness(tmp_path, monkeypatch):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
