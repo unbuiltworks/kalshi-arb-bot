@@ -906,6 +906,35 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     # (2b) patience: keep an own resting price that is still admissible; price the other side against it
     rest = {sd: p for sd, _, p in own if p is not None}
     kept = [s for s in SIDES if s in rest and rest[s] <= lim_px[s]]
+    # (2a) COMPLETION REPRICE (2026-12-13, C3 one-sided windows): once one leg has FILLED and the initial pair
+    # is not yet established, the light side is a completion: it is quoted at the best admissible maker price
+    # min(own bid, T - fee - heavy average all-in cost) -- no pair-target shading against the heavy side's
+    # quote (the heavy side is held, INITIAL_PAIR_FIRST) and NO patience on a stale resting price below that
+    # target: a resting partner left at its original price while T(t) and the bid moved up is replaced (the
+    # executor cancels it by exact id and confirms before the new price is placed). Never above the bid (so
+    # never crosses), never above lim_px (pair target / profitable completion), sizes unchanged.
+    m0 = min(qty[UP], qty[DOWN])
+    est0 = m0 >= cfg["add_qty"] or (m0 > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"])
+    for s in SIDES:
+        o = DOWN if s == UP else UP
+        if est0 or not qty[o] > qty[s]:
+            continue
+        tgt = min(b[s], lim_px[s])
+        px[s] = tgt
+        if s in rest:
+            if s in kept and tgt > rest[s]:
+                kept.remove(s)
+                tr["completion_reprice"] = {"side": s, "old_px": str(rest[s]), "new_px": str(tgt),
+                                            "reason": "BETTER_ADMISSIBLE_MAKER"}
+            elif s not in kept:
+                tr["completion_reprice"] = {"side": s, "old_px": str(rest[s]), "new_px": str(tgt),
+                                            "reason": "RESTING_ABOVE_ADMISSIBLE"}
+            else:
+                tr["completion_reprice"] = {"side": s, "old_px": str(rest[s]), "new_px": str(rest[s]),
+                                            "reason": "AT_BEST_ADMISSIBLE"}
+        else:
+            tr["completion_reprice"] = {"side": s, "old_px": None, "new_px": str(tgt),
+                                        "reason": "PARTNER_ABSENT"}
     if len(kept) == 2 and rest[UP] + rest[DOWN] + 2 * f > T:
         kept = [max(kept, key=lambda s: b[s] - rest[s])]      # keep the deeper one
     for s in kept:

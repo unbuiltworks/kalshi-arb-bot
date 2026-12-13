@@ -362,6 +362,35 @@ def _q4(v: Any) -> Optional[str]:
         d.quantize(Decimal("0.0001")).normalize(), "f")
 
 
+WW_SET_LOG_KEYS = ("set_legs", "set_precheck", "rollback", "completion_reprice",
+                   "kept_prices", "why", "placed_kinds")
+
+
+def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
+    """ATOMIC SET + COMPLETION REPRICE trace on the STEP line. LOGGING ONLY.
+
+    `_winwin_set_step` writes set_legs / set_precheck / rollback (and each
+    leg's rolled_back / rollback_pending outcome) and the completion-reprice
+    decision (side, old px, new px, reason, cancel state) into
+    report["winwin"]; before 2026-12-13 none of it reached the emitted
+    record. Present only when the executor wrote at least one of those keys,
+    so other builds and other modes log byte-identically. Never raises."""
+    try:
+        tr = rep.get("winwin") if isinstance(rep, Mapping) else None
+        if not isinstance(tr, Mapping) or not any(
+                k in tr for k in ("set_legs", "set_precheck", "rollback",
+                                  "completion_reprice")):
+            return {}
+        out = {k: _sle_plain(tr.get(k)) for k in WW_SET_LOG_KEYS if k in tr}
+        out["rollback_pending"] = [
+            l_.get("client_order_id") for l_ in (tr.get("set_legs") or ())
+            if isinstance(l_, Mapping)
+            and l_.get("outcome") == "rollback_pending"]
+        return {"winwin_set": out}
+    except Exception as exc:                            # noqa: BLE001
+        return {"winwin_set": {"error": type(exc).__name__}}
+
+
 def winwin_trace_step_fields(rep: Any, state: Optional[Dict[str, Any]] = None,
                              market: Any = None, now: Any = None,
                              book: Any = None) -> Dict[str, Any]:
@@ -5886,6 +5915,10 @@ class Session:
                         rep, vars(self).setdefault("_ww_join", {}),
                         self.market, self.clock(), book),
                     **step_log_eval_fields(rep),
+                    #: ATOMIC SET legs / pre-check / rollback and the
+                    #: COMPLETION REPRICE decision (logging only; absent
+                    #: unless the two-sided Win-Win set step wrote them)
+                    **winwin_set_step_fields(rep),
                     #: PROFIT A/B/C arm, lock and accumulation traces
                     #: (logging only; absent when unset: byte-identical)
                     **profit_trace_step_fields(rep),

@@ -97,6 +97,11 @@ def assert_pending_equals_pairfirst(calls):
     for c in calls:
         if c["tr"].get("initial_pair") != "PENDING":
             continue
+        if "completion_reprice" in c["tr"]:
+            #: INTENDED CHANGE (completion reprice, 2026-12-13): once a leg
+            #: has filled, the light side is priced at min(bid, pair-target
+            #: cap), unshaded and without patience on a stale resting price
+            continue
         kw = dict(c["kw"])
         kw["cfg"] = old.config({old.PARAMS_ENV: TWO})
         o_out, _ = old.propose_set(**kw)

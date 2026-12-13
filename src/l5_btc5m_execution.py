@@ -5803,8 +5803,15 @@ class Btc5mExecutor:
                 left.remove(hit)
                 keep.append(coid)
                 continue
+            _cr = tr.get("completion_reprice")
+            _crs = (_cr if isinstance(_cr, dict)
+                    and _cr.get("side") == r.get("side") else None)
             if r.get("cancel_requested"):
                 cancelled.append(coid)
+                if _crs is not None:
+                    #: an earlier cancel is not yet confirmed terminal: the
+                    #: old order stays OPEN and reserved, nothing new placed
+                    _crs["cancel_state"] = "PENDING_HOLD_RESERVATION"
                 continue
             res = self._cancel(coid, now, report["fills"])
             if res.get("refused"):
@@ -5813,6 +5820,15 @@ class Btc5mExecutor:
             else:
                 report["cancelled"].append(res)
             cancelled.append(coid)
+            if _crs is not None:
+                #: COMPLETION REPRICE: the stale partner is withdrawn by exact
+                #: id; the new price is placed only on a later step, after
+                #: the cancel is confirmed (a cancel_requested order stays
+                #: OPEN and reserved until then)
+                _crs["cancel_state"] = (
+                    "REFUSED:%s" % res["refused"] if res.get("refused")
+                    else "CONFIRMED_TERMINAL" if res.get("terminal")
+                    else "PENDING_HOLD_RESERVATION")
         tr["kept"] = keep
         if cancelled:
             tr["cancelled"] = cancelled
