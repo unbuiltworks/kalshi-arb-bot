@@ -152,3 +152,91 @@ def test_arms_file_has_reference_d_and_only_c7_flags_added():
         assert set(extra) <= allowed, name
         if C7.ENV in a:
             assert C7.config({C7.ENV: a[C7.ENV]}) not in (None, C7.INVALID)
+
+
+# ====================================================================== MARGINAL replenishment (C7b)
+BAL_Q, BAL_C = {"UP": D("0.5"), "DOWN": D("0.5")}, {"UP": D("0.2"), "DOWN": D("0.24")}   # pair 0.88, hw 0.06
+BAL_F = [("UP", D("0.5"), D("0.2")), ("DOWN", D("0.5"), D("0.24"))]
+
+
+def _fits_all(orders):
+    return True, [], True
+
+
+def test_marginal_sequential_leg_when_simultaneous_pair_not_fee_safe():
+    p = c7(replenish="MARGINAL")
+    out, why, tr = C7.marginal(BAL_Q, BAL_C, {"UP": Z0, "DOWN": Z0}, {"bid": D("0.50"), "ask": D("0.51")},
+                               D("60"), Z0, p, D("0.01"), [], _fits_all)
+    assert why == ["REP_PLACE"] and tr["kind"] == "SEQ_LEG" and len(out) == 1
+    assert out[0]["qty"] == D("0.15") and out[0]["ev"] > 0 and D(tr["marginal_per_share"]) > 0
+    # late in the window the complement is not achievable: refused with a code, never forced
+    out, why, _ = C7.marginal(BAL_Q, BAL_C, {"UP": Z0, "DOWN": Z0}, {"bid": D("0.50"), "ask": D("0.51")},
+                              D("260"), Z0, p, D("0.01"), [], _fits_all)
+    assert out == [] and why[0] in C7.REP_CODES and why[0] != "REP_PLACE"
+    out, why, _ = C7.marginal(BAL_Q, BAL_C, {"UP": Z0, "DOWN": Z0}, {"bid": D("0.50"), "ask": D("0.51")},
+                              D("280"), Z0, p, D("0.01"), [], _fits_all)
+    assert why == ["REP_CUTOFF"]
+
+
+def test_marginal_sized_by_limits_and_retention_and_refusal_code():
+    p = c7(replenish="MARGINAL", rep_min_qty="0.05")
+
+    def fits(orders):                       # retention admits at most 0.03 shares
+        return orders[0]["qty"] <= D("0.03"), ["RETENTION"], True
+    out, why, _ = C7.marginal(BAL_Q, BAL_C, {"UP": Z0, "DOWN": Z0}, {"bid": D("0.50"), "ask": D("0.51")},
+                              D("60"), Z0, p, D("0.01"), [], fits)
+    assert out == [] and why == ["REP_RISK_RETENTION"]
+    out, why, _ = C7.marginal(BAL_Q, BAL_C, {"UP": Z0, "DOWN": Z0}, {"bid": D("0.50"), "ask": D("0.51")},
+                              D("60"), Z0, c7(replenish="MARGINAL"), D("0.01"), [], fits)
+    assert why == ["REP_PLACE"] and out[0]["qty"] == D("0.03")      # economically sized, not forced
+
+
+def test_marginal_keeps_valuable_resting_queue():
+    p = c7(replenish="MARGINAL")
+    out, why, tr = C7.marginal(BAL_Q, BAL_C, {"UP": Z0, "DOWN": Z0}, {"bid": D("0.50"), "ask": D("0.51")},
+                               D("60"), Z0, p, D("0.01"), [], _fits_all)
+    s, px = out[0]["side"], out[0]["price"]
+    out2, why2, _ = C7.marginal(BAL_Q, BAL_C, {"UP": Z0, "DOWN": Z0}, {"bid": D("0.50"), "ask": D("0.51")},
+                                D("62"), Z0, p, D("0.01"), [(s, D("0.15"), px)], _fits_all)
+    assert why2 == ["REP_KEEP_RESTING"] and out2[0]["price"] == px and out2[0]["kept"]
+
+
+def test_marginal_topup_requires_positive_value_after_adverse_allowance():
+    q2, c2 = {"UP": D("0.65"), "DOWN": D("0.5")}, {"UP": D("0.29"), "DOWN": D("0.24")}   # UP avg 0.446
+    p = c7(replenish="MARGINAL")
+    out, why, tr = C7.marginal(q2, c2, {"UP": Z0, "DOWN": Z0}, {"bid": D("0.50"), "ask": D("0.51")},
+                               D("60"), Z0, p, D("0.01"), [], _fits_all)
+    assert tr["kind"] == "TOP_UP" and why == ["REP_PLACE"] and out[0]["side"] == "DOWN"
+    assert out[0]["price"] <= D("1") - D("0.446") - D("0.02")
+
+
+def test_engine_marginal_counts_uncertain_resting_orders(monkeypatch):
+    """the engine's `fits` puts an own resting order on a side being replaced into the subset check."""
+    seen = []
+    orig = WW.subset_risk
+
+    def spy(qty, cost, allo, limits):
+        seen.append(list(allo))
+        return orig(qty, cost, allo, limits)
+    monkeypatch.setattr(WW, "subset_risk", spy)
+    monkeypatch.setenv(C7.ENV, json.dumps({"replenish": "MARGINAL"}))
+    out, tr = DI.engine(qty=BAL_Q, cost=BAL_C, pending=[], fills=BAL_F, book={"bid": D("0.50"), "ask": D("0.51")},
+                        t_in_window_s=60, cfg=CFG, dcfg=DI.engine_config({}), limits=LIM,
+                        own=[("UP", D("0.10"), D("0.40"))])
+    assert tr["c7"]["rep_why"] and all(c in C7.REP_CODES for c in tr["c7"]["rep_why"])
+    assert any(("UP", D("0.10"), D("0.40"), Z0) in a for a in seen)
+
+
+def test_replenish_arms_file_keeps_d_and_no_policy_relaxation_outside_owner_arms():
+    arms = json.load(open("analysis/l5/btc5m/c7_acquisition/arms_c7_replenish.json"))
+    ref = json.load(open("analysis/l5/btc5m/c6_integrated/arms_c2_restore.json"))["D"]
+    assert arms["D"] == ref
+    for name, a in arms.items():
+        extra = {k for k, v in a.items() if ref.get(k) != v}
+        allowed = {C7.ENV, "L5_BTC5M_OWN_FILL_WAKE", "L5_BTC5M_OWN_FILL_WAKE_REPAY"}
+        if name.endswith("_owner"):
+            allowed.add("L5_BTC5M_DYNAMIC_INVENTORY_PARAMS")
+        assert extra <= allowed, name
+        if C7.ENV in a:
+            d = C7.config({C7.ENV: a[C7.ENV]})
+            assert d not in (None, C7.INVALID) and d["acq_complete"] == "OFF"     # acquisition exactly as D

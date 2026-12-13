@@ -578,8 +578,18 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
                 cands.append({"side": a["side"], "price": a["price"], "qty": q, "post_only": True,
                               "kind": "BE_COMPLETE", "state": BE.STATE, "src": "BE", "ev": ev, "ev_detail": et})
     if c7 is not None:
+        def _fits(orders, _own=own_l):
+            #: every outstanding order + every own resting order on a side the add would replace (it may
+            #: fill before its cancel lands: uncertain) + the add, over every subset / partial fill
+            rep_sides = {o["side"] for o in orders}
+            unc = [(sd, q_, p_, q_ * f) for sd, q_, p_ in _own if sd in rep_sides and p_ is not None and q_ > 0]
+            allo = list(pending) + unc + [(o["side"], o["qty"], o["price"], o["qty"] * f) for o in orders]
+            sub = WW.subset_risk(qty, cost, allo, limits)["ok"]
+            so = set_ok(qty, cost, allo, fills, dcfg, limits)
+            return sub and so["ok"], so["breach"], sub
         c7c, tr["c7"] = C7.candidates(qty=qty, cost=cost, pending=pending, fills=fills, book=book,
-                                      t_in_window_s=t, fee=f, c7=c7, min_qty=cfg.get("min_qty") or Q01)
+                                      t_in_window_s=t, fee=f, c7=c7, min_qty=cfg.get("min_qty") or Q01,
+                                      own=own_l, fits=_fits)
         cands += [dict(o, ev_detail={"c7_locked_pair_usd": str(o["ev"])}) for o in c7c]
     for c in cands:      # EV given up by keeping the resting price instead (hysteresis input)
         r = own_d.get(c["side"])
@@ -632,6 +642,8 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
         allo = list(pending) + [(o["side"], o["qty"], o["price"], o["qty"] * f) for o in out]
         so = set_ok(qty, cost, allo, fills, dcfg, limits)
         c7tr = tr.get("c7") if isinstance(tr.get("c7"), dict) else {}
+        if c7tr.get("rep_why"):
+            c7tr["rep_why"] = list(c7tr["rep_why"]) + ["REP_SET_REFUSED"]
         c7tr["refused"] = {"breach": so["breach"], "subset_risk_ok": WW.subset_risk(qty, cost, allo, limits)["ok"],
                            "retention": so["retention"]}
         tr["c7"] = c7tr
