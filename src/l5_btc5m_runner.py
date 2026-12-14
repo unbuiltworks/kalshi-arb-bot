@@ -1619,7 +1619,8 @@ def campaign_covers(market: str, now: dt.datetime) -> bool:
 
 def own_pending_reserve_context(ex: Any, now: dt.datetime,
                                 covers: Optional[Callable[[str, dt.datetime],
-                                                          bool]] = None
+                                                          bool]] = None,
+                                env: Optional[Mapping[str, str]] = None
                                 ) -> Optional[Dict[str, Dict[str, str]]]:
     """{market: {"worst_case_usd": ...}} of markets that are PROVABLY this
     campaign's own inventory awaiting settlement, or None (strict).
@@ -1633,10 +1634,23 @@ def own_pending_reserve_context(ex: Any, now: dt.datetime,
     notional at full price) reads. That worst case is exactly what
     `pending_worst_case_usd` and the window exposure already count against
     the loss room; nothing here changes a number. Anything unreadable
-    returns None, which leaves the allowlist count check strict."""
+    returns None, which leaves the allowlist count check strict.
+
+    OWN SETTLED, NOT YET BOOKED (`RALLOW.OWN_SETTLED_LAG_ENV`, default OFF;
+    off, the result is exactly as before). On, a market this ledger has
+    SETTLED (not provisionally, from the venue's own outcome) with fills of
+    ours is also listed while that settlement is at or after its window
+    close and no more than `RALLOW.OWN_PENDING_GRACE_S` old -- the anchor
+    the campaign reconciliation uses for the same publisher lag -- marked
+    `listed_by` when only this rule lists it; and every listed settled
+    market carries `own_settled` (settled_at, settlement_pnl) so the
+    allowlist can bound the publisher's row by the lane's own settled loss.
+    """
     try:
         if not PROBE.campaign_configured():
             return None
+        settled_lag = RALLOW.own_settled_lag_on(env)
+        only_settled: set = set()
         cov = covers or campaign_covers
         foreign = set(not_this_lane_markets())
         out: Dict[str, Dict[str, str]] = {}
@@ -1664,6 +1678,12 @@ def own_pending_reserve_context(ex: Any, now: dt.datetime,
                 if ws is not None and (now - ws).total_seconds() <= (
                         WINDOW_S + RALLOW.OWN_PENDING_GRACE_S):
                     mkts.add(str(m))
+                elif settled_lag and str(m) not in mkts and \
+                        _own_settled_row(settled.get(m), m, now) is not None:
+                    only_settled.add(str(m))
+        #: a market some other rule already lists is not "only settled"
+        only_settled -= mkts
+        mkts |= only_settled
         for m in sorted(mkts):
             if m in foreign or not cov(m, now):
                 continue
@@ -1705,6 +1725,15 @@ def own_pending_reserve_context(ex: Any, now: dt.datetime,
                     "open_left_usd": str(left_usd),
                     "open_orders": n_open, "uncertain_orders": n_unc,
                     "cancel_requested_orders": n_cxl}}
+            if settled_lag and m in settled:
+                own = _own_settled_row(settled.get(m), m, now)
+                if own is not None and not n_open:
+                    out[str(m)]["own_settled"] = own
+                if m in only_settled:
+                    if "own_settled" not in out[str(m)]:
+                        del out[str(m)]
+                        continue
+                    out[str(m)]["listed_by"] = RALLOW.OWN_SETTLED_LISTED_BY
         return out
     except BaseException as exc:                               # noqa: BLE001
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
@@ -1712,9 +1741,37 @@ def own_pending_reserve_context(ex: Any, now: dt.datetime,
         return None
 
 
+def _own_settled_row(rec: Any, market: str, now: dt.datetime
+                     ) -> Optional[Dict[str, Any]]:
+    """The ledger's settled record of `market` as the allowlist reads it
+    (`own_settled`), or None. Only a non-provisional row with a boolean
+    venue outcome, a readable time at or after the window close and no
+    later than `now`, no more than OWN_PENDING_GRACE_S old, and a readable
+    result qualifies."""
+    if not isinstance(rec, Mapping) or rec.get("provisional") is not False \
+            or not isinstance(rec.get("up_won"), bool) \
+            or rec.get("unresolved_orders"):
+        return None
+    try:
+        at = dt.datetime.fromisoformat(
+            str(rec.get("settled_at")).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    ws = window_start(str(market))
+    pnl = _dec(rec.get("settlement_pnl"))
+    if at.tzinfo is None or ws is None or pnl is None:
+        return None
+    if at < ws + dt.timedelta(seconds=WINDOW_S) or at > now or \
+            (now - at).total_seconds() > RALLOW.OWN_PENDING_GRACE_S:
+        return None
+    return {"venue_resolved": True, "provisional": False,
+            "settled_at": at.isoformat(), "settlement_pnl": str(pnl)}
+
+
 def prearm_headroom_gate(*, url: str, now: dt.datetime,
                          fetch: Optional[Callable[[str], Any]] = None,
-                         env: Optional[Mapping[str, str]] = None
+                         env: Optional[Mapping[str, str]] = None,
+                         own_pending: Optional[Callable[[], Any]] = None
                          ) -> Dict[str, Any]:
     """{"verdict": "ARM_OK" | "REFUSE", "reason": ...}. Never writes state.
 
@@ -1750,7 +1807,16 @@ def prearm_headroom_gate(*, url: str, now: dt.datetime,
                 and RALLOW.on(env)):
             return no("ACCOUNT_SNAPSHOT:RECONCILIATION_%s"
                       % str(v.get("reconciliation_status"))[:24], **keep)
-        _ra = reserve_allowlist_verdict(doc, now=now, env=env)
+        #: `own_pending` is passed only under OWN_SETTLED_LAG_ENV (see
+        #: `main`); None -- every caller before it -- is strict as before
+        _op = None
+        if own_pending is not None:
+            try:
+                _op = own_pending()
+            except Exception:                                  # noqa: BLE001
+                _op = None
+        _ra = reserve_allowlist_verdict(doc, now=now, env=env,
+                                        own_pending=_op)
         keep["reserve_allowlist"] = _ra
         if not _ra.get("ok"):
             return no("ACCOUNT_SNAPSHOT:%s" % _ra.get("reason"), **keep)
@@ -7404,9 +7470,16 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             return 0
         #: PRE-ARM LIFETIME HEADROOM GATE: see `prearm_headroom_gate`.
         if prearm_headroom_gate_on():
+            _pnow = dt.datetime.now(UTC)
+            #: OWN SETTLED, NOT YET BOOKED (default OFF): the same own-
+            #: pending classification the in-campaign re-check uses. Off,
+            #: the call is exactly as before (strict, no lane context).
             _hd = prearm_headroom_gate(
                 url=(os.getenv(RISK_URL_ENV) or "").strip(),
-                now=dt.datetime.now(UTC))
+                now=_pnow,
+                **({"own_pending": (
+                    lambda: own_pending_reserve_context(ex, _pnow))}
+                   if RALLOW.own_settled_lag_on() else {}))
             emit("L5_BTC5M_PREARM_HEADROOM", dict(
                 _hd, utc=dt.datetime.now(UTC).isoformat()))
             if _hd["verdict"] != "ARM_OK":

@@ -98,6 +98,71 @@ OWN_PENDING_LAG_S = 180.0
 OWN_PENDING_LAG_MAX_S = 300.0
 #: {market: [(epoch_s, worst_case Decimal), ...]} (in memory only)
 _OWN_PEAK: Dict[str, List[Any]] = {}
+#: OWN SETTLED, NOT YET BOOKED: PUBLISHER LAG (2026-12-14 live campaign
+#: btc5m-size-20261214-1900z; default OFF). The lane settled window 1905z
+#: from the venue's resolution at ~19:10:46Z (a -0.08 loss, already counted
+#: by the runner in `btc5m_losses_not_yet_in_account_ledger_usd`). The
+#: publisher still held it as RECENT_UNBOOKED_VENUE_RESOLVED at 19:20:05Z,
+#: 605 s after the window closed, so the row fell past OWN_PENDING_GRACE_S
+#: (anchored at the WINDOW CLOSE) and out of the runner's own-pending list
+#: (same anchor) and was classified UNEXPLAINED / NOT_OWN_PENDING_CAMPAIGN_
+#: MARKET: ITEM_COUNT_MISMATCH for the 1920z window. The lane's own campaign
+#: reconciliation (`l5_btc5m_runner.campaign_reconciliation`) measures the
+#: same publisher lag from the lane's SETTLEMENT time and still listed 1905z
+#: as within_grace until 19:20:46Z. With L5_ALLOWLIST_OWN_SETTLED_LAG_
+#: TOLERANT=1 a row that would otherwise be PAST_GRACE is left out of the
+#: allowlist COUNT (never out of any total) only when the runner's entry for
+#: it carries `own_settled` (see `l5_btc5m_runner.own_pending_reserve_
+#: context`) and ALL hold: the lane's durable ledger settled it, not
+#: provisionally, from the venue's own outcome; that settlement is at or
+#: after the window close and no more than OWN_PENDING_GRACE_S ago (the same
+#: 600 s, re-anchored to the lane's settlement exactly as the campaign
+#: reconciliation measures it); the lane's settled result is a loss and the
+#: row's -usd does not exceed that loss + OWN_PENDING_TOLERANCE_USD (tighter
+#: than the worst case the in-grace path uses). Every earlier condition in
+#: `_own_pending_rows` (campaign market, fills, reason in OWN_PENDING_
+#: REASONS, usd < 0, -usd <= worst case + tolerance, window opened) still
+#: applies first. Anything else fails closed exactly as before.
+OWN_SETTLED_LAG_ENV = "L5_ALLOWLIST_OWN_SETTLED_LAG_TOLERANT"
+#: the runner marks an own_pending entry it listed ONLY under that flag
+#: (its window closed more than OWN_PENDING_GRACE_S ago); such an entry is
+#: ignored by the POSITIONS_LAGGING path, which stays exactly as before
+OWN_SETTLED_LISTED_BY = "OWN_SETTLED_LAG"
+
+
+def own_settled_lag_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    e = os.environ if env is None else env
+    return str(e.get(OWN_SETTLED_LAG_ENV, "") or "").strip() == "1"
+
+
+def _own_settled_lag_ok(info: Any, u: Decimal, end: dt.datetime,
+                        now: dt.datetime) -> Optional[Dict[str, Any]]:
+    """The basis tag when the lane's own venue-confirmed settlement explains
+    this past-grace row (see OWN_SETTLED_LAG_ENV); else None (strict)."""
+    if not isinstance(info, Mapping) or now.tzinfo is None:
+        return None
+    st = info.get("own_settled")
+    if not isinstance(st, Mapping):
+        return None
+    if st.get("venue_resolved") is not True or \
+            st.get("provisional") is not False:
+        return None
+    at = _when(st.get("settled_at"))
+    pnl = _dec(st.get("settlement_pnl"))
+    if at is None or pnl is None or pnl >= 0:
+        return None
+    if at < end or at > now:
+        return None
+    age = (now - at).total_seconds()
+    if age > OWN_PENDING_GRACE_S:
+        return None
+    loss = -pnl
+    if u >= 0 or -u > loss + OWN_PENDING_TOLERANCE_USD:
+        return None
+    return {"basis": "OWN_SETTLED_NOT_YET_BOOKED",
+            "own_settled_loss_usd": str(loss),
+            "own_settled_at": at.isoformat(),
+            "own_settled_age_s": round(age, 1)}
 
 
 def _own_lag_s(e: Mapping[str, str]) -> float:
@@ -401,6 +466,11 @@ def _positions_lagging_transient(alerts: List[Any], rec: Mapping[str, Any],
         if jn is None or vn is None:
             return bad("JOURNAL_NET_UNREADABLE", market=m[:80])
         info = lane.get(m)
+        if isinstance(info, Mapping) and \
+                info.get("listed_by") == OWN_SETTLED_LISTED_BY:
+            #: listed only for OWN_SETTLED_LAG_ENV's reserve-count check;
+            #: never an own-recent market for a positions lag
+            info = None
         w = _dec(info.get("worst_case_usd")) \
             if isinstance(info, Mapping) else None
         if w is None or w < 0:
@@ -615,7 +685,10 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
     rows = rs.get("largest")
     #: rows that are provably this lane's own pending campaign settlement
     own_rows, cls = _own_pending_rows(rows, n, want, own_pending, now,
-                                      lag_s=_lag_s)
+                                      lag_s=_lag_s,
+                                      settled_lag=own_settled_lag_on(
+                                          os.environ if env is None
+                                          else env))
     base["classification"] = cls
     if n - len(own_rows) != len(items) or n > LARGEST_LIMIT:
         return _no("ITEM_COUNT_MISMATCH", snapshot_items=n,
@@ -678,7 +751,8 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
 
 def _own_pending_rows(rows: Any, n: Any, want: Mapping[str, Any],
                       own_pending: Optional[Mapping[str, Any]],
-                      now: dt.datetime, lag_s: float = 0.0) -> Any:
+                      now: dt.datetime, lag_s: float = 0.0,
+                      settled_lag: bool = False) -> Any:
     """({market: (usd, reason)} of rows that are provably this lane's own
     pending campaign settlement, [classification of every row]).
 
@@ -689,7 +763,9 @@ def _own_pending_rows(rows: Any, n: Any, want: Mapping[str, Any],
     and -usd <= that worst case + OWN_PENDING_TOLERANCE_USD; and its window
     has opened and closed no more than OWN_PENDING_GRACE_S ago. Anything
     else is classified and stays counted against the allowlist, so it fails
-    closed exactly as before. Unreadable rows qualify nothing."""
+    closed exactly as before. Unreadable rows qualify nothing.
+    `settled_lag` (OWN_SETTLED_LAG_ENV, default False) admits one more case
+    for a row that would be PAST_GRACE: see `_own_settled_lag_ok`."""
     own: Dict[str, Any] = {}
     cls: List[Dict[str, Any]] = []
     if not isinstance(rows, list) or isinstance(n, bool) \
@@ -708,6 +784,7 @@ def _own_pending_rows(rows: Any, n: Any, want: Mapping[str, Any],
             continue
         why = None
         lag_peak = None
+        settled_tag = None
         info = lane.get(m) if isinstance(m, str) else None
         worst = _dec(info.get("worst_case_usd")) \
             if isinstance(info, Mapping) else None
@@ -738,6 +815,12 @@ def _own_pending_rows(rows: Any, n: Any, want: Mapping[str, Any],
             why = "WINDOW_NOT_OPEN"
         elif (now - end).total_seconds() > OWN_PENDING_GRACE_S:
             why = "PAST_GRACE"
+            #: OWN SETTLED, NOT YET BOOKED (flag only): see
+            #: OWN_SETTLED_LAG_ENV. Every condition above already held.
+            if settled_lag:
+                settled_tag = _own_settled_lag_ok(info, u, end, now)
+                if settled_tag is not None:
+                    why = None
         if why is None and lag_peak is not None:
             #: the window conditions the chain above skipped for this row
             if end is None or now.tzinfo is None:
@@ -755,7 +838,8 @@ def _own_pending_rows(rows: Any, n: Any, want: Mapping[str, Any],
                             **({"basis": "RECENT_OWN_PEAK_WORST_CASE",
                                 "own_recent_peak_usd": str(lag_peak),
                                 "lag_s": lag_s}
-                               if lag_peak is not None else {})))
+                               if lag_peak is not None else {}),
+                            **(settled_tag or {})))
         else:
             cls.append(dict(tag, **{"class": "UNEXPLAINED",
                                     "why": why}))
