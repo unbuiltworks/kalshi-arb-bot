@@ -1038,6 +1038,21 @@ def preopen_arming_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(PREOPEN_ENV) or "").strip() == "ON"
 
 
+#: L5_BTC5M_FAST_TAIL=ON (default OFF): every window's post-close tail runs
+#: the PREOPEN_ARMING fast path (settle-recon in a background thread, the
+#: post-settlement reconcile skipped) -- and nothing else of PREOPEN_ARMING:
+#: no pre-open readiness, no prepared next-window preflight, no fast
+#: preflight backoff, no SIMUL_OPEN. Tonight's (2026-12-14) arm-A windows
+#: each started after the preceding arm-B window's fast tail; this flag
+#: gives every window that same start with the arm-A opening.
+FAST_TAIL_ENV = "L5_BTC5M_FAST_TAIL"
+
+
+def fast_tail_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(FAST_TAIL_ENV) or "").strip() == "ON"
+
+
 def ab_campaign_t0(now: Optional[dt.datetime] = None) -> Optional[dt.datetime]:
     """A/B T0: L5_BTC5M_AB_T0 (ISO UTC) if set, else the approval scope's
     first `window_starts` entry, else `first_open_utc`. None if unknown."""
@@ -6717,7 +6732,7 @@ class Session:
         note_close_verification(self.market, recon, _inv, self.clock(),
                                 matched=_mv)
         settled = self.settle()
-        if preopen_arming_on():
+        if preopen_arming_on() or fast_tail_on():
             #: PRE-OPEN ARMING: non-gating reads off the critical path
             import threading
             threading.Thread(target=self._settle_recon, daemon=True,
