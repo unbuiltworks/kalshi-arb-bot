@@ -5944,6 +5944,24 @@ class Session:
             return {"ok": False, "reason": "NOT_A_BTC5M_MARKET"}
         if self.clock() >= ws.timestamp() + WINDOW_S - CANCEL_LEAD_S:
             return {"ok": False, "reason": "WINDOW_ALREADY_PAST"}
+        if preopen_arming_on() and self.clock() < ws.timestamp():
+            #: PRE-OPEN READINESS (read-only, informative): every gate that
+            #: does not need the open market is evaluated BEFORE the open so a
+            #: blocker is known in advance. It grants nothing: the full
+            #: preflight + readiness below still run, fresh, at the open.
+            from src import l5_btc5m_readiness as READY
+            try:
+                pre = READY.evaluate(market=self.market, now=self._now(),
+                                     executor=self.ex,
+                                     require_armed_state=False)
+                pre = {"ready": not pre.get("blockers"),
+                       "blockers": pre.get("blockers")}
+            except Exception as exc:                           # noqa: BLE001
+                pre = {"ready": False, "blockers": ["ERROR:%s"
+                                                    % type(exc).__name__]}
+            self.preopen_readiness = dict(
+                pre, t_before_open_s=round(ws.timestamp() - self.clock(), 2))
+            self._log("L5_BTC5M_PREOPEN_READINESS", self.preopen_readiness)
         while self.clock() < ws.timestamp():
             self.sleep(min(STEP_S, ws.timestamp() - self.clock()))
         attempts: List[Dict[str, Any]] = []

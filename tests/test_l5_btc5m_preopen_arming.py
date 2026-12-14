@@ -60,3 +60,23 @@ def test_full_session_off_report_unchanged_fields(tmp_path, monkeypatch):
     rep = rig.session.run()
     assert rep["reconcile_after_settlement"] != {"skipped": "PREOPEN_ARMING"}
     assert rep["settle_recon"] != {"deferred": "BACKGROUND_THREAD"}
+
+
+def test_preopen_readiness_is_logged_before_the_open_and_grants_nothing(tmp_path, monkeypatch):
+    from tests.test_l5_btc5m_runner import WS
+    monkeypatch.setenv(RUN.PREOPEN_ENV, "ON")
+    rig = TR.Rig(tmp_path, monkeypatch)
+    calls = flaky(rig, fail_until_t=10_000)
+    st = rig.session.start()
+    assert st["transport_armed"] is False                  # pre-open readiness never arms by itself
+    assert calls and calls[0] >= 0.0                       # preflight still only at/after the open
+    pr = rig.session.preopen_readiness
+    assert pr["t_before_open_s"] > 0 and "blockers" in pr
+
+
+def test_off_no_preopen_readiness(tmp_path, monkeypatch):
+    monkeypatch.delenv(RUN.PREOPEN_ENV, raising=False)
+    rig = TR.Rig(tmp_path, monkeypatch)
+    flaky(rig, fail_until_t=-1)
+    rig.session.start()
+    assert not hasattr(rig.session, "preopen_readiness")
