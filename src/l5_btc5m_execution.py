@@ -2934,6 +2934,31 @@ def open_sibling_stale(mine: Any, want: Any, rows: Any, st_: Any,
         return None
 
 
+#: OPEN PAIR OR SKIP (exec correction v2, 2026-12-14; default OFF).
+#: Live 16:20-16:35Z: the campaign room (cap minus the pending worst case of
+#: unsettled one-sided windows) let only ONE opening leg reserve
+#: (SHARED_RESERVATION:RESERVATION_WOULD_EXCEED_CAP on the other), and the
+#: lone first leg was posted -- each such window opened one-sided, which in
+#: turn shrank the room further (a cascade). With L5_BTC5M_OPEN_PAIR_OR_SKIP=ON,
+#: while the window is FLAT (no inventory, no fill, no outstanding order of
+#: ours in this market): (1) a two-leg opening set is pre-checked WHOLE
+#: (`_winwin_set_precheck`: slots, the SAME shared-reservation cap `_place`
+#: uses, subset risk and reserve on the full set) and if it fails NEITHER leg
+#: is placed (no lone leg; re-proposed next step); (2) a single-leg opening
+#: proposal is never placed; (3) if the first leg was placed and the second
+#: was then refused, the first is withdrawn by exact id (an unconfirmed or
+#: refused cancel keeps it OPEN and reserved, reconciled by exact id later,
+#: exactly as the ATOMIC_SET rollback). After the opening, nothing changes:
+#: asymmetric accumulation and completion are untouched. No limit changes.
+OPEN_PAIR_OR_SKIP_ENV = "L5_BTC5M_OPEN_PAIR_OR_SKIP"
+OPEN_PAIR_OR_SKIP_REASON = "OPEN_PAIR_OR_SKIP"
+
+
+def open_pair_or_skip_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(OPEN_PAIR_OR_SKIP_ENV) or "").strip() == "ON"
+
+
 class Btc5mExecutor:
     """The controller's hands for one 5-minute market. See the module doc."""
 
@@ -6522,6 +6547,30 @@ class Btc5mExecutor:
                 {"order": dict(w), "reason": tr["why"], "detail": dict(fm)}
                 for w in left)
             return
+        _ops = False
+        if open_pair_or_skip_on() and not mine and st_.get("ok") and not (
+                st_["qty"]["UP"] > ZERO or st_["qty"]["DOWN"] > ZERO
+                or st_["fills"] or st_["pending"]):
+            #: OPEN PAIR OR SKIP (flag only): flat opening, both legs or none
+            _ops = True
+            _why = None
+            if len({w["side"] for w in left}) < 2:
+                _why = "LONE_LEG"
+                _pre = None
+            else:
+                _pre = self._winwin_set_precheck(market, now, left, lims, f,
+                                                 cfg, dcfg)
+                if not _pre["ok"]:
+                    _why = "SET_PRECHECK:%s" % _pre["why"]
+            if _why is not None:
+                tr["why"] = "%s:%s" % (OPEN_PAIR_OR_SKIP_REASON, _why)
+                tr["open_pair_or_skip"] = {"why": _why, "precheck": _pre}
+                report["refused"].extend(
+                    {"order": dict(w), "reason": tr["why"],
+                     "detail": _pre} for w in left)
+                tr["placed_kinds"] = []
+                tr["placed"] = False
+                return
         placed = []
         #: ATOMIC SET (2026-12-13): a multi-leg set is pre-checked WHOLE
         #: (free slots, shared-reservation room, subset risk + reserve on
@@ -6707,10 +6756,13 @@ class Btc5mExecutor:
             #: L5_BTC5M_WINWIN_ATOMIC_SET=OFF (C2 behaviour): no rollback
             #: either; each placed leg passed the worst-case recheck on the
             #: exact outstanding set, so the unmatched/reserve limits bound it
-            if not WW.atomic_set_on():
+            if not WW.atomic_set_on() and not _ops:
                 tr["rollback_skipped"] = "ATOMIC_SET_OFF" if done else None
-            if done and dcfg is None and WW.atomic_set_on() and not (len(done) == 1
-                                              and done[0]["kind"] == "COMPLEMENT"):
+            if done and ((dcfg is None and WW.atomic_set_on() and not (
+                    len(done) == 1 and done[0]["kind"] == "COMPLEMENT"))
+                    or _ops):
+                if _ops:
+                    tr["open_pair_or_skip"] = {"why": "PARTIAL_OPENING_ROLLBACK"}
                 for leg in done:
                     coid = leg.get("client_order_id")
                     res = self._cancel(coid, now, report["fills"])
