@@ -5601,11 +5601,11 @@ class Session:
             return {"reason": "CAMPAIGN_TOO_MANY_UNSETTLED_WINDOWS",
                     "max_unsettled_windows": cap}
         if cap > 1:
-            why = self._pending_consec_refusal(pending)
+            why = Session._pending_consec_refusal(self, pending)
             if why:
                 return why
         for m in pending:
-            why = self._verify_unsettled(m)
+            why = Session._verify_unsettled(self, m)
             if why:
                 return why
         return None
