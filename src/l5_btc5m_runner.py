@@ -1033,6 +1033,63 @@ PREOPEN_FAST_S = 20.0
 def preopen_arming_on(env: Optional[Mapping[str, str]] = None) -> bool:
     env = os.environ if env is None else env
     return (env.get(PREOPEN_ENV) or "").strip() == "ON"
+
+
+#: PREPARED NEXT WINDOW (PREOPEN_ARMING only). While window N trades and its
+#: tail runs, a background thread builds window N+1's transport, waits for
+#: its open and runs ITS preflight (0.25 s cadence) -- transport-level reads
+#: only, on its own transport instance. Nothing is armed and nothing is sent
+#: there. The main loop still finishes N's close, reconcile-before-
+#: settlement, settle, reconcile_pending and sync_reservation BEFORE it
+#: builds N+1's Session; that Session then uses the prepared transport and,
+#: if fresh, the prepared PASSED preflight, and runs readiness, arm and the
+#: per-step gates (halt, envelope, budget, unsettled gate, reservation)
+#: fresh, before any send.
+PREPARED: Dict[str, Dict[str, Any]] = {}
+PREPARED_MAX_AGE_S = 10.0
+
+
+def prepare_window(market: str, make_transport: Callable[[str], Any],
+                   clock: Callable[[], float] = time.time,
+                   sleep: Callable[[float], None] = time.sleep,
+                   until_s: float = PREOPEN_FAST_S) -> Dict[str, Any]:
+    """Build `market`'s transport and preflight it at its open (blocking;
+    run on a thread). Never raises; records into PREPARED[market]."""
+    rec: Dict[str, Any] = {"market": market, "transport": None, "pf": None,
+                           "t_pf": None, "attempts": 0}
+    PREPARED[market] = rec
+    try:
+        ws = window_start(market)
+        t = make_transport(market)
+        rec["transport"] = t
+        if ws is None:
+            return rec
+        while clock() < ws.timestamp():
+            sleep(min(0.25, max(0.0, ws.timestamp() - clock())))
+        while clock() < ws.timestamp() + until_s:
+            rec["attempts"] += 1
+            try:
+                pf = t.preflight()
+            except Exception:                                  # noqa: BLE001
+                pf = dict(getattr(t, "preflight_report", None) or {},
+                          preflight="FAILED")
+            if (pf or {}).get("preflight") == "PASSED":
+                rec["pf"], rec["t_pf"] = pf, clock()
+                return rec
+            sleep(PREOPEN_BACKOFF_S)
+    except Exception as exc:                                   # noqa: BLE001
+        rec["error"] = type(exc).__name__
+    return rec
+
+
+def take_prepared(market: str, clock: Callable[[], float] = time.time
+                  ) -> Dict[str, Any]:
+    """Pop the prepared record for `market` ({} if none). The preflight is
+    returned only if it PASSED within PREPARED_MAX_AGE_S."""
+    rec = PREPARED.pop(market, None) or {}
+    if rec.get("t_pf") is None or clock() - rec["t_pf"] > PREPARED_MAX_AGE_S:
+        rec = dict(rec, pf=None)
+    return rec
 PREFLIGHT_UNTIL_S = 90.0
 SETTLE_WAIT_S = 1800.0
 SETTLE_POLL_S = 15.0
@@ -5966,9 +6023,15 @@ class Session:
             self.sleep(min(STEP_S, ws.timestamp() - self.clock()))
         attempts: List[Dict[str, Any]] = []
         deadline = ws.timestamp() + PREFLIGHT_UNTIL_S
+        _prep = getattr(self, "prepared_preflight", None)
         while True:
-            pf = self._preflight_once()
+            if (_prep is not None and preopen_arming_on() and not attempts
+                    and (_prep or {}).get("preflight") == "PASSED"):
+                pf = _prep                    # prepared at the open, fresh
+            else:
+                pf = self._preflight_once()
             attempts.append({
+                **({"prepared": pf is _prep} if _prep is not None else {}),
                 "t_in_window_s": round(self.clock() - ws.timestamp(), 2),
                 "preflight": (pf or {}).get("preflight"),
                 "failed": self._failed_checks(pf),
@@ -6892,7 +6955,9 @@ def main() -> int:            # pragma: no cover - the service entrypoint
 
     def _run_one(slug: str, max_windows: int,
                  settle_wait_s: float = SETTLE_WAIT_S) -> Dict[str, Any]:
-        t = T.PmusTransport(market_slug=slug, series=X.STRATEGY)
+        _prep = take_prepared(slug) if preopen_arming_on() else {}
+        t = (_prep.get("transport")
+             or T.PmusTransport(market_slug=slug, series=X.STRATEGY))
         # the socket stands in for a 404ing REST book, exactly as it does
         # for BTC15m. None leaves the old behaviour: the 404 simply fails.
         if auth_book is not None:
@@ -6911,6 +6976,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             max_windows=max_windows,
             settle_wait_s=settle_wait_s)
         sess.settle_recon_fn = _settle_recon_hook(sess, ref, REF._http_json)
+        if _prep.get("pf") is not None:
+            sess.prepared_preflight = _prep["pf"]
         OSTREAM.attach(sess)          # no stream, or SHADOW: nothing
         try:
             return sess.run()
@@ -7404,6 +7471,18 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                             _until - dt.datetime.now(UTC)).total_seconds())))
                         loop_health_tick(auth_book)
                     continue
+            if preopen_arming_on():
+                _ws_n = window_start(nxt["market"])
+                _nn = (persistent_next(
+                    now=_ws_n + dt.timedelta(seconds=row.horizon_s + 1),
+                    prefix=row.prefix, horizon_s=row.horizon_s)
+                    if _ws_n is not None else {})
+                if _nn.get("ok") and _nn.get("market") not in PREPARED:
+                    import threading as _th
+                    _th.Thread(target=prepare_window, daemon=True,
+                               args=(_nn["market"], lambda m: T.PmusTransport(
+                                   market_slug=m, series=X.STRATEGY)),
+                               name="prepare-" + str(_nn["market"])).start()
             rep = one_window(nxt["market"], 1, settle_wait_s=0.0)
             #: SETTLE WHAT THE VENUE IS READY TO SETTLE, for every window
             #: still pending -- including ones from earlier iterations

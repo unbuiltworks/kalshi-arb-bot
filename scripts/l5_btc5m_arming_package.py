@@ -375,7 +375,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           exposure_usd=None, daily_loss_usd=None, unmatched_usd=None,
           orders_per_window=None, max_submissions=None, max_replace=None,
           stop_k=None, stop_usd=None, hard_expiry=None,
-          adaptive_completion=None, ac_budget_usd=None) -> dict:
+          adaptive_completion=None, ac_budget_usd=None,
+          release_sha=None) -> dict:
     if adaptive_completion not in (None, "ALTERNATE", "ON"):
         raise SystemExit("--adaptive-completion is ALTERNATE or ON")
     if adaptive_completion and ac_budget_usd is None:
@@ -444,6 +445,13 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "max_windows": n,
         "max_total_exposure_usd": expo,
         "max_daily_loss_usd": daily}
+    if release_sha is not None:
+        #: RELEASE PIN: the exact commit the owner authorises; the lane
+        #: refuses to arm on any other build when L5_BTC5M_RELEASE_PIN=ON
+        rs = str(release_sha).strip().lower()
+        if len(rs) < 7 or any(c not in "0123456789abcdef" for c in rs):
+            raise SystemExit("--release-sha must be a commit SHA (>= 7 hex)")
+        approval["release_sha"] = rs
     probe = {
         "class": PROBE.CAMPAIGN_CLASS,
         "acknowledgement": PROBE.CAMPAIGN_ACKNOWLEDGEMENT,
@@ -807,6 +815,10 @@ def main(argv=None) -> int:
                     help="maker-only campaign, EVERY window ACCUMULATION: "
                          "document accumulation ALL_WINDOWS, "
                          "L5_BTC5M_ACCUMULATION=ALL")
+    ap.add_argument("--release-sha", default=None,
+                    help="the exact commit SHA the owner authorises; written "
+                         "into the approval as release_sha (enforced by the "
+                         "lane when L5_BTC5M_RELEASE_PIN=ON)")
     ap.add_argument("--dynamic-accum", action="store_true",
                     help="L5_BTC5M_DYNAMIC_ACCUM=ON (accumulation only)")
     ap.add_argument("--dynamic-valuation", default=None,
@@ -924,7 +936,8 @@ def main(argv=None) -> int:
                 stop_usd=a.stop_loss_per_window_usd,
                 hard_expiry=a.hard_expiry,
                 adaptive_completion=a.adaptive_completion,
-                ac_budget_usd=a.ac_budget_usd)
+                ac_budget_usd=a.ac_budget_usd,
+                release_sha=a.release_sha)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,

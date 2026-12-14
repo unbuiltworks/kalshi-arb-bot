@@ -60,6 +60,46 @@ def _environ(env: Optional[Mapping[str, str]]) -> Iterator[None]:
         os.environ.update(saved)
 
 
+RELEASE_PIN_ENV = "L5_BTC5M_RELEASE_PIN"
+RUNNING_SHA_ENV = "RAILWAY_GIT_COMMIT_SHA"
+
+
+def _hex(v: Any) -> Optional[str]:
+    v = str(v or "").strip().lower()
+    return v if v and all(c in "0123456789abcdef" for c in v) else None
+
+
+def release_pin_row(e: Mapping[str, str]) -> Dict[str, Any]:
+    """The release-pin gate row (see readiness item 9b)."""
+    running = _hex(e.get(RUNNING_SHA_ENV))
+    want = None
+    for k in ("L5_CAMPAIGN_APPROVAL_BTC5M", "L5_CAMPAIGN_APPROVAL"):
+        raw = (e.get(k) or "").strip()
+        if raw:
+            try:
+                doc = json.loads(raw)
+                want = _hex(doc.get("release_sha")) if isinstance(doc, dict) else None
+            except ValueError:
+                want = None
+            break
+    on = (e.get(RELEASE_PIN_ENV) or "").strip() == "ON"
+    if not on:
+        return _row("release_pin", None, [RELEASE_PIN_ENV, RUNNING_SHA_ENV],
+                    running_sha=running, release_sha=want,
+                    note="not configured")
+    if running is None:
+        why = "RUNNING_SHA_UNKNOWN"
+    elif want is None or len(want) < 7:
+        why = "RELEASE_SHA_ABSENT"
+    elif not running.startswith(want):
+        why = "RELEASE_SHA_MISMATCH"
+    else:
+        why = None
+    return _row("release_pin", why is None,
+                [RELEASE_PIN_ENV, RUNNING_SHA_ENV, "release_sha"], why,
+                running_sha=running, release_sha=want)
+
+
 def _row(gate: str, ok: Optional[bool], env: Any = None,
          why: Optional[str] = None, **kw: Any) -> Dict[str, Any]:
     r = {"gate": gate, "env": env, "ok": ok,
@@ -236,6 +276,14 @@ def _gates(market: str, now: dt.datetime, *, executor: Any,
                      ["L5_CAMPAIGN_APPROVAL", "L5_CAMPAIGN_APPROVAL_BTC5M"],
                      "APPROVAL_DOCUMENTS_DIFFER",
                      present=[bool(a1), bool(a2)]))
+    # 9b. RELEASE PIN (L5_BTC5M_RELEASE_PIN=ON, default OFF): the running
+    #     build's commit (RAILWAY_GIT_COMMIT_SHA, set by Railway on every
+    #     deployment) must equal the approval document's `release_sha`
+    #     (full SHA, or a prefix of >= 7 hex chars). Unknown running SHA,
+    #     absent/short release_sha or a mismatch is a BLOCKER: preflight
+    #     fails and the transport is never armed, so nothing is submitted.
+    #     The running SHA is reported whether or not the pin is on.
+    rows.append(release_pin_row(e))
     # 10. behaviour-probe campaign document and its pinned sha
     def _doc():
         from src import l5_behaviour_probe as PROBE

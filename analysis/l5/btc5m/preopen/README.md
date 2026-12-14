@@ -73,3 +73,30 @@ Net difference against A, in $:
 Fast entry does fill earlier: the mean first fill moves from 24.9 s to 14.9 s on the holdout. The extra fills are adverse: there are more one-sided windows (170 → 193) and a larger residual loss (−29.8 → −36.8). The mean pair cost is slightly lower (0.889 → 0.886).
 
 **Conclusion.** Faster acquisition alone does not improve economics on unseen data. **Selected: A (arm D timing), with all flags OFF.**
+
+## Code added after the A–E results
+
+All of this is default OFF and is code only.
+
+**`L5_BTC5M_PREOPEN_ARMING=ON`**
+- Starting at window N, a thread builds window N+1's transport, waits for N+1's open and preflights it every 0.25 s (`prepare_window`). It uses its own transport, arms nothing and sends nothing.
+- The main loop still completes N's close, reconcile-before-settlement, settle, `reconcile_pending` and `sync_reservation` before it builds N+1's Session.
+- That Session takes the prepared transport. It also takes the prepared PASSED preflight only if it is at most 10 s old (`take_prepared`), and otherwise preflights normally.
+- Readiness and arm then run fresh. A read-only readiness pass also runs before the open (`L5_BTC5M_PREOPEN_READINESS`).
+- Every per-step gate (halt, envelope, budget, unsettled gate, reservation) runs before the first send.
+
+**`L5_BTC5M_SIMUL_OPEN=ON`** (in `src/l5_btc5m_execution.py`)
+- It applies only to the opening two-sided WINWIN set: no order of ours in the market, flat inventory, and dynamic inventory or ATOMIC_SET OFF (arm D), so no rollback can be needed.
+- Each leg goes through `_place` exactly as before: guards, claim, shared reservation and a durable ledger row (state NEW, so the next leg's subset re-check counts it).
+- Only the POSTs are deferred, then sent concurrently (`simul_send`). Each result is processed in order by the unchanged post-POST path, so an exception or a missing order id still makes the order UNCERTAIN and it is never resent.
+- Pricing and sizing are the arm D set, unchanged (tested).
+- To react to a fill immediately, reuse the existing own-fill / event wake flag.
+
+**Release pin, `L5_BTC5M_RELEASE_PIN=ON`** (readiness gate `release_pin`)
+- The gate compares `RAILWAY_GIT_COMMIT_SHA` with the approval's `release_sha`. Railway sets `RAILWAY_GIT_COMMIT_SHA`, and the repo already reads it in `src/pmus_l5_continuous_session.py`.
+- A full SHA or a prefix of at least 7 hex characters matches.
+- If the running SHA is unknown, the field is absent or short, or the SHAs differ, the gate raises a blocker: preflight FAILED, never armed, nothing submitted.
+- The running SHA is reported either way.
+- `scripts/l5_btc5m_arming_package.py --release-sha <sha>` writes the field.
+
+**Not changed.** Selective taker (config C) remains an offline, default-OFF evaluation item.

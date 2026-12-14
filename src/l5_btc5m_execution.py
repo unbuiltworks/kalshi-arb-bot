@@ -2696,6 +2696,36 @@ class PendingSettlementUnreadable(RuntimeError):
     did not load. Never treated as an empty set."""
 
 
+SIMUL_OPEN_ENV = "L5_BTC5M_SIMUL_OPEN"
+
+
+def simul_open_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    """L5_BTC5M_SIMUL_OPEN=ON (default OFF): send the opening two-sided
+    WINWIN seed legs' POSTs concurrently (claims/reservations first)."""
+    env = os.environ if env is None else env
+    return (env.get(SIMUL_OPEN_ENV) or "").strip() == "ON"
+
+
+def simul_send(sends: List[Any]) -> List[Tuple[Any, Any]]:
+    """Run each `send()` (one POST each) concurrently; results in order.
+    A send never raises (it returns (ack, exc))."""
+    import threading
+    out: List[Any] = [(None, None)] * len(sends)
+
+    def _go(i: int, f: Any) -> None:
+        try:
+            out[i] = f()
+        except BaseException as exc:                           # noqa: BLE001
+            out[i] = (None, exc)
+    th = [threading.Thread(target=_go, args=(i, f), daemon=True)
+          for i, f in enumerate(sends)]
+    for t in th:
+        t.start()
+    for t in th:
+        t.join()
+    return out
+
+
 class Btc5mExecutor:
     """The controller's hands for one 5-minute market. See the module doc."""
 
@@ -4062,7 +4092,13 @@ class Btc5mExecutor:
         return None
 
     def _place(self, market: str, order: Mapping[str, Any],
-               now: Optional[dt.datetime], report: Dict[str, Any]) -> None:
+               now: Optional[dt.datetime], report: Dict[str, Any],
+               defer: Optional[List[Any]] = None) -> None:
+        """`defer` (L5_BTC5M_SIMUL_OPEN only): every check, the claim, the
+        reservation and the durable ledger row happen here exactly as
+        always; only the venue POST and its post-processing are handed back
+        as (send, finish) so the opening legs can be sent concurrently.
+        None (always, unless that flag) is the original single path."""
         def refuse(why: str, **more: Any) -> None:
             report["refused"].append(dict(more, order=dict(order), reason=why))
             if why in CAMPAIGN_TERMINAL_REFUSALS \
@@ -4470,43 +4506,65 @@ class Btc5mExecutor:
             except Exception:                                  # noqa: BLE001
                 pass
 
-        _lat_on = _LAT().measure_on()
-        _lat_t0 = _LAT().wall() if _lat_on else 0.0
-        try:
-            ack = self.transport.submit(dict(intent))
-        except Exception as exc:                               # noqa: BLE001
-            # sent or not, we cannot tell. Never sent again.
+        def _finish_inner(ack: Any, exc: Any, _lat_t0: float) -> None:
+            if exc is not None:
+                # sent or not, we cannot tell. Never sent again.
+                if _ev_on:
+                    _evidence(SUBMIT_OUTCOME_TIMEOUT if _is_timeout(exc)
+                              else SUBMIT_OUTCOME_EXCEPTION, None,
+                              exc_type=type(exc).__name__,
+                              exc_message=safe_exception_text(exc))
+                self._uncertain(coid, "SUBMIT_RAISED:%s" % type(exc).__name__)
+                self._save_or_halt()
+                return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
+                              detail=type(exc).__name__)
+            if _lat_on:
+                _LAT().note_submit(self, market, _lat_t0, _LAT().wall(), ack)
+            vid = None
+            if isinstance(ack, Mapping):
+                vid = _first(ack, ("order_id", "id", "orderId"))
+                if vid is None and isinstance(ack.get("order"), Mapping):
+                    vid = _first(ack["order"], ("id", "order_id", "orderId"))
             if _ev_on:
-                _evidence(SUBMIT_OUTCOME_TIMEOUT if _is_timeout(exc)
-                          else SUBMIT_OUTCOME_EXCEPTION, None,
-                          exc_type=type(exc).__name__,
-                          exc_message=safe_exception_text(exc))
-            self._uncertain(coid, "SUBMIT_RAISED:%s" % type(exc).__name__)
+                _evidence(SUBMIT_OUTCOME_ACCEPTED if vid
+                          else SUBMIT_OUTCOME_VENUE_REJECTED, ack,
+                          venue_order_id=str(vid) if vid else None,
+                          ack_type=type(ack).__name__)
+            if not vid:
+                self._uncertain(coid, "SUBMIT_RETURNED_NO_ORDER_ID")
+                self._save_or_halt()
+                return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
+                              detail="NO_ORDER_ID")
+            row = self._ledger["orders"][coid]
+            row["venue_order_id"], row["state"] = str(vid), LIVE
             self._save_or_halt()
-            return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
-                          detail=type(exc).__name__)
-        if _lat_on:
-            _LAT().note_submit(self, market, _lat_t0, _LAT().wall(), ack)
-        vid = None
-        if isinstance(ack, Mapping):
-            vid = _first(ack, ("order_id", "id", "orderId"))
-            if vid is None and isinstance(ack.get("order"), Mapping):
-                vid = _first(ack["order"], ("id", "order_id", "orderId"))
-        if _ev_on:
-            _evidence(SUBMIT_OUTCOME_ACCEPTED if vid
-                      else SUBMIT_OUTCOME_VENUE_REJECTED, ack,
-                      venue_order_id=str(vid) if vid else None,
-                      ack_type=type(ack).__name__)
-        if not vid:
-            self._uncertain(coid, "SUBMIT_RETURNED_NO_ORDER_ID")
-            self._save_or_halt()
-            return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
-                          detail="NO_ORDER_ID")
-        row = self._ledger["orders"][coid]
-        row["venue_order_id"], row["state"] = str(vid), LIVE
-        self._save_or_halt()
-        report["placed"].append(dict(intent, venue_order_id=str(vid)))
-        return None
+            report["placed"].append(dict(intent, venue_order_id=str(vid)))
+            return None
+
+        _lat_on = _LAT().measure_on()
+        _sent: Dict[str, Any] = {}
+
+        def _send() -> Tuple[Any, Any]:
+            #: THE ONLY PART THAT MAY RUN ON ANOTHER THREAD: one POST.
+            _sent["t_send"] = (dt.datetime.now(dt.timezone.utc).timestamp()
+                               if _ev_on else 0.0)
+            _sent["lat_t0"] = _LAT().wall() if _lat_on else 0.0
+            try:
+                return self.transport.submit(dict(intent)), None
+            except Exception as exc:                           # noqa: BLE001
+                return None, exc
+
+        def _finish(ack: Any, exc: Any) -> None:
+            nonlocal _t_send
+            _t_send = _sent.get("t_send", _t_send)
+            _lat_t0 = _sent.get("lat_t0", 0.0)
+            return _finish_inner(ack, exc, _lat_t0)
+
+        if defer is not None:
+            defer.append((_send, _finish))
+            return None
+        _a, _e = _send()
+        return _finish(_a, _e)
 
     # ---------------------------------------------------------------- step
 
@@ -6236,6 +6294,18 @@ class Btc5mExecutor:
                     return
         done: List[Any] = []                 # (leg, client_order_id)
         refused_after = False
+        #: SIMULTANEOUS OPEN (L5_BTC5M_SIMUL_OPEN=ON, default OFF): only the
+        #: OPENING set -- no order of ours in this market, flat inventory --
+        #: and only where no rollback could be needed (dynamic inventory or
+        #: ATOMIC_SET off). Pricing and sizing are the set above, unchanged.
+        _simul: Optional[List[Any]] = None
+        _simul_w: List[Any] = []
+        if (simul_open_on() and len(left) > 1 and not mine
+                and (dcfg is not None or not WW.atomic_set_on())):
+            _inv0 = self._ledger["inventory"].get(market) or {}
+            if all((_dec((_inv0.get(s_) or {}).get("qty", "0")) or ZERO) == 0
+                   for s_ in C.SIDES):
+                _simul = []
         for w in left:
             if w.get("post_only") is not True:     # structurally impossible
                 tr["why"] = "NOT_POST_ONLY"
@@ -6288,6 +6358,16 @@ class Btc5mExecutor:
                                               "reason": _pl.get("reason")})
                     break
             n = len(report["placed"])
+            if _simul is not None:
+                k = len(_simul)
+                self._place(market, op, now, report, defer=_simul)
+                if len(_simul) > k:
+                    #: claimed, reserved and on the ledger (state NEW, so
+                    #: the next leg's re-check counts it); POST deferred
+                    _simul_w.append(w)
+                    refused_after = False
+                    continue
+                break
             self._place(market, op, now, report)
             if len(report["placed"]) > n:
                 placed.append(w["kind"])
@@ -6300,6 +6380,29 @@ class Btc5mExecutor:
                 refused_after = False
             else:
                 break
+        if _simul:
+            #: SIMULTANEOUS OPEN: every leg above is already claimed and
+            #: reserved; the POSTs go out together, then each result is
+            #: processed in order through the unchanged post-POST path (an
+            #: ambiguous POST -> UNCERTAIN -> re-entry halts as always)
+            res = simul_send([snd for snd, _f in _simul])
+            tr["simul_open"] = {"legs": len(_simul)}
+            for (w_, (_snd, fin), (ack_, exc_)) in zip(_simul_w, _simul, res):
+                n = len(report["placed"])
+                fin(ack_, exc_)
+                if len(report["placed"]) > n:
+                    placed.append(w_["kind"])
+                    leg = {"side": w_["side"], "kind": w_.get("kind"),
+                           "outcome": "placed",
+                           "client_order_id": report["placed"][-1].get(
+                               "client_order_id")}
+                    done.append(leg)
+                else:
+                    leg = {"side": w_["side"], "kind": w_.get("kind"),
+                           "outcome": "refused",
+                           "why": (report["refused"][-1].get("reason")
+                                   if report["refused"] else None)}
+                legs.append(leg)
         if refused_after:
             w_ref = left[len(done)]
             legs.append({"side": w_ref["side"], "kind": w_ref.get("kind"),
