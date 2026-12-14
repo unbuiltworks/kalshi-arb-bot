@@ -1,0 +1,16 @@
+MODELED no-queue-loss bound TRAIN cad 5.3 R1 k1: diff $-11.420
+MODELED no-queue-loss bound TRAIN cad 5.3 R1 k2: diff $-8.395
+MODELED no-queue-loss bound TRAIN cad 5.3 R2 k1: diff $-10.860
+MODELED no-queue-loss bound TRAIN cad 5.3 R2 k2: diff $-8.860
+MODELED no-queue-loss bound TRAIN cad 1.5 R1 k1: diff $-9.895
+MODELED no-queue-loss bound TRAIN cad 1.5 R1 k2: diff $-7.455
+MODELED no-queue-loss bound TRAIN cad 1.5 R2 k1: diff $-9.090
+MODELED no-queue-loss bound TRAIN cad 1.5 R2 k2: diff $-7.990
+MODELED no-queue-loss bound TEST cad 5.3 R1 k1: diff $-11.050
+MODELED no-queue-loss bound TEST cad 5.3 R1 k2: diff $-9.280
+MODELED no-queue-loss bound TEST cad 5.3 R2 k1: diff $-10.835
+MODELED no-queue-loss bound TEST cad 5.3 R2 k2: diff $-8.530
+MODELED no-queue-loss bound TEST cad 1.5 R1 k1: diff $-6.715
+MODELED no-queue-loss bound TEST cad 1.5 R1 k2: diff $-5.065
+MODELED no-queue-loss bound TEST cad 1.5 R2 k1: diff $-6.800
+MODELED no-queue-loss bound TEST cad 1.5 R2 k2: diff $-4.100
