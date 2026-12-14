@@ -49,6 +49,7 @@ from src import l5_matched_verification as MV
 from src import l5_btc5m_controller as C
 from src import l5_behaviour_probe as PROBE
 from src import l5_btc5m_execution as X
+from src import l5_btc5m_winwin_seed as WWS
 from src import l5_persistent_mode as PMODE
 from src import l5_shared_reservation as RESV
 from src import l5_account_canonical as CANON
@@ -1057,6 +1058,12 @@ def ab_campaign_t0(now: Optional[dt.datetime] = None) -> Optional[dt.datetime]:
         return dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
     except Exception:                                          # noqa: BLE001
         return None
+
+
+def size_arm_for_market(market: str) -> str:
+    """'S0'/'S1' for this window under L5_BTC5M_SIZE_ALTERNATE; 'S0' if unknown."""
+    from src import l5_btc5m_winwin_seed as _W
+    return _W.size_arm_for(window_start(market), ab_campaign_t0())
 
 
 def ab_arm_for_market(market: str) -> str:
@@ -6793,6 +6800,9 @@ class Session:
             **winwin_trace_window_summary(self.events),
             **({"ab_arm": X.current_ab_arm()}
                if X.current_ab_arm() is not None else {}),
+            **({"size_arm": WWS.SIZE_STATE["arm"],
+                "open_qty": str(WWS.SIZE_STATE["open_qty"])}
+               if WWS.SIZE_STATE.get("arm") is not None else {}),
             "labels": (
                 "venue-confirmed orders and fills only. settled_net_usd is "
                 "settlement arithmetic on confirmed fills minus the venue's "
@@ -6977,10 +6987,12 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         prev = os.environ.get(X.MARKET_ENV)
         os.environ[X.MARKET_ENV] = slug
         X.set_ab_arm(ab_arm_for_market(slug) if X.ab_alternate_on() else None)
+        WWS.set_size_arm(size_arm_for_market(slug) if WWS.size_alternate_on() else None)
         try:
             return _run_one(slug, max_windows, settle_wait_s)
         finally:
             X.set_ab_arm(None)
+            WWS.set_size_arm(None)
             if prev is None:
                 os.environ.pop(X.MARKET_ENV, None)
             else:

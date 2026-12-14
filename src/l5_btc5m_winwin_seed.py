@@ -138,6 +138,52 @@ PAIR_DROP = {D("0.25"): (_N,) + tuple(D(x) for x in ("0.01", "0.13", "0.21", "0.
 from src import l5_btc5m_be_completion as BE  # noqa: E402
 
 
+#: SIZE A/B (L5_BTC5M_SIZE_ALTERNATE=ON, default OFF). Per-window opening (flat two-sided OPEN_2S) qty
+#: per side; set by the runner for the window being run, None = unchanged (add_qty). Only the opening
+#: pair size changes; accumulation sizes, completion, pricing and limits are untouched.
+SIZE_ENV = "L5_BTC5M_SIZE_ALTERNATE"
+SIZE_QTYS_ENV = "L5_BTC5M_SIZE_AB_QTYS"
+SIZE_DEFAULT_QTYS = (D("0.5"), D("1.0"))
+SIZE_STATE = {"arm": None, "open_qty": None}
+
+
+def size_alternate_on(env=None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(SIZE_ENV) or "").strip() == "ON"
+
+
+def size_ab_qtys(env=None):
+    """(even, odd) opening qty per side. Missing/invalid -> (0.5, 1.0)."""
+    env = os.environ if env is None else env
+    raw = (env.get(SIZE_QTYS_ENV) or "").strip()
+    if not raw:
+        return SIZE_DEFAULT_QTYS
+    try:
+        a, b = (D(x.strip()) for x in raw.split(","))
+        if all(x.is_finite() and D("0.01") <= x <= D("2") for x in (a, b)):
+            return (a, b)
+    except (ValueError, InvalidOperation, TypeError):
+        pass
+    return SIZE_DEFAULT_QTYS
+
+
+def size_arm_for(window_start, t0, period_s=300):
+    """'S0' (even k, first qty) or 'S1' (odd k, second qty). Unknown T0 / before T0 -> 'S0'."""
+    try:
+        k = int(round((window_start - t0).total_seconds())) // int(period_s)
+    except Exception:                                          # noqa: BLE001
+        return "S0"
+    return "S1" if k >= 0 and k % 2 == 1 else "S0"
+
+
+def set_size_arm(arm, env=None):
+    if arm not in ("S0", "S1"):
+        SIZE_STATE.update(arm=None, open_qty=None)
+        return
+    q = size_ab_qtys(env)
+    SIZE_STATE.update(arm=arm, open_qty=q[0] if arm == "S0" else q[1])
+
+
 def on(env=None) -> bool:
     env = os.environ if env is None else env
     return (env.get(ENV) or "").strip() == "ON"
@@ -1209,6 +1255,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     for s in SIDES:
         o = DOWN if s == UP else UP
         q = gap if tot[s] < tot[o] else cfg["add_qty"]      # the light side completes the gap exactly
+        if tot[UP] == 0 and tot[DOWN] == 0 and SIZE_STATE.get("open_qty") is not None:
+            q = SIZE_STATE["open_qty"]                      # SIZE A/B: flat opening pair only
         if tot[s] + q - tot[o] > cfg["max_imbalance_shares"]:
             q = max(ZERO, cfg["max_imbalance_shares"] + tot[o] - tot[s])
         q0[s] = _q(q)

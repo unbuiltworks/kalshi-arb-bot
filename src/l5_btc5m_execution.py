@@ -1261,6 +1261,10 @@ def emit_submit_evidence(outcome: str, doc: Mapping[str, Any],
             line["accumulation_arm"] = arm
         if current_ab_arm() is not None:
             line["ab_arm"] = current_ab_arm()
+        from src import l5_btc5m_winwin_seed as _WWS
+        if _WWS.SIZE_STATE.get("arm") is not None:
+            line["size_arm"] = _WWS.SIZE_STATE["arm"]
+            line["open_qty"] = str(_WWS.SIZE_STATE["open_qty"])
         line.update({"outcome": outcome, "seq": _next_submit_seq(),
                      "step_id": step_id, "proc": EVIDENCE_PROC})
         print("L5_BTC5M_SUBMIT_EVIDENCE %s" % json.dumps(
