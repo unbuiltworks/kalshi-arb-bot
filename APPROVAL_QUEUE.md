@@ -1,4 +1,15 @@
-# Owner approval queue (consolidated) — updated 2026-12-14 22:30Z
+# Owner approval queue (consolidated) — updated 2026-12-14 22:55Z
+
+## Current state (2026-12-14 22:55Z) — PREFLIGHT BLOCKER, lane disarmed (exited at boot)
+- Publisher l5-pmus-live is on 1b760ac0 (deployment 71322229). It contains all 15 commits between ee6710f1 and 4ffc5306; ceiling constant $100. Venue-authoritative block OK at 22:45:04Z: ceiling 100, headroom 25.8929.
+- Lane l5-btc5m-live deployed disarmed on 455e6e7f (deployment c3cdbd3c) with the P1 package for T0 23:10Z (btc5m-mhfb-20261214-2310z). At 22:46:52Z it refused before arming: PREARM_HEADROOM_REFUSED:ACCOUNT_SNAPSHOT:RECONCILIATION_UNRECONCILED (EQUITY_BASELINE:EQUITY_TRANSFERS_NOT_ESTABLISHED). It exited cleanly: no state written, 0 orders.
+- Root cause: the equity-baseline transfer read (src/l5_equity_feed.py) must walk the whole venue activity feed to `eof`. It does 2 pages per step, the result is stale after STALE_S = 2100 s, and a new walk starts REFRESH_S = 900 s after the last one completes. The feed is now about 380+ pages, so a walk takes roughly 45–50 min, longer than the stale limit. The old 4ffc5306 publisher showed the same condition at 22:14Z (STALE, 376 pages into the walk), so this is not caused by the publisher fix. MAX_PAGES = 800 is a later hard ceiling.
+- The lane re-checks the equity block before every new order. Whenever the transfer read is stale (about 25 of every 60 min), all new exposure is refused, including completion orders.
+- Watchdog healthy, 0 open orders; Sports locked; hard expiry not changed.
+
+## Pending owner decisions (22:55Z)
+1. Publisher change to make the transfer walk finish well inside STALE_S, e.g. an env-configurable PAGES_PER_STEP (default 2 unchanged; proposed 8), no change to STALE_S, REFRESH_S or any limit. Needs a new SHA, a regression and your approval.
+2. Package 1 (455e6e7f) then re-runs preflight at the next feasible T0.
 
 ## Current state (2026-12-14 22:30Z) — PREFLIGHT BLOCKER, lane remains disarmed
 - 22:15Z: publisher l5-pmus-live deployed at approved ee6710f1 (deployment c561137d).
