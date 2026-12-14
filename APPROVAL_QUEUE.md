@@ -1,4 +1,23 @@
-# Owner approval queue (consolidated) — updated 2026-12-14 02:45Z
+# Owner approval queue (consolidated) — updated 2026-12-14 19:50Z
+
+## Current state (2026-12-14 19:50Z)
+- BTC5m campaign btc5m-size-20261214-1900z stopped at the owner's instruction at 19:21Z. Lane disarmed (the fail-closed boot refusal is expected; nothing is running). Watchdog healthy, 0 open orders. Sports locked.
+- Settled net for 1900z–1915z: -0.0023, matching the venue exactly. Recordings are preserved in scratchpad camp1900/.
+- Release candidate dev/l5-btc5m-exec-corrections-v3 @ ef2727ad0a6d75d90664f163eace11a5d6500bfe (not yet pushed; full regression running):
+  - pre-validated opening pair with exact-id rollback and orphan withdrawal;
+  - presend touch tolerance of (1,2) ticks;
+  - the L5_ALLOWLIST_OWN_SETTLED_LAG_TOLERANT flag.
+  - All are default OFF.
+- Package go25 (scratchpad):
+  - provisional T0 20:30Z, campaign btc5m-size-20261214-2030z;
+  - limits byte-identical to C4, 0.5/1.0 alternation unchanged, maker-only;
+  - readiness True. It must be rebuilt for the actual T0.
+- The publisher (l5-pmus-live) books settlements late, which caused the remaining blockers. An offline fix is being investigated; any publisher deploy needs owner approval.
+
+## Pending owner decisions (19:50Z)
+1. Arming of ef2727ad (after the regression shows no new failures, the push, and a fresh preflight). Owner approval of the exact SHA and the start time is required.
+2. Later: publisher fast-settle change (SHA to follow).
+
 
 ## Current state (2026-12-14 02:45Z)
 - BTC5m lane l5-btc5m-live disarmed (self-disarmed after the 23:35–00:35Z Arm D campaign, provisional net -0.1255). Watchdog healthy, 0 open orders. Sports disarmed.
