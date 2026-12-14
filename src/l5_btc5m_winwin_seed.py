@@ -1110,6 +1110,37 @@ def completion_cap(default):
     return min(v, COMPLETION_CAP_MAX)
 
 
+# EXECUTION CORRECTIONS v2 (2026-12-14, default OFF; unset = byte-for-byte a778abd9 behaviour).
+#  STALE_LEG_TICKS=N (1..20): a kept own resting price is withdrawn (re-priced on this step's book by the
+#    unchanged rules) once the admissible target has moved N or more ticks above it.
+#  OPEN_SYNC=ON: while flat (no inventory, no fill) the two opening legs are never priced on different books:
+#    if only one leg would be kept and the other is (re)priced, both are re-priced on this snapshot.
+#  COMPLETION_CONTINUOUS=ON: with COMPLETION_REPRICE=OFF the light-side completion is still re-evaluated
+#    every step (the C4 rule: min(own bid, T - fee - heavy avg)) and additionally capped at a pair cost of
+#    COMPLETION_CONT_CAP (0.96). Never crosses, never above the pair target, sizes unchanged.
+STALE_LEG_TICKS_ENV = "L5_BTC5M_WW_STALE_LEG_TICKS"
+OPEN_SYNC_ENV = "L5_BTC5M_WW_OPEN_SYNC"
+COMPLETION_CONT_ENV = "L5_BTC5M_WW_COMPLETION_CONTINUOUS"
+COMPLETION_CONT_CAP = D("0.96")
+
+
+def stale_leg_ticks():
+    v = (os.environ.get(STALE_LEG_TICKS_ENV) or "").strip()
+    try:
+        n = int(v)
+    except ValueError:
+        return None
+    return n if 1 <= n <= 20 else None
+
+
+def open_sync_on():
+    return _envu(OPEN_SYNC_ENV) == "ON"
+
+
+def completion_continuous_on():
+    return _envu(COMPLETION_CONT_ENV) == "ON"
+
+
 def dynamic_completion_price(*, side, book, heavy_avg, fee, cap, t, rest=None, risk=None):
     """EXPECTED-NET completion price of the missing leg (REPRICE=DYNAMIC). Candidates: every cent from 6 ticks
     below the bid up to min(bid, cap - fee - heavy_avg) (joining the bid is allowed whenever the pair at the bid
@@ -1242,6 +1273,10 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     m0 = min(qty[UP], qty[DOWN])
     est0 = m0 >= cfg["add_qty"] or (m0 > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"])
     _rp = completion_reprice_mode()
+    _cc = completion_continuous_on() and _rp == "OFF"
+    if _cc:
+        _rp = "C4"
+        tr["completion_continuous"] = True
     tr["completion_reprice_mode"] = _rp
     for s in SIDES:
         o = DOWN if s == UP else UP
@@ -1262,6 +1297,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
             elif s in kept:
                 kept.remove(s)
             continue
+        if _cc:
+            lim_px[s] = min(lim_px[s], _cent(COMPLETION_CONT_CAP - f - cost[o] / qty[o]))
         tgt = min(b[s], lim_px[s])
         if _be:
             # (2a'') BREAK-EVEN COMPLETION (default OFF): min(BE_cap, ask - 1 tick), jumped to at once and
@@ -1297,6 +1334,18 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         else:
             tr["completion_reprice"] = {"side": s, "old_px": None, "new_px": str(tgt),
                                         "reason": "PARTNER_ABSENT"}
+    _sl = stale_leg_ticks()
+    if _sl is not None:
+        for s in list(kept):
+            if px[s] - rest[s] >= _sl * TICK:
+                kept.remove(s)
+                tr.setdefault("stale_leg", {})[s] = {"rest": str(rest[s]), "target": str(px[s])}
+    if open_sync_on() and qty[UP] == 0 and qty[DOWN] == 0 and not fills and len(kept) == 1:
+        _k = kept[0]
+        _o = DOWN if _k == UP else UP
+        if rest[_k] != px[_k]:
+            tr["open_sync"] = {"side": _k, "rest": str(rest[_k]), "fresh": str(px[_k]), "partner": _o}
+            kept = []
     if len(kept) == 2 and rest[UP] + rest[DOWN] + 2 * f > T:
         kept = [max(kept, key=lambda s: b[s] - rest[s])]      # keep the deeper one
     for s in kept:

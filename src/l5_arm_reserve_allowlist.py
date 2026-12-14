@@ -78,6 +78,70 @@ OWN_PENDING_GRACE_S = 600.0
 #: than this (rounding); a larger reserve is a ledger/venue mismatch
 OWN_PENDING_TOLERANCE_USD = Decimal("0.01")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
+#: OWN PENDING: PUBLISHER LAG (exec correction #3, 2026-12-14; default OFF).
+#: Live btc5m-ab-20261214-0525z: six A windows were blocked 25-215 s by
+#: ITEM_COUNT_MISMATCH. Every one was the own window's RECENT_UNBOOKED row
+#: classified RESERVE_EXCEEDS_OWN_WORST_CASE: the publisher's journal had
+#: booked the first opening fill (reserve -0.12..-0.35) while this lane's
+#: ledger had already booked the completing fill (matched pair, worst case
+#: 0..0.03). The reserve was not wrong, it was LATE: a few seconds earlier
+#: the lane's own worst case (with the order still resting) was 0.40-0.45
+#: and the same row passed. With L5_ALLOWLIST_OWN_PENDING_LAG_TOLERANT=1 a
+#: row is compared with the HIGHEST own worst case this process observed
+#: for that market within the last L5_ALLOWLIST_OWN_PENDING_LAG_S seconds
+#: (default 180, at most 300), instead of only the current one. Every other
+#: condition is unchanged, and a reserve above that recent peak (or with no
+#: recent observation: a fresh process starts strict) still refuses.
+OWN_PENDING_LAG_ENV = "L5_ALLOWLIST_OWN_PENDING_LAG_TOLERANT"
+OWN_PENDING_LAG_S_ENV = "L5_ALLOWLIST_OWN_PENDING_LAG_S"
+OWN_PENDING_LAG_S = 180.0
+OWN_PENDING_LAG_MAX_S = 300.0
+#: {market: [(epoch_s, worst_case Decimal), ...]} (in memory only)
+_OWN_PEAK: Dict[str, List[Any]] = {}
+
+
+def _own_lag_s(e: Mapping[str, str]) -> float:
+    """The lookback, or 0.0 (off) when the flag is not exactly "1"."""
+    if str(e.get(OWN_PENDING_LAG_ENV, "") or "").strip() != "1":
+        return 0.0
+    raw = str(e.get(OWN_PENDING_LAG_S_ENV, "") or "").strip()
+    if not raw:
+        return OWN_PENDING_LAG_S
+    try:
+        v = float(raw)
+    except ValueError:
+        return 0.0
+    if not (v > 0):
+        return 0.0
+    return min(v, OWN_PENDING_LAG_MAX_S)
+
+
+def _own_peak_note(own_pending: Any, now: dt.datetime,
+                   lag_s: float) -> None:
+    """Record each own market's readable worst case and prune."""
+    if lag_s <= 0 or now.tzinfo is None:
+        return
+    t = now.timestamp()
+    if isinstance(own_pending, Mapping):
+        for m, info in own_pending.items():
+            w = _dec(info.get("worst_case_usd")) \
+                if isinstance(info, Mapping) else None
+            if isinstance(m, str) and w is not None and w >= 0:
+                _OWN_PEAK.setdefault(m, []).append((t, w))
+    for m in list(_OWN_PEAK):
+        h = [x for x in _OWN_PEAK[m] if 0 <= t - x[0] <= lag_s]
+        if h:
+            _OWN_PEAK[m] = h[-200:]
+        else:
+            del _OWN_PEAK[m]
+
+
+def _own_peak(m: str, now: dt.datetime, lag_s: float) -> Optional[Decimal]:
+    if lag_s <= 0 or now.tzinfo is None:
+        return None
+    t = now.timestamp()
+    h = [w for (ts, w) in _OWN_PEAK.get(m) or () if 0 <= t - ts <= lag_s]
+    return max(h) if h else None
 
 #: POSITIONS_LAGGING AS TRANSIENT (opt-in, default OFF). The publisher
 #: (`l5_account_journal.build_snapshot`) raises the ALERT
@@ -517,6 +581,8 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
         return a
     al = a["doc"]
     base = {"allowlist_sha256": a["sha256"]}
+    _lag_s = _own_lag_s(os.environ if env is None else env)
+    _own_peak_note(own_pending, now, _lag_s)
     if not isinstance(snapshot, Mapping):
         return _no("SNAPSHOT_UNREADABLE", **base)
     rec, rs = snapshot.get("reconciliation"), snapshot.get("reserve")
@@ -548,7 +614,8 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
     want = {i["market"]: i for i in items}
     rows = rs.get("largest")
     #: rows that are provably this lane's own pending campaign settlement
-    own_rows, cls = _own_pending_rows(rows, n, want, own_pending, now)
+    own_rows, cls = _own_pending_rows(rows, n, want, own_pending, now,
+                                      lag_s=_lag_s)
     base["classification"] = cls
     if n - len(own_rows) != len(items) or n > LARGEST_LIMIT:
         return _no("ITEM_COUNT_MISMATCH", snapshot_items=n,
@@ -611,7 +678,7 @@ def check(snapshot: Any, *, now: dt.datetime, campaign_id: Optional[str],
 
 def _own_pending_rows(rows: Any, n: Any, want: Mapping[str, Any],
                       own_pending: Optional[Mapping[str, Any]],
-                      now: dt.datetime) -> Any:
+                      now: dt.datetime, lag_s: float = 0.0) -> Any:
     """({market: (usd, reason)} of rows that are provably this lane's own
     pending campaign settlement, [classification of every row]).
 
@@ -640,6 +707,7 @@ def _own_pending_rows(rows: Any, n: Any, want: Mapping[str, Any],
             cls.append(dict(tag, **{"class": "ALLOWLISTED_HISTORICAL"}))
             continue
         why = None
+        lag_peak = None
         info = lane.get(m) if isinstance(m, str) else None
         worst = _dec(info.get("worst_case_usd")) \
             if isinstance(info, Mapping) else None
@@ -658,16 +726,36 @@ def _own_pending_rows(rows: Any, n: Any, want: Mapping[str, Any],
             why = "USD_NOT_NEGATIVE"
         elif -u > worst + OWN_PENDING_TOLERANCE_USD:
             why = "RESERVE_EXCEEDS_OWN_WORST_CASE"
+            #: PUBLISHER LAG (flag only): the lane's own worst case a moment
+            #: ago, before its ledger booked a fill the journal has not yet
+            peak = _own_peak(m, now, lag_s) if isinstance(m, str) else None
+            if peak is not None and -u <= peak + OWN_PENDING_TOLERANCE_USD:
+                why = None
+                lag_peak = peak
         elif end is None or now.tzinfo is None:
             why = "WINDOW_UNREADABLE"
         elif now < end - dt.timedelta(seconds=WINDOW_S):
             why = "WINDOW_NOT_OPEN"
         elif (now - end).total_seconds() > OWN_PENDING_GRACE_S:
             why = "PAST_GRACE"
+        if why is None and lag_peak is not None:
+            #: the window conditions the chain above skipped for this row
+            if end is None or now.tzinfo is None:
+                why = "WINDOW_UNREADABLE"
+            elif now < end - dt.timedelta(seconds=WINDOW_S):
+                why = "WINDOW_NOT_OPEN"
+            elif (now - end).total_seconds() > OWN_PENDING_GRACE_S:
+                why = "PAST_GRACE"
+            if why is not None:
+                lag_peak = None
         if why is None:
             own[m] = (u, r)
             cls.append(dict(tag, **{"class": "OWN_PENDING_SETTLEMENT",
-                                    "own_worst_case_usd": str(worst)}))
+                                    "own_worst_case_usd": str(worst)},
+                            **({"basis": "RECENT_OWN_PEAK_WORST_CASE",
+                                "own_recent_peak_usd": str(lag_peak),
+                                "lag_s": lag_s}
+                               if lag_peak is not None else {})))
         else:
             cls.append(dict(tag, **{"class": "UNEXPLAINED",
                                     "why": why}))
