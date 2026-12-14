@@ -176,6 +176,46 @@ def size_arm_for(window_start, t0, period_s=300):
     return "S1" if k >= 0 and k % 2 == 1 else "S0"
 
 
+#: S1-ONLY RISK LIMITS (owner Option 3, 2026-12-14). Only while the window's size arm is S1 and
+#: L5_BTC5M_SIZE_ALTERNATE=ON, L5_BTC5M_SIZE_S1_LIMITS (JSON {"unmatched_usd", "window_loss_usd"}, string
+#: decimals) replaces those two limits everywhere they bind (module TWO_SIDED_LIMITS, the executor's env
+#: readers, the controller params built from them). Each value is clamped to SIZE_S1_LIMITS_MAX. Absent,
+#: malformed, non-positive, or any S0 window: no override (the S0 / tonight limits, unchanged).
+SIZE_S1_LIMITS_ENV = "L5_BTC5M_SIZE_S1_LIMITS"
+SIZE_S1_LIMITS_MAX = {"unmatched_usd": D("0.80"), "window_loss_usd": D("0.80")}
+
+
+def size_s1_limits(env=None):
+    """{key: Decimal} for the S1 limits, or None (fail closed)."""
+    env = os.environ if env is None else env
+    raw = (env.get(SIZE_S1_LIMITS_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        doc = json.loads(raw)
+        if not isinstance(doc, dict) or not doc or set(doc) - set(SIZE_S1_LIMITS_MAX):
+            return None
+        out = {}
+        for k, v in doc.items():
+            if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+                return None
+            x = D(str(v))
+            if not x.is_finite() or x <= ZERO:
+                return None
+            out[k] = min(x, SIZE_S1_LIMITS_MAX[k])
+        return out
+    except (ValueError, InvalidOperation, TypeError):
+        return None
+
+
+def size_limit_override(key, env=None):
+    """The S1 value of limit `key` for the current window, or None (no override)."""
+    if SIZE_STATE.get("arm") != "S1" or not size_alternate_on(env):
+        return None
+    lim = size_s1_limits(env)
+    return None if lim is None else lim.get(key)
+
+
 def set_size_arm(arm, env=None):
     if arm not in ("S0", "S1"):
         SIZE_STATE.update(arm=None, open_qty=None)
@@ -919,6 +959,10 @@ def two_sided(cfg):
 def bound_limits(limits=None):
     """the module limits, only ever TIGHTENED by the executor's configured values (each when > 0)."""
     out = dict(TWO_SIDED_LIMITS)
+    for k in ("unmatched_usd", "window_loss_usd"):
+        ov = size_limit_override(k)
+        if ov is not None:
+            out[k] = ov
     for k, v in (limits or {}).items():
         x = _d(v)
         if k in out and x is not None and x > ZERO and x < out[k]:

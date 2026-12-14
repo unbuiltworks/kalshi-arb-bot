@@ -865,7 +865,12 @@ def straddle_min_ev_per_share(default: Decimal = D("0")) -> Decimal:
 
 def straddle_max_unmatched_usd(default: Decimal = D("0")) -> Decimal:
     """The unmatched-inventory ceiling, which is the real directional
-    exposure and the window's worst-case loss. Same discipline."""
+    exposure and the window's worst-case loss. Same discipline.
+    An S1 size-arm window (L5_BTC5M_SIZE_S1_LIMITS) uses its own value."""
+    from src import l5_btc5m_winwin_seed as _WWS
+    _ov = _WWS.size_limit_override("unmatched_usd")
+    if _ov is not None:
+        return _ov
     raw = _dec(os.environ.get(STRADDLE_MAX_UNMATCHED_USD_ENV))
     if raw is None or raw <= ZERO:
         return default
@@ -2007,7 +2012,12 @@ def straddle_reprice_ticks(default: int = 0) -> int:
 
 def straddle_max_window_loss_usd(default: Decimal = D("0")) -> Decimal:
     """Worst-case settlement loss one window may reach. Unreadable or not
-    positive keeps the default (0, disabled); over-asking is clamped."""
+    positive keeps the default (0, disabled); over-asking is clamped.
+    An S1 size-arm window (L5_BTC5M_SIZE_S1_LIMITS) uses its own value."""
+    from src import l5_btc5m_winwin_seed as _WWS
+    _ov = _WWS.size_limit_override("window_loss_usd")
+    if _ov is not None:
+        return _ov
     raw = _dec(os.environ.get(STRADDLE_MAX_WINDOW_LOSS_USD_ENV))
     if raw is None or not raw.is_finite() or raw <= 0:
         return default
@@ -5598,6 +5608,10 @@ class Btc5mExecutor:
             return no(PL.R_STATE, "ERROR:%s" % type(exc).__name__)
 
     def _unmatched_cap(self) -> Optional[Decimal]:
+        from src import l5_btc5m_winwin_seed as _WWS
+        _ov = _WWS.size_limit_override("unmatched_usd")
+        if _ov is not None:
+            return _ov
         try:
             v = _dec(getattr(self.params, "straddle_max_unmatched_usd", None))
         except Exception:                                      # noqa: BLE001
