@@ -1014,6 +1014,25 @@ CANCEL_GRACE_S = 60.0
 #: window. Arming still happens only through `authorize_arming`, only after
 #: a PASSED preflight, and never after the deadline.
 PREFLIGHT_BACKOFF_S = (3.0, 6.0, 12.0, 24.0)
+#: PRE-OPEN ARMING (L5_BTC5M_PREOPEN_ARMING=ON, default OFF; offline 2026-12-14, see
+#: analysis/l5/btc5m/preopen/). Live fc64b2ea: 03:35Z preflighted at t=7.83 s -- the previous window's
+#: post-close tail (close/reconcile/settle/settle-recon/after-settlement read/fees/report) runs serially before
+#: the next window's start -- and 03:30Z first sent at t=5.06 s. With the flag ON:
+#:   (1) preflight is retried every PREOPEN_BACKOFF_S (0.25 s) for the first PREOPEN_FAST_S seconds instead
+#:       of 3/6/12/24 s (the venue's CLOSED->OPEN flip is caught within ~0.25 s); every check is unchanged and
+#:       arming still needs a PASSED preflight + readiness;
+#:   (2) the two NON-GATING post-close reads leave the critical path: the read-only settle/strike check runs on
+#:       a background thread (logged L5_BTC5M_SETTLE_RECON as before) and the after-settlement venue read
+#:       (kept "for the record", never judged) is skipped. Reconcile-before-settlement, settle, the pending
+#:       reconcile and the reservation sync before the next window stay exactly where they are.
+PREOPEN_ENV = "L5_BTC5M_PREOPEN_ARMING"
+PREOPEN_BACKOFF_S = 0.25
+PREOPEN_FAST_S = 20.0
+
+
+def preopen_arming_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(PREOPEN_ENV) or "").strip() == "ON"
 PREFLIGHT_UNTIL_S = 90.0
 SETTLE_WAIT_S = 1800.0
 SETTLE_POLL_S = 15.0
@@ -5940,6 +5959,9 @@ class Session:
                 break
             wait = PREFLIGHT_BACKOFF_S[min(len(attempts) - 1,
                                            len(PREFLIGHT_BACKOFF_S) - 1)]
+            if (preopen_arming_on()
+                    and self.clock() < ws.timestamp() + PREOPEN_FAST_S):
+                wait = PREOPEN_BACKOFF_S
             if self.clock() + wait > deadline:
                 break
             self.sleep(wait)
@@ -6578,11 +6600,19 @@ class Session:
         note_close_verification(self.market, recon, _inv, self.clock(),
                                 matched=_mv)
         settled = self.settle()
-        settle_recon = self._settle_recon()
-        #: the same read AFTER settlement, kept for the record. An empty
-        #: venue here is expected -- the position has been redeemed -- so
-        #: this one is never what `agrees` is judged on.
-        recon_after = self.reconcile()
+        if preopen_arming_on():
+            #: PRE-OPEN ARMING: non-gating reads off the critical path
+            import threading
+            threading.Thread(target=self._settle_recon, daemon=True,
+                             name="settle-recon-" + self.market).start()
+            settle_recon = {"deferred": "BACKGROUND_THREAD"}
+            recon_after = {"skipped": "PREOPEN_ARMING"}
+        else:
+            settle_recon = self._settle_recon()
+            #: the same read AFTER settlement, kept for the record. An empty
+            #: venue here is expected -- the position has been redeemed -- so
+            #: this one is never what `agrees` is judged on.
+            recon_after = self.reconcile()
         fees = self.fees()
         orders = self.ex.orders()
         mine = {c: r for c, r in orders.items() if r["market"] == self.market}
