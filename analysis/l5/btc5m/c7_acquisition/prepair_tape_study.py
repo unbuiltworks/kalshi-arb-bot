@@ -87,7 +87,8 @@ def run(qs, arm, fm, adverse):
     pre = None                      # (side, qty, px) own pre-pair order
     add_q, add_c = Z, Z            # filled pre-pair adds
     p7 = C7.config({C7.ENV: json.dumps({"prepair": "EV", "pre_adverse": str(adverse), "rep_qty": "0.15",
-                                        "rep_margin": "0.04", "rep_adverse": "0.02"})})
+                                        "rep_margin": "0.04", "rep_adverse": "0.02",
+                                        "pre_pairsafe": "ON" if arm.endswith("_ps") else "OFF"})})
     paired = False
 
     def side_px(side, bid, ask):    # (bid, ask) of a side from the UP quote
@@ -132,7 +133,7 @@ def run(qs, arm, fm, adverse):
             allo = _p + unc + [(o["side"], o["qty"], o["price"]) for o in orders]
             ok = caps_ok(qty, cost, allo)
             return ok, ([] if ok else ["UNMATCHED"]), ok
-        cands, tr = C7.candidates(qty=qty, cost=cost, pending=[(s, x) for s, x, _ in pend],
+        cands, tr = C7.candidates(qty=qty, cost=cost, pending=[(s, x, p) for s, x, p in pend],
                                   fills=[(h,)], book={"bid": bid, "ask": ask}, t_in_window_s=t, fee=Z, c7=p7,
                                   own=own, fits=fits, pre_exclude={lt})
         cands = [o for o in cands if o["src"] == C7.PRE_SRC and o["side"] != lt]   # D quotes the light side
@@ -157,7 +158,8 @@ def main(path):
     names = sorted(W)
     split = {"TRAIN_nov17_18": [w for w in names if "-11-17-" in w or "-11-18-" in w],
              "TEST_nov19_20": [w for w in names if "-11-19-" in w or "-11-20-" in w]}
-    arms = [("D_proxy", None)] + [("PRE_a%s" % a, D(a)) for a in ("0.000", "0.020", "0.035", "0.050")]
+    arms = [("D_proxy", None)] + [("PRE_a%s" % a, D(a)) for a in ("0.035", "0.050")] + \
+        [("PRE_a%s_ps" % a, D(a)) for a in ("0.000", "0.035")]
     print("MODELED (offline replay of public 2 s quotes; not realized). %d windows; 0.5 shares/leg seed; "
           "pre-pair clip <= 0.15; $ per window total." % len(names))
     for sp, ws in split.items():

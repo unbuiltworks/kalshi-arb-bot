@@ -501,3 +501,16 @@ def test_prepair_adds_on_either_side_and_repeat_maker_only_caps_unchanged():
         assert calls
     assert seen.count("UP") == 3 and seen.count("DOWN") == 3
     assert C7.DEFAULTS["rep_qty"] == D("0.15") and LIM == T.LIM
+
+
+def test_prepair_pairsafe_only_adds_locked_against_resting_complement():
+    """pre_pairsafe ON: heavy UP add kept only if add px + resting DOWN complement px <= 1 - rep_margin."""
+    q, c = {"UP": D("0.5"), "DOWN": Z0}, {"UP": D("0.20"), "DOWN": Z0}
+    book = {"bid": D("0.30"), "ask": D("0.31")}
+    kw = dict(qty=q, cost=c, fills=[("UP",)], book=book, t_in_window_s=60, fee=Z0, fits=_fits_all,
+              pre_exclude={"DOWN"})
+    p = c7(prepair="EV", pre_adverse="0.035", rep_qty="0.15", rep_margin="0.04", pre_pairsafe="ON")
+    out, _ = C7.candidates(pending=[("DOWN", D("0.5"), D("0.55"))], c7=p, **kw)     # 0.30 + 0.55 <= 0.96
+    assert out and out[0]["side"] == "UP" and out[0]["price"] + D("0.55") <= D("0.96")
+    out, tr = C7.candidates(pending=[("DOWN", D("0.5"), D("0.70"))], c7=p, **kw)    # 0.30 + 0.70 > 0.96
+    assert out == [] and tr["pre_why"][-1] == "REP_TOPUP_NOT_PAIR_SAFE"

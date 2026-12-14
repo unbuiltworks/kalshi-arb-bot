@@ -244,3 +244,8 @@ test): the add deepens the losing residual. 8w harness numbers are from the firs
 ```
 python scripts/l5_btc5m_c6_ablation.py <C4_TAPE_DIR> --arms-file analysis/l5/btc5m/c7_acquisition/arms_prepair.json --ref D --json prepair_24w.json > prepair_24w_table.md
 ```
+
+Follow-up: `pre_pairsafe: "ON"` (add kept only if add px + resting complement px <= 1 - rep_margin) does not bind:
+PRE_a0.035_ps == PRE_a0.035 within $0.05 on every split. The losing constraint is adverse selection, not price:
+heavy-side adds fill when the heavy side is falling, and in the ~33% of windows whose complement never fills each
+added share settles at 0. Fill-conditioned, no price gate on the heavy side separates those windows (MODELED).

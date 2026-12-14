@@ -52,9 +52,10 @@ ACQ_SRC, REP_SRC, PRE_SRC = "C7_ACQ", "C7_REP", "C7_PRE"
 DEFAULTS = {"acq_complete": "OFF", "acq_margin": D("0.00"), "acq_first_leg_max": None,
             "replenish": "OFF", "rep_margin": D("0.02"), "rep_qty": D("0.15"), "rep_cutoff_s": D("270"),
             "rep_min_qty": D("0.01"), "rep_adverse": D("0.02"), "rep_min_improve": D("0.002"),
-            "rep_ticks": D("3"), "rep_queue": D("1"), "prepair": "OFF", "pre_adverse": D("0.035")}
+            "rep_ticks": D("3"), "rep_queue": D("1"), "prepair": "OFF", "pre_adverse": D("0.035"),
+            "pre_pairsafe": "OFF"}
 ENUMS = {"acq_complete": ("OFF", "BE", "TOUCH"), "replenish": ("OFF", "PAIR", "MARGINAL", "SEED"),
-         "prepair": ("OFF", "EV")}
+         "prepair": ("OFF", "EV"), "pre_pairsafe": ("OFF", "ON")}
 BOUNDS = {"acq_margin": (ZERO, D("0.10")), "acq_first_leg_max": (TICK, D("2")),
           "rep_margin": (ZERO, D("0.20")), "rep_qty": (TICK, D("0.5")), "rep_cutoff_s": (ZERO, D("295")),
           "rep_min_qty": (TICK, D("0.5")), "rep_adverse": (ZERO, D("0.20")), "rep_min_improve": (ZERO, D("0.05")),
@@ -199,6 +200,17 @@ def candidates(*, qty, cost, pending, fills, book, t_in_window_s, fee, c7, min_q
             pre, tr["pre_why"], tr["pre"] = seed_replenish(q, c, pend, book, t, fee, pc, min_qty, own or [], fits,
                                                            skip=tuple(pre_exclude))
             taken = {o["side"] for o in out} | set(pre_exclude)
+            if c7.get("pre_pairsafe") == "ON":
+                # PAIR-SAFE vs the resting complement: an add on side s is kept only if it forms a fee-safe pair
+                # (<= 1 - rep_margin) with the CHEAPEST resting/pending order on the other side, so every add
+                # share is locked if that complement fills (no blind averaging down)
+                def _cpx(o_side):
+                    ps = [_d(p[2]) for p in (pending or []) if p[0] == o_side and len(p) > 2 and _d(p[2])]
+                    return min(ps) if ps else None
+                pre = [o for o in pre if _cpx(DOWN if o["side"] == UP else UP) is not None
+                       and o["price"] + _cpx(DOWN if o["side"] == UP else UP) + 2 * fee <= ONE - c7["rep_margin"]]
+                if not pre:
+                    tr["pre_why"] = list(tr["pre_why"]) + ["REP_TOPUP_NOT_PAIR_SAFE"]
             out += [{**o, "state": "C7_PREPAIR", "class": PRE_SRC, "src": PRE_SRC} for o in pre
                     if o["side"] not in taken]
     elif len(ever) == 2:
