@@ -116,4 +116,7 @@ COPY src/l5_inventory_decision.py src/l5_inventory_decision.py
 #: the residual phase projection, read lazily in the step report
 COPY src/l5_residual_phase.py src/l5_residual_phase.py
 COPY src/pmus_ws_evidence_recorder.py src/pmus_ws_evidence_recorder.py
+#: the taker opening pair planner (L5_BTC5M_TAKER_OPEN, default OFF), read
+#: lazily by the executor and the runner; imports pmus_q1_executor, shipped above
+COPY src/l5_btc5m_taker_open.py src/l5_btc5m_taker_open.py
 CMD ["python3", "-u", "-m", "src.l5_btc5m_runner"]

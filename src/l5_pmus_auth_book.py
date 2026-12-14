@@ -311,6 +311,12 @@ class AuthBook:
         with self.lock:
             self.last_frame_t = now
             R.apply_events(self.state, msg, now)
+            if (os.environ.get("L5_BTC5M_TAKER_OPEN") or "") == "YES":
+                #: TAKER OPENING (default OFF): keep the first rungs of each
+                #: served side, so the opening's depth walk can price beyond
+                #: the touch. Every MARKET_DATA frame is a full book; a side
+                #: served as a list replaces that side. Off: nothing kept.
+                self._keep_ladder(msg)
             # FULL-LADDER OBSERVER, optional and additive. apply_events keeps
             # only top of book, so the 35-40 rungs the venue sends are
             # discarded here -- which is why a maker quote resting behind the
@@ -359,6 +365,44 @@ class AuthBook:
                                 ).upper() == "MARKET_STATE_OPEN"):
                     self.conn_open_book = True
 
+    #: rungs kept per side for the taker opening's depth walk
+    LADDER_RUNGS = 10
+
+    def _keep_ladder(self, msg: Any) -> None:
+        evs: list = []
+        try:
+            R._walk_market_events(msg, evs)
+        except Exception:                                      # noqa: BLE001
+            return
+        for ev in evs:
+            if ev.get("kind") != "book":
+                continue
+            st = self.state.get(ev["slug"])
+            if st is None:
+                continue
+            tt = ev.get("transact_time")
+            if tt is not None and st.get("transact_time") is not None \
+                    and str(tt) != st["transact_time"]:
+                continue                       # an out-of-order frame
+            for key, side in (("bid_levels", ev.get("bids")),
+                              ("ask_levels", ev.get("asks"))):
+                if not isinstance(side, list):
+                    continue
+                rows = []
+                for lv in side:
+                    if not isinstance(lv, dict):
+                        continue
+                    px, qty = R._px(lv.get("px") or lv.get("price")), lv.get("qty")
+                    try:
+                        if px is None or qty is None or float(qty) <= 0:
+                            continue
+                    except (TypeError, ValueError):
+                        continue
+                    rows.append([str(px), str(qty)])
+                    if len(rows) >= self.LADDER_RUNGS:
+                        break
+                st[key] = rows
+
     def drop_books(self) -> None:
         """A new connection starts from the venue's fresh full snapshot:
         a top of book from the previous socket is never served across a
@@ -367,6 +411,8 @@ class AuthBook:
             for st in self.state.values():
                 for k in ("bid", "bid_qty", "ask", "ask_qty", "transact_time"):
                     st[k] = None
+                st.pop("bid_levels", None)
+                st.pop("ask_levels", None)
             # liveness marks are per connection, like the books
             self.slug_frame_t.clear()
             self.conn_open_book = False
@@ -396,7 +442,12 @@ class AuthBook:
                                      if self.last_frame_t else None),
                     "book_updates": s.get("book_updates"),
                     "market_state": s.get("market_state"),
-                    "source": "authenticated_ws"}
+                    "source": "authenticated_ws",
+                    #: present only while L5_BTC5M_TAKER_OPEN keeps them
+                    **({"bid_levels": [list(r) for r in s["bid_levels"]],
+                        "ask_levels": [list(r) for r in s["ask_levels"]]}
+                       if s.get("bid_levels") and s.get("ask_levels")
+                       else {})}
 
     def trades(self, slug: str) -> List[dict]:
         """A copy of the rolling trade prints for one slug.

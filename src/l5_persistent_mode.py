@@ -526,12 +526,26 @@ def clear_latch(*, raw: Any, now: Any, safe: Any,
 
 # ============================================================== the gate
 
+#: the only order reasons that may ever cross the spread, when the caller
+#: names its reason (see `may_submit`). Spelled here rather than imported:
+#: this module may not import the executor.
+CROSSING_REASONS = ("STRADDLE_COMPLETION", "STRADDLE_RECOVERY",
+                    "TAKER_OPEN_PAIR")
+
+
 def may_submit(*, market: Any, strategy: Any, post_only: Any,
                notional_usd: Any, market_exposure_usd: Any,
                aggregate_exposure_usd: Any, day_realized_usd: Any,
                now: Any, raw: Any = None, deployment: Any = None,
-               path: Optional[str] = None) -> Dict[str, Any]:
+               path: Optional[str] = None,
+               reason: Any = None) -> Dict[str, Any]:
     """Whether ONE order may be submitted under the standing envelope.
+
+    `reason` (default None: unchanged behaviour) is passed only by a lane
+    running the default-OFF taker opening (L5_BTC5M_TAKER_OPEN=YES). When
+    given, a non-post-only order is admitted only for a reason in
+    `CROSSING_REASONS` -- the existing completion/recovery crosses and the
+    new TAKER_OPEN_PAIR -- and still only under `taker_allowed`.
 
     Every exposure figure is passed IN, already including resting orders
     and held inventory, because a caller that computed its own could not
@@ -572,6 +586,9 @@ def may_submit(*, market: Any, strategy: Any, post_only: Any,
     if post_only is not True and not scope["taker_allowed"]:
         return no("MAKER_ONLY", note="the envelope permits no taker "
                                      "execution; post_only must be true")
+    if (post_only is not True and reason is not None
+            and str(reason).strip().upper() not in CROSSING_REASONS):
+        return no("TAKER_REASON_NOT_ADMITTED", order_reason=str(reason)[:40])
 
     n = _dec(notional_usd)
     me = _dec(market_exposure_usd)

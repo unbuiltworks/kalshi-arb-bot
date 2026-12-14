@@ -227,14 +227,54 @@ def stop_fields(stop_k=None, stop_usd=None, wloss=None) -> dict:
 
 
 def _taker_allowed(accumulation: bool, selective_taker: bool,
-                   maker_only: bool = False) -> bool:
+                   maker_only: bool = False, taker_open: bool = False) -> bool:
     """Envelope taker grant. MAKER-ONLY (accumulation, or --maker-only for
     the baseline campaign) never grants it; --selective-taker is its own,
-    separately approved config and cannot be combined with --maker-only."""
-    if maker_only and selective_taker:
-        raise SystemExit("--maker-only and --selective-taker are exclusive")
-    return bool(selective_taker
+    separately approved config and cannot be combined with --maker-only.
+    --taker-open-pair-cap (the taker opening pair, its own owner approval)
+    grants it explicitly, and only it can grant it to an accumulation
+    campaign."""
+    if maker_only and (selective_taker or taker_open):
+        raise SystemExit("--maker-only and --selective-taker / "
+                         "--taker-open-pair-cap are exclusive")
+    return bool(selective_taker or taker_open
                 or (TAKER_ALLOWED and not accumulation and not maker_only))
+
+
+def taker_open_vars(pair_cap=None, max_loss_usd=None, h2=False) -> dict:
+    """{} unless --taker-open-pair-cap. Emits L5_BTC5M_TAKER_OPEN=YES and its
+    params (both values required, validated by the lane's own parser); H2
+    adds h2_completion and the EXISTING completion-only taker variables.
+    Dollar limits of the package are unchanged."""
+    if pair_cap is None and max_loss_usd is None:
+        if h2:
+            raise SystemExit("--taker-open-h2 needs --taker-open-pair-cap")
+        return {}
+    if pair_cap is None or max_loss_usd is None:
+        raise SystemExit("--taker-open-pair-cap and "
+                         "--taker-open-max-loss-usd go together")
+    from src import l5_btc5m_taker_open as TO
+    params = {"pair_cap": str(D(str(pair_cap))),
+              "max_open_loss_usd": str(D(str(max_loss_usd)))}
+    if h2:
+        params["h2_completion"] = True
+    raw = json.dumps(params, sort_keys=True)
+    if TO.config({TO.ENV: "YES", TO.PARAMS_ENV: raw}) in (None, TO.INVALID):
+        raise SystemExit("taker opening params out of range: pair_cap "
+                         "0.90..1.06, max_open_loss_usd (0, 0.10]")
+    out = {TO.ENV: "YES", TO.PARAMS_ENV: raw}
+    if h2:
+        out.update(TAKER_COMPLETION_VARS)
+        #: the behaviour probe admits the completion cross only with the
+        #: completion pair-cost limits in force and inside spring
+        #: discipline (<= 0.96); without them it refuses the whole lane
+        out.update(TAKER_OPEN_H2_PAIR_COST_VARS)
+    return out
+
+
+TAKER_OPEN_H2_PAIR_COST_VARS = {
+    "L5_BTC5M_COMPLETION_PAIR_COST": "0.96",
+    "L5_BTC5M_STRADDLE_MAX_COMPLETED_PAIR_COST": "0.96"}
 
 
 PROFIT_LOCK_RETAINS = ("0.5", "0.75", "0.9", "1.0")
@@ -376,7 +416,9 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           orders_per_window=None, max_submissions=None, max_replace=None,
           stop_k=None, stop_usd=None, hard_expiry=None,
           adaptive_completion=None, ac_budget_usd=None,
-          release_sha=None, window_loss_usd_s1=None) -> dict:
+          release_sha=None, window_loss_usd_s1=None,
+          taker_open_pair_cap=None, taker_open_max_loss_usd=None,
+          taker_open_h2: bool = False) -> dict:
     if adaptive_completion not in (None, "ALTERNATE", "ON"):
         raise SystemExit("--adaptive-completion is ALTERNATE or ON")
     if adaptive_completion and ac_budget_usd is None:
@@ -386,6 +428,11 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
     expo = exposure_limit(exposure_usd)
     daily = daily_limit(daily_loss_usd, loss, expo)
     stop = stop_fields(stop_k, stop_usd, wloss)
+    _to_vars = taker_open_vars(taker_open_pair_cap, taker_open_max_loss_usd,
+                               taker_open_h2)
+    if _to_vars and selective_taker:
+        raise SystemExit("--taker-open-* and --selective-taker are "
+                         "exclusive (H2 is --taker-open-h2)")
     unm = None
     if unmatched_usd is not None:
         unm = _usd("--unmatched-usd", unmatched_usd,
@@ -431,7 +478,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "strategies": [STRATEGY] + (["ACCUMULATE"] if accumulation else []),
         "series": [SERIES],
         "taker_allowed": _taker_allowed(accumulation, selective_taker,
-                                        maker_only),
+                                        maker_only, bool(_to_vars)),
         "max_aggregate_usd": expo,
         "max_per_market_usd": expo,
         "max_daily_loss_usd": daily,
@@ -511,6 +558,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "L5_BTC5M_DYNAMIC_SIZING": "OFF" if (accum_selection or dynamic_accum) else "ON",
         **(TAKER_COMPLETION_VARS if selective_taker else
            {"L5_BTC5M_TAKER_COMPLETION": "NO"}),
+        #: the taker opening pair (absent unless --taker-open-pair-cap)
+        **_to_vars,
         # the mechanical recorder prerequisite (owner #251 15:31Z)
         **({"L5_BTC5M_ACCUM_SELECTION": "FLOOR_NO_UNDERDOG_HEAVY"}
            if accum_selection else {}),
@@ -573,6 +622,16 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     """Every document through the release's own parsers. Returns a list of
     failures (empty = valid)."""
     bad = []
+    taker_open = pkg.get("L5_BTC5M_TAKER_OPEN") == "YES"
+    if taker_open:
+        from src import l5_btc5m_taker_open as TO
+        _tc = TO.config({TO.ENV: "YES",
+                         TO.PARAMS_ENV: pkg.get(TO.PARAMS_ENV) or ""})
+        if _tc in (None, TO.INVALID):
+            bad.append(("taker_open", None, "PARAMS_INVALID"))
+        elif _tc.get("h2_completion") and any(
+                pkg.get(k) != v for k, v in TAKER_COMPLETION_VARS.items()):
+            bad.append(("taker_open_h2", None, "COMPLETION_VARS_DIFFER"))
     starts = [t0 + i * WINDOW for i in range(n)]
     env = {PROBE.CAMPAIGN_DOC_ENV: pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"],
            PROBE.LOSS_HALT_ENV: pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"]}
@@ -594,7 +653,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
             s = e["scope"]
             if not (s["taker_allowed"] is _taker_allowed(accumulation,
                                                          selective_taker,
-                                                         maker_only)
+                                                         maker_only,
+                                                         taker_open)
                     and s["strategies"] == ((STRATEGY, "ACCUMULATE")
                                             if accumulation else (STRATEGY,))
                     and s["series"] == (SERIES,)
@@ -696,7 +756,7 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
             bad.append(("self_closing", row.get("name"), row.get("why")))
     if env_doc["taker_allowed"] is not _taker_allowed(accumulation,
                                                       selective_taker,
-                                                      maker_only):
+                                                      maker_only, taker_open):
         bad.append(("envelope_taker", None, "TAKER_FLAG_DIFFERS"))
     if pkg.get("L5_BTC5M_DYNAMIC_SIZING") != (
             "OFF" if (pkg.get("L5_BTC5M_ACCUM_SELECTION")
@@ -705,7 +765,11 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     if selective_taker and any(pkg.get(k) != v
                                for k, v in TAKER_COMPLETION_VARS.items()):
         bad.append(("taker_completion", None, "VARS_DIFFER"))
-    if not selective_taker and pkg.get("L5_BTC5M_TAKER_COMPLETION") != "NO":
+    if (not selective_taker and pkg.get("L5_BTC5M_TAKER_COMPLETION") != "NO"
+            and not (taker_open and pkg.get("L5_BTC5M_TAKER_COMPLETION")
+                     == TAKER_COMPLETION_VARS["L5_BTC5M_TAKER_COMPLETION"]
+                     and "h2_completion" in str(pkg.get(
+                         "L5_BTC5M_TAKER_OPEN_PARAMS")))):
         bad.append(("taker_completion", None, "NOT_NO_IN_MAKER_ONLY"))
     if maker_only and env_doc["taker_allowed"] is not False:
         bad.append(("maker_only", None, "ENVELOPE_GRANTS_TAKER"))
@@ -729,7 +793,7 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
         if _arms("ALTERNATE") != ["BASELINE"] * n:
             bad.append(("accumulation_schedule", None,
                         "MODE_MISMATCH_NOT_FAIL_CLOSED"))
-        if env_doc["taker_allowed"] is not False:
+        if env_doc["taker_allowed"] is not False and not taker_open:
             bad.append(("maker_only", None, "ENVELOPE_GRANTS_TAKER"))
     elif accumulation:
         arms = [PROBE.accumulation_arm(
@@ -879,6 +943,16 @@ def main(argv=None) -> int:
     ap.add_argument("--selective-taker", action="store_true",
                     help="separately-authorized config: envelope "
                          "taker_allowed + completion-only taker vars")
+    ap.add_argument("--taker-open-pair-cap", default=None,
+                    help="TAKER OPENING PAIR (owner-approved separately): "
+                         "emit L5_BTC5M_TAKER_OPEN=YES with this pair_cap "
+                         "(0.90..1.06) and the envelope taker_allowed=true; "
+                         "needs --taker-open-max-loss-usd")
+    ap.add_argument("--taker-open-max-loss-usd", default=None,
+                    help="max_open_loss_usd of the taker opening (<= 0.10)")
+    ap.add_argument("--taker-open-h2", action="store_true",
+                    help="H2: + h2_completion and the existing "
+                         "completion-only taker variables")
     ap.add_argument("--adaptive-completion", default=None,
                     choices=["ALTERNATE", "ON"],
                     help="arm B: L5_BTC5M_ADAPTIVE_COMPLETION (ALTERNATE = "
@@ -968,7 +1042,10 @@ def main(argv=None) -> int:
                 adaptive_completion=a.adaptive_completion,
                 ac_budget_usd=a.ac_budget_usd,
                 release_sha=a.release_sha,
-                window_loss_usd_s1=a.window_loss_usd_s1)
+                window_loss_usd_s1=a.window_loss_usd_s1,
+                taker_open_pair_cap=a.taker_open_pair_cap,
+                taker_open_max_loss_usd=a.taker_open_max_loss_usd,
+                taker_open_h2=a.taker_open_h2)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,

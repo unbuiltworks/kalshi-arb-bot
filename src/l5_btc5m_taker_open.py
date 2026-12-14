@@ -1,0 +1,319 @@
+"""BTC5m TAKER OPENING PAIR (maker/taker hybrid Win-Win). DEFAULT OFF; pure, no I/O.
+
+`L5_BTC5M_TAKER_OPEN` (exact "YES" enables; anything else, or unset, is OFF and nothing here is read by the
+executor) + `L5_BTC5M_TAKER_OPEN_PARAMS` JSON:
+
+    pair_cap          Decimal, REQUIRED, 0.90..1.06 (code ceiling 1.06): the most the two LIMIT prices may sum to,
+                      before fees. The opening never sweeps beyond it.
+    max_open_loss_usd Decimal, REQUIRED, > 0 and <= 0.10 (code ceiling): the opening may never be PRICED to lose
+                      more than this, fees included (qty * all-in per pair - qty). It is also bounded by the
+                      window's remaining loss room.
+    deadline_s        int, default 20, 0..60: seconds after the window opens during which an opening (or a
+                      light-side re-attempt) may be sent.
+    retries           int, default 2, 0..3: re-attempts after the first send (a light-side top-up after an
+                      asymmetric fill, or a fresh pair after an opening that filled nothing).
+    max_qty           Decimal, default 0.50, 0.01..2.00: shares per leg the planner starts from; it reduces the
+                      quantity until every check passes, or skips.
+    h2_completion     bool, default false: H2 only. After the opening, an imbalance may be completed by the
+                      EXISTING taker completion (reason STRADDLE_COMPLETION, `completion_taker_fault`), under its
+                      own three owner switches; nothing else changes.
+
+Anything malformed or out of range is INVALID: the executor then sends no taker opening and the lane runs its
+maker path, logged REFUSED:PARAMS_INVALID.
+
+The economics here never assume a rebate or reward. Fees are the taker fee of `pmus_q1_executor.taker_fee` (the
+function the taker completion path prices with) and, when larger, the executor's ledger estimate at the venue
+coefficient (L5_BTC5M_TAKER_FEE_COEF_FLOOR, else 0.11) rounded up to the cent; the larger is charged.
+"""
+from __future__ import annotations
+
+import json
+import os
+from decimal import Decimal as D, InvalidOperation, ROUND_CEILING, ROUND_FLOOR
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+
+ENV = "L5_BTC5M_TAKER_OPEN"
+PARAMS_ENV = "L5_BTC5M_TAKER_OPEN_PARAMS"
+REASON = "TAKER_OPEN_PAIR"
+INVALID = "INVALID"
+UP, DOWN, SIDES = "UP", "DOWN", ("UP", "DOWN")
+ZERO, ONE, CENT = D("0"), D("1"), D("0.01")
+
+PAIR_CAP_MIN, PAIR_CAP_MAX = D("0.90"), D("1.06")
+MAX_OPEN_LOSS_CEILING = D("0.10")
+DEADLINE_DEFAULT, DEADLINE_MAX = 20, 60
+RETRIES_DEFAULT, RETRIES_MAX = 2, 3
+MAX_QTY_DEFAULT, MAX_QTY_MIN, MAX_QTY_MAX = D("0.50"), D("0.01"), D("2.00")
+KEYS = ("pair_cap", "max_open_loss_usd", "deadline_s", "retries", "max_qty", "h2_completion")
+
+#: outcomes of one attempt (the TAKER_OPEN line)
+BOTH, ASYM, NONE = "BOTH", "ASYM", "NONE"
+
+
+def on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(ENV) or "") == "YES"
+
+
+def _dec(x: Any) -> Optional[D]:
+    if isinstance(x, bool) or x is None:
+        return None
+    try:
+        v = D(str(x))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return v if v.is_finite() else None
+
+
+def config(env: Optional[Mapping[str, str]] = None) -> Any:
+    """None when the flag is not exactly YES; INVALID; or the params dict."""
+    env = os.environ if env is None else env
+    if not on(env):
+        return None
+    raw = (env.get(PARAMS_ENV) or "").strip()
+    if not raw:
+        return INVALID
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        return INVALID
+    if not isinstance(doc, dict) or set(doc) - set(KEYS):
+        return INVALID
+    if "pair_cap" not in doc or "max_open_loss_usd" not in doc:
+        return INVALID
+    cap, loss = _dec(doc["pair_cap"]), _dec(doc["max_open_loss_usd"])
+    if cap is None or not PAIR_CAP_MIN <= cap <= PAIR_CAP_MAX or cap % CENT != 0:
+        return INVALID
+    if loss is None or not ZERO < loss <= MAX_OPEN_LOSS_CEILING:
+        return INVALID
+    out: Dict[str, Any] = {"pair_cap": cap, "max_open_loss_usd": loss}
+    for k, dflt, hi in (("deadline_s", DEADLINE_DEFAULT, DEADLINE_MAX), ("retries", RETRIES_DEFAULT, RETRIES_MAX)):
+        v = doc.get(k, dflt)
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= hi:
+            return INVALID
+        out[k] = v
+    mq = _dec(doc.get("max_qty", MAX_QTY_DEFAULT))
+    if mq is None or not MAX_QTY_MIN <= mq <= MAX_QTY_MAX or mq % CENT != 0:
+        return INVALID
+    out["max_qty"] = mq
+    h2 = doc.get("h2_completion", False)
+    if not isinstance(h2, bool):
+        return INVALID
+    out["h2_completion"] = h2
+    return out
+
+
+def mode_label(cfg: Any) -> str:
+    if cfg is None:
+        return "OFF"
+    if cfg == INVALID:
+        return INVALID
+    return "H2" if cfg.get("h2_completion") else "H1"
+
+
+# ---------------------------------------------------------------- pricing
+
+def offers(side: str, book: Any) -> Optional[List[Tuple[D, D]]]:
+    """The offers a BUY of `side` would take, cheapest first, as (price, shares) in that side's own terms.
+    UP takes the UP ask; DOWN takes 1 - UP bid (the single instrument's other side). Optional deeper levels:
+    book["ask_rungs"] = {"UP": [[px, size], ...], "DOWN": [...]} in own terms. None when unreadable."""
+    if not isinstance(book, Mapping):
+        return None
+    rungs = book.get("ask_rungs")
+    if isinstance(rungs, Mapping) and rungs.get(side):
+        out = []
+        for r in rungs.get(side) or ():
+            try:
+                px, sz = _dec(r[0]), _dec(r[1])
+            except (TypeError, IndexError, KeyError):
+                return None
+            if px is None or sz is None or not ZERO < px < ONE or sz < 0:
+                return None
+            out.append((px, sz))
+        return sorted(out) or None
+    if side == UP:
+        px, sz = _dec(book.get("ask")), _dec(book.get("ask_shares"))
+    elif side == DOWN:
+        b = _dec(book.get("bid"))
+        px, sz = (None if b is None else ONE - b), _dec(book.get("bid_shares"))
+    else:
+        return None
+    if px is None or sz is None or not ZERO < px < ONE or sz < 0:
+        return None
+    return [(px, sz)]
+
+
+def walk(levels: List[Tuple[D, D]], qty: D, haircut: D) -> Optional[Dict[str, D]]:
+    """Walk haircut depth for `qty`: {vwap, top (the dearest level used)} or None when it cannot clear."""
+    got, spend, top = ZERO, ZERO, None
+    for px, sz in sorted(levels):
+        if got >= qty:
+            break
+        use = sz * haircut
+        if use <= 0:
+            continue
+        take = min(use, qty - got)
+        got += take
+        spend += take * px
+        top = px
+    if got < qty or got <= 0 or top is None:
+        return None
+    return {"vwap": spend / got, "top": top}
+
+
+def leg_fee(px: D, qty: D, coef: D) -> D:
+    """Charged taker fee for `qty` at `px`: the larger of the verified schedule fee
+    (`pmus_q1_executor.taker_fee`, per contract) and the ledger's estimate at `coef`, rounded up to the cent."""
+    from src import pmus_q1_executor as _q1
+    sched = _q1.taker_fee(px) * qty
+    est = (coef * qty * px * (ONE - px)).quantize(CENT, rounding=ROUND_CEILING)
+    return max(sched, est)
+
+
+def worst_fee(lo: D, hi: D, qty: D, coef: D) -> D:
+    """The fee at the price in [lo, hi] closest to 0.50 (p(1-p) is largest there): we may fill anywhere between
+    the walk's vwap and our limit."""
+    p = min(max(D("0.50"), lo), hi)
+    return max(leg_fee(p, qty, coef), leg_fee(lo, qty, coef), leg_fee(hi, qty, coef))
+
+
+def floor_cent(x: D) -> D:
+    return (x / CENT).to_integral_value(rounding=ROUND_FLOOR) * CENT
+
+
+def plan_pair(*, book: Any, cfg: Mapping[str, Any], room_usd: D, coef: D, slip_ticks: int, haircut: D,
+              min_qty: D, risk_ok: Callable[[List[Tuple[str, D, D, D]]], Tuple[bool, Any]]) -> Dict[str, Any]:
+    """The largest qty (<= max_qty, 0.01 grid) whose opening pair passes EVERY check, or a refusal.
+
+    For a qty: both sides' asks are walked over haircut depth; the dearest level used is each leg's base price;
+    base_up + base_dn must be <= pair_cap; each limit is its base plus up to `slip_ticks` ticks, never letting
+    the two limits sum above pair_cap. The all-in cost is charged at the LIMITS (the most we can pay) plus the
+    worst fee in [vwap, limit] per leg; projected loss = all-in - qty must be <= max_open_loss_usd and <=
+    room_usd; and `risk_ok(legs)` (the executor's any-subset window-loss / unmatched / per-side / exposure check
+    over every partial fill of every outstanding order plus both legs) must pass. Every check is monotone in
+    qty, so the grid is binary-searched."""
+    cap, maxloss = cfg["pair_cap"], cfg["max_open_loss_usd"]
+    lv = {s: offers(s, book) for s in SIDES}
+    if lv[UP] is None or lv[DOWN] is None:
+        return {"ok": False, "why": "BOOK_UNREADABLE"}
+    last: Dict[str, Any] = {"ok": False, "why": "QTY_BELOW_MIN"}
+
+    def at(q: D) -> Dict[str, Any]:
+        w = {s: walk(lv[s], q, haircut) for s in SIDES}
+        if w[UP] is None or w[DOWN] is None:
+            return {"ok": False, "why": "INSUFFICIENT_HAIRCUT_DEPTH", "qty": str(q)}
+        base = {s: w[s]["top"] for s in SIDES}
+        if base[UP] + base[DOWN] > cap:
+            return {"ok": False, "why": "PAIR_ABOVE_CAP", "qty": str(q),
+                    "asks": {s: str(base[s]) for s in SIDES}, "pair_cap": str(cap)}
+        head = int(((cap - base[UP] - base[DOWN]) / CENT).to_integral_value(rounding=ROUND_FLOOR))
+        s_up = min(slip_ticks, head // 2 + head % 2)
+        s_dn = min(slip_ticks, head - s_up)
+        lim = {UP: min(base[UP] + CENT * s_up, D("0.99")), DOWN: min(base[DOWN] + CENT * s_dn, D("0.99"))}
+        fee = {s: worst_fee(w[s]["vwap"], lim[s], q, coef) for s in SIDES}
+        allin = q * (lim[UP] + lim[DOWN]) + fee[UP] + fee[DOWN]
+        loss = allin - q
+        doc = {"qty": str(q), "asks": {s: str(base[s]) for s in SIDES},
+               "vwap": {s: str(w[s]["vwap"]) for s in SIDES},
+               "limits": {s: str(lim[s]) for s in SIDES}, "fees": {s: str(fee[s]) for s in SIDES},
+               "slip_ticks": {UP: s_up, DOWN: s_dn}, "all_in_usd": str(allin),
+               "projected_loss_usd": str(loss), "pair_cap": str(cap),
+               "max_open_loss_usd": str(maxloss), "room_usd": str(room_usd)}
+        if lim[UP] + lim[DOWN] > cap:
+            return dict(doc, ok=False, why="LIMITS_ABOVE_CAP")
+        if loss > maxloss:
+            return dict(doc, ok=False, why="LOSS_ABOVE_MAX")
+        if loss > room_usd:
+            return dict(doc, ok=False, why="LOSS_ABOVE_ROOM")
+        rk, rdetail = risk_ok([(UP, q, lim[UP], fee[UP]), (DOWN, q, lim[DOWN], fee[DOWN])])
+        if not rk:
+            return dict(doc, ok=False, why="WINDOW_RISK", risk=rdetail)
+        return dict(doc, ok=True, why=None, legs=[(UP, q, lim[UP], fee[UP]), (DOWN, q, lim[DOWN], fee[DOWN])])
+
+    lo, hi = int(min_qty / CENT), int(cfg["max_qty"] / CENT)
+    best = None
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        r = at(D(mid) * CENT)
+        if r["ok"]:
+            best, lo = r, mid + 1
+        else:
+            last, hi = r, mid - 1
+    #: nothing passes: the refusal reported is the one at the smallest quantity tried
+    return best if best is not None else last
+
+
+def plan_light(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, heavy_avg: D, held_cost_usd: D,
+               matched_after: D, room_usd: D, coef: D, slip_ticks: int, haircut: D,
+               risk_ok: Callable[[List[Tuple[str, D, D, D]]], Tuple[bool, Any]]) -> Dict[str, Any]:
+    """A capped taker top-up of the light side for exactly `gap` shares, or a refusal.
+
+    Its limit may not exceed pair_cap - heavy_avg (the heavy side's ACTUAL average fill price), and the whole
+    opening priced on ACTUAL fills -- `held_cost_usd` (both sides' filled cost incl. fees) plus this leg at its
+    limit and worst fee, less the `matched_after` pairs it then holds -- must lose no more than
+    max_open_loss_usd and the window's room."""
+    cap, maxloss = cfg["pair_cap"], cfg["max_open_loss_usd"]
+    lv = offers(light, book)
+    if lv is None:
+        return {"ok": False, "why": "BOOK_UNREADABLE"}
+    w = walk(lv, gap, haircut)
+    if w is None:
+        return {"ok": False, "why": "INSUFFICIENT_HAIRCUT_DEPTH", "qty": str(gap)}
+    cap_px = floor_cent(cap - heavy_avg)
+    doc = {"side": light, "qty": str(gap), "ask": str(w["top"]), "vwap": str(w["vwap"]),
+           "heavy_avg": str(heavy_avg), "cap_px": str(cap_px), "pair_cap": str(cap)}
+    if w["top"] > cap_px:
+        return dict(doc, ok=False, why="LIGHT_ABOVE_CAP")
+    lim = min(w["top"] + CENT * slip_ticks, cap_px, D("0.99"))
+    fee = worst_fee(w["vwap"], lim, gap, coef)
+    allin = held_cost_usd + gap * lim + fee
+    loss = allin - matched_after
+    doc.update(limit=str(lim), fee=str(fee), all_in_usd=str(allin), projected_loss_usd=str(loss),
+               max_open_loss_usd=str(maxloss), room_usd=str(room_usd))
+    if loss > maxloss:
+        return dict(doc, ok=False, why="LOSS_ABOVE_MAX")
+    if loss > room_usd:
+        return dict(doc, ok=False, why="LOSS_ABOVE_ROOM")
+    rk, rdetail = risk_ok([(light, gap, lim, fee)])
+    if not rk:
+        return dict(doc, ok=False, why="WINDOW_RISK", risk=rdetail)
+    return dict(doc, ok=True, why=None, legs=[(light, gap, lim, fee)])
+
+
+#: the coefficient floor the opening's checks charge (owner study 2026-12-14: the lane's submit evidence logs
+#: feeCoefficient 0.11 on every line; the schedule module still says 0.095 for other paths and is not changed)
+COEF_FLOOR = D("0.11")
+
+
+def fee_coef(book: Any, configured_floor: Optional[D] = None) -> D:
+    """The CONSERVATIVE taker coefficient: max(0.11, L5_BTC5M_TAKER_FEE_COEF_FLOOR when set, the venue-reported
+    market fee coefficient when the step book carries one). Fees are then rounded UP to the cent."""
+    c = COEF_FLOOR
+    if configured_floor is not None and configured_floor > c:
+        c = configured_floor
+    if isinstance(book, Mapping):
+        v = _dec(book.get("fee_coefficient"))
+        if v is not None and ZERO <= v <= D("0.25") and v > c:
+            c = v
+    return c
+
+
+def with_ladder(book: Any, depth: Any) -> Any:
+    """The step book plus `ask_rungs` (own terms) from the authenticated snapshot's kept levels, only when that
+    snapshot's own touch is the book's touch (the same book); otherwise the book unchanged (top of book only)."""
+    if not isinstance(book, Mapping) or not isinstance(depth, Mapping):
+        return book
+    try:
+        bl = [(D(str(p)), D(str(q))) for p, q in depth.get("bid_levels") or ()]
+        al = [(D(str(p)), D(str(q))) for p, q in depth.get("ask_levels") or ()]
+    except (InvalidOperation, TypeError, ValueError):
+        return book
+    if not bl or not al:
+        return book
+    b, a = _dec(book.get("bid")), _dec(book.get("ask"))
+    if b is None or a is None or max(p for p, _ in bl) != b or min(p for p, _ in al) != a:
+        return book
+    out = dict(book)
+    out["ask_rungs"] = {UP: [[str(p), str(q)] for p, q in al],
+                        DOWN: [[str(ONE - p), str(q)] for p, q in bl]}
+    return out

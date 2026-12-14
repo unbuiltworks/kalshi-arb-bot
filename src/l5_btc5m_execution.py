@@ -432,6 +432,9 @@ STRATEGY_BY_REASON = {
     #: (fix2, found driving the production path, 2026-12-12). It is
     #: authorized only where the owner's envelope lists ACCUMULATE.
     "WINWIN_SEED": C.ACCUM_STRATEGY,
+    #: the default-OFF taker opening pair (src/l5_btc5m_taker_open.py) is
+    #: the opening of that same Win-Win inventory
+    "TAKER_OPEN_PAIR": C.ACCUM_STRATEGY,
 }
 UNATTRIBUTED = "UNKNOWN"
 
@@ -2141,6 +2144,19 @@ TAKER_SLIPPAGE_TICKS_CEILING = 5
 TAKER_BOOK_MAX_AGE_S = 3.0
 #: the reasons a completion is the ONLY thing that may cross
 TAKER_COMPLETION_REASONS = ("STRADDLE_COMPLETION",)
+#: THE ONE TAKER ENTRY, and only under L5_BTC5M_TAKER_OPEN=YES (default
+#: OFF; see src/l5_btc5m_taker_open.py and `Btc5mExecutor._taker_open_step`).
+#: With the switch off the sentence above stands unchanged: no taker entry
+#: is sent at any setting. With it on, ONLY the opening pair of a flat
+#: window (and its capped light-side re-attempts) may cross, priced so the
+#: two limits sum to <= pair_cap and the opening can lose no more than
+#: max_open_loss_usd (fees included) and the window's remaining room.
+TAKER_OPEN_REASON = "TAKER_OPEN_PAIR"
+
+
+def _TO() -> Any:
+    from src import l5_btc5m_taker_open as _m
+    return _m
 
 
 def taker_completion_allowed(default: bool = False) -> bool:
@@ -4535,6 +4551,18 @@ class Btc5mExecutor:
             if tf:
                 return refuse(tf)
             taker_ok = True
+        elif (order.get("post_only") is not True
+              and str(order.get("reason")) == TAKER_OPEN_REASON):
+            #: THE TAKER OPENING PAIR (L5_BTC5M_TAKER_OPEN=YES only): the
+            #: one narrowly scoped exception to the taker-ENTRY ban. Only a
+            #: leg the executor's own planner priced THIS step (exact side,
+            #: price and qty, single use) under every gate of
+            #: `_taker_open_step` passes; `_taker_open_place_fault` re-checks
+            #: the switch, the params, the envelope grant and the probe here.
+            tf = self._taker_open_place_fault(market, order, now)
+            if tf:
+                return refuse(tf)
+            taker_ok = True
         fault = self._order_fault(order, taker_ok)
         if fault:
             return refuse(fault)
@@ -4733,7 +4761,11 @@ class Btc5mExecutor:
                 market_exposure_usd=exp["total_exposure_usd"],
                 aggregate_exposure_usd=agg["usd"],
                 day_realized_usd=self.day_settled_pnl(now),
-                now=now)
+                now=now,
+                #: the crossing-reason allowlist, only with the taker
+                #: opening switched on (off: the call is unchanged)
+                **({"reason": order.get("reason")}
+                   if _TO().on() else {}))
             report["exposure"]["envelope"] = {
                 k: v for k, v in gate.items() if k != "ok"}
             if not gate.get("ok"):
@@ -5546,9 +5578,12 @@ class Btc5mExecutor:
             #: market at THIS instant and the effective configuration meets
             #: every precondition. It arms nothing: `_place` and the whole
             #: arming chain below are untouched.
+            self._step_probe = None
             if self._ev_waiver_fn is not None:
                 _probe = self._ev_waiver_fn(market=market, now=now,
                                             params=_params)
+                #: read only by the default-OFF taker opening gate
+                self._step_probe = _probe
                 if isinstance(_probe, Mapping) and _probe.get("present"):
                     report["behaviour_probe"] = {
                         k: _probe.get(k) for k in (
@@ -5856,10 +5891,32 @@ class Btc5mExecutor:
             except Exception as exc:                           # noqa: BLE001
                 report["profit_accum"] = {
                     "why": "ERROR:%s" % type(exc).__name__}
+        #: TAKER OPENING PAIR (L5_BTC5M_TAKER_OPEN=YES only; default OFF:
+        #: one env read, nothing imported, nothing reported). It runs BEFORE
+        #: the Win-Win step so a taker-acquired pair is the initial pair the
+        #: maker layer (C7 replenishment) builds on in this same step.
+        _to_hold = False
+        if (_TO().on()
+                and (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON"
+                and not raced and decision["action"] != C.DISABLED
+                and getattr(self, "_campaign_terminal", None) is None):
+            try:
+                _to_hold = bool(self._taker_open_step(
+                    market, now, t_in_window_s, report,
+                    loss_room_usd).get("hold_maker"))
+            except Exception as exc:                           # noqa: BLE001
+                #: fail closed: nothing more is sent by this path this step,
+                #: and the maker path is held for the step
+                self._taker_open_ctx = None
+                report["taker_open"] = {
+                    "outcome": "REFUSED:ERROR:%s" % type(exc).__name__,
+                    "hold_maker": True}
+                _to_hold = True
         #: WIN-WIN SEED / PROTECTED ACCUMULATION (default off): one env read.
         if ((os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON"
                 and not raced and decision["action"] != C.DISABLED
-                and getattr(self, "_campaign_terminal", None) is None):
+                and getattr(self, "_campaign_terminal", None) is None
+                and not _to_hold):
             try:
                 self._winwin_step(market, now, t_in_window_s, report)
             except Exception as exc:                           # noqa: BLE001
@@ -6103,6 +6160,582 @@ class Btc5mExecutor:
         n = len(report["placed"])
         self._place(market, op, now, report)
         tr["placed"] = len(report["placed"]) > n
+
+    # ------------------------------------------------- taker opening pair
+
+    def _taker_open_granted(self, now: Optional[dt.datetime]) -> bool:
+        """The standing envelope is in force AND grants taker_allowed."""
+        try:
+            env = PMODE.envelope(now=now)
+            return bool(env.get("ok") and (env.get("scope") or {}).get(
+                "taker_allowed") is True)
+        except Exception:                                      # noqa: BLE001
+            return False
+
+    def _taker_open_probe_ok(self) -> bool:
+        p = getattr(self, "_step_probe", None)
+        return isinstance(p, Mapping) and p.get("ok") is True
+
+    def _taker_open_place_fault(self, market: str, order: Mapping[str, Any],
+                                now: Optional[dt.datetime]) -> Optional[str]:
+        """Why a TAKER_OPEN_PAIR crossing may not be sent, or None.
+
+        GATE (in `_place`, before `_order_fault`): the switch is exactly YES,
+        the params are valid, the envelope grants taker_allowed, the probe
+        verdict of THIS step is ok, and the order is -- exactly, single use
+        -- a leg the executor's own planner priced this step within its
+        per-leg price ceiling. A caller cannot supply a leg."""
+        TO = _TO()
+        cfg = TO.config()
+        if cfg is None:
+            return "TAKER_OPEN_DISABLED"
+        if cfg == TO.INVALID:
+            return "TAKER_OPEN_PARAMS_INVALID"
+        if not self._taker_open_granted(now):
+            return "TAKER_OPEN_NO_ENVELOPE_GRANT"
+        if not self._taker_open_probe_ok():
+            return "TAKER_OPEN_PROBE_NOT_OK"
+        ctx = getattr(self, "_taker_open_ctx", None)
+        if not isinstance(ctx, dict) or ctx.get("market") != market:
+            return "TAKER_OPEN_NOT_PLANNED"
+        key = (order.get("side"), _dec(order.get("price")),
+               _dec(order.get("qty")))
+        if key not in ctx["legs"]:
+            return "TAKER_OPEN_NOT_PLANNED"
+        mx = ctx["max_px"].get(order.get("side"))
+        if mx is None or key[1] is None or key[1] > mx:
+            return "TAKER_OPEN_ABOVE_CAP"
+        ctx["legs"].remove(key)
+        return None
+
+    @staticmethod
+    def _taker_open_formula_fee(r: Mapping[str, Any]) -> Optional[str]:
+        """The documented fee of a filled crossing row: 0.11 * C * p * (1-p)
+        at its average fill price, rounded UP to the cent (compared with the
+        venue's charge by the TAKER_OPEN line and the campaign stop)."""
+        q = _dec(r.get("filled_qty")) or ZERO
+        if q <= 0:
+            return None
+        p = D(r["filled_cost"]) / q
+        return _s((_TO().COEF_FLOOR * q * p * (D("1") - p)).quantize(
+            CENT, rounding="ROUND_CEILING"))
+
+    #: the taker opening's own campaign stop: leg-2 failures among the first
+    #: openings (owner study 2026-12-14)
+    TAKER_OPEN_STOP_FIRST_N, TAKER_OPEN_STOP_ASYM_K = 16, 8
+
+    def taker_open_campaign_stop(self, cfg: Mapping[str, Any]
+                                 ) -> Optional[Dict[str, Any]]:
+        """Why the taker opening must not open again on this ledger, or None.
+
+        Derived from the durable ledger (so it survives a restart and needs
+        no second record): (a) a taker opening whose ACTUAL average fills
+        priced the pair above pair_cap; (b) a window whose opening cost more
+        than max_open_loss_usd on its matched shares, all its taker fees
+        charged; (c) a venue-charged fee above the documented formula; (d)
+        an asymmetric (leg-2) outcome in >= 8 of the first 16 pair openings.
+        Only ever refuses the taker opening; the maker path is unaffected."""
+        TO = _TO()
+        att: Dict[Any, List[Any]] = {}
+        for r in self._ledger["orders"].values():
+            if r.get("reason") != TO.REASON:
+                continue
+            meta = r.get("taker_open") or {}
+            att.setdefault((r.get("market"), meta.get("attempt"),
+                            meta.get("kind")), []).append(r)
+            vf, ff = _dec(r.get("venue_fees")), _dec(
+                self._taker_open_formula_fee(r))
+            if vf is not None and ff is not None and vf > ff:
+                return {"why": "FEE_ABOVE_FORMULA", "market": r.get("market"),
+                        "venue_fee": _s(vf), "formula_fee": _s(ff)}
+        by_m: Dict[Any, Dict[str, Any]] = {}
+        for (m, _n, _k), rs in att.items():
+            d_ = by_m.setdefault(m, {s_: [ZERO, ZERO] for s_ in C.SIDES})
+            for r in rs:
+                if r.get("side") in d_:
+                    d_[r["side"]][0] += _dec(r.get("filled_qty")) or ZERO
+                    d_[r["side"]][1] += _dec(r.get("filled_cost")) or ZERO
+        for m, d_ in by_m.items():
+            up, dn = d_[C.UP], d_[C.DOWN]
+            if up[0] > 0 and dn[0] > 0:
+                if up[1] / up[0] + dn[1] / dn[0] > cfg["pair_cap"]:
+                    return {"why": "FILL_ABOVE_CAP", "market": m}
+                matched = min(up[0], dn[0])
+                fees = self.fees_paid(m)
+                lost = (matched * (up[1] / up[0] + dn[1] / dn[0])
+                        + fees[C.UP] + fees[C.DOWN] - matched)
+                if lost > cfg["max_open_loss_usd"]:
+                    return {"why": "OPENING_LOSS_ABOVE_MAX", "market": m,
+                            "loss_usd": _s(lost)}
+        pairs = sorted(((min(str(r.get("created_at") or "") for r in rs), rs)
+                        for (m, _n, k), rs in att.items() if k == "PAIR"),
+                       key=lambda x: x[0])
+        first = pairs[:self.TAKER_OPEN_STOP_FIRST_N]
+        asym = 0
+        for _t, rs in first:
+            full = [(_dec(r.get("filled_qty")) or ZERO) >= (_dec(r.get("qty"))
+                                                            or ZERO)
+                    for r in rs if r.get("venue_order_id")]
+            if any(full) and not all(full):
+                asym += 1
+        if asym >= self.TAKER_OPEN_STOP_ASYM_K:
+            return {"why": "LEG2_FAILURES", "asym": asym, "of": len(first)}
+        return None
+
+    def _taker_open_rows(self, market: str) -> List[Any]:
+        return [(c_, r) for c_, r in sorted(self._ledger["orders"].items())
+                if r.get("market") == market]
+
+    def _taker_open_residual(self, market: str) -> Optional[str]:
+        """Unrelated residual exposure: an open order of ours in another
+        market, or an unsettled other market holding unmatched shares."""
+        for r in self._ledger["orders"].values():
+            if r.get("market") != market and r.get("state") in OPEN:
+                return "OPEN_ORDER_ELSEWHERE"
+        for m in self.pending_settlement():
+            if str(m) == str(market):
+                continue
+            inv = self.inventory(m)
+            if abs(inv[C.UP]["qty"] - inv[C.DOWN]["qty"]) >= MIN_QTY:
+                return "UNMATCHED_ELSEWHERE"
+        return None
+
+    def taker_open_window_stats(self, market: str) -> Dict[str, Any]:
+        """Per-window execution counters for the live test (reporting
+        only): opening fills, maker rests/fills, extra pairs, unmatched."""
+        TO = _TO()
+        rows = [r for _c, r in self._taker_open_rows(market)]
+        def filled(rs: List[Any], side: str) -> Decimal:
+            return sum(((_dec(r.get("filled_qty")) or ZERO) for r in rs
+                        if r.get("side") == side), ZERO)
+        op = [r for r in rows if r.get("reason") == TO.REASON]
+        mk = [r for r in rows if r.get("post_only") is True]
+        tc = [r for r in rows if r.get("reason") == "STRADDLE_COMPLETION"
+              and r.get("post_only") is False]
+        inv = self._ledger["inventory"].get(market) or {}
+        q = {s_: _dec((inv.get(s_) or {}).get("qty", "0")) or ZERO
+             for s_ in C.SIDES}
+        o_up, o_dn = filled(op, C.UP), filled(op, C.DOWN)
+        return {
+            "opening_sent": len([r for r in op if r.get("venue_order_id")]),
+            "opening_filled": {C.UP: _s(o_up), C.DOWN: _s(o_dn)},
+            "maker_rests": len([r for r in mk if r.get("venue_order_id")]),
+            "maker_fills": len([r for r in mk
+                                if (_dec(r.get("filled_qty")) or ZERO) > 0]),
+            "maker_filled": {s_: _s(filled(mk, s_)) for s_ in C.SIDES},
+            "taker_completions": len([r for r in tc
+                                      if r.get("venue_order_id")]),
+            "taker_completion_filled": {s_: _s(filled(tc, s_))
+                                        for s_ in C.SIDES},
+            "matched_pairs": _s(min(q[C.UP], q[C.DOWN])),
+            "additional_pairs": _s(max(ZERO, min(q[C.UP], q[C.DOWN])
+                                       - min(o_up, o_dn))),
+            "unmatched_qty": _s(abs(q[C.UP] - q[C.DOWN])),
+            "fees_charged": {k: _s(v) for k, v in
+                             self.fees_paid(market).items()}}
+
+    def _taker_open_settle(self, coids: List[str], now: Optional[dt.datetime],
+                           report: Dict[str, Any]) -> Dict[str, Any]:
+        """Read each sent leg by exact id; any UNFILLED REMAINDER is
+        cancelled by exact id at once (a non-post-only order must not rest
+        at a crossing price), and the cancel is proved by its re-read. An
+        UNCERTAIN leg is not touched: it keeps its reservation and halts
+        the executor until a clean read, as every uncertain order does."""
+        out: Dict[str, Any] = {}
+        for c_ in coids:
+            r = self._ledger["orders"].get(c_)
+            if r is None:
+                continue
+            d_: Dict[str, Any] = {"side": r.get("side")}
+            out[c_] = d_
+            if r.get("state") == UNCERTAIN or not r.get("venue_order_id"):
+                d_["state"] = r.get("state")
+                continue
+            if r.get("state") not in TERMINAL:
+                res = self._read(c_, report["fills"])
+                d_["read_terminal"] = res.get("terminal")
+                if res.get("ok") and not res.get("terminal"):
+                    cres = self._cancel(c_, now, report["fills"])
+                    if cres.get("refused"):
+                        report["refused"].append(
+                            {"order": {"op": "CANCEL", "id": c_},
+                             "reason": cres["refused"]})
+                    else:
+                        report["cancelled"].append(cres)
+                    d_["remainder_cancel"] = (
+                        "REFUSED:%s" % cres["refused"] if cres.get("refused")
+                        else "CONFIRMED_TERMINAL" if cres.get("terminal")
+                        else "PENDING")
+            r = self._ledger["orders"][c_]
+            d_.update(state=r.get("state"), venue_order_id=r.get(
+                "venue_order_id"), venue_state=r.get("venue_state"),
+                filled_qty=r.get("filled_qty"),
+                avg_px=(None if not (_dec(r.get("filled_qty")) or ZERO)
+                        else _s(D(r["filled_cost"]) / D(r["filled_qty"]))),
+                fee=r.get("venue_fees"),
+                fee_formula=self._taker_open_formula_fee(r),
+                fill_price_source=r.get("fill_price_source"))
+        self._refresh_halt()
+        self._save_or_halt()
+        return out
+
+    def _taker_open_step(self, market: str, now: Optional[dt.datetime],
+                         t_in_window_s: Any, report: Dict[str, Any],
+                         loss_room_usd: Any = None) -> Dict[str, Any]:
+        """THE TAKER OPENING PAIR (L5_BTC5M_TAKER_OPEN=YES only).
+
+        Returns its trace (report["taker_open"]); `hold_maker` True keeps the
+        Win-Win maker step out of THIS step (an opening is still possible
+        and the window must stay flat for it, or a remainder cancel is not
+        yet confirmed). Every refusal of a STATIC gate (params, envelope
+        grant, probe, mode) never holds: the lane runs its maker path.
+        """
+        from src import l5_btc5m_winwin_seed as WW
+        TO = _TO()
+        cfg = TO.config()
+        tr: Dict[str, Any] = {"mode": TO.mode_label(cfg), "hold_maker": False}
+        report["taker_open"] = tr
+
+        def out(outcome: str, hold: bool = False, **kw: Any) -> Dict[str, Any]:
+            tr.update(kw, outcome=outcome, hold_maker=hold)
+            try:
+                tr["window"] = self.taker_open_window_stats(market)
+            except Exception as exc:                           # noqa: BLE001
+                tr["window"] = {"error": type(exc).__name__}
+            return tr
+
+        # ---- static gates: never hold (fail closed = the maker path)
+        if cfg == TO.INVALID:
+            return out("REFUSED:PARAMS_INVALID")
+        if not self._winwin_two_sided_on():
+            return out("REFUSED:WINWIN_TWO_SIDED_OFF")
+        if not self._taker_open_granted(now):
+            return out("REFUSED:ENVELOPE_NO_TAKER_GRANT")
+        if not self._taker_open_probe_ok():
+            return out("REFUSED:PROBE_NOT_OK")
+        _stop = self.taker_open_campaign_stop(cfg)
+        if _stop is not None:
+            #: the taker opening's OWN campaign stop (latched by the ledger);
+            #: every existing stop is unchanged and still binds every order
+            tr["campaign_stop"] = _stop
+            return self._taker_open_h2(market, now, report, cfg, tr, out,
+                                       "REFUSED:CAMPAIGN_STOP:%s"
+                                       % _stop["why"])
+        rows = self._taker_open_rows(market)
+        mine = [(c_, r) for c_, r in rows if r.get("reason") == TO.REASON]
+        # ---- an earlier leg not yet terminal: finish it first (exact id)
+        pend = [c_ for c_, r in mine if r.get("state") in OPEN]
+        if pend:
+            tr["remainder"] = self._taker_open_settle(pend, now, report)
+            if any(self._ledger["orders"][c_].get("state") in OPEN
+                   for c_ in pend):
+                return out("PENDING_REMAINDER", hold=True)
+        if any(r.get("state") == UNCERTAIN for _c, r in rows):
+            return out("REFUSED:ORDER_UNCERTAIN", hold=True)
+        others = [r for _c, r in rows if r.get("reason") != TO.REASON]
+        attempts = max([int((r.get("taker_open") or {}).get("attempt") or 0)
+                        for _c, r in mine] or [0])
+        inv = self._ledger["inventory"].get(market) or {}
+        q = {s_: _dec((inv.get(s_) or {}).get("qty", "0")) or ZERO
+             for s_ in C.SIDES}
+        cst = {s_: _dec((inv.get(s_) or {}).get("cost", "0")) or ZERO
+               for s_ in C.SIDES}
+        flat = q[C.UP] == 0 and q[C.DOWN] == 0
+        handed = bool(others)
+        if not mine and (not flat or handed):
+            return self._taker_open_h2(market, now, report, cfg, tr, out,
+                                       "REFUSED:NOT_FLAT")
+        if handed or (not flat and abs(q[C.UP] - q[C.DOWN]) < MIN_QTY):
+            return self._taker_open_h2(market, now, report, cfg, tr, out,
+                                       "DONE" if not handed else
+                                       "HANDED_OVER")
+        t = _dec(t_in_window_s)
+        if t is None or t < 0:
+            return out("REFUSED:WINDOW_TIME_UNREADABLE")
+        if t > D(cfg["deadline_s"]):
+            return self._taker_open_h2(market, now, report, cfg, tr, out,
+                                       "REFUSED:PAST_DEADLINE" if not mine
+                                       else "HANDED_OVER:PAST_DEADLINE")
+        if attempts >= 1 + cfg["retries"]:
+            return self._taker_open_h2(market, now, report, cfg, tr, out,
+                                       "HANDED_OVER:RETRIES_EXHAUSTED")
+        try:
+            res_why = self._taker_open_residual(market)
+        except Exception as exc:                               # noqa: BLE001
+            res_why = "UNREADABLE:%s" % type(exc).__name__
+        if res_why:
+            return out("REFUSED:UNRELATED_RESIDUAL:%s" % res_why)
+        # ---- dynamic gates: inside the deadline a flat window is held
+        hold = flat
+        bk = getattr(self, "_step_book", None)
+        bk = dict(bk) if isinstance(bk, Mapping) else None
+        try:
+            age = float((bk or {}).get("age_s"))
+        except (TypeError, ValueError):
+            age = None
+        tr["book_age_s"] = age
+        if age is None or age < 0 or age > TAKER_BOOK_MAX_AGE_S:
+            return out("REFUSED:BOOK_STALE", hold=hold)
+        _b, _a = _dec(bk.get("bid")), _dec(bk.get("ask"))
+        if (_b is None or _a is None or not ZERO < _b < _a < D("1")
+                or _dec(bk.get("ask_shares")) is None
+                or _dec(bk.get("bid_shares")) is None):
+            return out("REFUSED:BOOK_UNREADABLE_ONE_SIDE", hold=hold)
+        lims = self._winwin_limits()
+        bl = WW.bound_limits(lims)
+        room = min(bl["window_loss_usd"], bl["unmatched_usd"])
+        lr = _dec(loss_room_usd)
+        if lr is not None:
+            room = min(room, lr)
+        coef = TO.fee_coef(bk, taker_fee_coef_floor())
+        tr["fee_coef"] = str(coef)
+
+        def risk_ok(legs: List[Any]) -> Tuple[bool, Any]:
+            st2 = self._profit_lock_state(market)
+            if not st2.get("ok"):
+                return False, "STATE:%s" % (st2.get("detail") or {}).get("why")
+            if len(self.live_orders()) + len(legs) > self.max_live_orders:
+                return False, "SLOT_BOUND"
+            rk = WW.subset_risk(st2["qty"], st2["cost"],
+                                list(st2["pending"]) + list(legs), lims)
+            if not rk["ok"]:
+                return False, {"breach": rk["breach"], "worst": rk["worst"]}
+            cap_, why_ = self._reservation_cap(market, now, {})
+            if why_ is not None:
+                return False, "SHARED_RESERVATION:%s" % why_[0]
+            agg = RESV.aggregate()
+            if not agg.get("ok"):
+                return False, "SHARED_RESERVATION_UNREADABLE"
+            add = sum((l_[1] * l_[2] for l_ in legs), ZERO)
+            if agg["usd"] + add > cap_:
+                return False, "SHARED_RESERVATION_ROOM"
+            return True, None
+
+        slip = taker_slippage_ticks()
+        if flat:
+            plan = TO.plan_pair(book=bk, cfg=cfg, room_usd=room, coef=coef,
+                                slip_ticks=slip, haircut=TAKER_DEPTH_HAIRCUT,
+                                min_qty=MIN_QTY, risk_ok=risk_ok)
+            kind = "PAIR"
+        else:
+            h = C.UP if q[C.UP] > q[C.DOWN] else C.DOWN
+            lt = C.DOWN if h == C.UP else C.UP
+            gap = (q[h] - q[lt]).quantize(CENT, rounding=ROUND_DOWN)
+            st0 = self._profit_lock_state(market)
+            if not st0.get("ok"):
+                return self._taker_open_h2(market, now, report, cfg, tr, out,
+                                           "HANDED_OVER:STATE")
+            plan = TO.plan_light(
+                book=bk, cfg=cfg, light=lt, gap=gap,
+                heavy_avg=cst[h] / q[h],
+                held_cost_usd=st0["cost"][C.UP] + st0["cost"][C.DOWN],
+                matched_after=q[h], room_usd=room, coef=coef,
+                slip_ticks=slip, haircut=TAKER_DEPTH_HAIRCUT, risk_ok=risk_ok)
+            kind = "LIGHT"
+        tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
+        if not plan.get("ok"):
+            if flat:
+                return out("REFUSED:%s" % plan.get("why"), hold=hold)
+            return self._taker_open_h2(market, now, report, cfg, tr, out,
+                                       "HANDED_OVER:%s" % plan.get("why"))
+        return self._taker_open_send(market, now, report, cfg, tr, out,
+                                     plan, kind, attempts + 1, flat)
+
+    def _taker_open_send(self, market: str, now: Optional[dt.datetime],
+                         report: Dict[str, Any], cfg: Mapping[str, Any],
+                         tr: Dict[str, Any], out: Any, plan: Mapping[str, Any],
+                         kind: str, attempt: int, flat: bool) -> Dict[str, Any]:
+        """Claim, reserve and write EVERY leg without a POST (the v3
+        pre-validated deferral); POST only when all legs are admitted, the
+        legs concurrently; then settle (read, cancel remainder)."""
+        TO = _TO()
+        legs = plan["legs"]
+        tr["attempt"] = {"n": attempt, "kind": kind,
+                         "book": {k: str(v) for k, v in (
+                             getattr(self, "_step_book", None) or {}).items()
+                             if k in ("bid", "ask", "bid_shares",
+                                      "ask_shares", "age_s")}}
+        max_px: Dict[str, Decimal] = {}
+        if kind == "PAIR":
+            for s_, _q, lim, _f in legs:
+                o_ = sum((l_[2] for l_ in legs if l_[0] != s_), ZERO)
+                max_px[s_] = cfg["pair_cap"] - o_
+        else:
+            max_px[legs[0][0]] = _dec(plan.get("cap_px")) or ZERO
+        self._taker_open_ctx = {"market": market, "max_px": max_px,
+                                "legs": [(s_, lim, q_) for s_, q_, lim, _f
+                                         in legs]}
+        keys0 = set(self._ledger["orders"])
+        defer: List[Any] = []
+        nref = len(report["refused"])
+        try:
+            for s_, q_, lim, _f in legs:
+                op = {"op": "PLACE", "side": s_, "price": lim, "qty": q_,
+                      "post_only": False, "intent": "BUY",
+                      "reason": TO.REASON, "slot": 6 if s_ == C.UP else 7}
+                k = len(defer)
+                self._place(market, op, now, report, defer=defer)
+                if len(defer) == k:
+                    break
+        finally:
+            self._taker_open_ctx = None
+        new = sorted(c_ for c_ in set(self._ledger["orders"]) - keys0
+                     if self._ledger["orders"][c_].get("market") == market)
+        if len(defer) < len(legs):
+            for _snd, fin in defer:
+                getattr(fin, "presend_abort")(
+                    {"why": "TAKER_OPEN_SIBLING_NOT_ADMITTED"},
+                    "%s:UNSENT" % TO.REASON)
+            why = (report["refused"][nref].get("reason")
+                   if len(report["refused"]) > nref else
+                   (report["would_submit"][-1].get("blocked_by")
+                    if report.get("would_submit") else None))
+            return out("REFUSED:LEG_NOT_ADMITTED:%s" % why, hold=flat)
+        for c_ in new:
+            self._ledger["orders"][c_]["taker_open"] = {
+                "attempt": attempt, "kind": kind, "legs": list(new)}
+        self._save_or_halt()
+        _pq = getattr(self, "presend_quote", None)
+        if presend_refresh_on() and callable(_pq):
+            #: ONE fresh read before any POST: every leg's offer must still
+            #: be at or under its limit, or NO leg is sent
+            try:
+                fq = _pq()
+            except Exception as exc:                           # noqa: BLE001
+                fq = {"ok": False, "reason": type(exc).__name__}
+            bad = None
+            if not (isinstance(fq, Mapping) and fq.get("ok")):
+                bad = "PRESEND_UNREADABLE"
+            else:
+                for s_, _q, lim, _f in legs:
+                    o_ = TO.offers(s_, {"bid": fq.get("bid"),
+                                        "ask": fq.get("ask"),
+                                        "ask_shares": "1", "bid_shares": "1"})
+                    if o_ is None or o_[0][0] > lim:
+                        bad = "PRESEND_OFFER_ABOVE_LIMIT"
+            if bad:
+                for _snd, fin in defer:
+                    getattr(fin, "presend_abort")({"why": bad},
+                                                  "%s:%s" % (TO.REASON, bad))
+                return out("REFUSED:%s" % bad, hold=flat)
+        t_send = dt.datetime.now(dt.timezone.utc).timestamp()
+        res = (simul_send([snd for snd, _f in defer]) if len(defer) > 1
+               else [defer[0][0]()])
+        t_ack = dt.datetime.now(dt.timezone.utc).timestamp()
+        acks = []
+        for (_snd, fin), (a_, e_) in zip(defer, res):
+            fin(a_, e_)
+            acks.append({"ack": None if e_ is not None else (
+                "ACCEPTED" if isinstance(a_, Mapping) and _first(
+                    a_, ("order_id", "id", "orderId")) else "NO_ID"),
+                "exc": None if e_ is None else type(e_).__name__})
+        legs_out = self._taker_open_settle(new, now, report)
+        t_read = dt.datetime.now(dt.timezone.utc).timestamp()
+        want = {s_: q_ for s_, q_, _l, _f in legs}
+        got = {}
+        for c_ in new:
+            r = self._ledger["orders"][c_]
+            got[r["side"]] = got.get(r["side"], ZERO) + (
+                _dec(r.get("filled_qty")) or ZERO)
+        full = all(got.get(s_, ZERO) >= want[s_] for s_ in want)
+        anyf = any(v > 0 for v in got.values())
+        if kind == "PAIR":
+            _eq = abs(got.get(C.UP, ZERO) - got.get(C.DOWN, ZERO)) < MIN_QTY
+            oc = TO.BOTH if full else (
+                "BOTH_PARTIAL" if anyf and _eq else
+                TO.ASYM if anyf else TO.NONE)
+        else:
+            oc = "LIGHT_FILLED" if full else (
+                "LIGHT_PARTIAL" if anyf else "LIGHT_NONE")
+        inv = self.inventory(market)
+        balanced = abs(inv[C.UP]["qty"] - inv[C.DOWN]["qty"]) < MIN_QTY
+        tr["attempt"].update(
+            intended={"limits": {s_: str(l_) for s_, _q, l_, _f in legs},
+                      "qty": {s_: str(q_) for s_, q_, _l, _f in legs},
+                      "pair_cap": str(cfg["pair_cap"]),
+                      "max_open_loss_usd": str(cfg["max_open_loss_usd"])},
+            t_send_unix=round(t_send, 3), send_to_ack_s=round(t_ack - t_send, 3),
+            acks=acks, legs=legs_out,
+            time_to_both_filled_s=(round(t_read - t_send, 3)
+                                   if (oc == TO.BOTH or (kind == "LIGHT"
+                                                         and balanced))
+                                   else None))
+        #: BOTH / a balancing top-up: the maker layer runs in THIS step;
+        #: otherwise (ASYM / NONE) the next step re-evaluates (light-side
+        #: retry, a fresh pair, or the maker handover)
+        hold = not balanced or any(
+            self._ledger["orders"][c_].get("state") in OPEN for c_ in new)
+        return out(oc, hold=hold)
+
+    def _taker_open_h2(self, market: str, now: Optional[dt.datetime],
+                       report: Dict[str, Any], cfg: Mapping[str, Any],
+                       tr: Dict[str, Any], out: Any,
+                       outcome: str) -> Dict[str, Any]:
+        """H2 (params h2_completion=true only): once the opening is no
+        longer the taker opening's to manage, an imbalance may be completed
+        by the EXISTING taker completion -- reason STRADDLE_COMPLETION,
+        re-verified in `_place` by `completion_taker_fault` (locked margin
+        after the real taker fee, haircut depth, book age, notional cap) --
+        and only while ALL THREE of its owner switches grant it
+        (`completion_taker_granted`). Never holds the maker path."""
+        if not (isinstance(cfg, Mapping) and cfg.get("h2_completion")):
+            return out(outcome)
+        if not completion_taker_granted(getattr(self, "_step_probe", None),
+                                        now):
+            tr["h2"] = {"why": "COMPLETION_SWITCHES_NOT_GRANTED"}
+            return out(outcome)
+        rows = self._taker_open_rows(market)
+        if any(r.get("state") == UNCERTAIN for _c, r in rows) or any(
+                r.get("reason") in TAKER_COMPLETION_REASONS
+                and r.get("state") in OPEN for _c, r in rows):
+            tr["h2"] = {"why": "COMPLETION_WORKING_OR_UNCERTAIN"}
+            return out(outcome)
+        inv = self.inventory(market)
+        h = C.UP if inv[C.UP]["qty"] > inv[C.DOWN]["qty"] else C.DOWN
+        lt = C.DOWN if h == C.UP else C.UP
+        working = sum(((_dec(r.get("qty")) or ZERO)
+                       - (_dec(r.get("filled_qty")) or ZERO)
+                       for _c, r in rows if r.get("side") == lt
+                       and r.get("state") in OPEN), ZERO)
+        gap = (inv[h]["qty"] - inv[lt]["qty"] - working).quantize(
+            CENT, rounding=ROUND_DOWN)
+        if gap < MIN_QTY:
+            tr["h2"] = {"why": "NO_UNWORKED_IMBALANCE"}
+            return out(outcome)
+        bk = completion_book(lt, getattr(self, "_step_book", None))
+        ask = None if bk is None else _dec(bk.get("ask"))
+        if ask is None or not (ZERO < ask < D("1")):
+            tr["h2"] = {"why": "BOOK_UNREADABLE"}
+            return out(outcome)
+        #: sized to the completion notional cap at the worst price the
+        #: gate charges (ask + slippage), so a cap smaller than the gap
+        #: completes part of it rather than none
+        _worst = ask + CENT * taker_slippage_ticks()
+        _cap = taker_completion_max_usd()
+        if _cap > ZERO and _worst > ZERO:
+            gap = min(gap, (_cap / _worst).quantize(CENT, rounding=ROUND_DOWN))
+        if gap < MIN_QTY:
+            tr["h2"] = {"why": "COMPLETION_NOTIONAL_CAP_BELOW_MIN"}
+            return out(outcome)
+        op = {"op": "PLACE", "side": lt, "price": ask, "qty": gap,
+              "post_only": False, "intent": "BUY",
+              "reason": "STRADDLE_COMPLETION", "slot": 5}
+        keys0 = set(self._ledger["orders"])
+        n = len(report["placed"])
+        nref = len(report["refused"])
+        self._place(market, op, now, report)
+        new = sorted(c_ for c_ in set(self._ledger["orders"]) - keys0
+                     if self._ledger["orders"][c_].get("market") == market)
+        h2: Dict[str, Any] = {"side": lt, "qty": str(gap), "price": str(ask)}
+        if len(report["placed"]) > n and new:
+            h2["legs"] = self._taker_open_settle(new, now, report)
+            h2["outcome"] = "SENT"
+        else:
+            h2["outcome"] = "REFUSED:%s" % (
+                report["refused"][nref].get("reason")
+                if len(report["refused"]) > nref else "NOT_SENT")
+        tr["h2"] = h2
+        return out(outcome)
 
     def _winwin_bound_cfg(self, cfg: Dict[str, Any],
                           tr: Dict[str, Any]) -> Dict[str, Any]:

@@ -423,6 +423,44 @@ def _gates(market: str, now: dt.datetime, *, executor: Any,
     rows.append(_row("controller_on",
                      (e.get(C.CONTROLLER_ENV) or "").strip() == "ON",
                      C.CONTROLLER_ENV, "CONTROLLER_OFF", need="ON"))
+    # 16c. TAKER OPENING PAIR (L5_BTC5M_TAKER_OPEN, default OFF): the mode
+    #      is always shown; YES with INVALID params, or without an envelope
+    #      in force that grants taker_allowed, is a BLOCKER
+    def _to():
+        from src import l5_btc5m_taker_open as TO
+        from src import l5_persistent_mode as PMODE
+        cfg = TO.config()
+        envs = [TO.ENV, TO.PARAMS_ENV, "L5_PERSISTENT_ENVELOPE"]
+        if cfg is None:
+            raw = (e.get(TO.ENV) or "")
+            rows.append(_row("taker_open_pair", None, envs, mode="OFF",
+                             note=("not enabled (only exact YES enables; "
+                                   "value set: %r)" % raw[:8]) if raw
+                             else "not enabled"))
+            return
+        why = None
+        if cfg == TO.INVALID:
+            why = "PARAMS_INVALID"
+        else:
+            ev = PMODE.envelope(now=now)
+            if not (e.get("L5_PERSISTENT_ENVELOPE") or "").strip():
+                why = "ENVELOPE_ABSENT"
+            elif not ev.get("ok"):
+                why = "ENVELOPE_NOT_IN_FORCE:%s" % ev.get("reason")
+            elif (ev.get("scope") or {}).get("taker_allowed") is not True:
+                why = "ENVELOPE_LACKS_TAKER_ALLOWED"
+            elif (e.get("L5_BTC5M_WINWIN_SEED") or "").strip() != "ON":
+                why = "WINWIN_SEED_OFF"
+        extra = {} if cfg == TO.INVALID else {
+            "pair_cap": str(cfg["pair_cap"]),
+            "max_open_loss_usd": str(cfg["max_open_loss_usd"]),
+            "deadline_s": cfg["deadline_s"], "retries": cfg["retries"],
+            "max_qty": str(cfg["max_qty"]),
+            "h2_taker_completion_switch": (e.get(
+                "L5_BTC5M_TAKER_COMPLETION") or "").strip() == "YES"}
+        rows.append(_row("taker_open_pair", why is None, envs, why,
+                         mode=TO.mode_label(cfg), **extra))
+    guard("taker_open_pair", "L5_BTC5M_TAKER_OPEN", _to)
     # 17. private order stream (informational: hints / health log only)
     try:
         from src import l5_btc5m_order_stream as OS

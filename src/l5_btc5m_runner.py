@@ -1895,7 +1895,9 @@ def step_book(book: Mapping[str, Any],
                            "bid_shares": sized.get("bid_shares"),
                            "ask_shares": sized.get("ask_shares")}
     for k in (VC.BOOK_MIN_QTY, VC.BOOK_TICK, VC.BOOK_FEE,
-              "auth_bid", "auth_ask", "price_source"):
+              "auth_bid", "auth_ask", "price_source",
+              #: present only under L5_BTC5M_TAKER_OPEN=YES (with_ladder)
+              "ask_rungs"):
         if k in book:
             out[k] = book[k]
     return out
@@ -6513,6 +6515,12 @@ class Session:
                 #: the STEP line's own timestamp is taken after the sends.
                 _decision_utc = dt.datetime.fromtimestamp(
                     self.clock(), UTC).isoformat()
+                if (os.environ.get("L5_BTC5M_TAKER_OPEN") or "") == "YES":
+                    #: TAKER OPENING (default OFF): the kept depth levels of
+                    #: the SAME verified book (`ask_rungs`, carried through
+                    #: `step_book`), for the opening's depth walk
+                    from src import l5_btc5m_taker_open as _TOP
+                    book = _TOP.with_ladder(book, depth)
                 rep = self.ex.step(
                     market=self.market,
                     book=step_book(book, sized),
@@ -6734,7 +6742,24 @@ class Session:
                     #: ACCUMULATION CAMPAIGN (logging only; present only
                     #: while L5_BTC5M_ACCUMULATION is set, so the
                     #: switch-off line is byte-identical)
+                    #: TAKER OPENING (L5_BTC5M_TAKER_OPEN=YES only; absent
+                    #: otherwise: byte-identical): outcome + window counters
+                    **({"taker_open": _sle_plain({
+                        k: rep["taker_open"].get(k) for k in (
+                            "mode", "outcome", "hold_maker", "window",
+                            "campaign_stop", "h2")})}
+                       if isinstance(rep, Mapping) and isinstance(
+                           rep.get("taker_open"), Mapping) else {}),
                     **accumulation_step_fields(rep)})
+                if isinstance(rep, Mapping) and isinstance(
+                        rep.get("taker_open"), Mapping) and \
+                        rep["taker_open"].get("attempt"):
+                    #: ONE TAKER_OPEN line per attempt: book age, depth
+                    #: walked, caps, all-in, send/ack times, venue acks,
+                    #: per-leg fills / avg px / venue fee vs formula,
+                    #: time to both filled, outcome
+                    self._log("L5_BTC5M_TAKER_OPEN",
+                              _sle_plain(dict(rep["taker_open"])))
             _wk = wake_wait(self, stop_at, _wk, g)
         wake_end(self)
 
