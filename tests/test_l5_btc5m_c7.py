@@ -621,3 +621,27 @@ def test_c7_scenario_matrix_no_price_preference_mirror_symmetry():
                                      pre_exclude={"UP"})
                 assert [(sw[o["side"]], o["price"], o["qty"]) for o in a] == \
                     [(o["side"], o["price"], o["qty"]) for o in b]
+
+
+def test_c7_scenario_traces_hard_cases():
+    """analysis/l5/btc5m/c7_playbook/scenario_traces.py: one-way continuous move with the complement never
+    filling. UNCOND (rejected) model: several consecutive same-side buys before any pair, worst case deepens
+    (averaging down). FILL_CONDITIONED (shipped defaults): the same buys are refused with a traced reason and
+    the worst case is D's. Every trace row carries inventory, averages and both settlement P&Ls."""
+    import importlib.util
+    from tests import test_l5_btc5m_c6_ablation as H
+    f = H.ROOT / "analysis/l5/btc5m/c7_playbook/scenario_traces.py"
+    spec = importlib.util.spec_from_file_location("c7_scen", f)
+    S = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(S)
+    for name, p0, path, h, _ in S.SCENARIOS:
+        u, fc = S.run(name, p0, path, h, "UNCOND"), S.run(name, p0, path, h, "FILL_CONDITIONED")
+        for r in u["rows"] + fc["rows"]:
+            assert {"qty_up", "qty_down", "avg_up", "avg_down", "pnl_if_up", "pnl_if_down", "reason"} <= set(r)
+        assert fc["pre_pair_adds_filled"] == 0
+        if path.startswith("one_way") and p0 == D("0.50"):
+            assert u["pre_pair_adds_filled"] >= 3                      # consecutive same-side buys pre-pair
+            assert all(D(r["qty_up"]) == 0 or D(r["qty_down"]) == 0 for r in u["rows"])   # never paired
+            worst = lambda s: min(D(s["rows"][-1]["pnl_if_up"]), D(s["rows"][-1]["pnl_if_down"]))  # noqa: E731
+            assert worst(u) < worst(fc)
+            assert any("HOLD" == r["decision"] for r in fc["rows"])

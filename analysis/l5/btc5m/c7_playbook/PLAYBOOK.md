@@ -71,3 +71,24 @@ pre-pair adds fill in about 70% of windows and lose $6-11 per split against D:
 The binding constraint is fill-conditioned adverse selection in the one-sided branch: the residual settles near
 0. It is not price, and it is not pair safety, since the pair-safe gate does not bind. The fill-conditioned
 defaults (`pre_pcomp` 0.45, `pre_resid` 0.37) price that constraint in directly. See REPORT.md for the table.
+
+## Scenario traces and C7 vs D decomposition (MODELED)
+
+Per-step traces: `scenario_traces.md` / `.json`. These hold inventory, averages, P&L if UP or DOWN wins,
+decisions and reasons for 8 scenarios × 2 models.
+- One-way move at 0.50 under the UNCOND model: 4 consecutive same-side buys before any pair, with the
+  complement never filling. The worst case goes from −0.22 to −0.40. That is averaging down.
+- FILL_CONDITIONED (the shipped defaults): HOLD at every step.
+
+Structural result. In a consistent book, 1 − px − C ≤ max `PAIR_DROP` offset (≈0.47, which occurs only at
+p = 0.25). With pe ≤ 0.45 and R = 0.37, a one-sided pre-pair add therefore never has positive EV. Under the
+calibrated model no economically justified pre-pair heavy add exists. The justified pre-pair buy is the
+paired (complement) part, and arm D already places it.
+
+C7 vs D on identical tape and capital limits (tape study; train / test, central / pessimistic):
+- C7 calibrated: net difference 0.000 on all four. Every component is 0: same orders, same fills.
+- C7 UNCOND (rejected), train −10.71 / −10.00, test −6.53 / −7.47:
+  - better acquisition prices: 0 (D's orders are unchanged);
+  - additional inventory in windows that pair: +12.07 / +10.28 / +11.48 / +9.67;
+  - residual losses: −22.78 / −20.28 / −18.00 / −17.14 (larger, not reduced);
+  - fewer trades: none. There are more trades, with an add in 418 / 398 / 365 / 353 windows.
