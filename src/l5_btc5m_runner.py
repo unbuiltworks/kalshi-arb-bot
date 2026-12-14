@@ -1883,6 +1883,28 @@ def close_verified(market: str, legs: Any, now: float) -> bool:
         return False
 
 
+#: HOW MANY EARLIER UNSETTLED WINDOWS THE OVERLAP GATE TOLERATES (default
+#: OFF = 1, the behaviour above). Observed 2026-12-13: the venue's own
+#: settlement took 8-10 minutes after close, so with a 5-minute cadence two
+#: earlier windows are routinely unsettled and CAMPAIGN_TOO_MANY_UNSETTLED_
+#: WINDOWS sat out 4 of 12. Exactly "2" raises the count to 2; unset, "1"
+#: or anything else keeps 1. Only read when CAMPAIGN_OVERLAP_ENV is on, and
+#: every per-market verification still applies to EACH unsettled window.
+#: It changes no limit: every unsettled window's worst case already comes
+#: off the campaign room (`pending_worst_case_usd`) and every hold stays in
+#: the shared reservation until the venue settles it. At 2 the gate also
+#: refuses when the unsettled windows could complete the consecutive-loss
+#: stop (see `Session._pending_consec_refusal`).
+MAX_UNSETTLED_ENV = "L5_BTC5M_MAX_UNSETTLED_WINDOWS"
+MAX_UNSETTLED_CEILING = 2
+
+
+def max_unsettled_windows(env: Optional[Mapping[str, str]] = None) -> int:
+    e = os.environ if env is None else env
+    raw = (e.get(MAX_UNSETTLED_ENV) or "").strip()
+    return MAX_UNSETTLED_CEILING if raw == str(MAX_UNSETTLED_CEILING) else 1
+
+
 def campaign_overlap() -> bool:
     return (os.environ.get(CAMPAIGN_OVERLAP_ENV) or "").strip() \
         == CAMPAIGN_OVERLAP_TOKEN
@@ -5574,9 +5596,65 @@ class Session:
         """Why an unsettled earlier window forbids trading this one, or None.
         See CAMPAIGN_OVERLAP_ENV. A market verified once in this window is
         not read again; anything unreadable is a refusal."""
-        if len(pending) > 1:
-            return {"reason": "CAMPAIGN_TOO_MANY_UNSETTLED_WINDOWS"}
-        m = pending[0]
+        cap = max_unsettled_windows()
+        if len(pending) > cap:
+            return {"reason": "CAMPAIGN_TOO_MANY_UNSETTLED_WINDOWS",
+                    "max_unsettled_windows": cap}
+        if cap > 1:
+            why = self._pending_consec_refusal(pending)
+            if why:
+                return why
+        for m in pending:
+            why = self._verify_unsettled(m)
+            if why:
+                return why
+        return None
+
+    def _pending_consec_refusal(self, pending: List[str]
+                                ) -> Optional[Dict[str, Any]]:
+        """With more than one window unsettled, could their results, all
+        losing, complete the campaign's consecutive-loss stop before this
+        window's own result? The stop is judged on SETTLED windows, so
+        without this two unsettled losses would let a third (this window)
+        be opened past it. Counts settled trailing run + every unsettled
+        window whose worst case reaches the per-window threshold, and
+        refuses when that already equals K (the window traded now could
+        then be loss K+1). Anything unreadable refuses."""
+        doc = X.campaign_loss_halt_doc()
+        stop = X.consecutive_stop_params(doc)
+        if stop is None:
+            return None
+        if stop == "UNREADABLE":
+            return {"reason": "CAMPAIGN_PENDING_CONSEC_UNREADABLE"}
+        k, usd = stop
+        try:
+            v = X.campaign_loss_verdict(doc, self.ex.settled_history(),
+                                        self._now())
+            if not v.get("ok"):
+                #: the executor refuses every submission on this anyway
+                return {"reason": "CAMPAIGN_PENDING_CONSEC_UNREADABLE",
+                        "verdict": v.get("reason")}
+            run = int(v["consecutive_losses_now"])
+            could = 0
+            for m in pending:
+                legs = self.ex.inventory(m)
+                w = (legs[C.UP]["cost"] + legs[C.DOWN]["cost"]
+                     - min(legs[C.UP]["qty"], legs[C.DOWN]["qty"]))
+                if w >= usd:
+                    could += 1
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            return {"reason": "CAMPAIGN_PENDING_CONSEC_UNREADABLE",
+                    "error": type(exc).__name__}
+        if run + could >= k:
+            return {"reason": "CAMPAIGN_PENDING_COULD_COMPLETE_LOSS_STOP",
+                    "settled_run": run, "pending_could_lose": could,
+                    "stop_consecutive_losses": k}
+        return None
+
+    def _verify_unsettled(self, m: str) -> Optional[Dict[str, Any]]:
+        """The per-market verification of one earlier unsettled window."""
         seen = getattr(self, "_overlap_verified", None)
         if seen is None:
             seen = self._overlap_verified = set()
