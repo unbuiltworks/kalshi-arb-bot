@@ -47,9 +47,17 @@ ERROR_BACKOFF_S = 60.0
 #: unset it is PAGES_PER_STEP, which is exactly the original behaviour.
 PAGES_PER_STEP_MAX = 16
 #: RESUMING walks only (`resume_on_error=True`): how many consecutive
-#: failures of the SAME page are retried at the same cursor, ERROR_BACKOFF_S
-#: apart, before the partial walk is dropped and the next one starts over.
+#: failures of the SAME page are retried at the same cursor (RESUME_BACKOFF_S
+#: below), before the partial walk is dropped and the next one starts over.
 RESUME_MAX_ERRORS = 5
+#: RESUMING walks only: the retry of a failed page waits RESUME_BACKOFF_S,
+#: doubling per consecutive failure of that page, capped at ERROR_BACKOFF_S.
+#: A flat 60 s per failed page let a handful of transient errors push one
+#: walk past STALE_S - REFRESH_S. This only sets the earliest retry: every
+#: retried page still passes the caller's gate, which refuses during the
+#: shared limiter's 429 cool-off and until a success clears the 429. The
+#: original (non-resuming) path keeps ERROR_BACKOFF_S exactly.
+RESUME_BACKOFF_S = 5.0
 
 TRADING_KINDS = frozenset(CBA.FILL_KINDS) | frozenset(
     ("activity_type_position_resolution", "position_resolution"))
@@ -111,8 +119,8 @@ class TransferWatch:
         WHEN a page is read, never what the read concludes.
 
         `resume_on_error` keeps a partial walk across a failed page and
-        retries THAT page, at the same cursor, ERROR_BACKOFF_S later, up to
-        RESUME_MAX_ERRORS times; without it (the original behaviour) any
+        retries THAT page, at the same cursor, RESUME_BACKOFF_S later
+        (doubling, capped at ERROR_BACKOFF_S), up to RESUME_MAX_ERRORS times; without it (the original behaviour) any
         error drops the walk. Either way an error leaves the previous read
         to go stale on its own clock and never makes a read complete.
         """
@@ -159,6 +167,9 @@ class TransferWatch:
                     self.next_allowed = now + ERROR_BACKOFF_S
                     if resume_on_error:
                         self.page_errors += 1
+                        self.next_allowed = now + min(
+                            ERROR_BACKOFF_S,
+                            RESUME_BACKOFF_S * 2 ** (self.page_errors - 1))
                         if self.page_errors > RESUME_MAX_ERRORS:
                             self._walk = None
                             self.page_errors = 0

@@ -200,7 +200,31 @@ def test_resume_retries_the_same_page_and_keeps_the_partial_walk():
     assert v["rows"] == clean.view(SINCE, nc)["rows"]       # no duplicates
     assert len(feed.reads) == 32               # 30 pages + 2 retries
     assert sum("cursor=12" in r for r in feed.reads) == 3
-    assert now - 1000.0 >= 2 * EF.ERROR_BACKOFF_S          # backed off
+    #: backed off: 5 s, then 10 s (RESUME_BACKOFF_S doubling)
+    assert now - 1000.0 >= EF.RESUME_BACKOFF_S * 3
+
+
+def test_resume_backoff_escalates_and_is_capped_at_the_original():
+    feed = Flaky(pages_of(10), {3: EF.RESUME_MAX_ERRORS})
+    w, now, gaps = EF.TransferWatch(), 1000.0, []
+    while w.view(SINCE, now)["by"] == "NOT_READ_YET" and now < 5000:
+        now += 1
+        before = len(feed.reads)
+        w.step(feed, SINCE, now, pages=8, resume_on_error=True)
+        if len(feed.reads) > before and w.page_errors:
+            gaps.append(w.next_allowed - now)
+    assert gaps == [min(EF.ERROR_BACKOFF_S, EF.RESUME_BACKOFF_S * 2 ** k)
+                    for k in range(EF.RESUME_MAX_ERRORS)]
+    assert max(gaps) <= EF.ERROR_BACKOFF_S
+    assert w.view(SINCE, now)["by"] == "END_OF_FEED"
+
+
+def test_the_default_path_still_backs_off_error_backoff_s():
+    feed = Flaky(pages_of(10), {3: 1})
+    w = EF.TransferWatch()
+    w.step(feed, SINCE, 1000.0, pages=8)
+    assert w.next_allowed == 1000.0 + EF.ERROR_BACKOFF_S == 1060.0
+    assert w.progress(1000.0)["walking"] is False         # walk dropped
 
 
 def test_resume_gives_up_after_the_limit_and_starts_over():
@@ -405,7 +429,8 @@ def test_background_loop_reads_nothing_while_armed(monkeypatch):
 # --------------------------- budget and continuous freshness (MODELLED)
 def simulate(*, background, pages, feed_pages=420, hours=3.0,
              main_burst=12, main_latency=0.15, main_idle=12.0,
-             page_latency=0.5, seed=1):
+             page_latency=0.5, seed=1, window_s=300.0, settle_burst=0,
+             blocked_s=0.0, p_page_err=0.0, p_settle_429=0.0):
     """An event simulation of ONE publisher process sharing ONE RateLimiter
     (rps 1.5, burst 4) between the tick's own reads and the feed walk.
 
@@ -416,7 +441,18 @@ def simulate(*, background, pages, feed_pages=420, hours=3.0,
     spends `main_idle` on everything else. In-tick mode reads its pages
     INSIDE the tick; background mode reads them on its own actor, every page
     gated by `spare(EQUITY_FEED_TOKEN_RESERVE)`, up to `pages` a step and
-    EQUITY_FEED_BG_STEP_S between steps."""
+    EQUITY_FEED_BG_STEP_S between steps.
+
+    CAMPAIGN CONDITIONS (all off by default, so the calibration above is
+    untouched): every `window_s` the tick adds `settle_burst` reads back to
+    back (settlement, fills, position refresh); with `p_settle_429` one of
+    them draws a venue 429 from account-level contention (the lane and the
+    watchdog share the account) and the whole process sits out the
+    limiter's cool-off; for the first `blocked_s` of every window the
+    publisher itself is treated as armed / holding live or pending orders,
+    so the walker's gate refuses; each page read fails with `p_page_err`
+    (counted as a 429 on the shared limiter) and is retried at its cursor
+    ERROR_BACKOFF_S later."""
     import random
     rnd = random.Random(seed)
     t = [0.0]
@@ -430,7 +466,12 @@ def simulate(*, background, pages, feed_pages=420, hours=3.0,
             slept[0] = 0.0
             lim.before(write=False)
             busy[0] += slept[0] + page_latency
+            if p_page_err and rnd.random() < p_page_err:
+                lim.on_429()
+                stats["page_429"] += 1
+                raise RuntimeError("HTTP 429")
             return super()._get(path)
+    stats = Counter()
     feed = Tr(pages_of(feed_pages))
     w = EF.TransferWatch()
     last_page = [-1e9]
@@ -441,6 +482,9 @@ def simulate(*, background, pages, feed_pages=420, hours=3.0,
         if rest > 0:
             t[0] += rest
             busy[0] += rest
+        if blocked_s and (t[0] % window_s) < blocked_s:
+            stats["gate_blocked"] += 1          # publisher armed / orders
+            return False
         if not lim.spare(R.EQUITY_FEED_TOKEN_RESERVE):
             return False
         last_page[0] = t[0]
@@ -450,6 +494,7 @@ def simulate(*, background, pages, feed_pages=420, hours=3.0,
     left = main_burst
     main_waits, ages, first_done, next_sample = [], [], None, 0.0
     in_step = 0
+    next_settle, settle_left, settle_waits = window_s, 0, []
     while min(main_next, bg_next) < end:
         #: state is constant between events: sample it up to the next one
         te = min(main_next, bg_next)
@@ -461,9 +506,26 @@ def simulate(*, background, pages, feed_pages=420, hours=3.0,
             next_sample += 10.0
         if main_next <= bg_next:
             t[0] = main_next
+            cool = 0.0
+            if t[0] < lim.cool_until:           # the tick sits out a 429
+                cool = lim.cool_until - t[0]
+                t[0] = lim.cool_until
+            if settle_burst and t[0] >= next_settle:
+                next_settle += window_s
+                settle_left += settle_burst
+                left += settle_burst
             slept[0] = 0.0
             lim.before(write=False)
-            main_waits.append(slept[0])
+            if settle_left and p_settle_429 and \
+                    rnd.random() < p_settle_429 / settle_burst:
+                lim.on_429()
+                stats["settle_429"] += 1
+            else:
+                lim.on_success()
+            main_waits.append(slept[0] + cool)
+            if settle_left:
+                settle_left -= 1
+                settle_waits.append(slept[0] + cool)
             main_next = t[0] + slept[0] + main_latency
             left -= 1
             if left <= 0:
@@ -495,7 +557,9 @@ def simulate(*, background, pages, feed_pages=420, hours=3.0,
             "walk_s": w.last_walk_s, "reads": w.reads,
             "rps": lim.counts["requests"] / end,
             "waited_frac": len(waited) / max(1, len(main_waits)),
-            "mean_wait": sum(main_waits) / max(1, len(main_waits))}
+            "mean_wait": sum(main_waits) / max(1, len(main_waits)),
+            "settle_waits": settle_waits, "stats": stats,
+            "page_errors_total": lim.counts["http_429"]}
 
 
 def test_the_model_reproduces_production_today():
@@ -521,6 +585,73 @@ def test_modelled_background_8_pages_is_continuously_fresh(kw):
     assert max(out["ages"]) < EF.STALE_S - 120
     assert out["walk_s"] < EF.STALE_S - EF.REFRESH_S
     assert out["rps"] <= 1.5
+
+
+#: CAMPAIGN CONDITIONS, 3 h (36 windows, i.e. a 24-window campaign with an
+#: hour to spare). OBSERVED: publisher heartbeats through the 19:00Z live
+#: BTC5m campaign showed armed False, 0 live / 0 pending orders and no new
+#: 429; the walk itself was only ever paced by the tick. The scenarios below
+#: are deliberately WORSE than that: settlement bursts every window, venue
+#: 429s from account-level contention (the lane and the watchdog share the
+#: account), failed pages, slow pages, a longer feed, and the publisher
+#: itself armed / holding orders (the gate refuses) for part of every window.
+CAMPAIGN = {
+    "settle_bursts": dict(settle_burst=10),
+    "settle_429s": dict(settle_burst=10, p_settle_429=0.05),
+    "page_errors_1pct": dict(settle_burst=10, p_page_err=0.01),
+    "publisher_orders_30s": dict(settle_burst=10, p_settle_429=0.05,
+                                 p_page_err=0.01, blocked_s=30),
+    "all_of_it_slow": dict(settle_burst=20, p_settle_429=0.2,
+                           p_page_err=0.02, blocked_s=60, page_latency=1.0),
+}
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+@pytest.mark.parametrize("name", sorted(CAMPAIGN))
+def test_campaign_conditions_keep_the_read_continuously_fresh(name, seed):
+    kw = CAMPAIGN[name]
+    out = simulate(background=True, pages=8, seed=seed, **kw)
+    assert out["first_done"] is not None and out["first_done"] < 1800
+    assert out["ages"] and None not in out["ages"]          # never stale
+    assert max(out["ages"]) < EF.STALE_S - 60
+    assert out["rps"] <= 1.5            # the process ceiling, unchanged
+
+
+@pytest.mark.parametrize("name", sorted(CAMPAIGN))
+def test_campaign_conditions_barely_touch_the_tick(name):
+    kw = dict(CAMPAIGN[name])
+    kw.pop("feed_pages", None)
+    base = simulate(background=True, pages=8, feed_pages=1, seed=4, **kw)
+    walk = simulate(background=True, pages=8, seed=4, **kw)
+    assert walk["mean_wait"] - base["mean_wait"] < 0.1
+    sw = [sum(o["settle_waits"]) / max(1, len(o["settle_waits"]))
+          for o in (base, walk)]
+    assert sw[1] - sw[0] < 0.1          # the settlement burst, too
+
+
+def test_the_envelope_is_the_feed_length_under_every_stress_at_once():
+    """Where it stops holding, stated rather than hidden: with every stress
+    above at once, a feed of ~600 pages (today ~420) walks for longer than
+    STALE_S - REFRESH_S. Stale is fail-closed (EQUITY_TRANSFERS_NOT_ESTABLISHED
+    refuses new exposure); `pace.last_walk_s` in the heartbeat is the number
+    to watch against that 1200 s."""
+    out = simulate(background=True, pages=8, seed=1, feed_pages=600,
+                   **CAMPAIGN["all_of_it_slow"])
+    assert out["walk_s"] > EF.STALE_S - EF.REFRESH_S
+    assert None in out["ages"]
+
+
+def test_the_old_flat_retry_would_not_have_held_under_campaign_errors(
+        monkeypatch):
+    """The reason RESUME_BACKOFF_S exists: with a flat ERROR_BACKOFF_S per
+    failed page, page errors alone push a walk past STALE_S - REFRESH_S."""
+    monkeypatch.setattr(EF, "RESUME_BACKOFF_S", EF.ERROR_BACKOFF_S)
+    stale = 0
+    for seed in (1, 2, 3):
+        out = simulate(background=True, pages=8, seed=seed,
+                       settle_burst=10, p_page_err=0.02, page_latency=1.0)
+        stale += sum(a is None for a in out["ages"])
+    assert stale > 0
 
 
 def test_modelled_background_walk_barely_touches_the_tick():
