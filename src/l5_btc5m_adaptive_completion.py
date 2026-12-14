@@ -266,6 +266,25 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                 be_px = _bp
                 best = (scored(_bp, U)[0], _bp)
                 want = True
+    #: DYNAMIC COMPLETION (default OFF, L5_BTC5M_DYN_COMPLETION=ON): EV-priced maker completion between the
+    #: existing price and min(break-even, ask - 1 tick); takes the BE path's override slot when BE is off.
+    from src import l5_btc5m_dyn_completion as DYN
+    if DYN.on() and be_px is None and U > 0:
+        try:
+            vel = float(bk.get("light_velocity") or 0.0)
+        except (TypeError, ValueError):
+            vel = 0.0
+        _dp, dtr = DYN.price(inv=inv, light=lt, U=U, book=bk, p_up=p, base_px=base_px,
+                             budget=ZERO, sigma=_d(bk.get("light_sigma")), velocity=vel, time_left_s=float(tleft))
+        tr["dyn_completion"] = dtr
+        if _dp is not None:
+            why_dy, _ = admissible(_dp)
+            dtr["refused"] = why_dy
+            if why_dy is None:
+                be_px = _dp
+                best = (scored(_dp, U)[0], _dp)
+                want = True
+                tr["price_source"] = "DYN"
     tr["ev_reprice"] = None if best is None else str(_q2(best[0]))
 
     if ours:
