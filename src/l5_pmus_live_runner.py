@@ -240,6 +240,47 @@ CASH_REFRESH_S = 60.0
 #: the PUBLISHED equity value is withheld when buying power is older than
 #: this. Three refresh intervals: one missed read is tolerated, two are not.
 EQUITY_CASH_MAX_AGE_S = 180.0
+#: THE EQUITY-BASELINE TRANSFER WALK'S PACE (see `maybe_watch_equity_transfers`).
+#:
+#: L5_EQUITY_FEED_PAGES_PER_STEP: pages one step may take, 1..16. Unset or
+#: unreadable it is l5_equity_feed.PAGES_PER_STEP (2), the original pace.
+#: L5_EQUITY_FEED_BACKGROUND=1: the walk is stepped by ONE daemon thread
+#: instead of the tick, every EQUITY_FEED_BG_STEP_S, so a long feed no longer
+#: lengthens the tick that builds the 30-second account blocks. Unset, the
+#: tick steps it exactly as before.
+#: Neither changes what a read concludes, STALE_S, REFRESH_S or any limit.
+EQUITY_FEED_PAGES_ENV = "L5_EQUITY_FEED_PAGES_PER_STEP"
+EQUITY_FEED_BACKGROUND_ENV = "L5_EQUITY_FEED_BACKGROUND"
+EQUITY_FEED_BG_STEP_S = 1.0
+#: background mode: the walker's own hard ceiling, one page per this many
+#: seconds whatever the bucket holds -- other services share the ACCOUNT's
+#: venue limit, which no limiter in this process can see
+EQUITY_FEED_BG_MIN_PAGE_INTERVAL_S = 1.0
+#: tokens a feed page must leave in the shared bucket for everyone else
+EQUITY_FEED_TOKEN_RESERVE = 1.0
+#: in-tick mode only: wall time the pages BEYOND the base two may add to one
+#: tick. The base two keep their original, ungated behaviour.
+EQUITY_FEED_EXTRA_BUDGET_S = 2.0
+
+
+def equity_feed_pages(env: Optional[Mapping[str, str]] = None) -> int:
+    from src import l5_equity_feed as EF
+    raw = str((os.environ if env is None else env).get(
+        EQUITY_FEED_PAGES_ENV, "") or "").strip()
+    try:
+        n = int(raw)
+    except ValueError:
+        return EF.PAGES_PER_STEP
+    if n < 1:
+        return EF.PAGES_PER_STEP
+    return min(n, EF.PAGES_PER_STEP_MAX)
+
+
+def equity_feed_background_on(env: Optional[Mapping[str, str]] = None
+                              ) -> bool:
+    return str((os.environ if env is None else env).get(
+        EQUITY_FEED_BACKGROUND_ENV, "") or "").strip() == "1"
+
 #: how often ONE order may be re-read. The tick is 3s and the old code
 #: polled every live order on every tick: with a full envelope that is 2.7
 #: GETs a second from this path alone, which is most of how we rate-limited
@@ -3210,10 +3251,25 @@ class Runner:
         venue's feed for money moving in or out since it.
 
         Nothing is read unless `L5_EQUITY_BASELINE` is a valid document. It
-        calls no store method and writes nothing; its only request is the
-        activity feed's GET, two pages a tick, then idle for five minutes.
-        ANY failure is swallowed -- the published line then refuses, which
-        is the safe direction, and the tick goes on.
+        calls no store method that writes and writes nothing; its only
+        request is the activity feed's GET. ANY failure is swallowed -- the
+        published line then refuses, which is the safe direction, and the
+        tick goes on.
+
+        PACE (2026-12-14). The feed reached ~400 pages, and at two pages a
+        tick a full read took ~60 minutes against a 35-minute STALE_S, so
+        the baseline refused EQUITY_TRANSFERS_NOT_ESTABLISHED for a large
+        part of every hour. Two opt-in settings fix the pace without moving
+        any threshold:
+
+          * L5_EQUITY_FEED_PAGES_PER_STEP -- more pages per step. In the
+            tick, the pages beyond the base two are taken only while
+            `equity_feed_may_fetch` allows and within
+            EQUITY_FEED_EXTRA_BUDGET_S of tick time.
+          * L5_EQUITY_FEED_BACKGROUND=1 -- the steps move to one daemon
+            thread (`equity_feed_background_loop`), EVERY page gated by
+            `equity_feed_may_fetch`, resuming a walk at its cursor after a
+            failed page. The tick then does not step the walk at all.
         """
         try:
             from src import l5_equity_baseline as EB
@@ -3225,7 +3281,25 @@ class Runner:
             if watch is None:
                 watch = EF.TransferWatch()
                 self._equity_watch = watch
-            watch.step(self.transport, doc["at_utc"], float(now))
+            if equity_feed_background_on():
+                self.ensure_equity_feed_background(watch)
+                return
+            pages = equity_feed_pages()
+            if pages <= EF.PAGES_PER_STEP:
+                watch.step(self.transport, doc["at_utc"], float(now),
+                           pages=pages)
+                return
+            t0 = time.monotonic()
+            base = EF.PAGES_PER_STEP
+
+            def gate(i: int) -> bool:
+                if i < base:
+                    return True
+                if time.monotonic() - t0 > EQUITY_FEED_EXTRA_BUDGET_S:
+                    return False
+                return self.equity_feed_may_fetch()
+            watch.step(self.transport, doc["at_utc"], float(now),
+                       pages=pages, may_continue=gate)
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
@@ -3234,6 +3308,95 @@ class Runner:
                            % type(exc).__name__] += 1
             except BaseException:                              # noqa: BLE001
                 pass
+
+    def equity_feed_may_fetch(self) -> bool:
+        """May a historical feed page go out NOW? Trading first: never while
+        this process is armed, holds a live or parked order, or the venue
+        is cooling us off, and only when the shared bucket has a token to
+        spare beyond EQUITY_FEED_TOKEN_RESERVE. Any doubt is no. Reads only;
+        sends nothing."""
+        try:
+            t = self.transport
+            if t is None or bool(getattr(t, "armed", False)):
+                return False
+            if self.store.live_order_count() or self.store.pending_terminal():
+                return False
+            lim = getattr(t, "limiter", None)
+            if lim is None or not hasattr(lim, "spare"):
+                return False
+            return bool(lim.spare(EQUITY_FEED_TOKEN_RESERVE))
+        except Exception:                                      # noqa: BLE001
+            return False
+
+    def equity_feed_bg_gate(self) -> bool:
+        """`equity_feed_may_fetch`, plus the walker's own page-interval
+        ceiling. BACKGROUND THREAD ONLY: it waits out the rest of the
+        interval itself (never the tick), then asks. Records the page it
+        allows."""
+        last = getattr(self, "_equity_bg_last_page_t", None)
+        if last is not None:
+            rest = EQUITY_FEED_BG_MIN_PAGE_INTERVAL_S - (time.monotonic()
+                                                         - last)
+            if rest > 0:
+                stop = getattr(self, "_equity_bg_stop", None)
+                if stop is not None:
+                    if stop.wait(rest):
+                        return False
+                else:
+                    time.sleep(rest)
+        if not self.equity_feed_may_fetch():
+            return False
+        self._equity_bg_last_page_t = time.monotonic()
+        return True
+
+    def ensure_equity_feed_background(self, watch: Any) -> None:
+        """Start the ONE background walker, once per process."""
+        th = getattr(self, "_equity_bg_thread", None)
+        if th is not None and th.is_alive():
+            return
+        import threading
+        self._equity_bg_stop = threading.Event()
+        th = threading.Thread(target=self.equity_feed_background_loop,
+                              args=(watch,), name="l5-equity-feed",
+                              daemon=True)
+        self._equity_bg_thread = th
+        th.start()
+        try:
+            self.stats["equity_feed_background_started"] += 1
+        except BaseException:                                  # noqa: BLE001
+            pass
+
+    def equity_feed_background_loop(self, watch: Any,
+                                    max_iterations: Optional[int] = None
+                                    ) -> None:
+        """Step the walk off the tick. GET-only, every page gated by
+        `equity_feed_may_fetch`, and nothing here survives an exception
+        but a counter. `max_iterations` is for tests."""
+        from src import l5_equity_baseline as EB
+        stop = getattr(self, "_equity_bg_stop", None)
+        n = 0
+        while stop is None or not stop.is_set():
+            n += 1
+            try:
+                doc = EB.read_document()
+                if doc.get("state") == "ON":
+                    watch.step(self.transport, doc["at_utc"], time.time(),
+                               pages=equity_feed_pages(),
+                               may_continue=(lambda i:
+                                             self.equity_feed_bg_gate()),
+                               resume_on_error=True)
+            except Exception as exc:                           # noqa: BLE001
+                try:
+                    self.stats["equity_feed_background_error:%s"
+                               % type(exc).__name__] += 1
+                except BaseException:                          # noqa: BLE001
+                    pass
+            if max_iterations is not None and n >= max_iterations:
+                return
+            if stop is not None:
+                stop.wait(EQUITY_FEED_BG_STEP_S)
+            else:
+                time.sleep(EQUITY_FEED_BG_STEP_S)
 
     def equity_risk_lines(self, now: Optional[float] = None
                           ) -> Dict[str, Any]:

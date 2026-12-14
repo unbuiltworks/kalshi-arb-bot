@@ -34,6 +34,7 @@ import datetime as dt
 import json
 import os
 import re
+import threading
 import time
 from decimal import Decimal as D
 from typing import Any, Dict, List, Mapping, Optional, Sequence
@@ -140,6 +141,14 @@ class RateLimiter:
         self.total_wait_s = 0.0
         self.max_wait_s = 0.0
         self.last_recovery_s: Optional[float] = None
+        #: THE LOCK. A worker thread (the fresh-position read, the publisher's
+        #: background feed walker) can call in while the tick does. State is
+        #: read and written under it; a paced read's SLEEP happens outside
+        #: it, on a token already reserved (the bucket may go briefly
+        #: negative and the refill repays it), so one sleeper never blocks
+        #: another caller's bookkeeping. Single-threaded the arithmetic is
+        #: identical to before.
+        self._lock = threading.RLock()
 
     def _refill(self) -> None:
         now = self._now()
@@ -149,30 +158,51 @@ class RateLimiter:
 
     def before(self, *, write: bool) -> None:
         """Called before a request leaves. Raises inside the cool-off."""
-        now = self._now()
-        self.counts["demanded"] += 1
-        if now < self.cool_until:
-            self.counts["refused_in_cooloff"] += 1
-            raise VenueThrottled(
-                "venue rate limit: %.1fs of cool-off remaining"
-                % (self.cool_until - now))
-        self._refill()
-        if write:
-            # not queued, but it still spends what is there
-            self.tokens = max(0.0, self.tokens - 1.0)
-            self.counts["requests"] += 1
-            return
-        if self.tokens < 1.0:
-            wait = (1.0 - self.tokens) / self.rps if self.rps > 0 else 0.0
-            self.counts["throttled_waits"] += 1
-            self.total_wait_s += wait
-            self.max_wait_s = max(self.max_wait_s, wait)
-            self._sleep(wait)
+        wait = 0.0
+        with self._lock:
+            now = self._now()
+            self.counts["demanded"] += 1
+            if now < self.cool_until:
+                self.counts["refused_in_cooloff"] += 1
+                raise VenueThrottled(
+                    "venue rate limit: %.1fs of cool-off remaining"
+                    % (self.cool_until - now))
             self._refill()
-        self.tokens = max(0.0, self.tokens - 1.0)
-        self.counts["requests"] += 1
+            if write:
+                # not queued, but it still spends what is there (and never
+                # erases another caller's reservation)
+                self.tokens = (self.tokens - 1.0 if self.tokens >= 1.0
+                               else min(self.tokens, 0.0))
+                self.counts["requests"] += 1
+                return
+            if self.tokens < 1.0:
+                wait = (1.0 - self.tokens) / self.rps if self.rps > 0 else 0.0
+                self.counts["throttled_waits"] += 1
+                self.total_wait_s += wait
+                self.max_wait_s = max(self.max_wait_s, wait)
+            #: reserve the token now; the sleep below is what pays for it
+            self.tokens -= 1.0
+            self.counts["requests"] += 1
+        if wait > 0:
+            self._sleep(wait)
+
+    def spare(self, reserve: float = 1.0) -> bool:
+        """True only when a read could leave NOW without waiting and still
+        leave `reserve` tokens for everyone else, outside any cool-off and
+        with no 429 outstanding. Spends nothing and sends nothing: it is how
+        a low-priority caller (a historical feed walk) stays out of the way
+        of the requests that matter."""
+        with self._lock:
+            if self._now() < self.cool_until or self.consecutive_429:
+                return False
+            self._refill()
+            return self.tokens >= 1.0 + max(0.0, float(reserve))
 
     def on_success(self) -> None:
+        with self._lock:
+            self._on_success()
+
+    def _on_success(self) -> None:
         if self.consecutive_429:
             self.counts["recoveries"] += 1
             if self.first_429_t is not None:
@@ -185,6 +215,10 @@ class RateLimiter:
         self.cool_until = 0.0
 
     def on_429(self) -> float:
+        with self._lock:
+            return self._on_429()
+
+    def _on_429(self) -> float:
         if self.first_429_t is None:
             self.first_429_t = self._now()
         self.consecutive_429 += 1
@@ -199,6 +233,10 @@ class RateLimiter:
         return span
 
     def metrics(self) -> Dict[str, Any]:
+        with self._lock:
+            return self._metrics()
+
+    def _metrics(self) -> Dict[str, Any]:
         now = self._now()
         span = max(1e-9, now - self.started_t)
         return {
