@@ -1,4 +1,28 @@
-# Owner approval queue (consolidated) — updated 2026-12-14 20:45Z
+# Owner approval queue (consolidated) — updated 2026-12-14 21:45Z
+
+## Current state (2026-12-14 21:45Z)
+- BTC5m lane disarmed, 0 open orders; Sports locked. No deploys.
+- Pushed, full regression clean:
+  - BTC5m maker-only release ef2727ad0a6d75d90664f163eace11a5d6500bfe;
+  - publisher fix ee6710f124aca860ed9aec5b03b0556bba16a641.
+- Hybrid branch dev/l5-btc5m-taker-open-hybrid (local):
+  - H1 commit 17938f42: full regression clean apart from one disk-space flaky wallet test, which passes on rerun;
+  - CYCLE (maker-first + fallback + continuous cycles + ladder-down, ld_max_adds) is being committed.
+- Offline (MODELLED, fee 0.0695, rebate separate):
+  - no hybrid beats the all-maker baseline;
+  - CYCLE+LD with max 1 add is the least bad;
+  - the fallback costs about 0.03/window;
+  - the price path type drives results.
+- Fees verified: API taker coefficient 0.0695 and a 70% API taker rebate paid daily (11-21 to 12-31). Neither has been verified as credited to our account yet.
+
+## Pending owner decisions (21:45Z)
+1. Deploy publisher ee6710f1 (L5_BTC5M_FEED_SKIP_NEVER_SENT=1, L5_POSITION_MISMATCH_REFRESH_S=60). Recommended before any hybrid campaign.
+2. Hybrid live packages (to follow, exact SHA). Each requires a taker_allowed envelope grant; dollar limits unchanged:
+   - CYCLE + fallback (priority);
+   - CYCLE without fallback;
+   - H1.
+3. Maker-only ef2727ad campaign (superseded by the hybrids unless the owner prefers it).
+
 
 ## Current state (2026-12-14 20:45Z)
 - BTC5m lane disarmed, 0 open orders; Sports locked. No deploys since the 19:21Z stop.
