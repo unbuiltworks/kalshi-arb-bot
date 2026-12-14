@@ -357,3 +357,115 @@ def test_c7c_arms_file_keeps_d_and_only_c7_params_change():
         assert {k: v for k, v in env.items() if k != C7.ENV} == d, name
         if name != "D":
             assert C7.config({C7.ENV: env[C7.ENV]}) not in (None, C7.INVALID)
+
+
+# ------------------------------------------------------------------ PRE-PAIR adds (prepair "EV", default OFF)
+PRE1_Q = {"UP": D("0.5"), "DOWN": Z0}
+PRE1_C = {"UP": D("0.20"), "DOWN": Z0}                     # UP 0.5 @ 0.40, DOWN not filled
+PRE1_F = [("UP", D("0.5"), D("0.20"))]
+
+
+def test_prepair_config_default_off_and_bounds():
+    d = c7()
+    assert d["prepair"] == "OFF" and d["pre_adverse"] == D("0.035")
+    assert c7(prepair="EV")["prepair"] == "EV"
+    for bad in ('{"prepair": "ON"}', '{"pre_adverse": 0.3}', '{"pre_adverse": true}'):
+        assert C7.config({C7.ENV: bad}) == C7.INVALID
+
+
+def test_prepair_off_no_candidate_before_first_pair():
+    out, tr = C7.candidates(qty=PRE1_Q, cost=PRE1_C, pending=[("DOWN", D("0.5"))], fills=PRE1_F,
+                            book={"bid": D("0.30"), "ask": D("0.31")}, t_in_window_s=60, fee=Z0, c7=c7(),
+                            fits=_fits_all)
+    assert out == [] and tr["stage"] == "ACQUISITION" and "pre" not in tr
+
+
+def test_prepair_heavy_side_add_scored_with_adverse_allowance():
+    """one side filled, complement pending: a heavy-side (same-side EXTEND) add is admitted only on positive
+    fill-conditioned EV after the adverse allowance; larger allowance never admits more."""
+    pend = [("DOWN", D("0.5"))]
+    book = {"bid": D("0.30"), "ask": D("0.31")}           # UP dropped from 0.40 to 0.30: cheap complement path
+    res = {}
+    for adv in ("0", "0.035", "0.20"):
+        out, tr = C7.candidates(qty=PRE1_Q, cost=PRE1_C, pending=pend, fills=PRE1_F, book=book,
+                                t_in_window_s=60, fee=Z0, fits=_fits_all,
+                                c7=c7(prepair="EV", pre_adverse=adv, rep_qty="0.15", rep_margin="0.04"))
+        res[adv] = out
+        assert all(o["src"] == C7.PRE_SRC and o["state"] == "C7_PREPAIR" and o["post_only"] for o in out)
+        assert all(o["ev"] > 0 for o in out)
+        assert tr["pre_why"][0] in C7.REP_CODES
+    assert res["0.20"] == []                                # an honest-to-harsh allowance holds
+    evs = {a: max([o["ev"] for o in v], default=D(0)) for a, v in res.items()}
+    assert evs["0"] >= evs["0.035"] >= evs["0.20"]
+
+
+def test_prepair_respects_caps_never_forced():
+    pend = [("DOWN", D("0.5"))]
+    out, tr = C7.candidates(qty=PRE1_Q, cost=PRE1_C, pending=pend, fills=PRE1_F,
+                            book={"bid": D("0.30"), "ask": D("0.31")}, t_in_window_s=60, fee=Z0,
+                            c7=c7(prepair="EV", pre_adverse="0"),
+                            fits=lambda o: (False, ["UNMATCHED"], True))
+    assert out == [] and tr["pre_why"] == ["REP_RISK_UNMATCHED"]
+    # late: no achievable complement -> HOLD, not averaging down
+    out, tr = C7.candidates(qty=PRE1_Q, cost=PRE1_C, pending=pend, fills=PRE1_F,
+                            book={"bid": D("0.10"), "ask": D("0.11")}, t_in_window_s=265, fee=Z0,
+                            c7=c7(prepair="EV"), fits=_fits_all)
+    assert out == []
+
+
+def test_prepair_engine_never_displaces_arm_d_side(monkeypatch):
+    """in DI.engine a pre-pair candidate is dropped on any side arm D already quotes (D's completion)."""
+    env = json.dumps({"prepair": "EV", "pre_adverse": "0"})
+    for qty, cost, fills, book, t in STATES:
+        ref, rtr = _eng(monkeypatch, None, qty, cost, fills, book, t)
+        out, tr = _eng(monkeypatch, env, qty, cost, fills, book, t)
+        ref_sides = {o["side"]: o for o in ref}
+        for o in out:
+            if o["side"] in {c["side"] for c in rtr["candidates"]}:
+                assert o == ref_sides.get(o["side"], o) or o.get("class") != C7.PRE_SRC
+
+
+def test_prepair_flag_off_arm_d_byte_identical_to_c7c_release(monkeypatch, tmp_path):
+    """arm D through the full simulated session: this module + engine (flag OFF) vs the C7c release 5a733f69
+    (both src/l5_btc5m_c7.py and src/l5_btc5m_dynamic_inventory.py loaded from git)."""
+    import importlib.util
+    import subprocess
+    import sys
+    from tests import test_l5_btc5m_c6_ablation as H
+    try:
+        srcs = {m: subprocess.check_output(["git", "show", "5a733f69:src/%s.py" % m], cwd=str(H.ROOT),
+                                           stderr=subprocess.DEVNULL)
+                for m in ("l5_btc5m_c7", "l5_btc5m_dynamic_inventory")}
+    except Exception:
+        import pytest
+        pytest.skip("git history unavailable")
+    arms = json.loads((H.ROOT / "analysis/l5/btc5m/c7_acquisition/arms_prepair.json").read_text())
+    env = arms["D"]
+    assert "L5_BTC5M_C7_PARAMS" not in env
+    H.ARM_KEYS.update(env)
+    path, px = TS.BOOKS["oscillating"]
+    new = H.measure(tmp_path / "a", monkeypatch, path, px, env)
+    import src
+    for m, b in srcs.items():
+        f = tmp_path / (m + "_old.py")
+        f.write_bytes(b)
+        spec = importlib.util.spec_from_file_location("src." + m, f)
+        mod = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, "src." + m, mod)
+        monkeypatch.setattr(src, m, mod, raising=False)
+        spec.loader.exec_module(mod)
+    ref = H.measure(tmp_path / "b", monkeypatch, path, px, env)
+    for k in ("net", "fills", "submits", "cancels", "n_fills", "steps", "c7_rep_reasons"):
+        assert new[k] == ref[k], k
+
+
+def test_prepair_arms_file_keeps_d_and_only_c7_params_change():
+    from tests import test_l5_btc5m_c6_ablation as H
+    arms = json.loads((H.ROOT / "analysis/l5/btc5m/c7_acquisition/arms_prepair.json").read_text())
+    d = arms["D"]
+    assert d == json.loads((H.ROOT / "analysis/l5/btc5m/c7_acquisition/arms_c7c.json").read_text())["D"]
+    for name, env in arms.items():
+        assert {k: v for k, v in env.items() if k != C7.ENV} == d, name
+        if name != "D":
+            p = C7.config({C7.ENV: env[C7.ENV]})
+            assert p not in (None, C7.INVALID) and p["prepair"] == "EV" and p["replenish"] == "OFF"

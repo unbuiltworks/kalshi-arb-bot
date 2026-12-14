@@ -387,7 +387,7 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits
 # HYSTERESIS: a resting own order is kept instead of re-pegged when the chosen price is within
 # `hysteresis_ticks` of it and its EV loss is below `min_improve_usd` (each cancel costs a confirmed-cancel step).
 ENGINE_ENV = "L5_BTC5M_C6_INTEGRATED"
-C7_SRCS = ("C7_ACQ", "C7_REP")
+C7_SRCS = ("C7_ACQ", "C7_REP", "C7_PRE")
 ENGINE_DEFAULTS = {"replenish": "OFF", "rest_scoring": "OFF", "momentum": D("0.5"), "model_gap": D("0.10"), "model_gap_gate": "OFF", "hysteresis_ticks": D("1"), "min_improve_usd": D("0.002"),
                    "fill_adverse_ticks": D("1")}
 
@@ -590,6 +590,9 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
         c7c, tr["c7"] = C7.candidates(qty=qty, cost=cost, pending=pending, fills=fills, book=book,
                                       t_in_window_s=t, fee=f, c7=c7, min_qty=cfg.get("min_qty") or Q01,
                                       own=own_l, fits=_fits)
+        #: PRE-PAIR adds (C7 prepair, default OFF) never displace an arm-D action: only on a side D left empty
+        base_sides = {c["side"] for c in cands}
+        c7c = [o for o in c7c if o.get("src") != "C7_PRE" or o["side"] not in base_sides]
         cands += [dict(o, ev_detail={"c7_locked_pair_usd": str(o["ev"])}) for o in c7c]
     for c in cands:      # EV given up by keeping the resting price instead (hysteresis input)
         r = own_d.get(c["side"])

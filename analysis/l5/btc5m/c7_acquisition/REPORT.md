@@ -225,3 +225,22 @@ opening behaviour changed; no FV gate on the opening.
 python scripts/l5_btc5m_c6_ablation.py <C4_TAPE_DIR> --arms-file analysis/l5/btc5m/c7_acquisition/arms_c7c.json --ref D --json c7c_24w.json > c7c_24w_table.md
 python analysis/l5/btc5m/c7_acquisition/split_report.py c7c_24w.json --ref D > c7c_24w_split.md
 ```
+
+# C7 PRE-PAIR adds (`prepair: "EV"`, default OFF) -- MODELED, offline
+
+Owner #251 01:23Z: accumulation should not require the initial pair to complete. Pair-first gates before this change:
+`src/l5_btc5m_winwin_seed.py` INITIAL_PAIR_FIRST (heavy side never quoted until the pair is established,
+lines ~1215-1225; heavy-side price capped below its avg ~1126); `src/l5_btc5m_c7.py candidates` SEED/MARGINAL/PAIR
+replenishment only in `len(ever) == 2`; `src/l5_btc5m_dynamic_inventory.py` C6 replenish SPECULATIVE_OFF/EV gate.
+Change: while exactly one side has filled, the existing `seed_replenish` scorer runs on either side with adverse
+allowance A = max(rep_adverse, pre_adverse) charged on every branch (default 0.035/share, the measured
+fill-conditioned edge); DI.engine drops a pre-pair candidate on any side arm D already quotes. Limits unchanged.
+
+Results (MODELED): `prepair_tape_study.txt` (1,093 recorder windows, train Nov 17-18 / test Nov 19-20, trade-through
+fills) and `prepair_diag8w_table.md` (8 local harness windows). Every pre-pair arm loses to the D proxy on train and
+test under both fill models (test, A=0.035: -4.87 central, -5.05 pessimistic). Adds in windows that later pair gain
+(+3.4..+4.4 test), adds in one-sided windows lose about twice that (-8.4..-9.3 test): the add deepens the losing
+residual. Verdict: rejected; keep the flag OFF. arms_prepair.json holds D + PRE_a035/PRE_a050 for the 24-window run:
+```
+python scripts/l5_btc5m_c6_ablation.py <C4_TAPE_DIR> --arms-file analysis/l5/btc5m/c7_acquisition/arms_prepair.json --ref D --json prepair_24w.json > prepair_24w_table.md
+```

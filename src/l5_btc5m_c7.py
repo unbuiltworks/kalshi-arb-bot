@@ -47,17 +47,18 @@ ENV = "L5_BTC5M_C7_PARAMS"
 INVALID = "INVALID"
 UP, DOWN, SIDES = "UP", "DOWN", ("UP", "DOWN")
 ZERO, ONE, TICK = D("0"), D("1"), D("0.01")
-ACQ_SRC, REP_SRC = "C7_ACQ", "C7_REP"
+ACQ_SRC, REP_SRC, PRE_SRC = "C7_ACQ", "C7_REP", "C7_PRE"
 
 DEFAULTS = {"acq_complete": "OFF", "acq_margin": D("0.00"), "acq_first_leg_max": None,
             "replenish": "OFF", "rep_margin": D("0.02"), "rep_qty": D("0.15"), "rep_cutoff_s": D("270"),
             "rep_min_qty": D("0.01"), "rep_adverse": D("0.02"), "rep_min_improve": D("0.002"),
-            "rep_ticks": D("3"), "rep_queue": D("1")}
-ENUMS = {"acq_complete": ("OFF", "BE", "TOUCH"), "replenish": ("OFF", "PAIR", "MARGINAL", "SEED")}
+            "rep_ticks": D("3"), "rep_queue": D("1"), "prepair": "OFF", "pre_adverse": D("0.035")}
+ENUMS = {"acq_complete": ("OFF", "BE", "TOUCH"), "replenish": ("OFF", "PAIR", "MARGINAL", "SEED"),
+         "prepair": ("OFF", "EV")}
 BOUNDS = {"acq_margin": (ZERO, D("0.10")), "acq_first_leg_max": (TICK, D("2")),
           "rep_margin": (ZERO, D("0.20")), "rep_qty": (TICK, D("0.5")), "rep_cutoff_s": (ZERO, D("295")),
           "rep_min_qty": (TICK, D("0.5")), "rep_adverse": (ZERO, D("0.20")), "rep_min_improve": (ZERO, D("0.05")),
-          "rep_ticks": (ZERO, D("10")), "rep_queue": (ZERO, ONE)}
+          "rep_ticks": (ZERO, D("10")), "rep_queue": (ZERO, ONE), "pre_adverse": (ZERO, D("0.20"))}
 
 #: REPLENISHMENT REFUSAL CODES (replenish MARGINAL; one per side-or-pair decision per step, traced as
 #: tr["c7"]["rep_why"] and counted by the ablation harness as a per-arm histogram)
@@ -67,6 +68,13 @@ REP_CODES = ("REP_PLACE", "REP_KEEP_RESTING", "REP_CUTOFF", "REP_BOOK", "REP_PAI
              "REP_RISK_EXPOSURE", "REP_RISK_SUBSET", "REP_SET_REFUSED",
              # replenish SEED (C7c): placed adds split into paired (reduces imbalance) vs one-sided (adds it)
              "REP_PLACE_PAIRED", "REP_PLACE_ONESIDED", "REP_HOLD_BEST")
+#: PRE-PAIR ADDS (`prepair`: "EV", default "OFF"; owner #251 01:23Z: accumulation does not require the initial pair
+#: to complete). While exactly ONE side has ever filled, the SAME seed_replenish scorer (no second controller) is
+#: run on either side: a light-side add is valued as a paired (locked) part, a heavy-side add as one-sided with
+#: the fill-conditioned adverse allowance A = max(rep_adverse, pre_adverse) charged on every branch:
+#: per share max_p[p*(1 - px - C_p - 2fee)] - A (offline: ~ -0.035/share fill-conditioned edge).
+#: Placed only if marginal fill-conditioned EV vs HOLD > 0; every limit / subset / retention check unchanged.
+#: Trace: tr["pre_why"], tr["pre"]. Codes are the REP_* codes above.
 
 
 def config(env=None):
@@ -186,6 +194,12 @@ def candidates(*, qty, cost, pending, fills, book, t_in_window_s, fee, c7, min_q
                 out.append({"side": lt, "price": px, "qty": gap, "post_only": True, "kind": "COMPLEMENT",
                             "state": "C7_ACQ_COMPLETE", "phase": "C7", "class": ACQ_SRC, "src": ACQ_SRC,
                             "ev": gap * (ONE - avg - px - fee)})
+        if c7.get("prepair", "OFF") == "EV":
+            pc = dict(c7, rep_adverse=max(c7["rep_adverse"], c7["pre_adverse"]), _adv_all=True)
+            pre, tr["pre_why"], tr["pre"] = seed_replenish(q, c, pend, book, t, fee, pc, min_qty, own or [], fits)
+            taken = {o["side"] for o in out}
+            out += [{**o, "state": "C7_PREPAIR", "class": PRE_SRC, "src": PRE_SRC} for o in pre
+                    if o["side"] not in taken]
     elif len(ever) == 2:
         # ------------------------------------------------ CONTINUOUS REPLENISHMENT (after the initial pair)
         tr["stage"] = "REPLENISHMENT"
@@ -414,7 +428,10 @@ def _seq_value(s, px, b, t, fee, c7):
         ct = b[o] - e
         if px + ct + 2 * fee > ONE - c7["rep_margin"]:
             continue
-        best = max(best, p * (ONE - px - ct - 2 * fee) - (ONE - p) * c7["rep_adverse"])
+        # pre-pair (`_adv_all`): the fill-conditioned adverse allowance is charged on EVERY branch (the add is
+        # adversely selected whether or not its complement later fills), not only on the residual branch
+        w = ONE if c7.get("_adv_all") else ONE - p
+        best = max(best, p * (ONE - px - ct - 2 * fee) - w * c7["rep_adverse"])
     return best
 
 
