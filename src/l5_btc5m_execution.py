@@ -2815,8 +2815,41 @@ def _own_side_bid_ask(side: Any, bid: Any, ask: Any
     return None, None
 
 
+#: PRE-SEND TOUCH TOLERANCE (exec correction v3, 2026-12-14; default unset =
+#: the exact-equality rule above, unchanged). Live btc5m-size-20261214-1900z
+#: 19:00-19:15Z: 35 of 36 PRESEND_BOOK_STALE refusals were TOUCH_MOVED, half
+#: of them the own-side bid moving UP (our resting price only further under
+#: the touch, so no adverse-fill risk) and 19 of 35 a single 1c tick, i.e.
+#: ordinary 5-second book motion. L5_BTC5M_PRESEND_TOUCH_TOL_TICKS="D,U"
+#: (integers 0..5) tolerates an own-side bid that FELL by at most D ticks
+#: provided the order stays strictly under the fresh touch whenever it was
+#: priced under it (never newly joins/improves the bid), or ROSE by at most U
+#: ticks. Everything else is unchanged: WOULD_CROSS and every unreadable case
+#: still refuse, prices are never changed, and a malformed value means the
+#: exact rule (strictest).
+PRESEND_TOL_ENV = "L5_BTC5M_PRESEND_TOUCH_TOL_TICKS"
+PRESEND_TICK = D("0.01")
+
+
+def presend_touch_tol(env: Optional[Mapping[str, str]] = None
+                      ) -> Tuple[int, int]:
+    """(down_ticks, up_ticks); (0, 0) = exact (unset or malformed)."""
+    env = os.environ if env is None else env
+    raw = (env.get(PRESEND_TOL_ENV) or "").strip()
+    if not raw:
+        return 0, 0
+    try:
+        d_, u_ = [int(x.strip()) for x in raw.split(",")]
+    except Exception:                                          # noqa: BLE001
+        return 0, 0
+    if not (0 <= d_ <= 5 and 0 <= u_ <= 5):
+        return 0, 0
+    return d_, u_
+
+
 def presend_book_fault(side: Any, price: Any, decision_book: Any,
-                       fresh: Any) -> Optional[Dict[str, Any]]:
+                       fresh: Any, tol: Optional[Tuple[int, int]] = None
+                       ) -> Optional[Dict[str, Any]]:
     """None (send) or why a post-only BUY priced on `decision_book` must not
     be POSTed on the `fresh` verified quote. Pure.
 
@@ -2842,6 +2875,12 @@ def presend_book_fault(side: Any, price: Any, decision_book: Any,
           if isinstance(decision_book, Mapping) else None)
     if db is None:
         return {"why": "PRESEND_DECISION_BOOK_UNREADABLE"}
+    if fb != db and tol and (tol[0] or tol[1]):
+        ticks = (fb - db) / PRESEND_TICK
+        _off_ok = (fb - px) > ZERO or (db - px) <= ZERO
+        if (ticks < 0 and -ticks <= tol[0] and _off_ok) or (
+                ticks > 0 and ticks <= tol[1]):
+            return None
     if fb != db:
         return {"why": "PRESEND_TOUCH_MOVED", "price": _s(px),
                 "own_bid_at_decision": _s(db), "own_bid_now": _s(fb),
@@ -2957,6 +2996,35 @@ OPEN_PAIR_OR_SKIP_REASON = "OPEN_PAIR_OR_SKIP"
 def open_pair_or_skip_on(env: Optional[Mapping[str, str]] = None) -> bool:
     env = os.environ if env is None else env
     return (env.get(OPEN_PAIR_OR_SKIP_ENV) or "").strip() == "ON"
+
+
+#: OPEN PAIR PRE-VALIDATE (exec correction v3, 2026-12-14; default OFF;
+#: effective only with OPEN_PAIR_OR_SKIP=ON). Live 19:05Z/19:10Z: with
+#: SIMUL_OPEN off the two opening legs were claimed, checked and POSTed one
+#: after the other, each with its own pre-send book check. Leg 1 passed and
+#: was POSTed; leg 2 then failed PRESEND_BOOK_STALE; the pair-or-skip
+#: rollback cancel of leg 1 came after it had already filled (1905z UP 0.5
+#: @0.16 alone; 1910z UP 0.25 @0.15 alone). With
+#: L5_BTC5M_OPEN_PAIR_PREVALIDATE=ON, at a FLAT opening every leg is first
+#: claimed, reserved and written to the ledger WITHOUT a POST (the
+#: SIMUL_OPEN deferral); then (1) if any leg could not be deferred, no leg
+#: is sent (each deferred row is closed CANCELLED, never POSTed, its
+#: reservation released by the ledger sync); (2) every leg's pre-send book
+#: check runs before either POST, and if ANY leg fails, NO leg is sent; (3)
+#: only then are the POSTs sent together; (4) if the venue accepts one leg
+#: and refuses the other, or the other's POST is UNCERTAIN, the accepted leg
+#: is withdrawn by exact id (a fill already done stays in inventory and is
+#: managed as usual; an unconfirmed cancel keeps the row OPEN and reserved;
+#: the UNCERTAIN row keeps its reservation and halts re-entry as always).
+#: Nothing is ever re-sent from this path, so no order is duplicated. After
+#: the opening nothing changes. No price, size or limit changes.
+OPEN_PAIR_PREVALIDATE_ENV = "L5_BTC5M_OPEN_PAIR_PREVALIDATE"
+OPEN_PAIR_UNSENT_REASON = "OPEN_PAIR_SIBLING_NOT_DEFERRED"
+
+
+def open_pair_prevalidate_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(OPEN_PAIR_PREVALIDATE_ENV) or "").strip() == "ON"
 
 
 class Btc5mExecutor:
@@ -4818,9 +4886,13 @@ class Btc5mExecutor:
             except Exception as exc:                           # noqa: BLE001
                 fresh = {"ok": False,
                          "reason": "PRESEND_READ_RAISED:%s" % type(exc).__name__}
-            return presend_book_fault(side, price, _dbook, fresh)
+            _tol = presend_touch_tol()
+            if _tol == (0, 0):
+                return presend_book_fault(side, price, _dbook, fresh)
+            return presend_book_fault(side, price, _dbook, fresh, tol=_tol)
 
-        def _presend_abort(fault: Mapping[str, Any]) -> None:
+        def _presend_abort(fault: Mapping[str, Any],
+                           reason: str = PRESEND_ABORT_REASON) -> None:
             #: NOTHING WAS SENT: the row is closed with nothing filled, so
             #: the ledger sync releases its reservation; the single-use
             #: claim stays spent (as for any refusal after the claim)
@@ -4831,7 +4903,7 @@ class Btc5mExecutor:
                 self._save_or_halt()
             report.setdefault("presend_aborted", []).append(
                 dict(fault, client_order_id=coid, side=side, price=_s(price)))
-            return refuse(PRESEND_ABORT_REASON, client_order_id=coid,
+            return refuse(reason, client_order_id=coid,
                           detail=dict(fault))
 
         _finish.presend_fault = _presend_fault             # type: ignore
@@ -6620,12 +6692,18 @@ class Btc5mExecutor:
         #: ATOMIC_SET off). Pricing and sizing are the set above, unchanged.
         _simul: Optional[List[Any]] = None
         _simul_w: List[Any] = []
-        if (simul_open_on() and len(left) > 1 and not mine
-                and (dcfg is not None or not WW.atomic_set_on())):
+        #: OPEN PAIR PRE-VALIDATE (flag; only inside a flat pair-or-skip
+        #: opening): the same deferral, then all-or-nothing before any POST
+        _pv = (_ops and open_pair_prevalidate_on() and len(left) > 1
+               and len({w["side"] for w in left}) > 1)
+        if ((simul_open_on() or _pv) and len(left) > 1 and not mine
+                and (dcfg is not None or not WW.atomic_set_on() or _pv)):
             _inv0 = self._ledger["inventory"].get(market) or {}
             if all((_dec((_inv0.get(s_) or {}).get("qty", "0")) or ZERO) == 0
                    for s_ in C.SIDES):
                 _simul = []
+        if _pv:
+            tr["open_pair_prevalidate"] = {"deferred": _simul is not None}
         for w in left:
             if w.get("post_only") is not True:     # structurally impossible
                 tr["why"] = "NOT_POST_ONLY"
@@ -6700,6 +6778,19 @@ class Btc5mExecutor:
                 refused_after = False
             else:
                 break
+        if _pv and _simul is not None and 0 < len(_simul) < len(left):
+            #: PRE-VALIDATE (1): a leg could not be claimed/reserved/deferred,
+            #: so the deferred one(s) are closed unsent -- never a lone POST
+            for (w_, (_snd, fin)) in zip(_simul_w, _simul):
+                getattr(fin, "presend_abort")(
+                    {"why": OPEN_PAIR_UNSENT_REASON},
+                    "%s:%s" % (OPEN_PAIR_OR_SKIP_REASON,
+                               OPEN_PAIR_UNSENT_REASON))
+                legs.append({"side": w_["side"], "kind": w_.get("kind"),
+                             "outcome": "refused",
+                             "why": OPEN_PAIR_UNSENT_REASON})
+            tr["open_pair_prevalidate"]["unsent"] = len(_simul)
+            _simul = []
         if _simul and presend_refresh_on():
             #: PRE-SEND BOOK REFRESH for the deferred opening set: every leg
             #: is re-checked on one fresh read just before the concurrent
@@ -6741,8 +6832,29 @@ class Btc5mExecutor:
                            "why": (report["refused"][-1].get("reason")
                                    if report["refused"] else None)}
                 legs.append(leg)
+            if _pv and done and len(done) < len(_simul_w):
+                #: PRE-VALIDATE (4): asymmetric venue outcome (one accepted,
+                #: the other refused or UNCERTAIN): withdraw the accepted
+                #: leg(s) by exact id; the refused/UNCERTAIN row is not
+                #: touched (an UNCERTAIN one keeps its reservation)
+                tr["open_pair_or_skip"] = {"why": "ASYMMETRIC_OPENING_ROLLBACK"}
+                for leg in done:
+                    coid = leg.get("client_order_id")
+                    res = self._cancel(coid, now, report["fills"])
+                    if res.get("refused"):
+                        report["refused"].append(
+                            {"order": {"op": "CANCEL", "id": coid},
+                             "reason": res["refused"]})
+                        leg["outcome"] = "rollback_refused"
+                    else:
+                        report["cancelled"].append(res)
+                        leg["outcome"] = ("rolled_back" if res.get("terminal")
+                                          else "rollback_pending")
+                        if leg["kind"] in placed:
+                            placed.remove(leg["kind"])
+                tr["rollback"] = [l_.get("client_order_id") for l_ in done]
         if refused_after:
-            w_ref = left[len(done)]
+            w_ref = left[min(len(left) - 1, len(_simul_w) if _pv else len(done))]
             legs.append({"side": w_ref["side"], "kind": w_ref.get("kind"),
                          "outcome": "refused", "why": tr.get("why")
                          or (report["refused"][-1].get("reason")

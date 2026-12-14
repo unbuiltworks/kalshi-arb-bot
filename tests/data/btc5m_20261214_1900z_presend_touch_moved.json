@@ -1,0 +1,212 @@
+[
+{
+"side": "UP",
+"price": "0.24",
+"own_bid_at_decision": "0.2600",
+"own_bid_now": "0.2500"
+},
+{
+"side": "UP",
+"price": "0.49",
+"own_bid_at_decision": "0.5300",
+"own_bid_now": "0.5200"
+},
+{
+"side": "UP",
+"price": "0.49",
+"own_bid_at_decision": "0.5300",
+"own_bid_now": "0.5100"
+},
+{
+"side": "DOWN",
+"price": "0.7300",
+"own_bid_at_decision": "0.7300",
+"own_bid_now": "0.7600"
+},
+{
+"side": "DOWN",
+"price": "0.06",
+"own_bid_at_decision": "0.0900",
+"own_bid_now": "0.0800"
+},
+{
+"side": "UP",
+"price": "0.47",
+"own_bid_at_decision": "0.5200",
+"own_bid_now": "0.4900"
+},
+{
+"side": "UP",
+"price": "0.56",
+"own_bid_at_decision": "0.6000",
+"own_bid_now": "0.6300"
+},
+{
+"side": "UP",
+"price": "0.78",
+"own_bid_at_decision": "0.9000",
+"own_bid_now": "0.9100"
+},
+{
+"side": "DOWN",
+"price": "0.21",
+"own_bid_at_decision": "0.2200",
+"own_bid_now": "0.2100"
+},
+{
+"side": "DOWN",
+"price": "0.31",
+"own_bid_at_decision": "0.3500",
+"own_bid_now": "0.3700"
+},
+{
+"side": "UP",
+"price": "0.78",
+"own_bid_at_decision": "0.9300",
+"own_bid_now": "0.9200"
+},
+{
+"side": "UP",
+"price": "0.20",
+"own_bid_at_decision": "0.2100",
+"own_bid_now": "0.2200"
+},
+{
+"side": "DOWN",
+"price": "0.80",
+"own_bid_at_decision": "0.8200",
+"own_bid_now": "0.8300"
+},
+{
+"side": "UP",
+"price": "0.58",
+"own_bid_at_decision": "0.6200",
+"own_bid_now": "0.6400"
+},
+{
+"side": "UP",
+"price": "0.23",
+"own_bid_at_decision": "0.2500",
+"own_bid_now": "0.2600"
+},
+{
+"side": "UP",
+"price": "0.55",
+"own_bid_at_decision": "0.6000",
+"own_bid_now": "0.6400"
+},
+{
+"side": "DOWN",
+"price": "0.05",
+"own_bid_at_decision": "0.0800",
+"own_bid_now": "0.0700"
+},
+{
+"side": "UP",
+"price": "0.62",
+"own_bid_at_decision": "0.6700",
+"own_bid_now": "0.6500"
+},
+{
+"side": "DOWN",
+"price": "0.22",
+"own_bid_at_decision": "0.3000",
+"own_bid_now": "0.3300"
+},
+{
+"side": "UP",
+"price": "0.25",
+"own_bid_at_decision": "0.2700",
+"own_bid_now": "0.2500"
+},
+{
+"side": "UP",
+"price": "0.68",
+"own_bid_at_decision": "0.7200",
+"own_bid_now": "0.7100"
+},
+{
+"side": "DOWN",
+"price": "0.82",
+"own_bid_at_decision": "0.9200",
+"own_bid_now": "0.9300"
+},
+{
+"side": "DOWN",
+"price": "0.21",
+"own_bid_at_decision": "0.2500",
+"own_bid_now": "0.2900"
+},
+{
+"side": "DOWN",
+"price": "0.34",
+"own_bid_at_decision": "0.3800",
+"own_bid_now": "0.3600"
+},
+{
+"side": "UP",
+"price": "0.53",
+"own_bid_at_decision": "0.5800",
+"own_bid_now": "0.5900"
+},
+{
+"side": "DOWN",
+"price": "0.80",
+"own_bid_at_decision": "0.8400",
+"own_bid_now": "0.8500"
+},
+{
+"side": "UP",
+"price": "0.60",
+"own_bid_at_decision": "0.6400",
+"own_bid_now": "0.6300"
+},
+{
+"side": "DOWN",
+"price": "0.18",
+"own_bid_at_decision": "0.2100",
+"own_bid_now": "0.1900"
+},
+{
+"side": "UP",
+"price": "0.63",
+"own_bid_at_decision": "0.6800",
+"own_bid_now": "0.6400"
+},
+{
+"side": "DOWN",
+"price": "0.14",
+"own_bid_at_decision": "0.1700",
+"own_bid_now": "0.1900"
+},
+{
+"side": "UP",
+"price": "0.64",
+"own_bid_at_decision": "0.6800",
+"own_bid_now": "0.6900"
+},
+{
+"side": "UP",
+"price": "0.45",
+"own_bid_at_decision": "0.5000",
+"own_bid_now": "0.5100"
+},
+{
+"side": "UP",
+"price": "0.21",
+"own_bid_at_decision": "0.2200",
+"own_bid_now": "0.2500"
+},
+{
+"side": "DOWN",
+"price": "0.06",
+"own_bid_at_decision": "0.0800",
+"own_bid_now": "0.0700"
+},
+{
+"side": "UP",
+"price": "0.25",
+"own_bid_at_decision": "0.2700",
+"own_bid_now": "0.2600"
+}
+]
