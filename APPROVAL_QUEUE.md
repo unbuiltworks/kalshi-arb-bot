@@ -1,4 +1,19 @@
-# Owner approval queue (consolidated) — updated 2026-12-14 19:50Z
+# Owner approval queue (consolidated) — updated 2026-12-14 20:45Z
+
+## Current state (2026-12-14 20:45Z)
+- BTC5m lane disarmed, 0 open orders; Sports locked. No deploys since the 19:21Z stop.
+- Pushed: BTC5m release ef2727ad0a6d75d90664f163eace11a5d6500bfe (dev/l5-btc5m-exec-corrections-v3). Full regression: 0 new failures (43 baseline ids).
+- Pushed: publisher fix ee6710f124aca860ed9aec5b03b0556bba16a641 (dev/l5-publisher-fast-settle). Full regression: 0 new failures vs deployed 6527c988. Default-OFF flags: L5_BTC5M_FEED_SKIP_NEVER_SENT, L5_POSITION_MISMATCH_REFRESH_S. This is the root cause of the post-window settlement blocks.
+- Offline economics (MODELLED): maker-only fills edge ~0 (+$0.0021/share, CI ±0.024); no controller-limit lever is material.
+- In progress:
+  - maker/taker hybrid offline study (A–D + taker-open caps 1.00–1.06), which selects the live config;
+  - live hybrid implementation (taker-open pair + immediate C7 maker rests; H2 + selective taker completion) on dev/l5-btc5m-taker-open-hybrid.
+
+## Pending owner decisions (20:45Z)
+1. Deploy publisher ee6710f1 to l5-pmus-live with L5_BTC5M_FEED_SKIP_NEVER_SENT=1 and L5_POSITION_MISMATCH_REFRESH_S=60 (shared with Sports; neither flag touches Sports).
+2. Arm maker-only BTC5m ef2727ad (24 windows, limits unchanged; start time to choose; fresh preflight).
+3. To follow: hybrid H1/H2 release SHA and campaign packages. This requires granting taker permission (envelope taker_allowed) for the test; dollar limits are unchanged.
+
 
 ## Current state (2026-12-14 19:50Z)
 - BTC5m campaign btc5m-size-20261214-1900z stopped at the owner's instruction at 19:21Z. Lane disarmed (the fail-closed boot refusal is expected; nothing is running). Watchdog healthy, 0 open orders. Sports locked.
