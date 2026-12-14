@@ -218,8 +218,14 @@ class TransferWatch:
                     "reads_completed": int(self.reads),
                     "backing_off_s": round(max(0.0, self.next_allowed - now),
                                            1),
-                    "last_error": self.last_error,
-                    "yields": int(self.yields),
+                    "last_error": self.last_error}
+
+    def pace(self, now: float) -> Dict[str, Any]:
+        """How fast the walk is going, for an operator. Reporting only;
+        published by the service only when a pace setting is opted in, so
+        the default `progress` block is byte-identical to before."""
+        with self._lock:
+            return {"yields": int(self.yields),
                     "page_errors": int(self.page_errors),
                     "last_walk_s": self.last_walk_s,
                     "last_walk_pages": self.last_walk_pages,

@@ -251,7 +251,10 @@ def test_refresh_and_stale_clocks_are_untouched():
 
 def test_progress_reports_pace():
     w, now, _ = walk(Feed(pages_of(16)), pages=8)
-    p = w.progress(now)
+    assert set(w.progress(now)) == {"walking", "pages_this_walk",
+                                    "reads_completed", "backing_off_s",
+                                    "last_error"}           # unchanged
+    p = w.pace(now)
     assert p["last_walk_pages"] == 16 and p["last_walk_s"] is not None
     assert p["read_age_s"] == 0.0 and p["yields"] == 0
 

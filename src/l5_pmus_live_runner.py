@@ -3476,6 +3476,15 @@ class Runner:
                 try:
                     moved["progress"] = (None if watch is None
                                          else watch.progress(t))
+                    #: opt-in pace settings only: the default block is
+                    #: unchanged
+                    if watch is not None and (
+                            equity_feed_background_on()
+                            or os.environ.get(EQUITY_FEED_PAGES_ENV)):
+                        moved["pace"] = dict(
+                            watch.pace(t),
+                            background=equity_feed_background_on(),
+                            pages_per_step=equity_feed_pages())
                 except BaseException as exc:                   # noqa: BLE001
                     if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                         raise
