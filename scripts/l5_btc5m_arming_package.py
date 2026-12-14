@@ -376,7 +376,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           orders_per_window=None, max_submissions=None, max_replace=None,
           stop_k=None, stop_usd=None, hard_expiry=None,
           adaptive_completion=None, ac_budget_usd=None,
-          release_sha=None) -> dict:
+          release_sha=None, window_loss_usd_s1=None) -> dict:
     if adaptive_completion not in (None, "ALTERNATE", "ON"):
         raise SystemExit("--adaptive-completion is ALTERNATE or ON")
     if adaptive_completion and ac_budget_usd is None:
@@ -461,6 +461,15 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "max_campaign_loss_usd": loss, "nonce": nonce("probe")}
     if completion:
         probe["completion"] = PROBE.COMPLETION_PAYOFF_AWARE
+    s1 = None
+    if window_loss_usd_s1 is not None:
+        #: SIZE A/B S1 windows only (owner option (b)): <= 0.80 and >= the
+        #: S0 window ceiling; the lane's S1 limits are set EQUAL to it.
+        s1 = str(_usd("--window-loss-usd-s1", window_loss_usd_s1,
+                      PROBE.CAMPAIGN_MAX_WINDOW_LOSS_USD_S1))
+        if D(s1) < D(wloss):
+            raise SystemExit("--window-loss-usd-s1 below --window-loss-usd")
+        probe[PROBE.S1_WINDOW_LOSS_FIELD] = s1
     if accumulation:
         probe["accumulation"] = (PROBE.ACCUMULATION_SCHEDULE_ALL
                                  if accumulation_all else
@@ -472,6 +481,11 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
     extra = ({"L5_BTC5M_ACCUMULATION_DOC_SHA256":
               PROBE.campaign_document_sha256(c(probe))}
              if accumulation else {})
+    if s1 is not None:
+        extra["L5_BTC5M_SIZE_ALTERNATE"] = "ON"
+        extra["L5_BTC5M_SIZE_AB_QTYS"] = "0.5,1.0"
+        extra["L5_BTC5M_SIZE_S1_LIMITS"] = c({"unmatched_usd": s1,
+                                              "window_loss_usd": s1})
     return {
         **extra,
         "L5_PERSISTENT_ENVELOPE": c(envelope),
@@ -636,6 +650,19 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     if lane is None or D(lane) != D(str(pdoc["max_window_loss_usd"])) \
             or D(lane) > D(X.STRADDLE_MAX_WINDOW_LOSS_USD_CEILING):
         bad.append(("lane_window_loss", lane, "NOT_EQUAL_TO_DOCUMENT"))
+    if PROBE.S1_WINDOW_LOSS_FIELD in pdoc:
+        _s1 = D(str(pdoc[PROBE.S1_WINDOW_LOSS_FIELD]))
+        _lim = json.loads(pkg.get("L5_BTC5M_SIZE_S1_LIMITS") or "null")
+        if _s1 > PROBE.CAMPAIGN_MAX_WINDOW_LOSS_USD_S1 \
+                or _s1 < D(str(pdoc["max_window_loss_usd"])):
+            bad.append(("s1_window_loss", str(_s1), "OUT_OF_RANGE"))
+        elif not isinstance(_lim, dict) \
+                or D(str(_lim.get("window_loss_usd"))) != _s1 \
+                or D(str(_lim.get("unmatched_usd"))) > _s1 \
+                or pkg.get("L5_BTC5M_SIZE_ALTERNATE") != "ON":
+            bad.append(("s1_window_loss", str(_s1), "LANE_S1_LIMITS_DIFFER"))
+    elif pkg.get("L5_BTC5M_SIZE_S1_LIMITS") is not None:
+        bad.append(("s1_window_loss", None, "S1_LIMITS_WITHOUT_DOCUMENT_FIELD"))
     if D(str(halt["max_loss_usd"])) > D(str(pdoc["max_campaign_loss_usd"])):
         bad.append(("loss_halt", None, "LOOSER_THAN_DOCUMENT"))
     if pkg.get("L5_BTC5M_ACCUM_SELECTION") not in (
@@ -804,6 +831,9 @@ def main(argv=None) -> int:
     ap.add_argument("--recorder-url", default=None,
                     help="recorder /freshness URL; emits "
                          "L5_BTC5M_RECORDER_GATE=ON with it")
+    ap.add_argument("--window-loss-usd-s1", default=None,
+                    help="SIZE A/B: S1-window loss ceiling (<= 0.80); also "
+                         "sets L5_BTC5M_SIZE_ALTERNATE and _S1_LIMITS")
     ap.add_argument("--window-loss-usd", default=None,
                     help="explicit per-window loss cap, at most the derived "
                          "min(campaign, %s); the lane ceiling is set equal" % MAX_WINDOW_LOSS_CEILING_USD)
@@ -937,7 +967,8 @@ def main(argv=None) -> int:
                 hard_expiry=a.hard_expiry,
                 adaptive_completion=a.adaptive_completion,
                 ac_budget_usd=a.ac_budget_usd,
-                release_sha=a.release_sha)
+                release_sha=a.release_sha,
+                window_loss_usd_s1=a.window_loss_usd_s1)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,

@@ -269,7 +269,15 @@ CAMPAIGN_FIELDS = ("class", "acknowledgement", "entry_ev", "markets",
 #: refused exactly as before. It moves no limit: the window and campaign
 #: loss ceilings, the side, unmatched, exposure and account caps all bind
 #: unchanged, and it arms nothing.
-CAMPAIGN_OPTIONAL_FIELDS = ("completion", "accumulation")
+CAMPAIGN_OPTIONAL_FIELDS = ("completion", "accumulation", "max_window_loss_usd_s1")
+#: THE THIRD OPTIONAL CAMPAIGN FIELD (owner option (b), 2026-12-14): the
+#: per-window loss ceiling approved for SIZE A/B arm-S1 windows only
+#: (L5_BTC5M_SIZE_ALTERNATE=ON, S1 arm, valid L5_BTC5M_SIZE_S1_LIMITS). A
+#: decimal string, >= max_window_loss_usd and <= CAMPAIGN_MAX_WINDOW_LOSS_USD_S1.
+#: Absent: every window is judged against max_window_loss_usd, exactly as
+#: before. S0 windows and flag-off lanes always use max_window_loss_usd.
+S1_WINDOW_LOSS_FIELD = "max_window_loss_usd_s1"
+CAMPAIGN_MAX_WINDOW_LOSS_USD_S1 = D("0.80")
 #: THE SECOND OPTIONAL CAMPAIGN FIELD (owner #251 7541577569): the
 #: campaign's listed windows alternate, in list order, BASELINE (index 0,
 #: 2, ...) and ACCUMULATION (index 1, 3, ...). It moves no limit and arms
@@ -389,6 +397,14 @@ def read_campaign_document(market: Any, now: dt.datetime,
     if cap > CAMPAIGN_MAX_WINDOW_LOSS_USD:
         return _no("PROBE_LOSS_CEILING_ABOVE_CODE_MAXIMUM",
                    asked=str(cap), maximum=str(CAMPAIGN_MAX_WINDOW_LOSS_USD))
+    cap_s1 = None
+    if S1_WINDOW_LOSS_FIELD in doc:
+        _r = doc[S1_WINDOW_LOSS_FIELD]
+        cap_s1 = _dec(_r) if isinstance(_r, str) else None
+        if cap_s1 is None or not cap_s1.is_finite() or cap_s1 < cap \
+                or cap_s1 > CAMPAIGN_MAX_WINDOW_LOSS_USD_S1:
+            return _no("PROBE_S1_LOSS_CEILING_INVALID",
+                       maximum=str(CAMPAIGN_MAX_WINDOW_LOSS_USD_S1))
     total = _dec(doc["max_campaign_loss_usd"])
     if total is None or total <= 0:
         return _no("PROBE_CAMPAIGN_LOSS_CEILING_UNREADABLE")
@@ -421,7 +437,30 @@ def read_campaign_document(market: Any, now: dt.datetime,
             "campaign_windows": len(slugs),
             "campaign_expires_utc": last_end.isoformat(),
             "max_campaign_loss_usd": str(total),
+            **({S1_WINDOW_LOSS_FIELD: cap_s1} if cap_s1 is not None else {}),
             **({"completion": completion} if "completion" in doc else {})}
+
+
+def _approved_window_loss(grant: Mapping[str, Any]) -> Any:
+    """The document's window-loss ceiling for THIS window: the S1 field only
+    in an S1 size-arm window whose S1 window-loss override is in force
+    (flag ON, S1 arm, valid L5_BTC5M_SIZE_S1_LIMITS); otherwise, and on any
+    doubt, max_window_loss_usd."""
+    base = _dec(grant.get("max_window_loss_usd"))
+    s1 = grant.get(S1_WINDOW_LOSS_FIELD)
+    if s1 is None:
+        return base
+    try:
+        from src import l5_btc5m_winwin_seed as _WWS
+        if _WWS.size_limit_override("window_loss_usd") is None:
+            return base
+        v = _dec(s1)
+    except Exception:                                          # noqa: BLE001
+        return base
+    if v is None or base is None or v < base \
+            or v > CAMPAIGN_MAX_WINDOW_LOSS_USD_S1:
+        return base
+    return v
 
 
 def preconditions(params: Any, grant: Mapping[str, Any]) -> Optional[str]:
@@ -444,7 +483,7 @@ def preconditions(params: Any, grant: Mapping[str, Any]) -> Optional[str]:
     cap = _dec(g("straddle_max_window_loss_usd"))
     if cap is None or cap <= 0:
         return "PROBE_NEEDS_WINDOW_LOSS_CEILING"
-    if cap > _dec(grant.get("max_window_loss_usd")):
+    if cap > _approved_window_loss(grant):
         return "PROBE_LOSS_CEILING_LOOSER_THAN_APPROVED"
     age = g("straddle_leg_max_age_s", 0) or 0
     try:

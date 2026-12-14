@@ -1075,6 +1075,49 @@ def ab_campaign_t0(now: Optional[dt.datetime] = None) -> Optional[dt.datetime]:
         return None
 
 
+def size_open_summary(events: Any, mine: Mapping[str, Any]) -> Dict[str, Any]:
+    """SIZE A/B per-window opening record for the SESSION_REPORT: the
+    intended qty, the first OPEN_2S legs actually sent (from the STEP
+    `winwin_set` legs, joined to the ledger by client order id) with what
+    each submitted and filled, and the sizing clips/refusals seen while
+    flat (ladder steps and the limit that bound; set-precheck refusals,
+    e.g. reservation/campaign room). Never raises."""
+    try:
+        out: Dict[str, Any] = {
+            "intended_open_qty": str(WWS.SIZE_STATE.get("open_qty")),
+            "open_legs": [], "open_clips": [], "open_refusals": []}
+        for e in events:
+            if e.get("kind") != "L5_BTC5M_STEP":
+                continue
+            so = e.get("size_open")
+            if so and not out["open_legs"] and so.get("clips") \
+                    and so not in out["open_clips"]:
+                out["open_clips"].append(so)
+            ws = e.get("winwin_set") or {}
+            pre = ws.get("set_precheck") or {}
+            if pre.get("ok") is False and not out["open_legs"]:
+                out["open_refusals"].append(pre.get("why"))
+            for r in e.get("refused") or ():
+                if not out["open_legs"] and isinstance(r, Mapping):
+                    out["open_refusals"].append(r.get("reason"))
+            if out["open_legs"]:
+                continue
+            for leg in ws.get("set_legs") or ():
+                if leg.get("kind") == "OPEN_2S" \
+                        and leg.get("outcome") == "placed":
+                    row = mine.get(leg.get("client_order_id")) or {}
+                    out["open_legs"].append({
+                        "side": leg.get("side"),
+                        "submitted_qty": row.get("qty"),
+                        "filled_qty": row.get("filled_qty"),
+                        "price": row.get("price")})
+        out["open_refusals"] = sorted({str(x) for x in out["open_refusals"]
+                                       if x})
+        return out
+    except Exception as exc:                                   # noqa: BLE001
+        return {"size_open_error": type(exc).__name__}
+
+
 def size_arm_for_market(market: str) -> str:
     """'S0'/'S1' for this window under L5_BTC5M_SIZE_ALTERNATE; 'S0' if unknown."""
     from src import l5_btc5m_winwin_seed as _W
@@ -6387,6 +6430,9 @@ class Session:
                     "p_up": p_up, "p_reason": est.get("reason"),
                     "p_age_s": est.get("index_age_s"),
                     **campaign_step_fields(rep),
+                    **({"size_arm": WWS.SIZE_STATE["arm"],
+                        "size_open": WWS.SIZE_STATE.get("last_open")}
+                       if WWS.SIZE_STATE.get("arm") is not None else {}),
                     "action": rep.get("action"), "why": rep.get("why"),
                     "placed": [(p["side"], p["price"], p["qty"],
                                 p["venue_order_id"])
@@ -6816,7 +6862,8 @@ class Session:
             **({"ab_arm": X.current_ab_arm()}
                if X.current_ab_arm() is not None else {}),
             **({"size_arm": WWS.SIZE_STATE["arm"],
-                "open_qty": str(WWS.SIZE_STATE["open_qty"])}
+                "open_qty": str(WWS.SIZE_STATE["open_qty"]),
+                **size_open_summary(self.events, mine)}
                if WWS.SIZE_STATE.get("arm") is not None else {}),
             "labels": (
                 "venue-confirmed orders and fills only. settled_net_usd is "

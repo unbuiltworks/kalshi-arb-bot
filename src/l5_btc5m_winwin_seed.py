@@ -144,7 +144,7 @@ from src import l5_btc5m_be_completion as BE  # noqa: E402
 SIZE_ENV = "L5_BTC5M_SIZE_ALTERNATE"
 SIZE_QTYS_ENV = "L5_BTC5M_SIZE_AB_QTYS"
 SIZE_DEFAULT_QTYS = (D("0.5"), D("1.0"))
-SIZE_STATE = {"arm": None, "open_qty": None}
+SIZE_STATE = {"arm": None, "open_qty": None, "last_open": None}
 
 
 def size_alternate_on(env=None) -> bool:
@@ -218,10 +218,24 @@ def size_limit_override(key, env=None):
 
 def set_size_arm(arm, env=None):
     if arm not in ("S0", "S1"):
-        SIZE_STATE.update(arm=None, open_qty=None)
+        SIZE_STATE.update(arm=None, open_qty=None, last_open=None)
         return
     q = size_ab_qtys(env)
-    SIZE_STATE.update(arm=arm, open_qty=q[0] if arm == "S0" else q[1])
+    SIZE_STATE.update(arm=arm, open_qty=q[0] if arm == "S0" else q[1], last_open=None)
+
+
+def _note_open(tries, orders):
+    """SIZE A/B evidence of the flat opening's sizing: intended qty, what the ladder proposed, and every
+    clip step with the limit that bound it (UNMATCHED / WINDOW_LOSS / PER_SIDE / EXPOSURE / CAP_ROOM /
+    RESERVE). Recorded only while a size arm is set; never changes a decision."""
+    if SIZE_STATE.get("arm") is None:
+        return
+    SIZE_STATE["last_open"] = {
+        "intended_open_qty": str(SIZE_STATE.get("open_qty")),
+        "proposed_qty": {s: str(q) for s, q, _ in (orders or [])},
+        "clips": [{"scale": t.get("scale"), "set": t.get("set"),
+                   "bound": t.get("breach") or [t.get("why")]}
+                  for t in tries if t.get("why") != "LARGEST_ADMISSIBLE"]}
 
 
 def on(env=None) -> bool:
@@ -1381,6 +1395,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         else:
             orders, rk = _check(sset, k)
         if orders is not None:
+            if tot[UP] == 0 and tot[DOWN] == 0:
+                _note_open(tries, orders)
             tr["subset_risk"] = rk
             tr["tries"] = tries
             tr["why"] = "OK"
@@ -1393,5 +1409,7 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
                             "phase": ph})
             return out, tr
     tr["tries"] = tries
+    if tot[UP] == 0 and tot[DOWN] == 0:
+        _note_open(tries, [])
     tr["why"] = "NO_ADMISSIBLE_SET"
     return [], tr

@@ -1270,6 +1270,9 @@ def emit_submit_evidence(outcome: str, doc: Mapping[str, Any],
         if _WWS.SIZE_STATE.get("arm") is not None:
             line["size_arm"] = _WWS.SIZE_STATE["arm"]
             line["open_qty"] = str(_WWS.SIZE_STATE["open_qty"])
+            line["intended_open_qty"] = str(_WWS.SIZE_STATE["open_qty"])
+            if _WWS.SIZE_STATE.get("last_open") is not None:
+                line["size_open"] = _WWS.SIZE_STATE["last_open"]
         line.update({"outcome": outcome, "seq": _next_submit_seq(),
                      "step_id": step_id, "proc": EVIDENCE_PROC})
         print("L5_BTC5M_SUBMIT_EVIDENCE %s" % json.dumps(
