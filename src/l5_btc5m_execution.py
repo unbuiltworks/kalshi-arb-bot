@@ -2763,6 +2763,160 @@ def simul_send(sends: List[Any]) -> List[Tuple[Any, Any]]:
     return out
 
 
+#: PRE-SEND BOOK REFRESH (exec correction #1, 2026-12-14; default OFF).
+#: Live btc5m-ab-20261214-0525z 0710z: both opening legs were priced on the
+#: step's book and POSTed 10.3 s later (SIMUL_OPEN does every claim,
+#: reservation and ledger write first); the UP leg filled 1.2 s after the
+#: send because the touch had already fallen to its price. With
+#: L5_BTC5M_PRESEND_BOOK_REFRESH=ON every post-only BUY re-reads the verified
+#: authenticated book immediately before its POST (the runner hands the
+#: reader in as `presend_quote`). If the order would now cross, or its own-
+#: side best bid is no longer the one it was priced against (so it is no
+#: longer at its intended offset under the touch), the order is NOT sent:
+#: its ledger row is closed CANCELLED with nothing filled and nothing sent
+#: (its reservation is released by the normal ledger sync) and the next step
+#: re-prices it on its own book through the unchanged pricing rules. Prices
+#: are never changed here. An unreadable refresh aborts (fail closed).
+PRESEND_REFRESH_ENV = "L5_BTC5M_PRESEND_BOOK_REFRESH"
+PRESEND_ABORT_REASON = "PRESEND_BOOK_STALE"
+
+
+def presend_refresh_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(PRESEND_REFRESH_ENV) or "").strip() == "ON"
+
+
+def _own_side_bid_ask(side: Any, bid: Any, ask: Any
+                      ) -> Tuple[Optional[Decimal], Optional[Decimal]]:
+    """(own-side best bid, own-side best ask) from the UP-terms book."""
+    b, a = _dec(bid), _dec(ask)
+    if side == C.UP:
+        return b, a
+    if side == C.DOWN:
+        return (None if a is None else D("1") - a,
+                None if b is None else D("1") - b)
+    return None, None
+
+
+def presend_book_fault(side: Any, price: Any, decision_book: Any,
+                       fresh: Any) -> Optional[Dict[str, Any]]:
+    """None (send) or why a post-only BUY priced on `decision_book` must not
+    be POSTed on the `fresh` verified quote. Pure.
+
+    `fresh` is `verified_auth_quote`'s result ({"ok", "bid", "ask"}, UP
+    terms). Refuses when: the fresh quote is not ok; the decision book's own
+    side bid is unreadable; the price is at/above the fresh own-side ask
+    (would cross); or the own-side best bid moved since the decision."""
+    px = _dec(price)
+    if px is None:
+        return {"why": "PRESEND_PRICE_UNREADABLE"}
+    if not isinstance(fresh, Mapping) or fresh.get("ok") is not True:
+        return {"why": "PRESEND_BOOK_UNREADABLE",
+                "detail": (fresh or {}).get("reason")
+                if isinstance(fresh, Mapping) else None}
+    fb, fa = _own_side_bid_ask(side, fresh.get("bid"), fresh.get("ask"))
+    if fb is None or fa is None:
+        return {"why": "PRESEND_BOOK_UNREADABLE"}
+    if px >= fa:
+        return {"why": "PRESEND_WOULD_CROSS", "price": _s(px),
+                "own_ask_now": _s(fa)}
+    db = (_own_side_bid_ask(side, decision_book.get("bid"),
+                            decision_book.get("ask"))[0]
+          if isinstance(decision_book, Mapping) else None)
+    if db is None:
+        return {"why": "PRESEND_DECISION_BOOK_UNREADABLE"}
+    if fb != db:
+        return {"why": "PRESEND_TOUCH_MOVED", "price": _s(px),
+                "own_bid_at_decision": _s(db), "own_bid_now": _s(fb),
+                "offset_at_decision": _s(db - px),
+                "offset_now": _s(fb - px)}
+    return None
+
+
+#: OPENING SIBLING RESYNC (exec correction #2, 2026-12-14; default OFF).
+#: Live 0610z: the DOWN opening leg was REJECTED at insert, re-placed on the
+#: next step at the new book (0.44), while the resting UP leg stayed 18c
+#: under the moved UP bid. With L5_BTC5M_OPEN_SIBLING_RESYNC=ON, while the
+#: window is still flat (no inventory, no fill), when the proposer wants to
+#: re-place one opening side at a price different from our order on that
+#: side that just ended unfilled (venue-rejected or cancelled), the resting
+#: opening order on the OTHER side is withdrawn by exact id instead of kept,
+#: and nothing new is placed this step: the next proposal (or the same-cycle
+#: re-derivation) prices both legs together on one book snapshot. Prices and
+#: sizes are the proposer's, unchanged.
+OPEN_SIBLING_RESYNC_ENV = "L5_BTC5M_OPEN_SIBLING_RESYNC"
+
+
+def open_sibling_resync_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(OPEN_SIBLING_RESYNC_ENV) or "").strip() == "ON"
+
+
+def open_sibling_stale(mine: Any, want: Any, rows: Any, st_: Any,
+                       book: Any = None) -> Optional[Dict[str, Any]]:
+    """The resting sibling to withdraw, or None. Pure.
+
+    ALL must hold: state readable and flat (no UP/DOWN quantity, no fill);
+    exactly one resting order of ours (unfilled, not cancel-requested) on
+    side S; the wanted set has a leg on the other side O and none of ours
+    rests on O; our most recent order on O in `rows` ended unfilled
+    (REJECTED by the venue or CANCELLED); and the S order was priced on a
+    book (its ledger `priced_on`, recorded only with this flag on) whose
+    S-side best bid differs from the current step `book`'s -- i.e. the O leg
+    is about to be re-placed on a book the resting S leg was not priced on.
+    No recorded `priced_on`, or an unreadable book: None (no change)."""
+    try:
+        if not isinstance(st_, Mapping) or not st_.get("ok"):
+            return None
+        q = st_.get("qty") or {}
+        if any((_dec(q.get(s_)) or ZERO) != ZERO for s_ in C.SIDES):
+            return None
+        if st_.get("fills"):
+            return None
+        rest = [(c, r) for c, r in (mine or ())
+                if not r.get("cancel_requested")]
+        if len(rest) != 1 or len(list(mine or ())) != 1:
+            return None
+        coid, r = rest[0]
+        if (_dec(r.get("filled_qty")) or ZERO) != ZERO:
+            return None
+        s_side = r.get("side")
+        o_side = C.DOWN if s_side == C.UP else C.UP if s_side == C.DOWN \
+            else None
+        if o_side is None:
+            return None
+        o_want = [w for w in (want or ()) if w.get("side") == o_side]
+        if len(o_want) != 1:
+            return None
+        o_px = _dec(o_want[0].get("price"))
+        prev = [x for x in (rows or ()) if isinstance(x, Mapping)
+                and x.get("side") == o_side]
+        if not prev or o_px is None:
+            return None
+        po = r.get("priced_on")
+        if not isinstance(po, Mapping) or not isinstance(book, Mapping):
+            return None
+        b_then = _own_side_bid_ask(s_side, po.get("bid"), po.get("ask"))[0]
+        b_now = _own_side_bid_ask(s_side, book.get("bid"), book.get("ask"))[0]
+        if b_then is None or b_now is None or b_then == b_now:
+            return None
+        last = max(prev, key=lambda x: str(x.get("created_at") or ""))
+        vs = str(last.get("venue_state") or "").upper()
+        if not (last.get("state") == CANCELLED or "REJECTED" in vs):
+            return None
+        if (_dec(last.get("filled_qty")) or ZERO) != ZERO:
+            return None
+        lpx = _dec(last.get("price"))
+        return {"withdraw": coid, "side": s_side, "resting_px": r.get("price"),
+                "own_bid_when_priced": _s(b_then), "own_bid_now": _s(b_now),
+                "sibling_side": o_side,
+                "sibling_old_px": None if lpx is None else _s(lpx),
+                "sibling_new_px": _s(o_px),
+                "sibling_old_state": vs or last.get("state")}
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
 class Btc5mExecutor:
     """The controller's hands for one 5-minute market. See the module doc."""
 
@@ -4515,6 +4669,13 @@ class Btc5mExecutor:
             #: is the only thing handed to the transport.
             "post_only": intent.get("post_only"),
             "mode": intent.get("mode")}
+        if open_sibling_resync_on():
+            #: the book this order was priced on (exec correction #2 only)
+            _pb = getattr(self, "_step_book", None)
+            if isinstance(_pb, Mapping):
+                self._ledger["orders"][coid]["priced_on"] = {
+                    "bid": None if _pb.get("bid") is None else str(_pb["bid"]),
+                    "ask": None if _pb.get("ask") is None else str(_pb["ask"])}
         if order.get("reason") == C.RECOVERY_REASON \
                 and isinstance(order.get("recovery"), Mapping):
             #: the opt-in recovery's own record: kind (MAKER / TAKER),
@@ -4597,9 +4758,48 @@ class Btc5mExecutor:
             _lat_t0 = _sent.get("lat_t0", 0.0)
             return _finish_inner(ack, exc, _lat_t0)
 
+        #: PRE-SEND BOOK REFRESH (L5_BTC5M_PRESEND_BOOK_REFRESH=ON only;
+        #: see `presend_book_fault`). Post-only BUYs only; the book the
+        #: order was priced on is this step's, captured now.
+        _dbook = getattr(self, "_step_book", None)
+        _dbook = dict(_dbook) if isinstance(_dbook, Mapping) else None
+        _pre_on = (presend_refresh_on() and intent.get("post_only") is True
+                   and intent.get("action") == "BUY")
+
+        def _presend_fault() -> Optional[Dict[str, Any]]:
+            if not _pre_on:
+                return None
+            _fn = getattr(self, "presend_quote", None)
+            try:
+                fresh = _fn() if callable(_fn) else {
+                    "ok": False, "reason": "PRESEND_READER_NOT_WIRED"}
+            except Exception as exc:                           # noqa: BLE001
+                fresh = {"ok": False,
+                         "reason": "PRESEND_READ_RAISED:%s" % type(exc).__name__}
+            return presend_book_fault(side, price, _dbook, fresh)
+
+        def _presend_abort(fault: Mapping[str, Any]) -> None:
+            #: NOTHING WAS SENT: the row is closed with nothing filled, so
+            #: the ledger sync releases its reservation; the single-use
+            #: claim stays spent (as for any refusal after the claim)
+            row = self._ledger["orders"].get(coid)
+            if row is not None:
+                row["state"] = CANCELLED
+                row["presend_abort"] = dict(fault)
+                self._save_or_halt()
+            report.setdefault("presend_aborted", []).append(
+                dict(fault, client_order_id=coid, side=side, price=_s(price)))
+            return refuse(PRESEND_ABORT_REASON, client_order_id=coid,
+                          detail=dict(fault))
+
+        _finish.presend_fault = _presend_fault             # type: ignore
+        _finish.presend_abort = _presend_abort             # type: ignore
         if defer is not None:
             defer.append((_send, _finish))
             return None
+        _pf = _presend_fault()
+        if _pf is not None:
+            return _presend_abort(_pf)
         _a, _e = _send()
         return _finish(_a, _e)
 
@@ -6200,6 +6400,17 @@ class Btc5mExecutor:
         cancelled = []
         _mt = _LAT().reprice_min_ticks()
         _sc = {"ok": bool(mine), "fills0": len(report["fills"])}
+        #: OPENING SIBLING RESYNC (L5_BTC5M_OPEN_SIBLING_RESYNC=ON only)
+        _rsync = None
+        if want and open_sibling_resync_on():
+            _rsync = open_sibling_stale(
+                mine, want,
+                [r_ for r_ in self._ledger["orders"].values()
+                 if r_.get("market") == market
+                 and r_.get("reason") == WW.REASON], st_,
+                getattr(self, "_step_book", None))
+            if _rsync is not None:
+                tr["open_sibling_resync"] = _rsync
         for coid, r in mine:
             rem = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty")) or ZERO)
             hit = next((w for w in left if w["side"] == r.get("side")
@@ -6216,6 +6427,8 @@ class Btc5mExecutor:
                     tr.setdefault("reprice_suppressed", []).append({
                         "side": r.get("side"), "resting_px": r.get("price"),
                         "wanted_px": str(hit["price"]), "min_ticks": _mt})
+            if _rsync is not None and coid == _rsync.get("withdraw"):
+                hit = None                   # withdrawn, re-proposed together
             if hit is not None:
                 left.remove(hit)
                 keep.append(coid)
@@ -6417,6 +6630,24 @@ class Btc5mExecutor:
                 refused_after = False
             else:
                 break
+        if _simul and presend_refresh_on():
+            #: PRE-SEND BOOK REFRESH for the deferred opening set: every leg
+            #: is re-checked on one fresh read just before the concurrent
+            #: POSTs; if ANY leg is stale, NO leg is sent (sending one leg
+            #: alone is the one-sided opening this guard exists to avoid)
+            _pfs = [getattr(fin, "presend_fault", lambda: None)()
+                    for _snd, fin in _simul]
+            if any(x is not None for x in _pfs):
+                tr["presend_aborted_set"] = [x for x in _pfs]
+                for (w_, (_snd, fin), x) in zip(_simul_w, _simul, _pfs):
+                    getattr(fin, "presend_abort")(
+                        x if x is not None else
+                        {"why": "PRESEND_SIBLING_STALE"})
+                    legs.append({"side": w_["side"], "kind": w_.get("kind"),
+                                 "outcome": "refused",
+                                 "why": PRESEND_ABORT_REASON})
+                _simul = []
+                tr["why"] = PRESEND_ABORT_REASON
         if _simul:
             #: SIMULTANEOUS OPEN: every leg above is already claimed and
             #: reserved; the POSTs go out together, then each result is

@@ -429,6 +429,28 @@ def winwin_open_filter_step_fields(rep: Any) -> Dict[str, Any]:
         return {"winwin_open_filter": {"error": type(exc).__name__}}
 
 
+def exec_corrections_step_fields(rep: Any) -> Dict[str, Any]:
+    """Exec corrections #1/#2 trace on the STEP line. LOGGING ONLY. Present
+    only when the executor reported a pre-send abort
+    (L5_BTC5M_PRESEND_BOOK_REFRESH) or an opening sibling resync
+    (L5_BTC5M_OPEN_SIBLING_RESYNC); otherwise the STEP record is
+    byte-identical. Never raises."""
+    try:
+        out: Dict[str, Any] = {}
+        if not isinstance(rep, Mapping):
+            return out
+        if rep.get("presend_aborted"):
+            out["presend_aborted"] = _sle_plain(rep.get("presend_aborted"))
+        tr = rep.get("winwin")
+        if isinstance(tr, Mapping):
+            for k in ("open_sibling_resync", "presend_aborted_set"):
+                if k in tr:
+                    out[k] = _sle_plain(tr.get(k))
+        return out
+    except Exception as exc:                            # noqa: BLE001
+        return {"exec_corrections": {"error": type(exc).__name__}}
+
+
 def winwin_trace_step_fields(rep: Any, state: Optional[Dict[str, Any]] = None,
                              market: Any = None, now: Any = None,
                              book: Any = None) -> Dict[str, Any]:
@@ -1116,9 +1138,97 @@ def take_prepared(market: str, clock: Callable[[], float] = time.time
     """Pop the prepared record for `market` ({} if none). The preflight is
     returned only if it PASSED within PREPARED_MAX_AGE_S."""
     rec = PREPARED.pop(market, None) or {}
-    if rec.get("t_pf") is None or clock() - rec["t_pf"] > PREPARED_MAX_AGE_S:
+    if rec.get("t_pf") is None or clock() - rec["t_pf"] > prepared_max_age_s(
+            market, rec.get("t_pf")):
         rec = dict(rec, pf=None)
     return rec
+
+
+#: NEXT-WINDOW PREPARATION TIMING (exec correction #4, 2026-12-14; default
+#: OFF). Live btc5m-ab-20261214-0525z: the fast post-close tail was gated by
+#: `preopen_arming_on()`, which reads the CURRENT window's A/B arm, but the
+#: tail runs at the END of window N and delays only window N+1. Every A
+#: window therefore inherited a B (fast) tail and every B window an A (slow)
+#: tail, and the prepared preflight (passed at N+1's open) was then older
+#: than PREPARED_MAX_AGE_S when the main loop reached it (used once in 12 B
+#: windows). With L5_BTC5M_NEXT_WINDOW_PREP=ON:
+#:   * the post-close tail of window N is fast iff WINDOW N+1 is configured
+#:     for pre-open arming (L5_BTC5M_PREOPEN_ARMING=ON, or N+1 is an A/B
+#:     arm-B window) -- `tail_fast_for_next`;
+#:   * a prepared preflight is accepted only if it PASSED inside its own
+#:     window (at/after the open), and for up to
+#:     L5_BTC5M_PREPARED_MAX_AGE_S seconds (default 10 = unchanged, bounded
+#:     to PREPARED_MAX_AGE_HARD_S). Readiness, arming and every per-step gate
+#:     still run fresh in the Session before any send.
+#: OFF: exactly the previous behaviour (current-window gating, 10 s).
+#: OVERLAP: a separate sizing release adds a flag making the fast tail apply
+#: in EVERY window. When the two are merged, list that flag's name in
+#: TAIL_ALWAYS_ENVS (value "ON"): `tail_fast_for_next` ORs it, so always-fast
+#: wins and, with it off, this flag decides from the next window's arm.
+#: Empty here so this branch reads no variable it does not define.
+NEXT_WINDOW_PREP_ENV = "L5_BTC5M_NEXT_WINDOW_PREP"
+PREPARED_MAX_AGE_ENV = "L5_BTC5M_PREPARED_MAX_AGE_S"
+PREPARED_MAX_AGE_HARD_S = 30.0
+TAIL_ALWAYS_ENVS: Tuple[str, ...] = ()
+
+
+def next_window_prep_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(NEXT_WINDOW_PREP_ENV) or "").strip() == "ON"
+
+
+def next_window_market(market: str) -> Optional[str]:
+    """The slug of the window that starts when `market`'s window ends."""
+    ws = window_start(market)
+    if ws is None:
+        return None
+    nxt = ws + dt.timedelta(seconds=WINDOW_S)
+    return str(market)[:-16] + nxt.strftime("%Y-%m-%d-%H%Mz")
+
+
+def preopen_for_window(market: Optional[str],
+                       env: Optional[Mapping[str, str]] = None) -> bool:
+    """Is `market` (not the current one) configured for pre-open arming?
+    The global flag, or an A/B arm-B window. Unknown market: the flag."""
+    e = os.environ if env is None else env
+    if (e.get(PREOPEN_ENV) or "").strip() == "ON":
+        return True
+    if market and X.ab_alternate_on(e):
+        return ab_arm_for_market(market) == "B"
+    return False
+
+
+def tail_fast_for_next(market: str,
+                       env: Optional[Mapping[str, str]] = None) -> bool:
+    """Should window `market`'s post-close tail take the fast path?
+    Flag OFF: `preopen_arming_on()` exactly as before."""
+    e = os.environ if env is None else env
+    if any((e.get(k) or "").strip() == "ON" for k in TAIL_ALWAYS_ENVS):
+        return True
+    if not next_window_prep_on(e):
+        return preopen_arming_on() if env is None else preopen_arming_on(e)
+    return preopen_for_window(next_window_market(market), e)
+
+
+def prepared_max_age_s(market: Optional[str] = None, t_pf: Any = None,
+                       env: Optional[Mapping[str, str]] = None) -> float:
+    """The prepared-preflight age bound. OFF: PREPARED_MAX_AGE_S. ON: the
+    configured bound (<= PREPARED_MAX_AGE_HARD_S), and -1 (reject) for a
+    preflight that did not pass inside its own window."""
+    e = os.environ if env is None else env
+    if not next_window_prep_on(e):
+        return PREPARED_MAX_AGE_S
+    ws = window_start(market) if market else None
+    if ws is None or t_pf is None or float(t_pf) < ws.timestamp():
+        return -1.0
+    raw = (e.get(PREPARED_MAX_AGE_ENV) or "").strip()
+    try:
+        v = float(raw) if raw else PREPARED_MAX_AGE_S
+    except ValueError:
+        return PREPARED_MAX_AGE_S
+    if not (v == v) or v <= 0:
+        return PREPARED_MAX_AGE_S
+    return min(v, PREPARED_MAX_AGE_HARD_S)
 PREFLIGHT_UNTIL_S = 90.0
 SETTLE_WAIT_S = 1800.0
 SETTLE_POLL_S = 15.0
@@ -6179,6 +6289,14 @@ class Session:
         #: on every reconciliation step; with the flag off it is None always
         #: and each `_wake_*` call below is the original statement.
         _wk = wake_begin(self)
+        #: PRE-SEND BOOK REFRESH (L5_BTC5M_PRESEND_BOOK_REFRESH=ON only):
+        #: the executor re-reads the verified authenticated quote just
+        #: before each POST through this reader. In-memory socket read; no
+        #: venue request. Off: nothing is assigned.
+        if X.presend_refresh_on():
+            self.ex.presend_quote = lambda: SAFE.verified_auth_quote(
+                self.book_depth(),
+                prev_book_updates=getattr(self, "_auth_prev_updates", None))
         while self.clock() < stop_at:
             now = self.clock()
             #: iteration start, read only by `step_wait_s` (flag-gated)
@@ -6469,6 +6587,7 @@ class Session:
                     **winwin_set_step_fields(rep),
                     **winwin_dyn_step_fields(rep),
                     **winwin_open_filter_step_fields(rep),
+                    **exec_corrections_step_fields(rep),
                     #: PROFIT A/B/C arm, lock and accumulation traces
                     #: (logging only; absent when unset: byte-identical)
                     **profit_trace_step_fields(rep),
@@ -6710,7 +6829,9 @@ class Session:
         note_close_verification(self.market, recon, _inv, self.clock(),
                                 matched=_mv)
         settled = self.settle()
-        if preopen_arming_on():
+        #: L5_BTC5M_NEXT_WINDOW_PREP=ON: judged on the NEXT window's arm
+        #: (this tail delays only that window); OFF: `preopen_arming_on()`
+        if tail_fast_for_next(self.market):
             #: PRE-OPEN ARMING: non-gating reads off the critical path
             import threading
             threading.Thread(target=self._settle_recon, daemon=True,
