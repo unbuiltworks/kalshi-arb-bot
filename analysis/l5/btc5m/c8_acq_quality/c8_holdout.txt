@@ -1,0 +1,44 @@
+MODELED (offline replay; not realized). $ totals.
+FROZEN RULE {"vb":"0.00","k":"3"}
+
+### TUNE_nov17_18 / CENTRAL (576 windows)
+| arm | net $ | vs D $ | adds filled | add net $ | add P&L in paired windows $ | add P&L in one-sided windows $ | one-sided windows |
+|---|---|---|---|---|---|---|---|
+| D | -18.800 | +0.000 | 0 | +0.000 | +0.000 | +0.000 | 211 |
+| C7_uncond | -29.506 | -10.706 | 1339 | -10.706 | +12.074 | -22.780 | 211 |
+| C8_frozen | -24.609 | -5.809 | 1167 | -5.809 | +7.397 | -13.206 | 211 |
+
+### TUNE_nov17_18 / PESSIMISTIC (576 windows)
+| arm | net $ | vs D $ | adds filled | add net $ | add P&L in paired windows $ | add P&L in one-sided windows $ | one-sided windows |
+|---|---|---|---|---|---|---|---|
+| D | -23.665 | +0.000 | 0 | +0.000 | +0.000 | +0.000 | 228 |
+| C7_uncond | -33.667 | -10.002 | 1106 | -10.002 | +10.281 | -20.283 | 228 |
+| C8_frozen | -29.041 | -5.376 | 877 | -5.376 | +6.210 | -11.585 | 228 |
+
+### HOLDOUT_nov19_20 / CENTRAL (517 windows)
+| arm | net $ | vs D $ | adds filled | add net $ | add P&L in paired windows $ | add P&L in one-sided windows $ | one-sided windows |
+|---|---|---|---|---|---|---|---|
+| D | -10.620 | +0.000 | 0 | +0.000 | +0.000 | +0.000 | 170 |
+| C7_uncond | -17.145 | -6.525 | 1205 | -6.525 | +11.476 | -18.001 | 170 |
+| C8_frozen | -14.638 | -4.018 | 1110 | -4.018 | +6.895 | -10.912 | 170 |
+
+### HOLDOUT_nov19_20 / PESSIMISTIC (517 windows)
+| arm | net $ | vs D $ | adds filled | add net $ | add P&L in paired windows $ | add P&L in one-sided windows $ | one-sided windows |
+|---|---|---|---|---|---|---|---|
+| D | -16.160 | +0.000 | 0 | +0.000 | +0.000 | +0.000 | 190 |
+| C7_uncond | -23.626 | -7.466 | 1034 | -7.466 | +9.669 | -17.135 | 190 |
+| C8_frozen | -20.217 | -4.057 | 857 | -4.057 | +5.813 | -9.870 | 190 |
+
+### HOLDOUT_nov20_only / CENTRAL (252 windows)
+| arm | net $ | vs D $ | adds filled | add net $ | add P&L in paired windows $ | add P&L in one-sided windows $ | one-sided windows |
+|---|---|---|---|---|---|---|---|
+| D | -1.255 | +0.000 | 0 | +0.000 | +0.000 | +0.000 | 64 |
+| C7_uncond | -2.287 | -1.032 | 544 | -1.032 | +6.526 | -7.558 | 64 |
+| C8_frozen | -1.731 | -0.476 | 546 | -0.476 | +4.080 | -4.555 | 64 |
+
+### HOLDOUT_nov20_only / PESSIMISTIC (252 windows)
+| arm | net $ | vs D $ | adds filled | add net $ | add P&L in paired windows $ | add P&L in one-sided windows $ | one-sided windows |
+|---|---|---|---|---|---|---|---|
+| D | -4.830 | +0.000 | 0 | +0.000 | +0.000 | +0.000 | 77 |
+| C7_uncond | -6.576 | -1.746 | 495 | -1.746 | +5.995 | -7.742 | 77 |
+| C8_frozen | -5.741 | -0.911 | 432 | -0.911 | +3.591 | -4.502 | 77 |

@@ -589,7 +589,8 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
             return sub and so["ok"], so["breach"], sub
         c7c, tr["c7"] = C7.candidates(qty=qty, cost=cost, pending=pending, fills=fills, book=book,
                                       t_in_window_s=t, fee=f, c7=c7, min_qty=cfg.get("min_qty") or Q01,
-                                      own=own_l, fits=_fits, pre_exclude={c["side"] for c in cands})
+                                      own=own_l, fits=_fits, pre_exclude={c["side"] for c in cands},
+                                      move=fast_move)
         #: PRE-PAIR adds (C7 prepair, default OFF) never displace an arm-D action: only on a side D left empty
         base_sides = {c["side"] for c in cands}
         c7c = [o for o in c7c if o.get("src") != "C7_PRE" or o["side"] not in base_sides]

@@ -53,14 +53,16 @@ DEFAULTS = {"acq_complete": "OFF", "acq_margin": D("0.00"), "acq_first_leg_max":
             "replenish": "OFF", "rep_margin": D("0.02"), "rep_qty": D("0.15"), "rep_cutoff_s": D("270"),
             "rep_min_qty": D("0.01"), "rep_adverse": D("0.02"), "rep_min_improve": D("0.002"),
             "rep_ticks": D("3"), "rep_queue": D("1"), "prepair": "OFF", "pre_adverse": D("0.035"),
-            "pre_pairsafe": "OFF", "pre_pcomp": D("0.45"), "pre_resid": D("0.37")}
+            "pre_pairsafe": "OFF", "pre_pcomp": D("0.45"), "pre_resid": D("0.37"),
+            "pre_stable_vel": None, "pre_taper_k": None}
 ENUMS = {"acq_complete": ("OFF", "BE", "TOUCH"), "replenish": ("OFF", "PAIR", "MARGINAL", "SEED"),
          "prepair": ("OFF", "EV"), "pre_pairsafe": ("OFF", "ON")}
 BOUNDS = {"acq_margin": (ZERO, D("0.10")), "acq_first_leg_max": (TICK, D("2")),
           "rep_margin": (ZERO, D("0.20")), "rep_qty": (TICK, D("0.5")), "rep_cutoff_s": (ZERO, D("295")),
           "rep_min_qty": (TICK, D("0.5")), "rep_adverse": (ZERO, D("0.20")), "rep_min_improve": (ZERO, D("0.05")),
           "rep_ticks": (ZERO, D("10")), "rep_queue": (ZERO, ONE), "pre_adverse": (ZERO, D("0.20")),
-          "pre_pcomp": (ZERO, ONE), "pre_resid": (ZERO, ONE)}
+          "pre_pcomp": (ZERO, ONE), "pre_resid": (ZERO, ONE),
+          "pre_stable_vel": (ZERO, D("0.20")), "pre_taper_k": (ZERO, D("10"))}
 
 #: REPLENISHMENT REFUSAL CODES (replenish MARGINAL; one per side-or-pair decision per step, traced as
 #: tr["c7"]["rep_why"] and counted by the ablation harness as a per-arm histogram)
@@ -152,7 +154,7 @@ def sides_ever_filled(fills):
 
 
 def candidates(*, qty, cost, pending, fills, book, t_in_window_s, fee, c7, min_qty=D("0.01"), own=None,
-               fits=None, pre_exclude=()):
+               fits=None, pre_exclude=(), move=None):
     """(cands, trace). Each cand: {side, price, qty, kind, state, src, ev, atomic?}. ev = locked pair profit if
     every share of the candidate fills (>= 0 by construction; never a directional estimate)."""
     tr = {"c7": True}
@@ -198,6 +200,18 @@ def candidates(*, qty, cost, pending, fills, book, t_in_window_s, fee, c7, min_q
                             "ev": gap * (ONE - avg - px - fee)})
         if c7.get("prepair", "OFF") == "EV":
             pc = dict(c7, rep_adverse=max(c7["rep_adverse"], c7["pre_adverse"]), _adv_all=True)
+            # C8 acquisition quality (default OFF): (b) STABLE -- no pre-pair add on a side whose signed mid move
+            # over the engine's fast-move lookback is below -pre_stable_vel (falling: adverse fills); an add
+            # resting there is not kept (the engine cancels a side with no candidate). Never touches arm D's
+            # seed or complement. (c) TAPER -- clip / (1 + k * same-side excess over the first lot).
+            mv = _d((move or {}).get("signed_move")) if c7.get("pre_stable_vel") is not None else None
+            if mv is not None:
+                pre_exclude = set(pre_exclude) | {sd for sd in SIDES
+                                                  if (mv if sd == UP else -mv) < -c7["pre_stable_vel"]}
+            if c7.get("pre_taper_k") is not None:
+                lot = D("0.5")                       # arm D's opening lot (the seed)
+                ex = max(ZERO, max(q.values()) - lot) / lot
+                pc["rep_qty"] = max(TICK, _q(c7["rep_qty"] / (ONE + c7["pre_taper_k"] * ex)))
             pre, tr["pre_why"], tr["pre"] = seed_replenish(q, c, pend, book, t, fee, pc, min_qty, own or [], fits,
                                                            skip=tuple(pre_exclude))
             taken = {o["side"] for o in out} | set(pre_exclude)

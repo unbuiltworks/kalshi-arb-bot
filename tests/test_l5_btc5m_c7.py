@@ -645,3 +645,36 @@ def test_c7_scenario_traces_hard_cases():
             worst = lambda s: min(D(s["rows"][-1]["pnl_if_up"]), D(s["rows"][-1]["pnl_if_down"]))  # noqa: E731
             assert worst(u) < worst(fc)
             assert any("HOLD" == r["decision"] for r in fc["rows"])
+
+
+# ------------------------------------------------------------------ C8 acquisition quality (default OFF)
+def test_c8_config_default_off_and_bounds():
+    d = c7()
+    assert d["pre_stable_vel"] is None and d["pre_taper_k"] is None
+    assert c7(pre_stable_vel="0", pre_taper_k="3")["pre_taper_k"] == D("3")
+    for bad in ('{"pre_stable_vel": 0.5}', '{"pre_taper_k": 11}'):
+        assert C7.config({C7.ENV: bad}) == C7.INVALID
+
+
+def _c8(move, q_up="0.5", **kw):
+    p = c7(prepair="EV", pre_adverse="0.035", rep_qty="0.15", rep_margin="0.04", pre_pcomp="1", pre_resid="0",
+           **kw)
+    q = {"UP": D(q_up), "DOWN": Z0}
+    c = {"UP": D(q_up) * D("0.40"), "DOWN": Z0}
+    return C7.candidates(qty=q, cost=c, pending=[("DOWN", D(q_up), D("0.40"))], fills=[("UP",)],
+                         book={"bid": D("0.30"), "ask": D("0.31")}, t_in_window_s=60, fee=Z0, c7=p,
+                         fits=_fits_all, pre_exclude={"DOWN"}, move=move)
+
+
+def test_c8_stable_blocks_adds_while_add_side_falls_and_allows_on_recovery():
+    assert _c8({"signed_move": "-0.03"})[0] != []                        # flag OFF: move ignored
+    assert _c8({"signed_move": "-0.03"}, pre_stable_vel="0")[0] == []    # UP falling: no UP add
+    out, _ = _c8({"signed_move": "0.01"}, pre_stable_vel="0")            # recovering: add allowed
+    assert out and out[0]["side"] == "UP"
+    assert _c8(None, pre_stable_vel="0")[0] != []                        # no signal: unchanged
+
+
+def test_c8_taper_shrinks_adds_as_same_side_exposure_grows():
+    a = _c8(None, pre_taper_k="3")[0][0]["qty"]
+    b = _c8(None, q_up="0.8", pre_taper_k="3")[0]
+    assert a == D("0.15") and (b == [] or b[0]["qty"] < a)
