@@ -3576,8 +3576,13 @@ class Runner:
         # timer nobody asked for.
         soak_due = (SOAK_RECONCILE_S > 0 and not (t is not None and t.armed)
                     and (now - self.last_reconcile_t) >= SOAK_RECONCILE_S)
+        # OFF unless L5_POSITION_MISMATCH_REFRESH_S is set: the same
+        # disarmed read, sooner, while the published snapshot's positions
+        # disagree with the journal's fills
+        mismatch_due = journal_mismatch_reconcile_due(self, t, now)
         if (self.reconciled and not uncertain
-                and stalled < STALLED_ORDER_S and not soak_due):
+                and stalled < STALLED_ORDER_S and not soak_due
+                and not mismatch_due):
             return
         if stalled >= STALLED_ORDER_S and not uncertain:
             # not an error, so nothing marked it: the book simply stopped
@@ -3622,6 +3627,8 @@ class Runner:
              dict(out, market=t.market_slug,
                   cleared_uncertainty=str(uncertain or ""),
                   trigger=("SOAK_PERIODIC" if soak_due and not uncertain
+                           else "JOURNAL_POSITION_MISMATCH"
+                           if mismatch_due and not uncertain
                            else "UNCERTAIN_OR_UNCONFIRMED"),
                   armed=bool(t.armed),
                   # getattr, because TELEMETRY MUST NOT BE ABLE TO KILL A
@@ -7045,6 +7052,11 @@ class Runner:
             if owner != LX.ORIGIN.BTC5M and \
                     str(doc.get("strategy") or "") != str(owner):
                 raise ValueError("feed is another strategy's")
+            never_sent: List[str] = []
+            if owner == LX.ORIGIN.BTC5M:
+                # OFF unless L5_BTC5M_FEED_SKIP_NEVER_SENT=1; off, `doc` is
+                # the same object and nothing below changes
+                doc, never_sent = btc5m_feed_without_never_sent(doc)
             fills = [o for o in (doc.get("orders") or ())
                      if isinstance(o, Mapping) and o.get("market") == market]
             rows = {}
@@ -7125,6 +7137,8 @@ class Runner:
                        % owner, activity=activity, fresh_position=fresh)
             if fresh_why is not None and isinstance(out, dict):
                 out = dict(out, fresh_position_refusal=fresh_why)
+            if never_sent and isinstance(out, dict):
+                out = dict(out, never_sent_skipped=sorted(never_sent))
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
@@ -7182,6 +7196,11 @@ class Runner:
         if not isinstance(doc, Mapping) or doc.get("readable") is not True:
             self.stats["btc5m_discovery_feed_unreadable"] += 1
             return
+        # OFF unless L5_BTC5M_FEED_SKIP_NEVER_SENT=1 (see the constant)
+        doc, never_sent = btc5m_feed_without_never_sent(doc)
+        if never_sent:
+            self.stats["btc5m_discovery_never_sent_skipped"] += len(
+                never_sent)
         retired = self.store.state.get("retired_markets") or {}
         pos = self.store.state.get("positions") or {}
         held = {str(k).rsplit("|", 1)[0] for k, q in pos.items()
@@ -13680,6 +13699,33 @@ def account_journal_lines(runner: Any) -> Dict[str, Any]:
         return {}
 
 
+def journal_mismatch_reconcile_due(runner: Any, t: Any, now: float) -> bool:
+    """POSITION-MISMATCH REFRESH (2026-12-14). True when the disarmed
+    reconcile should run now because the published snapshot's positions
+    (this ledger's book, refreshed only by a venue read) disagree with the
+    journal's fills. OFF unless `L5_POSITION_MISMATCH_REFRESH_S` is set
+    (`l5_account_journal.mismatch_refresh_s`); never while armed, exactly
+    like the soak read; never raises (False).
+
+    Live 2026-12-14: the book adopted 1900z at 19:00:13 from the 5-minute
+    soak read, the BTC5m lane kept trading, and the book stayed at that
+    snapshot until the next read at 19:05:27 -- so POSITIONS_LAGGING aged
+    past the lane's 180 s grace and blocked 1905z at 19:05:13."""
+    try:
+        from src import l5_account_journal as AJ
+        every = AJ.mismatch_refresh_s()
+        if every is None or (t is not None and getattr(t, "armed", False)):
+            return False
+        pub = getattr(runner, "_account_journal", None)
+        if pub is None or getattr(pub, "_mismatch_since", None) is None:
+            return False
+        return (float(now) - float(runner.last_reconcile_t)) >= every
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return False
+
+
 def account_journal_step(runner: Any, now: float) -> None:
     """The journal's paced GET-only read and the snapshot rebuild. OFF
     unless `L5_ACCOUNT_JOURNAL` is PUBLISH; any failure is swallowed, so it
@@ -13891,6 +13937,73 @@ BTC5M_FILLS_URL_ENV = "L5_BTC5M_FILLS_URL"
 BTC5M_SETTLE_ENV = "L5_BTC5M_SETTLE_FROM_FEED"
 #: at most this many discovered markets are read per sweep
 BTC5M_DISCOVERY_CAP = 3
+#: NEVER-SENT ROWS IN THE BTC5m FEED. OFF unless exactly "1".
+#:
+#: Live 2026-12-14 19:00z campaign. The BTC5m lane's pre-send book check
+#: (PRESEND_BOOK_STALE) closes an order row CANCELLED with nothing filled
+#: BEFORE it is POSTed, so the row has no venue order id. The fills feed
+#: publishes it as-is. Both store forms check the id before anything else
+#: and refuse the WHOLE market on it: the settlement-time attestation
+#: (FILL_ID_MISSING_OR_REPEATED), the held-at-bound feed settlement and
+#: discovery (FEED_ORDER_ID_MISSING_OR_REPEATED). 1900z was then booked at
+#: the $1 bound and every account-wide reader refused UNRESOLVED_COST_BASIS
+#: until the paced venue attestor restated it 138 s later; 1905z/1910z/1915z
+#: were refused by discovery every 10 s and stayed unbooked.
+#:
+#: With the switch on, a BTC5m feed row is dropped before those checks only
+#: when it can carry no economics at all: no venue order id, state exactly
+#: CANCELLED, filled_qty exactly 0 AND filled_cost exactly 0. The venue
+#: attestor's own sibling reader already skips zero-fill rows the same way
+#: (`l5_venue_cost_attestation.sibling_evidence`). An UNCERTAIN row (sent,
+#: no id returned), any row with a fill or cost, or one with an unreadable
+#: number is KEPT, so it still refuses exactly as before.
+BTC5M_FEED_SKIP_NEVER_SENT_ENV = "L5_BTC5M_FEED_SKIP_NEVER_SENT"
+
+
+def btc5m_feed_skip_never_sent_on() -> bool:
+    return (os.getenv(BTC5M_FEED_SKIP_NEVER_SENT_ENV) or "").strip() == "1"
+
+
+def _is_never_sent_row(o: Any) -> bool:
+    if not isinstance(o, Mapping):
+        return False
+    if str(o.get("venue_order_id") or "").strip():
+        return False
+    if str(o.get("state") or "").strip().upper() != "CANCELLED":
+        return False
+    for k in ("filled_qty", "filled_cost"):
+        v = o.get(k)
+        if v is None or isinstance(v, bool):
+            return False
+        try:
+            q = D(str(v).strip())
+        except Exception:                                      # noqa: BLE001
+            return False
+        if not q.is_finite() or q != 0:
+            return False
+    return True
+
+
+def btc5m_feed_without_never_sent(doc: Any
+                                  ) -> "tuple[Any, List[str]]":
+    """(doc, client ids dropped). The document is returned UNCHANGED (the
+    same object) when the switch is off, it is not a readable mapping, or
+    nothing qualifies; otherwise a shallow copy whose `orders` omits the
+    never-sent rows and which names them in `never_sent_skipped`."""
+    if not btc5m_feed_skip_never_sent_on() or not isinstance(doc, Mapping):
+        return doc, []
+    orders = doc.get("orders")
+    if not isinstance(orders, (list, tuple)):
+        return doc, []
+    keep, dropped = [], []
+    for o in orders:
+        if _is_never_sent_row(o):
+            dropped.append(str(o.get("client_order_id") or ""))
+        else:
+            keep.append(o)
+    if not dropped:
+        return doc, []
+    return dict(doc, orders=keep, never_sent_skipped=dropped), dropped
 #: "0" disables the validation gates; anything else (including unset) is ON
 GATES_ENV = "L5_VALIDATION_GATES"
 

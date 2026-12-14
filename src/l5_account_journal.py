@@ -110,6 +110,17 @@ FULL_MAX_AGE_S = 86400.0
 #: a position the journal has not caught up with is LAGGING for this long,
 #: then a mismatch
 POSITION_GRACE_S = 900.0
+#: POSITION-MISMATCH REFRESH (2026-12-14). OFF unless set to a positive
+#: number of seconds. While the snapshot reports positions that do not net
+#: to the journal's fills, the short pass falls due after this many seconds
+#: instead of INCREMENTAL_REFRESH_S, and the runner's disarmed reconcile
+#: (two GETs: positions, open orders) is due as often
+#: (`l5_pmus_live_runner.journal_mismatch_reconcile_due`). Nothing is
+#: relaxed: the grace, the alert and the refusal are exactly as before; the
+#: two inputs they compare are only read sooner. Clamped to
+#: [MISMATCH_REFRESH_MIN_S, INCREMENTAL_REFRESH_S].
+MISMATCH_REFRESH_ENV = "L5_POSITION_MISMATCH_REFRESH_S"
+MISMATCH_REFRESH_MIN_S = 15.0
 CASH_TOLERANCE_USD = D("0.05")
 CASH_VERDICT_MAX_AGE_S = 3600.0
 
@@ -606,6 +617,23 @@ def approved_count(corrections: List[Mapping[str, Any]],
     return 0
 
 
+def mismatch_refresh_s(env: Optional[Mapping[str, str]] = None
+                       ) -> Optional[float]:
+    """The mismatch refresh interval, or None (OFF: unset, blank,
+    unparseable, non-finite or non-positive)."""
+    e = os.environ if env is None else env
+    raw = str(e.get(MISMATCH_REFRESH_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        v = float(raw)
+    except ValueError:
+        return None
+    if v != v or v in (float("inf"), float("-inf")) or v <= 0:
+        return None
+    return max(MISMATCH_REFRESH_MIN_S, min(v, INCREMENTAL_REFRESH_S))
+
+
 # -------------------------------------------------------------- paced ingest
 
 class Ingest:
@@ -634,6 +662,13 @@ class Ingest:
         self.on_pass_start: Any = None
         self.wall = lambda: dt.datetime.now(dt.timezone.utc)
         self.resume: Optional[Dict[str, Any]] = None
+        #: the short-pass cadence while a position mismatch stands; None is
+        #: INCREMENTAL_REFRESH_S (set by `step` from MISMATCH_REFRESH_ENV)
+        self.incremental_s: Optional[float] = None
+
+    def _incremental(self) -> float:
+        v = self.incremental_s
+        return INCREMENTAL_REFRESH_S if v is None else float(v)
 
     def resume_from(self, journal: Journal, now: float) -> Dict[str, Any]:
         """Once per process. Without this, `last_full_mono` is None at every
@@ -688,7 +723,7 @@ class Ingest:
                          or now - self.last_full_mono >= FULL_REFRESH_S)
             since = self._since()
             if not need_full and since is not None \
-                    and now - since < INCREMENTAL_REFRESH_S:
+                    and now - since < self._incremental():
                 return {"idle": "FRESH"}
             self._walk = self._begin(now, need_full)
             #: A complete REFRESH (this process already holds a complete
@@ -703,7 +738,7 @@ class Ingest:
         elif self._walk["full"] and self._head is None \
                 and self.last_full_mono is not None:
             since = self._since()
-            if since is None or now - since >= INCREMENTAL_REFRESH_S:
+            if since is None or now - since >= self._incremental():
                 self._head = self._begin(now, False)
         self.last_step = now
         head = self._head is not None
@@ -2986,6 +3021,11 @@ def step(runner: Any, now: float, *, emit: Any = None,
             _r.refresh_available_cash(getattr(_r, "transport", None), m,
                                       force=True)
         pub.ingest.on_pass_start = _cash_for_pass
+    #: OFF unless MISMATCH_REFRESH_ENV is set: then a standing position
+    #: mismatch pulls the next short pass forward (None restores 120 s)
+    pub.ingest.incremental_s = (
+        mismatch_refresh_s()
+        if getattr(pub, "_mismatch_since", None) is not None else None)
     out = pub.ingest.step(pub.journal, getattr(runner, "transport", None),
                           float(now))
     if emit is not None and ("pass" in out or "walk_failed" in out):
