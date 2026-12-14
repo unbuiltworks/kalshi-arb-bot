@@ -27,8 +27,8 @@ rewards or rebates are counted.
   03:30 and 03:45 were 0.12 DOWN on UP-won markets, so they paid nothing; they cost $0.0228 and $0.0228.
 - 03:40 is the only loss. It is the late-start window: DOWN filled at 0.13 and the UP completions at 0.78 and 0.85 never
   filled. The window cost $0.065.
-- Split: matched-pair economics are +$0.3082 (3.22 matched shares). Residual inventory cost −$0.0650 (03:40) and −$0.0456
-  in total for the two 0.12 DOWN residuals, which are already netted inside the floors above. The arithmetic matches the
+- Split: matched-pair economics are +$0.3538 (3.22 matched shares). Residual inventory is −$0.1106: −$0.0650 from 03:40
+  plus −$0.0456 from the two 0.12 DOWN residuals at 0.19. The total is +$0.2432. The arithmetic matches the
   per-window `payoff_if_up_usd` / `payoff_if_down_usd` in the lane session reports.
 - Own-feed `outcome_own` agrees with the recorder on all five windows where it was readable. 03:35 own was null; the lane
   separately booked `settlement_pnl 0.05000` for 03:35 in its mid-window settlement at 03:41:14.
