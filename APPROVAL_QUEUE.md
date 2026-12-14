@@ -5,7 +5,7 @@
 - First snapshot (22:19Z): REFUSED CEILING_ABOVE_AUTHORIZED.
 - Cause (operator error): ee6710f1 was built on 6527c988, but the publisher had been running 4ffc5306 (dev/l5-publisher-journal-pass-fix) since 12-12. ee6710f1 therefore dropped 15 owner-approved publisher commits, including 761f86d5 (authorized lifetime ceiling $85 -> $100), settlement evidence, RESULT corrections and the unexplained-credit pin. With the code constant back at $85, the account ceiling of $100 was refused (fail closed). No orders were placed; the lane was down and disarmed throughout.
 - 22:22Z: publisher restored to 4ffc5306 (deployment c6e514c3). The boot reports the stored corrections as already applied, so the journal is intact.
-- The same fix has been rebased onto 4ffc5306 as 1b760ac01468e499073d8759a93486f4173ca9c8 (branch dev/l5-publisher-fast-settle-v2). It is a clean cherry-pick of the 3 files; the targeted publisher tests pass (126), and a full regression against the 4ffc5306 baseline is running.
+- The same fix has been rebased onto 4ffc5306 as 1b760ac01468e499073d8759a93486f4173ca9c8 (branch dev/l5-publisher-fast-settle-v2). It is a clean cherry-pick of the 3 files; the targeted publisher tests pass (126), and the full regression against the 4ffc5306 baseline shows 0 new failures (36 failed and 14 errors, identical ids on both; 22500 vs 22457 passed, +43 new tests).
 - Package 1 (455e6e7f) has NOT been deployed or armed.
 
 ## Pending owner decisions (22:30Z)
