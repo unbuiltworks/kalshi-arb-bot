@@ -461,6 +461,63 @@ def _gates(market: str, now: dt.datetime, *, executor: Any,
         rows.append(_row("taker_open_pair", why is None, envs, why,
                          mode=TO.mode_label(cfg), **extra))
     guard("taker_open_pair", "L5_BTC5M_TAKER_OPEN", _to)
+    # 16d. MAKER-FIRST HYBRID "M" (L5_BTC5M_MAKER_HYBRID, default OFF): the
+    #      mode is always shown; YES is a BLOCKER with INVALID params, without
+    #      the two-sided Win-Win seed or the v3 pre-validated opening, with
+    #      the taker opening pair also on, and -- for its taker fallback or
+    #      the D completion -- without an envelope granting taker_allowed
+    #      (D also needs the existing completion switch)
+    def _mh():
+        from src import l5_btc5m_maker_hybrid as MH
+        from src import l5_btc5m_winwin_seed as WW
+        from src import l5_persistent_mode as PMODE
+        cfg = MH.config(e)
+        envs = [MH.ENV, MH.PARAMS_ENV, MH.FALLBACK_ENV]
+        if cfg is None:
+            raw = (e.get(MH.ENV) or "")
+            rows.append(_row("maker_hybrid", None, envs, mode="OFF",
+                             fallback_switch=(e.get(MH.FALLBACK_ENV) or "")[:8]
+                             or None,
+                             note=("not enabled (only exact YES enables; "
+                                   "value set: %r)" % raw[:8]) if raw
+                             else "not enabled"))
+            return
+        why = None
+        if cfg == MH.INVALID:
+            why = "PARAMS_INVALID"
+        elif (e.get("L5_BTC5M_WINWIN_SEED") or "").strip() != "ON":
+            why = "WINWIN_SEED_OFF"
+        elif ((e.get("L5_BTC5M_TAKER_OPEN") or "") == "YES"
+              and not cfg.get("taker_pair_last_resort")):
+            #: H1 runs inside M only as its opt-in last resort
+            why = "EXCLUSIVE_WITH_TAKER_OPEN"
+        elif (cfg.get("taker_pair_last_resort")
+              and (e.get("L5_BTC5M_TAKER_OPEN") or "") != "YES"):
+            why = "LAST_RESORT_NEEDS_TAKER_OPEN"
+        elif ((e.get("L5_BTC5M_OPEN_PAIR_OR_SKIP") or "").strip() != "ON"
+              or (e.get("L5_BTC5M_OPEN_PAIR_PREVALIDATE") or "").strip()
+              != "ON"):
+            why = "OPEN_PAIR_PREVALIDATE_OFF"
+        else:
+            _wc = WW.config()
+            if _wc == WW.INVALID or not WW.two_sided(_wc):
+                why = "WINWIN_TWO_SIDED_OFF"
+            elif MH.fallback_on(e) or cfg.get("completion"):
+                ev = PMODE.envelope(now=now)
+                if not ev.get("ok"):
+                    why = "ENVELOPE_NOT_IN_FORCE:%s" % ev.get("reason")
+                elif (ev.get("scope") or {}).get("taker_allowed") is not True:
+                    why = "ENVELOPE_LACKS_TAKER_ALLOWED"
+                elif cfg.get("completion") and (e.get(
+                        "L5_BTC5M_TAKER_COMPLETION") or "").strip() != "YES":
+                    why = "COMPLETION_SWITCH_OFF"
+        extra = {} if cfg == MH.INVALID else {
+            k: (str(v) if not isinstance(v, (bool, int, str, list)) else
+                [str(x) for x in v] if isinstance(v, list) else v)
+            for k, v in cfg.items()}
+        rows.append(_row("maker_hybrid", why is None, envs, why,
+                         mode=MH.mode_label(cfg, e), **extra))
+    guard("maker_hybrid", "L5_BTC5M_MAKER_HYBRID", _mh)
     # 17. private order stream (informational: hints / health log only)
     try:
         from src import l5_btc5m_order_stream as OS

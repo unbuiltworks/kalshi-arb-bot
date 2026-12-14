@@ -8,6 +8,8 @@ executor) + `L5_BTC5M_TAKER_OPEN_PARAMS` JSON:
     max_open_loss_usd Decimal, REQUIRED, > 0 and <= 0.10 (code ceiling): the opening may never be PRICED to lose
                       more than this, fees included (qty * all-in per pair - qty). It is also bounded by the
                       window's remaining loss room.
+    fee_coef_floor    Decimal, default 0.11, 0.0695..0.11: the cost check's coefficient floor (the venue's own
+                      feeCoefficient still raises it). Lower only with the owner's approval.
     deadline_s        int, default 20, 0..60: seconds after the window opens during which an opening (or a
                       light-side re-attempt) may be sent.
     retries           int, default 2, 0..3: re-attempts after the first send (a light-side top-up after an
@@ -21,9 +23,11 @@ executor) + `L5_BTC5M_TAKER_OPEN_PARAMS` JSON:
 Anything malformed or out of range is INVALID: the executor then sends no taker opening and the lane runs its
 maker path, logged REFUSED:PARAMS_INVALID.
 
-The economics here never assume a rebate or reward. Fees are the taker fee of `pmus_q1_executor.taker_fee` (the
-function the taker completion path prices with) and, when larger, the executor's ledger estimate at the venue
-coefficient (L5_BTC5M_TAKER_FEE_COEF_FLOOR, else 0.11) rounded up to the cent; the larger is charged.
+The economics here never assume a rebate or reward. Every leg is charged coef * q * p * (1 - p) rounded UP to the
+cent, coef = max(fee_coef_floor (default 0.11), L5_BTC5M_TAKER_FEE_COEF_FLOOR when set, the market object's own
+feeCoefficient when the step book carries it). Which coefficient the venue actually charges is NOT assumed: the
+TAKER_OPEN line logs the market coefficient, the formula fee at it and at the check coefficient, the venue's
+gross fee and every fee/rebate field the venue returns, separately.
 """
 from __future__ import annotations
 
@@ -44,7 +48,10 @@ MAX_OPEN_LOSS_CEILING = D("0.10")
 DEADLINE_DEFAULT, DEADLINE_MAX = 20, 60
 RETRIES_DEFAULT, RETRIES_MAX = 2, 3
 MAX_QTY_DEFAULT, MAX_QTY_MIN, MAX_QTY_MAX = D("0.50"), D("0.01"), D("2.00")
-KEYS = ("pair_cap", "max_open_loss_usd", "deadline_s", "retries", "max_qty", "h2_completion")
+KEYS = ("pair_cap", "max_open_loss_usd", "deadline_s", "retries", "max_qty", "h2_completion", "fee_coef_floor")
+#: the cost check's fee coefficient floor: default 0.11 (conservative); an owner-approved value may lower it to
+#: no less than 0.0695 without a code change. The venue's own feeCoefficient still raises it when higher.
+FEE_COEF_FLOOR_MIN, FEE_COEF_FLOOR_MAX = D("0.0695"), D("0.11")
 
 #: outcomes of one attempt (the TAKER_OPEN line)
 BOTH, ASYM, NONE = "BOTH", "ASYM", "NONE"
@@ -100,6 +107,10 @@ def config(env: Optional[Mapping[str, str]] = None) -> Any:
     if not isinstance(h2, bool):
         return INVALID
     out["h2_completion"] = h2
+    fc = _dec(doc.get("fee_coef_floor", "0.11"))
+    if fc is None or not FEE_COEF_FLOOR_MIN <= fc <= FEE_COEF_FLOOR_MAX:
+        return INVALID
+    out["fee_coef_floor"] = fc
     return out
 
 
@@ -162,12 +173,10 @@ def walk(levels: List[Tuple[D, D]], qty: D, haircut: D) -> Optional[Dict[str, D]
 
 
 def leg_fee(px: D, qty: D, coef: D) -> D:
-    """Charged taker fee for `qty` at `px`: the larger of the verified schedule fee
-    (`pmus_q1_executor.taker_fee`, per contract) and the ledger's estimate at `coef`, rounded up to the cent."""
-    from src import pmus_q1_executor as _q1
-    sched = _q1.taker_fee(px) * qty
-    est = (coef * qty * px * (ONE - px)).quantize(CENT, rounding=ROUND_CEILING)
-    return max(sched, est)
+    """Charged taker fee for `qty` at `px` at the cost check's coefficient `coef`, rounded UP to the cent. At the
+    default coefficient (0.11) this is never below the schedule fee of `pmus_q1_executor.taker_fee`; the
+    coefficient alone decides, so an owner-approved `fee_coef_floor` takes effect without a code change."""
+    return (coef * qty * px * (ONE - px)).quantize(CENT, rounding=ROUND_CEILING)
 
 
 def worst_fee(lo: D, hi: D, qty: D, coef: D) -> D:
@@ -285,10 +294,11 @@ def plan_light(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, heavy_a
 COEF_FLOOR = D("0.11")
 
 
-def fee_coef(book: Any, configured_floor: Optional[D] = None) -> D:
-    """The CONSERVATIVE taker coefficient: max(0.11, L5_BTC5M_TAKER_FEE_COEF_FLOOR when set, the venue-reported
-    market fee coefficient when the step book carries one). Fees are then rounded UP to the cent."""
-    c = COEF_FLOOR
+def fee_coef(book: Any, configured_floor: Optional[D] = None, base: Optional[D] = None) -> D:
+    """The CONSERVATIVE taker coefficient: max(base -- the params' fee_coef_floor, default 0.11 --,
+    L5_BTC5M_TAKER_FEE_COEF_FLOOR when set, the venue-reported market fee coefficient when the step book carries
+    one). Fees are then rounded UP to the cent."""
+    c = COEF_FLOOR if base is None else D(str(base))
     if configured_floor is not None and configured_floor > c:
         c = configured_floor
     if isinstance(book, Mapping):

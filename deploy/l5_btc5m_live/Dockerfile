@@ -117,6 +117,8 @@ COPY src/l5_inventory_decision.py src/l5_inventory_decision.py
 COPY src/l5_residual_phase.py src/l5_residual_phase.py
 COPY src/pmus_ws_evidence_recorder.py src/pmus_ws_evidence_recorder.py
 #: the taker opening pair planner (L5_BTC5M_TAKER_OPEN, default OFF), read
-#: lazily by the executor and the runner; imports pmus_q1_executor, shipped above
+#: lazily by the executor and the runner (no src imports)
 COPY src/l5_btc5m_taker_open.py src/l5_btc5m_taker_open.py
+#: the maker-first hybrid M (L5_BTC5M_MAKER_HYBRID, default OFF), read lazily
+COPY src/l5_btc5m_maker_hybrid.py src/l5_btc5m_maker_hybrid.py
 CMD ["python3", "-u", "-m", "src.l5_btc5m_runner"]

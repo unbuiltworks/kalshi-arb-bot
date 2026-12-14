@@ -530,7 +530,7 @@ def clear_latch(*, raw: Any, now: Any, safe: Any,
 #: names its reason (see `may_submit`). Spelled here rather than imported:
 #: this module may not import the executor.
 CROSSING_REASONS = ("STRADDLE_COMPLETION", "STRADDLE_RECOVERY",
-                    "TAKER_OPEN_PAIR")
+                    "TAKER_OPEN_PAIR", "TAKER_OPEN_COMPLETE")
 
 
 def may_submit(*, market: Any, strategy: Any, post_only: Any,
@@ -544,8 +544,9 @@ def may_submit(*, market: Any, strategy: Any, post_only: Any,
     `reason` (default None: unchanged behaviour) is passed only by a lane
     running the default-OFF taker opening (L5_BTC5M_TAKER_OPEN=YES). When
     given, a non-post-only order is admitted only for a reason in
-    `CROSSING_REASONS` -- the existing completion/recovery crosses and the
-    new TAKER_OPEN_PAIR -- and still only under `taker_allowed`.
+    `CROSSING_REASONS` -- the existing completion/recovery crosses, the
+    TAKER_OPEN_PAIR and the maker-first hybrid's TAKER_OPEN_COMPLETE
+    fallback -- and still only under `taker_allowed`.
 
     Every exposure figure is passed IN, already including resting orders
     and held inventory, because a caller that computed its own could not

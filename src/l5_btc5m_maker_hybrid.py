@@ -1,0 +1,657 @@
+"""BTC5m MAKER-FIRST HYBRID ("M"). DEFAULT OFF; pure, no I/O.
+
+`L5_BTC5M_MAKER_HYBRID` (exact "YES" enables; anything else, or unset, is OFF and the executor reads nothing
+here) + `L5_BTC5M_MAKER_HYBRID_PARAMS` JSON (every key optional; unknown keys, malformed or out-of-range values
+make the whole document INVALID: the executor then places NOTHING new through this mode -- fail closed):
+
+  OPENING
+    open_ticks_below      int, default 2, 0..5: each side's opening post-only BUY rests this many ticks below
+                          that side's REFERENCE: its mid, or its best bid when the spread is one tick (a mid
+                          then sits on the half cent); rounded DOWN to the cent; never at or above its ask.
+    open_band             [lo, hi], default ["0.40","0.60"]: an opening only while BOTH sides' mids are inside.
+    open_qty              Decimal, default 0.50, 0.01..2.00 (reduced until the worst case passes, or none).
+    open_by_s             int, default 60, 0..240: no opening later in the window.
+  ACCUMULATION (lone post-only legs; never atomic pairs, never a required profitable pair)
+    ladder_mode           "CYCLE" (default) | "INVENTORY" | "FIXED" | "BOTH" | "OFF".
+                          CYCLE (continuous accumulation all window, `cycle_plan`): BALANCED (no side holds
+                          >= 0.01 unmatched) and t <= ladder_until_s -> an INITIATING pair of post-only bids,
+                          one a side at its best bid - init_ticks (never at/above its ask), cycle_qty each,
+                          only if the worst case with BOTH filling on the losing side (plus everything held
+                          and outstanding) stays inside every hard limit and the retention rule; IMBALANCED
+                          (one side holds U unmatched at FIFO avg a) -> the light side's bid is replaced by
+                          COMPLETION RUNGS at min(light best bid, floor_cent(1 - a - fee - margin_k)) for
+                          margins `rung_margins`, total rung qty <= U (resting light bids included), re-priced
+                          every step; no initiating bid while U >= 0.01 -- stacking on the heavy side only via
+                          LADDER-DOWN adds (below). Rungs run to the window end; the cutoff (ladder_until_s,
+                          default 285 s) stops initiation and ladder-down only. Every block is logged
+                          (CYCLE_BLOCKED:<WINDOW_LOSS|UNMATCHED|PER_SIDE|EXPOSURE|RETENTION|CUTOFF|SLOTS|BOOK>).
+                          With the taker fallback on, the OPENING's own light leg is kept for the fallback to
+                          manage; without it, CYCLE rungs replace it too.
+                          INVENTORY: (a) COMPLETE: on a side whose opposite holds UNMATCHED shares (FIFO ledger),
+                          a bid at <= 1 - opposite unmatched avg - fee - margin (and at or below that side's best
+                          bid) for at most the uncovered quantity; (b) RE-ENTRY: on a side with no unmatched
+                          shares, a bid at min(its opening price, its best bid) when that price + the opposite
+                          best bid + fees <= 1 - margin (a new pair can form at a discount).
+                          FIXED: the `ladder` levels below each side's best bid where level + fee + (opposite
+                          unmatched avg, else opposite best bid) <= 1 - margin. BOTH: all. OFF: no
+                          accumulation (the opening's own legs are kept; that is config "B").
+    ladder                list, default ["0.40","0.35","0.30","0.25","0.20"]: cent grid, 0.01..0.98,
+                          strictly descending, 1..10 entries.
+    level_qty             Decimal, default 0.50, 0.01..2.00: shares per accumulation bid.
+    margin                Decimal, default 0.02, 0..0.20.
+    ladder_until_s        int, default 285, 0..295: the add cutoff -- no initiation, ladder-down or other new
+                          accumulation bid later (completions continue to the window end).
+    init_ticks            int, default 2, 0..5: CYCLE initiation distance below each side's best bid.
+    cycle_qty             Decimal, default 0.50, 0.01..2.00: shares per initiating leg.
+    rung_margins          list, default ["0.02","0.06","0.12"]: 1..5 ascending cent-grid margins, 0..0.50.
+    ld_step               int, default 3, 1..10: LADDER-DOWN on the heavy side H only at p <= H's unmatched avg
+                          minus this many ticks (and at or below H's best bid).
+    ld_min_remaining_s    int, default 60, 0..300: no ladder-down with less time left in the window.
+    ld_max_reversal_ticks int, default 15, 1..50: no ladder-down unless the completion target after it
+                          (1 - new unmatched avg - fee - min rung margin) is within this many ticks of the light
+                          side's best bid -- never buying the losing side blindly.
+    ld_max_adds           int or null, default null, 0..10: the most LADDER-DOWN adds per incomplete cycle
+                          (0 = no ladder-down). An add counts once its order has filled (any qty) and is no
+                          longer resting; a resting add is kept. null = no count limit (only the gates and
+                          limits above bound it). When reached: CYCLE_BLOCKED:LD_MAX_ADDS.
+    tk_late_s, tk_move_ticks  ints, default 30 / 5: with D, the existing profit-locking taker completion is
+                          tried only when < tk_late_s seconds remain OR the light side's best bid has moved >=
+                          tk_move_ticks above our highest resting completion rung.
+    reprice_ticks         int, default 1, 0..5: a resting bid within this many ticks of the wanted price is kept
+                          (patience); further away it is withdrawn by exact id and re-proposed only after the
+                          cancel is confirmed (the set step's cancel-before-replace).
+    Every candidate is ranked by locked value per $ of ADDED worst-case window loss, with EVERY resting order
+    filling on the losing side, and admitted only inside the unchanged limits (window loss, unmatched, per
+    side, exposure) and the order-slot bound.
+  PROFIT PROTECTION (once the filled inventory's high water is > 0)
+    retention             "SPLIT_BUDGET" (default) | "STRICT" (src/l5_btc5m_dynamic_inventory.retention).
+    retain_frac           Decimal, default 0.5, 0..1.
+    inventory_risk_budget "AUTO" (default) | Decimal 0..0.50: AUTO = the worst-case cost of ONE initiating cycle
+                          at the current book and cycle_qty (cycle_qty * the dearer initiating price), so
+                          protection never silently stalls cycling; DI caps it so protected - budget >=
+                          -window_loss (the existing limit). Below 0 high water nothing is protected (an
+                          unprofitable opening never blocks the cycles; only the hard limits gate).
+  TAKER FALLBACK (only with `L5_BTC5M_MAKER_OPEN_TAKER_FALLBACK`=YES, its own owner switch; reason
+  TAKER_OPEN_COMPLETE), evaluated EVERY step of the opening phase and logged with its inputs and verdict:
+    fallback_pair_cap     Decimal, default 1.02, 0.90..1.06: ACTUAL heavy avg + walked light limit <= this.
+    fallback_max_loss_usd Decimal, default 0.10, (0, 0.10]: opening loss incl. all fees <= this (and <= room).
+    fb_move_ticks         int, default 3, 1..20: cross when the light side's best bid is this many ticks above
+                          our resting light bid ...
+    fb_wait_s             int, default 20, 0..240: ... or this long after the heavy side's first fill.
+    fallback_deadline_s   int, default 120, 0..240.   fallback_retries  int, default 1, 0..3.
+    fee_coef_floor        Decimal, default 0.11, 0.0695..0.11: the fallback's cost-check fee coefficient floor
+                          (the market's own feeCoefficient still raises it); lower only with owner approval.
+  D
+    completion            bool, default false: + the EXISTING selective taker completion (STRADDLE_COMPLETION,
+                          profit-locking >= its min margin, under its own three switches) throughout the window.
+  LAST RESORT (opt-in; never the default opening)
+    taker_pair_last_resort bool, default false: when NEITHER maker opening leg has filled by last_resort_after_s
+                          and the window is still flat, both maker legs are withdrawn by exact id (confirmed
+                          terminal) and the H1 taker opening pair runs under ALL its own gates and caps (it needs
+                          L5_BTC5M_TAKER_OPEN=YES with valid params; its deadline_s counts from
+                          last_resort_after_s). At most one maker opening per window when it is on.
+    last_resort_after_s   int, default 45, 0..120 (window seconds).
+
+PAIR LEDGER (`pair_ledger`): FIFO BY ORDER. Each order's filled quantity is one lot at its average all-in price
+(fill price + its fee per share); lots are ordered by order creation time (ties by client order id); the oldest
+open UP lot is matched with the oldest open DOWN lot for min(remaining) shares, repeatedly. A share is in at
+most one pair by construction. It is accounting over the durable ledger, recomputed from it; the decision
+engine is the window's full settlement payoff vector, not any single pair. `classify` labels each NEW fill
+quantity, at the step it is first seen, COMPLETING (it pairs opposite unmatched shares held before it) or
+CREATING (new unmatched inventory).
+
+Nothing here assumes a rebate or reward.
+"""
+from __future__ import annotations
+
+import json
+import os
+from decimal import Decimal as D, InvalidOperation, ROUND_DOWN, ROUND_FLOOR
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+
+ENV = "L5_BTC5M_MAKER_HYBRID"
+PARAMS_ENV = "L5_BTC5M_MAKER_HYBRID_PARAMS"
+FALLBACK_ENV = "L5_BTC5M_MAKER_OPEN_TAKER_FALLBACK"
+FALLBACK_REASON = "TAKER_OPEN_COMPLETE"
+INVALID = "INVALID"
+UP, DOWN, SIDES = "UP", "DOWN", ("UP", "DOWN")
+ZERO, ONE, CENT = D("0"), D("1"), D("0.01")
+MIN_QTY = D("0.01")
+
+KIND_OPEN, KIND_COMPLETE, KIND_REENTRY, KIND_FIXED = "MH_OPEN", "MH_COMPLETE", "MH_REENTRY", "MH_FIXED"
+KIND_INIT, KIND_RUNG, KIND_LADDER_DOWN = "MH_INIT", "MH_RUNG", "MH_LADDER_DOWN"
+LADDER_MODES = ("CYCLE", "INVENTORY", "FIXED", "BOTH", "OFF")
+RETENTIONS = ("SPLIT_BUDGET", "STRICT")
+COMPLETING, CREATING = "COMPLETING", "CREATING"
+
+DEFAULTS: Dict[str, Any] = {
+    "open_ticks_below": 2, "open_band": [D("0.40"), D("0.60")], "open_qty": D("0.50"), "open_by_s": 60,
+    "ladder_mode": "CYCLE", "init_ticks": 2, "cycle_qty": D("0.50"),
+    "rung_margins": [D("0.02"), D("0.06"), D("0.12")],
+    "ld_step": 3, "ld_min_remaining_s": 60, "ld_max_reversal_ticks": 15, "ld_max_adds": None, "tk_late_s": 30, "tk_move_ticks": 5,
+    "ladder": [D("0.40"), D("0.35"), D("0.30"), D("0.25"), D("0.20")],
+    "level_qty": D("0.50"), "margin": D("0.02"), "ladder_until_s": 285, "reprice_ticks": 1,
+    "retention": "SPLIT_BUDGET", "retain_frac": D("0.5"), "inventory_risk_budget": "AUTO",
+    "fallback_pair_cap": D("1.02"), "fallback_max_loss_usd": D("0.10"),
+    "fb_move_ticks": 3, "fb_wait_s": 20, "fallback_deadline_s": 120, "fallback_retries": 1,
+    "completion": False, "fee_coef_floor": D("0.11"),
+    "taker_pair_last_resort": False, "last_resort_after_s": 45}
+_INTS = {"open_ticks_below": (0, 5), "init_ticks": (0, 5), "ld_step": (1, 10), "ld_min_remaining_s": (0, 300),
+         "ld_max_reversal_ticks": (1, 50), "tk_late_s": (0, 300), "tk_move_ticks": (1, 20), "open_by_s": (0, 240), "ladder_until_s": (0, 295), "reprice_ticks": (0, 5),
+         "fb_move_ticks": (1, 20), "fb_wait_s": (0, 240), "fallback_deadline_s": (0, 240),
+         "fallback_retries": (0, 3), "last_resort_after_s": (0, 120)}
+#: (lo, hi, lo exclusive, cent grid)
+_DECS = {"open_qty": (D("0.01"), D("2.00"), False, True), "level_qty": (D("0.01"), D("2.00"), False, True),
+         "margin": (ZERO, D("0.20"), False, True), "cycle_qty": (D("0.01"), D("2.00"), False, True), "fallback_pair_cap": (D("0.90"), D("1.06"), False, True),
+         "fallback_max_loss_usd": (ZERO, D("0.10"), True, True), "retain_frac": (ZERO, ONE, False, False),
+         "fee_coef_floor": (D("0.0695"), D("0.11"), False, False)}
+
+
+def on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(ENV) or "") == "YES"
+
+
+def fallback_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return on(env) and (env.get(FALLBACK_ENV) or "") == "YES"
+
+
+def _dec(x: Any) -> Optional[D]:
+    if isinstance(x, bool) or x is None:
+        return None
+    try:
+        v = D(str(x))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return v if v.is_finite() else None
+
+
+def floor_cent(x: D) -> D:
+    return x.quantize(CENT, rounding=ROUND_FLOOR)
+
+
+def config(env: Optional[Mapping[str, str]] = None) -> Any:
+    """None when the flag is not exactly YES; INVALID; or the params dict (defaults filled)."""
+    env = os.environ if env is None else env
+    if not on(env):
+        return None
+    raw = (env.get(PARAMS_ENV) or "").strip()
+    try:
+        doc = json.loads(raw) if raw else {}
+    except ValueError:
+        return INVALID
+    if not isinstance(doc, dict) or set(doc) - set(DEFAULTS):
+        return INVALID
+    out = dict(DEFAULTS)
+    for k, (lo, hi) in _INTS.items():
+        if k in doc:
+            v = doc[k]
+            if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+                return INVALID
+            out[k] = v
+    for k, (lo, hi, open_lo, grid) in _DECS.items():
+        if k in doc:
+            v = _dec(doc[k])
+            if v is None or (grid and v % CENT != 0) or v > hi or v < lo or (open_lo and v <= lo):
+                return INVALID
+            out[k] = v
+    if "ld_max_adds" in doc:
+        v = doc["ld_max_adds"]
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 10):
+            return INVALID
+        out["ld_max_adds"] = v
+    if "inventory_risk_budget" in doc:
+        v = doc["inventory_risk_budget"]
+        if v != "AUTO":
+            v = _dec(v)
+            if v is None or v % CENT != 0 or not ZERO <= v <= D("0.50"):
+                return INVALID
+        out["inventory_risk_budget"] = v
+    if "rung_margins" in doc:
+        rm = doc["rung_margins"]
+        if not isinstance(rm, list) or not 1 <= len(rm) <= 5:
+            return INVALID
+        xs = [_dec(x) for x in rm]
+        if any(x is None or x % CENT != 0 or not ZERO <= x <= D("0.50") for x in xs):
+            return INVALID
+        if any(a >= b for a, b in zip(xs, xs[1:])):
+            return INVALID
+        out["rung_margins"] = xs
+    if "ladder_mode" in doc:
+        if doc["ladder_mode"] not in LADDER_MODES:
+            return INVALID
+        out["ladder_mode"] = doc["ladder_mode"]
+    if "retention" in doc:
+        if doc["retention"] not in RETENTIONS:
+            return INVALID
+        out["retention"] = doc["retention"]
+    for k in ("completion", "taker_pair_last_resort"):
+        if k in doc:
+            if not isinstance(doc[k], bool):
+                return INVALID
+            out[k] = doc[k]
+    if "open_band" in doc:
+        b = doc["open_band"]
+        if not isinstance(b, list) or len(b) != 2:
+            return INVALID
+        lo, hi = _dec(b[0]), _dec(b[1])
+        if lo is None or hi is None or lo % CENT or hi % CENT or not D("0.05") <= lo < hi <= D("0.95"):
+            return INVALID
+        out["open_band"] = [lo, hi]
+    if "ladder" in doc:
+        lv = doc["ladder"]
+        if not isinstance(lv, list) or not 1 <= len(lv) <= 10:
+            return INVALID
+        xs = [_dec(x) for x in lv]
+        if any(x is None or x % CENT != 0 or not D("0.01") <= x <= D("0.98") for x in xs):
+            return INVALID
+        if any(a <= b for a, b in zip(xs, xs[1:])):
+            return INVALID
+        out["ladder"] = xs
+    return out
+
+
+def mode_label(cfg: Any, env: Optional[Mapping[str, str]] = None) -> str:
+    if cfg is None:
+        return "OFF"
+    if cfg == INVALID:
+        return INVALID
+    lab = ("M" if cfg["ladder_mode"] != "OFF" else "B") + ":" + cfg["ladder_mode"]
+    if fallback_on(env):
+        lab += "+FALLBACK"
+    if cfg.get("completion"):
+        lab += "+COMPLETION"
+    if cfg.get("taker_pair_last_resort"):
+        lab += "+H1_LAST_RESORT"
+    return lab
+
+
+def fallback_cfg(cfg: Mapping[str, Any]) -> Dict[str, Any]:
+    """The fallback's params in the shape `l5_btc5m_taker_open.plan_light` prices with."""
+    return {"pair_cap": cfg["fallback_pair_cap"], "max_open_loss_usd": cfg["fallback_max_loss_usd"]}
+
+
+def cycle_budget(cfg: Mapping[str, Any], book: Any) -> D:
+    """The worst-case cost of ONE initiating cycle now: cycle_qty * the dearer initiating price (one leg filling
+    on the losing side). 0.99 * cycle_qty when the book is unreadable (the most it can be)."""
+    qs = quotes(book)
+    if qs is None:
+        return cfg["cycle_qty"] * D("0.99")
+    px = max(max(CENT, qs[s]["bid"] - CENT * cfg["init_ticks"]) for s in SIDES)
+    return (cfg["cycle_qty"] * px).quantize(CENT, rounding=ROUND_FLOOR)
+
+
+def retention_cfg(cfg: Mapping[str, Any], book: Any = None) -> Dict[str, Any]:
+    """The dynamic-inventory retention config M's whole outstanding set is held to (DI.set_ok)."""
+    irb = cfg["inventory_risk_budget"]
+    if irb == "AUTO":
+        irb = cycle_budget(cfg, book)
+    return {"retention": cfg["retention"], "retain_frac": cfg["retain_frac"],
+            "inventory_risk_budget": irb, "engine": False, "maker_hybrid": True}
+
+
+# ---------------------------------------------------------------- book
+
+def quotes(book: Any) -> Optional[Dict[str, Dict[str, D]]]:
+    """{side: {bid, ask, mid}} in each side's own terms (DOWN bid = 1 - UP ask), or None (not two-sided)."""
+    if not isinstance(book, Mapping):
+        return None
+    b, a = _dec(book.get("bid")), _dec(book.get("ask"))
+    if b is None or a is None or not ZERO < b < a < ONE:
+        return None
+    m = (b + a) / 2
+    return {UP: {"bid": b, "ask": a, "mid": m}, DOWN: {"bid": ONE - a, "ask": ONE - b, "mid": ONE - m}}
+
+
+def side_bids(book: Any) -> Optional[Dict[str, D]]:
+    q = quotes(book)
+    return None if q is None else {s: q[s]["bid"] for s in SIDES}
+
+
+# ---------------------------------------------------------------- pair ledger
+
+def pair_ledger(lots: List[Mapping[str, Any]]) -> Dict[str, Any]:
+    """FIFO-by-order pair ledger. `lots`: [{id, side, qty, cost (all-in incl. fee), t}] in any order.
+    Returns pairs [{up, down, qty, cost_per_pair}], matched/unmatched {side: {qty, cost}} and per-lot use."""
+    rows = sorted((dict(l_) for l_ in lots if l_.get("side") in SIDES and (_dec(l_.get("qty")) or ZERO) > 0),
+                  key=lambda l_: (str(l_.get("t") or ""), str(l_.get("id") or "")))
+    q: Dict[str, List[Dict[str, Any]]] = {UP: [], DOWN: []}
+    for r in rows:
+        qty = _dec(r["qty"])
+        unit = (_dec(r.get("cost")) or ZERO) / qty
+        q[r["side"]].append({"id": r.get("id"), "left": qty, "qty": qty, "unit": unit})
+    pairs = []
+    i = j = 0
+    while i < len(q[UP]) and j < len(q[DOWN]):
+        u, d = q[UP][i], q[DOWN][j]
+        m = min(u["left"], d["left"])
+        if m > 0:
+            pairs.append({"up": u["id"], "down": d["id"], "qty": m, "cost_per_pair": u["unit"] + d["unit"]})
+            u["left"] -= m
+            d["left"] -= m
+        if u["left"] <= 0:
+            i += 1
+        if d["left"] <= 0:
+            j += 1
+    matched = {s: {"qty": ZERO, "cost": ZERO} for s in SIDES}
+    unmatched = {s: {"qty": ZERO, "cost": ZERO} for s in SIDES}
+    use = {}
+    for s in SIDES:
+        for l_ in q[s]:
+            used = l_["qty"] - l_["left"]
+            matched[s]["qty"] += used
+            matched[s]["cost"] += used * l_["unit"]
+            unmatched[s]["qty"] += l_["left"]
+            unmatched[s]["cost"] += l_["left"] * l_["unit"]
+            use[l_["id"]] = {"side": s, "qty": l_["qty"], "paired": used, "unpaired": l_["left"],
+                             "unit": l_["unit"]}
+    return {"rule": "FIFO_BY_ORDER", "pairs": pairs, "matched": matched, "unmatched": unmatched, "lots": use}
+
+
+def ledger_doc(pl: Mapping[str, Any]) -> Dict[str, Any]:
+    """JSON-safe summary for telemetry."""
+    f = lambda d_: {s: {k: str(v) for k, v in d_[s].items()} for s in SIDES}   # noqa: E731
+    return {"rule": pl["rule"], "pairs": [{"up": p["up"], "down": p["down"], "qty": str(p["qty"]),
+                                            "cost_per_pair": str(p["cost_per_pair"].quantize(D("0.0001")))}
+                                           for p in pl["pairs"]],
+            "matched": f(pl["matched"]), "unmatched": f(pl["unmatched"])}
+
+
+def classify(prior_lots: List[Mapping[str, Any]], side: str, delta: D) -> Dict[str, D]:
+    """Split a NEW fill of `delta` shares on `side` by the ledger BEFORE it: the part that pairs opposite
+    unmatched shares then held is COMPLETING, the rest CREATING (new unmatched inventory)."""
+    opp = DOWN if side == UP else UP
+    un = pair_ledger(prior_lots)["unmatched"][opp]["qty"]
+    c = min(delta, un)
+    return {COMPLETING: c, CREATING: delta - c}
+
+
+# ---------------------------------------------------------------- proposal
+
+RiskFn = Callable[[List[Dict[str, Any]]], Tuple[bool, Optional[D], Any]]
+
+
+def _leg(side: str, px: D, qty: D, kind: str, **kw: Any) -> Dict[str, Any]:
+    return dict({"side": side, "price": px, "qty": qty, "post_only": True, "kind": kind}, **kw)
+
+
+def opening_prices(cfg: Mapping[str, Any], book: Any) -> Tuple[Optional[Dict[str, D]], Dict[str, Any]]:
+    """Each side's opening bid: reference (mid; best bid when the spread is one tick) - open_ticks_below,
+    floored to the cent; None (with why) outside the band, on an unreadable book or at/above the ask."""
+    qs = quotes(book)
+    if qs is None:
+        return None, {"why": "BOOK_UNREADABLE"}
+    lo, hi = cfg["open_band"]
+    tr: Dict[str, Any] = {"mid": {s: str(qs[s]["mid"]) for s in SIDES}, "band": [str(lo), str(hi)]}
+    if not all(lo <= qs[s]["mid"] <= hi for s in SIDES):
+        return None, dict(tr, why="OUTSIDE_OPEN_BAND")
+    one_tick = qs[UP]["ask"] - qs[UP]["bid"] <= CENT
+    px = {}
+    for s in SIDES:
+        ref = qs[s]["bid"] if one_tick else qs[s]["mid"]
+        px[s] = floor_cent(ref - CENT * cfg["open_ticks_below"])
+        if px[s] < CENT or px[s] >= qs[s]["ask"]:
+            return None, dict(tr, why="OPEN_PRICE_INVALID")
+    tr.update(reference="BEST_BID_ONE_TICK_SPREAD" if one_tick else "MID", open_px={s: str(px[s]) for s in SIDES})
+    return px, tr
+
+
+def opening(*, cfg: Mapping[str, Any], book: Any, risk_fn: RiskFn) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """The flat window's opening: one post-only BUY a side at `opening_prices`, at the largest quantity <=
+    open_qty (cent grid) whose window worst case passes `risk_fn`; both or neither."""
+    px, tr = opening_prices(cfg, book)
+    if px is None:
+        return [], tr
+    lo, hi = 1, int(cfg["open_qty"] / CENT)
+    best, last = None, None
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        q = CENT * mid
+        legs = [_leg(s, px[s], q, KIND_OPEN) for s in SIDES]
+        ok, worst, det = risk_fn(legs)
+        if ok:
+            best, lo = (legs, worst), mid + 1
+        else:
+            last, hi = det, mid - 1
+    if best is None:
+        return [], dict(tr, why="OPEN_WINDOW_RISK", risk=last)
+    tr.update(open_qty=str(best[0][0]["qty"]), worst_loss_usd=None if best[1] is None else str(best[1]))
+    return best[0], tr
+
+
+def candidates(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any], open_px: Mapping[str, Any],
+               covered: Mapping[str, D], fee: D) -> Tuple[List[Tuple[D, Dict[str, Any]]], Dict[str, Any]]:
+    """Lone accumulation bids (value, leg) for the ladder mode. `covered`: shares already bid per side by legs
+    that are kept regardless (the opening's own resting legs)."""
+    qs = quotes(book)
+    if qs is None:
+        return [], {"why": "BOOK_UNREADABLE"}
+    mode, cap = cfg["ladder_mode"], ONE - cfg["margin"]
+    out: List[Tuple[D, Dict[str, Any]]] = []
+    if mode == "OFF":
+        return out, {"mode": mode}
+    for s in SIDES:
+        o = DOWN if s == UP else UP
+        bid, bid_o = qs[s]["bid"], qs[o]["bid"]
+        uq = unmatched[o]["qty"]
+        avg_o = unmatched[o]["cost"] / uq if uq > 0 else None
+        if mode in ("INVENTORY", "BOTH"):
+            gap = (uq - covered.get(s, ZERO)).quantize(CENT, rounding=ROUND_DOWN)
+            if avg_o is not None and gap >= MIN_QTY:
+                px = min(floor_cent(ONE - avg_o - fee - cfg["margin"]), bid)
+                if px >= CENT:
+                    q = min(cfg["level_qty"], gap)
+                    out.append(((ONE - px - fee - avg_o) * q, _leg(
+                        s, px, q, KIND_COMPLETE, pair_ref="UNMATCHED_%s_AVG" % o, ref_px=str(avg_o),
+                        pair_cost=str(px + fee + avg_o))))
+            op = _dec(open_px.get(s))
+            if unmatched[s]["qty"] < MIN_QTY and op is not None:
+                px = min(op, bid)
+                if px >= CENT and px + bid_o + 2 * fee <= cap:
+                    q = cfg["level_qty"]
+                    out.append(((ONE - px - bid_o - 2 * fee) * q, _leg(
+                        s, px, q, KIND_REENTRY, pair_ref="%s_BID" % o, ref_px=str(bid_o),
+                        pair_cost=str(px + bid_o + 2 * fee))))
+        if mode in ("FIXED", "BOTH"):
+            ref = avg_o if avg_o is not None else bid_o + fee
+            for x in cfg["ladder"]:
+                if x >= bid or x + fee + ref > cap:
+                    continue
+                q = cfg["level_qty"]
+                out.append(((ONE - x - fee - ref) * q, _leg(
+                    s, x, q, KIND_FIXED, pair_ref=("UNMATCHED_%s_AVG" % o) if avg_o is not None else "%s_BID" % o,
+                    ref_px=str(ref), pair_cost=str(x + fee + ref))))
+    return out, {"mode": mode}
+
+
+def choose(*, cands: List[Tuple[D, Dict[str, Any]]], keep: List[Dict[str, Any]], slots: int,
+           risk_fn: RiskFn) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Greedy: the admissible candidate with the most locked value per $ of ADDED worst-case window loss
+    (every resting order filling on the losing side), re-checked on the whole outstanding set, until the
+    slots or the admissible candidates run out. One bid per (side, price); one COMPLETE per side."""
+    tr: Dict[str, Any] = {"considered": len(cands), "chosen": []}
+    ok0, base, det0 = risk_fn(list(keep))
+    tr["worst_loss_before_usd"] = None if base is None else str(base)
+    if not ok0:
+        tr["why"] = "KEPT_SET_OUTSIDE_LIMITS"
+        tr["breach"] = det0
+        return [], tr
+    chosen: List[Dict[str, Any]] = []
+    cands = list(cands)
+    while cands and slots > 0:
+        best = None
+        for val, leg in cands:
+            if val <= 0:
+                continue
+            ok, worst, _det = risk_fn(list(keep) + chosen + [leg])
+            if not ok:
+                continue
+            d_ = max(CENT / 10, (worst or ZERO) - (base or ZERO))
+            score = val / d_
+            if best is None or score > best[0]:
+                best = (score, val, leg, worst)
+        if best is None:
+            break
+        score, val, leg, worst = best
+        chosen.append(leg)
+        slots -= 1
+        base = worst
+        tr["chosen"].append({"side": leg["side"], "price": str(leg["price"]), "qty": str(leg["qty"]),
+                             "kind": leg["kind"], "pair_cost": leg.get("pair_cost"),
+                             "locked_value_usd": str(val), "score": str(score.quantize(D("0.0001"))),
+                             "worst_loss_after_usd": None if worst is None else str(worst)})
+        cands = [(v, l_) for v, l_ in cands
+                 if (l_["side"], l_["price"]) != (leg["side"], leg["price"])
+                 and not (l_["kind"] == KIND_COMPLETE and leg["kind"] == KIND_COMPLETE
+                          and l_["side"] == leg["side"])]
+    tr["worst_loss_after_usd"] = None if base is None else str(base)
+    return chosen, tr
+
+
+def fallback_trigger(*, cfg: Mapping[str, Any], book: Any, light: str, resting_px: List[D],
+                     elapsed_s: Optional[D]) -> Tuple[bool, Dict[str, Any]]:
+    """Whether the missing light leg should now be bought as a taker (cost checks are separate):
+    moved_ticks (light best bid above our highest resting light bid, in ticks) >= fb_move_ticks, OR elapsed
+    since the heavy side's first fill >= fb_wait_s."""
+    bids = side_bids(book)
+    doc: Dict[str, Any] = {"elapsed_s": None if elapsed_s is None else str(elapsed_s),
+                           "fb_move_ticks": cfg["fb_move_ticks"], "fb_wait_s": cfg["fb_wait_s"]}
+    if bids is None:
+        return False, dict(doc, why="BOOK_UNREADABLE")
+    mv = None
+    if resting_px:
+        mv = int(((bids[light] - max(resting_px)) / CENT).to_integral_value(rounding=ROUND_FLOOR))
+    doc.update(light_bid=str(bids[light]), resting_px=str(max(resting_px)) if resting_px else None,
+               moved_ticks=mv)
+    by_move = mv is not None and mv >= cfg["fb_move_ticks"]
+    by_wait = elapsed_s is not None and elapsed_s >= D(cfg["fb_wait_s"])
+    doc.update(by_move=by_move, by_wait=by_wait)
+    return by_move or by_wait, doc
+
+
+def _blocked(det: Any) -> str:
+    """The first named reason in a risk_fn refusal, for CYCLE_BLOCKED:<why>."""
+    if isinstance(det, (list, tuple)) and det:
+        w = str(det[0])
+        return "RETENTION" if w in ("RESERVE", "RETENTION") else w
+    return str(det or "RISK")
+
+
+def completion_due_by_time(cfg: Mapping[str, Any], t_in_window_s: Any) -> bool:
+    """D's taker completion timing: fewer than tk_late_s seconds left in the 300 s window."""
+    t = _dec(t_in_window_s)
+    return t is not None and D("300") - t < D(cfg["tk_late_s"])
+
+
+def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any], covered: Mapping[str, D],
+               fee: D, initiate_ok: bool, remaining_s: Optional[D], slots: int, risk_fn: RiskFn,
+               keep: List[Dict[str, Any]], ld_adds: int = 0) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """CYCLE mode: the wanted NEW legs beside `keep` (legs kept regardless), and the refused alternatives.
+
+    BALANCED: an initiating pair (both or none). IMBALANCED (heavy side H holds U unmatched at FIFO avg a):
+    completion rungs on the light side (total <= U - covered), and at most ONE LADDER-DOWN add on H at
+    p = min(H best bid, a - ld_step ticks), sized cycle_qty or the largest that fits, only when ALL hold: before
+    the cutoff with >= ld_min_remaining_s left; the completion target T = 1 - new avg - fee - min margin is within
+    ld_max_reversal_ticks of the light side's best bid (completion plausibly reachable); and the whole
+    outstanding set, every order filling on the losing side, stays inside every limit (`risk_fn`: window loss =
+    min payoff incl. pending, unmatched, per side, exposure, retention). No initiating bid while U >= 0.01."""
+    qs = quotes(book)
+    tr: Dict[str, Any] = {"refused": []}
+    if qs is None:
+        return [], dict(tr, state=None, blocked="CYCLE_BLOCKED:BOOK")
+    heavy = [s for s in SIDES if unmatched[s]["qty"] >= MIN_QTY]
+    if not heavy:
+        tr["state"] = "BALANCED"
+        if not initiate_ok:
+            return [], dict(tr, blocked="CYCLE_BLOCKED:CUTOFF")
+        if slots < 2:
+            return [], dict(tr, blocked="CYCLE_BLOCKED:SLOTS")
+        legs = []
+        for s in SIDES:
+            px = qs[s]["bid"] - CENT * cfg["init_ticks"]
+            if px < CENT or px >= qs[s]["ask"]:
+                return [], dict(tr, blocked="CYCLE_BLOCKED:BOOK")
+            legs.append(_leg(s, px, cfg["cycle_qty"], KIND_INIT))
+        ok, worst, det = risk_fn(list(keep) + legs)
+        tr["init"] = {"px": {l_["side"]: str(l_["price"]) for l_ in legs}, "qty": str(cfg["cycle_qty"]),
+                      "worst_loss_usd": None if worst is None else str(worst)}
+        if not ok:
+            return [], dict(tr, blocked="CYCLE_BLOCKED:%s" % _blocked(det), breach=det)
+        return legs, tr
+    h = heavy[0]
+    lt = DOWN if h == UP else UP
+    U = unmatched[h]["qty"]
+    a = unmatched[h]["cost"] / U
+    tr.update(state="IMBALANCED", heavy=h, light=lt, unmatched_qty=str(U), unmatched_avg=str(a),
+              no_new_initiation="UNMATCHED_HELD")
+    ld_time = initiate_ok and remaining_s is not None and remaining_s >= D(cfg["ld_min_remaining_s"])
+    mx = cfg.get("ld_max_adds")
+    tr["ld_adds"] = int(ld_adds)
+    tr["ld_max_adds"] = mx
+    if not ld_time:
+        tr["refused"].append({"action": "LADDER_DOWN", "why": "CUTOFF_OR_REMAINING_TIME"})
+    elif mx is not None and ld_adds >= mx:
+        ld_time = False
+        tr["refused"].append({"action": "LADDER_DOWN", "why": "LD_MAX_ADDS"})
+        tr["blocked"] = "CYCLE_BLOCKED:LD_MAX_ADDS"
+    rung_slots = max(0, slots - (1 if ld_time and slots >= 2 else 0))
+    left = (U - covered.get(lt, ZERO)).quantize(CENT, rounding=ROUND_DOWN)
+    prices = []
+    for m in cfg["rung_margins"]:
+        px = min(qs[lt]["bid"], floor_cent(ONE - a - fee - m))
+        if px >= CENT and px not in prices:
+            prices.append(px)
+    prices = prices[:rung_slots]
+    legs: List[Dict[str, Any]] = []
+    if left < MIN_QTY:
+        tr["rungs_note"] = "GAP_COVERED"
+    elif not prices:
+        tr["refused"].append({"action": "RUNGS", "why": "SLOTS" if rung_slots <= 0 else "RUNG_PRICE"})
+    else:
+        n = len(prices)
+        per = (left / n).quantize(CENT, rounding=ROUND_DOWN)
+        qtys = [per] * n
+        qtys[0] += left - per * n
+        legs = [_leg(lt, px, q, KIND_RUNG, margin=str(m), pair_cost=str(px + fee + a))
+                for px, q, m in zip(prices, qtys, cfg["rung_margins"]) if q >= MIN_QTY]
+        #: rungs only REDUCE the window's worst case; still re-checked, dropping the deepest first
+        while legs:
+            ok, worst, det = risk_fn(list(keep) + legs)
+            if ok:
+                break
+            tr["refused"].append({"action": "RUNG@%s" % legs[-1]["price"], "why": _blocked(det)})
+            legs = legs[:-1]
+    tr["rungs"] = [{"price": str(l_["price"]), "qty": str(l_["qty"]), "margin": l_["margin"]} for l_ in legs]
+    if ld_time and slots - len(legs) >= 1:
+        p = min(qs[h]["bid"], floor_cent(a - CENT * cfg["ld_step"]))
+        if p < CENT:
+            tr["refused"].append({"action": "LADDER_DOWN", "why": "PRICE_BELOW_TICK"})
+        else:
+            m_min = cfg["rung_margins"][0]
+            best, why = None, None
+            q = cfg["cycle_qty"]
+            while q >= MIN_QTY:
+                new_avg = (U * a + q * (p + fee)) / (U + q)
+                target = ONE - new_avg - fee - m_min
+                if qs[lt]["bid"] - target > CENT * cfg["ld_max_reversal_ticks"]:
+                    why = "COMPLETION_UNREACHABLE"
+                else:
+                    ld = _leg(h, p, q, KIND_LADDER_DOWN, new_unmatched_avg=str(new_avg.quantize(D("0.0001"))),
+                              completion_target=str(floor_cent(target)))
+                    ok, _w, det = risk_fn(list(keep) + legs + [ld])
+                    if ok:
+                        best = ld
+                        break
+                    why = _blocked(det)
+                q = (q / 2).quantize(CENT, rounding=ROUND_DOWN)
+            if best is not None:
+                legs.append(best)
+                tr["ladder_down"] = {"price": str(p), "qty": str(best["qty"]),
+                                     "new_unmatched_avg": best["new_unmatched_avg"],
+                                     "completion_target": best["completion_target"]}
+            else:
+                tr["refused"].append({"action": "LADDER_DOWN@%s" % p, "why": why})
+    elif ld_time:
+        tr["refused"].append({"action": "LADDER_DOWN", "why": "SLOTS"})
+    return legs, tr

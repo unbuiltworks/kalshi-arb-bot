@@ -6750,7 +6750,21 @@ class Session:
                             "campaign_stop", "h2")})}
                        if isinstance(rep, Mapping) and isinstance(
                            rep.get("taker_open"), Mapping) else {}),
+                    #: MAKER-FIRST HYBRID (L5_BTC5M_MAKER_HYBRID=YES only;
+                    #: absent otherwise: byte-identical)
+                    **({"maker_hybrid": _sle_plain(rep["maker_hybrid"])}
+                       if isinstance(rep, Mapping) and isinstance(
+                           rep.get("maker_hybrid"), Mapping) else {}),
                     **accumulation_step_fields(rep)})
+                if isinstance(rep, Mapping) and isinstance(
+                        rep.get("maker_hybrid"), Mapping) and isinstance(
+                        rep["maker_hybrid"].get("fallback"), Mapping) and \
+                        rep["maker_hybrid"]["fallback"].get("eval"):
+                    #: ONE line per fallback EVALUATION: its inputs (elapsed
+                    #: since the heavy fill, moved ticks, book, depth walk,
+                    #: all-in cost) and its verdict
+                    self._log("L5_BTC5M_MH_FALLBACK", _sle_plain(dict(
+                        rep["maker_hybrid"]["fallback"])))
                 if isinstance(rep, Mapping) and isinstance(
                         rep.get("taker_open"), Mapping) and \
                         rep["taker_open"].get("attempt"):

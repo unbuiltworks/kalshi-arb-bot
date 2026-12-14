@@ -272,6 +272,43 @@ def taker_open_vars(pair_cap=None, max_loss_usd=None, h2=False) -> dict:
     return out
 
 
+def maker_hybrid_vars(on=False, ladder_mode=None, fallback=False,
+                      completion=False, last_resort=False,
+                      ld_max_adds=None) -> dict:
+    """{} unless --maker-hybrid. M (maker-first hybrid): L5_BTC5M_MAKER_HYBRID=
+    YES + its params (defaults unless --mh-ladder-mode; D adds completion);
+    --mh-fallback adds its own owner switch L5_BTC5M_MAKER_OPEN_TAKER_FALLBACK
+    =YES; D (--mh-completion) adds the EXISTING completion-only taker
+    variables and the completion pair-cost limits. Dollar limits unchanged."""
+    if not on:
+        if (ladder_mode or fallback or completion or last_resort
+                or ld_max_adds is not None):
+            raise SystemExit("--mh-* switches need --maker-hybrid")
+        return {}
+    from src import l5_btc5m_maker_hybrid as MH
+    params = {}
+    if ladder_mode:
+        params["ladder_mode"] = ladder_mode
+    if completion:
+        params["completion"] = True
+    if last_resort:
+        params["taker_pair_last_resort"] = True
+    if ld_max_adds is not None:
+        params["ld_max_adds"] = int(ld_max_adds)
+    raw = json.dumps(params, sort_keys=True)
+    if MH.config({MH.ENV: "YES", MH.PARAMS_ENV: raw}) in (None, MH.INVALID):
+        raise SystemExit("maker hybrid params invalid")
+    out = {MH.ENV: "YES", MH.PARAMS_ENV: raw,
+           "L5_BTC5M_OPEN_PAIR_OR_SKIP": "ON",
+           "L5_BTC5M_OPEN_PAIR_PREVALIDATE": "ON"}
+    if fallback:
+        out[MH.FALLBACK_ENV] = "YES"
+    if completion:
+        out.update(TAKER_COMPLETION_VARS)
+        out.update(TAKER_OPEN_H2_PAIR_COST_VARS)
+    return out
+
+
 TAKER_OPEN_H2_PAIR_COST_VARS = {
     "L5_BTC5M_COMPLETION_PAIR_COST": "0.96",
     "L5_BTC5M_STRADDLE_MAX_COMPLETED_PAIR_COST": "0.96"}
@@ -418,7 +455,10 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           adaptive_completion=None, ac_budget_usd=None,
           release_sha=None, window_loss_usd_s1=None,
           taker_open_pair_cap=None, taker_open_max_loss_usd=None,
-          taker_open_h2: bool = False) -> dict:
+          taker_open_h2: bool = False, maker_hybrid: bool = False,
+          mh_ladder_mode=None, mh_fallback: bool = False,
+          mh_completion: bool = False,
+          mh_last_resort: bool = False, mh_ld_max_adds=None) -> dict:
     if adaptive_completion not in (None, "ALTERNATE", "ON"):
         raise SystemExit("--adaptive-completion is ALTERNATE or ON")
     if adaptive_completion and ac_budget_usd is None:
@@ -433,6 +473,18 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
     if _to_vars and selective_taker:
         raise SystemExit("--taker-open-* and --selective-taker are "
                          "exclusive (H2 is --taker-open-h2)")
+    _mh_vars = maker_hybrid_vars(maker_hybrid, mh_ladder_mode, mh_fallback,
+                                 mh_completion, mh_last_resort,
+                                 mh_ld_max_adds)
+    if _mh_vars and (selective_taker or (_to_vars and not mh_last_resort)):
+        raise SystemExit("--maker-hybrid is exclusive with --taker-open-* "
+                         "(except as --mh-taker-pair-last-resort) and "
+                         "--selective-taker (D is --mh-completion)")
+    if mh_last_resort and not _to_vars:
+        raise SystemExit("--mh-taker-pair-last-resort needs "
+                         "--taker-open-pair-cap / --taker-open-max-loss-usd")
+    #: the envelope taker grant: the taker opening, or M's fallback / D
+    _new_taker = bool(_to_vars) or mh_fallback or mh_completion
     unm = None
     if unmatched_usd is not None:
         unm = _usd("--unmatched-usd", unmatched_usd,
@@ -478,7 +530,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "strategies": [STRATEGY] + (["ACCUMULATE"] if accumulation else []),
         "series": [SERIES],
         "taker_allowed": _taker_allowed(accumulation, selective_taker,
-                                        maker_only, bool(_to_vars)),
+                                        maker_only, _new_taker),
         "max_aggregate_usd": expo,
         "max_per_market_usd": expo,
         "max_daily_loss_usd": daily,
@@ -560,6 +612,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
            {"L5_BTC5M_TAKER_COMPLETION": "NO"}),
         #: the taker opening pair (absent unless --taker-open-pair-cap)
         **_to_vars,
+        #: the maker-first hybrid (absent unless --maker-hybrid)
+        **_mh_vars,
         # the mechanical recorder prerequisite (owner #251 15:31Z)
         **({"L5_BTC5M_ACCUM_SELECTION": "FLOOR_NO_UNDERDOG_HEAVY"}
            if accum_selection else {}),
@@ -623,7 +677,32 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     failures (empty = valid)."""
     bad = []
     taker_open = pkg.get("L5_BTC5M_TAKER_OPEN") == "YES"
-    if taker_open:
+    mh_on = pkg.get("L5_BTC5M_MAKER_HYBRID") == "YES"
+    mh_completion = False
+    if mh_on:
+        from src import l5_btc5m_maker_hybrid as MH
+        _mc = MH.config({MH.ENV: "YES",
+                         MH.PARAMS_ENV: pkg.get(MH.PARAMS_ENV) or ""})
+        if _mc in (None, MH.INVALID):
+            bad.append(("maker_hybrid", None, "PARAMS_INVALID"))
+        else:
+            mh_completion = bool(_mc.get("completion"))
+            if mh_completion and any(pkg.get(k) != v for k, v in
+                                     TAKER_COMPLETION_VARS.items()):
+                bad.append(("maker_hybrid_d", None, "COMPLETION_VARS_DIFFER"))
+        if taker_open and not (_mc not in (None, MH.INVALID)
+                               and _mc.get("taker_pair_last_resort")):
+            bad.append(("maker_hybrid", None, "EXCLUSIVE_WITH_TAKER_OPEN"))
+        if (pkg.get("L5_BTC5M_OPEN_PAIR_OR_SKIP") != "ON"
+                or pkg.get("L5_BTC5M_OPEN_PAIR_PREVALIDATE") != "ON"):
+            bad.append(("maker_hybrid", None, "OPEN_PAIR_PREVALIDATE_OFF"))
+    _mh_taker = mh_on and (
+        pkg.get("L5_BTC5M_MAKER_OPEN_TAKER_FALLBACK") == "YES" or mh_completion)
+    _completion_new = mh_completion
+    #: below, `taker_open` means "a separately approved new taker grant"
+    _to_only = taker_open
+    taker_open = taker_open or _mh_taker
+    if _to_only:
         from src import l5_btc5m_taker_open as TO
         _tc = TO.config({TO.ENV: "YES",
                          TO.PARAMS_ENV: pkg.get(TO.PARAMS_ENV) or ""})
@@ -768,8 +847,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     if (not selective_taker and pkg.get("L5_BTC5M_TAKER_COMPLETION") != "NO"
             and not (taker_open and pkg.get("L5_BTC5M_TAKER_COMPLETION")
                      == TAKER_COMPLETION_VARS["L5_BTC5M_TAKER_COMPLETION"]
-                     and "h2_completion" in str(pkg.get(
-                         "L5_BTC5M_TAKER_OPEN_PARAMS")))):
+                     and ("h2_completion" in str(pkg.get(
+                         "L5_BTC5M_TAKER_OPEN_PARAMS")) or _completion_new))):
         bad.append(("taker_completion", None, "NOT_NO_IN_MAKER_ONLY"))
     if maker_only and env_doc["taker_allowed"] is not False:
         bad.append(("maker_only", None, "ENVELOPE_GRANTS_TAKER"))
@@ -953,6 +1032,25 @@ def main(argv=None) -> int:
     ap.add_argument("--taker-open-h2", action="store_true",
                     help="H2: + h2_completion and the existing "
                          "completion-only taker variables")
+    ap.add_argument("--maker-hybrid", action="store_true",
+                    help="M: maker-first hybrid (L5_BTC5M_MAKER_HYBRID=YES, "
+                         "default params); maker-only unless --mh-fallback "
+                         "or --mh-completion")
+    ap.add_argument("--mh-ladder-mode", default=None,
+                    choices=["CYCLE", "INVENTORY", "FIXED", "BOTH", "OFF"],
+                    help="M accumulation mode (default INVENTORY; OFF = B)")
+    ap.add_argument("--mh-fallback", action="store_true",
+                    help="M's taker fallback (own owner switch) + the "
+                         "envelope taker_allowed=true")
+    ap.add_argument("--mh-completion", action="store_true",
+                    help="D: + the existing completion-only taker "
+                         "(STRADDLE_COMPLETION) + envelope taker_allowed")
+    ap.add_argument("--mh-taker-pair-last-resort", action="store_true",
+                    help="M: opt-in H1 taker pair as LAST RESORT (needs "
+                         "--taker-open-pair-cap / --taker-open-max-loss-usd)")
+    ap.add_argument("--mh-ld-max-adds", type=int, default=None,
+                    help="M CYCLE: most ladder-down adds per incomplete "
+                         "cycle (0..10; 0 = none; unset = no count limit)")
     ap.add_argument("--adaptive-completion", default=None,
                     choices=["ALTERNATE", "ON"],
                     help="arm B: L5_BTC5M_ADAPTIVE_COMPLETION (ALTERNATE = "
@@ -1045,7 +1143,11 @@ def main(argv=None) -> int:
                 window_loss_usd_s1=a.window_loss_usd_s1,
                 taker_open_pair_cap=a.taker_open_pair_cap,
                 taker_open_max_loss_usd=a.taker_open_max_loss_usd,
-                taker_open_h2=a.taker_open_h2)
+                taker_open_h2=a.taker_open_h2,
+                maker_hybrid=a.maker_hybrid, mh_ladder_mode=a.mh_ladder_mode,
+                mh_fallback=a.mh_fallback, mh_completion=a.mh_completion,
+                mh_last_resort=a.mh_taker_pair_last_resort,
+                mh_ld_max_adds=a.mh_ld_max_adds)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
