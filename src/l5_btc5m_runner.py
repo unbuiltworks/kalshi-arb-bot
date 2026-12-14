@@ -62,6 +62,7 @@ from src import l5_asset_spec as ASPEC
 from src import l5_btc5m_lifecycle as LC
 from src import l5_btc5m_order_stream as OSTREAM
 from src import l5_btc5m_c6_timing as LAT
+from src import l5_btc5m_settle_retry as SRETRY
 
 D = Decimal
 UTC = dt.timezone.utc
@@ -3382,6 +3383,10 @@ def recover_settlements(ex, transport_for, *, limit: int = 64) -> Dict[str, Any]
                 seen.append(m)
         out["considered"] = sorted(seen)[:limit]
         for market in out["considered"]:
+            if market in SRETRY.held_markets():
+                out["left"].append({"market": market,
+                                    "why": "SETTLE_CONFLICT_HELD"})
+                continue
             try:
                 t = transport_for(market)
                 verdict = t.settlement(market)
@@ -3593,6 +3598,11 @@ def reconcile_pending(ex: Any, transport: Any, *,
                                for x in sorted(markets)[n:]]
             break
         verdict = None
+        if m in SRETRY.held_markets():
+            #: a settlement conflict holds the reserve (settle_retry)
+            out["pending"].append({"market": m,
+                                   "why": "SETTLE_CONFLICT_HELD"})
+            continue
         try:
             verdict = transport.settlement(m)
         except BaseException as exc:                           # noqa: BLE001
@@ -5968,6 +5978,10 @@ class Session:
                 loop_health_tick(vars(self.t).get("ws_book"), now)
                 OSTREAM.tick()        # no stream: nothing at all
                 self.settle_earlier_windows(now)
+                #: opt-in durable retry: books cached AUTHORITATIVE
+                #: verdicts read off-loop; no I/O here (settle_retry)
+                if SRETRY.ACTIVE is not None:
+                    SRETRY.ACTIVE.apply(self.ex)
             g = self.gates()
             if not g["ok"]:
                 rep = self.ex.end_of_window(self.market)
@@ -6648,6 +6662,23 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     #: what the ledger load restated from recorded venue prices (once)
     emit("L5_BTC5M_FILL_COST_RESTATED", {
         "rows": list(getattr(ex, "fill_cost_restatements", []) or [])})
+
+    # DURABLE SETTLEMENT RETRY (opt-in, L5_BTC5M_SETTLE_RETRY=ON). Built
+    # before recovery so conflict holds from before a restart apply to it.
+    if SRETRY.enabled():
+        def _own(slug: str) -> Optional[str]:
+            ws_ = window_start(slug).timestamp()
+            return SRETRY.own_outcome(ref.series(), ws_, ws_ + WINDOW_S)
+        SRETRY.ACTIVE = SRETRY.SettleRetry(
+            ledger + ".settle_retry.json",
+            read_settlement=lambda slug: T.PmusTransport(
+                market_slug=slug, series=X.STRATEGY).settlement(slug),
+            read_public=lambda slug: SRETRY.public_outcome(REF._http_json(
+                "%s/v1/market/slug/%s" % (GATEWAY, slug)), slug),
+            own_outcome=_own, log=emit)
+        SRETRY.ACTIVE.start()
+        emit(SRETRY.EVENT, {"phase": "STARTED",
+                            "held": sorted(SRETRY.held_markets())})
 
     # SETTLEMENT RECOVERY, before the first window. A window whose process
     # died in the middle never recorded its settlement, and that market's
