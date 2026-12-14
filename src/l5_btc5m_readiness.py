@@ -62,6 +62,7 @@ def _environ(env: Optional[Mapping[str, str]]) -> Iterator[None]:
 
 RELEASE_PIN_ENV = "L5_BTC5M_RELEASE_PIN"
 RUNNING_SHA_ENV = "RAILWAY_GIT_COMMIT_SHA"
+LIVE_ENV_NAME = "L5_BTC5M_LIVE"
 
 
 def _hex(v: Any) -> Optional[str]:
@@ -82,7 +83,12 @@ def release_pin_row(e: Mapping[str, str]) -> Dict[str, Any]:
             except ValueError:
                 want = None
             break
-    on = (e.get(RELEASE_PIN_ENV) or "").strip() == "ON"
+    #: FAIL CLOSED WHENEVER LIVE IS ARMED: L5_BTC5M_LIVE=ARMED_BY_OWNER (or YES) enforces the pin
+    #: (running RAILWAY_GIT_COMMIT_SHA must match the approval's release_sha;
+    #: unknown/absent/mismatch refuse). L5_BTC5M_RELEASE_PIN=ON also enforces
+    #: it while disarmed (shadow verification).
+    live = (e.get(LIVE_ENV_NAME) or "").strip().upper() in ("YES", "ARMED_BY_OWNER")
+    on = live or (e.get(RELEASE_PIN_ENV) or "").strip() == "ON"
     if not on:
         return _row("release_pin", None, [RELEASE_PIN_ENV, RUNNING_SHA_ENV],
                     running_sha=running, release_sha=want,

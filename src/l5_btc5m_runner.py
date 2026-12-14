@@ -1031,8 +1031,37 @@ PREOPEN_FAST_S = 20.0
 
 
 def preopen_arming_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    if env is None and X.current_ab_arm() == "B" and X.ab_alternate_on():
+        return True
     env = os.environ if env is None else env
     return (env.get(PREOPEN_ENV) or "").strip() == "ON"
+
+
+def ab_campaign_t0(now: Optional[dt.datetime] = None) -> Optional[dt.datetime]:
+    """A/B T0: L5_BTC5M_AB_T0 (ISO UTC) if set, else the approval scope's
+    first `window_starts` entry, else `first_open_utc`. None if unknown."""
+    try:
+        raw = (os.environ.get("L5_BTC5M_AB_T0") or "").strip()
+        if not raw:
+            from src import l5_campaign_approval as CA
+            v = CA.campaign_decision(None, now=now or dt.datetime.now(UTC),
+                                     reserve=False)
+            scope = dict((v or {}).get("scope") or {}) if isinstance(v, Mapping) else {}
+            starts = scope.get("window_starts")
+            if isinstance(starts, (list, tuple)) and starts:
+                raw = str(sorted(str(x) for x in starts)[0])
+            else:
+                raw = str(scope.get("first_open_utc") or "")
+        if not raw:
+            return None
+        return dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
+def ab_arm_for_market(market: str) -> str:
+    """'A'/'B' for this window under L5_BTC5M_AB_ALTERNATE; 'A' if unknown."""
+    return X.ab_arm_for(window_start(market), ab_campaign_t0())
 
 
 #: PREPARED NEXT WINDOW (PREOPEN_ARMING only). While window N trades and its
@@ -6762,6 +6791,8 @@ class Session:
             **adaptive_completion_window_summary(self.events, mine),
             #: WIN-WIN accumulation verdict summary (absent when unused)
             **winwin_trace_window_summary(self.events),
+            **({"ab_arm": X.current_ab_arm()}
+               if X.current_ab_arm() is not None else {}),
             "labels": (
                 "venue-confirmed orders and fills only. settled_net_usd is "
                 "settlement arithmetic on confirmed fills minus the venue's "
@@ -6945,9 +6976,11 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         # enumerating it, and the per-order claim.
         prev = os.environ.get(X.MARKET_ENV)
         os.environ[X.MARKET_ENV] = slug
+        X.set_ab_arm(ab_arm_for_market(slug) if X.ab_alternate_on() else None)
         try:
             return _run_one(slug, max_windows, settle_wait_s)
         finally:
+            X.set_ab_arm(None)
             if prev is None:
                 os.environ.pop(X.MARKET_ENV, None)
             else:
@@ -7471,13 +7504,15 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                             _until - dt.datetime.now(UTC)).total_seconds())))
                         loop_health_tick(auth_book)
                     continue
-            if preopen_arming_on():
+            if preopen_arming_on() or X.ab_alternate_on():
                 _ws_n = window_start(nxt["market"])
                 _nn = (persistent_next(
                     now=_ws_n + dt.timedelta(seconds=row.horizon_s + 1),
                     prefix=row.prefix, horizon_s=row.horizon_s)
                     if _ws_n is not None else {})
-                if _nn.get("ok") and _nn.get("market") not in PREPARED:
+                if (_nn.get("ok") and _nn.get("market") not in PREPARED
+                        and (preopen_arming_on() or ab_arm_for_market(
+                            _nn["market"]) == "B")):
                     import threading as _th
                     _th.Thread(target=prepare_window, daemon=True,
                                args=(_nn["market"], lambda m: T.PmusTransport(

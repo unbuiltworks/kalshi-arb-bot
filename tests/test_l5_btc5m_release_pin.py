@@ -60,3 +60,25 @@ def test_arming_package_writes_release_sha():
     assert SHA not in json.dumps(P.build(F.T0, F.CID, F.CID, F.ISSUED, **kw), default=str)
     with pytest.raises(SystemExit):
         P.build(F.T0, F.CID, F.CID, F.ISSUED, release_sha="xyz", **kw)
+
+
+def test_live_armed_enforces_pin_without_the_pin_flag():
+    e = _e(pin=None)
+    e[READY.LIVE_ENV_NAME] = "ARMED_BY_OWNER"
+    assert READY.release_pin_row(e)["ok"] is True
+    for kw, why in (({"running": None}, "RUNNING_SHA_UNKNOWN"), ({"want": None}, "RELEASE_SHA_ABSENT"),
+                    ({"running": "1" * 40}, "RELEASE_SHA_MISMATCH")):
+        e = _e(pin=None, **kw)
+        e[READY.LIVE_ENV_NAME] = "ARMED_BY_OWNER"
+        r = READY.release_pin_row(e)
+        assert r["ok"] is False and r["why"] == why
+
+
+def test_armed_session_without_running_sha_never_submits(tmp_path, monkeypatch):
+    from tests import test_l5_btc5m_simul_open as SO
+    monkeypatch.delenv(READY.RUNNING_SHA_ENV, raising=False)
+    sim, calls = SO._sim(tmp_path, monkeypatch, False)
+    rep = sim.session.run()
+    assert calls == []
+    starts = [e for e in sim.session.events if "release_pin" in json.dumps(e, default=str)]
+    assert starts                                                  # blocker named in the session log

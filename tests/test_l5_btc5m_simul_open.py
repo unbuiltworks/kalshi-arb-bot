@@ -84,3 +84,40 @@ def test_not_used_where_a_rollback_could_be_needed(tmp_path, monkeypatch):
     sim.session.run()
     # sequential path: at the first POST only that leg is on the ledger
     assert len(calls[0]["ledger"]) == 1
+
+
+def test_partial_fill_on_one_leg_is_booked_once_and_nothing_resent(tmp_path, monkeypatch):
+    from decimal import Decimal as D
+    holder = {}
+
+    def hook(n, it):
+        if n != 1:
+            return None
+        ack = holder["orig"](it)                                   # place leg 1, then fill half of it
+        oid = ack.get("order_id") or (ack.get("order") or {}).get("id") if isinstance(ack, dict) else None
+        oid = oid or list(holder["sim"].venue.by_oid)[-1]
+        q = D(str(it["qty"]))
+        holder["part"] = (it["client_order_id"], q, (q / 2).quantize(D("1")) if q >= 2 else q)
+        holder["sim"].venue.fill(oid, holder["part"][2])
+        return ack
+    sim, calls = _sim(tmp_path, monkeypatch, True, hook=hook)
+    holder["sim"] = sim
+    holder["orig"] = type(sim.venue).submit.__get__(sim.venue)
+    sim.session.run()
+    coid, q, part = holder["part"]
+    row = sim.ex._ledger["orders"][coid]
+    assert D(str(row["filled_qty"])) >= part and D(str(row["filled_qty"])) <= q
+    ids = [c["intent"]["client_order_id"] for c in calls]
+    assert len(ids) == len(set(ids))                               # no leg was resent
+    assert row["state"] != X.UNCERTAIN
+
+
+def test_both_legs_uncertain_no_resend_and_no_new_open(tmp_path, monkeypatch):
+    sim, calls = _sim(tmp_path, monkeypatch, True,
+                      hook=lambda n, it: ConnectionError("reset") if n <= 2 else None)
+    sim.session.run()
+    rows = sim.ex._ledger["orders"]
+    c1, c2 = (c["intent"]["client_order_id"] for c in calls[:2])
+    assert rows[c1]["state"] == X.UNCERTAIN and rows[c2]["state"] == X.UNCERTAIN
+    ids = [c["intent"]["client_order_id"] for c in calls]
+    assert len(ids) == len(set(ids))

@@ -1259,6 +1259,8 @@ def emit_submit_evidence(outcome: str, doc: Mapping[str, Any],
         line = dict(doc)
         if arm is not None:
             line["accumulation_arm"] = arm
+        if current_ab_arm() is not None:
+            line["ab_arm"] = current_ab_arm()
         line.update({"outcome": outcome, "seq": _next_submit_seq(),
                      "step_id": step_id, "proc": EVIDENCE_PROC})
         print("L5_BTC5M_SUBMIT_EVIDENCE %s" % json.dumps(
@@ -2699,9 +2701,44 @@ class PendingSettlementUnreadable(RuntimeError):
 SIMUL_OPEN_ENV = "L5_BTC5M_SIMUL_OPEN"
 
 
+#: L5_BTC5M_AB_ALTERNATE=ON (default OFF): per-window A/B. Window index k =
+#: (window_start - campaign T0) / 300. Even k -> arm A (existing D opening,
+#: flags as configured); odd k -> arm B (PREOPEN_ARMING + SIMUL_OPEN for that
+#: window only). Pricing, sizing, accumulation, limits and stops are the
+#: same code in both arms; only the opening timing/concurrency differs.
+#: T0 unknown -> arm A (never B by default).
+AB_ENV = "L5_BTC5M_AB_ALTERNATE"
+AB_STATE: Dict[str, Any] = {"arm": None}
+
+
+def ab_alternate_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(AB_ENV) or "").strip() == "ON"
+
+
+def ab_arm_for(window_start: Any, t0: Any, period_s: int = 300) -> str:
+    """'A' or 'B'. Pure. Unknown/invalid inputs or a window before T0 -> 'A'."""
+    try:
+        k = int(round((window_start - t0).total_seconds())) // int(period_s)
+    except Exception:                                          # noqa: BLE001
+        return "A"
+    return "B" if k >= 0 and k % 2 == 1 else "A"
+
+
+def set_ab_arm(arm: Optional[str]) -> None:
+    AB_STATE["arm"] = arm if arm in ("A", "B") else None
+
+
+def current_ab_arm() -> Optional[str]:
+    return AB_STATE.get("arm")
+
+
 def simul_open_on(env: Optional[Mapping[str, str]] = None) -> bool:
     """L5_BTC5M_SIMUL_OPEN=ON (default OFF): send the opening two-sided
-    WINWIN seed legs' POSTs concurrently (claims/reservations first)."""
+    WINWIN seed legs' POSTs concurrently (claims/reservations first).
+    Also ON for an A/B arm-B window (L5_BTC5M_AB_ALTERNATE)."""
+    if env is None and current_ab_arm() == "B" and ab_alternate_on():
+        return True
     env = os.environ if env is None else env
     return (env.get(SIMUL_OPEN_ENV) or "").strip() == "ON"
 

@@ -233,3 +233,24 @@ def _no_real_gemini_socket(monkeypatch, request):
         if p:
             with open(p, "a") as fh:
                 fh.write("%s %s\n" % (request.node.nodeid, ",".join(seen)))
+
+
+@pytest.fixture(autouse=True)
+def _release_pin_live_enforcement_scoped(request, monkeypatch):
+    """Production enforces the release pin whenever L5_BTC5M_LIVE is armed
+    (readiness 9b). The many armed end-to-end fixtures predate the pin and
+    carry no RAILWAY_GIT_COMMIT_SHA/release_sha; outside the release-pin test
+    module the LIVE trigger is masked for the pin row only (the explicit
+    L5_BTC5M_RELEASE_PIN=ON path is untouched). Test-only; production code
+    has no bypass."""
+    if "release_pin" in request.node.nodeid:
+        yield
+        return
+    from src import l5_btc5m_readiness as READY
+    orig = READY.release_pin_row
+
+    def row(e):
+        e = {k: v for k, v in dict(e).items() if k != READY.LIVE_ENV_NAME}
+        return orig(e)
+    monkeypatch.setattr(READY, "release_pin_row", row)
+    yield
