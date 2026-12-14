@@ -1456,7 +1456,8 @@ def prearm_headroom_gate(*, url: str, now: dt.datetime,
         "sequence", "age_s", "content_sha256", "reconciliation_status",
         "reconciliation_reasons", "binding", "headroom_usd",
         "lifetime_headroom_usd", "conservative_lifetime_usd",
-        "unresolved_reserve_usd", "reported") if k in v}
+        "unresolved_reserve_usd", "daily_headroom_usd",
+        "reported") if k in v}
     if not v.get("ok"):
         return no(str(v.get("reason")), **keep)
     if v.get("reconciliation_status") != SNAP.RECONCILED:
@@ -1479,6 +1480,89 @@ def prearm_headroom_gate(*, url: str, now: dt.datetime,
     except (InvalidOperation, ValueError):
         return no("ACCOUNT_SNAPSHOT:FIGURES_UNREADABLE", **keep)
     return dict(keep, verdict="ARM_OK", reason=None)
+
+
+# ------------------------------------- automated account reconciliation
+
+def account_recon(ex: Any, *, trigger: str,
+                  snapshot: Optional[Mapping[str, Any]] = None,
+                  transport: Any = None,
+                  now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+    """One `L5_BTC5M_ACCOUNT_RECON` run (see `l5_btc5m_account_recon`).
+    GET only, through the lane's own transport; never raises. A ledger
+    that cannot be read is UNAVAILABLE."""
+    from src import l5_btc5m_account_recon as RECON
+    now = now or dt.datetime.now(UTC)
+    root = os.path.dirname(os.getenv(AUTH.LEDGER_ENV)
+                           or "/state/btc5m/auth.jsonl")
+    try:
+        if not ex._ledger_ok:                                  # noqa: SLF001
+            raise RuntimeError("LEDGER_UNREADABLE")
+        led = json.loads(json.dumps(ex._ledger, default=str))  # noqa: SLF001
+    except Exception as exc:                                   # noqa: BLE001
+        doc = RECON.unavailable("LEDGER:%s" % exc, now=now, trigger=trigger)
+        RECON.persist(root, doc)
+        emit("L5_BTC5M_ACCOUNT_RECON", doc)
+        return doc
+    if snapshot is None:
+        try:
+            snapshot = prearm_headroom_gate(
+                url=(os.getenv(RISK_URL_ENV) or "").strip(), now=now)
+        except Exception:                                      # noqa: BLE001
+            snapshot = None
+    if transport is None:
+        try:
+            from src import l5_pmus_transport as T
+            transport = T.PmusTransport(
+                market_slug=X.MARKET_PREFIX + now.strftime(
+                    "%Y-%m-%d-%H%Mz").lower(), series=X.STRATEGY)
+        except Exception:                                      # noqa: BLE001
+            transport = None
+    try:
+        loss_doc = X.campaign_loss_halt_doc()
+    except Exception:                                          # noqa: BLE001
+        loss_doc = None
+    return RECON.run(transport=transport, ledger=led,
+                     prefix=X.MARKET_PREFIX, root=root, snapshot=snapshot,
+                     campaign_id=(os.getenv("L5_EXPERIMENT_ID") or
+                                  "").strip(),
+                     loss_doc=loss_doc, now=now, trigger=trigger, emit=emit)
+
+
+def account_recon_after_window(ex: Any, market: str) -> None:
+    """Post-window run, on a daemon thread so the walk's paced GETs never
+    delay the next window. Flag off: nothing. The ledger is copied on the
+    calling thread before the thread starts."""
+    from src import l5_btc5m_account_recon as RECON
+    if not RECON.on():
+        return
+    try:
+        led_ok = bool(ex._ledger_ok)                           # noqa: SLF001
+        copy = json.loads(json.dumps(ex._ledger, default=str))  # noqa: SLF001
+    except Exception:                                          # noqa: BLE001
+        led_ok, copy = False, None
+
+    class _Frozen:
+        _ledger_ok = led_ok
+        _ledger = copy
+
+    if not _RECON_LOCK.acquire(blocking=False):
+        emit("L5_BTC5M_ACCOUNT_RECON", {"skipped": "PREVIOUS_RUN_ACTIVE",
+                                        "trigger": "AFTER_WINDOW"})
+        return
+
+    def _go() -> None:
+        try:
+            account_recon(_Frozen(),
+                          trigger="AFTER_WINDOW:%s" % str(market)[-16:])
+        finally:
+            _RECON_LOCK.release()
+
+    threading.Thread(target=_go, daemon=True).start()
+
+
+#: one post-window reconciliation at a time
+_RECON_LOCK = threading.Lock()
 
 
 def clear_latch_if_owner_asked(ex: Any, now: dt.datetime
@@ -6968,6 +7052,25 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         else:
             emit("L5_BTC5M_PREARM_HEADROOM", {
                 "verdict": "DISABLED", "env": PREARM_HEADROOM_ENV})
+        #: AUTOMATED ACCOUNT RECONCILIATION (L5_BTC5M_ACCOUNT_RECON,
+        #: default OFF). On: arming is refused unless the account-level
+        #: reconciliation of the current and previous campaign is OK. Like
+        #: the gates above it writes no lane state and is not a latch.
+        from src import l5_btc5m_account_recon as RECON
+        if RECON.on():
+            _rc = account_recon(
+                ex, trigger="PREFLIGHT",
+                snapshot=_hd if prearm_headroom_gate_on() else None)
+            _rg = RECON.gate(_rc)
+            if _rg["verdict"] != "ARM_OK":
+                emit("L5_BTC5M_NOT_ARMED", {
+                    "reason": _rg["reason"], "reasons": _rg.get("reasons"),
+                    "latch_written": False,
+                    "note": ("refused before arming; no state written. "
+                             "Needs an OK account reconciliation (see "
+                             "L5_BTC5M_ACCOUNT_RECON), then a manual "
+                             "redeploy of this lane")})
+                return 0
         _first = window_start(plan["markets"][0])
         _ceremony_kw = dict(
             #: THE SAME VARIABLE THE AUTHORIZATION GATE READS. The fleet
@@ -7270,6 +7373,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                   "reservation": freed,
                   "reserved_usd": (RESV.aggregate() or {}).get("usd"),
                   "utc": dt.datetime.now(UTC).isoformat()})
+            account_recon_after_window(ex, nxt["market"])
             #: A LEDGER HALT IS A SAFETY HALT: latch it so every lane and
             #: every restart sees it, then stop. It is never walked past.
             if ex.halted_reason:
@@ -7304,6 +7408,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         # NEVER MORE THAN THE OWNER APPROVED, whatever the list says.
         for slug in plan["markets"][:max(1, int(plan["max_windows"]))]:
             rep = one_window(slug, plan["max_windows"])
+            if rep.get("started"):
+                account_recon_after_window(ex, slug)
             # ALREADY RUN OR ALREADY OVER IS A SKIP, NOT A STOP. A restart
             # inside a campaign re-plans the whole approved list and so meets
             # the windows it already finished; treating that as a refusal
