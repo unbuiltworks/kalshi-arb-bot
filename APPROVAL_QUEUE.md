@@ -1,4 +1,16 @@
-# Owner approval queue (consolidated) — updated 2026-12-14 21:45Z
+# Owner approval queue (consolidated) — updated 2026-12-14 22:30Z
+
+## Current state (2026-12-14 22:30Z) — PREFLIGHT BLOCKER, lane remains disarmed
+- 22:15Z: publisher l5-pmus-live deployed at approved ee6710f1 (deployment c561137d).
+- First snapshot (22:19Z): REFUSED CEILING_ABOVE_AUTHORIZED.
+- Cause (operator error): ee6710f1 was built on 6527c988, but the publisher had been running 4ffc5306 (dev/l5-publisher-journal-pass-fix) since 12-12. ee6710f1 therefore dropped 15 owner-approved publisher commits, including 761f86d5 (authorized lifetime ceiling $85 -> $100), settlement evidence, RESULT corrections and the unexplained-credit pin. With the code constant back at $85, the account ceiling of $100 was refused (fail closed). No orders were placed; the lane was down and disarmed throughout.
+- 22:22Z: publisher restored to 4ffc5306 (deployment c6e514c3). The boot reports the stored corrections as already applied, so the journal is intact.
+- The same fix has been rebased onto 4ffc5306 as 1b760ac01468e499073d8759a93486f4173ca9c8 (branch dev/l5-publisher-fast-settle-v2). It is a clean cherry-pick of the 3 files; the targeted publisher tests pass (126), and a full regression against the 4ffc5306 baseline is running.
+- Package 1 (455e6e7f) has NOT been deployed or armed.
+
+## Pending owner decisions (22:30Z)
+1. Approve publisher 1b760ac0 (replacing ee6710f1) for l5-pmus-live; flags already set: FEED_SKIP_NEVER_SENT=1, MISMATCH_REFRESH_S=60. OR approve running Package 1 on the restored 4ffc5306 publisher without the fast-settle fix.
+2. Package 1 (455e6e7f) then starts at the next feasible T0 after fresh preflight.
 
 ## Current state (2026-12-14 21:45Z)
 - BTC5m lane disarmed, 0 open orders; Sports locked. No deploys.
