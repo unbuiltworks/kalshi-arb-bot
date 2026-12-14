@@ -1,4 +1,15 @@
-# Owner approval queue (consolidated) — updated 2026-12-12 14:45Z
+# Owner approval queue (consolidated) — updated 2026-12-14 02:45Z
+
+## Current state (2026-12-14 02:45Z)
+- BTC5m lane l5-btc5m-live disarmed (self-disarmed after the 23:35–00:35Z Arm D campaign, provisional net -0.1255). Watchdog healthy, 0 open orders. Sports disarmed.
+- Arm D + two-unsettled release fc64b2ea52204dc1ff28e69c7663bf881091bf5a (dev/l5-btc5m-two-unsettled): full suite no new failures vs the 43-id baseline; 12-window package ready (offline). 03:00Z window missed for lack of approval.
+- Campaign 7 inventory-first controller (dev/l5-btc5m-prepair-adds): in implementation, scope frozen; no SHA yet.
+- Account reconciliation (account_history 0e75685b run script): awaiting owner run.
+
+## Pending owner decisions (02:45Z)
+1. Approve Arm D release fc64b2ea for a 12-window maker-only campaign (next whole hour), L5_BTC5M_MAX_UNSETTLED_WINDOWS=2, settle retry off, limits unchanged. Package rebuilt for the chosen start.
+2. Run the read-only reconciliation command (previously provided).
+3. Later: Campaign 7 bounded 12-window package once its regression passes.
 
 ## Current state (2026-12-12 16:45Z)
 - Publisher deploying 4ffc5306 (owner-approved; unexplained-credit pin fb50b80e). Prior boot 217b783c (16:36Z): all 30 corrections + 28 settlements applied; realized -94.0221, reserve -0.16 (0150z only), lifetime headroom 5.8179.
