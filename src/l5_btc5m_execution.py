@@ -2756,10 +2756,10 @@ def simul_send(sends: List[Any]) -> List[Tuple[Any, Any]]:
             out[i] = (None, exc)
     th = [threading.Thread(target=_go, args=(i, f), daemon=True)
           for i, f in enumerate(sends)]
-    for t in th:
-        t.start()
-    for t in th:
-        t.join()
+    for worker in th:
+        worker.start()
+    for worker in th:
+        worker.join()
     return out
 
 
