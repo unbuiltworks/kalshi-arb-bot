@@ -238,9 +238,9 @@ fill-conditioned edge); DI.engine drops a pre-pair candidate on any side arm D a
 
 Results (MODELED): `prepair_tape_study.txt` (1,093 recorder windows, train Nov 17-18 / test Nov 19-20, trade-through
 fills) and `prepair_diag8w_table.md` (8 local harness windows). Every pre-pair arm loses to the D proxy on train and
-test under both fill models (test, A=0.035: -4.87 central, -5.05 pessimistic). Adds in windows that later pair gain
-(+3.4..+4.4 test), adds in one-sided windows lose about twice that (-8.4..-9.3 test): the add deepens the losing
-residual. Verdict: rejected; keep the flag OFF. arms_prepair.json holds D + PRE_a035/PRE_a050 for the 24-window run:
+test under both fill models (after pre_exclude, test A=0.035: -6.37 central, -7.46 pessimistic vs D; train -10.69 /
+-9.99). Adds in windows that later pair gain (+9.5..+11.4 test), adds in one-sided windows lose more (-16.9..-17.8
+test): the add deepens the losing residual. 8w harness numbers are from the first commit (before pre_exclude). Verdict: rejected; keep the flag OFF. arms_prepair.json holds D + PRE_a035/PRE_a050 for the 24-window run:
 ```
 python scripts/l5_btc5m_c6_ablation.py <C4_TAPE_DIR> --arms-file analysis/l5/btc5m/c7_acquisition/arms_prepair.json --ref D --json prepair_24w.json > prepair_24w_table.md
 ```
