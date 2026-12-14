@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-14 22:55Z
 
+## Current state (2026-12-14 23:45Z) — publisher pace fix built, awaiting deploy approval
+- Publisher `l5-pmus-live` remains on `1b760ac0` (all 15 approved commits; ceiling $100). Lane on `455e6e7f`, DISARMED. Sports locked. Watchdog healthy.
+- Pace fix candidate: `95ef05e4f9af990cb9826a73783246bfeeba5260` (branch `dev/l5-publisher-feed-pages-per-step`, on `1b760ac0`). Opt-in background transfer walker, 8 pages per step, gated behind the publisher's own trading reads; resume-retry backoff 5 s doubling to 60 s.
+- Campaign-conditions model (3 h, 36 windows): continuously fresh in every realistic scenario; max read age 1,654–1,806 s against the 2,100 s limit. Stated envelope: about 600 feed pages under every stress at once (today about 420). STALE_S, REFRESH_S and all limits are unchanged.
+- Full regression on `95ef05e4` is RUNNING; the result goes in the next entry.
+
+## Pending owner decisions (23:45Z)
+1. Deploy `95ef05e4` to `l5-pmus-live` with `L5_EQUITY_FEED_BACKGROUND=1` and `L5_EQUITY_FEED_PAGES_PER_STEP=8`, once the regression has been reported.
+2. Package 1 on `455e6e7f`: a new T0 after deployment and fresh preflight (the 23:10Z T0 has lapsed).
+
 ## Current state (2026-12-14 22:55Z) — PREFLIGHT BLOCKER, lane disarmed (exited at boot)
 - Publisher l5-pmus-live is on 1b760ac0 (deployment 71322229). It contains all 15 commits between ee6710f1 and 4ffc5306; ceiling constant $100. Venue-authoritative block OK at 22:45:04Z: ceiling 100, headroom 25.8929.
 - Lane l5-btc5m-live deployed disarmed on 455e6e7f (deployment c3cdbd3c) with the P1 package for T0 23:10Z (btc5m-mhfb-20261214-2310z). At 22:46:52Z it refused before arming: PREARM_HEADROOM_REFUSED:ACCOUNT_SNAPSHOT:RECONCILIATION_UNRECONCILED (EQUITY_BASELINE:EQUITY_TRANSFERS_NOT_ESTABLISHED). It exited cleanly: no state written, 0 orders.
