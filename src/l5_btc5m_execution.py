@@ -3027,6 +3027,53 @@ def open_pair_prevalidate_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(OPEN_PAIR_PREVALIDATE_ENV) or "").strip() == "ON"
 
 
+def open_pair_orphan(mine: Any, rows: Any, st_: Any) -> Optional[Dict[str, Any]]:
+    """The resting opening leg to withdraw, or None. Pure.
+
+    ALL must hold: state readable and flat (no UP/DOWN quantity, no fill);
+    exactly one open order of ours, unfilled and not cancel-requested, that
+    carries an `open_pair` tag; every other member of that pair is in the
+    ledger, terminal (CANCELLED) with nothing filled, and ended without our
+    own cancel request (the venue rejected or cancelled it). An UNCERTAIN
+    sibling is open, so it never qualifies (it keeps its reservation)."""
+    try:
+        if not isinstance(st_, Mapping) or not st_.get("ok"):
+            return None
+        q = st_.get("qty") or {}
+        if any((_dec(q.get(s_)) or ZERO) != ZERO for s_ in C.SIDES):
+            return None
+        if st_.get("fills"):
+            return None
+        mine = list(mine or ())
+        if len(mine) != 1:
+            return None
+        coid, r = mine[0]
+        if r.get("cancel_requested") or r.get("state") not in (NEW, LIVE):
+            return None
+        if (_dec(r.get("filled_qty")) or ZERO) != ZERO:
+            return None
+        pair = r.get("open_pair")
+        if not isinstance(pair, list) or coid not in pair or len(pair) < 2:
+            return None
+        sib = [c for c in pair if c != coid]
+        for c in sib:
+            x = rows.get(c) if isinstance(rows, Mapping) else None
+            if not isinstance(x, Mapping) or x.get("state") != CANCELLED:
+                return None
+            if x.get("cancel_requested") or x.get("presend_abort"):
+                return None
+            if (_dec(x.get("filled_qty")) or ZERO) != ZERO:
+                return None
+            if x.get("venue_order_id") is None:
+                return None
+        return {"withdraw": coid, "side": r.get("side"),
+                "sibling": sib,
+                "sibling_venue_state": [
+                    (rows.get(c) or {}).get("venue_state") for c in sib]}
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
 class Btc5mExecutor:
     """The controller's hands for one 5-minute market. See the module doc."""
 
@@ -6513,6 +6560,26 @@ class Btc5mExecutor:
                     cfg, dcfg, lims):
                 tr["why"] = "RESERVE_BREACH_CANCEL"
                 want = []
+        _orph = (open_pair_orphan(mine, self._ledger["orders"], st_)
+                 if open_pair_or_skip_on() and open_pair_prevalidate_on()
+                 else None)
+        if _orph is not None:
+            #: PRE-VALIDATE (5): the opening pair's sibling ended at the
+            #: venue unfilled without our cancel (rejected / venue-cancelled
+            #: after acceptance) while this leg still rests unfilled and the
+            #: window is flat: withdraw it by exact id, place nothing now
+            tr["open_pair_orphan"] = _orph
+            res = self._cancel(_orph["withdraw"], now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append(
+                    {"order": {"op": "CANCEL", "id": _orph["withdraw"]},
+                     "reason": res["refused"]})
+            else:
+                report["cancelled"].append(res)
+            tr["why"] = "OPEN_PAIR_ORPHAN_WITHDRAWN"
+            tr["placed_kinds"] = []
+            tr["placed"] = False
+            return
         keep: List[Any] = []
         left = list(want)
         cancelled = []
@@ -6704,6 +6771,7 @@ class Btc5mExecutor:
                 _simul = []
         if _pv:
             tr["open_pair_prevalidate"] = {"deferred": _simul is not None}
+        _keys0 = set(self._ledger["orders"]) if _pv else set()
         for w in left:
             if w.get("post_only") is not True:     # structurally impossible
                 tr["why"] = "NOT_POST_ONLY"
@@ -6778,6 +6846,16 @@ class Btc5mExecutor:
                 refused_after = False
             else:
                 break
+        if _pv and _simul and len(_simul) == len(left):
+            #: PRE-VALIDATE: tag both deferred rows as one opening pair, so a
+            #: sibling the venue rejects/cancels AFTER acceptance (e.g. the
+            #: post-only guard on a moved book) is detected on later steps
+            _new = sorted(c_ for c_ in set(self._ledger["orders"]) - _keys0
+                          if self._ledger["orders"][c_].get("market") == market)
+            if len(_new) == len(_simul):
+                for c_ in _new:
+                    self._ledger["orders"][c_]["open_pair"] = list(_new)
+                self._save_or_halt()
         if _pv and _simul is not None and 0 < len(_simul) < len(left):
             #: PRE-VALIDATE (1): a leg could not be claimed/reserved/deferred,
             #: so the deferred one(s) are closed unsent -- never a lone POST

@@ -289,3 +289,118 @@ def test_flags_default_off():
     assert X.open_pair_prevalidate_on({}) is False
     assert X.open_pair_prevalidate_on({X.OPEN_PAIR_PREVALIDATE_ENV: "ON"}) is True
     assert X.open_pair_prevalidate_on({X.OPEN_PAIR_PREVALIDATE_ENV: "on"}) is False
+
+
+# ------------------------------------------------------------------ hardening: after validation
+
+def _flat_st(**kw):
+    st = {"ok": True, "qty": {"UP": D(0), "DOWN": D(0)}, "fills": []}
+    st.update(kw)
+    return st
+
+
+def _rows(**over):
+    a = {"side": UP, "state": X.LIVE, "filled_qty": "0", "open_pair": ["a", "b"], "venue_order_id": "v1"}
+    b = {"side": DN, "state": X.CANCELLED, "filled_qty": "0", "open_pair": ["a", "b"], "venue_order_id": "v2",
+         "venue_state": "ORDER_STATE_REJECTED"}
+    b.update(over)
+    return a, b
+
+
+def test_orphan_pure_rules():
+    a, b = _rows()
+    assert X.open_pair_orphan([("a", a)], {"a": a, "b": b}, _flat_st())["withdraw"] == "a"
+    # our own rollback cancel, a pre-send abort, a fill, an unsent row, an open (UNCERTAIN) sibling: no
+    for over in ({"cancel_requested": True}, {"presend_abort": {"why": "X"}}, {"filled_qty": "0.1"},
+                 {"venue_order_id": None}, {"state": X.UNCERTAIN}, {"state": X.LIVE}):
+        a, b = _rows(**over)
+        assert X.open_pair_orphan([("a", a)], {"a": a, "b": b}, _flat_st()) is None, over
+    a, b = _rows()
+    # not flat (inventory or a fill), unreadable state, untagged leg, two resting legs: no
+    assert X.open_pair_orphan([("a", a)], {"a": a, "b": b}, _flat_st(qty={"UP": D("0.5"), "DOWN": D(0)})) is None
+    assert X.open_pair_orphan([("a", a)], {"a": a, "b": b}, _flat_st(fills=[1])) is None
+    assert X.open_pair_orphan([("a", a)], {"a": a, "b": b}, {"ok": False}) is None
+    assert X.open_pair_orphan([("a", dict(a, open_pair=None))], {"a": a, "b": b}, _flat_st()) is None
+    assert X.open_pair_orphan([("a", a), ("b", b)], {"a": a, "b": b}, _flat_st()) is None
+    assert X.open_pair_orphan([("a", dict(a, filled_qty="0.2"))], {"a": a, "b": b}, _flat_st()) is None
+
+
+def _venue_drops_second_leg(sim, fill_first=False):
+    """The venue accepts both POSTs, then the second leg ends REJECTED/CANCELED unfilled without our cancel (a
+    post-only guard on a book that moved between validation and arrival). Optionally leg 1 fills at once."""
+    orig = sim.venue.submit
+    n = {"k": 0}
+
+    def submit(intent):
+        ack = orig(intent)
+        if intent.get("reason") == WW.REASON:
+            n["k"] += 1
+            oid = ack["order_id"]
+            if n["k"] == 1 and fill_first:
+                sim.venue.fill(oid)
+            if n["k"] == 2:
+                sim.venue.retired.add(oid)
+        return ack
+    sim.venue.submit = submit
+
+
+def test_sibling_rejected_after_acceptance_resting_leg_withdrawn_by_exact_id(tmp_path, monkeypatch):
+    sim = _sim(tmp_path, monkeypatch, prevalidate=True)
+    _venue_drops_second_leg(sim)
+    sim.session.run()
+    rows = sim.ex._ledger["orders"]
+    tagged = [r for r in rows.values() if r.get("open_pair")]
+    assert len(tagged) >= 2
+    first = ww(sim)[0]
+    v1 = "v%d" % (sim.venue.sent.index(first) + 1)
+    assert any(c[0] == v1 for c in sim.venue.cancelled), sim.venue.cancelled   # withdrawn by exact id
+    assert D(sim.venue.cum[v1]) == 0
+    orph = [s for s in sim.steps() if "OPEN_PAIR_ORPHAN_WITHDRAWN" in str(s)]
+    assert orph
+    ids = [s["client_order_id"] for s in sim.venue.sent]
+    assert len(ids) == len(set(ids))
+
+
+def test_sibling_rejected_after_leg_one_filled_at_once_fill_is_kept_and_managed(tmp_path, monkeypatch):
+    sim = _sim(tmp_path, monkeypatch, prevalidate=True)
+    _venue_drops_second_leg(sim, fill_first=True)
+    sim.session.run()
+    first = ww(sim)[0]
+    v1 = "v%d" % (sim.venue.sent.index(first) + 1)
+    inv = sim.ex.inventory(F.M0)
+    assert D(str(inv[first["side"]]["qty"])) == D(str(first["qty"]))          # immediate fill kept
+    assert not any("OPEN_PAIR_ORPHAN_WITHDRAWN" in str(s) for s in sim.steps())  # not flat: no orphan rule
+    assert not any(c[0] == v1 for c in sim.venue.cancelled)                     # a filled order is not cancelled
+
+
+def test_immediate_fill_of_leg_one_with_uncertain_leg_two(tmp_path, monkeypatch):
+    sim = _sim(tmp_path, monkeypatch, prevalidate=True)
+    orig = sim.venue.submit
+    k = {"n": 0}
+
+    def submit(intent):
+        if intent.get("reason") == WW.REASON:
+            k["n"] += 1
+            if k["n"] == 2:
+                raise ConnectionError("ack lost")
+        ack = orig(intent)
+        if k["n"] == 1 and intent.get("reason") == WW.REASON:
+            sim.venue.fill(ack["order_id"])
+        return ack
+    sim.venue.submit = submit
+    sim.session.run()
+    first = ww(sim)[0]
+    inv = sim.ex.inventory(F.M0)
+    assert D(str(inv[first["side"]]["qty"])) == D(str(first["qty"]))
+    rows = [r for r in sim.ex._ledger["orders"].values() if r.get("reason") == WW.REASON]
+    assert any(r.get("state") == X.UNCERTAIN for r in rows)
+    ids = [s["client_order_id"] for s in sim.venue.sent]
+    assert len(ids) == len(set(ids))
+
+
+def test_orphan_rule_is_off_without_prevalidate(tmp_path, monkeypatch):
+    sim = _sim(tmp_path, monkeypatch, prevalidate=False)
+    _venue_drops_second_leg(sim)
+    sim.session.run()
+    assert not any("OPEN_PAIR_ORPHAN_WITHDRAWN" in str(s) for s in sim.steps())
+    assert not any(r.get("open_pair") for r in sim.ex._ledger["orders"].values())
