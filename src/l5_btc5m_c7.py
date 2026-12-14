@@ -150,7 +150,7 @@ def sides_ever_filled(fills):
 
 
 def candidates(*, qty, cost, pending, fills, book, t_in_window_s, fee, c7, min_qty=D("0.01"), own=None,
-               fits=None):
+               fits=None, pre_exclude=()):
     """(cands, trace). Each cand: {side, price, qty, kind, state, src, ev, atomic?}. ev = locked pair profit if
     every share of the candidate fills (>= 0 by construction; never a directional estimate)."""
     tr = {"c7": True}
@@ -196,8 +196,9 @@ def candidates(*, qty, cost, pending, fills, book, t_in_window_s, fee, c7, min_q
                             "ev": gap * (ONE - avg - px - fee)})
         if c7.get("prepair", "OFF") == "EV":
             pc = dict(c7, rep_adverse=max(c7["rep_adverse"], c7["pre_adverse"]), _adv_all=True)
-            pre, tr["pre_why"], tr["pre"] = seed_replenish(q, c, pend, book, t, fee, pc, min_qty, own or [], fits)
-            taken = {o["side"] for o in out}
+            pre, tr["pre_why"], tr["pre"] = seed_replenish(q, c, pend, book, t, fee, pc, min_qty, own or [], fits,
+                                                           skip=tuple(pre_exclude))
+            taken = {o["side"] for o in out} | set(pre_exclude)
             out += [{**o, "state": "C7_PREPAIR", "class": PRE_SRC, "src": PRE_SRC} for o in pre
                     if o["side"] not in taken]
     elif len(ever) == 2:
@@ -435,7 +436,7 @@ def _seq_value(s, px, b, t, fee, c7):
     return best
 
 
-def seed_replenish(q, c, pend, book, t, fee, c7, min_qty, own, fits):
+def seed_replenish(q, c, pend, book, t, fee, c7, min_qty, own, fits, skip=()):
     """(cands, reason codes, trace). SEED-AND-REPLENISH after the initial pair (the 0.50/side seed is arm D's
     opening, untouched). Every step, ENUMERATE executable post-only maker candidates -- each side, prices bid,
     bid-1 .. bid-rep_ticks, sizes {venue/rep minimum, the imbalance gap, rep_qty clip} -- plus HOLD (0), and score
@@ -483,6 +484,8 @@ def seed_replenish(q, c, pend, book, t, fee, c7, min_qty, own, fits):
 
     best, n_cand, maxfeas = None, 0, {}
     for s in SIDES:
+        if s in skip:            # pre-pair: a side arm D already quotes is not scored (never displaced)
+            continue
         o = DOWN if s == UP else UP
         gap = _q(max(ZERO, Q[o] - Q[s]))
         maxfeas[s] = maxf(s, b[s])
@@ -503,9 +506,11 @@ def seed_replenish(q, c, pend, book, t, fee, c7, min_qty, own, fits):
                 if best is None or ev > best[0]:
                     best = (ev, s, px, x, m, e)
     rtr.update(n_candidates=n_cand, max_feasible={s: (None if maxfeas[s] is None else str(maxfeas[s]))
-                                                  for s in SIDES},
+                                                  for s in maxfeas},
                imbalance=str(Q[UP] - Q[DOWN]))
     mfv = max([v for v in maxfeas.values() if v is not None], default=ZERO)
+    if not maxfeas:
+        return [], ["REP_HOLD_BEST"], rtr
     rtr["max_feasible_any"] = str(mfv)
     if best is None:
         if all(v is None for v in maxfeas.values()):

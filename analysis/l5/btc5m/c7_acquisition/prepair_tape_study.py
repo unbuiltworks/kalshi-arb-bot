@@ -134,7 +134,7 @@ def run(qs, arm, fm, adverse):
             return ok, ([] if ok else ["UNMATCHED"]), ok
         cands, tr = C7.candidates(qty=qty, cost=cost, pending=[(s, x) for s, x, _ in pend],
                                   fills=[(h,)], book={"bid": bid, "ask": ask}, t_in_window_s=t, fee=Z, c7=p7,
-                                  own=own, fits=fits)
+                                  own=own, fits=fits, pre_exclude={lt})
         cands = [o for o in cands if o["src"] == C7.PRE_SRC and o["side"] != lt]   # D quotes the light side
         if cands:
             o = cands[0]

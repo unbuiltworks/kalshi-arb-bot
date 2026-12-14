@@ -469,3 +469,35 @@ def test_prepair_arms_file_keeps_d_and_only_c7_params_change():
         if name != "D":
             p = C7.config({C7.ENV: env[C7.ENV]})
             assert p not in (None, C7.INVALID) and p["prepair"] == "EV" and p["replenish"] == "OFF"
+
+
+def test_prepair_adds_on_either_side_and_repeat_maker_only_caps_unchanged():
+    """heavy UP or heavy DOWN (mirror books): a pre-pair add on that side; after it fills (still one side
+    filled) the scorer proposes a further add -- repeated replenishment before the pair -- every one post-only
+    below the ask, sized <= rep_qty, each passing the unchanged `fits` limits callback."""
+    p = c7(prepair="EV", pre_adverse="0.035", rep_qty="0.15", rep_margin="0.04")
+    seen = []
+    for h, book in (("UP", {"bid": D("0.30"), "ask": D("0.31")}), ("DOWN", {"bid": D("0.69"), "ask": D("0.70")})):
+        lt = "DOWN" if h == "UP" else "UP"
+        q = {h: D("0.5"), lt: Z0}
+        c = {h: D("0.20"), lt: Z0}
+        calls = []
+
+        def fits(o, _c=calls):
+            _c.append(o)
+            return True, [], True
+        for _ in range(3):
+            pend = [(lt, q[h])]
+            out, tr = C7.candidates(qty=q, cost=c, pending=pend, fills=[(h,)], book=book, t_in_window_s=60,
+                                    fee=Z0, c7=p, fits=fits, pre_exclude={lt})   # D quotes the light side
+            adds = [o for o in out if o["src"] == C7.PRE_SRC and o["side"] == h]
+            assert adds, tr
+            a = adds[0]
+            _, ask = C7.quote(h, book)
+            assert a["post_only"] and a["price"] < ask and a["qty"] <= D("0.15") and a["ev"] > 0
+            q[h] += a["qty"]
+            c[h] += a["qty"] * a["price"]
+            seen.append(h)
+        assert calls
+    assert seen.count("UP") == 3 and seen.count("DOWN") == 3
+    assert C7.DEFAULTS["rep_qty"] == D("0.15") and LIM == T.LIM
