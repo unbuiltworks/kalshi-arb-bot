@@ -101,3 +101,65 @@ def test_partial_opening_flag_off_keeps_lone_leg(tmp_path, monkeypatch):
     monkeypatch.setattr(X.Btc5mExecutor, "_place", place)
     sim.session.run()
     assert sim.steps()[0]["cancelled"] == []
+
+
+def _refuse_second(monkeypatch):
+    real = X.Btc5mExecutor._place
+    n = {"k": 0}
+
+    def place(self, market, op, now, report, **kw):
+        if op.get("reason") == WW.REASON:
+            n["k"] += 1
+            if n["k"] == 2:
+                report["refused"].append({"order": dict(op), "reason": "TEST_SECOND_LEG_REFUSED"})
+                return None
+        return real(self, market, op, now, report, **kw)
+    monkeypatch.setattr(X.Btc5mExecutor, "_place", place)
+
+
+def test_leg_one_filled_before_its_cancel_stays_in_inventory_and_is_managed(tmp_path, monkeypatch):
+    """Leg 1 fills as its rollback cancel lands: the cancel removes nothing; the fill stays in the ledger,
+    inventory and worst case, and the unchanged inventory logic then works the completion."""
+    sim = _sim(tmp_path, monkeypatch, on=True, cap=D("2.00"))
+    sim.venue.fill_on_cancel.add("v1")
+    _refuse_second(monkeypatch)
+    sim.session.run()
+    inv = sim.ex.inventory(F.M0)
+    sent = ww(sim)
+    assert sent[0]["side"] == "UP"
+    assert D(str(inv["UP"]["qty"])) >= D("0.5")           # the filled leg is kept
+    later = [s for s in sent[1:] if s["side"] == "DOWN"]
+    assert later, "no completion was worked after the filled first leg"
+    assert D(str(inv["UP"]["cost"])) + D(str(inv["DOWN"]["cost"])) <= D("2.00")
+
+
+def test_uncertain_second_leg_keeps_its_reservation_and_leg_one_is_withdrawn(tmp_path, monkeypatch):
+    sim = _sim(tmp_path, monkeypatch, on=True, cap=D("2.00"))
+    k = {"n": 0}
+
+    def before(intent):
+        if intent.get("reason") == WW.REASON:
+            k["n"] += 1
+            if k["n"] == 2:
+                raise ConnectionError("ack lost")
+    sim.venue.before_submit = before
+    sim.session.run()
+    rows = [r for r in sim.ex._ledger["orders"].values() if r.get("reason") == WW.REASON]
+    unc = [r for r in rows if r.get("state") == X.UNCERTAIN]
+    assert unc, [r.get("state") for r in rows]             # never released while unresolved
+    assert ("v1", F.M0) in sim.venue.cancelled or any(c[0] == "v1" for c in sim.venue.cancelled)
+
+
+def test_flag_on_after_the_opening_inventory_logic_is_unchanged(tmp_path, monkeypatch):
+    """Once inventory exists the flag never applies: same orders as flag off on an oscillating path."""
+    out = []
+    for on in (False, True):
+        with monkeypatch.context() as mp:
+            for k_, v in LIVE.items():
+                mp.setenv(k_, v)
+            if on:
+                mp.setenv(X.OPEN_PAIR_OR_SKIP_ENV, "ON")
+            sim = S._sim(tmp_path / str(on), mp, F.oscillating, size_on=False)
+            sim.session.run()
+            out.append([{k_: v for k_, v in s.items() if k_ != "client_order_id"} for s in sim.venue.sent])
+    assert out[0] == out[1] and len(out[0]) >= 2
