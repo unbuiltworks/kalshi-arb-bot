@@ -42,7 +42,7 @@
   "L5_BTC5M_C6_INTEGRATED_PARAMS": "{\"rest_scoring\": \"ON\"}",
   "L5_BTC5M_C7_PARAMS": "{\"prepair\": \"EV\", \"pre_adverse\": \"0.035\", \"rep_qty\": \"0.15\", \"rep_margin\": \"0.04\"}"
  },
- "PRE_a050": {
+ "PRE_uncond": {
   "L5_BTC5M_WINWIN_SEED_PARAMS": "{\"phased\":2,\"two_sided_open\":true}",
   "L5_BTC5M_STRADDLE_MAX_SIDE_USD": "1.20",
   "L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD": "0.40",
@@ -62,6 +62,6 @@
   "L5_ALLOWLIST_POSITIONS_LAGGING_TRANSIENT": "1",
   "L5_BTC5M_C6_INTEGRATED": "ON",
   "L5_BTC5M_C6_INTEGRATED_PARAMS": "{\"rest_scoring\": \"ON\"}",
-  "L5_BTC5M_C7_PARAMS": "{\"prepair\": \"EV\", \"pre_adverse\": \"0.05\", \"rep_qty\": \"0.15\", \"rep_margin\": \"0.04\"}"
+  "L5_BTC5M_C7_PARAMS": "{\"prepair\": \"EV\", \"pre_adverse\": \"0.035\", \"rep_qty\": \"0.15\", \"rep_margin\": \"0.04\", \"pre_pcomp\": \"1\", \"pre_resid\": \"0\"}"
  }
 }

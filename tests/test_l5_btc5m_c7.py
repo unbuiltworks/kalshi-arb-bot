@@ -475,7 +475,7 @@ def test_prepair_adds_on_either_side_and_repeat_maker_only_caps_unchanged():
     """heavy UP or heavy DOWN (mirror books): a pre-pair add on that side; after it fills (still one side
     filled) the scorer proposes a further add -- repeated replenishment before the pair -- every one post-only
     below the ask, sized <= rep_qty, each passing the unchanged `fits` limits callback."""
-    p = c7(prepair="EV", pre_adverse="0.035", rep_qty="0.15", rep_margin="0.04")
+    p = c7(prepair="EV", pre_adverse="0.035", rep_qty="0.15", rep_margin="0.04", pre_pcomp="1", pre_resid="0")   # unconditional model
     seen = []
     for h, book in (("UP", {"bid": D("0.30"), "ask": D("0.31")}), ("DOWN", {"bid": D("0.69"), "ask": D("0.70")})):
         lt = "DOWN" if h == "UP" else "UP"
@@ -509,8 +509,115 @@ def test_prepair_pairsafe_only_adds_locked_against_resting_complement():
     book = {"bid": D("0.30"), "ask": D("0.31")}
     kw = dict(qty=q, cost=c, fills=[("UP",)], book=book, t_in_window_s=60, fee=Z0, fits=_fits_all,
               pre_exclude={"DOWN"})
-    p = c7(prepair="EV", pre_adverse="0.035", rep_qty="0.15", rep_margin="0.04", pre_pairsafe="ON")
+    p = c7(prepair="EV", pre_adverse="0.035", rep_qty="0.15", rep_margin="0.04", pre_pairsafe="ON", pre_pcomp="1", pre_resid="0")
     out, _ = C7.candidates(pending=[("DOWN", D("0.5"), D("0.55"))], c7=p, **kw)     # 0.30 + 0.55 <= 0.96
     assert out and out[0]["side"] == "UP" and out[0]["price"] + D("0.55") <= D("0.96")
     out, tr = C7.candidates(pending=[("DOWN", D("0.5"), D("0.70"))], c7=p, **kw)    # 0.30 + 0.70 > 0.96
     assert out == [] and tr["pre_why"][-1] == "REP_TOPUP_NOT_PAIR_SAFE"
+
+
+# ---------------------------------------------------------------- C7 scenario regression matrix (pre-pair adds)
+OPEN_UP = [D(x) for x in ("0.50", "0.60", "0.70", "0.80", "0.90", "0.95", "0.40", "0.30", "0.20", "0.10", "0.05")]
+PATHS = {"rising": [2, 2, 2, 2, 2], "falling": [-2, -2, -2, -2, -2], "oscillating": [3, -3, 3, -3, 3],
+         "reversal": [-4, -4, 6, 6, 0], "stagnant": [0, 0, 0, 0, 0]}
+TIMES = {"early": 20, "middle": 140, "late": 262}
+#: fill state -> (qty UP, qty DOWN, avg cost UP, avg cost DOWN); heavy avg drawn relative to the opening
+FILLS = ("neither", "UP_first", "DOWN_first", "UP_partial", "both", "asym_UP")
+INV = {"profitable": D("-0.05"), "losing": D("0.08"), "locked": D("-0.10")}   # avg cost offset vs opening px
+
+
+def _mirror_book(bk):
+    return {"bid": 1 - bk["ask"], "ask": 1 - bk["bid"]}
+
+
+def _state(fs, p0, inv):
+    up_px = max(D("0.02"), min(D("0.97"), p0 + INV[inv]))
+    dn_px = max(D("0.02"), min(D("0.97"), (1 - p0) + INV[inv]))
+    qs = {"neither": (Z0, Z0), "UP_first": (D("0.5"), Z0), "DOWN_first": (Z0, D("0.5")),
+          "UP_partial": (D("0.3"), Z0), "both": (D("0.5"), D("0.5")), "asym_UP": (D("0.8"), D("0.5"))}[fs]
+    if fs in ("both", "asym_UP") and inv == "locked":
+        dn_px = min(dn_px, 1 - up_px - D("0.04"))
+    return {"UP": qs[0], "DOWN": qs[1]}, {"UP": qs[0] * up_px, "DOWN": qs[1] * dn_px}
+
+
+def _run_seq(p0, path, t0, fs, inv, p, mirror=False):
+    q, c = _state(fs, p0, inv)
+    log, n_pre = [], 0
+    for i, mv in enumerate(PATHS[path]):
+        mid = max(D("0.03"), min(D("0.97"), p0 + mv * i * TICKC))
+        bk = {"bid": _q2(mid - D("0.01")), "ask": _q2(mid + D("0.01"))}
+        ever = {s for s in ("UP", "DOWN") if q[s] > 0}
+        h = next(iter(ever)) if len(ever) == 1 else None
+        lt = None if h is None else ("DOWN" if h == "UP" else "UP")
+        pend = [(lt, q[h] - q[lt], D("0.01"))] if h else []
+        out, tr = C7.candidates(qty=q, cost=c, pending=pend, fills=[(s,) for s in ever], book=bk,
+                                t_in_window_s=t0 + 10 * i, fee=Z0, c7=p, fits=_fits_all,
+                                pre_exclude={lt} if lt else set())
+        pre = [o for o in out if o.get("src") == C7.PRE_SRC]
+        for o in pre:
+            _, ask = C7.quote(o["side"], bk)
+            assert o["post_only"] and C7.TICK <= o["price"] < ask, o
+            assert o["qty"] <= p["rep_qty"] and o["ev"] > 0 and o["side"] != lt
+            assert len(ever) == 1 and t0 + 10 * i < p["rep_cutoff_s"]
+            q[o["side"]] += o["qty"]                                   # assume it fills: repeat next step
+            c[o["side"]] += o["qty"] * o["price"]
+            n_pre += 1
+        if len(ever) != 1:
+            assert not pre and "pre" not in tr
+        sc = tr.get("pre", {}).get("scored")
+        if sc:
+            assert any(r.get("hold") for r in sc) and all("pnl_if_up" in r and "pnl_if_down" in r for r in sc)
+        log.append(tuple((o["side"], o["price"], o["qty"]) for o in pre))
+    return n_pre, log
+
+
+TICKC = D("0.01")
+
+
+def _q2(x):
+    return max(D("0.01"), min(D("0.99"), x.quantize(D("0.01"))))
+
+
+def test_c7_scenario_matrix_prepair():
+    """every (opening 0.50..0.95 both directions) x (path) x (timing) x (fill state) x (inventory): invariants
+    hold; pre-pair adds occur only while exactly one side has filled; several sequences make >= 2 buys before
+    the first pair completes; nothing after the cutoff."""
+    res = {}
+    for name, extra in (("uncond", {"pre_pcomp": "1", "pre_resid": "0"}), ("fill_conditioned", {})):
+        p = c7(prepair="EV", pre_adverse="0.035", rep_qty="0.15", rep_margin="0.04", **extra)
+        multi, total, late = 0, 0, 0
+        for p0 in OPEN_UP:
+            for path in PATHS:
+                for tn, t0 in TIMES.items():
+                    for fs in FILLS:
+                        for inv in INV:
+                            n, _ = _run_seq(p0, path, t0, fs, inv, p)
+                            total += n
+                            multi += n >= 2
+                            late += n if tn == "late" else 0
+        res[name] = (total, multi, late)
+    # the mechanism accumulates repeatedly before the first pair under the unconditional completion model ...
+    assert res["uncond"][0] > 0 and res["uncond"][1] > 0 and res["uncond"][2] == 0
+    # ... and the train-calibrated fill-conditioned defaults admit far fewer (never more) such adds
+    assert res["fill_conditioned"][0] <= res["uncond"][0] and res["fill_conditioned"][2] == 0
+
+
+def test_c7_scenario_matrix_no_price_preference_mirror_symmetry():
+    """no hardcoded favourite/underdog rule: the UP-first state at UP price p decides exactly as the mirrored
+    DOWN-first state at UP price 1 - p (sides swapped)."""
+    p = c7(prepair="EV", pre_adverse="0.035", rep_qty="0.15", rep_margin="0.04", pre_pcomp="1", pre_resid="0")
+    sw = {"UP": "DOWN", "DOWN": "UP"}
+    for p0 in OPEN_UP:
+        for t0 in (20, 140):
+            for inv in INV:
+                q, c = _state("UP_first", p0, inv)
+                bk = {"bid": _q2(p0 - D("0.03")), "ask": _q2(p0 - D("0.01"))}
+                a, _ = C7.candidates(qty=q, cost=c, pending=[("DOWN", D("0.5"), D("0.01"))], fills=[("UP",)],
+                                     book=bk, t_in_window_s=t0, fee=Z0, c7=p, fits=_fits_all, pre_exclude={"DOWN"})
+                qm = {sw[k]: v for k, v in q.items()}
+                cm = {sw[k]: v for k, v in c.items()}
+                b, _ = C7.candidates(qty=qm, cost=cm, pending=[("UP", D("0.5"), D("0.01"))], fills=[("DOWN",)],
+                                     book=_mirror_book(bk), t_in_window_s=t0, fee=Z0, c7=p, fits=_fits_all,
+                                     pre_exclude={"UP"})
+                assert [(sw[o["side"]], o["price"], o["qty"]) for o in a] == \
+                    [(o["side"], o["price"], o["qty"]) for o in b]

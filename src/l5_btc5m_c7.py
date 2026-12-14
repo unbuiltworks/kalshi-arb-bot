@@ -53,13 +53,14 @@ DEFAULTS = {"acq_complete": "OFF", "acq_margin": D("0.00"), "acq_first_leg_max":
             "replenish": "OFF", "rep_margin": D("0.02"), "rep_qty": D("0.15"), "rep_cutoff_s": D("270"),
             "rep_min_qty": D("0.01"), "rep_adverse": D("0.02"), "rep_min_improve": D("0.002"),
             "rep_ticks": D("3"), "rep_queue": D("1"), "prepair": "OFF", "pre_adverse": D("0.035"),
-            "pre_pairsafe": "OFF"}
+            "pre_pairsafe": "OFF", "pre_pcomp": D("0.45"), "pre_resid": D("0.37")}
 ENUMS = {"acq_complete": ("OFF", "BE", "TOUCH"), "replenish": ("OFF", "PAIR", "MARGINAL", "SEED"),
          "prepair": ("OFF", "EV"), "pre_pairsafe": ("OFF", "ON")}
 BOUNDS = {"acq_margin": (ZERO, D("0.10")), "acq_first_leg_max": (TICK, D("2")),
           "rep_margin": (ZERO, D("0.20")), "rep_qty": (TICK, D("0.5")), "rep_cutoff_s": (ZERO, D("295")),
           "rep_min_qty": (TICK, D("0.5")), "rep_adverse": (ZERO, D("0.20")), "rep_min_improve": (ZERO, D("0.05")),
-          "rep_ticks": (ZERO, D("10")), "rep_queue": (ZERO, ONE), "pre_adverse": (ZERO, D("0.20"))}
+          "rep_ticks": (ZERO, D("10")), "rep_queue": (ZERO, ONE), "pre_adverse": (ZERO, D("0.20")),
+          "pre_pcomp": (ZERO, ONE), "pre_resid": (ZERO, ONE)}
 
 #: REPLENISHMENT REFUSAL CODES (replenish MARGINAL; one per side-or-pair decision per step, traced as
 #: tr["c7"]["rep_why"] and counted by the ablation harness as a per-arm histogram)
@@ -443,8 +444,15 @@ def _seq_value(s, px, b, t, fee, c7):
             continue
         # pre-pair (`_adv_all`): the fill-conditioned adverse allowance is charged on EVERY branch (the add is
         # adversely selected whether or not its complement later fills), not only on the residual branch
-        w = ONE if c7.get("_adv_all") else ONE - p
-        best = max(best, p * (ONE - px - ct - 2 * fee) - w * c7["rep_adverse"])
+        if c7.get("_adv_all"):
+            # pre-pair, FILL-CONDITIONED (train Nov 17-18 tape): given the add filled, the complement completes
+            # with probability <= pre_pcomp (0.45-0.51 measured, vs 0.75 in the unconditional table), and an
+            # uncompleted residual share settles at -pre_resid (D's one-sided residual: -0.37/share), not at
+            # its price; plus the adverse allowance on every branch
+            pe = min(p, c7["pre_pcomp"])
+            best = max(best, pe * (ONE - px - ct - 2 * fee) - (ONE - pe) * c7["pre_resid"] - c7["rep_adverse"])
+            continue
+        best = max(best, p * (ONE - px - ct - 2 * fee) - (ONE - p) * c7["rep_adverse"])
     return best
 
 
@@ -494,7 +502,7 @@ def seed_replenish(q, c, pend, book, t, fee, c7, min_qty, own, fits, skip=()):
         pf = _fill_p(s, px, book, t) * (c7["rep_queue"] if px >= b[s] else ONE)
         return pf * v, m, e
 
-    best, n_cand, maxfeas = None, 0, {}
+    best, n_cand, maxfeas, scored = None, 0, {}, []
     for s in SIDES:
         if s in skip:            # pre-pair: a side arm D already quotes is not scored (never displaced)
             continue
@@ -508,11 +516,23 @@ def seed_replenish(q, c, pend, book, t, fee, c7, min_qty, own, fits, skip=()):
             mx = maxf(s, px)
             if mx is None:
                 continue
-            for x in sorted({lo, hi} | ({gap} if lo <= gap <= hi else set())):
+            sizes = {lo, hi} | ({gap} if lo <= gap <= hi else set())
+            if c7.get("_adv_all"):       # pre-pair: dynamic size grid incl. the max feasible size itself
+                sizes |= {x for x in (_q(hi / 4), _q(hi / 2), mx) if lo <= x <= hi}
+            for x in sorted(sizes):
                 if x > mx:
                     continue
                 ev, m, e = value(s, px, x)
                 n_cand += 1
+                if c7.get("_adv_all"):
+                    # whole-portfolio settlement P&L if UP / DOWN wins after this candidate fills, and the
+                    # remaining budget headroom (max feasible size under the existing limits) -- traced
+                    tc = c[UP] + c[DOWN] + x * px
+                    pu = q[UP] + (x if s == UP else ZERO) - tc
+                    pdn = q[DOWN] + (x if s == DOWN else ZERO) - tc
+                    scored.append({"side": s, "price": str(px), "qty": str(x), "ev": None if ev is None else
+                                   str(ev), "pnl_if_up": str(pu), "pnl_if_down": str(pdn),
+                                   "adverse_usd": str(x * c7["rep_adverse"]), "headroom": str(mx - x)})
                 if ev is None:
                     continue
                 if best is None or ev > best[0]:
@@ -520,6 +540,10 @@ def seed_replenish(q, c, pend, book, t, fee, c7, min_qty, own, fits, skip=()):
     rtr.update(n_candidates=n_cand, max_feasible={s: (None if maxfeas[s] is None else str(maxfeas[s]))
                                                   for s in maxfeas},
                imbalance=str(Q[UP] - Q[DOWN]))
+    if scored:
+        rtr["scored"] = scored + [{"side": None, "qty": "0", "ev": "0", "hold": True,
+                                   "pnl_if_up": str(q[UP] - c[UP] - c[DOWN]),
+                                   "pnl_if_down": str(q[DOWN] - c[UP] - c[DOWN])}]
     mfv = max([v for v in maxfeas.values() if v is not None], default=ZERO)
     if not maxfeas:
         return [], ["REP_HOLD_BEST"], rtr

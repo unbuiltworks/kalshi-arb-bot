@@ -88,7 +88,9 @@ def run(qs, arm, fm, adverse):
     add_q, add_c = Z, Z            # filled pre-pair adds
     p7 = C7.config({C7.ENV: json.dumps({"prepair": "EV", "pre_adverse": str(adverse), "rep_qty": "0.15",
                                         "rep_margin": "0.04", "rep_adverse": "0.02",
-                                        "pre_pairsafe": "ON" if arm.endswith("_ps") else "OFF"})})
+                                        "pre_pairsafe": "ON" if arm.endswith("_ps") else "OFF",
+                                        **({"pre_pcomp": "1", "pre_resid": "0"} if arm.endswith("_uncond")
+                                           else {})})})
     paired = False
 
     def side_px(side, bid, ask):    # (bid, ask) of a side from the UP quote
@@ -158,8 +160,8 @@ def main(path):
     names = sorted(W)
     split = {"TRAIN_nov17_18": [w for w in names if "-11-17-" in w or "-11-18-" in w],
              "TEST_nov19_20": [w for w in names if "-11-19-" in w or "-11-20-" in w]}
-    arms = [("D_proxy", None)] + [("PRE_a%s" % a, D(a)) for a in ("0.035", "0.050")] + \
-        [("PRE_a%s_ps" % a, D(a)) for a in ("0.000", "0.035")]
+    arms = [("D_proxy", None), ("PRE_a0.035_uncond", D("0.035")), ("PRE_a0.035", D("0.035")),
+            ("PRE_a0.000", D("0")), ("PRE_a0.035_ps", D("0.035"))]
     print("MODELED (offline replay of public 2 s quotes; not realized). %d windows; 0.5 shares/leg seed; "
           "pre-pair clip <= 0.15; $ per window total." % len(names))
     for sp, ws in split.items():

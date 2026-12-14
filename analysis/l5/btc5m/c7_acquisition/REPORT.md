@@ -249,3 +249,8 @@ Follow-up: `pre_pairsafe: "ON"` (add kept only if add px + resting complement px
 PRE_a0.035_ps == PRE_a0.035 within $0.05 on every split. The losing constraint is adverse selection, not price:
 heavy-side adds fill when the heavy side is falling, and in the ~33% of windows whose complement never fills each
 added share settles at 0. Fill-conditioned, no price gate on the heavy side separates those windows (MODELED).
+
+Campaign 7 fix (direct constraint): the one-sided value now uses train-calibrated FILL-CONDITIONED terms,
+`pre_pcomp` 0.45 (completion given an add filled; 0.45-0.51 measured on train vs 0.75 table) and `pre_resid` 0.37
+(residual settlement loss/share). With them the scorer admits ZERO pre-pair adds on train and test (= D exactly);
+PRE_a0.035_uncond (old model) loses -6.5/-7.5 test. Playbook: analysis/l5/btc5m/c7_playbook/PLAYBOOK.md.
