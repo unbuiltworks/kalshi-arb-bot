@@ -318,10 +318,19 @@ def test_the_feed_is_not_readable(store, named):
 
 
 def test_the_feed_is_unreachable(store, named):
+    """Not evidence: no sibling attempt is spent; the market is left at the
+    bound only at the separate transport cap (2026-12-15)."""
     named["raise"] = OSError("down")
     run_until_idle(store, Feed([venue_fills()]))
-    assert "SIBLING_FEED_UNREACHABLE" in kept(store)
-    assert named["calls"] == VCA.MAX_SIBLING_ATTEMPTS * 3   # three markets
+    assert pnl(store, BOL) == D("-4")
+    rec = book(store, BOL)
+    assert rec["status"] == "UPPER_BOUND_KEPT"
+    assert "SIBLING_FEED_UNREACHABLE" in rec["last_reason"]
+    assert rec.get("sibling_attempts", 0) == 0
+    assert rec["sibling_transport_failures"] == \
+        VCA.MAX_SIBLING_TRANSPORT_FAILURES
+    # three markets
+    assert named["calls"] == VCA.MAX_SIBLING_TRANSPORT_FAILURES * 3
 
 
 def test_the_btc5m_feed_cannot_vouch_for_a_sports_market(

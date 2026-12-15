@@ -108,6 +108,86 @@ SIBLING_TIMEOUT_S = 3.0
 MAX_SIBLING_ATTEMPTS = 3
 QTY_REASON = "VENUE_QTY_NE_LEDGER_QTY"
 
+#: A SIBLING FEED THAT CANNOT BE REACHED IS NOT EVIDENCE (2026-12-15).
+#: The lane being down (connection refused, DNS, a timeout, an HTTP 5xx or
+#: 429, a body cut off mid-transfer) says nothing about the market, exactly
+#: as a transport fault in the activity walk says nothing (see
+#: `Attestor.step`). Such a failure spends NO sibling attempt: it records
+#: its reason and the time (so the market is re-read no sooner than RETRY_S
+#: later, as any refused market is), keeps the market's status, and leaves
+#: it a candidate. A feed that never comes back must not be read forever, so
+#: these failures are counted durably per market (`sibling_transport_failures`)
+#: and at MAX_SIBLING_TRANSPORT_FAILURES the market is left alone at the
+#: bound (UPPER_BOUND_KEPT), as before. At RETRY_S = 600s that is at least
+#: eight hours of outage per market. Everything the feed SAYS (not readable,
+#: another strategy's, an unreadable or repeated order, no fills, and every
+#: disagreement the store finds) is evidence and spends an attempt as before.
+MAX_SIBLING_TRANSPORT_FAILURES = 48
+SIBLING_UNREACHABLE = "SIBLING_FEED_UNREACHABLE"
+#: exception class names (as recorded in the reason) that are transport
+#: faults. Anything else raised while reading the feed spends an attempt.
+SIBLING_TRANSPORT_EXCEPTIONS = frozenset({
+    "URLError", "TimeoutError", "timeout", "socket.timeout",
+    "ConnectionError", "ConnectionRefusedError", "ConnectionResetError",
+    "ConnectionAbortedError", "BrokenPipeError", "OSError", "gaierror",
+    "herror", "RemoteDisconnected", "IncompleteRead", "BadStatusLine",
+    "HTTPException", "SSLError", "SSLEOFError", "SSLZeroReturnError",
+    "JSONDecodeError", "UnicodeDecodeError",
+})
+
+
+def sibling_unreachable_reason(exc: BaseException) -> str:
+    """The recorded reason for a failed read of a sibling feed. An HTTP
+    error carries its status code, so a 5xx/429 can be told from a 404."""
+    name = type(exc).__name__
+    code = getattr(exc, "code", None)
+    if name == "HTTPError" and isinstance(code, int):
+        return "%s:HTTPError:%d" % (SIBLING_UNREACHABLE, code)
+    return "%s:%s" % (SIBLING_UNREACHABLE, name)
+
+
+def is_sibling_transport_reason(reason: Any) -> bool:
+    """Is this recorded reason (bare, or as stored after
+    'VENUE_QTY_NE_LEDGER_QTY:SIBLING:') a transport fault of the sibling
+    feed? Anything not provably one -- including a legacy bare 'HTTPError'
+    with no status code -- is not."""
+    s = str(reason or "")
+    tag = SIBLING_UNREACHABLE + ":"
+    i = s.find(tag)
+    if i < 0 or (i and not s[:i].endswith(":SIBLING:")):
+        return False
+    rest = s[i + len(tag):]
+    if rest.startswith("HTTPError:"):
+        try:
+            code = int(rest[len("HTTPError:"):])
+        except ValueError:
+            return False
+        return code == 429 or 500 <= code <= 599
+    return rest in SIBLING_TRANSPORT_EXCEPTIONS
+
+
+def _sibling_history(rec: Mapping[str, Any]) -> Optional[List[str]]:
+    """The per-attempt reasons of every COUNTED sibling attempt, or None when
+    the record cannot prove them (no list, or a list whose length is not the
+    durable counter -- e.g. a record written before the list existed)."""
+    h = rec.get("sibling_attempt_reasons")
+    n = int(rec.get("sibling_attempts") or 0)
+    if h is None and n == 0:
+        return []
+    if not isinstance(h, list) or len(h) != n \
+            or not all(isinstance(r, str) for r in h):
+        return None
+    return list(h)
+
+
+def sibling_evidence_attempts(rec: Mapping[str, Any]) -> int:
+    """Counted sibling attempts that were EVIDENCE. Without a provable
+    per-attempt history every counted attempt is taken to be evidence."""
+    h = _sibling_history(rec)
+    if h is None:
+        return int(rec.get("sibling_attempts") or 0)
+    return sum(1 for r in h if not is_sibling_transport_reason(r))
+
 
 #: THE SPORTS SETTLEMENT FORM (2026-11-27). OFF unless exactly "1". With it
 #: on, a market in the sports controller's registered series that this
@@ -212,8 +292,9 @@ def sibling_evidence(market: str, *, fetch: Any = None) -> Dict[str, Any]:
     except BaseException as exc:                               # noqa: BLE001
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
-        return {"ok": False,
-                "reason": "SIBLING_FEED_UNREACHABLE:%s" % type(exc).__name__}
+        reason = sibling_unreachable_reason(exc)
+        return {"ok": False, "reason": reason,
+                "transport": is_sibling_transport_reason(reason)}
     if not isinstance(doc, Mapping) or doc.get("readable") is not True:
         return {"ok": False, "reason": "SIBLING_FEED_NOT_READABLE"}
     if str(doc.get("strategy") or "") != owner:
@@ -362,15 +443,30 @@ def sibling_retry(market: str, rec: Mapping[str, Any], *,
     Only with the switch on, only for another strategy's market, only when
     what exhausted it was the quantity rule (the one thing the sibling form
     addresses), and only `MAX_SIBLING_ATTEMPTS` times, counted durably.
+
+    Transport faults of the sibling feed are not evidence and are not
+    counted (see MAX_SIBLING_TRANSPORT_FAILURES, which bounds them on their
+    own). A record that reached the limit is read again ONLY when its
+    durable per-attempt history proves every counted attempt was such a
+    fault; a record without that proof, or with any evidence refusal among
+    its attempts, is never reopened.
     """
     if not sibling_enabled() or _strategy_of(market) is None:
         return False
     if not sibling_in_scope(market, settled_t):
         return False
+    raw = int(rec.get("sibling_attempts") or 0)
     if not str(rec.get("last_reason") or "").startswith(QTY_REASON) \
-            and not int(rec.get("sibling_attempts") or 0):
+            and not raw:
         return False
-    return int(rec.get("sibling_attempts") or 0) < MAX_SIBLING_ATTEMPTS
+    if int(rec.get("sibling_transport_failures") or 0) >= \
+            MAX_SIBLING_TRANSPORT_FAILURES:
+        return False
+    if raw >= MAX_SIBLING_ATTEMPTS:
+        h = _sibling_history(rec)
+        if h is None or not all(is_sibling_transport_reason(r) for r in h):
+            return False
+    return sibling_evidence_attempts(rec) < MAX_SIBLING_ATTEMPTS
 
 
 class Walk:
@@ -885,8 +981,9 @@ class Attestor:
     def _evaluate_sibling(self, store: Any, w: Walk, market: str,
                           got: Mapping[str, Any]) -> Dict[str, Any]:
         """The same venue fills, with the other strategy's ledger beside
-        them. Every outcome but a correction spends one SIBLING attempt and
-        leaves the bound exactly where it was."""
+        them. Every outcome but a correction or a transport fault of the
+        sibling feed spends one SIBLING attempt; every outcome but a
+        correction leaves the bound exactly where it was."""
         ev = sibling_evidence(market)
         if ev.get("ok"):
             out = store.attest_retired_market_cost(
@@ -905,13 +1002,31 @@ class Attestor:
             reason = "%s:SIBLING:%s" % (QTY_REASON, ev.get("reason"))
         rec = (((getattr(store, "state", {}) or {}).get(STATE_KEY) or {})
                .get("markets") or {}).get(market) or {}
+        if not ev.get("ok") and ev.get("transport") is True:
+            # the lane's feed could not be read: not evidence about this
+            # market. No attempt is spent; the reason and time are recorded
+            # (the RETRY_S back-off) and the status is kept -- until the
+            # durable transport cap, when the market is left at the bound.
+            k = int(rec.get("sibling_transport_failures") or 0) + 1
+            capped = k >= MAX_SIBLING_TRANSPORT_FAILURES
+            store.note_venue_cost_attempt(
+                market, reason=reason, final=capped, count_attempt=False,
+                sibling_transport_failures=k, keep_status=not capped)
+            return {"market": market, "attested": False, "reason": reason,
+                    "transport": True, "sibling_transport_failures": k,
+                    "sibling_attempts": int(rec.get("sibling_attempts") or 0),
+                    "final": capped}
         n = int(rec.get("sibling_attempts") or 0) + 1
-        final = n >= MAX_SIBLING_ATTEMPTS
-        store.note_venue_cost_attempt(market, reason=reason, final=final,
-                                      count_attempt=False,
-                                      sibling_attempts=n)
+        ev_n = sibling_evidence_attempts(rec) + 1
+        final = ev_n >= MAX_SIBLING_ATTEMPTS
+        h = _sibling_history(rec)
+        store.note_venue_cost_attempt(
+            market, reason=reason, final=final, count_attempt=False,
+            sibling_attempts=n,
+            sibling_attempt_reasons=None if h is None else h + [reason])
         return {"market": market, "attested": False, "reason": reason,
-                "sibling_attempts": n, "final": final}
+                "sibling_attempts": n, "sibling_evidence_attempts": ev_n,
+                "final": final}
 
     def heartbeat(self, store: Any) -> Dict[str, Any]:
         st = getattr(store, "state", {}) or {}

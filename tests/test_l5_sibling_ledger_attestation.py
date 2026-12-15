@@ -181,15 +181,19 @@ def refused(store, lane, feed_rows=None, n=VCA.MAX_SIBLING_ATTEMPTS):
     assert store.realized_today() == D("0")
     assert not store.state.get("cost_basis_corrections")
     assert book(store)["status"] == "UPPER_BOUND_KEPT"
-    assert book(store)["sibling_attempts"] == n
+    assert book(store).get("sibling_attempts", 0) == n
     return book(store)["last_reason"]
 
 
 def test_lane_unreachable_keeps_the_bound_and_is_bounded(store, lane, on):
+    """A transport fault spends no sibling attempt (2026-12-15); it is
+    bounded on its own by MAX_SIBLING_TRANSPORT_FAILURES."""
     lane["raise"] = OSError("down")
-    why = refused(store, lane)
+    why = refused(store, lane, n=0)
     assert why.endswith("SIBLING:SIBLING_FEED_UNREACHABLE:OSError")
-    assert lane["calls"] == VCA.MAX_SIBLING_ATTEMPTS
+    assert lane["calls"] == VCA.MAX_SIBLING_TRANSPORT_FAILURES
+    assert book(store)["sibling_transport_failures"] == \
+        VCA.MAX_SIBLING_TRANSPORT_FAILURES
 
 
 def test_lane_feed_not_readable(store, lane, on):

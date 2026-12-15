@@ -3898,7 +3898,12 @@ class InventoryStore:
                                 sibling_attempts: Optional[int] = None,
                                 round_trip_attempts: Optional[int] = None,
                                 round_trip_final: Optional[bool] = None,
-                                round_trip_reader: Optional[int] = None
+                                round_trip_reader: Optional[int] = None,
+                                sibling_attempt_reasons: Optional[
+                                    List[str]] = None,
+                                sibling_transport_failures: Optional[
+                                    int] = None,
+                                keep_status: bool = False
                                 ) -> Dict[str, Any]:
         """Record ONE refused attestation attempt. Writes no money field.
 
@@ -3926,13 +3931,22 @@ class InventoryStore:
             rec["attempts"] = int(rec.get("attempts") or 0) + 1
         if sibling_attempts is not None:
             rec["sibling_attempts"] = int(sibling_attempts)
+        if sibling_attempt_reasons is not None:
+            # one reason per COUNTED sibling attempt (proof of what spent it)
+            rec["sibling_attempt_reasons"] = [
+                str(r)[:200] for r in sibling_attempt_reasons]
+        if sibling_transport_failures is not None:
+            # the sibling feed unreachable: not an attempt, bounded apart
+            rec["sibling_transport_failures"] = int(
+                sibling_transport_failures)
         if round_trip_attempts is not None:
             rec["round_trip_attempts"] = int(round_trip_attempts)
         if round_trip_final is not None:
             rec["round_trip_final"] = bool(round_trip_final)
         if round_trip_reader is not None:
             rec["round_trip_reader"] = int(round_trip_reader)
-        rec["status"] = "UPPER_BOUND_KEPT" if final else "PENDING"
+        if not (keep_status and rec.get("status")):
+            rec["status"] = "UPPER_BOUND_KEPT" if final else "PENDING"
         rec["last_reason"] = str(reason)[:200]
         rec["t"] = dt.datetime.now(dt.timezone.utc).isoformat()
         rows[market] = rec
