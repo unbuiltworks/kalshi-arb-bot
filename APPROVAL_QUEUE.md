@@ -1,4 +1,13 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 01:54Z
+# Owner approval queue (consolidated) — updated 2026-12-15 02:45Z
+
+## Current state (2026-12-15 02:45Z) — Package 1 ARMED and running (02:10-04:10Z)
+- Lane `455e6e7f` deployment db88704c ARMED 01:59Z for btc5m-mhfb-20261215-0210z; watchdog hard expiry 04:10Z. Taker completion off; Sports locked; no mid-campaign changes.
+- Findings so far (detail in the session report, no account data here): first window all opening sends refused by the pre-send book guard in a fast market; a later window completed CYCLE pairs maker-only at zero fees and closed Win-Win; the CYCLE first completion rung (margin 0.02) allows a completed pair at 0.98, above the 0.96 spring discipline (the 0.96 limit applies to straddle completion only); lane settlement verification against the venue remains UNVERIFIED for every window.
+- Offline investigation requested on #251 (02:13Z): execution responsiveness, read-only.
+
+## Pending owner decisions (02:45Z)
+1. Continue the armed campaign as approved, or disarm now (disarm is always permitted).
+2. For the next release: CYCLE completion margin floor consistent with the 0.96 discipline (default-off correction, new SHA, regression).
 
 ## Current state (2026-12-15 01:54Z) — preflight PASSED disarmed; awaiting owner arming authorization
 - Settlement evidence (pin d86ae69e...) applied on publisher redeploy of `95ef05e4` (deployment 88d3430b); journal resumed from its 01:23Z checkpoint (3-page short pass); headroom unchanged. Transfer history complete about 01:50Z; snapshot RESERVED, 1 allowlisted reserve item.
