@@ -247,3 +247,31 @@ def test_fallback_deadline_counts_from_the_opening(tmp_path, monkeypatch):
 
 def test_json_dump_is_stable():
     json.dumps(MH.fallback_cfg_for(MH.config(_env(**STATES_ON))), default=str)
+
+
+def _sc_1650():
+    """The live 16:50Z window (C102, profitable): opening UP 0.52 / DOWN 0.43 (pair 0.95) on UP 0.54/0.55
+    (DOWN bid 0.45); UP fills first, DOWN ~13 s later; then the market swings so further cycles complete (live:
+    DOWN 0.39 / UP 0.56 and DOWN 0.23 / UP 0.72, each a 0.95 pair)."""
+    import math
+
+    def path(t):
+        if t < 25:
+            return _q("0.54", "0.55")
+        return E.mid_book(D("0.55") + D(str(round(0.12 * math.sin((t - 25) / 15.0), 2))))
+    return dict(path=path, hooks=[(5, E.fill_open(UP)), (18, E.fill_open(DN))])
+
+
+def test_1650z_profitable_sequence_still_allowed(tmp_path, monkeypatch):
+    res = _run(tmp_path, monkeypatch, _sc_1650(), dict(STATES_ON))
+    opens = {o["side"]: o["price"] for o in res["orders"] if o["kind"] == MH.KIND_OPEN and o["sent"]}
+    assert opens == {UP: "0.52", DN: "0.43"}, opens
+    t_bal = next(s["t"] for s in res["steps"] if D(s["inv"][UP]) == D(s["inv"][DN]) > 0)
+    assert t_bal <= 20
+    #: nothing same-side before the opening completed; accumulation (new cycles) after it
+    assert not [o for o in res["orders"] if o["sent"] and o["kind"] != MH.KIND_OPEN
+                and o["t"] is not None and D(str(o["t"])) < D(str(t_bal))]
+    assert [o for o in res["orders"] if o["kind"] == MH.KIND_INIT and o["sent"]]
+    done = [c for c in res["cycles"] if c["status"] == "COMPLETED"]
+    assert len(done) >= 2 and all(D(c["pair_cost_all_in"]) <= D("0.98") for c in done), done   # completion_ceiling
+    assert min(D(res["payoff"][UP]), D(res["payoff"][DN])) > 0
