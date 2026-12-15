@@ -1519,23 +1519,144 @@ def _sent(sim):
 
 @pytest.mark.parametrize("path_name", ["ONE_WAY", "TWO_REVERSALS"])
 def test_off_mode_parity_in_the_simulated_loop(tmp_path, monkeypatch, path_name):
-    """The production loop: explicit ld_dynamic=false sends exactly what the base params send, step for step;
-    ld_dynamic=true without the executor supplying dyn_state (not wired in this commit) also sends exactly the
-    same orders -- every extra add fails closed with DYN_STATE_MISSING."""
+    """The production loop: explicit ld_dynamic=false (every dynamic knob moved) sends exactly what the base
+    params send, with identical open order sets at every step, and the executor never builds a dyn_state."""
     path = {"ONE_WAY": ONE_WAY, "TWO_REVERSALS": TWO_REVERSALS}[path_name]
     runs = {}
-    for lab, extra in (("base", {}), ("off", {"ld_dynamic": False, "ld_dynamic_max_adds": 5}),
-                       ("on_unwired", {"ld_dynamic": True, "ld_dynamic_max_adds": 3})):
+    for lab, extra in (("base", {}), ("off", {"ld_dynamic": False, "ld_dynamic_max_adds": 5,
+                                               "ld_dynamic_min_edge": "0.01", "ld_dynamic_onesided_fills": 20})):
         with monkeypatch.context() as mp:
             sim = _msim(tmp_path / lab, mp, path=path, fallback=False,
                         params=json.dumps(dict({"ld_max_adds": 1}, **extra)))
+
+            def boom(*a, **k):
+                raise AssertionError("dyn_state built with ld_dynamic off")
+            mp.setattr(type(sim.ex), "_mh_dyn_state", boom)
             sim.session.run()
-            runs[lab] = (_sent(sim), sim.open_sets, sim)
+            runs[lab] = (_sent(sim), sim.open_sets)
             _cycle_invariants(sim)
-    assert runs["off"][0] == runs["base"][0] and runs["off"][1] == runs["base"][1]
-    assert runs["on_unwired"][0] == runs["base"][0] and runs["on_unwired"][1] == runs["base"][1]
-    assert runs["base"][0]
-    refused = [x for _t, p in _decisions(runs["on_unwired"][2])
-               for x in ((p.get("cycle") or {}).get("refused") or [])]
-    if path_name == "ONE_WAY":
-        assert {"action": "LADDER_DOWN_DYN", "why": "DYN_STATE_MISSING"} in refused
+            assert "_mh_dyn_mem" not in vars(sim.ex)
+    assert runs["base"][0] and runs["off"] == runs["base"]
+
+
+def _wide(fn, half=D("0.03")):
+    """UP trades through our opening bid at t=5, then UP's mid follows fn(t) with a 6-tick spread (so a pair
+    completed at the light touch can be <= 0.96)."""
+    def path(t):
+        if t < 5:
+            return flat(t)
+        m = max(D("0.05"), min(D("0.95"), fn(t)))
+        return {"bid": m - half, "ask": m + half, "age_s": 0.1}
+    return path
+
+
+SLOW_WIDE = _wide(_lin([(5, 0.47), (300, 0.35)]))      # ~1 tick per 25 s: no adverse move, completion reachable
+FAST_WIDE = _wide(_lin([(5, 0.47), (300, 0.10)]))      # ~4 ticks per 30 s: adverse
+_DYN_ON = {"ld_max_adds": 1, "ld_dynamic": True, "ld_dynamic_max_adds": 3}
+
+
+def _dyn_run(tmp_path, mp, path, **extra):
+    sim = _msim(tmp_path, mp, path=path, fallback=False, params=json.dumps(dict(_DYN_ON, **extra)))
+    sim.session.run()
+    return sim
+
+
+def _dyn_decisions(sim):
+    return [(t, (p.get("cycle") or {})) for t, p in _decisions(sim) if (p.get("cycle") or {}).get("ld_dynamic")]
+
+
+def _ld_per_cycle(sim):
+    per = {}
+    for r in _ld_fills(sim):
+        per[r["mh_cycle"]] = per.get(r["mh_cycle"], 0) + 1
+    return per
+
+
+def _assert_fill_prefixes_under_caps(sim, imb_cap=D("1.50")):
+    """Every prefix of the window's fills (lots in order-creation order, as the FIFO ledger orders them) stays
+    inside the executor's effective caps and the dynamic imbalance bound."""
+    lim = WW.bound_limits(sim.ex._winwin_limits())
+    Q, C = {UP: D("0"), DN: D("0")}, {UP: D("0"), DN: D("0")}
+    lots = sorted(sim.ex._mh_lots(F.M0), key=lambda l_: (l_["t"], l_["id"]))
+    assert lots
+    for l_ in lots:
+        Q[l_["side"]] += l_["qty"]
+        C[l_["side"]] += l_["cost"]
+        tot = C[UP] + C[DN]
+        assert tot - min(Q.values()) <= min(lim["window_loss_usd"], lim["unmatched_usd"]), (Q, C)
+        assert max(C.values()) <= lim["side_usd"] and tot <= lim["exposure_usd"], (Q, C)
+        assert abs(Q[UP] - Q[DN]) <= imb_cap, (Q, C)
+
+
+def _no_add_placed_at(sim, why):
+    """No LADDER-DOWN order was placed at a step whose dynamic gate refused with `why`; returns those steps."""
+    ts = {t for t, c in _dyn_decisions(sim) if c["ld_dynamic"].get("why") == why}
+    placed = {D(r["mh_placed_t"]) for r in sim.ex._ledger["orders"].values()
+              if r.get("mh_kind") == MH.KIND_LADDER_DOWN and r.get("mh_placed_t") is not None}
+    assert not {D(str(t)) for t in ts} & placed, (why, sorted(ts), sorted(placed))
+    return ts
+
+
+def test_dyn_wired_places_and_fills_extra_adds_when_every_gate_passes(tmp_path, monkeypatch):
+    with monkeypatch.context() as mp:
+        off = _dyn_run(tmp_path / "off", mp, SLOW_WIDE, ld_dynamic=False)
+        assert max(_ld_per_cycle(off).values()) <= 1
+    sim = _dyn_run(tmp_path / "on", monkeypatch, SLOW_WIDE)
+    per = _ld_per_cycle(sim)
+    # beyond ld_max_adds=1: at least one more filled same-side add in a cycle, never more than 1 + 3
+    assert max(per.values()) >= 2 and max(per.values()) <= 4, per
+    admitted = [(t, c) for t, c in _dyn_decisions(sim) if (c.get("ladder_down") or {}).get("dynamic")]
+    assert admitted
+    for _t, c in admitted:
+        d = c["ld_dynamic"]
+        assert "why" not in d and d["credited_reward_per_share"] == "0"
+        assert D(d["pair_cost_at_touch"]) <= D("0.96") and D(d["marginal_edge"]) >= D("0.04")
+        assert d["adverse_ticks"] <= 3 and not (d["fills_heavy"] >= 3 and d["fills_light"] == 0)
+        wc = [v for k, v in d.items() if k.startswith("worst_case@") and not v["breach"]]
+        assert wc and all(set(w) >= {"n_vertices", "worst"} for w in wc)
+    # the executor supplied the configured caps, the account headroom and the history
+    st = sim.ex._mh_dyn_mem[F.M0]
+    assert st["book"] and st["seen"]                     # fills older than the window are pruned
+    assert any(c["ld_dynamic"].get("fills_heavy", 0) > 0 for _t, c in _dyn_decisions(sim))
+    _cycle_invariants(sim)
+    _assert_fill_prefixes_under_caps(sim)
+
+
+def test_dyn_wired_refuses_under_an_adverse_move(tmp_path, monkeypatch):
+    sim = _dyn_run(tmp_path, monkeypatch, FAST_WIDE)
+    ts = _no_add_placed_at(sim, "DYN_ADVERSE_MOVE")
+    assert len(ts) >= 5
+    refused = [x for _t, c in _dyn_decisions(sim) for x in c["refused"]]
+    assert {"action": "LADDER_DOWN_DYN", "why": "DYN_ADVERSE_MOVE"} in refused
+    _cycle_invariants(sim)
+    _assert_fill_prefixes_under_caps(sim)
+
+
+def test_dyn_wired_refuses_one_sided_flow(tmp_path, monkeypatch):
+    sim = _dyn_run(tmp_path, monkeypatch, SLOW_WIDE, ld_dynamic_onesided_fills=2)
+    ts = _no_add_placed_at(sim, "DYN_ONE_SIDED_FLOW")
+    assert ts
+    for t, c in _dyn_decisions(sim):
+        if c["ld_dynamic"].get("why") == "DYN_ONE_SIDED_FLOW":
+            assert c["ld_dynamic"]["fills_heavy"] >= 2 and c["ld_dynamic"]["fills_light"] == 0
+    _cycle_invariants(sim)
+    _assert_fill_prefixes_under_caps(sim)
+
+
+def test_dyn_state_is_built_from_the_configured_limits_and_passes_no_reward(tmp_path, monkeypatch):
+    seen = []
+    real = MH.cycle_plan
+
+    def spy(**kw):
+        seen.append(kw)
+        return real(**kw)
+    monkeypatch.setattr(MH, "cycle_plan", spy)
+    sim = _dyn_run(tmp_path, monkeypatch, SLOW_WIDE)
+    ds = [k["dyn_state"] for k in seen if "dyn_state" in k]
+    assert ds and all("credited_reward_per_share" not in k for k in seen)
+    lim = WW.bound_limits(sim.ex._winwin_limits())
+    for d in ds:
+        for k in ("window_loss_usd", "unmatched_usd", "side_usd", "exposure_usd"):
+            assert d["limits"][k] == lim[k]
+        assert set(d["limits"]) == set(MH.DYN_LIMIT_KEYS) and d["limits"]["account_usd"] <= X.lane_cap()
+        assert all(d["now_s"] - t <= 35 for t, _b in d["book_hist"])

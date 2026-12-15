@@ -667,16 +667,18 @@ def dyn_worst_case(inventory: Mapping[str, Any], orders: List[Mapping[str, Any]]
         imb_cap = min(imb_cap, uq)
     Q0 = {s: _dec(inventory["qty"][s]) or ZERO for s in SIDES}
     C0 = {s: _dec(inventory["cost"][s]) or ZERO for s in SIDES}
-    os_ = [(o["side"], D(str(o["qty"])), D(str(o["price"]))) for o in orders]
-    units = [C0[s] / Q0[s] for s in SIDES if Q0[s] > 0] + [px + fee for _s, _q, px in os_]
+    #: an order may state its own all-in fee per share (another mode's pending order); else `fee`
+    os_ = [(o["side"], D(str(o["qty"])), D(str(o["price"])) + (_dec(o.get("fee_per_share")) if _dec(
+        o.get("fee_per_share")) is not None else fee)) for o in orders]
+    units = [C0[s] / Q0[s] for s in SIDES if Q0[s] > 0] + [u for _s, _q, u in os_]
     umax = max(units) if units else ZERO
     w = {"loss": None, "side": None, "exposure": None, "imbalance": None}
     for combo in itertools.product((0, 1), repeat=len(os_)):
         Q, C = dict(Q0), dict(C0)
-        for (s, q, px), x in zip(os_, combo):
+        for (s, q, u), x in zip(os_, combo):
             if x:
                 Q[s] += q
-                C[s] += q * (px + fee)
+                C[s] += q * u
         tot = C[UP] + C[DOWN]
         m = {"loss": tot - min(Q[UP], Q[DOWN]), "side": max(C[UP], C[DOWN]), "exposure": tot,
              "imbalance": abs(Q[UP] - Q[DOWN])}
@@ -706,7 +708,8 @@ def dyn_pre(cfg: Mapping[str, Any], book: Any, heavy: str, dyn_state: Optional[M
             ) -> Tuple[Optional[str], Dict[str, Any]]:
     """The dynamic add's state and ADVERSE-SELECTION gates (independent of the add's price and size):
     (None, doc) to proceed, else (DYN_* reason, doc). `dyn_state`: {now_s, inventory, limits,
-    book_hist [(t_s, book)], fills [(t_s, side, qty)]} (window seconds)."""
+    book_hist [(t_s, book)], fills [(t_s, side, qty)], pending_orders [{side, price, qty, fee_per_share}]
+    (other outstanding orders, counted in the exhaustive worst case)} (window seconds)."""
     doc: Dict[str, Any] = {}
     if not isinstance(dyn_state, Mapping) or not isinstance(dyn_state.get("inventory"), Mapping):
         return "DYN_STATE_MISSING", doc
@@ -948,7 +951,8 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
                     dok = True
                     if dyn_add:
                         ld["dynamic"] = True
-                        dok, wdoc = dyn_worst_case(dyn_state["inventory"], list(keep) + legs + [ld], fee,
+                        dok, wdoc = dyn_worst_case(dyn_state["inventory"], list(keep) + legs + [ld] + list(
+                                                       dyn_state.get("pending_orders") or []), fee,
                                                    dyn_state["limits"], cfg["ld_dynamic_max_unmatched_qty"])
                         tr["ld_dynamic"]["worst_case@%s" % q] = wdoc
                         if not dok:
