@@ -304,6 +304,23 @@ OPEN_STATES_ENV = "L5_BTC5M_MH_OPEN_STATES"
 OPEN_RECOVERY_CAP_ENV = "L5_BTC5M_MH_OPEN_RECOVERY_PAIR_CAP"
 OPEN_RECOVERY_LOSS_ENV = "L5_BTC5M_MH_OPEN_RECOVERY_MAX_LOSS_USD"
 OPEN_RECOVERY_CAP_MAX = D("1.12")
+#: CORE OPENING (exact "ON"; default OFF; needs L5_BTC5M_MH_OPEN_STATES=ON, else the document is INVALID): maker
+#: both sides first, then a PRICE-PROTECTED taker for the unfilled leg. With it ON the opening recovery
+#:   * does not cross on the first fill: it waits L5_BTC5M_MH_OPEN_CORE_WAIT_S (default 20, 0..120) seconds from the
+#:     opening's own placement (the move / wait / rapid triggers are not used);
+#:   * prices its capped LIMIT under L5_BTC5M_MH_OPEN_CORE_PAIR_CAP (all-in: heavy actual average + light limit +
+#:     worst taker fee per share; default 0.98 = the approved term; cent grid, 0.80..1.31) instead of
+#:     L5_BTC5M_MH_OPEN_RECOVERY_PAIR_CAP. The cap is a parameter, not a profitability rule: a value above 1.00
+#:     lets the core cost more than it settles for. Above the cap nothing crosses (the leg stays with the maker).
+#: Unchanged and still binding: the per-order loss (L5_BTC5M_MH_OPEN_RECOVERY_MAX_LOSS_USD, at most 0.10), the
+#: window's loss room, the haircut depth walk, the slippage ticks, the retries, the deadline, cancel-before-cross,
+#: the envelope grant, the probe and every window / campaign limit (`l5_btc5m_taker_open.plan_light`).
+#: Neither leg filled: the EXISTING opt-in last resort (params taker_pair_last_resort / last_resort_after_s + the
+#: H1 taker pair under its own cap) -- no new code.
+OPEN_CORE_ENV = "L5_BTC5M_MH_OPEN_CORE_TAKER"
+OPEN_CORE_WAIT_ENV = "L5_BTC5M_MH_OPEN_CORE_WAIT_S"
+OPEN_CORE_CAP_ENV = "L5_BTC5M_MH_OPEN_CORE_PAIR_CAP"
+OPEN_CORE_CAP_MAX = D("1.31")
 ST_OPENING, ST_RECOVERY, ST_ACCUM = "OPENING", "OPENING_RECOVERY", "ACCUMULATION"
 
 
@@ -344,6 +361,17 @@ def _open_v2(env: Mapping[str, str], out: Dict[str, Any]) -> bool:
         if loss is None or loss % CENT or not ZERO < loss <= D("0.10"):
             return False
         out["open_recovery_pair_cap"], out["open_recovery_max_loss_usd"] = cap, loss
+    if (env.get(OPEN_CORE_ENV) or "") == "ON":
+        #: fail closed: the core opening only exists inside the opening state machine
+        if not out.get("open_states"):
+            return False
+        wait = (env.get(OPEN_CORE_WAIT_ENV) or "20").strip()
+        ccap = _dec((env.get(OPEN_CORE_CAP_ENV) or "0.98").strip())
+        if not wait.isdigit() or not 0 <= int(wait) <= 120:
+            return False
+        if ccap is None or ccap % CENT or not D("0.80") <= ccap <= OPEN_CORE_CAP_MAX:
+            return False
+        out["open_core"] = {"wait_s": int(wait), "pair_cap": ccap}
     return True
 
 
@@ -475,6 +503,10 @@ def fallback_cfg_for(cfg: Mapping[str, Any]) -> Dict[str, Any]:
         out = {"pair_cap": cfg["open_recovery_pair_cap"],
                "max_open_loss_usd": min(out["max_open_loss_usd"], cfg["open_recovery_max_loss_usd"]),
                "pair_ceiling_all_in": cfg["open_recovery_pair_cap"]}
+        core = cfg.get("open_core")
+        if core:
+            #: CORE OPENING: its own all-in cap (a parameter); the per-order loss above is unchanged
+            out = dict(out, pair_cap=core["pair_cap"], pair_ceiling_all_in=core["pair_cap"])
     return out
 
 

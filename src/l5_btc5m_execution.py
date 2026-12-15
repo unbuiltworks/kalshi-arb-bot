@@ -8015,7 +8015,15 @@ class Btc5mExecutor:
             cfg=mcfg, book=bk, light=lt, elapsed_s=elapsed, resting_px=[
                 _dec(r.get("price")) for _c, r in light_rest
                 if _dec(r.get("price")) is not None])
-        if mcfg.get("open_states") and not trig:
+        _core = mcfg.get("open_core")
+        if _core:
+            #: CORE OPENING (default OFF): maker both sides for wait_s from
+            #: the opening's own placement, only then the capped taker
+            trig = (t - _t0) >= D(_core["wait_s"])
+            tdoc = dict(tdoc, by_core_wait=trig, core_wait_s=_core["wait_s"],
+                        since_open_s=_s(t - _t0),
+                        core_pair_cap=_s(_core["pair_cap"]))
+        elif mcfg.get("open_states") and not trig:
             #: RAPID RECOVERY: evaluated on the confirmed opening fill itself
             trig = True
             tdoc = dict(tdoc, by_rapid=True)
