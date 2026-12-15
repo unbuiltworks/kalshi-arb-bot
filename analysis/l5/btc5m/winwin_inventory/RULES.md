@@ -167,7 +167,7 @@ Settles UP (MODELED): **0.0046**. Orders sent: 19, post-only: 19, taker: 0, take
 
 | variant (one change from the base) | add orders sent / filled | incremental / core | add completion rate | adds left unmatched at settlement: qty (windows) | residual P&L of balanced cores | **NET /91** | **vs base, paired (se)** | H1 (45) | H2 (46) | losing windows | worst window | worst window vs base | worst step after core balanced | NOT_FALLEN candidate-steps |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| base (ladder_step 3, max_depth_ticks 4, min_remaining_s 150) | 442 / 34 | 0.204x | 80% | 1.48 (8) | -0.610 | -1.791 | **+0.098 (0.176)** | +0.036 | +0.062 | 20 | -0.285 | -0.066 | -0.050 | 996 |
+| base (ladder_step 3, max_depth_ticks 4, min_remaining_s 150) -- this row is vs the DEFAULT | 442 / 34 | 0.204x | 80% | 1.48 (8) | -0.610 | -1.791 | **+0.098 (0.176)** | +0.036 | +0.062 | 20 | -0.285 | -0.066 | -0.050 | 996 |
 | ladder_step 2 | 466 / 34 | 0.193x | 73% | 1.92 (10) | -0.791 | -1.935 | **-0.145 (0.094)** | -0.035 | -0.109 | 21 | -0.285 | -0.080 | -0.050 | 958 |
 | ladder_step 1 | 507 / 34 | 0.191x | 76% | 1.73 (9) | -0.708 | -1.825 | **-0.034 (0.085)** | -0.040 | +0.006 | 20 | -0.285 | -0.026 | -0.050 | 929 |
 | max_depth_ticks 8 | 475 / 43 | 0.228x | 75% | 2.04 (11) | -0.897 | -1.960 | **-0.170 (0.193)** | -0.156 | -0.014 | 24 | -0.285 | -0.079 | -0.050 | 772 |
@@ -182,7 +182,7 @@ Settles UP (MODELED): **0.0046**. Orders sent: 19, post-only: 19, taker: 0, take
 
 | variant (one change from the base) | add orders sent / filled | incremental / core | add completion rate | adds left unmatched at settlement: qty (windows) | residual P&L of balanced cores | **NET /91** | **vs base, paired (se)** | H1 (45) | H2 (46) | losing windows | worst window | worst window vs base | worst step after core balanced | NOT_FALLEN candidate-steps |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| base (ladder_step 3, max_depth_ticks 4, min_remaining_s 150) | 483 / 34 | 0.205x | 81% | 1.40 (10) | -0.586 | -1.576 | **+0.055 (0.170)** | +0.002 | +0.053 | 19 | -0.285 | -0.066 | -0.050 | 1076 |
+| base (ladder_step 3, max_depth_ticks 4, min_remaining_s 150) -- this row is vs the DEFAULT | 483 / 34 | 0.205x | 81% | 1.40 (10) | -0.586 | -1.576 | **+0.055 (0.170)** | +0.002 | +0.053 | 19 | -0.285 | -0.066 | -0.050 | 1076 |
 | ladder_step 2 | 511 / 34 | 0.195x | 75% | 1.82 (11) | -0.757 | -1.660 | **-0.084 (0.103)** | -0.023 | -0.061 | 20 | -0.285 | -0.080 | -0.050 | 1040 |
 | ladder_step 1 | 556 / 34 | 0.194x | 77% | 1.63 (10) | -0.675 | -1.552 | **+0.024 (0.091)** | -0.030 | +0.054 | 19 | -0.285 | -0.026 | -0.050 | 1012 |
 | max_depth_ticks 8 | 521 / 46 | 0.247x | 79% | 1.86 (13) | -0.833 | -1.624 | **-0.048 (0.191)** | -0.150 | +0.102 | 23 | -0.285 | -0.079 | -0.050 | 850 |

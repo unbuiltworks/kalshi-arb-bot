@@ -137,7 +137,8 @@ def _abl(R, base, model):
         v, a, b = (R["%s|%s|%s" % (arm, model, t)] for t in ("ALL", "H1", "H2"))
         L.append("| %s | %d / %d | %.3fx | %s | %.2f (%d) | %+.3f | %+.3f | **%+.3f (%.3f)** | %+.3f | %+.3f | %d | "
                  "%+.3f | %+.3f | %+.3f | %d |" % (
-                     VTEXT[v_], v["add_orders_sent"], v["add_orders_filled"], v["ratio"],
+                     VTEXT[v_] + (" -- this row is vs the DEFAULT" if base == "C" and not v_ else ""),
+                     v["add_orders_sent"], v["add_orders_filled"], v["ratio"],
                      "n/a" if v["add_completion_rate"] is None else "%.0f%%" % (100 * v["add_completion_rate"]),
                      v["unmatched_qty_balanced"], v["unmatched_windows_balanced"], v["residual_pnl_balanced"],
                      v["net"], v["diff_base"], v["diff_base_se"], a["diff_base"], b["diff_base"],
