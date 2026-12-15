@@ -281,7 +281,7 @@ The tests assert the following:
   orders, payoffs and steps.
 - **Structural:** the guard module is consulted at exactly one site, in the CYCLE branch of `_mh_propose`.
 
-Result: all pass (counts in §8). Every scenario passes through unmatched states on the OFF trajectory, and the test
+Result: all pass (counts in §9). Every scenario passes through unmatched states on the OFF trajectory, and the test
 insists that it does.
 
 ## 6. Re-price dependence of the LATE cutoff (scenario (e))
@@ -810,7 +810,52 @@ windows used: 2 (1405z, 1425z)
 | NEAR1 | >= 150 | 58 | 54 | 0.93 | [0.85, 0.97] | 2 |
 <!-- C102_END -->
 
-## 8. Tests run (this commit)
+## 8. Recommended next-campaign setting (SIMULATED basis; owner decision)
+
+**Recommendation:** if the guard is enabled for the next campaign, use
+`L5_BTC5M_CYCLE_PROFIT_GUARD=ON`, `_MODE=LATE`, `_LATE_S=150`. Leave `_RETAIN` and `_PCOMPLETE` unset (in LATE mode, RETAIN only
+sets the reported SINGLE_LEG floor).
+
+Keep SINGLE_LEG, BOTH and ADAPTIVE off for live:
+
+- **SINGLE_LEG and BOTH** end accumulation after the first lock (§3).
+- **ADAPTIVE** behaves close to that too, because its break-even P is about 0.9. Its table also rests on two
+  windows.
+
+Enabling anything needs the owner's approval for an exact SHA. Nothing here is that approval.
+
+**Why 150 rather than 90 or 120.**
+
+- Harness (§3, §6): LATE_150 is the only cutoff that catches (a), (e), (e1) and (e2) without relying on a re-price.
+  It costs nothing in (f) and (h).
+- LATE_90 misses (e), (e1) and (e2). LATE_120 catches (e) only through the re-price, and misses (e1) and (e2).
+- Recorded paths (§7.3, §7.5): LATE 60/90/120 changed no replayed window under any fill model. Nothing in the
+  recorded data argues for those values over 150.
+
+**What it may cost.** On recorded paths LATE_150 changes one window (c99 1425z), and the sign depends on the fill
+model:
+
+- under PARTIAL, +0.25 (it avoids a one-legged end);
+- under NEAR1, −0.02 (it gives up two completed cycles);
+- under TOUCH and THROUGH2, 0.
+
+**Uncertainty: large.**
+
+- **Sample.** Only two to three complete recorded windows have post-lock activity.
+- **Fill model.** Fill-model parity with live is not established. The default TOUCH model sees only 3 of the 9 live
+  maker fills in the exports on the sampled books. The replay of c99 1425z ends +0.055, against live −0.07.
+- **What a cutoff cannot fix.** The one-legged losses on recorded paths come mostly from cycles started early
+  (1400z at about 30 s, and the 1405z opening), which no time cutoff touches.
+- **Expected size of the effect.** Expect the cutoff's effect on settled P&L to be small and of uncertain sign. Its
+  value is protecting the floor in the specific case "lock, then a late new pair".
+
+**Measurement priority.** To judge the guard, the next campaign's exports should include every
+`L5_BTC5M_STEP` through t ≈ 300 s for every window. Rerun `extract_paths.py`, the replay and `pcomplete.py` on them.
+Then compare each live window's locked-then-one-legged events against what the guard's `would_refuse` flags
+reported. When the guard is ON, the flags of every test (SINGLE_LEG, LATE and, under ADAPTIVE, the adaptive test)
+are logged under `maker_hybrid.cycle_profit_guard`, whichever test MODE uses to refuse.
+
+## 9. Tests run (this commit)
 
 Run with a private `--basetemp`. All pass:
 
@@ -830,7 +875,7 @@ Unmatched steps per scenario on the OFF trajectory:
 |---|---|---|---|---|---|---|---|---|---|
 | 24 | 15 | 41 | 53 | 49 | 52 | 51 | 28 | 53 | 42 |
 
-## 9. Authority
+## 10. Authority
 
 Nothing was deployed, armed or sent to a venue. The switch is default OFF. Turning it on in any live lane needs the
 owner's explicit approval for an exact SHA.
