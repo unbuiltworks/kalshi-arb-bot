@@ -615,3 +615,10 @@ Account figures are kept out of this public file and are in the private session 
 - Offline next: default-off late-cycle profit guard (dev/l5-btc5m-late-cycle-guard) for the late-cycle erosion seen live in c99 1425z/1430z and sim scenario (a). Not part of c102.
 - Event-driven exec study (dev/l5-btc5m-exec-eventdriven 593b77fa): PREDECISION_ACCOUNT_READ alone removes the stale gap; EDX adds speed at 1.4–2.2× signed reads; faster opens raise one-sided adverse-selection risk. Default off; not proposed.
 - Opening admission study (dev/l5-btc5m-open-admission bb7304e0): not distinguishable from noise; not proposed.
+
+## 2026-12-15 16:45Z — C102 live status and next-candidate work
+
+- C102 (c557ccb5, btc5m-c102-20261215-1615z) armed 16:07Z, watchdog expiry 18:15Z (6a38acb0). Sports locked.
+- Windows 1615z–1640z: 5 of 6 placed no opening (mids outside the 0.40–0.60 band in the first 60 s). 1625z traded and settled −0.37 (lane ledger): opening UP filled in a fast drop; same-side ladder adds preceded recovery; fallback evaluated 3× and refused (pair cap 0.98; executable completion cost 1.057–1.163 all-in); then `HANDED_OVER:LADDER_ACTIVE` (execution.py `_mh_fallback_step`).
+- Owner direction (offline development only; live taker terms need separate approval): explicit OPENING → OPENING_RECOVERY → ACCUMULATION states; no same-side adds before the initial pair completes; separate initial recovery cap studied at 1.02/1.06/1.10/1.12 all-in within the existing $0.10 fallback loss allowance; fallback deadline relative to the opening; pair-cost-based opening admission vs 40/60, 30/70, 20/80 bands; opening deadlines 60/120/180 s; 1625z sequence as mandatory regression.
+- In progress: `dev/l5-btc5m-open-admission-v2` (admission, state machine, recovery cap) and `dev/l5-btc5m-late-cycle-guard` (cutoff study 60/90/120/150 + adaptive). No approval item pending until the integrated candidate, full regression and exact proposed taker terms are ready.
