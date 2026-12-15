@@ -4,7 +4,7 @@
 - Publisher `l5-pmus-live` remains on `1b760ac0` (all 15 approved commits; ceiling $100). Lane on `455e6e7f`, DISARMED. Sports locked. Watchdog healthy.
 - Pace fix candidate: `95ef05e4f9af990cb9826a73783246bfeeba5260` (branch `dev/l5-publisher-feed-pages-per-step`, on `1b760ac0`). Opt-in background transfer walker, 8 pages per step, gated behind the publisher's own trading reads; resume-retry backoff 5 s doubling to 60 s.
 - Campaign-conditions model (3 h, 36 windows): continuously fresh in every realistic scenario; max read age 1,654–1,806 s against the 2,100 s limit. Stated envelope: about 600 feed pages under every stress at once (today about 420). STALE_S, REFRESH_S and all limits are unchanged.
-- Full regression on `95ef05e4` is RUNNING; the result goes in the next entry.
+- Full regression on `95ef05e4`: 36 failed, 22,583 passed, 14 errors. The 36 failures and 14 errors are the same tests as on `1b760ac0` (unrelated to this change); 83 new pace tests pass.
 
 ## Pending owner decisions (23:45Z)
 1. Deploy `95ef05e4` to `l5-pmus-live` with `L5_EQUITY_FEED_BACKGROUND=1` and `L5_EQUITY_FEED_PAGES_PER_STEP=8`, once the regression has been reported.
