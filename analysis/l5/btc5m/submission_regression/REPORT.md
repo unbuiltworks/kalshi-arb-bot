@@ -207,7 +207,7 @@ F2 facts checked for the owner:
 - There is no per-call latency breakdown in the live logs (the `_LAT` measure flag was off). The
   decomposition of the 2.5 s into individual reads comes from the code path plus a simulation, not from
   a live trace. The live foreign-exposure mode (CHARGED or REPORTED, 2 or 3 reads per leg) is not in the
-  campaign package. Recommended for the next shadow or probe: `L5_BTC5M_C6_LATENCY` measurement on, to
+  campaign package. Recommended for the next shadow or probe: `L5_BTC5M_LATENCY_MEASURE=ON`, to
   confirm the read share of the gap.
 - There are no STEP logs from the 9cc8cdf2 / 0ef7bd3d campaigns in regress_in/ that would give
   decision→POST timing at their window opens.
