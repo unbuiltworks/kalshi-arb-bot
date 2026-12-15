@@ -1,0 +1,21 @@
+## Reading (DESCRIPTIVE / SIMULATED; one night; no live parity)
+
+**No usable pre-fill signal on this night.** None of the market-behaviour features measured just before a fill (how far and how fast the mid moved over 1-30 s, consecutive down-ticks, traded volume, sell/buy imbalance, bid size and its depletion, spread, print concentration) separates fills that complete from fills that do not in both halves of the night, for falling-side fills or for opening-price fills.
+
+**What does separate, for falling-side fills, is state, not behaviour:** how deep the fall is (completed 84% / 83% / 70% from shallow to deep; z -3.5, -3.0 in H1, -2.0 in H2) and how much time is left (72% / 78% / 88% from least to most; z +4.0, +2.4, +3.6). Both were already in the reversal census. Distance from 50c is strong overall (z -4.0) but fails in H1 (-1.6). Of 23 features, 4 reach |z| >= 2 overall where about 1 is expected by chance; 2 survive in both halves, and they are these two.
+
+**The pre-registered model has weak out-of-sample information and does not turn the EV positive.** Falling-side fills: AUC 0.675 in sample, 0.619 out of sample. Taking only the top third by predicted completion keeps 34% of the fills and gives -0.72 (1.45) cents a share against -1.39 (0.98) for all and -1.96 (1.23) for the bottom third. The top-minus-bottom gap, about 1.2c, is smaller than its standard error (about 1.9c), and the top third is still negative. Its largest coefficients are fall depth, the 30 s mid change, distance from 50c and time left: state again. Opening-price fills: AUC 0.723 in sample, 0.501 out of sample, i.e. nothing; the bottom third did better than the top.
+
+**"Side wins" moves strongly with several features (distance from 50c z -6.4, time left +5.0, 10 s mid change +3.7), but that is the price:** a side bought cheaper wins less often, and the EV column already nets that out. It is not a signal.
+
+**One post hoc observation, not a finding:** the fills that arrive on the sharpest drop (the lowest third of mid change over the prior 1, 3 and 10 s) have the worst EV per share in the table (-4.2 to -4.3 against -0.9 to -2.1 for the other two thirds). EV by tercile was not the pre-registered test, there is no interval on it, and the 5 s horizon does not show it (-2.0 / -4.7 / -0.7). It is the one thing here worth checking on C104 fills.
+
+**What a signal of this size would change.** If the out-of-sample ranking were real, skipping the bottom third would improve EV by about 0.3c a share on the fills kept (from -1.39 to about -1.1) at a cost of a third of the participation, and would still be negative. To distinguish a 1.2c top-versus-bottom gap from zero at 2 se needs roughly ten times the H2 sample: about 2,000-2,500 falling-side fills.
+
+**BTC spot** was not recorded and could not be tested; it is the obvious missing input for telling a fluctuation from a sustained move.
+
+**C104 telemetry that would test this (existing fields; no change proposed).**
+- `leg_fill_log` (switch `L5_BTC5M_MH_LEG_FILL_LOG=ON`) already records, per first-filled leg: `kind`, `side`, `price`, `placed_t_s`, `first_fill_seen_t_s`, `placed_to_fill_s`, `both_sides_same_step`, `other_ask_at_fill`, `other_ask_1s`, `other_ask_5s`. It gives the post-fill path of the other side (completion reachability at 1 s and 5 s) and the time left. It covers `MH_OPEN` / `MH_INIT` legs only, not the planner's `MH_WW_ADD` fills, and has no pre-fill field.
+- For `MH_WW_ADD` fills: the order rows (`mh_kind`, `price`, `mh_placed_t`, `mh_first_fill_t`) give fill price, time left and fall depth against the core cost. The planner trace (`ww_inventory` candidates: `best_bid`, `ladder_key`, `price`, `binding_price`) gives the quote at each step before the fill.
+- The pre-fill features themselves (mid change over the prior 1-10 s, volume, imbalance) are not in the executor's telemetry. They can be computed offline by joining the C104 fill times to the recorder's book and tape for the same windows, with the script here unchanged. That is a join of existing recordings, not new infrastructure.
+- The settled split (`mh_settled_split`: matched and residual P&L, created-then-matched against still-unmatched) gives the outcome labels.
