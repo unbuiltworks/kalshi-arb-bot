@@ -4408,6 +4408,37 @@ def _budget_exhausted(events: Any) -> Dict[str, Any]:
     return out
 
 
+def _settled_net(pnl: Any, fees: Mapping[str, Any],
+                 settled: Mapping[str, Any]) -> Optional[str]:
+    """The session report's `settled_net_usd`: the settlement figure net of
+    the venue's commission, each fee counted ONCE. None unless the outcome
+    and every fee are readable."""
+    if pnl is None or not fees.get("complete"):
+        return None
+    if settled.get("fees_in_cost") is True:
+        return str(pnl)
+    return str(pnl - _dec(fees["total_usd"]))
+
+
+def _order_fee(per_order: Mapping[str, Any], coid: Any,
+               row: Any) -> Any:
+    """One order's venue fee from `Session.fees()["per_order"]`, or None.
+
+    `Session.fees` keys that map by VENUE order id; the two report blocks
+    below walk the ledger by CLIENT order id. Looking the fee up by client
+    id alone found nothing, so every `by_strategy` payoff and every
+    recovery kind was reported with venue_fees_usd 0 -- gross of a taker
+    fee the plan and the settlement ledger had already charged (live
+    2026-12-15 1910z: the report read -0.205 beside a settled -0.215).
+    The client id is tried first, then the row's own venue id."""
+    if coid in per_order:
+        return per_order[coid]
+    vid = row.get("venue_order_id") if isinstance(row, Mapping) else None
+    if vid and vid in per_order:
+        return per_order[vid]
+    return None
+
+
 def _attribution_block(ex: Any, market: Any, settled: Any,
                        fees: Any) -> Dict[str, Any]:
     """`Btc5mExecutor.attribution` plus each strategy's own venue fees.
@@ -4436,9 +4467,10 @@ def _attribution_block(ex: Any, market: Any, settled: Any,
                 continue
             if str(r.get("strategy") or "") != who:
                 continue
-            if coid in per_order:
+            _v = _order_fee(per_order, coid, r)
+            if _v is not None:
                 try:
-                    fee += D(str(per_order[coid]))
+                    fee += D(str(_v))
                 except Exception:                              # noqa: BLE001
                     unreadable.append(coid)
         net = row.get("settled_net_usd")
@@ -4486,10 +4518,12 @@ def _recovery_block(ex: Any, market: Any, settled: Any,
         return {}
     per_order = (fees or {}).get("per_order") or {}
     complete = bool((fees or {}).get("complete"))
+    _led = getattr(ex, "_ledger", {}).get("orders") or {}
     for row in rows.values():
         fee, unreadable = D(0), False
         for o in row["orders"]:
-            v = per_order.get(o["client_order_id"])
+            v = _order_fee(per_order, o["client_order_id"],
+                           _led.get(o["client_order_id"]))
             if v is None:
                 continue
             try:
@@ -7383,8 +7417,11 @@ class Session:
             "reconcile_after_settlement": recon_after,
             "settle_recon": settle_recon,
             "venue_fees": fees,
-            "settled_net_usd": (None if pnl is None or not fees["complete"]
-                                else str(pnl - fee_total)),
+            #: with `fees_in_cost` (dynamic payoff sizing) the settlement
+            #: figure ALREADY carries each filled order's fee in its cost
+            #: (`Btc5mExecutor.inventory`); subtracting the venue's
+            #: commission again counted a taker fee twice (2026-12-15)
+            "settled_net_usd": _settled_net(pnl, fees, settled),
             #: PER STRATEGY, and EXACT rather than apportioned: every
             #: share was bought by one order belonging to one strategy,
             #: and a winning share redeems $1 whoever bought it. Fees are
