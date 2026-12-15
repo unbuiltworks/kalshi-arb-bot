@@ -117,6 +117,35 @@ make the whole document INVALID: the executor then places NOTHING new through th
     fallback_deadline_s   int, default 120, 0..240.   fallback_retries  int, default 1, 0..3.
     fee_coef_floor        Decimal, default 0.11, 0.0695..0.11: the fallback's cost-check fee coefficient floor
                           (the market's own feeCoefficient still raises it); lower only with owner approval.
+  SUBSEQUENT-CYCLE TAKER FALLBACK (only with `L5_BTC5M_MAKER_CYCLE_TAKER_FALLBACK`=YES, its own owner switch,
+  DEFAULT OFF; reason TAKER_CYCLE_COMPLETE; `cycle_taker_plan`). After the opening phase (some fill of the
+  market came from an order that is neither an opening leg nor the opening fallback), a capped LIMIT
+  (IOC-style: any remainder is cancelled by exact id at once; never a market order) BUY of the LIGHT side for
+  at most the heavy side's unmatched quantity -- it only reduces existing unmatched exposure, never opens or
+  adds. It crosses only when ALL hold, else it refuses with a tagged reason (CT_REFUSED:<why>):
+    the maker completion has had its chance: the current unmatched exposure is >= ct_min_dwell_s old (and, only
+    when ct_off_touch_ticks > 0, our best resting light bid, if any, is >= that many ticks below the light best
+    bid -- off the touch);
+    the all-in pair (dearest FIFO heavy lot it pairs + limit + worst taker fee per share, coefficient
+    max(fee_coef_floor, venue), fee rounded UP to the cent) <= min(0.98, completion_ceiling);
+    the limit is <= the observed best ask + ct_max_slip_ticks and the 0.25-haircut depth clears inside it;
+    the window's worst-case settlement payoff (every heavy-side resting order filling) strictly improves;
+    and every limit below. Every light-side resting order of ours is withdrawn (confirmed terminal) first.
+    ct_min_dwell_s             int, default 45, 0..240.
+    ct_off_touch_ticks         int, default 0 (not required), 0..20. Why not required by default: a rung off the
+                               touch from its first margin m means light bid > 1 - avg - m, so the light ask
+                               (>= bid + 1 tick) puts the taker pair above 1 - m + 0.01 + fee, i.e. above 0.98
+                               whenever m <= 0.02; requiring it would almost never allow a cross. The dwell is
+                               the maker's chance; the 0.98 all-in check decides the economics.
+    ct_max_slip_ticks          int, default 1, 0..3: ticks beyond the observed best ask the limit may sit.
+    ct_max_qty                 Decimal, default 0.50, 0.01..2.00: per order.
+    ct_max_order_loss_usd      Decimal, default 0.03, (0, 0.10]: per order, the cost of crossing instead of
+                               waiting at the touch: qty * (limit - light best bid) + worst taker fee.
+    ct_max_window_orders       int, default 1, 0..5: crossing orders sent per window (0 = none).
+    ct_max_window_notional_usd Decimal, default 0.50, (0, 2.00]: per window, sum of qty * limit + worst fee.
+    ct_max_campaign_notional_usd Decimal, default 1.00, (0, 5.00]: the same, over every market of the ledger.
+    ct_max_campaign_loss_usd   Decimal, default 0.10, (0, 0.50]: the order loss above, summed over the ledger.
+    The counters are charged at SUBMISSION at the worst case (limit, worst fee), filled or not.
   D
     completion            bool, default false: + the EXISTING selective taker completion (STRADDLE_COMPLETION,
                           profit-locking >= its min margin, under its own three switches) throughout the window.
@@ -149,6 +178,10 @@ ENV = "L5_BTC5M_MAKER_HYBRID"
 PARAMS_ENV = "L5_BTC5M_MAKER_HYBRID_PARAMS"
 FALLBACK_ENV = "L5_BTC5M_MAKER_OPEN_TAKER_FALLBACK"
 FALLBACK_REASON = "TAKER_OPEN_COMPLETE"
+CYCLE_TAKER_ENV = "L5_BTC5M_MAKER_CYCLE_TAKER_FALLBACK"
+CYCLE_TAKER_REASON = "TAKER_CYCLE_COMPLETE"
+#: the code ceiling on the all-in pair a cycle taker may complete (completion_ceiling can only lower it)
+CYCLE_TAKER_HARD_CEILING = D("0.98")
 INVALID = "INVALID"
 UP, DOWN, SIDES = "UP", "DOWN", ("UP", "DOWN")
 ZERO, ONE, CENT = D("0"), D("1"), D("0.01")
@@ -174,13 +207,18 @@ DEFAULTS: Dict[str, Any] = {
     "taker_pair_last_resort": False, "last_resort_after_s": 45,
     "ld_dynamic": False, "ld_dynamic_max_adds": 1, "ld_dynamic_min_edge": D("0.04"),
     "ld_dynamic_max_unmatched_qty": D("1.50"), "ld_dynamic_adverse_ticks": 3, "ld_dynamic_adverse_window_s": 30,
-    "ld_dynamic_onesided_fills": 3}
+    "ld_dynamic_onesided_fills": 3,
+    "ct_min_dwell_s": 45, "ct_off_touch_ticks": 0, "ct_max_slip_ticks": 1, "ct_max_qty": D("0.50"),
+    "ct_max_order_loss_usd": D("0.03"), "ct_max_window_orders": 1, "ct_max_window_notional_usd": D("0.50"),
+    "ct_max_campaign_notional_usd": D("1.00"), "ct_max_campaign_loss_usd": D("0.10")}
 _INTS = {"open_ticks_below": (0, 5), "init_ticks": (0, 5), "ld_step": (1, 10), "ld_min_remaining_s": (0, 300),
          "ld_max_reversal_ticks": (1, 50), "tk_late_s": (0, 300), "tk_move_ticks": (1, 20), "open_by_s": (0, 240), "ladder_until_s": (0, 295), "reprice_ticks": (0, 5),
          "fb_move_ticks": (1, 20), "fb_wait_s": (0, 240), "fallback_deadline_s": (0, 240),
          "fallback_retries": (0, 3), "last_resort_after_s": (0, 120),
          "ld_dynamic_max_adds": (1, 5), "ld_dynamic_adverse_ticks": (1, 20), "ld_dynamic_adverse_window_s": (5, 120),
-         "ld_dynamic_onesided_fills": (2, 20)}
+         "ld_dynamic_onesided_fills": (2, 20),
+         "ct_min_dwell_s": (0, 240), "ct_off_touch_ticks": (0, 20), "ct_max_slip_ticks": (0, 3),
+         "ct_max_window_orders": (0, 5)}
 #: (lo, hi, lo exclusive, cent grid)
 _DECS = {"open_qty": (D("0.01"), D("2.00"), False, True), "level_qty": (D("0.01"), D("2.00"), False, True),
          "margin": (ZERO, D("0.20"), False, True), "pair_ceiling": (D("0.80"), D("0.96"), False, True),
@@ -189,7 +227,12 @@ _DECS = {"open_qty": (D("0.01"), D("2.00"), False, True), "level_qty": (D("0.01"
          "fallback_max_loss_usd": (ZERO, D("0.10"), True, True), "retain_frac": (ZERO, ONE, False, False),
          "fee_coef_floor": (D("0.0695"), D("0.11"), False, False),
          "ld_dynamic_min_edge": (D("0.01"), D("0.20"), False, True),
-         "ld_dynamic_max_unmatched_qty": (D("0.01"), D("4.00"), False, True)}
+         "ld_dynamic_max_unmatched_qty": (D("0.01"), D("4.00"), False, True),
+         "ct_max_qty": (D("0.01"), D("2.00"), False, True),
+         "ct_max_order_loss_usd": (ZERO, D("0.10"), True, True),
+         "ct_max_window_notional_usd": (ZERO, D("2.00"), True, True),
+         "ct_max_campaign_notional_usd": (ZERO, D("5.00"), True, True),
+         "ct_max_campaign_loss_usd": (ZERO, D("0.50"), True, True)}
 
 
 def on(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -200,6 +243,12 @@ def on(env: Optional[Mapping[str, str]] = None) -> bool:
 def fallback_on(env: Optional[Mapping[str, str]] = None) -> bool:
     env = os.environ if env is None else env
     return on(env) and (env.get(FALLBACK_ENV) or "") == "YES"
+
+
+def cycle_taker_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    """The subsequent-cycle taker fallback's own owner switch (exact YES, and only with M on). Default OFF."""
+    env = os.environ if env is None else env
+    return on(env) and (env.get(CYCLE_TAKER_ENV) or "") == "YES"
 
 
 def _dec(x: Any) -> Optional[D]:
@@ -311,6 +360,8 @@ def mode_label(cfg: Any, env: Optional[Mapping[str, str]] = None) -> str:
     lab = ("M" if cfg["ladder_mode"] != "OFF" else "B") + ":" + cfg["ladder_mode"]
     if fallback_on(env):
         lab += "+FALLBACK"
+    if cycle_taker_on(env):
+        lab += "+CYCLE_TAKER"
     if cfg.get("completion"):
         lab += "+COMPLETION"
     if cfg.get("taker_pair_last_resort"):
@@ -981,3 +1032,163 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
         if dyn_add:
             tr["ld_dynamic"]["why"] = "SLOTS"
     return legs, tr
+
+
+# ---------------------------------------------------------------- subsequent-cycle taker fallback (default OFF)
+
+TakerRiskFn = Callable[[List[Tuple[str, D, D, D]]], Tuple[bool, Any]]
+
+
+#: the per-qty checks in the order they are applied (a refusal's rank = how far that qty got)
+_CT_STAGES = ("INSUFFICIENT_HAIRCUT_DEPTH", "DEPTH_BEYOND_SLIPPAGE", "PAIR_ABOVE_CEILING_ALL_IN",
+              "ORDER_LOSS_ABOVE_MAX", "WOULD_INCREASE_EXPOSURE", "CAMPAIGN_LOSS_ROOM", "WINDOW_NOTIONAL_ROOM",
+              "CAMPAIGN_NOTIONAL_ROOM", "NO_WORST_CASE_IMPROVEMENT", "WINDOW_RISK")
+
+
+def _ct_worst(qty: Mapping[str, D], cost: Mapping[str, D], pending: List[Tuple[str, D, D]]) -> D:
+    """The window's worst-case settlement payoff: per outcome, held qty of the winner - everything paid, with
+    every resting order on the LOSING side filling at its price (a winning-side fill below 1 only adds)."""
+    paid = cost[UP] + cost[DOWN]
+    return min(qty[s] - paid - sum((q * p for side, q, p in pending if side != s), ZERO) for s in SIDES)
+
+
+def cycle_taker_plan(*, cfg: Mapping[str, Any], book: Any, qty: Mapping[str, D], cost: Mapping[str, D],
+                     heavy_lots: Optional[List[Tuple[D, D]]], light_resting_px: List[D],
+                     pending: List[Tuple[str, D, D]], exposure_age_s: Optional[D], coef: D,
+                     window_orders: int, window_notional_usd: D, campaign_notional_usd: D,
+                     campaign_loss_usd: D, haircut: D = D("0.25"),
+                     risk_fn: Optional[TakerRiskFn] = None) -> Dict[str, Any]:
+    """The subsequent-cycle taker fallback's decision: one exposure-REDUCING limit BUY of the light side, or a
+    refusal with its reason. Pure. `qty` / `cost`: filled inventory per side (cost all-in incl. fees);
+    `heavy_lots`: the heavy side's open FIFO lots [(left, unit all-in)], oldest first (None = one lot at the
+    unmatched avg); `light_resting_px`: prices of our resting light-side bids (withdrawn before any send);
+    `pending`: the OTHER resting orders of ours (side, remaining qty, price) that stay; `exposure_age_s`: how long
+    the current unmatched exposure has existed (window seconds since its oldest open heavy lot first filled);
+    `coef`: the cost check's fee coefficient; the counters: what earlier TAKER_CYCLE_COMPLETE orders of this
+    window / of the whole ledger were charged at submission. `risk_fn((side, qty, limit, fee))` is the
+    executor's whole-outstanding-set window-limit check (None: skipped, pure tests).
+
+    Returns {ok, why, legs: [(side, qty, limit, fee)], ...the inputs and the priced figures}. The largest qty
+    on the cent grid <= min(ct_max_qty, unmatched gap) passing EVERY check is chosen; `why` is the BINDING
+    refusal (the furthest check any qty reached) and `why_at_max` the refusal at the largest qty."""
+    from src import l5_btc5m_taker_open as TO
+    doc: Dict[str, Any] = {"reason": CYCLE_TAKER_REASON}
+
+    def no(why: str, **kw: Any) -> Dict[str, Any]:
+        return dict(doc, ok=False, why=why, **kw)
+
+    qs = quotes(book)
+    if qs is None:
+        return no("BOOK_UNREADABLE")
+    gapq = qty[UP] - qty[DOWN]
+    if abs(gapq) < MIN_QTY:
+        return no("BALANCED")
+    h = UP if gapq > 0 else DOWN
+    lt = DOWN if h == UP else UP
+    gap = abs(gapq).quantize(CENT, rounding=ROUND_DOWN)
+    U = qty[h] - qty[lt]
+    a = None
+    lots = list(heavy_lots) if heavy_lots else None
+    if lots is None:
+        #: one lot at the heavy side's unmatched average (FIFO-free fallback for the pure tests)
+        a = cost[h] / qty[h] if qty[h] > 0 else ZERO
+        lots = [(U, a)]
+    ceiling = min(CYCLE_TAKER_HARD_CEILING, cfg.get("completion_ceiling", cfg["pair_ceiling"]))
+    light_bid = qs[lt]["bid"]
+    doc.update(heavy=h, light=lt, gap=str(gap), light_bid=str(light_bid), pair_ceiling_all_in=str(ceiling),
+               exposure_age_s=None if exposure_age_s is None else str(exposure_age_s),
+               light_resting_px=[str(p) for p in light_resting_px], fee_coef=str(coef),
+               counters={"window_orders": int(window_orders), "window_notional_usd": str(window_notional_usd),
+                         "campaign_notional_usd": str(campaign_notional_usd),
+                         "campaign_loss_usd": str(campaign_loss_usd)})
+    if gap < MIN_QTY:
+        return no("GAP_BELOW_MIN")
+    if window_orders >= cfg["ct_max_window_orders"]:
+        return no("WINDOW_MAX_ORDERS", limit=cfg["ct_max_window_orders"])
+    #: MAKER FIRST: the maker completion must have had its dwell and be off the touch
+    if exposure_age_s is None or exposure_age_s < D(cfg["ct_min_dwell_s"]):
+        return no("MAKER_DWELL", min_dwell_s=cfg["ct_min_dwell_s"])
+    if light_resting_px and cfg["ct_off_touch_ticks"] > 0:
+        off = int(((light_bid - max(light_resting_px)) / CENT).to_integral_value(rounding=ROUND_FLOOR))
+        doc["off_touch_ticks"] = off
+        if off < cfg["ct_off_touch_ticks"]:
+            return no("MAKER_AT_TOUCH", min_off_touch_ticks=cfg["ct_off_touch_ticks"])
+    lv = TO.offers(lt, book)
+    if not lv:
+        return no("BOOK_UNREADABLE")
+    best_ask = min(p for p, _s in lv)
+    lim_max = min(best_ask + CENT * cfg["ct_max_slip_ticks"], D("0.99"))
+    doc.update(best_ask=str(best_ask), limit_max=str(lim_max), max_slip_ticks=cfg["ct_max_slip_ticks"])
+    worst_before = _ct_worst(qty, cost, pending)
+    doc["worst_before_usd"] = str(worst_before)
+    w_room = cfg["ct_max_window_notional_usd"] - window_notional_usd
+    c_room = cfg["ct_max_campaign_notional_usd"] - campaign_notional_usd
+    l_room = cfg["ct_max_campaign_loss_usd"] - campaign_loss_usd
+
+    def at(q: D) -> Dict[str, Any]:
+        d: Dict[str, Any] = {"qty": str(q)}
+        w = TO.walk(lv, q, haircut)
+        if w is None:
+            return dict(d, why="INSUFFICIENT_HAIRCUT_DEPTH")
+        d.update(walk_top=str(w["top"]), vwap=str(w["vwap"]))
+        if w["top"] > lim_max:
+            return dict(d, why="DEPTH_BEYOND_SLIPPAGE")
+        dear = seg_max(lots, ZERO, q)
+        dear = (a if a is not None else lots[0][1]) if dear is None else dear
+        d["pair_ref_dearest"] = str(dear)
+        #: the HIGHEST limit in [walk top, best ask + slip] whose all-in pair and order loss both pass (more
+        #: room to fill, never beyond either bound)
+        lim, fee, pair, loss = lim_max, ZERO, ZERO, ZERO
+        while lim >= w["top"]:
+            fee = TO.worst_fee(w["vwap"], lim, q, coef)
+            pair = dear + lim + fee / q
+            loss = q * (lim - light_bid) + fee
+            if pair <= ceiling and loss <= cfg["ct_max_order_loss_usd"]:
+                break
+            lim -= CENT
+        if lim < w["top"]:
+            #: refused at the cheapest limit that still clears the depth
+            d.update(limit=str(w["top"]), fee=str(fee), pair_all_in=str(pair.quantize(D("0.0001"))),
+                     order_loss_usd=str(loss))
+            return dict(d, why="PAIR_ABOVE_CEILING_ALL_IN" if pair > ceiling else "ORDER_LOSS_ABOVE_MAX")
+        notional = q * lim + fee
+        qa = dict(qty)
+        ca = dict(cost)
+        qa[lt] = qa[lt] + q
+        ca[lt] = ca[lt] + notional
+        worst_after = _ct_worst(qa, ca, pending)
+        d.update(limit=str(lim), fee=str(fee), pair_all_in=str(pair.quantize(D("0.0001"))),
+                 notional_usd=str(notional), order_loss_usd=str(loss), worst_after_usd=str(worst_after),
+                 slip_ticks=int(((lim - best_ask) / CENT).to_integral_value()))
+        if q > qty[h] - qty[lt]:
+            return dict(d, why="WOULD_INCREASE_EXPOSURE")
+        if loss > l_room:
+            return dict(d, why="CAMPAIGN_LOSS_ROOM")
+        if notional > w_room:
+            return dict(d, why="WINDOW_NOTIONAL_ROOM")
+        if notional > c_room:
+            return dict(d, why="CAMPAIGN_NOTIONAL_ROOM")
+        if not worst_after > worst_before:
+            return dict(d, why="NO_WORST_CASE_IMPROVEMENT")
+        if risk_fn is not None:
+            rk, rdet = risk_fn([(lt, q, lim, fee)])
+            if not rk:
+                return dict(d, why="WINDOW_RISK", risk=rdet)
+        return dict(d, why=None, legs=[(lt, q, lim, fee)])
+
+    qmax = min(cfg["ct_max_qty"], gap)
+    n = int(qmax / CENT)
+    first, deep = None, None
+    for i in range(n, 0, -1):
+        r = at(CENT * i)
+        if r["why"] is None:
+            legs = r.pop("legs")
+            doc.update(r)
+            return dict(doc, ok=True, why=None, legs=legs, why_at_max=None if first is None else first["why"])
+        first = first or r
+        if deep is None or _CT_STAGES.index(r["why"]) > _CT_STAGES.index(deep["why"]):
+            deep = r
+    if deep is None:
+        return no("QTY_BELOW_MIN")
+    #: the refusal reported is the BINDING one: the furthest check any qty reached
+    return dict(doc, ok=False, why=deep["why"], why_at_max=first["why"], at_binding=deep, at_max=first)

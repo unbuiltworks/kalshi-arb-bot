@@ -530,7 +530,8 @@ def clear_latch(*, raw: Any, now: Any, safe: Any,
 #: names its reason (see `may_submit`). Spelled here rather than imported:
 #: this module may not import the executor.
 CROSSING_REASONS = ("STRADDLE_COMPLETION", "STRADDLE_RECOVERY",
-                    "TAKER_OPEN_PAIR", "TAKER_OPEN_COMPLETE")
+                    "TAKER_OPEN_PAIR", "TAKER_OPEN_COMPLETE",
+                    "TAKER_CYCLE_COMPLETE")
 
 
 def may_submit(*, market: Any, strategy: Any, post_only: Any,

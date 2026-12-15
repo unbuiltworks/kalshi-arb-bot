@@ -502,7 +502,8 @@ def _gates(market: str, now: dt.datetime, *, executor: Any,
             _wc = WW.config()
             if _wc == WW.INVALID or not WW.two_sided(_wc):
                 why = "WINWIN_TWO_SIDED_OFF"
-            elif MH.fallback_on(e) or cfg.get("completion"):
+            elif (MH.fallback_on(e) or cfg.get("completion")
+                  or getattr(MH, "cycle_taker_on", lambda _e: False)(e)):
                 ev = PMODE.envelope(now=now)
                 if not ev.get("ok"):
                     why = "ENVELOPE_NOT_IN_FORCE:%s" % ev.get("reason")
