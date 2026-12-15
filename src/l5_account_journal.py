@@ -163,6 +163,25 @@ def resume_on(env: Optional[Mapping[str, str]] = None) -> bool:
                or "") == "1"
 
 
+#: PROPOSAL, OFF unless exactly "1": a COMPLETE walk that hits a transport
+#: fault keeps its cursor and the rows already journaled and retries the SAME
+#: page after ERROR_BACKOFF_S, instead of being dropped and restarted from
+#: page 1 (the pattern l5_venue_basis_report.Pass already uses). Observed
+#: 2026-12-15 00:33-00:36Z: a boot complete walk was dropped three times --
+#: once on a 429 of its own and twice on VenueThrottled, the limiter's LOCAL
+#: refusal during a cool-off another walker's 429 started, when no request
+#: was even sent. Off, behaviour is exactly as before.
+WALK_RESUME_ENV = "L5_ACCOUNT_JOURNAL_WALK_RESUME"
+#: consecutive transport faults of one page a resumed complete walk survives
+#: before it is dropped and the next walk starts over (as before)
+WALK_RESUME_MAX_ERRORS = 6
+
+
+def walk_resume_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    return str((os.environ if env is None else env).get(WALK_RESUME_ENV, "")
+               or "") == "1"
+
+
 def checkpoint_age_s(journal: "Journal", wall: dt.datetime
                      ) -> Tuple[Optional[float], str]:
     """(age of the persisted complete pass, reason). The age is None -- and
@@ -749,7 +768,7 @@ class Ingest:
                                       pages_done=w["pages"])
             ended = str(got.get("ended") or "")
             if ended.startswith("error"):
-                return self._fail(now, ended, head)
+                return self._fail(now, ended, head, transport_fault=True)
             try:
                 res = journal.ingest(got.get("rows") or (), now=self.wall())
             except Exception as exc:                           # noqa: BLE001
@@ -761,6 +780,7 @@ class Ingest:
                 return self._fail(now, "ingest:%s" % type(exc).__name__,
                                   head)
             w["pages"] = int(got.get("pages") or w["pages"] + 1)
+            w["errors"] = 0
             fresh = res["appended"] + res["revisions"]
             w["new"] += fresh
             #: OVERLAP is about rows the journal does not HOLD. A REVISION
@@ -789,14 +809,32 @@ class Ingest:
         return {"walking": {"pages": w["pages"], "new": w["new"],
                             "full": w["full"]}}
 
-    def _fail(self, now: float, why: str, head: bool) -> Dict[str, Any]:
+    def _fail(self, now: float, why: str, head: bool,
+              transport_fault: bool = False) -> Dict[str, Any]:
         """A failed read. A failed short pass leaves the complete walk
-        beside it where it was; a failed complete walk drops both."""
+        beside it where it was; a failed complete walk drops both -- unless
+        WALK_RESUME_ENV is on and the fault was the TRANSPORT's: then the
+        complete walk keeps its cursor (the failed page is read again, so
+        no page is skipped) and only WALK_RESUME_MAX_ERRORS consecutive
+        faults drop it. An ingest error always drops the walk. Nothing here
+        records a pass: a walk is complete only when the venue ends it."""
         self.last_error = why
         self._head = None
+        self.next_allowed = now + VCA.ERROR_BACKOFF_S
+        w = self._walk
+        if not head and transport_fault and w is not None \
+                and w.get("full") and walk_resume_on():
+            w["errors"] = int(w.get("errors") or 0) + 1
+            if w["errors"] < WALK_RESUME_MAX_ERRORS:
+                return {"walk_failed": why,
+                        "consecutive_errors": w["errors"],
+                        "pages_kept": int(w.get("pages") or 0),
+                        "resumes_at_page": int(w.get("pages") or 0) + 1}
+            self._walk = None
+            return {"walk_failed": why, "consecutive_errors": w["errors"],
+                    "walk_discarded": True}
         if not head:
             self._walk = None
-        self.next_allowed = now + VCA.ERROR_BACKOFF_S
         return {"walk_failed": why}
 
     def _finish(self, journal: Journal, transport: Any, now: float,
