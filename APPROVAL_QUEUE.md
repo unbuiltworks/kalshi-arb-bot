@@ -1,4 +1,4 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 04:20Z
+# Owner approval queue (consolidated) — updated 2026-12-15 04:45Z
 
 ## Current state (2026-12-15 04:20Z) — revised release 0c14ada3 ready; lane DISARMED; Sports locked
 - Release `0c14ada314eb76d6a7b2ef66104ead3a3c1d3c00` (`dev/l5-btc5m-cycle-096`):
@@ -8,6 +8,10 @@
   - Full regression: no new failures (43 = 43 pre-existing ids).
 - Package `btc5m-c98-20261215-0500z` (05:00–07:00Z): limits byte-identical to the last campaign, readiness READY.
 - 0240z: owner acceptance at the bound does not block a later venue-confirmed correction (owner-approved restatement path, proven at publisher SHA 95ef05e4). Keep it accepted after a restatement.
+
+## Check-in 04:45Z
+- No change: lane disarmed (exited, db5aba52); no new deployments. Release branch at 0c14ada3 and this branch at 0ad95122 confirmed on the remote.
+- The 05:00Z start is no longer feasible. The approved sequence (publisher redeploy, reconciled snapshot, lane deploy disarmed and validation) needs about 30 minutes from approval. The package is regenerated in about a minute for the first 5-minute boundary after that; limits unchanged.
 
 ## Pending owner decisions (04:20Z)
 1. Publisher: accept 0240z at the bound + redeploy (95ef05e4); optional daily halt 50 → 5 in the same redeploy.
