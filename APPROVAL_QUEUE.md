@@ -1,5 +1,21 @@
 # Owner approval queue (consolidated) — updated 2026-12-15 21:50Z
 
+## Current state (2026-12-15 22:45Z) — C104 staged DISARMED, preflight clean, arming ~22:57Z under owner approval; Sports locked
+
+- Publisher 5a1d52f3d2ac1735845289f34ad6bf3b41a06460 deployed 21:59Z; prior fee correction skipped as already applied; 1 allowlisted reserve row.
+- Lane a6ab58251585c57347afdc7c2eff9a2406967d6c deployed disarmed. First pre-arm check refused (publisher transfer walk not finished after restart); second (22:19Z) ARM_OK on headroom and watchdog.
+- Watchdog campaign expiry set to 2026-12-16T01:15Z (lane disarmed first), confirmed in sweep.
+- Lane regression a6ab5825: 28,450 passed, 43 failures = base, 0 new.
+- Owner's five pre-arm release checks verified (budget not regenerable, outstanding/cancel races counted, completions after cutoff, commissions once, planner enabled in staged config; first live step trace still to confirm).
+- Campaign btc5m-c104-20261215-2315z: 23:15Z-01:15Z, planner ON, risk budget 0.05, C103 limits unchanged. First six windows report due 23:45Z.
+- Studies complete (SIMULATED, one night): PREFILL_SIGNAL (winwin 9f2ec087) no usable pre-fill signal; CORE_ACQUISITION (open-reliability 2d0d0faf) maker 20 s then taker removes one-legged openings at break-even mean, lower variance.
+- In progress: default-off maker-then-taker core opening on dev/l5-btc5m-core-open from a6ab5825; cap grid 1.00/1.02/1.05/1.10/1.20/1.31.
+
+## Pending owner decisions (22:45Z)
+
+- After C104: opening recovery cap above 0.98 (and code bound above 1.12 if > 1.12), max loss per order above 0.10, taker orders per window, then deploy/arm of the new exact SHA.
+- Repository privacy / legacy identifier remediation (unchanged).
+
 ## Current state (2026-12-15 21:50Z) — all BTC5m trading DISARMED; Sports locked
 
 - Publisher candidate dev/l5-publisher-commission-accounting 5a1d52f3d2ac1735845289f34ad6bf3b41a06460 (commission booked once; synthetic order ids): full regression 22,622 passed, failing set = the 50 base failures of 95ef05e4 plus one load-flaky test that fails equally on the base under load. Not deployed.
