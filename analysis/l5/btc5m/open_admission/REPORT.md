@@ -154,3 +154,15 @@ The extra residual (−3.5 $) almost cancels the extra matched (+4.3 $).
   out-of-band windows. If the owner wants it, the cheapest form is a bounded A/B of `open_band` [0.30, 0.70] against
   the default. That A/B needs no code (a params value) and is the variant closest to the live 1400z/1405z failure.
 - Any live step requires the owner's explicit approval for an exact SHA.
+
+## 8. Tests
+
+| suite | result |
+|---|---|
+| targeted (new open-admission tests, all-off parity vs `2c69f765`, maker-hybrid, cycle-taker, init-recovery, f1234 parity) | pass |
+| full suite, serial | 30 failed + 14 errors = 44 ids, against the 43-id baseline |
+
+The one extra id, `test_l5_arming_boundary.py::test_durability_is_required_by_default`, is environmental. That run had
+to put pytest's temp dir on tmpfs because the shared disk was full, and the test checks that a ledger path is on the
+container disk. Its file passes 46/46 on the normal temp dir, and the base `2c69f765` fails the same way on tmpfs.
+**No new failures.**
