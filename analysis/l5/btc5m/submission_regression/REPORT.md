@@ -1,7 +1,7 @@
 # BTC5m submission regression: attribution and bisect (OFFLINE)
 
 Branch `dev/l5-btc5m-submission-regression`, from `2c69f765`. Offline only: no venue calls, no deploys.
-Status: **INTERIM v1 (14:40Z)**. Later sections are added below as they are measured.
+Status: **v2 (15:20Z)**. Interim v1 was pushed as 055f4693; the correction and fixtures are in ab4f0bf1.
 
 ## 1. Headline causal finding
 
@@ -99,6 +99,106 @@ speed at window open, 27 to 28 authenticated updates in 2.7 s, with 5 to 12 tick
 different decision procedure, and there is no tick-level book tape for 14:00 to 14:20Z (see Missing data).
 The statement above about 9cc8cdf2 rests on its lack of a pre-send refresh. It is not a replay of its fills.
 
+## 4. Simulation: decision→pre-send latency (offline, virtual clock)
+
+Driver: the production runner, controller, executor and maker-hybrid CYCLE set step against the simulated venue,
+with the C99_1400 execution switches and the C99 maker-hybrid params. Every signed venue call is paced by the
+**real** `RateLimiter` (1.5 rps, burst 4) plus a fixed round trip, and the bucket is drained at window start to
+stand in for the boundary reads. Fixtures are in `tests/test_l5_btc5m_predecision_account_read.py`. This is
+mechanism only, not venue evidence. Foreign mode in the sim is CHARGED (2 reads per leg). Live REPORTED mode, if
+set, adds a third read per leg; the campaign package does not record which mode was live.
+
+| configuration | limiter at decision | decision → first pre-send read |
+|---|---|---|
+| C99 (live) | full bucket | 1.00 s |
+| C99 (live) | drained (window start) | **2.92 s** (live: 2.51 s at 1415z; 2.50 s decision→POST at 0215z) |
+| + `STEP_ACCOUNT_SNAPSHOT=1` (existing, deaa0712) | drained | 1.58 s |
+| + `PREDECISION_ACCOUNT_READ=ON` (new) | drained | **0.00 s** (only in-process work; the reads move before the book read) |
+| F2 recompute alone (`STALE_REFUSAL_RECOMPUTE=ON`) | after the refusal | 2.42 s plus a 0.25 s backoff: the recompute pays all the account reads again |
+| F2 recompute + `PREDECISION_ACCOUNT_READ=ON` | after the refusal | ~0 s after its own fresh decision read |
+
+On the recorded 1405z pair (decision 0.45/0.47, fresh 0.57/0.58), with the book jumping 1 s after the
+decision, the C99 sim reproduces the live refusal exactly: UP TOUCH_MOVED 0.45→0.57 (offset 0.01→0.13), and
+DOWN WOULD_CROSS 0.52 ≥ 0.43.
+
+## 5. Candidate correction (default OFF)
+
+**`L5_BTC5M_PREDECISION_ACCOUNT_READ=ON`** (exact value; branch HEAD `ab4f0bf1`)
+
+- The runner calls `ex.prime_step_account()` immediately **before** reading the book it prices on. The prime
+  reads open orders and positions, plus buying power in REPORTED mode.
+- The executor step that follows reuses those rows for at most `STEP_ACCOUNT_SNAPSHOT_MAX_AGE_S` (3.0 s),
+  measured from the start of the read. This is the bound already accepted for the existing
+  `STEP_ACCOUNT_SNAPSHOT`.
+- Everything derived from our own ledger is still recomputed on every call.
+- A failed or unreadable read is never cached; the step then reads for itself, as before.
+- A snapshot is consumed by exactly one step. Each F2 recompute primes afresh.
+- No check, limit, price, band, pre-send rule, tolerance, reservation, claim, watchdog or CYCLE feature changes.
+  Only the place of the reads changes. `verified_auth_quote` and `presend_book_fault` are untouched.
+- The STEP line gains `predecision_account` only when the switch is on.
+- Cost: the limiter wait now falls before the decision, so the first decision of a window comes about as much
+  later as the wait. The pre-send check then compares two reads taken milliseconds apart instead of 2.5 s apart.
+
+**For the owner's item 3 (re-price both legs on one fresh snapshot), use the existing F2 together with this
+switch.** F2 is `L5_BTC5M_STALE_REFUSAL_RECOMPUTE=ON`, already in 2c69f765 / C100.
+
+- F2 already re-runs the whole unchanged decision on one fresh `verified_auth_quote` read, then the unchanged
+  pricing, post-only, prevalidation, risk, claim/reservation and pre-send path, with both-or-neither
+  preserved. No price changes outside the planner.
+- F2 alone is too slow to help: each recompute pays the same account reads.
+- With this switch its decision→pre-send gap is ~0 s (fixture
+  `test_with_f2_both_legs_are_repriced_on_one_fresh_book_and_sent_1405z`: UP 0.55 / DOWN 0.40 post-only under
+  the fresh touch 0.57 / 0.42).
+- I did **not** build a separate in-executor re-price. It would duplicate F2, and it would need to re-reserve at
+  a different notional inside the claim path.
+- **Overlap:** the exec-eventdriven workstream (event-driven repricing / pre-activation prep) touches the same
+  decision→POST interval. This switch is complementary, since it only moves reads. If that branch also moves the
+  account reads, the two should be merged, not stacked.
+
+F2 facts checked for the owner:
+
+- Backoff = `BACKOFF_S × 2^n`, where n is the number of recomputes already taken **in the window**. It doubles
+  per recompute: 0.25, 0.5, 1.0, capped at 2.0 s.
+- Defaults: MAX_PER_STEP 1, MAX_PER_WINDOW 3.
+- Each recompute re-runs `gates()` (one account-risk read) and the full step.
+
+### Fixtures (all offline)
+
+`tests/test_l5_btc5m_predecision_account_read.py` (22 tests):
+
+- **The switch:** exact `ON` only.
+- **The live loss reproduced:** C99 reproduces the live 2.5 s gap and the 1405z refusal.
+- **Admissible openings stay admissible.** Under the equivalent safe condition (book unchanged at the send), the
+  previously admissible openings of 1400z, 1405z and 1415z are POSTed with the switch. Both legs are post-only,
+  at the planner's unchanged prices, strictly under the own-side ask. The same paths without the switch place
+  nothing.
+- **Unsafe still refuses.** A book that has already moved before the send is still withheld (TOUCH_MOVED /
+  WOULD_CROSS) on all three paths.
+- **Re-price on the fresh book.** F2 together with the switch re-prices both legs on the fresh 1405z book and
+  sends them. At 1415z the fresh book is outside the open band, so the re-derived set is refused by the
+  unchanged band and nothing is sent.
+- **F2 alone** still pays ≥1 s of reads.
+- **Executor unit checks:** a prime is consumed by one step; a stale prime (>3 s) is not used; a failed prime is
+  never cached; foreign rows from the prime are still charged; off means no read.
+- **REPORTED mode:** primed cash is used once; `ACCOUNT_CASH_SHORT` still refuses; stale cash is read again.
+
+`tests/test_l5_btc5m_predecision_parity.py` (6 tests):
+
+- With the switch unset, or set to a non-enabling value (`on`, `1`, `YES`, `true`, `ON2`), every venue send
+  (minus the client order id), every exact-id cancel and every per-step open-order set is **identical to base
+  2c69f765** (extracted with `git archive`, run in a subprocess) on the seven F1234 parity scenarios.
+- With the switch ON and instantaneous venue reads, every scenario sends, cancels and rests exactly what it does
+  OFF: the switch changes no decision, only timing.
+
+## 6. Owner's code-level suspects
+
+| # | suspect | verdict on today's evidence |
+|---|---|---|
+| 1 | 2e1456c6 fee-inclusive `PAIR_ABOVE_CEILING_ALL_IN` in the opening taker fallback | **Not causal today.** The fallback had attempts=0 and sent=0 in every step from 14:00 to 14:15Z (`NO_OPENING`/`FLAT`), because no maker leg ever reached the venue. How often it refused in earlier releases' campaigns is not measurable from regress_in/; it needs those campaigns' `L5_BTC5M_MH_FALLBACK` lines. |
+| 2 | OPEN_PAIR_OR_SKIP / prevalidation: one stale leg withholds both | **The proximate gate** for 6 of 6 send attempts. In every set one leg would have crossed (WOULD_CROSS), so sending the other alone is exactly the lone-leg case the guard exists for. The counterfactual is a re-price of both on the fresh book: the open band admits 1400z t4/t12/t18 and 1405z t4 (marginally); 1405z t40 and 1415z t4 are refused by the band. Whether the re-price would itself have passed pre-send depends on the post-refusal tick path, which was not recorded. |
+| 3 | F2 defaults and recompute cost | Backoff doubles per recompute in the window (0.25, 0.5, 1.0; max 2.0). A recompute re-runs `gates()` and the full step: 2.42 s decision→pre-send in the sim with no switch, so on today's books it would very likely be refused again. With the switch it is ~0 s. |
+| 4 | stacked gates | First gate per opportunity is in §2. Gate on retry: the band (1405z t12-34, 1405z t40, 1415z, all of 1410z) or open_by 60 s (every window after t≈60). The 0.96 economics, account/inventory, sizing and reservation checks did not refuse anything today. |
+
 ## Missing data
 
 - There is no continuous authenticated book tape for 14:00 to 14:20Z, only two snapshots per step (decision and
@@ -106,6 +206,8 @@ The statement above about 9cc8cdf2 rests on its lack of a pre-send refresh. It i
   proven offline. Only "the post-step book was inside or outside the band" can be stated.
 - There is no per-call latency breakdown in the live logs (the `_LAT` measure flag was off). The
   decomposition of the 2.5 s into individual reads comes from the code path plus a simulation, not from
-  a live trace.
+  a live trace. The live foreign-exposure mode (CHARGED or REPORTED, 2 or 3 reads per leg) is not in the
+  campaign package. Recommended for the next shadow or probe: `L5_BTC5M_C6_LATENCY` measurement on, to
+  confirm the read share of the gap.
 - There are no STEP logs from the 9cc8cdf2 / 0ef7bd3d campaigns in regress_in/ that would give
   decision→POST timing at their window opens.
