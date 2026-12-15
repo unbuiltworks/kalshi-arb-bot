@@ -448,3 +448,43 @@ def test_without_a_campaign_document_nothing_is_ever_sat_out(monkeypatch):
     assert s.gates()["ok"] is False
     s.box["risk"] = GOOD
     assert s.gates()["ok"] is True
+
+
+# ---------------- owner-named markets held at a conservative account bound
+
+ACC = RUN.CAMPAIGN_RECON_ACCEPT_BOUND_ENV
+
+
+def test_accept_bound_unset_changes_nothing():
+    o = own({M1: "0.0623"}, {M1: 3000})
+    r = recon(o, risk({M1: "-0.31000000"}))
+    assert r["ok"] is False and r["failed"][M1].startswith("DIFFERS:")
+    assert "accepted_conservative_bound" not in r
+    assert RUN.campaign_recon_accept_bound({}) == []
+
+
+def test_named_market_accepted_only_when_account_is_more_conservative():
+    o = own({M1: "0.0623"}, {M1: 3000})
+    e = dict(CAMP, **{ACC: " %s , " % M1})
+    r = recon(o, risk({M1: "-0.31000000"}), e)
+    assert r["ok"] is True and r["failed"] == {}
+    assert r["accepted_conservative_bound"][M1]["basis"] == \
+        "ACCOUNT_MORE_CONSERVATIVE"
+    assert r["accept_bound_named"] == [M1]
+    # an account figure BETTER than our own still refuses
+    r = recon(own({M1: "-0.31"}, {M1: 3000}), risk({M1: "0.0623"}), e)
+    assert r["ok"] is False and r["failed"][M1].startswith("DIFFERS:")
+
+
+def test_unnamed_market_still_refuses_and_missing_row_still_refuses():
+    o = own({M1: "0.0623", M2: "0.05"}, {M1: 3000, M2: 3000})
+    e = dict(CAMP, **{ACC: M1})
+    r = recon(o, risk({M1: "-0.31", M2: "-0.31"}), e)
+    assert r["ok"] is False and list(r["failed"]) == [M2]
+    r = recon(own({M1: "-0.02"}, {M1: 3000}), risk({}), e)
+    assert r["failed"] == {M1: "NOT_IN_THE_ACCOUNT_LEDGER"}
+
+
+def test_accept_bound_does_nothing_without_a_campaign_document():
+    assert recon(own({M1: "0.0623"}, {M1: 9999}), risk({M1: "-0.31"}),
+                 {ACC: M1}) is None

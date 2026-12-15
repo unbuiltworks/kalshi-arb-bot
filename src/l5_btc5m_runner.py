@@ -2258,6 +2258,25 @@ def campaign_overlap() -> bool:
         == CAMPAIGN_OVERLAP_TOKEN
 CAMPAIGN_RECON_TOLERANCE_USD = D("0.005")
 
+#: OWNER-NAMED MARKETS THE ACCOUNT LEDGER HOLDS AT A CONSERVATIVE BOUND.
+#: When the account service could not attest a retired market's cost it
+#: books the $1/share upper bound (UNKNOWN_COST_UPPER_BOUND) and keeps it
+#: (incident 2026-12-15, 0240z: own +0.0623 from venue fills, account
+#: -0.31 at the bound). That row then never reconciles, and every campaign
+#: window that UTC day sits out. Exact slugs named here (comma-separated)
+#: are accepted ONLY when the account's figure is the MORE conservative one
+#: (account <= own + tolerance): every loss limit already reads the worse
+#: number, so accepting it relaxes nothing. An account figure better than
+#: our own still refuses, an unnamed market still refuses, unset = no change.
+CAMPAIGN_RECON_ACCEPT_BOUND_ENV = "L5_BTC5M_CAMPAIGN_RECON_ACCEPT_BOUND"
+
+
+def campaign_recon_accept_bound(env: Optional[Mapping[str, str]] = None
+                                ) -> List[str]:
+    e = os.environ if env is None else env
+    raw = e.get(CAMPAIGN_RECON_ACCEPT_BOUND_ENV) or ""
+    return sorted({x.strip() for x in raw.split(",") if x.strip()})
+
 
 def campaign_reconciliation(own: Any, risk: Mapping[str, Any],
                             now: dt.datetime,
@@ -2279,6 +2298,8 @@ def campaign_reconciliation(own: Any, risk: Mapping[str, Any],
     readable = isinstance(booked, Mapping) and str(pub.get("utc_day")) \
         == str(risk.get("utc_day"))
     due, waiting, bad, flat = [], [], {}, []
+    accept = set(campaign_recon_accept_bound(env))
+    accepted: Dict[str, Any] = {}
     for m in sorted(by):
         at = (hist.get(m) or {}).get("at") if isinstance(
             hist.get(m), Mapping) else None
@@ -2309,13 +2330,21 @@ def campaign_reconciliation(own: Any, risk: Mapping[str, Any],
         if b is None:
             bad[m] = "NOT_IN_THE_ACCOUNT_LEDGER"
         elif abs(b - by[m]) > CAMPAIGN_RECON_TOLERANCE_USD:
+            if m in accept and b <= by[m] + CAMPAIGN_RECON_TOLERANCE_USD:
+                accepted[m] = {"own": str(by[m]), "account": str(b),
+                               "basis": "ACCOUNT_MORE_CONSERVATIVE"}
+                continue
             bad[m] = "DIFFERS:own=%s,account=%s" % (by[m], b)
-    return {"ok": not bad, "why": None if not bad else
+    out = {"ok": not bad, "why": None if not bad else
             "CAMPAIGN_LEDGER_NOT_RECONCILED",
             "checked": due, "within_grace": waiting, "failed": bad,
             "matched_flat_not_booked": flat,
             "grace_s": grace,
             "tolerance_usd": str(CAMPAIGN_RECON_TOLERANCE_USD)}
+    if accept:
+        out["accepted_conservative_bound"] = accepted
+        out["accept_bound_named"] = sorted(accept)
+    return out
 
 
 def _flat_at_venue_not_a_loss(row: Any, own_pnl: Any) -> bool:
