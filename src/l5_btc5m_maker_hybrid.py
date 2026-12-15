@@ -62,6 +62,34 @@ make the whole document INVALID: the executor then places NOTHING new through th
                           (0 = no ladder-down). An add counts once its order has filled (any qty) and is no
                           longer resting; a resting add is kept. null = no count limit (only the gates and
                           limits above bound it). When reached: CYCLE_BLOCKED:LD_MAX_ADDS.
+    ld_dynamic            bool, default false: DYNAMIC REPEATED LADDER-DOWN (feature F1). OFF = byte-identical
+                          plans to the release before it. ON (needs an integer ld_max_adds): once ld_max_adds adds
+                          have filled in the cycle, up to ld_dynamic_max_adds MORE same-side adds, each one only
+                          when EVERY gate below passes (refusals: tr["refused"] action LADDER_DOWN_DYN, why DYN_*):
+                            DYN_STATE_MISSING   no `dyn_state` (held inventory, limits, book/fill history) given;
+                            DYN_LIMITS_MISSING  a hard limit (window_loss/unmatched/side/exposure/account usd) absent;
+                            DYN_HISTORY_SHORT   the book history does not reach half the adverse window back;
+                            DYN_ADVERSE_MOVE    the heavy side's best bid fell more than ld_dynamic_adverse_ticks
+                                                below its high over the last ld_dynamic_adverse_window_s seconds;
+                            DYN_ONE_SIDED_FLOW  >= ld_dynamic_onesided_fills heavy-side fills and none on the light
+                                                side in that window (fills arriving only on the losing side);
+                            DYN_AVG_NOT_IMPROVED / DYN_ECONOMICS  the add must LOWER the heavy unmatched average
+                                                and its marginal settlement value if completed at the light best
+                                                bid -- 1 - (p + fee) - (light bid + fee) [+ an explicit, credited,
+                                                zero-default reward input; never a param] -- must be
+                                                >= ld_dynamic_min_edge, with the pair (no reward) <= pair_ceiling;
+                            DYN_IMBALANCE       held + resting heavy-side imbalance with the add, in shares, over
+                                                min(ld_dynamic_max_unmatched_qty, limits unmatched_qty if given);
+                            DYN_WC_<LIMIT>      the planner's own exhaustive check: EVERY combination of every
+                                                outstanding order (kept, rungs, the add) filling, on the held
+                                                inventory, inside window loss / unmatched / per side / exposure /
+                                                account caps (`dyn_worst_case`); DYN_TOO_MANY_ORDERS above 12;
+                          then the executor's own `risk_fn` as for every add. No limit is raised by any of this.
+                          When the extra adds are used up: LD_MAX_ADDS (+ DYN_MAX_ADDS).
+    ld_dynamic_max_adds   int, default 1, 1..5.          ld_dynamic_min_edge  Decimal, default 0.04, 0.01..0.20.
+    ld_dynamic_max_unmatched_qty  Decimal, default 1.50, 0.01..4.00 (cent grid).
+    ld_dynamic_adverse_ticks int, default 3, 1..20.      ld_dynamic_adverse_window_s int, default 30, 5..120.
+    ld_dynamic_onesided_fills int, default 3, 2..20.
     tk_late_s, tk_move_ticks  ints, default 30 / 5: with D, the existing profit-locking taker completion is
                           tried only when < tk_late_s seconds remain OR the light side's best bid has moved >=
                           tk_move_ticks above our highest resting completion rung.
@@ -143,18 +171,25 @@ DEFAULTS: Dict[str, Any] = {
     "fallback_pair_cap": D("1.02"), "fallback_max_loss_usd": D("0.10"),
     "fb_move_ticks": 3, "fb_wait_s": 20, "fallback_deadline_s": 120, "fallback_retries": 1,
     "completion": False, "fee_coef_floor": D("0.11"),
-    "taker_pair_last_resort": False, "last_resort_after_s": 45}
+    "taker_pair_last_resort": False, "last_resort_after_s": 45,
+    "ld_dynamic": False, "ld_dynamic_max_adds": 1, "ld_dynamic_min_edge": D("0.04"),
+    "ld_dynamic_max_unmatched_qty": D("1.50"), "ld_dynamic_adverse_ticks": 3, "ld_dynamic_adverse_window_s": 30,
+    "ld_dynamic_onesided_fills": 3}
 _INTS = {"open_ticks_below": (0, 5), "init_ticks": (0, 5), "ld_step": (1, 10), "ld_min_remaining_s": (0, 300),
          "ld_max_reversal_ticks": (1, 50), "tk_late_s": (0, 300), "tk_move_ticks": (1, 20), "open_by_s": (0, 240), "ladder_until_s": (0, 295), "reprice_ticks": (0, 5),
          "fb_move_ticks": (1, 20), "fb_wait_s": (0, 240), "fallback_deadline_s": (0, 240),
-         "fallback_retries": (0, 3), "last_resort_after_s": (0, 120)}
+         "fallback_retries": (0, 3), "last_resort_after_s": (0, 120),
+         "ld_dynamic_max_adds": (1, 5), "ld_dynamic_adverse_ticks": (1, 20), "ld_dynamic_adverse_window_s": (5, 120),
+         "ld_dynamic_onesided_fills": (2, 20)}
 #: (lo, hi, lo exclusive, cent grid)
 _DECS = {"open_qty": (D("0.01"), D("2.00"), False, True), "level_qty": (D("0.01"), D("2.00"), False, True),
          "margin": (ZERO, D("0.20"), False, True), "pair_ceiling": (D("0.80"), D("0.96"), False, True),
          "completion_ceiling": (D("0.80"), D("0.98"), False, True),
          "cycle_qty": (D("0.01"), D("2.00"), False, True), "fallback_pair_cap": (D("0.90"), D("1.06"), False, True),
          "fallback_max_loss_usd": (ZERO, D("0.10"), True, True), "retain_frac": (ZERO, ONE, False, False),
-         "fee_coef_floor": (D("0.0695"), D("0.11"), False, False)}
+         "fee_coef_floor": (D("0.0695"), D("0.11"), False, False),
+         "ld_dynamic_min_edge": (D("0.01"), D("0.20"), False, True),
+         "ld_dynamic_max_unmatched_qty": (D("0.01"), D("4.00"), False, True)}
 
 
 def on(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -236,7 +271,7 @@ def config(env: Optional[Mapping[str, str]] = None) -> Any:
         if doc["retention"] not in RETENTIONS:
             return INVALID
         out["retention"] = doc["retention"]
-    for k in ("completion", "taker_pair_last_resort"):
+    for k in ("completion", "taker_pair_last_resort", "ld_dynamic"):
         if k in doc:
             if not isinstance(doc[k], bool):
                 return INVALID
@@ -261,6 +296,9 @@ def config(env: Optional[Mapping[str, str]] = None) -> Any:
         out["ladder"] = xs
     #: the exposure-reducing completion ceiling can only RELAX the preferred one (never tighten acquisition)
     if out["completion_ceiling"] < out["pair_ceiling"]:
+        return INVALID
+    #: dynamic adds are counted beyond an explicit ld_max_adds (null already means no count limit)
+    if out["ld_dynamic"] and out["ld_max_adds"] is None:
         return INVALID
     return out
 
@@ -600,10 +638,128 @@ def completion_due_by_time(cfg: Mapping[str, Any], t_in_window_s: Any) -> bool:
     return t is not None and D("300") - t < D(cfg["tk_late_s"])
 
 
+# ---------------------------------------------------------------- dynamic ladder-down (F1; default OFF)
+
+DYN_LIMIT_KEYS = ("window_loss_usd", "unmatched_usd", "side_usd", "exposure_usd", "account_usd")
+DYN_MAX_ORDERS = 12
+
+
+def dyn_worst_case(inventory: Mapping[str, Any], orders: List[Mapping[str, Any]], fee: D,
+                   limits: Mapping[str, Any], max_unmatched_qty: D) -> Tuple[bool, Dict[str, Any]]:
+    """EVERY combination of `orders` [{side, price, qty}] filling (each 0 or fully) on the held `inventory`
+    {qty: {side}, cost: {side} (all-in)}, each fill paying `fee` per share. Window loss (cost - min payoff),
+    per-side cost, exposure (total cost) and imbalance (|UP - DOWN| shares) are linear or convex in the fill
+    fractions, so their maxima over every partial fill are at the 2^n vertices enumerated here; unmatched cost
+    is bounded above by max imbalance * the dearest all-in unit held or bid (conservative). Caps: window loss
+    <= min(window_loss_usd, unmatched_usd) (the subset-risk floor discipline), unmatched <= unmatched_usd,
+    per side <= side_usd, exposure <= exposure_usd, exposure <= account_usd (the caller's account headroom),
+    imbalance <= min(max_unmatched_qty, unmatched_qty when given). Returns (ok, doc with DYN_* breaches)."""
+    import itertools
+    lim = {k: _dec(limits.get(k)) for k in DYN_LIMIT_KEYS}
+    doc: Dict[str, Any] = {"n_orders": len(orders)}
+    if any(v is None or v < 0 for v in lim.values()):
+        return False, dict(doc, breach=["DYN_LIMITS_MISSING"])
+    if len(orders) > DYN_MAX_ORDERS:
+        return False, dict(doc, breach=["DYN_TOO_MANY_ORDERS"])
+    imb_cap = max_unmatched_qty
+    uq = _dec(limits.get("unmatched_qty"))
+    if uq is not None:
+        imb_cap = min(imb_cap, uq)
+    Q0 = {s: _dec(inventory["qty"][s]) or ZERO for s in SIDES}
+    C0 = {s: _dec(inventory["cost"][s]) or ZERO for s in SIDES}
+    #: an order may state its own all-in fee per share (another mode's pending order); else `fee`
+    os_ = [(o["side"], D(str(o["qty"])), D(str(o["price"])) + (_dec(o.get("fee_per_share")) if _dec(
+        o.get("fee_per_share")) is not None else fee)) for o in orders]
+    units = [C0[s] / Q0[s] for s in SIDES if Q0[s] > 0] + [u for _s, _q, u in os_]
+    umax = max(units) if units else ZERO
+    w = {"loss": None, "side": None, "exposure": None, "imbalance": None}
+    for combo in itertools.product((0, 1), repeat=len(os_)):
+        Q, C = dict(Q0), dict(C0)
+        for (s, q, u), x in zip(os_, combo):
+            if x:
+                Q[s] += q
+                C[s] += q * u
+        tot = C[UP] + C[DOWN]
+        m = {"loss": tot - min(Q[UP], Q[DOWN]), "side": max(C[UP], C[DOWN]), "exposure": tot,
+             "imbalance": abs(Q[UP] - Q[DOWN])}
+        for k, v in m.items():
+            if w[k] is None or v > w[k]:
+                w[k] = v
+    unm = w["imbalance"] * umax
+    br = []
+    if w["loss"] > min(lim["window_loss_usd"], lim["unmatched_usd"]):
+        br.append("DYN_WC_WINDOW_LOSS")
+    if unm > lim["unmatched_usd"]:
+        br.append("DYN_WC_UNMATCHED")
+    if w["side"] > lim["side_usd"]:
+        br.append("DYN_WC_PER_SIDE")
+    if w["exposure"] > lim["exposure_usd"]:
+        br.append("DYN_WC_EXPOSURE")
+    if w["exposure"] > lim["account_usd"]:
+        br.append("DYN_WC_ACCOUNT")
+    if w["imbalance"] > imb_cap:
+        br.append("DYN_IMBALANCE")
+    doc.update(n_vertices=2 ** len(os_), worst={k: str(v) for k, v in w.items()}, worst_unmatched_usd=str(unm),
+               imbalance_cap=str(imb_cap), breach=br)
+    return not br, doc
+
+
+def dyn_pre(cfg: Mapping[str, Any], book: Any, heavy: str, dyn_state: Optional[Mapping[str, Any]]
+            ) -> Tuple[Optional[str], Dict[str, Any]]:
+    """The dynamic add's state and ADVERSE-SELECTION gates (independent of the add's price and size):
+    (None, doc) to proceed, else (DYN_* reason, doc). `dyn_state`: {now_s, inventory, limits,
+    book_hist [(t_s, book)], fills [(t_s, side, qty)], pending_orders [{side, price, qty, fee_per_share}]
+    (other outstanding orders, counted in the exhaustive worst case)} (window seconds)."""
+    doc: Dict[str, Any] = {}
+    if not isinstance(dyn_state, Mapping) or not isinstance(dyn_state.get("inventory"), Mapping):
+        return "DYN_STATE_MISSING", doc
+    lims = dyn_state.get("limits")
+    if not isinstance(lims, Mapping) or any(_dec(lims.get(k)) is None for k in DYN_LIMIT_KEYS):
+        return "DYN_LIMITS_MISSING", doc
+    now = _dec(dyn_state.get("now_s"))
+    qs = quotes(book)
+    if now is None or qs is None:
+        return "DYN_STATE_MISSING", doc
+    win = D(cfg["ld_dynamic_adverse_window_s"])
+    hist = []
+    for row in dyn_state.get("book_hist") or []:
+        try:
+            t_, bk_ = row
+        except (TypeError, ValueError):
+            continue
+        t_, q_ = _dec(t_), quotes(bk_)
+        if t_ is not None and q_ is not None and now - win <= t_ <= now:
+            hist.append((t_, q_[heavy]["bid"]))
+    doc.update(window_s=str(win), samples=len(hist))
+    if not hist or now - min(t_ for t_, _b in hist) < win / 2:
+        return "DYN_HISTORY_SHORT", doc
+    hi = max(b for _t, b in hist + [(now, qs[heavy]["bid"])])
+    drop = int(((hi - qs[heavy]["bid"]) / CENT).to_integral_value(rounding=ROUND_FLOOR))
+    doc.update(heavy_bid=str(qs[heavy]["bid"]), heavy_bid_high=str(hi), adverse_ticks=drop,
+               adverse_ticks_max=cfg["ld_dynamic_adverse_ticks"])
+    if drop > cfg["ld_dynamic_adverse_ticks"]:
+        return "DYN_ADVERSE_MOVE", doc
+    n = {s: 0 for s in SIDES}
+    for row in dyn_state.get("fills") or []:
+        try:
+            t_, s_, q_ = row
+        except (TypeError, ValueError):
+            continue
+        t_, q_ = _dec(t_), _dec(q_)
+        if t_ is not None and q_ is not None and q_ > 0 and s_ in SIDES and now - win <= t_ <= now:
+            n[s_] += 1
+    light = DOWN if heavy == UP else UP
+    doc.update(fills_heavy=n[heavy], fills_light=n[light], onesided_fills_max=cfg["ld_dynamic_onesided_fills"])
+    if n[heavy] >= cfg["ld_dynamic_onesided_fills"] and n[light] == 0:
+        return "DYN_ONE_SIDED_FLOW", doc
+    return None, doc
+
+
 def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any], covered: Mapping[str, D],
                fee: D, initiate_ok: bool, remaining_s: Optional[D], slots: int, risk_fn: RiskFn,
                keep: List[Dict[str, Any]], ld_adds: int = 0,
-               heavy_lots: Optional[List[Tuple[D, D]]] = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+               heavy_lots: Optional[List[Tuple[D, D]]] = None, dyn_state: Optional[Mapping[str, Any]] = None,
+               credited_reward_per_share: D = ZERO) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """CYCLE mode: the wanted NEW legs beside `keep` (legs kept regardless), and the refused alternatives.
 
     BALANCED: an initiating pair (both or none). IMBALANCED (heavy side H holds U unmatched at FIFO avg a):
@@ -613,6 +769,13 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
     ld_max_reversal_ticks of the light side's best bid (completion plausibly reachable); and the whole
     outstanding set, every order filling on the losing side, stays inside every limit (`risk_fn`: window loss =
     min payoff incl. pending, unmatched, per side, exposure, retention). No initiating bid while U >= 0.01.
+
+    DYNAMIC (param ld_dynamic, default OFF; OFF leaves this function's output unchanged): once ld_adds >=
+    ld_max_adds, up to ld_dynamic_max_adds further adds, each through `dyn_pre` (state, history, adverse move,
+    one-sided flow), the economics gate (avg improved; 1 - p - light bid - 2 fee [+ credited_reward_per_share,
+    an explicit zero-default input] >= ld_dynamic_min_edge; pair <= pair_ceiling), `dyn_worst_case` (every
+    outstanding-order fill combination inside every cap and the imbalance bound) and then `risk_fn`.
+    `dyn_state` is supplied by the caller; without it every dynamic add is refused (DYN_STATE_MISSING).
 
     PAIR CEILING: `heavy_lots` is H's open FIFO lots [(left qty, all-in unit cost)], oldest first (the pair
     ledger's `open_lots[H]`; None = one lot at the avg a). Light-side bids fill highest price first and each
@@ -661,12 +824,26 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
     mx = cfg.get("ld_max_adds")
     tr["ld_adds"] = int(ld_adds)
     tr["ld_max_adds"] = mx
+    dyn_add = False
     if not ld_time:
         tr["refused"].append({"action": "LADDER_DOWN", "why": "CUTOFF_OR_REMAINING_TIME"})
+    elif mx is not None and ld_adds >= mx and cfg.get("ld_dynamic") \
+            and ld_adds < mx + cfg["ld_dynamic_max_adds"]:
+        #: DYNAMIC add (F1, default OFF): beyond ld_max_adds only through every DYN gate
+        dyn_add = True
+        why0, ddoc = dyn_pre(cfg, book, h, dyn_state)
+        tr["ld_dynamic"] = dict(ddoc, add_index=int(ld_adds) + 1,
+                                max_adds_total=mx + cfg["ld_dynamic_max_adds"])
+        if why0:
+            ld_time = False
+            tr["ld_dynamic"]["why"] = why0
+            tr["refused"].append({"action": "LADDER_DOWN_DYN", "why": why0})
     elif mx is not None and ld_adds >= mx:
         ld_time = False
         tr["refused"].append({"action": "LADDER_DOWN", "why": "LD_MAX_ADDS"})
         tr["blocked"] = "CYCLE_BLOCKED:LD_MAX_ADDS"
+        if cfg.get("ld_dynamic"):
+            tr["refused"].append({"action": "LADDER_DOWN_DYN", "why": "DYN_MAX_ADDS"})
     rung_slots = max(0, slots - (1 if ld_time and slots >= 2 else 0))
     left = (U - covered.get(lt, ZERO)).quantize(CENT, rounding=ROUND_DOWN)
     lots = list(heavy_lots) if heavy_lots else [(U, a)]
@@ -749,6 +926,20 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
             m_min = cfg["rung_margins"][0]
             best, why = None, None
             q = cfg["cycle_qty"]
+            if dyn_add:
+                #: marginal settlement value per added share if completed at the light touch, net of both
+                #: fees; a reward counts only as an explicit, already-credited input (default 0)
+                lb = qs[lt]["bid"]
+                rw = _dec(credited_reward_per_share) or ZERO
+                pair_c = p + fee + lb + fee
+                edge = ONE - pair_c + max(ZERO, rw)
+                tr["ld_dynamic"].update(price=str(p), light_bid=str(lb), pair_cost_at_touch=str(pair_c),
+                                        marginal_edge=str(edge), min_edge=str(cfg["ld_dynamic_min_edge"]),
+                                        credited_reward_per_share=str(rw))
+                if p + fee >= a:
+                    why, q = "DYN_AVG_NOT_IMPROVED", ZERO
+                elif pair_c > cfg["pair_ceiling"] or edge < cfg["ld_dynamic_min_edge"]:
+                    why, q = "DYN_ECONOMICS", ZERO
             while q >= MIN_QTY:
                 new_avg = (U * a + q * (p + fee)) / (U + q)
                 target = min(ONE - m_min, cfg["pair_ceiling"]) - new_avg - fee
@@ -757,19 +948,36 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
                 else:
                     ld = _leg(h, p, q, KIND_LADDER_DOWN, new_unmatched_avg=str(new_avg.quantize(D("0.0001"))),
                               completion_target=str(floor_cent(target)))
-                    ok, _w, det = risk_fn(list(keep) + legs + [ld])
-                    if ok:
-                        best = ld
-                        break
-                    why = _blocked(det)
+                    dok = True
+                    if dyn_add:
+                        ld["dynamic"] = True
+                        dok, wdoc = dyn_worst_case(dyn_state["inventory"], list(keep) + legs + [ld] + list(
+                                                       dyn_state.get("pending_orders") or []), fee,
+                                                   dyn_state["limits"], cfg["ld_dynamic_max_unmatched_qty"])
+                        tr["ld_dynamic"]["worst_case@%s" % q] = wdoc
+                        if not dok:
+                            why = wdoc["breach"][0]
+                    if dok:
+                        ok, _w, det = risk_fn(list(keep) + legs + [ld])
+                        if ok:
+                            best = ld
+                            break
+                        why = _blocked(det)
                 q = (q / 2).quantize(CENT, rounding=ROUND_DOWN)
             if best is not None:
                 legs.append(best)
                 tr["ladder_down"] = {"price": str(p), "qty": str(best["qty"]),
                                      "new_unmatched_avg": best["new_unmatched_avg"],
                                      "completion_target": best["completion_target"]}
+                if dyn_add:
+                    tr["ladder_down"]["dynamic"] = True
+            elif dyn_add:
+                tr["ld_dynamic"]["why"] = why
+                tr["refused"].append({"action": "LADDER_DOWN_DYN@%s" % p, "why": why})
             else:
                 tr["refused"].append({"action": "LADDER_DOWN@%s" % p, "why": why})
     elif ld_time:
         tr["refused"].append({"action": "LADDER_DOWN", "why": "SLOTS"})
+        if dyn_add:
+            tr["ld_dynamic"]["why"] = "SLOTS"
     return legs, tr

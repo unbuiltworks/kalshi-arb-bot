@@ -7033,6 +7033,11 @@ class Btc5mExecutor:
             live_other = len([c_ for c_ in self.live_orders()
                               if c_ not in {k["id"] for k in own}])
             slots = max(0, self.max_live_orders - live_other - len(keep))
+            #: F1 DYNAMIC LADDER-DOWN (param ld_dynamic, default OFF): its
+            #: state is built and passed ONLY when on; off passes nothing
+            dyn_kw = ({"dyn_state": self._mh_dyn_state(
+                market, mcfg, t, bk, st_, pend, lims, f)}
+                if cyc and mcfg.get("ld_dynamic") else {})
             if cyc:
                 new, ctr = MH.cycle_plan(
                     cfg=mcfg, book=bk, unmatched=pl["unmatched"],
@@ -7044,7 +7049,8 @@ class Btc5mExecutor:
                         pl["unmatched"][s_]["qty"] >= MH.MIN_QTY
                         for s_ in C.SIDES) else pl["open_lots"][max(
                             C.SIDES,
-                            key=lambda s_: pl["unmatched"][s_]["qty"])])
+                            key=lambda s_: pl["unmatched"][s_]["qty"])],
+                    **dyn_kw)
                 ctr["slots_free"] = slots
                 tr["cycle"] = ctr
                 if ctr.get("blocked"):
@@ -7751,6 +7757,75 @@ class Btc5mExecutor:
             dirty = True
         if dirty:
             self._save_or_halt()
+
+    def _mh_dyn_state(self, market: str, mcfg: Mapping[str, Any], t: Any,
+                      bk: Any, st_: Dict[str, Any], pend: List[Any],
+                      lims: Dict[str, Any], f: Any) -> Dict[str, Any]:
+        """F1 (ld_dynamic on only): the dynamic ladder-down's inputs. In
+        memory, per market (a restart starts empty: the history gate then
+        refuses until enough has been seen -- fail closed):
+          book_hist  (t, book) every proposal step, within the adverse window
+          fills      (t, side, qty) each NEW filled quantity on our rows of
+                     this market, observed at the step it is first seen (on a
+                     first look every past fill counts as new: conservative)
+          inventory  the venue-confirmed held qty / all-in cost (`st_`)
+          pending    every outstanding order that is not this mode's (`pend`)
+          limits     the SAME effective window caps `risk_fn` binds
+                     (`WW.bound_limits` of the configured ones) plus
+                     account_usd = this lane's share of the account ceiling
+                     minus our own exposure in other unsettled markets
+                     (absent when the ceiling is unreadable -> refused).
+        No reward is ever passed (credited_reward_per_share stays 0)."""
+        from src import l5_btc5m_winwin_seed as WW
+        t = _dec(t)
+        mem = self.__dict__.setdefault("_mh_dyn_mem", {})
+        m = mem.get(market)
+        if m is None:
+            mem.clear()                                  # one market at a time
+            m = mem[market] = {"book": [], "seen": {}, "fills": []}
+        keep_s = D(mcfg["ld_dynamic_adverse_window_s"]) + D("5")
+        if t is not None:
+            if isinstance(bk, Mapping):
+                m["book"].append((t, dict(bk)))
+            for c_, r in self._ledger["orders"].items():
+                if r.get("market") != market or r.get("side") not in C.SIDES:
+                    continue
+                q = _dec(r.get("filled_qty")) or ZERO
+                d_ = q - m["seen"].get(c_, ZERO)
+                if d_ > 0:
+                    m["fills"].append((t, r["side"], d_))
+                m["seen"][c_] = q
+            m["book"] = [x for x in m["book"] if t - x[0] <= keep_s]
+            m["fills"] = [x for x in m["fills"] if t - x[0] <= keep_s]
+        eff = WW.bound_limits(lims)
+        limits: Dict[str, Any] = {k: eff[k] for k in (
+            "window_loss_usd", "unmatched_usd", "side_usd", "exposure_usd")
+            if k in eff}
+        lcap = lane_cap()
+        if lcap is not None:
+            other = ZERO
+            for r in self._ledger["orders"].values():
+                if r.get("market") == market or r.get("market") in \
+                        self._ledger["settled"]:
+                    continue
+                other += _dec(r.get("filled_cost")) or ZERO
+                if r.get("state") in OPEN:
+                    other += ((_dec(r.get("qty")) or ZERO)
+                              - (_dec(r.get("filled_qty")) or ZERO)) * (
+                        _dec(r.get("price")) or ZERO)
+            limits["account_usd"] = lcap - other
+        pending = []
+        for p_ in pend:
+            side, q, px, fe = p_[:4]
+            q, px, fe = _dec(q) or ZERO, _dec(px) or ZERO, _dec(fe) or ZERO
+            if q > 0:
+                pending.append({"side": side, "price": px, "qty": q,
+                                "fee_per_share": fe / q})
+        return {"now_s": t, "book_hist": list(m["book"]),
+                "fills": list(m["fills"]), "limits": limits,
+                "inventory": {"qty": dict(st_["qty"]),
+                              "cost": dict(st_["cost"])},
+                "pending_orders": pending}
 
     def _mh_ld_adds(self, market: str) -> int:
         """LADDER-DOWN adds in the current (latest) cycle: tagged rows that
