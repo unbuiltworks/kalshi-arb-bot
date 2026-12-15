@@ -1,5 +1,20 @@
 # Owner approval queue (consolidated) — updated 2026-12-15 21:50Z
 
+## Current state (2026-12-15 23:46Z) — C104 ARMED for 00:00Z-02:00Z on a6ab5825 (owner approval 23:2xZ); Sports locked
+
+- 23:15Z attempt: armed, started, but every window sat out on ACCOUNT_RISK:CAMPAIGN_LEDGER_NOT_RECONCILED (19:10Z row: lane -0.215 incl. taker fee, publisher per-market row -0.205; the approved -0.01 correction is booked beside the row, not in it). No orders, no fills. Disarmed 23:22Z on owner instruction.
+- Re-staged as btc5m-c104-20261216-0000z (24 windows, hard expiry 02:00Z, same SHA/config/limits). Pre-arm 23:34Z: headroom ARM_OK, watchdog ARM_OK (expiry 02:00Z). The reconciliation check is UTC-day scoped and was verified on the release code to pass from 00:00Z; live confirmation due at 00:00Z. Publisher 5a1d52f3 stays untouched during the campaign.
+- First-six-window report due 00:30Z.
+- Offline, in progress: (1) publisher per-market corrections in published results + lane pre-arm campaign-reconciliation check and audit of all window-blocking checks (branches dev/l5-publisher-market-corrections, dev/l5-btc5m-prearm-recon); (2) full regression on opening build dev/l5-btc5m-core-open b2885674 (default-off; replay says no cap/wait cell improves whole-window net).
+- Reference comparison (winwin 081d7f99, REFERENCE_0973.md): the +0.9652 campaign btc5m-ab-20261214-0525z ran the Win-Win seed controller, not the maker-hybrid CYCLE controller C104 runs. Draft reference-controller configuration on a6ab5825 (hybrid, both taker fallbacks, size alternation, planner unset; limits byte-identical; taker_allowed false) builds READY offline.
+
+## Pending owner decisions (23:46Z)
+
+- After C104: run the reference (seed) controller configuration on a6ab5825 as the next bounded campaign? Needs approval for exact SHA + settings.
+- Deploy of the permanent publisher/pre-arm fixes once regressions are done.
+- Opening taker option (core-open): no cell justified on net; decision whether to pursue at all.
+- Repository privacy / legacy identifier remediation (unchanged).
+
 ## Current state (2026-12-15 22:45Z) — C104 staged DISARMED, preflight clean, arming ~22:57Z under owner approval; Sports locked
 
 - Publisher 5a1d52f3d2ac1735845289f34ad6bf3b41a06460 deployed 21:59Z; prior fee correction skipped as already applied; 1 allowlisted reserve row.
