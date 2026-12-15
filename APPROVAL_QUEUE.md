@@ -637,3 +637,18 @@ Account figures are kept out of this public file and are in the private session 
 - Validation: targeted regression 399 passed; full suite 28,297 passed with the 43 base failures and 0 new; disarmed boot on the exact SHA passed headroom and watchdog pre-arm checks with no latch.
 - Sequence: stage vars 18:13Z, disarmed deploy SUCCESS 18:15Z, watchdog expiry 20:30Z sweeping 18:17Z, armed 18:21Z (state ARMED). Pre-campaign windows refuse as WINDOW_BEFORE_AUTHORIZED_START.
 - Initial acquisition quality study (SIMULATED, 91 recorded windows): no pre-fill signal separates adverse from benign first-leg fills beyond noise; deeper quotes and start delays are worse. No opening filter recommended. Report: analysis/l5/btc5m/acq_quality/REPORT.md. Untested input: BTC spot momentum (not recorded).
+
+## C103 status (2026-12-15 19:46Z): self-blocked since 19:15:45Z
+
+Settled per lane ledger (venue redemption cross-check unreadable): 18:30 −0.155, 18:35 0, 18:40 +0.045, 18:45 +0.065, 18:50 0, 18:55 −0.20, 19:00 0, 19:05 +0.045, 19:10 −0.215. Net **−0.415** over nine windows.
+
+- Opening state machine: all five openings completed before any same-side add.
+- Late-cycle guard (LATE 150): intervened in 18:40 and 19:05 after profit was locked.
+- All three losses: a post-opening accumulation cycle whose first leg filled into a move (18:30, 18:55, 19:10), all within ~70 s of the open, so outside the guard's scope.
+- Sit-outs (18:35, 18:50, 19:00): prior window's unsettled reservation/residual blocked the opening until ~25–45 s.
+- Block: after 19:10Z settled, the account snapshot classed it UNEXPLAINED / BOOKED_TOO_OPTIMISTIC −0.01; lane refuses with RESERVE_ALLOWLIST:ITEM_COUNT_MISMATCH. 19:10Z held the campaign's first opening-recovery taker fill (DOWN, limit 0.41, filled 0.39). Lane armed, 0 open orders, no halt. Trace in progress on `dev/l5-btc5m-taker-fee-booking`.
+
+### Pending owner decisions
+1. Close C103 early (disarm) — recommended while blocked.
+2. Guard mode LATE → BOTH (refuses post-opening cycles once the opening is profitable): branch `dev/l5-btc5m-cycle-leg-risk` @ d21f04d7 has replay (SIMULATED: −4.29/−4.03 as live vs −1.98/−1.74 over 91 windows), 18:30Z/18:40Z regression tests, and a default-OFF leg-fill log. Trade-off: gives up repeated accumulation.
+3. Prior-window reservation blocking the next opening (participation) — needs a decision on how paired, unsettled inventory counts against the $2.00 exposure limit.
