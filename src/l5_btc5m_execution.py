@@ -2197,6 +2197,13 @@ def _CYG() -> Any:
     return _m
 
 
+def _WWI() -> Any:
+    #: WIN-WIN INVENTORY PLANNER (src/l5_btc5m_ww_inventory.py;
+    #: L5_BTC5M_WW_INVENTORY, default OFF)
+    from src import l5_btc5m_ww_inventory as _m
+    return _m
+
+
 def taker_completion_allowed(default: bool = False) -> bool:
     """Whether a COMPLETION may cross the spread. Explicit YES only, and
     this is still only one of three gates."""
@@ -7218,6 +7225,156 @@ class Btc5mExecutor:
         ctr["blocked"] = tr["why"] = "CYCLE_BLOCKED:%s" % v.get("reason")
         return rest
 
+    def _ww_inventory(self, market: str, wcfg: Any, mcfg: Mapping[str, Any],
+                      bk: Any, st_: Dict[str, Any], pend: List[Any],
+                      mine: List[Any], keep: List[Dict[str, Any]],
+                      new: List[Dict[str, Any]], pl: Mapping[str, Any],
+                      f: Any, t: Any, initiate_ok: bool, slots: int,
+                      risk_fn: Any, ost: Any, ctr: Dict[str, Any],
+                      tr: Dict[str, Any], replan: Any) -> Any:
+        """WIN-WIN INVENTORY PLANNER (only called with
+        L5_BTC5M_WW_INVENTORY=ON; src/l5_btc5m_ww_inventory.py). From the
+        CYCLE plan it REMOVES every MH_INIT leg (no independent fixed-size
+        pair; ladder-down is already off through `no_same_side`) and KEEPS
+        every completion rung; then, only in state ACCUMULATION (the
+        opening confirmed balanced: needs L5_BTC5M_MH_OPEN_STATES=ON) and
+        with valid params, appends the planner's lone post-only adds.
+        Invalid params, a missing state machine or any error: no add (fail
+        closed; completions keep working). Every add passes the unchanged
+        `risk_fn` on the whole outstanding set and, when it is on, the
+        existing extend-profit guard; nothing here raises a limit.
+
+        ORDER SLOTS (the unchanged live-order bound): when the completion
+        rungs take every free slot and a falling-side add WOULD be admitted
+        with one, the CYCLE plan is recomputed with one slot fewer -- the
+        same reservation the planner's own ladder-down makes -- so the
+        unmatched quantity rests on fewer rungs, the top (dearest, most
+        exposure-reducing) one first. The total rung quantity is unchanged.
+        Returns (wanted new legs, the CYCLE trace in force)."""
+        MH, WWI = _MH(), _WWI()
+
+        def strip(legs_: List[Dict[str, Any]], c_: Dict[str, Any]) -> Any:
+            r_ = [w for w in legs_ if w["kind"] != MH.KIND_INIT]
+            if len(r_) != len(legs_):
+                c_.pop("init", None)
+            if str(c_.get("blocked") or "").startswith("CYCLE_BLOCKED"):
+                #: the initiating pair's block reasons no longer apply
+                c_.pop("blocked", None)
+            return r_
+
+        had_init = any(w["kind"] == MH.KIND_INIT for w in new)
+        rest = strip(new, ctr)
+        if str(tr.get("why") or "").startswith("CYCLE_BLOCKED"):
+            tr.pop("why", None)
+        wtr: Dict[str, Any] = {"on": True}
+        if had_init:
+            wtr["replaced_init_pair"] = True
+        #: inside the CYCLE trace, which the step line already carries
+        ctr["ww_inventory"] = wtr
+        try:
+            fee = f or ZERO
+            core = self._ww_core(market, st_, t, ost)
+            wtr.update(WWI.split(st_["qty"], st_["cost"], core))
+            if wcfg == WWI.INVALID:
+                wtr["why"] = "WW_PARAMS_INVALID"
+                return rest, ctr
+            if ost != MH.ST_ACCUM or core is None:
+                wtr["why"] = ("WW_NEEDS_OPEN_STATES" if ost is None
+                              else "CORE_NOT_BALANCED:%s" % ost)
+                return rest, ctr
+            #: our own orders whose cancel is in flight can still fill
+            flying = []
+            for _c, r in mine:
+                rem = ((_dec(r.get("qty")) or ZERO)
+                       - (_dec(r.get("filled_qty")) or ZERO))
+                px = _dec(r.get("price"))
+                if r.get("cancel_requested") and rem > 0 and px is not None:
+                    flying.append((r.get("side"), rem, px, rem * fee))
+            #: our own resting adds, for the planner's hold_ticks patience
+            resting: Dict[str, Any] = {}
+            for _c, r in mine:
+                px = _dec(r.get("price"))
+                if (r.get("mh_kind") == WWI.KIND_ADD and px is not None
+                        and not r.get("cancel_requested")
+                        and (_dec(r.get("qty")) or ZERO)
+                        - (_dec(r.get("filled_qty")) or ZERO) > 0):
+                    resting[r.get("side")] = max(
+                        px, resting.get(r.get("side"), px))
+            CP = _CPM()
+            n_adds = sum(1 for _c, r in self._taker_open_rows(market)
+                         if r.get("mh_kind") == WWI.KIND_ADD
+                         and (_dec(r.get("filled_qty")) or ZERO) > 0)
+
+            def run(rest_: List[Dict[str, Any]], slots_: int) -> Any:
+                stay_legs = list(keep) + rest_
+                stay = list(pend) + flying + [
+                    (k["side"], k["qty"], k["price"], k["qty"] * fee)
+                    for k in stay_legs]
+                guard = None
+                if CP.guard_on():
+                    def guard(leg: Dict[str, Any]) -> Tuple[bool, Any]:
+                        g = CP.guard_verdict(
+                            st_["qty"], st_["cost"], stay,
+                            [(leg["side"], leg["qty"], leg["price"],
+                              leg["qty"] * fee)], CP.guard_retain())
+                        return bool(g.get("ok")), dict(
+                            g.get("detail") or {}, reason=g.get("reason"))
+                return WWI.plan(
+                    cfg=wcfg, book=bk, qty=st_["qty"], cost=st_["cost"],
+                    stay=stay, open_lots=pl["open_lots"], fee=fee,
+                    pair_ceiling=mcfg["pair_ceiling"],
+                    remaining_s=None if t is None else D("300") - t,
+                    before_cutoff=bool(initiate_ok), slots=slots_,
+                    n_adds=n_adds, risk_fn=risk_fn, stay_legs=stay_legs,
+                    extend_guard=guard, min_qty=self._mh_min_qty(),
+                    resting=resting)
+
+            adds, ptr = run(rest, slots - len(rest))
+            if (not adds and slots >= 2 and len(rest) >= slots and any(
+                    c_.get("why") == "SLOTS"
+                    for c_ in ptr.get("candidates") or ())):
+                #: would an add be admitted with one slot? Then reserve it
+                probe, _p = run(rest, 1)
+                if not probe:
+                    #: report the reason that binds beyond the slot bound
+                    ptr = dict(_p, slots_full=True)
+                else:
+                    new2, ctr2 = replan(slots - 1)
+                    rest2 = strip(new2, ctr2)
+                    adds2, ptr2 = run(rest2, slots - len(rest2))
+                    if adds2:
+                        ctr2["ww_inventory"] = wtr
+                        wtr["slot_reserved_for_add"] = True
+                        rest, ctr, adds, ptr = rest2, ctr2, adds2, ptr2
+            wtr.update(ptr)
+            return rest + adds, ctr
+        except Exception as exc:                               # noqa: BLE001
+            wtr["why"] = "WW_ERROR:%s" % type(exc).__name__
+            return rest, ctr
+
+    def _ww_core(self, market: str, st_: Mapping[str, Any], t: Any,
+                 ost: Any) -> Optional[Dict[str, Any]]:
+        """The CORE inventory milestone (WW planner ON only): the filled
+        inventory at the first step the opening is seen balanced
+        (ACCUMULATION), latched on the opening rows (durable in the ledger,
+        like `mh_open_complete`). A reference only: nothing gates on its
+        quantity. None before the opening has balanced."""
+        from src import l5_btc5m_winwin_seed as WW
+        MH = _MH()
+        rows = [(c_, r) for c_, r in self._taker_open_rows(market)
+                if r.get("reason") == WW.REASON and r.get("open_pair")]
+        for _c, r in rows:
+            if isinstance(r.get("ww_core"), dict):
+                return r["ww_core"]
+        if ost != MH.ST_ACCUM or not rows:
+            return None
+        core = {"qty": {s_: _s(st_["qty"][s_]) for s_ in C.SIDES},
+                "cost": {s_: _s(st_["cost"][s_]) for s_ in C.SIDES},
+                "t_s": None if t is None else _s(D(t).quantize(D("0.1")))}
+        for c_, _r in rows:
+            self._ledger["orders"][c_]["ww_core"] = core
+        return core
+
     def _mh_dcfg(self, tr: Dict[str, Any]) -> Any:
         """M's retention config for the whole outstanding set (DI.set_ok via
         `_winwin_reserve_ok`): SPLIT_BUDGET by default, STRICT on request.
@@ -7346,24 +7503,44 @@ class Btc5mExecutor:
             dyn_kw = ({"dyn_state": self._mh_dyn_state(
                 market, mcfg, t, bk, st_, pend, lims, f)}
                 if cyc and mcfg.get("ld_dynamic") else {})
+            #: WIN-WIN INVENTORY PLANNER (L5_BTC5M_WW_INVENTORY=ON; default
+            #: OFF -> None: the module is not imported and every line
+            #: below is unchanged)
+            wwi = (_WWI().config() if cyc and (os.environ.get(
+                "L5_BTC5M_WW_INVENTORY") or "") == "ON" else None)
             if cyc:
-                new, ctr = MH.cycle_plan(
-                    cfg=mcfg, book=bk, unmatched=pl["unmatched"],
-                    covered=covered, fee=f or ZERO, initiate_ok=initiate_ok,
-                    remaining_s=(None if t is None else D("300") - t),
-                    slots=slots, risk_fn=risk_fn, keep=keep,
-                    ld_adds=self._mh_ld_adds(market),
-                    **({"no_same_side": ost} if in_open else {}),
-                    heavy_lots=None if not any(
-                        pl["unmatched"][s_]["qty"] >= MH.MIN_QTY
-                        for s_ in C.SIDES) else pl["open_lots"][max(
-                            C.SIDES,
-                            key=lambda s_: pl["unmatched"][s_]["qty"])],
-                    **dyn_kw)
+                def _cplan(slots_: int) -> Any:
+                    return MH.cycle_plan(
+                        cfg=mcfg, book=bk, unmatched=pl["unmatched"],
+                        covered=covered, fee=f or ZERO,
+                        initiate_ok=initiate_ok,
+                        remaining_s=(None if t is None else D("300") - t),
+                        slots=slots_, risk_fn=risk_fn, keep=keep,
+                        ld_adds=self._mh_ld_adds(market),
+                        **({"no_same_side": ost} if in_open else (
+                            {"no_same_side": "WW_INVENTORY"}
+                            if wwi is not None else {})),
+                        heavy_lots=None if not any(
+                            pl["unmatched"][s_]["qty"] >= MH.MIN_QTY
+                            for s_ in C.SIDES) else pl["open_lots"][max(
+                                C.SIDES,
+                                key=lambda s_: pl["unmatched"][s_]["qty"])],
+                        **dyn_kw)
+                new, ctr = _cplan(slots)
                 ctr["slots_free"] = slots
                 tr["cycle"] = ctr
                 if ctr.get("blocked"):
                     tr["why"] = ctr["blocked"]
+                if wwi is not None:
+                    #: no independent fixed-size initiating pair and no
+                    #: ladder-down: lone adds judged on the whole window's
+                    #: payoff vector instead (completion rungs untouched)
+                    new, ctr = self._ww_inventory(
+                        market, wwi, mcfg, bk, st_, pend, mine, keep, new,
+                        pl, f, t, initiate_ok, slots, risk_fn, ost, ctr, tr,
+                        _cplan)
+                    ctr["slots_free"] = slots
+                    tr["cycle"] = ctr
                 if _CYG().on() and any(w["kind"] == MH.KIND_INIT
                                        for w in new):
                     #: LATE-CYCLE PROFIT GUARD (default OFF; exact ON;
@@ -7419,7 +7596,7 @@ class Btc5mExecutor:
                                 #: kept DEARER than its ledger-priced target
                                 and (_d >= 0 or w["kind"] not in (
                                     MH.KIND_RUNG, MH.KIND_LADDER_DOWN,
-                                    MH.KIND_COMPLETE))
+                                    MH.KIND_COMPLETE, "MH_WW_ADD"))
                                 and not any(
                                     j_ != i_ and o_["side"] == k["side"]
                                     and o_["price"] == k["price"]

@@ -125,4 +125,7 @@ COPY src/l5_btc5m_completion_priority.py src/l5_btc5m_completion_priority.py
 #: the late-cycle profit guard (L5_BTC5M_CYCLE_PROFIT_GUARD, default OFF),
 #: read lazily by the executor (no src imports)
 COPY src/l5_btc5m_cycle_profit_guard.py src/l5_btc5m_cycle_profit_guard.py
+#: the Win-Win inventory planner (L5_BTC5M_WW_INVENTORY, default OFF), read
+#: lazily by the executor (no src imports)
+COPY src/l5_btc5m_ww_inventory.py src/l5_btc5m_ww_inventory.py
 CMD ["python3", "-u", "-m", "src.l5_btc5m_runner"]
