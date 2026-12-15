@@ -1,6 +1,6 @@
 ## C. Reading (DESCRIPTIVE / SIMULATED; one night; no live parity)
 
-**Relaxing the target trades margin for completion and nets out to about zero.** For falling-side acquisitions with maker completion, moving the target from 0.96 to 1.00 raises completion from 79% to 92% and cuts the margin from 4c to 0c. EV per acquired share moves from -2.48 (0.84) to -1.92 (0.43): +0.56 (0.66). At 0.97 / 0.98 / 0.99 the difference is +0.18 (0.34) / +0.24 (0.45) / +0.21 (0.51). None is distinguishable from zero, and the EV is negative at every target.
+**Relaxing the target trades margin for completion and nets out to about zero.** For falling-side acquisitions with maker completion, moving the target from 0.96 to 1.00 raises completion from 79% to 93% and cuts the margin from 4c to 0c. EV per acquired share moves from -2.48 (0.84) to -1.92 (0.43): +0.56 (0.66). At 0.97 / 0.98 / 0.99 the difference is +0.18 (0.34) / +0.24 (0.45) / +0.21 (0.51). None is distinguishable from zero, and the EV is negative at every target.
 
 **Why it nets out.** Every extra completion a looser target buys is a share that would otherwise have lost in full (84 of 84 at 1.00): if the other side never became cheap enough for 0.96, the acquired side never recovered 4c, and it lost. So the residual loss avoided is real (0.88 / 1.71 / 2.50 / 3.74c per acquired share at 0.97 / 0.98 / 0.99 / 1.00). But the looser bid also fills first on the 79% that would have completed at 0.96 anyway, giving up 1-4c on each (0.79 / 1.58 / 2.37 / 3.16c per acquired share). The two almost cancel.
 
