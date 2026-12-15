@@ -7692,7 +7692,31 @@ class Runner:
             return None
         if got is None or not utc_day:
             return None
-        return {"utc_day": str(utc_day), "results": got}
+        out: Dict[str, Any] = {"utc_day": str(utc_day), "results": got}
+        # APPROVED PER-MARKET RESULT CORRECTIONS, REFLECTED (2026-12-15).
+        # A market of today's map that carries an APPLIED correction is
+        # published at its corrected result; see
+        # `l5_account_journal.published_market_results`. With none, or with
+        # the journal off, this record is exactly what it was. No total is
+        # touched: `utc_day_realized_usd` stays the sum of the bare rows
+        # (`booked_rows`), the snapshot's figures stay rows + corrections.
+        try:
+            from src import l5_account_journal as AJ
+            res, shown = AJ.published_market_results(
+                got, AJ.applied_market_ledger(self))
+            if shown:
+                out = {"utc_day": str(utc_day), "results": res,
+                       "corrections_reflected": shown,
+                       "labels": ("results = retired row + the APPLIED "
+                                  "correction naming that market. "
+                                  "utc_day_realized_usd is the sum of the "
+                                  "ROWS (row_usd), not of these; the "
+                                  "account snapshot counts each correction "
+                                  "once in corrections_booked_usd")}
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+        return out
 
     def _lifetime_basis_line(self) -> Optional[Dict[str, Any]]:
         """`store.lifetime_basis()` behind a total wrap. Never raises."""

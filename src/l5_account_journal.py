@@ -1084,7 +1084,11 @@ def market_ledger(state: Mapping[str, Any],
         unverified = [u for u in unverified if u["market"] != m]
         corr_total += delta
         applied.append({"id": c["id"], "market": m, "usd": delta,
-                        "utc_day": _day_of(state, m, by_market.get(m) or ())})
+                        "utc_day": _day_of(state, m, by_market.get(m) or ()),
+                        #: added keys, for the per-market publication only
+                        #: (`published_market_results`); no figure reads them
+                        "result_usd": CBA._d(c["result_usd"]),
+                        "booked_usd": booked})
     #: an audited RESERVE on a market the journal also reserves counts
     #: ONCE, at the worse of the two
     for c in reserves_c:
@@ -1108,6 +1112,70 @@ def market_ledger(state: Mapping[str, Any],
             "corrections_usd": corr_total, "corrections_pending": corr_pending,
             "unverified": unverified, "unquantified": unquantified,
             "summary": built["summary"], "entries": built["entries"]}
+
+
+def published_market_results(results: Mapping[str, Any],
+                             ml: Optional[Mapping[str, Any]]
+                             ) -> Tuple[Dict[str, str], Dict[str, Any]]:
+    """(per-market results with APPLIED RESULT corrections reflected,
+    {market: what was reflected}).
+
+    WHY (live 2026-12-15 23:15Z). An approved RESULT correction lives in the
+    corrections log and in `corrections_booked_usd`; the retired row is never
+    rewritten. The per-market map a second strategy reconciles against was
+    the bare rows, so a corrected market read at its UNCORRECTED figure
+    (row -0.205, verified -0.215) and that strategy's campaign check refused
+    every window of the day.
+
+    THE RULE. For a market that is BOTH in `results` (so: a retired row of
+    the day the caller selected -- the correction takes the ROW's day, never
+    the day it was booked) AND in the market ledger's `applied` list, the
+    published figure is the correction's `result_usd`: the row plus the
+    delta the snapshot already counts (`delta = result - booked`), i.e. the
+    market's verified result. Every other market is passed through
+    untouched, as the same string.
+
+    ONCE. `applied` is the list `market_ledger` built and summed into
+    `corrections_usd`: one live RESULT per market (a VOIDed one is absent, a
+    pending upward one is absent, an id cannot repeat in the log), and the
+    figure is the stated result -- not row + delta added here -- so
+    reflecting it again, after a restart, or after the ledger restates the
+    row itself, gives the same number. A correction whose market has no row
+    in `results` adds no entry. Reads only; rewrites nothing; no total is
+    computed or changed here. An unreadable entry is skipped (the bare row
+    is then published and a reader comparing it refuses)."""
+    out = {str(k): v for k, v in results.items()}
+    shown: Dict[str, Any] = {}
+    for a in ((ml or {}).get("applied") or ()):
+        if not isinstance(a, Mapping):
+            continue
+        m = str(a.get("market") or "")
+        res = a.get("result_usd")
+        if m not in out or m in shown or not isinstance(res, D) \
+                or not res.is_finite():
+            continue
+        row = CBA._d(out[m])
+        if row is None or row == res:
+            continue                 # unreadable, or nothing to reflect
+        out[m] = str(res)
+        shown[m] = {"id": str(a.get("id")), "row_usd": str(row),
+                    "correction_usd": str(res - row)}
+    return out, shown
+
+
+def applied_market_ledger(runner: Any) -> Optional[Mapping[str, Any]]:
+    """The market ledger of the LAST built snapshot, or None (journal not
+    PUBLISH, or nothing built since boot). Reads only; never raises."""
+    try:
+        if mode() != MODE_PUBLISH:
+            return None
+        pub = getattr(runner, "_account_journal", None)
+        ml = getattr(pub, "last_ledger", None)
+        return ml if isinstance(ml, Mapping) else None
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return None
 
 
 #: rows of the correction diff per log line
