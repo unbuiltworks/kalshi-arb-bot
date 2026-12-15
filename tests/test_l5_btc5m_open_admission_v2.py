@@ -275,3 +275,34 @@ def test_1650z_profitable_sequence_still_allowed(tmp_path, monkeypatch):
     done = [c for c in res["cycles"] if c["status"] == "COMPLETED"]
     assert len(done) >= 2 and all(D(c["pair_cost_all_in"]) <= D("0.98") for c in done), done   # completion_ceiling
     assert min(D(res["payoff"][UP]), D(res["payoff"][DN])) > 0
+
+
+def test_recovery_withdraws_the_heavy_remainder_and_keeps_the_light_leg(tmp_path, monkeypatch):
+    """Review Q1: UP opening fills 0.25 of 0.50 at t=5, then UP falls through the rest of its bid. OFF: the
+    resting UP remainder is kept and fills (UP 0.50). ON: the heavy remainder is withdrawn by exact id (no
+    same-side exposure added), the light DOWN opening leg keeps resting for the fallback."""
+    pts = [(0, 0.50), (5, 0.50), (6, 0.47), (12, 0.47), (40, 0.30), (300, 0.30)]
+    spec = dict(path=E.path_from(pts), hooks=[(5, E.fill_open(UP, D("0.25")))])
+    off = E.run(tmp_path / "off", monkeypatch, arm="ON", **spec)
+    on = E.run(tmp_path / "on", monkeypatch, arm="ON", extra_env=dict(STATES_ON), **spec)
+    assert D(off["inventory"][UP]["qty"]) >= D("0.50")              # remainder filled (+ ladder)
+    assert D(on["inventory"][UP]["qty"]) == D("0.25"), on["orders"]
+    up_open = [o for o in on["orders"] if o["kind"] == MH.KIND_OPEN and o["side"] == UP][0]
+    assert up_open["state"] == "CANCELLED" and up_open["filled"] == "0.25"
+    assert any(any(sd == DN for sd, _p in s["open"]) for s in on["steps"] if 10 <= s["t"] < 30)
+    assert _same_side_after_open(on) == []
+
+
+def test_partial_two_sided_opening_recovers_only_the_gap(tmp_path, monkeypatch):
+    """Review Q3: UP 0.50 and DOWN 0.30 of the opening filled; the recovery taker (study cap 1.12) buys exactly
+    the 0.20 gap, the window balances and moves to ACCUMULATION."""
+    pts = [(0, 0.50), (5, 0.50), (6, 0.49), (300, 0.49)]
+    spec = dict(path=E.path_from(pts), hooks=[(5, E.fill_open(UP)), (5, E.fill_open(DN, D("0.30")))])
+    res = E.run(tmp_path, monkeypatch, arm="ON", extra_env=dict(STATES_ON, **{MH.OPEN_RECOVERY_CAP_ENV: "1.12"}),
+                **spec)
+    tk = [o for o in res["orders"] if o["post_only"] is False]
+    assert tk and all(D(o["qty"]) <= D("0.20") for o in tk), tk
+    assert D(sum((D(o["filled"] or 0) for o in tk), D(0))) == D("0.20")
+    assert D(res["inventory"][UP]["qty"]) <= D(res["inventory"][DN]["qty"]) + D("0.5")
+    t_bal = next((s["t"] for s in res["steps"] if D(s["inv"][UP]) == D(s["inv"][DN]) > 0), None)
+    assert t_bal is not None and t_bal <= 15

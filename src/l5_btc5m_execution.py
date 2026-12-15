@@ -7299,10 +7299,20 @@ class Btc5mExecutor:
                 tr["open_state"] = ost
             #: the opening's own legs are kept (patience) -- in CYCLE mode
             #: only while the taker fallback manages the opening
-            keep = [dict(k) for k in own if k["open"]
-                    and (not cyc or MH.fallback_on()
-                         or (in_open and (ost == MH.ST_OPENING
-                                          or k["side"] == self._mh_heavy(st_))))]
+            if not in_open:
+                keep = [dict(k) for k in own if k["open"]
+                        and (not cyc or MH.fallback_on())]
+            else:
+                #: OPENING: both opening legs. OPENING_RECOVERY: never the
+                #: heavy side's remainder (withdrawn by exact id by the set
+                #: step: it could only add same-side exposure); the light
+                #: leg is kept while the fallback manages it, else CYCLE
+                #: completion rungs re-price it (as before)
+                hv_ = self._mh_heavy(st_)
+                keep = [dict(k) for k in own if k["open"] and (
+                    ost == MH.ST_OPENING
+                    or (hv_ is not None and k["side"] != hv_
+                        and (not cyc or MH.fallback_on())))]
             initiate_ok = t is not None and 0 <= t <= D(mcfg["ladder_until_s"])
             pl = MH.pair_ledger(self._mh_lots(market))
             open_px = {}
