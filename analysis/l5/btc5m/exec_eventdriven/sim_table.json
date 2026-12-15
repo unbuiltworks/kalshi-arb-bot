@@ -1,0 +1,1706 @@
+{
+ "FAST_OPEN/EDX": {
+  "bodies": 81,
+  "cancels": 3,
+  "cost": {
+   "DOWN": "0.8105",
+   "UP": "0.5555"
+  },
+  "decision_to_post_s": {
+   "max": 1.333,
+   "n": 15,
+   "p50": 0.07,
+   "p95": 0.575
+  },
+  "decision_to_presend_s": {
+   "max": 1.87,
+   "n": 20,
+   "p50": 0.105,
+   "p95": 1.87
+  },
+  "edx": {
+   "bodies": 81,
+   "cadence_bodies": 41,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 40,
+   "event_to_body_s": {
+    "max": 2.64,
+    "n": 40,
+    "p50": 0.61,
+    "p95": 2.54
+   },
+   "events_detected": 158,
+   "held": {
+    "MIN_GAP": 28,
+    "READ_BUDGET": 38,
+    "WINDOW_CAP": 118
+   },
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 15,
+   "preopen_hold": null,
+   "presend_stale_refusals": 5,
+   "switches": {
+    "event_driven": true,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {
+    "OWN_SIDE_BOOK": 39,
+    "RETRY": 1
+   },
+   "utc": "2026-12-12T18:24:30.000786+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "1.99",
+   "UP": "1.01"
+  },
+  "first_post_body_t": 8.47,
+  "limiter_wait_s": 3.26,
+  "limiter_waits": 6,
+  "max_reads_rolling_10s": 16,
+  "posts": 15,
+  "posts_first_60s": 4,
+  "presend_stale_refusals": 5,
+  "reads": 170,
+  "refusals_first_60s": 2,
+  "refusals_per_post": 0.333
+ },
+ "FAST_OPEN/EDX_LATE_PREOPEN": {
+  "bodies": 85,
+  "cancels": 1,
+  "cost": {
+   "DOWN": "0.3969",
+   "UP": "0"
+  },
+  "decision_to_post_s": {
+   "max": 0.11,
+   "n": 5,
+   "p50": 0.07,
+   "p95": 0.102
+  },
+  "decision_to_presend_s": {
+   "max": 0.07,
+   "n": 5,
+   "p50": 0.07,
+   "p95": 0.07
+  },
+  "edx": {
+   "bodies": 85,
+   "cadence_bodies": 45,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 40,
+   "event_to_body_s": {
+    "max": 2.54,
+    "n": 40,
+    "p50": 0.32,
+    "p95": 2.54
+   },
+   "events_detected": 196,
+   "held": {
+    "MIN_GAP": 28,
+    "READ_BUDGET": 37,
+    "WINDOW_CAP": 156
+   },
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 5,
+   "preopen_hold": {
+    "held_s": 0.0,
+    "verified": true
+   },
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": true,
+    "late_decision": true,
+    "preopen_prep": true
+   },
+   "triggers": {
+    "OWN_SIDE_BOOK": 40
+   },
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0.84",
+   "UP": "0"
+  },
+  "first_post_body_t": 3.84,
+  "limiter_wait_s": 0.47,
+  "limiter_waits": 1,
+  "max_reads_rolling_10s": 16,
+  "posts": 5,
+  "posts_first_60s": 5,
+  "presend_stale_refusals": 0,
+  "reads": 106,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "FAST_OPEN/F2_RECOMPUTE": {
+  "bodies": 52,
+  "cancels": 6,
+  "cost": {
+   "DOWN": "0.8060",
+   "UP": "0.5662"
+  },
+  "decision_to_post_s": {
+   "max": 0.702,
+   "n": 16,
+   "p50": 0.105,
+   "p95": 0.701
+  },
+  "decision_to_presend_s": {
+   "max": 2.287,
+   "n": 21,
+   "p50": 0.14,
+   "p95": 2.287
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "2.06",
+   "UP": "1.04"
+  },
+  "first_post_body_t": 10.84,
+  "limiter_wait_s": 7.06,
+  "limiter_waits": 15,
+  "max_reads_rolling_10s": 13,
+  "posts": 16,
+  "posts_first_60s": 5,
+  "presend_stale_refusals": 5,
+  "reads": 136,
+  "refusals_first_60s": 4,
+  "refusals_per_post": 0.312
+ },
+ "FAST_OPEN/LATE": {
+  "bodies": 52,
+  "cancels": 1,
+  "cost": {
+   "DOWN": "0.3990",
+   "UP": "0"
+  },
+  "decision_to_post_s": {
+   "max": 0.11,
+   "n": 6,
+   "p50": 0.07,
+   "p95": 0.1
+  },
+  "decision_to_presend_s": {
+   "max": 0.07,
+   "n": 6,
+   "p50": 0.07,
+   "p95": 0.07
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": true,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0.85",
+   "UP": "0"
+  },
+  "first_post_body_t": 3.84,
+  "limiter_wait_s": 0.47,
+  "limiter_waits": 1,
+  "max_reads_rolling_10s": 8,
+  "posts": 6,
+  "posts_first_60s": 6,
+  "presend_stale_refusals": 0,
+  "reads": 77,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "FAST_OPEN/OFF": {
+  "bodies": 51,
+  "cancels": 6,
+  "cost": {
+   "DOWN": "0.8077",
+   "UP": "0.5662"
+  },
+  "decision_to_post_s": {
+   "max": 0.702,
+   "n": 15,
+   "p50": 0.07,
+   "p95": 0.386
+  },
+  "decision_to_presend_s": {
+   "max": 1.87,
+   "n": 20,
+   "p50": 0.14,
+   "p95": 1.87
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30.197682+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "2.05",
+   "UP": "1.04"
+  },
+  "first_post_body_t": 10.84,
+  "limiter_wait_s": 5.03,
+  "limiter_waits": 9,
+  "max_reads_rolling_10s": 9,
+  "posts": 15,
+  "posts_first_60s": 5,
+  "presend_stale_refusals": 5,
+  "reads": 136,
+  "refusals_first_60s": 2,
+  "refusals_per_post": 0.333
+ },
+ "FAST_OPEN/PREOPEN": {
+  "bodies": 52,
+  "cancels": 1,
+  "cost": {
+   "DOWN": "0.3990",
+   "UP": "0"
+  },
+  "decision_to_post_s": {
+   "max": 0.11,
+   "n": 6,
+   "p50": 0.07,
+   "p95": 0.1
+  },
+  "decision_to_presend_s": {
+   "max": 0.07,
+   "n": 6,
+   "p50": 0.07,
+   "p95": 0.07
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": {
+    "held_s": 0.0,
+    "verified": true
+   },
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": true
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0.85",
+   "UP": "0"
+  },
+  "first_post_body_t": 3.84,
+  "limiter_wait_s": 0.47,
+  "limiter_waits": 1,
+  "max_reads_rolling_10s": 8,
+  "posts": 6,
+  "posts_first_60s": 6,
+  "presend_stale_refusals": 0,
+  "reads": 77,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "FAST_OSC/EDX": {
+  "bodies": 70,
+  "cancels": 38,
+  "cost": {
+   "DOWN": "0.3525",
+   "UP": "0.4750"
+  },
+  "decision_to_post_s": {
+   "max": 0.702,
+   "n": 42,
+   "p50": 0.14,
+   "p95": 0.25
+  },
+  "decision_to_presend_s": {
+   "max": 0.702,
+   "n": 42,
+   "p50": 0.14,
+   "p95": 0.14
+  },
+  "edx": {
+   "bodies": 70,
+   "cadence_bodies": 30,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 40,
+   "event_to_body_s": {
+    "max": 2.54,
+    "n": 40,
+    "p50": 0.28,
+    "p95": 2.36
+   },
+   "events_detected": 52,
+   "held": {
+    "MIN_GAP": 7,
+    "READ_BUDGET": 27,
+    "WINDOW_CAP": 12
+   },
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 42,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": true,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {
+    "OPENING_BOOK": 1,
+    "OWN_SIDE_BOOK": 39
+   },
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0.75",
+   "UP": "1.00"
+  },
+  "first_post_body_t": 2.0,
+  "limiter_wait_s": 10.54,
+  "limiter_waits": 19,
+  "max_reads_rolling_10s": 13,
+  "posts": 42,
+  "posts_first_60s": 11,
+  "presend_stale_refusals": 0,
+  "reads": 300,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "FAST_OSC/EDX_LATE_PREOPEN": {
+  "bodies": 70,
+  "cancels": 36,
+  "cost": {
+   "DOWN": "0.5298",
+   "UP": "0.5825"
+  },
+  "decision_to_post_s": {
+   "max": 0.11,
+   "n": 43,
+   "p50": 0.07,
+   "p95": 0.11
+  },
+  "decision_to_presend_s": {
+   "max": 0.11,
+   "n": 44,
+   "p50": 0.0,
+   "p95": 0.11
+  },
+  "edx": {
+   "bodies": 70,
+   "cadence_bodies": 30,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 40,
+   "event_to_body_s": {
+    "max": 2.34,
+    "n": 40,
+    "p50": 0.31,
+    "p95": 1.963
+   },
+   "events_detected": 55,
+   "held": {
+    "MIN_GAP": 1,
+    "READ_BUDGET": 23,
+    "WINDOW_CAP": 15
+   },
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 43,
+   "preopen_hold": {
+    "held_s": 0.98,
+    "verified": true
+   },
+   "presend_stale_refusals": 1,
+   "switches": {
+    "event_driven": true,
+    "late_decision": true,
+    "preopen_prep": true
+   },
+   "triggers": {
+    "OWN_SIDE_BOOK": 40
+   },
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "1.13",
+   "UP": "1.25"
+  },
+  "first_post_body_t": 1.01,
+  "limiter_wait_s": 9.07,
+  "limiter_waits": 16,
+  "max_reads_rolling_10s": 13,
+  "posts": 43,
+  "posts_first_60s": 12,
+  "presend_stale_refusals": 1,
+  "reads": 262,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.023
+ },
+ "FAST_OSC/F2_RECOMPUTE": {
+  "bodies": 51,
+  "cancels": 13,
+  "cost": {
+   "DOWN": "0.9675",
+   "UP": "0.9525"
+  },
+  "decision_to_post_s": {
+   "max": 0.702,
+   "n": 23,
+   "p50": 0.14,
+   "p95": 0.702
+  },
+  "decision_to_presend_s": {
+   "max": 0.702,
+   "n": 23,
+   "p50": 0.14,
+   "p95": 0.702
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "2.00",
+   "UP": "2.00"
+  },
+  "first_post_body_t": 5.17,
+  "limiter_wait_s": 2.37,
+  "limiter_waits": 5,
+  "max_reads_rolling_10s": 8,
+  "posts": 23,
+  "posts_first_60s": 9,
+  "presend_stale_refusals": 0,
+  "reads": 162,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "FAST_OSC/LATE": {
+  "bodies": 51,
+  "cancels": 12,
+  "cost": {
+   "DOWN": "1.1101",
+   "UP": "0.7450"
+  },
+  "decision_to_post_s": {
+   "max": 0.11,
+   "n": 22,
+   "p50": 0.0,
+   "p95": 0.11
+  },
+  "decision_to_presend_s": {
+   "max": 0.11,
+   "n": 22,
+   "p50": 0.0,
+   "p95": 0.11
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": true,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "2.33",
+   "UP": "1.50"
+  },
+  "first_post_body_t": 5.7,
+  "limiter_wait_s": 1.6,
+  "limiter_waits": 3,
+  "max_reads_rolling_10s": 6,
+  "posts": 22,
+  "posts_first_60s": 9,
+  "presend_stale_refusals": 0,
+  "reads": 143,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "FAST_OSC/OFF": {
+  "bodies": 51,
+  "cancels": 13,
+  "cost": {
+   "DOWN": "0.9675",
+   "UP": "0.9525"
+  },
+  "decision_to_post_s": {
+   "max": 0.702,
+   "n": 23,
+   "p50": 0.14,
+   "p95": 0.702
+  },
+  "decision_to_presend_s": {
+   "max": 0.702,
+   "n": 23,
+   "p50": 0.14,
+   "p95": 0.702
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "2.00",
+   "UP": "2.00"
+  },
+  "first_post_body_t": 5.17,
+  "limiter_wait_s": 2.37,
+  "limiter_waits": 5,
+  "max_reads_rolling_10s": 8,
+  "posts": 23,
+  "posts_first_60s": 9,
+  "presend_stale_refusals": 0,
+  "reads": 162,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "FAST_OSC/PREOPEN": {
+  "bodies": 51,
+  "cancels": 9,
+  "cost": {
+   "DOWN": "0.9750",
+   "UP": "0.9250"
+  },
+  "decision_to_post_s": {
+   "max": 0.702,
+   "n": 19,
+   "p50": 0.07,
+   "p95": 0.702
+  },
+  "decision_to_presend_s": {
+   "max": 0.702,
+   "n": 19,
+   "p50": 0.07,
+   "p95": 0.702
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": {
+    "held_s": 0.98,
+    "verified": true
+   },
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": true
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "2.00",
+   "UP": "2.00"
+  },
+  "first_post_body_t": 1.01,
+  "limiter_wait_s": 1.81,
+  "limiter_waits": 4,
+  "max_reads_rolling_10s": 8,
+  "posts": 19,
+  "posts_first_60s": 10,
+  "presend_stale_refusals": 0,
+  "reads": 118,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "ONE_WAY/EDX": {
+  "bodies": 77,
+  "cancels": 3,
+  "cost": {
+   "DOWN": "0",
+   "UP": "0.3525"
+  },
+  "decision_to_post_s": {
+   "max": 0.702,
+   "n": 5,
+   "p50": 0.14,
+   "p95": 0.612
+  },
+  "decision_to_presend_s": {
+   "max": 0.702,
+   "n": 5,
+   "p50": 0.14,
+   "p95": 0.59
+  },
+  "edx": {
+   "bodies": 77,
+   "cadence_bodies": 38,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 39,
+   "event_to_body_s": {
+    "max": 1.8,
+    "n": 39,
+    "p50": 0.0,
+    "p95": 0.136
+   },
+   "events_detected": 39,
+   "held": {
+    "READ_BUDGET": 3
+   },
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 5,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": true,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {
+    "OPENING_BOOK": 1,
+    "OWN_SIDE_BOOK": 38
+   },
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0",
+   "UP": "0.75"
+  },
+  "first_post_body_t": 2.0,
+  "limiter_wait_s": 0.85,
+  "limiter_waits": 2,
+  "max_reads_rolling_10s": 11,
+  "posts": 5,
+  "posts_first_60s": 5,
+  "presend_stale_refusals": 0,
+  "reads": 172,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "ONE_WAY/EDX_LATE_PREOPEN": {
+  "bodies": 77,
+  "cancels": 3,
+  "cost": {
+   "DOWN": "0",
+   "UP": "0.3525"
+  },
+  "decision_to_post_s": {
+   "max": 0.11,
+   "n": 5,
+   "p50": 0.07,
+   "p95": 0.11
+  },
+  "decision_to_presend_s": {
+   "max": 0.11,
+   "n": 5,
+   "p50": 0.0,
+   "p95": 0.102
+  },
+  "edx": {
+   "bodies": 77,
+   "cadence_bodies": 38,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 39,
+   "event_to_body_s": {
+    "max": 1.1,
+    "n": 39,
+    "p50": 0.0,
+    "p95": 0.454
+   },
+   "events_detected": 39,
+   "held": {
+    "READ_BUDGET": 4
+   },
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 5,
+   "preopen_hold": {
+    "held_s": 0.98,
+    "verified": true
+   },
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": true,
+    "late_decision": true,
+    "preopen_prep": true
+   },
+   "triggers": {
+    "OWN_SIDE_BOOK": 39
+   },
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0",
+   "UP": "0.75"
+  },
+  "first_post_body_t": 1.01,
+  "limiter_wait_s": 0.4,
+  "limiter_waits": 1,
+  "max_reads_rolling_10s": 9,
+  "posts": 5,
+  "posts_first_60s": 5,
+  "presend_stale_refusals": 0,
+  "reads": 170,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "ONE_WAY/F2_RECOMPUTE": {
+  "bodies": 53,
+  "cancels": 7,
+  "cost": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "decision_to_post_s": {
+   "max": 0.25,
+   "n": 7,
+   "p50": 0.14,
+   "p95": 0.25
+  },
+  "decision_to_presend_s": {
+   "max": 0.14,
+   "n": 7,
+   "p50": 0.14,
+   "p95": 0.14
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "first_post_body_t": 5.17,
+  "limiter_wait_s": 0.0,
+  "limiter_waits": 0,
+  "max_reads_rolling_10s": 7,
+  "posts": 7,
+  "posts_first_60s": 6,
+  "presend_stale_refusals": 0,
+  "reads": 57,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "ONE_WAY/LATE": {
+  "bodies": 52,
+  "cancels": 7,
+  "cost": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "decision_to_post_s": {
+   "max": 0.11,
+   "n": 7,
+   "p50": 0.07,
+   "p95": 0.11
+  },
+  "decision_to_presend_s": {
+   "max": 0.07,
+   "n": 7,
+   "p50": 0.0,
+   "p95": 0.07
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": true,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "first_post_body_t": 5.7,
+  "limiter_wait_s": 0.47,
+  "limiter_waits": 1,
+  "max_reads_rolling_10s": 6,
+  "posts": 7,
+  "posts_first_60s": 6,
+  "presend_stale_refusals": 0,
+  "reads": 129,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "ONE_WAY/OFF": {
+  "bodies": 53,
+  "cancels": 7,
+  "cost": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "decision_to_post_s": {
+   "max": 0.25,
+   "n": 7,
+   "p50": 0.14,
+   "p95": 0.25
+  },
+  "decision_to_presend_s": {
+   "max": 0.14,
+   "n": 7,
+   "p50": 0.14,
+   "p95": 0.14
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "first_post_body_t": 5.17,
+  "limiter_wait_s": 0.0,
+  "limiter_waits": 0,
+  "max_reads_rolling_10s": 7,
+  "posts": 7,
+  "posts_first_60s": 6,
+  "presend_stale_refusals": 0,
+  "reads": 57,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "ONE_WAY/PREOPEN": {
+  "bodies": 52,
+  "cancels": 3,
+  "cost": {
+   "DOWN": "0",
+   "UP": "0.3525"
+  },
+  "decision_to_post_s": {
+   "max": 0.702,
+   "n": 5,
+   "p50": 0.07,
+   "p95": 0.584
+  },
+  "decision_to_presend_s": {
+   "max": 0.702,
+   "n": 5,
+   "p50": 0.07,
+   "p95": 0.576
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": {
+    "held_s": 0.98,
+    "verified": true
+   },
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": true
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0",
+   "UP": "0.75"
+  },
+  "first_post_body_t": 1.01,
+  "limiter_wait_s": 0.85,
+  "limiter_waits": 2,
+  "max_reads_rolling_10s": 7,
+  "posts": 5,
+  "posts_first_60s": 5,
+  "presend_stale_refusals": 0,
+  "reads": 122,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "TWO_REVERSALS/EDX": {
+  "bodies": 68,
+  "cancels": 15,
+  "cost": {
+   "DOWN": "0.3472",
+   "UP": "0.6450"
+  },
+  "decision_to_post_s": {
+   "max": 1.047,
+   "n": 22,
+   "p50": 0.195,
+   "p95": 0.925
+  },
+  "decision_to_presend_s": {
+   "max": 0.937,
+   "n": 22,
+   "p50": 0.14,
+   "p95": 0.925
+  },
+  "edx": {
+   "bodies": 68,
+   "cadence_bodies": 28,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 40,
+   "event_to_body_s": {
+    "max": 2.54,
+    "n": 40,
+    "p50": 0.0,
+    "p95": 2.483
+   },
+   "events_detected": 48,
+   "held": {
+    "MIN_GAP": 3,
+    "READ_BUDGET": 15,
+    "WINDOW_CAP": 8
+   },
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 22,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": true,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {
+    "OPENING_BOOK": 1,
+    "OWN_SIDE_BOOK": 39
+   },
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0.75",
+   "UP": "1.50"
+  },
+  "first_post_body_t": 2.0,
+  "limiter_wait_s": 5.27,
+  "limiter_waits": 11,
+  "max_reads_rolling_10s": 11,
+  "posts": 22,
+  "posts_first_60s": 5,
+  "presend_stale_refusals": 0,
+  "reads": 212,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "TWO_REVERSALS/EDX_LATE_PREOPEN": {
+  "bodies": 67,
+  "cancels": 19,
+  "cost": {
+   "DOWN": "0.3472",
+   "UP": "0.3525"
+  },
+  "decision_to_post_s": {
+   "max": 0.11,
+   "n": 24,
+   "p50": 0.035,
+   "p95": 0.11
+  },
+  "decision_to_presend_s": {
+   "max": 0.11,
+   "n": 24,
+   "p50": 0.0,
+   "p95": 0.104
+  },
+  "edx": {
+   "bodies": 67,
+   "cadence_bodies": 27,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 40,
+   "event_to_body_s": {
+    "max": 2.36,
+    "n": 40,
+    "p50": 0.0,
+    "p95": 1.809
+   },
+   "events_detected": 46,
+   "held": {
+    "MIN_GAP": 3,
+    "READ_BUDGET": 12,
+    "WINDOW_CAP": 6
+   },
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 24,
+   "preopen_hold": {
+    "held_s": 0.98,
+    "verified": true
+   },
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": true,
+    "late_decision": true,
+    "preopen_prep": true
+   },
+   "triggers": {
+    "OWN_SIDE_BOOK": 40
+   },
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0.75",
+   "UP": "0.75"
+  },
+  "first_post_body_t": 1.01,
+  "limiter_wait_s": 4.36,
+  "limiter_waits": 8,
+  "max_reads_rolling_10s": 11,
+  "posts": 24,
+  "posts_first_60s": 5,
+  "presend_stale_refusals": 0,
+  "reads": 202,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "TWO_REVERSALS/F2_RECOMPUTE": {
+  "bodies": 53,
+  "cancels": 6,
+  "cost": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "decision_to_post_s": {
+   "max": 0.25,
+   "n": 6,
+   "p50": 0.14,
+   "p95": 0.25
+  },
+  "decision_to_presend_s": {
+   "max": 0.14,
+   "n": 6,
+   "p50": 0.14,
+   "p95": 0.14
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "first_post_body_t": 5.17,
+  "limiter_wait_s": 0.57,
+  "limiter_waits": 1,
+  "max_reads_rolling_10s": 7,
+  "posts": 6,
+  "posts_first_60s": 6,
+  "presend_stale_refusals": 0,
+  "reads": 46,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "TWO_REVERSALS/LATE": {
+  "bodies": 52,
+  "cancels": 6,
+  "cost": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "decision_to_post_s": {
+   "max": 0.11,
+   "n": 6,
+   "p50": 0.07,
+   "p95": 0.11
+  },
+  "decision_to_presend_s": {
+   "max": 0.07,
+   "n": 6,
+   "p50": 0.0,
+   "p95": 0.07
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": true,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "first_post_body_t": 5.7,
+  "limiter_wait_s": 1.03,
+  "limiter_waits": 2,
+  "max_reads_rolling_10s": 6,
+  "posts": 6,
+  "posts_first_60s": 6,
+  "presend_stale_refusals": 0,
+  "reads": 126,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "TWO_REVERSALS/OFF": {
+  "bodies": 53,
+  "cancels": 6,
+  "cost": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "decision_to_post_s": {
+   "max": 0.25,
+   "n": 6,
+   "p50": 0.14,
+   "p95": 0.25
+  },
+  "decision_to_presend_s": {
+   "max": 0.14,
+   "n": 6,
+   "p50": 0.14,
+   "p95": 0.14
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": null,
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": false
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0",
+   "UP": "0"
+  },
+  "first_post_body_t": 5.17,
+  "limiter_wait_s": 0.57,
+  "limiter_waits": 1,
+  "max_reads_rolling_10s": 7,
+  "posts": 6,
+  "posts_first_60s": 6,
+  "presend_stale_refusals": 0,
+  "reads": 46,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ },
+ "TWO_REVERSALS/PREOPEN": {
+  "bodies": 51,
+  "cancels": 6,
+  "cost": {
+   "DOWN": "0.3435",
+   "UP": "0.7575"
+  },
+  "decision_to_post_s": {
+   "max": 0.777,
+   "n": 13,
+   "p50": 0.11,
+   "p95": 0.732
+  },
+  "decision_to_presend_s": {
+   "max": 0.702,
+   "n": 13,
+   "p50": 0.07,
+   "p95": 0.702
+  },
+  "edx": {
+   "bodies": 0,
+   "cadence_bodies": 0,
+   "config": {
+    "last_interval_s": 1.0,
+    "max_per_window": 40,
+    "min_gap_s": 0.25,
+    "open_phase_s": 60.0,
+    "slice_s": 0.02,
+    "step_s": 5.0
+   },
+   "event_bodies": 0,
+   "event_to_body_s": {
+    "max": null,
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "events_detected": 0,
+   "held": {},
+   "kind": "L5_BTC5M_EDX_SUMMARY",
+   "label": "MEASURED",
+   "market": "cpc-btc-updown-5m-2026-12-12-1820z",
+   "placed": 0,
+   "preopen_hold": {
+    "held_s": 0.98,
+    "verified": true
+   },
+   "presend_stale_refusals": 0,
+   "switches": {
+    "event_driven": false,
+    "late_decision": false,
+    "preopen_prep": true
+   },
+   "triggers": {},
+   "utc": "2026-12-12T18:24:30+00:00"
+  },
+  "fills_qty": {
+   "DOWN": "0.75",
+   "UP": "1.50"
+  },
+  "first_post_body_t": 1.01,
+  "limiter_wait_s": 2.73,
+  "limiter_waits": 6,
+  "max_reads_rolling_10s": 7,
+  "posts": 13,
+  "posts_first_60s": 5,
+  "presend_stale_refusals": 0,
+  "reads": 143,
+  "refusals_first_60s": 0,
+  "refusals_per_post": 0.0
+ }
+}

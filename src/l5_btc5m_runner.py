@@ -63,6 +63,7 @@ from src import l5_asset_spec as ASPEC
 from src import l5_btc5m_lifecycle as LC
 from src import l5_btc5m_order_stream as OSTREAM
 from src import l5_btc5m_c6_timing as LAT
+from src import l5_btc5m_edx as EDX
 from src import l5_btc5m_settle_retry as SRETRY
 
 D = Decimal
@@ -1930,6 +1931,31 @@ def auth_priced_book(public: Mapping[str, Any], auth: Mapping[str, Any],
                book_reason=aq.get("reason"))
     return out, {"ok": False, "reason": aq.get("reason"),
                  "bid_shares": None, "ask_shares": None}
+
+
+def edx_book_fn(sess: Any, public: Mapping[str, Any]
+                ) -> Callable[[], Dict[str, Any]]:
+    """EDX LATE DECISION: a reader that rebuilds the step book from the
+    authenticated socket NOW (in-memory, no request) through the SAME
+    `verified_auth_quote` / `auth_priced_book` / `step_book` the loop body
+    uses, against this iteration's public record. A quote that does not
+    verify returns ok False and the executor keeps the loop's book."""
+    pub = dict(public) if isinstance(public, Mapping) else {}
+
+    def fn() -> Dict[str, Any]:
+        depth = sess.book_depth()
+        aq = SAFE.verified_auth_quote(
+            depth, public=pub,
+            prev_book_updates=getattr(sess, "_auth_prev_updates", None))
+        if not aq.get("ok"):
+            return {"ok": False, "reason": aq.get("reason")}
+        sess._auth_prev_updates = aq.get("book_updates")
+        b, sized = auth_priced_book(pub, depth, aq)
+        if (os.environ.get("L5_BTC5M_TAKER_OPEN") or "") == "YES":
+            from src import l5_btc5m_taker_open as _TOP
+            b = _TOP.with_ladder(b, depth)
+        return {"ok": True, "book": step_book(b, sized)}
+    return fn
 
 
 def step_book_reason(book: Mapping[str, Any], rep: Any) -> Any:
@@ -6748,6 +6774,18 @@ class Session:
         #: off): off, no state is created and each `stale_recompute_*` call
         #: below is the original statement.
         stale_recompute_begin(self)
+        #: EVENT-DRIVEN EXECUTION / LATE DECISION / PRE-OPEN PREP (see
+        #: src/l5_btc5m_edx.py; every switch default off: no state, no call)
+        EDX.begin(self, STEP_S)
+        if EDX.preopen_on():
+            #: the first body waits (in-memory, no request) for a verified
+            #: tradable authenticated book, at most STEP_S
+            EDX.hold_until_tradable(
+                self, max(0.0, min(STEP_S, stop_at - self.clock())),
+                lambda: bool(SAFE.verified_auth_quote(
+                    self.book_depth(),
+                    prev_book_updates=getattr(self, "_auth_prev_updates",
+                                              None)).get("ok")))
         #: PRE-SEND BOOK REFRESH (L5_BTC5M_PRESEND_BOOK_REFRESH=ON only):
         #: the executor re-reads the verified authenticated quote just
         #: before each POST through this reader. In-memory socket read; no
@@ -6837,6 +6875,12 @@ class Session:
                                               None))
                 if aq.get("ok"):
                     self._auth_prev_updates = aq.get("book_updates")
+                if EDX.late_on() or EDX.preopen_on():
+                    #: LATE DECISION: the executor rebuilds this book from
+                    #: the socket after its poll -- only when this one
+                    #: verified (never a wider path than the loop's own)
+                    self.ex.edx_book_fn = (edx_book_fn(self, book)
+                                           if aq.get("ok") else None)
                 book, sized = auth_priced_book(book, depth, aq)
                 #: DECISION TIME, taken before `step` can send anything:
                 #: the STEP line's own timestamp is taken after the sends.
@@ -6848,6 +6892,10 @@ class Session:
                     #: `step_book`), for the opening's depth walk
                     from src import l5_btc5m_taker_open as _TOP
                     book = _TOP.with_ladder(book, depth)
+                if vars(self).get("_edx") is not None:
+                    #: the top this decision saw: a move during the body
+                    #: is an event for the wait that follows it
+                    self._edx_decision_top = EDX.top_signature(self)
                 rep = self.ex.step(
                     market=self.market,
                     book=step_book(book, sized),
@@ -7063,6 +7111,8 @@ class Session:
                     **profit_trace_step_fields(rep),
                     **wake_log_fields(self, _wk),
                     **stale_recompute_log_fields(self, _wk),
+                    #: EDX (default off): absent with every switch off
+                    **EDX.step_fields(self, rep),
                     #: C6 LATENCY (default off): MEASURED intervals and the
                     #: event-loop wake reason; absent with the flags off
                     **LAT.step_fields(rep),
@@ -7103,9 +7153,16 @@ class Session:
                     #: time to both filled, outcome
                     self._log("L5_BTC5M_TAKER_OPEN",
                               _sle_plain(dict(rep["taker_open"])))
-            _wk = stale_recompute_wait(self, stop_at, _wk, g, _srr_rep)
+            if EDX.on() and vars(self).get("_edx") is not None:
+                #: EVENT-DRIVEN EXECUTION: every wake is a full body
+                EDX.wait(self, stop_at, step_wait_s(self), g, _srr_rep,
+                         drain=OSTREAM.drain, ws_t=ws)
+                _wk = None
+            else:
+                _wk = stale_recompute_wait(self, stop_at, _wk, g, _srr_rep)
         stale_recompute_end(self)
         wake_end(self)
+        EDX.end(self)
 
     # ------------------------------------------------- event wakeup (opt-in)
 

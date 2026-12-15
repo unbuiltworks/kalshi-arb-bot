@@ -397,6 +397,13 @@ def _LAT() -> Any:
     return m
 
 
+def _EDX() -> Any:
+    """Event-driven execution (src/l5_btc5m_edx.py), imported lazily; every
+    switch default off."""
+    from src import l5_btc5m_edx as m
+    return m
+
+
 def _dec(x: Any) -> Optional[Decimal]:
     """A finite Decimal, or None. Accepts the venue's {"value": ...} form."""
     if isinstance(x, Mapping):
@@ -4218,10 +4225,13 @@ class Btc5mExecutor:
         t = self.transport
         if t is None:
             return unknown("TRANSPORT_MISSING")
+        #: EDX PREOPEN_PREP arms the same snapshot for one opening step only
+        _snap_flag = (step_account_snapshot_on()
+                      or vars(self).get("_edx_snap_force") is True)
         _snap = getattr(self, "_step_acct_rows", None) \
-            if step_account_snapshot_on() else None
+            if _snap_flag else None
         _mono = None
-        if step_account_snapshot_on():
+        if _snap_flag:
             #: only with the flag on is the clock consulted at all, so the
             #: flag-off path is the original statement exactly
             _t = self._now()
@@ -4236,7 +4246,7 @@ class Btc5mExecutor:
                 open_rows, pos_rows = t.open_orders(), t.positions()
             except Exception as exc:                           # noqa: BLE001
                 return unknown("ACCOUNT_READ_FAILED:%s" % type(exc).__name__)
-            if (step_account_snapshot_on() and _mono is not None
+            if (_snap_flag and _mono is not None
                     and getattr(self, "_step_acct_armed", False)
                     and isinstance(open_rows, (list, tuple))
                     and isinstance(pos_rows, (list, tuple))):
@@ -5103,6 +5113,9 @@ class Btc5mExecutor:
             _sent["t_send"] = (dt.datetime.now(dt.timezone.utc).timestamp()
                                if _ev_on else 0.0)
             _sent["lat_t0"] = _LAT().wall() if _lat_on else 0.0
+            _tmr = vars(self).get("_edx_tm_report")
+            if _tmr is not None:
+                _EDX().note_stage(self, _tmr, "post")
             try:
                 return self.transport.submit(dict(intent)), None
             except Exception as exc:                           # noqa: BLE001
@@ -5125,6 +5138,9 @@ class Btc5mExecutor:
         def _presend_fault() -> Optional[Dict[str, Any]]:
             if not _pre_on:
                 return None
+            _tmr = vars(self).get("_edx_tm_report")
+            if _tmr is not None:
+                _EDX().note_stage(self, _tmr, "presend")
             _fn = getattr(self, "presend_quote", None)
             try:
                 fresh = _fn() if callable(_fn) else {
@@ -5571,15 +5587,25 @@ class Btc5mExecutor:
         _lat_on = _LAT().measure_on()
         if _lat_on:
             _LAT().begin_step(self, market)
+        #: EDX TIMING (log only, default off): MEASURED stage stamps
+        _edx_tm = _EDX().timing_on()
         report: Dict[str, Any] = {
             "market": market, "action": None, "why": None, "placed": [],
             "cancelled": [], "refused": [], "would_submit": [], "fills": [],
             "inventory": None, "exposure": {}, "halted_reason": None,
             "arming_refusal": None}
+        if _edx_tm or vars(self).get("_edx_tm_report") is not None:
+            self._edx_tm_report = report if _edx_tm else None
+        if _edx_tm:
+            _EDX().note_stage(self, report, "step_start")
 
         def done() -> Dict[str, Any]:
             #: the step snapshot never outlives its step
             self._step_acct_rows, self._step_acct_armed = None, False
+            if vars(self).get("_edx_snap_force"):
+                self._edx_snap_force = False
+            if vars(self).get("_edx_tm_report") is not None:
+                self._edx_tm_report = None
             if _lat_on:
                 _lr = _LAT().end_step(self)
                 if _lr is not None:
@@ -5621,6 +5647,15 @@ class Btc5mExecutor:
             self._save_or_halt()                  # the disk may be back
         # 1. the venue's word on our orders, before anything is decided
         report["fills"].extend(self.poll()["fills"])
+        #: EDX LATE DECISION / PREOPEN PREP (default off; None when off):
+        #: the slow account read first, then the freshest verified book
+        if _edx_tm:
+            _EDX().note_stage(self, report, "poll_done")
+        _edx_mode = _EDX().executor_mode(self, market)
+        if _edx_mode is not None:
+            book = _EDX().late_decision(self, market, book, report, _edx_mode)
+        if _edx_tm:
+            _EDX().note_stage(self, report, "decision")
         self._step_book = book
         #: the step's model probability, read only by the default-OFF
         #: loss-cap completion (L5_BTC5M_LOSSCAP_COMPLETION)
