@@ -74,7 +74,7 @@ every second; that version is kept as sensitivity table T4).
   93.8-96.4c including a 107c core), worth roughly +5 a night, and then loses 9-11 a night on the shares left
   unmatched (20-40 shares over 71 windows at k = 2, clip 0.50).
 - **Which fills you get.** A resting bid filled while its side is below its opening bid settled +3.6c (2.7) a share;
-  one filled while its side is at or above it settled -7.1c (3.9); fills after 180 s settled -4.6c (4.8). Over all
+  one filled while its side is at or above it settled -7.1c (3.9); fills after 180 s settled -4.5c (4.8). Over all
   fills the edge is -0.1c (2.2): a fair bet, with the loss concentrated in fills on the rising side and late fills.
 - **The approved limits end "continuous" quoting early.** With a 0.50 core, per-side 1.20 and exposure 2.00 are
   reached after about 1.3 extra pairs; 352 of 454 maker fills (k = 2) happen in the first 60 s and the PER_SIDE and
