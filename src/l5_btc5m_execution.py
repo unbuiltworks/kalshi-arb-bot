@@ -428,6 +428,9 @@ STRATEGY_BY_REASON = {
     #: the maker-first hybrid's taker fallback (default OFF) completes an
     #: accumulation opening
     "TAKER_OPEN_COMPLETE": C.ACCUM_STRATEGY,
+    #: its subsequent-cycle taker (default OFF) completes accumulation
+    #: inventory of the same window
+    "TAKER_CYCLE_COMPLETE": C.ACCUM_STRATEGY,
     #: the Win-Win seed / PAIR mode (src/l5_btc5m_winwin_seed.py) is
     #: inventory accumulation. Unmapped it was UNKNOWN, and a persistent
     #: envelope (strategies STRADDLE, ACCUMULATE) refused every one of its
@@ -2168,6 +2171,11 @@ def _TO() -> Any:
 #: purchase of an asymmetric opening's missing quantity, sent only after
 #: every resting light-side order of ours is confirmed terminal.
 TAKER_OPEN_COMPLETE_REASON = "TAKER_OPEN_COMPLETE"
+#: M's SUBSEQUENT-CYCLE TAKER FALLBACK, under its own owner switch
+#: L5_BTC5M_MAKER_CYCLE_TAKER_FALLBACK=YES (default OFF): a capped limit
+#: purchase of the light side for at most the heavy side's unmatched
+#: quantity after the opening phase -- exposure-reducing only.
+MH_CYCLE_TAKER_REASON = "TAKER_CYCLE_COMPLETE"
 
 
 def _MH() -> Any:
@@ -4628,6 +4636,16 @@ class Btc5mExecutor:
             if tf:
                 return refuse(tf)
             taker_ok = True
+        elif (order.get("post_only") is not True
+              and str(order.get("reason")) == MH_CYCLE_TAKER_REASON):
+            #: M's SUBSEQUENT-CYCLE TAKER (L5_BTC5M_MAKER_HYBRID=YES and
+            #: L5_BTC5M_MAKER_CYCLE_TAKER_FALLBACK=YES only): exactly the
+            #: leg its planner priced this step, never beside a same-side
+            #: resting order of ours
+            tf = self._mh_cycle_taker_place_fault(market, order, now)
+            if tf:
+                return refuse(tf)
+            taker_ok = True
         fault = self._order_fault(order, taker_ok)
         if fault:
             return refuse(fault)
@@ -4830,7 +4848,8 @@ class Btc5mExecutor:
                 #: the crossing-reason allowlist, only with the taker
                 #: opening switched on (off: the call is unchanged)
                 **({"reason": order.get("reason")}
-                   if (_TO().on() or _MH().fallback_on()) else {}))
+                   if (_TO().on() or _MH().fallback_on()
+                       or _MH().cycle_taker_on()) else {}))
             report["exposure"]["envelope"] = {
                 k: v for k, v in gate.items() if k != "ok"}
             if not gate.get("ok"):
@@ -5990,6 +6009,16 @@ class Btc5mExecutor:
                     self._mh_fb_ctx = None
                     report.setdefault("maker_hybrid", {})["fallback"] = {
                         "outcome": "REFUSED:ERROR:%s" % type(exc).__name__,
+                        "hold_maker": True}
+                    _to_hold = True
+            if _MH().cycle_taker_on() and not _to_hold:
+                try:
+                    _to_hold = bool(self._mh_cycle_taker_step(
+                        market, now, t_in_window_s, report).get("hold_maker"))
+                except Exception as exc:                       # noqa: BLE001
+                    self._mh_ct_ctx = None
+                    report.setdefault("maker_hybrid", {})["cycle_taker"] = {
+                        "outcome": "CT_REFUSED:ERROR:%s" % type(exc).__name__,
                         "hold_maker": True}
                     _to_hold = True
             _mc = _MH().config()
@@ -7573,6 +7602,326 @@ class Btc5mExecutor:
         return out(oc, hold=any(self._ledger["orders"][c_].get("state")
                                 in OPEN for c_ in new))
 
+    # ------------------------------------- M's subsequent-cycle taker (OFF)
+
+    def _mh_ct_counters(self, market: str) -> Dict[str, Any]:
+        """What earlier TAKER_CYCLE_COMPLETE orders were charged at
+        submission (worst case: limit and worst fee, filled or not), from
+        the durable rows: this window's count and notional, and the whole
+        ledger's notional and order loss."""
+        out = {"window_orders": 0, "window_notional_usd": ZERO,
+               "campaign_notional_usd": ZERO, "campaign_loss_usd": ZERO}
+        for r in self._ledger["orders"].values():
+            if r.get("reason") != MH_CYCLE_TAKER_REASON:
+                continue
+            meta = r.get("mh_cycle_taker") or {}
+            n_ = _dec(meta.get("notional_usd"))
+            l_ = _dec(meta.get("order_loss_usd"))
+            if n_ is None or l_ is None:
+                #: an unreadable charge is charged at the code maxima
+                n_, l_ = D("5.00"), D("0.50")
+            out["campaign_notional_usd"] += n_
+            out["campaign_loss_usd"] += l_
+            if r.get("market") == market:
+                out["window_orders"] += 1
+                out["window_notional_usd"] += n_
+        return out
+
+    def _mh_cycle_taker_place_fault(self, market: str,
+                                    order: Mapping[str, Any],
+                                    now: Optional[dt.datetime]
+                                    ) -> Optional[str]:
+        """Why a TAKER_CYCLE_COMPLETE crossing may not be sent, or None.
+
+        GATE (in `_place`, before `_order_fault`): M on with valid params,
+        its cycle-taker switch exactly YES, the envelope grants
+        taker_allowed, this step's probe verdict is ok, NO other order of
+        ours is open on that side in this market, and the order is
+        exactly, single use, the leg `_mh_cycle_taker_step` priced this
+        step, at or under its limit."""
+        MH = _MH()
+        mcfg = MH.config()
+        if not MH.cycle_taker_on():
+            return "MH_CYCLE_TAKER_DISABLED"
+        if mcfg in (None, MH.INVALID):
+            return "MH_PARAMS_INVALID"
+        if not self._taker_open_granted(now):
+            return "MH_CYCLE_TAKER_NO_ENVELOPE_GRANT"
+        if not self._taker_open_probe_ok():
+            return "MH_CYCLE_TAKER_PROBE_NOT_OK"
+        if any(r.get("market") == market and r.get("side") == order.get("side")
+               and r.get("state") in OPEN
+               for r in self._ledger["orders"].values()):
+            return "MH_CYCLE_TAKER_SIDE_ORDER_OPEN"
+        ctx = getattr(self, "_mh_ct_ctx", None)
+        if not isinstance(ctx, dict) or ctx.get("market") != market:
+            return "MH_CYCLE_TAKER_NOT_PLANNED"
+        key = (order.get("side"), _dec(order.get("price")),
+               _dec(order.get("qty")))
+        if key not in ctx["legs"]:
+            return "MH_CYCLE_TAKER_NOT_PLANNED"
+        mx = ctx["max_px"].get(order.get("side"))
+        if mx is None or key[1] is None or key[1] > mx:
+            return "MH_CYCLE_TAKER_ABOVE_LIMIT"
+        ctx["legs"].remove(key)
+        return None
+
+    def _mh_cycle_taker_step(self, market: str, now: Optional[dt.datetime],
+                             t_in_window_s: Any, report: Dict[str, Any]
+                             ) -> Dict[str, Any]:
+        """M's SUBSEQUENT-CYCLE TAKER FALLBACK (M on +
+        L5_BTC5M_MAKER_CYCLE_TAKER_FALLBACK=YES; default OFF).
+
+        Only after the opening phase (a fill of this market came from an
+        order that is neither an opening leg nor the opening fallback).
+        Prices one exposure-REDUCING limit BUY of the light side
+        (`MH.cycle_taker_plan`: all-in pair incl. worst taker fee <=
+        min(0.98, completion_ceiling), maker dwell and off-touch, slippage
+        bound, worst-case payoff improvement, per-order / window / campaign
+        limits, whole-set window risk). Sequence as the opening fallback:
+        withdraw every resting light-side order of ours by exact id; only
+        when every cancel is CONFIRMED terminal, re-price on the new state
+        and send; read the leg by exact id and cancel any remainder (IOC-
+        style). Every evaluation is logged; every refusal is tagged
+        CT_REFUSED:<why>. `hold_maker` keeps the maker set step out of this
+        step while a cancel or a remainder is in flight."""
+        from src import l5_btc5m_winwin_seed as WW
+        TO, MH = _TO(), _MH()
+        mcfg = MH.config()
+        tr: Dict[str, Any] = {"hold_maker": False}
+        report.setdefault("maker_hybrid", {})["cycle_taker"] = tr
+
+        def out(outcome: str, hold: bool = False, **kw: Any) -> Dict[str, Any]:
+            tr.update(kw, outcome=outcome, hold_maker=hold)
+            return tr
+
+        if mcfg in (None, MH.INVALID):
+            return out("CT_REFUSED:PARAMS_INVALID")
+        if market in (getattr(self, "_mh_ct_refused", None) or set()):
+            #: an attempt this window was refused at admission (no durable
+            #: row charged it): never churn the maker rungs again for it
+            return out("CT_REFUSED:PRIOR_ADMISSION_REFUSED")
+        rows = self._taker_open_rows(market)
+        mine = [(c_, r) for c_, r in rows
+                if r.get("reason") == MH_CYCLE_TAKER_REASON]
+        pend = [c_ for c_, r in mine if r.get("state") in OPEN]
+        if pend:
+            tr["remainder"] = self._taker_open_settle(pend, now, report)
+            if any(self._ledger["orders"][c_].get("state") in OPEN
+                   for c_ in pend):
+                return out("PENDING_REMAINDER", hold=True)
+        if any(r.get("state") == UNCERTAIN for _c, r in rows):
+            return out("CT_REFUSED:ORDER_UNCERTAIN", hold=True)
+        if not self._winwin_two_sided_on():
+            return out("CT_REFUSED:WINWIN_TWO_SIDED_OFF")
+        if not self._taker_open_granted(now):
+            return out("CT_REFUSED:ENVELOPE_NO_TAKER_GRANT")
+        if not self._taker_open_probe_ok():
+            return out("CT_REFUSED:PROBE_NOT_OK")
+        opening = {c_ for c_, r in rows
+                   if (r.get("reason") == WW.REASON and r.get("open_pair"))
+                   or r.get("reason") == TAKER_OPEN_COMPLETE_REASON}
+        if not any((_dec(r.get("filled_qty")) or ZERO) > 0
+                   and c_ not in opening for c_, r in rows):
+            return out("CT_REFUSED:OPENING_PHASE")
+        inv = self.inventory(market)
+        q = {s_: inv[s_]["qty"] for s_ in C.SIDES}
+        if abs(q[C.UP] - q[C.DOWN]) < MIN_QTY:
+            return out("BALANCED")
+        h = C.UP if q[C.UP] > q[C.DOWN] else C.DOWN
+        lt = C.DOWN if h == C.UP else C.UP
+        light_rest = [(c_, r) for c_, r in rows if r.get("side") == lt
+                      and r.get("state") in OPEN]
+        if any(r.get("cancel_requested") for _c, r in light_rest):
+            for c_, r in light_rest:
+                if r.get("cancel_requested"):
+                    self._read(c_, report["fills"])
+            self._refresh_halt()
+            self._save_or_halt()
+            if any(self._ledger["orders"][c_].get("state") in OPEN
+                   for c_, _r in light_rest):
+                return out("CANCEL_PENDING", hold=True)
+            return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
+        t = _dec(t_in_window_s)
+        if t is None or t < 0:
+            return out("CT_REFUSED:WINDOW_TIME_UNREADABLE")
+        try:
+            res_why = self._taker_open_residual(market)
+        except Exception as exc:                               # noqa: BLE001
+            res_why = "UNREADABLE:%s" % type(exc).__name__
+        if res_why:
+            return out("CT_REFUSED:UNRELATED_RESIDUAL:%s" % res_why)
+        bk = getattr(self, "_step_book", None)
+        bk = dict(bk) if isinstance(bk, Mapping) else None
+        try:
+            age = float((bk or {}).get("age_s"))
+        except (TypeError, ValueError):
+            age = None
+        tr["book_age_s"] = age
+        if age is None or age < 0 or age > TAKER_BOOK_MAX_AGE_S:
+            return out("CT_REFUSED:BOOK_STALE")
+        _b, _a = _dec(bk.get("bid")), _dec(bk.get("ask"))
+        if (_b is None or _a is None or not ZERO < _b < _a < D("1")
+                or _dec(bk.get("ask_shares")) is None
+                or _dec(bk.get("bid_shares")) is None):
+            return out("CT_REFUSED:BOOK_UNREADABLE_ONE_SIDE")
+        self._mh_stamp(market, t)
+        lims = self._winwin_limits()
+        coef = TO.fee_coef(bk, taker_fee_coef_floor(), mcfg["fee_coef_floor"])
+        self._fee_check_coef = coef
+        tr["fee_coef"] = str(coef)
+        skip = {c_ for c_, _r in light_rest}
+
+        def kept(st_: Mapping[str, Any]) -> List[Any]:
+            """Every outstanding order EXCEPT the light-side ones this
+            step withdraws (confirmed terminal before any POST)."""
+            keepp = list(st_["pending"])
+            for c_ in skip:
+                r_ = self._ledger["orders"].get(c_) or {}
+                if r_.get("state") not in OPEN:
+                    continue
+                k_ = (r_.get("side"), (_dec(r_.get("qty")) or ZERO)
+                      - (_dec(r_.get("filled_qty")) or ZERO),
+                      _dec(r_.get("price")))
+                for i_, p_ in enumerate(keepp):
+                    if tuple(p_[:3]) == k_:
+                        del keepp[i_]
+                        break
+            return keepp
+
+        def risk_ok(legs: List[Any]) -> Tuple[bool, Any]:
+            st2 = self._profit_lock_state(market)
+            if not st2.get("ok"):
+                return False, "STATE:%s" % (st2.get("detail") or {}).get("why")
+            keepp = kept(st2)
+            live_after = len(self.live_orders()) - len(
+                [c_ for c_ in skip if (self._ledger["orders"].get(c_) or {})
+                 .get("state") in OPEN])
+            if live_after + len(legs) > self.max_live_orders:
+                return False, "SLOT_BOUND"
+            rk = WW.subset_risk(st2["qty"], st2["cost"],
+                                keepp + list(legs), lims)
+            if not rk["ok"]:
+                return False, {"breach": rk["breach"], "worst": rk["worst"]}
+            cap_, why_ = self._reservation_cap(market, now, {})
+            if why_ is not None:
+                return False, "SHARED_RESERVATION:%s" % why_[0]
+            agg = RESV.aggregate()
+            if not agg.get("ok"):
+                return False, "SHARED_RESERVATION_UNREADABLE"
+            add = sum((l_[1] * l_[2] for l_ in legs), ZERO)
+            if agg["usd"] + add > cap_:
+                return False, "SHARED_RESERVATION_ROOM"
+            return True, None
+
+        def price() -> Dict[str, Any]:
+            st0 = self._profit_lock_state(market)
+            if not st0.get("ok"):
+                return {"ok": False, "why": "STATE"}
+            pl = MH.pair_ledger(self._mh_lots(market))
+            hh = max(C.SIDES, key=lambda s_: pl["unmatched"][s_]["qty"])
+            #: how long the CURRENT unmatched exposure has existed: since
+            #: its oldest open heavy lot first filled
+            open_ids = [i_ for i_, u_ in pl["lots"].items()
+                        if u_["side"] == hh and u_["unpaired"] > 0]
+            ft = [_dec((self._ledger["orders"].get(i_) or {}).get(
+                "mh_first_fill_t")) for i_ in open_ids]
+            ft = [x for x in ft if x is not None]
+            exp_age = (t - min(ft)) if ft and len(ft) == len(open_ids) else None
+            rest_px = [_dec(r.get("price")) for c_, r in rows
+                       if c_ in skip and _dec(r.get("price")) is not None
+                       and (self._ledger["orders"].get(c_) or {}).get(
+                           "state") in OPEN]
+            cnt = self._mh_ct_counters(market)
+            tr["counters"] = {k: (v if isinstance(v, int) else _s(v))
+                              for k, v in cnt.items()}
+            return MH.cycle_taker_plan(
+                cfg=mcfg, book=bk, qty=st0["qty"], cost=st0["cost"],
+                heavy_lots=pl["open_lots"][hh], light_resting_px=rest_px,
+                pending=[tuple(p_[:3]) for p_ in kept(st0)],
+                exposure_age_s=exp_age, coef=coef,
+                window_orders=cnt["window_orders"],
+                window_notional_usd=cnt["window_notional_usd"],
+                campaign_notional_usd=cnt["campaign_notional_usd"],
+                campaign_loss_usd=cnt["campaign_loss_usd"],
+                haircut=TAKER_DEPTH_HAIRCUT, risk_fn=risk_ok)
+
+        def strip(p_: Mapping[str, Any]) -> Dict[str, Any]:
+            return {k: (str(v) if isinstance(v, Decimal) else v)
+                    for k, v in p_.items() if k != "legs"}
+
+        plan = price()
+        tr["plan"] = strip(plan)
+        if not plan.get("ok"):
+            #: the light side stays with maker completion
+            return out("CT_REFUSED:%s" % plan.get("why"))
+        if light_rest:
+            #: WITHDRAW FIRST, by exact id; cross only on confirmed terminal
+            n_fill = len(report["fills"])
+            cs = {}
+            for c_, _r in light_rest:
+                res = self._cancel(c_, now, report["fills"])
+                if res.get("refused"):
+                    report["refused"].append(
+                        {"order": {"op": "CANCEL", "id": c_},
+                         "reason": res["refused"]})
+                    cs[c_] = "REFUSED:%s" % res["refused"]
+                else:
+                    report["cancelled"].append(res)
+                    cs[c_] = ("CONFIRMED_TERMINAL" if res.get("terminal")
+                              else "PENDING")
+            tr["light_cancel"] = cs
+            self._refresh_halt()
+            self._save_or_halt()
+            if any(v != "CONFIRMED_TERMINAL" for v in cs.values()):
+                return out("CANCEL_PENDING", hold=True)
+            if len(report["fills"]) != n_fill:
+                tr["raced_fill"] = True
+            skip.clear()
+            plan = price()
+            tr["plan"] = strip(plan)
+            if not plan.get("ok"):
+                return out("CT_REFUSED_AFTER_CANCEL:%s" % plan.get("why"))
+        (s_, q_, lim, fee_), = plan["legs"]
+        self._mh_ct_ctx = {"market": market, "max_px": {s_: lim},
+                           "legs": [(s_, lim, q_)]}
+        keys0 = set(self._ledger["orders"])
+        nref = len(report["refused"])
+        try:
+            self._place(market, {
+                "op": "PLACE", "side": s_, "price": lim, "qty": q_,
+                "post_only": False, "intent": "BUY",
+                "reason": MH_CYCLE_TAKER_REASON,
+                "slot": 6 if s_ == C.UP else 7}, now, report)
+        finally:
+            self._mh_ct_ctx = None
+        new = sorted(c_ for c_ in set(self._ledger["orders"]) - keys0
+                     if self._ledger["orders"][c_].get("market") == market)
+        meta = {"qty": _s(q_), "limit": _s(lim), "fee_worst": _s(fee_),
+                "notional_usd": plan.get("notional_usd"),
+                "order_loss_usd": plan.get("order_loss_usd"),
+                "pair_all_in": plan.get("pair_all_in")}
+        for c_ in new:
+            self._ledger["orders"][c_]["mh_cycle_taker"] = dict(meta)
+        self._save_or_halt()
+        if not new or not self._ledger["orders"][new[0]].get(
+                "venue_order_id"):
+            why = (report["refused"][nref].get("reason")
+                   if len(report["refused"]) > nref else "NOT_SENT")
+            if not hasattr(self, "_mh_ct_refused"):
+                self._mh_ct_refused = set()
+            self._mh_ct_refused.add(market)
+            return out("CT_REFUSED:LEG_NOT_ADMITTED:%s" % why,
+                       hold=any(self._ledger["orders"][c_].get("state")
+                                in OPEN for c_ in new))
+        legs = self._taker_open_settle(new, now, report)
+        r = self._ledger["orders"][new[0]]
+        got = _dec(r.get("filled_qty")) or ZERO
+        oc = ("FILLED" if got >= q_ else "PARTIAL" if got > 0 else "NONE")
+        tr["attempt"] = dict(meta, side=s_, legs=legs)
+        return out(oc, hold=any(self._ledger["orders"][c_].get("state")
+                                in OPEN for c_ in new))
+
     def _mh_class_split(self, market: str) -> Dict[str, Any]:
         """Per class (COMPLETING / CREATING, as labelled at fill time), qty
         and all-in cost, and -- by the FIFO ledger NOW -- how much of the
@@ -7727,6 +8076,10 @@ class Btc5mExecutor:
                 kind, cyc = MH.KIND_OPEN, 1
             elif r.get("reason") == TAKER_OPEN_COMPLETE_REASON:
                 kind, cyc = "FALLBACK", 1
+            elif r.get("reason") == MH_CYCLE_TAKER_REASON:
+                kind = "CYCLE_TAKER"
+                cyc = max([int(x.get("mh_cycle") or 0) for _x, x in
+                           self._taker_open_rows(market)] or [0])
             elif r.get("reason") == TO.REASON:
                 kind, cyc = "H1_LAST_RESORT", 1
             elif r.get("reason") == "STRADDLE_COMPLETION":

@@ -203,7 +203,7 @@ def test_order_fault_and_may_submit_admit_only_the_opening():
               aggregate_exposure_usd="0", day_realized_usd="0", now=dt.datetime(2026, 12, 14, tzinfo=dt.timezone.utc))
     # the reason allowlist (only checked when a reason is given, after taker_allowed)
     assert set(PMODE.CROSSING_REASONS) == {"STRADDLE_COMPLETION", "STRADDLE_RECOVERY", TO.REASON,
-                                           "TAKER_OPEN_COMPLETE"}
+                                           "TAKER_OPEN_COMPLETE", "TAKER_CYCLE_COMPLETE"}
 
 
 # ------------------------------------------------------------------ end to end
