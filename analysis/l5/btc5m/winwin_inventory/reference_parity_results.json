@@ -1,0 +1,2766 @@
+{
+ "label": "SIMULATED (mechanism only, synthetic price paths, no live parity)",
+ "runs": {
+  "REC": {
+   "label": "a6ab5825 + REF_DRAFT with the four corrections blank",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "REC2": {
+   "label": "REC with EXTEND_PROFIT_GUARD and COMPLETION_BUDGET_PRIORITY blank",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "V0": {
+   "label": "0973c6bc + go20 arm-A config",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "V1": {
+   "label": "a6ab5825 + go20 arm-A config",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "V2": {
+   "label": "a6ab5825 + REF_DRAFT",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 7,
+     "fills": [
+      [
+       "DOWN",
+       "0.47",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 9
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 18,
+     "fills": [
+      [
+       "DOWN",
+       "0.51",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 19
+    },
+    "high_osc": {
+     "cancels": 17,
+     "fills": [
+      [
+       "DOWN",
+       "0.20",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.74",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 19
+    },
+    "low_osc": {
+     "cancels": 19,
+     "fills": [
+      [
+       "DOWN",
+       "0.68",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.30",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 21
+    },
+    "one_way": {
+     "cancels": 26,
+     "fills": [],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 26
+    },
+    "oscillating": {
+     "cancels": 22,
+     "fills": [
+      [
+       "DOWN",
+       "0.30",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.66",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 24
+    },
+    "reversal": {
+     "cancels": 24,
+     "fills": [
+      [
+       "UP",
+       "0.53",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 25
+    },
+    "up_trend": {
+     "cancels": 13,
+     "fills": [
+      [
+       "DOWN",
+       "0.33",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 14
+    }
+   }
+  },
+  "add_BUDGET_PRIO": {
+   "label": "ref + BUDGET_PRIO",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "add_COMP_CONT": {
+   "label": "ref + WW_COMPLETION_CONTINUOUS",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 7,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 9
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 14,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 16
+    },
+    "high_osc": {
+     "cancels": 4,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "DOWN",
+       "0.20",
+       "0.12"
+      ],
+      [
+       "UP",
+       "0.74",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.77",
+       "0.12"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "low_osc": {
+     "cancels": 4,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.23",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 6
+    },
+    "one_way": {
+     "cancels": 6,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "oscillating": {
+     "cancels": 4,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.63",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 6
+    },
+    "reversal": {
+     "cancels": 8,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 9
+    },
+    "up_trend": {
+     "cancels": 7,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 8
+    }
+   }
+  },
+  "add_EXTEND_GUARD": {
+   "label": "ref + EXTEND_GUARD",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "add_INERT": {
+   "label": "ref + INERT",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "add_OPEN_SYNC": {
+   "label": "ref + WW_OPEN_SYNC",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 23,
+     "fills": [],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 23
+    },
+    "high_osc": {
+     "cancels": 22,
+     "fills": [],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 22
+    },
+    "low_osc": {
+     "cancels": 17,
+     "fills": [
+      [
+       "DOWN",
+       "0.68",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.30",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 19
+    },
+    "one_way": {
+     "cancels": 24,
+     "fills": [],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 24
+    },
+    "oscillating": {
+     "cancels": 17,
+     "fills": [
+      [
+       "DOWN",
+       "0.32",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.64",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 19
+    },
+    "reversal": {
+     "cancels": 22,
+     "fills": [
+      [
+       "UP",
+       "0.53",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 23
+    },
+    "up_trend": {
+     "cancels": 14,
+     "fills": [
+      [
+       "DOWN",
+       "0.33",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 15
+    }
+   }
+  },
+  "add_PAIR_OR_SKIP": {
+   "label": "ref + PAIR_OR_SKIP",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "add_PREDEC": {
+   "label": "ref + PREDEC",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "add_PRESEND": {
+   "label": "ref + PRESEND",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "add_PREVALIDATE": {
+   "label": "ref + PREVALIDATE",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "add_RESV_PRE": {
+   "label": "ref + RESV_PRE",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "add_SIBLING": {
+   "label": "ref + OPEN_SIBLING_RESYNC",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 24,
+     "fills": [],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 24
+    },
+    "high_osc": {
+     "cancels": 22,
+     "fills": [],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 22
+    },
+    "low_osc": {
+     "cancels": 17,
+     "fills": [
+      [
+       "DOWN",
+       "0.68",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.30",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 19
+    },
+    "one_way": {
+     "cancels": 24,
+     "fills": [],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 24
+    },
+    "oscillating": {
+     "cancels": 20,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 22
+    },
+    "reversal": {
+     "cancels": 22,
+     "fills": [
+      [
+       "UP",
+       "0.53",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 23
+    },
+    "up_trend": {
+     "cancels": 14,
+     "fills": [
+      [
+       "DOWN",
+       "0.33",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 15
+    }
+   }
+  },
+  "add_STALE_LEG": {
+   "label": "ref + WW_STALE_LEG_TICKS=3",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 11
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 17,
+     "fills": [
+      [
+       "DOWN",
+       "0.48",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 19
+    },
+    "high_osc": {
+     "cancels": 17,
+     "fills": [
+      [
+       "DOWN",
+       "0.20",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.74",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 19
+    },
+    "low_osc": {
+     "cancels": 19,
+     "fills": [
+      [
+       "DOWN",
+       "0.68",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.30",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 21
+    },
+    "one_way": {
+     "cancels": 13,
+     "fills": [
+      [
+       "UP",
+       "0.450",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 14
+    },
+    "oscillating": {
+     "cancels": 15,
+     "fills": [
+      [
+       "DOWN",
+       "0.42",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 16
+    },
+    "reversal": {
+     "cancels": 10,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.40",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 12
+    },
+    "up_trend": {
+     "cancels": 7,
+     "fills": [
+      [
+       "DOWN",
+       "0.44",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": false,
+     "non_post_only": 0,
+     "sends": 8
+    }
+   }
+  },
+  "add_STALE_RECOMP": {
+   "label": "ref + STALE_RECOMP",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  },
+  "add_TAIL": {
+   "label": "ref + TAIL",
+   "scenarios": {
+    "drop_recover": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.46",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.27",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "fast_osc": {
+     "cancels": 0,
+     "fills": [
+      [
+       "DOWN",
+       "0.43",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.47",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 2
+    },
+    "flat50": {
+     "cancels": 11,
+     "fills": [
+      [
+       "DOWN",
+       "0.50",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.48",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 13
+    },
+    "high_osc": {
+     "cancels": 5,
+     "fills": [
+      [
+       "DOWN",
+       "0.16",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.81",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 7
+    },
+    "low_osc": {
+     "cancels": 9,
+     "fills": [
+      [
+       "DOWN",
+       "0.67",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 10
+    },
+    "one_way": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.650",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "oscillating": {
+     "cancels": 6,
+     "fills": [
+      [
+       "DOWN",
+       "0.28",
+       "0.50"
+      ],
+      [
+       "UP",
+       "0.68",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 8
+    },
+    "reversal": {
+     "cancels": 3,
+     "fills": [
+      [
+       "UP",
+       "0.54",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    },
+    "up_trend": {
+     "cancels": 3,
+     "fills": [
+      [
+       "DOWN",
+       "0.49",
+       "0.50"
+      ]
+     ],
+     "identical_to_reference": true,
+     "non_post_only": 0,
+     "sends": 4
+    }
+   }
+  }
+ }
+}

@@ -212,3 +212,184 @@ the exact SHA and settings and a fresh preflight.
 - `git log` / `git diff 0973c6bc..a6ab5825 -- src`; module documentation of `l5_btc5m_maker_hybrid.py`,
   `l5_btc5m_winwin_seed.py`, `l5_btc5m_completion_priority.py`, `l5_btc5m_cycle_profit_guard.py` and the
   executor's step ordering at `a6ab5825`.
+
+---
+
+# Part 2 (2026-12-15 late): verifying the reference configuration on a6ab5825
+
+Question: does the drafted configuration (`REF_DRAFT` = the C104 configuration with the hybrid, both taker
+fallbacks, size alternation, the planner and A/B alternation blanked) make `a6ab5825` trade like the 0973c6bc
+campaign's arm A? Offline only. Nothing deployed; C104 untouched.
+
+## Verdict
+
+1. **As drafted, no.** Four switches that remain ON change the order stream. Blank them and `a6ab5825` sends
+   exactly what `0973c6bc` sends (SIMULATED, 9 of 9 scenarios).
+2. The four are `L5_BTC5M_WW_OPEN_SYNC`, `L5_BTC5M_OPEN_SIBLING_RESYNC`, `L5_BTC5M_WW_STALE_LEG_TICKS` and
+   `L5_BTC5M_WW_COMPLETION_CONTINUOUS`. They are the "execution corrections v2" written for this controller, but
+   they change its opening patience and completion re-pricing, which is the behaviour to be restored.
+3. No code default changed the reference controller: the same configuration on both releases is identical.
+4. Every hybrid, cycle-guard, planner and size key that stays set is inert with the hybrid off.
+5. Maker-only holds by three independent gates. No non-post-only order was sent in any run.
+6. Use arm A (A/B alternation empty), as drafted.
+
+## Recommended feature set, relative to `go26/feat_ref.json`
+
+| key | change | reason |
+|---|---|---|
+| `L5_BTC5M_WW_OPEN_SYNC` | `"ON"` -> `""` | required for parity |
+| `L5_BTC5M_OPEN_SIBLING_RESYNC` | `"ON"` -> `""` | required for parity |
+| `L5_BTC5M_WW_STALE_LEG_TICKS` | `"3"` -> `""` | required for parity |
+| `L5_BTC5M_WW_COMPLETION_CONTINUOUS` | `"ON"` -> `""` | required for parity |
+| `L5_BTC5M_EXTEND_PROFIT_GUARD` | `"ON"` -> `""` | optional, recommended: a strategy guard written for the hybrid, not in the reference |
+| `L5_BTC5M_COMPLETION_BUDGET_PRIORITY` | `"ON"` -> `""` | optional, recommended: it can only lower the cap for openings and adds; its multi-window effect on this controller is unverified |
+
+Everything else in `feat_ref.json` stays as drafted. The two optional rows did not change any simulated order
+(identical with or without them), so they are a fidelity judgment, not a measured effect. Keeping them is
+defensible; blanking them removes two layers the reference never had.
+
+## 1. Key by key: REF_DRAFT against the reference arm-A configuration
+
+Line numbers are `src/l5_btc5m_execution.py` at `a6ab5825` unless another file is named. "Sim" = the add-one
+test below: the reference configuration plus this key alone, compared with the reference.
+
+| key(s) in REF_DRAFT, not in the reference | on the seed path | gate | class | sim |
+|---|---|---|---|---|
+| `MAKER_HYBRID=""`, `MAKER_HYBRID_PARAMS`, `MH_OPEN_STATES`, `MH_OPEN_REF_BID`, `MH_INIT_PAIR_PREVALIDATE`, `MH_INIT_PARTIAL_RECOVERY` | INERT | hybrid switch is exact `YES` (`l5_btc5m_maker_hybrid.on`); every hybrid step and every `config()` read sits under `_mh_on` (6245-6296, 9004, 9605, 9644, 9925, 10586) | - | identical |
+| `MAKER_OPEN_TAKER_FALLBACK=""`, `MAKER_CYCLE_TAKER_FALLBACK=""` | INERT | exact `YES`, and only read inside the `_mh_on` block (6258, 6269) | - | identical |
+| `CYCLE_PROFIT_GUARD` (+`_MODE`, `_LATE_S`) | INERT | used only in the hybrid's risk function (`_mh_risk_fn`, 7216) | - | identical |
+| `WW_INVENTORY=""`, `WW_INVENTORY_PARAMS` | INERT | exact `ON`; used only in the hybrid's risk function (7257) | - | identical |
+| `SIZE_ALTERNATE=""`, `SIZE_AB_QTYS`, `SIZE_S1_LIMITS` | INERT | exact `ON` (`l5_btc5m_winwin_seed.py` 144); fixed 0.50 opening and base limits apply | - | identical |
+| `AB_ALTERNATE=""`, `PREOPEN_ARMING=""`, `SIMUL_OPEN=""`, `AB_T0` | arm A in every window | `ab_alternate_on` exact `ON` | reference arm A | identical |
+| `WW_OPEN_SYNC=ON` | **ACTIVE, changes strategy** | `l5_btc5m_winwin_seed.py` 1122 | opening re-pricing | **differs 8 of 9** |
+| `OPEN_SIBLING_RESYNC=ON` | **ACTIVE, changes strategy** | executor, flat-window opening | opening re-pricing | **differs 8 of 9** |
+| `WW_STALE_LEG_TICKS=3` | **ACTIVE, changes strategy** | `l5_btc5m_winwin_seed.py` 1121 | completion / leg re-pricing | **differs 8 of 9** |
+| `WW_COMPLETION_CONTINUOUS=ON` (cap 0.96 is a code constant) | **ACTIVE, changes strategy** | `l5_btc5m_winwin_seed.py` 1123 | completion patience and price | **differs 8 of 9** |
+| `EXTEND_PROFIT_GUARD=ON` | ACTIVE; refuses a same-side add that takes the worst case (all outstanding orders counted) below 0 once a profitable pair is locked | `l5_btc5m_completion_priority.py` | strategy guard | identical (never bound) |
+| `COMPLETION_BUDGET_PRIORITY=ON` | ACTIVE; lowers the reservation cap for openings and adds, raises it for completions | 5117, 10212 | reservation policy | identical (single window) |
+| `RESV_PRECHECK_BEFORE_CLAIM=ON` | ACTIVE; a cap refusal no longer spends the single-use claim | same module | execution (keep) | identical |
+| `OPEN_PAIR_OR_SKIP=ON` | ACTIVE only when a flat opening set fails its whole-set pre-check | 3108 | safety (keep) | identical |
+| `OPEN_PAIR_PREVALIDATE=ON` | ACTIVE; both legs reserved and checked before either POST | 3135 | execution / safety (keep) | identical |
+| `PRESEND_BOOK_REFRESH=ON`, `PRESEND_TOUCH_TOL_TICKS=1,2` | ACTIVE; refuses a send when the own-side bid moved more than the tolerance since the decision | 2928-2990 | execution (keep) | identical (book never moves between decision and send in the sim) |
+| `PREDECISION_ACCOUNT_READ=ON` | ACTIVE; account reads moved before the decision | executor | execution (keep) | identical |
+| `STALE_REFUSAL_RECOMPUTE=ON` | ACTIVE only after a stale refusal | executor | execution (keep) | identical |
+| `FAST_TAIL`, `NEXT_WINDOW_PREP`, `LATENCY_MEASURE` | ACTIVE between windows; timing and logging only | runner | execution (keep) | identical |
+| allowlist lag tolerance, `CAMPAIGN_RECON_ACCEPT_BOUND`, `RESIDENT_WHEN_DISARMED` | accounting / operations | publisher-facing and boot paths | keep | not in the sim |
+
+Changed values: only ids, times and expiries. Removed keys: none (A/B alternation is blanked, which is arm A).
+The limits file is byte-identical to the reference's, including `taker_allowed: false`.
+
+**Fast tail and arm A.** In the live reference the fast post-close tail was gated on the *current* window's arm,
+so every arm-A window inherited a fast tail from the preceding arm-B window (preflight about 3.7 s into the
+window, first order at median 7.7 s). `FAST_TAIL=ON` therefore reproduces what arm A actually experienced.
+
+**Code defaults with no key.** None found. The reference configuration on `a6ab5825` is order-for-order identical
+to `0973c6bc` (below), and `l5_btc5m_controller.py`, `l5_btc5m_adaptive_completion.py`,
+`l5_btc5m_dynamic_accum.py` and `l5_btc5m_c6_integrated.py` are byte-identical between the two releases.
+
+## 2. Decision parity through the real code path (SIMULATED)
+
+Method. Each release was extracted with `git archive` and run in its own subprocess: the production runner,
+controller and executor against the seed controller's scripted venue (`tests/test_l5_btc5m_winwin_live_fix2.Sim`,
+which exists unchanged at both releases). Nine five-minute price paths: oscillating, one-way fall, flat near
+0.50, low (about 0.27) and high (about 0.78) oscillation, up-trend, reversal, fast oscillation, drop-and-recover.
+Compared: every venue send (time, side, price, quantity, post-only, reason) and every cancel, in order.
+Driver: `reference_parity_driver.py`; results: `reference_parity_results.json`.
+
+| run | identical to the reference | sends / cancels (9 windows) | most sends in a window | windows with a fill |
+|---|---|---|---|---|
+| 0973c6bc + reference arm-A configuration | - | 60 / 46 | 13 | 9 |
+| a6ab5825 + the same configuration | 9 of 9 | 60 / 46 | 13 | 9 |
+| a6ab5825 + REF_DRAFT | **1 of 9** | 159 / 146 | 26 | 8 |
+| a6ab5825 + REF_DRAFT, four corrections blank | 9 of 9 | 60 / 46 | 13 | 9 |
+| the above, plus the two optional rows blank | 9 of 9 | 60 / 46 | 13 | 9 |
+
+Add-one attribution (reference configuration plus one switch, on `a6ab5825`): each of the four corrections alone
+differs on 8 of 9 (all but fast oscillation); every other group is identical on 9 of 9.
+
+What the four do in the simulation:
+
+- **Open sync and sibling resync.** Whenever one resting opening leg is re-priced, the other is withdrawn and
+  both are re-priced on the new book. The reference left the other leg resting. Result: 2-6x the orders per
+  window, and in three paths (flat, high oscillation, one-way) no opening fill at all where the reference filled.
+- **Stale-leg re-price.** A resting leg more than 3 ticks behind its target is re-priced. It completed the pair
+  in the reversal path where the reference stayed one-sided, and left the oscillating path one-sided where the
+  reference completed. Mixed.
+- **Continuous completion.** Re-evaluates the completion every step, capped at a 0.96 pair. In two paths it
+  completed more cheaply; in drop-and-recover it paid 0.67 for a leg the reference got at 0.46.
+- All four together (REF_DRAFT): one path (flat) ends one-sided at -0.255 worst case where the reference locked
+  +0.010; one path ends with no trade.
+
+Necessary fix or suppression? They were written after the reference campaign to address one live event (0610z:
+a venue-rejected leg re-placed on a new book while its sibling stayed 18 ticks stale) and the review's
+completion re-price suggestion. That event was in arm B. In arm A the reference opened two-sided in 12 of 12
+windows without them. They are not separable into a "fix" part and a "behaviour" part by configuration: each is
+one switch. **LIVE** support, weak (n=4): the only campaign that ran them on this controller
+(`0ef7bd3d`, 2026-12-14 19:00Z) placed 36, 26, 11 and 8 orders per window against the reference's median 5 and
+maximum 18, had two windows with a single filled order, and settled -$0.0023. The per-window order cap is 40.
+
+Limits of this test (all **unverified** by it):
+
+- Synthetic paths and a 5-second step; fills occur only when price trades through. It shows what the code sends,
+  not what fills live.
+- Fault-conditional switches were never triggered: the simulated book does not move between decision and send,
+  the venue does not reject, and reservations do not run short. "Identical" for `PRESEND_BOOK_REFRESH`,
+  `OPEN_PAIR_OR_SKIP`, `OPEN_PAIR_PREVALIDATE`, `STALE_REFUSAL_RECOMPUTE` and `RESV_PRECHECK_BEFORE_CLAIM` means
+  "no effect when nothing goes wrong". Their own unit tests exist at `a6ab5825`
+  (`tests/test_l5_btc5m_exec_corrections_v3.py`, `tests/test_l5_btc5m_open_pair_or_skip.py`,
+  `tests/test_l5_presend_and_venue_replacement.py`); I did not re-run them.
+- **The largest open suppression risk is the pre-send check.** Live at 19:00Z with the exact rule it refused 35
+  sends in four windows. The 1/2-tick tolerance was added for that; per the code's own record 19 of the 35 were
+  single-tick moves. The tolerant version has never run live on this controller. Watch the count of
+  `PRESEND_BOOK_STALE` refusals in the first windows. It is a necessary fix (the -0.265 loss at 0710z was a
+  10-second stale send), so it stays ON.
+- Single window only: cross-window reservation effects (`COMPLETION_BUDGET_PRIORITY`, prior-window holds under
+  the 2.00 exposure limit) are not exercised.
+
+## 3. Maker-only
+
+Under the recommended configuration no code path can send a taker order. Three gates, each sufficient:
+
+1. **Adapter hard block.** `_order_fault` returns `TAKER_NEVER_SENT` for any order that is not post-only unless a
+   taker grant is in force (4714).
+2. **Envelope.** `l5_persistent_mode.may_submit` refuses any non-post-only order with `MAKER_ONLY` when the
+   standing envelope has `taker_allowed` false (`l5_persistent_mode.py` 588). REF_DRAFT's envelope has it false.
+3. **Switches.** Every taker path needs its own exact-value switch, and none is set:
+   `L5_BTC5M_TAKER_COMPLETION=NO` (needs `YES`, and the envelope grant, 2258-2282);
+   `L5_BTC5M_RECOVERY_TAKER` absent (needs `YES`, 1775); `L5_BTC5M_TAKER_OPEN` absent (6298);
+   the hybrid's opening and cycle fallbacks need the hybrid `YES` and their own `YES` (6246-6278).
+
+The seed module itself can only propose post-only orders (its module contract). In all runs above, 0 of 558
+simulated sends were non-post-only.
+
+## 4. Arm
+
+Arm A. Live it was 12 of 12 two-sided and +$0.7653; arm B's two one-sided losses came from its simultaneous
+send on a 7-10 s old book. Pricing and sizing code is the same in both arms. No evidence favours B.
+
+## 5. The $0.1557 without an account line
+
+The three windows are 0525z (+0.0272), 0715z (+0.0285) and 0720z (+0.1000).
+
+**Already closed at the venue-P&L level** by a third session report (account reconciliation, uncommitted
+scratch): the venue-authoritative trading-only P&L of the account read -74.3579 before the campaign and -73.3927
+at 07:22:39Z, a change of **+0.9652, equal to the reconstruction to four decimals**. The split is +0.0624 before
+the lane's first reading, +0.8053 between its readings, +0.0975 after. The earlier -0.0042 gap is a timing
+artefact: the venue books matched-pair P&L when the pair completes, not when the window settles, so splitting by
+settlement time misallocates across the edges. 0720z's +0.10 landed at 07:22:39Z; a later lane recovery line
+confirms its settlement at +0.10. I read this report; I did not re-derive it from the raw rows.
+
+Still open, and what would close it (no venue query was made):
+
+- **Cash.** `redemption_total_usd` is null in all 24 session reports, and the trading-only figure is P&L rows,
+  not a balance. Closing evidence: the account's balance or cash-ledger lines showing the redemption credit for
+  each of the 24 markets (or one balance reading before 05:25Z and one after the last redemption, net of
+  transfers), plus confirmation of no transfers or incentive payouts in the span.
+- **A reading after 07:22:39Z.** None exists in the logs; one later venue-authoritative reading with no BTC5m
+  activity in between would show the figure held.
+- **Separate item, also "$0.16".** The reserve list carries one historical market from 2026-11-16 at a
+  worst case of -$0.16 (settlement unknown, allowlisted). It is not part of this campaign and contributed 0 to
+  the +0.9652. Closing evidence: that market's venue settlement record and the position or redemption line for
+  it. If this is the $0.16 the owner means, it is an account-level reserve item, not a gap in the baseline.
+
+Status of the baseline: **LIVE SETTLED and venue-P&L-confirmed at +$0.9652; not cash-confirmed.**
