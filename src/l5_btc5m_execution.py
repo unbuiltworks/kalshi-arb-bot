@@ -3169,6 +3169,23 @@ def mh_init_recovery_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(MH_INIT_RECOVERY_ENV) or "").strip() == "ON"
 
 
+#: FIRST-LEG FILL LOG (default OFF; exact "ON"; LOGGING ONLY). With it, the
+#: maker-hybrid step trace gains report["maker_hybrid"]["leg_fill_log"]: for
+#: each initiating pair (the opening and every CYCLE MH_INIT pair) the first
+#: leg's placement-to-fill delay and the OTHER side's best ask at the fill
+#: step and at the first steps >= 1 s and >= 5 s later. It reads the durable
+#: rows' existing telemetry stamps and the step's book; it writes only its own
+#: in-memory notes and the report. No order, cancel, ledger row, limit or
+#: decision depends on it (`Btc5mExecutor._mh_leg_fill_log`).
+MH_LEG_FILL_LOG_ENV = "L5_BTC5M_MH_LEG_FILL_LOG"
+MH_LEG_FILL_LOG_OFFSETS_S = (("1s", D("1")), ("5s", D("5")))
+
+
+def mh_leg_fill_log_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return env.get(MH_LEG_FILL_LOG_ENV) == "ON"
+
+
 def init_recovery_verdict(pair: Any, rows: Mapping[str, Any]) -> Dict[str, Any]:
     """Reconciliation verdict over the initiating pair's ledger rows. Pure.
 
@@ -8636,6 +8653,82 @@ class Btc5mExecutor:
                                               "cycle", "want", "opening")
                           if k in ptr}
         mh["window"] = self.mh_window_stats(market)
+        if mh_leg_fill_log_on():
+            #: logging only (default OFF): never raises into the step
+            try:
+                self._mh_leg_fill_log(market, t, mh)
+            except Exception as exc:                           # noqa: BLE001
+                mh["leg_fill_log_error"] = type(exc).__name__
+
+    def _mh_leg_fill_log(self, market: str, t: Any,
+                         mh: Dict[str, Any]) -> None:
+        """LOGGING ONLY (L5_BTC5M_MH_LEG_FILL_LOG=ON). Per initiating pair
+        (cycle id; legs of kind MH_OPEN / MH_INIT): the leg whose fill was
+        seen first, its placement-to-fill delay, and the other side's best
+        ask at the step that saw the fill and at the first steps >= 1 s and
+        >= 5 s after it (with the actual offset: steps are wakes, not a
+        clock). Times are the rows' telemetry stamps (`mh_placed_t`,
+        `mh_first_fill_t`: the step that placed / first saw the fill), so
+        the delay is an upper bound at step resolution, not a venue
+        timestamp. Notes live in memory per market (a restart drops pending
+        samples). Records touched this step go to mh["leg_fill_log"]."""
+        MH = _MH()
+        t = _dec(t)
+        if t is None:
+            return
+        allm = self.__dict__.setdefault("_mh_leg_fill", {})
+        for k_ in [k_ for k_ in allm if k_ != market]:
+            del allm[k_]
+        store = allm.setdefault(market, {})
+        q = MH.quotes(getattr(self, "_step_book", None))
+        by: Dict[int, List[Any]] = {}
+        for _c, r in self._taker_open_rows(market):
+            if (r.get("mh_kind") in (MH.KIND_OPEN, MH.KIND_INIT)
+                    and r.get("mh_cycle") is not None):
+                by.setdefault(int(r["mh_cycle"]), []).append(r)
+        touched = []
+        for cid in sorted(by):
+            if cid in store:
+                continue
+            hit = [r for r in by[cid] if _dec(r.get("mh_first_fill_t"))
+                   is not None]
+            if not hit:
+                continue
+            ft = min(_dec(r["mh_first_fill_t"]) for r in hit)
+            firsts = [r for r in hit if _dec(r["mh_first_fill_t"]) == ft]
+            first = firsts[0]
+            other = C.DOWN if first.get("side") == C.UP else C.UP
+            pt = _dec(first.get("mh_placed_t"))
+            rec = {"cycle": cid, "kind": first.get("mh_kind"),
+                   "side": first.get("side"), "price": first.get("price"),
+                   "placed_t_s": first.get("mh_placed_t"),
+                   "first_fill_seen_t_s": first.get("mh_first_fill_t"),
+                   "placed_to_fill_s": (None if pt is None else _s(ft - pt)),
+                   "both_sides_same_step": len({r.get("side")
+                                                for r in firsts}) > 1,
+                   "other_side": other,
+                   "other_ask_at_fill": (
+                       _s(q[other]["ask"]) if q is not None
+                       and t - ft < D("1") else None),
+                   "other_ask_at_fill_dt_s": _s(t - ft)}
+            for name, _off in MH_LEG_FILL_LOG_OFFSETS_S:
+                rec["other_ask_%s" % name] = None
+                rec["other_ask_%s_dt_s" % name] = None
+            store[cid] = rec
+            touched.append(rec)
+        for cid in sorted(store):
+            rec = store[cid]
+            ft = _dec(rec.get("first_fill_seen_t_s"))
+            if ft is None or q is None:
+                continue
+            for name, off in MH_LEG_FILL_LOG_OFFSETS_S:
+                if rec["other_ask_%s" % name] is None and t - ft >= off:
+                    rec["other_ask_%s" % name] = _s(q[rec["other_side"]]["ask"])
+                    rec["other_ask_%s_dt_s" % name] = _s(t - ft)
+                    if rec not in touched:
+                        touched.append(rec)
+        if touched:
+            mh["leg_fill_log"] = [dict(r) for r in touched]
 
     def mh_settled_split(self, market: str, up_won: bool) -> Dict[str, Any]:
         """Settled P&L split for M's telemetry: matched pairs (FIFO ledger,
