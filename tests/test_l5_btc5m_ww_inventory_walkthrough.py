@@ -1,4 +1,4 @@
-"""WIN-WIN INVENTORY PLANNER: the scripted walk-through (paths A and B; MODELED, not live) is pinned to the
+"""WIN-WIN INVENTORY PLANNER: the scripted walk-through (paths A, B and the fully executable C1, C2, each side by side with the existing C103 controller; MODELED, not live) is pinned to the
 committed analysis/l5/btc5m/winwin_inventory/WALKTHROUGH.md, and the late-cycle profit guard / cycle-leg-risk
 switches are shown not to block or cancel any of its falling-side adds or reversal completions.
 
@@ -75,6 +75,70 @@ def test_illustrative_paths_accumulate_and_stay_non_negative(tmp_path, monkeypat
     assert D("0") <= min(D(a["payoff"][UP]), D(a["payoff"][DN])) < D("0.025")
 
 
+def test_executable_49_51_paths_new_vs_c103(tmp_path, monkeypatch):
+    """C1 / C2 start inside the approved band with NO override. NEW: opening pair, then falling-side MH_WW_ADD
+    orders only (no MH_INIT), worst case never below 0 once the core is balanced, both paths settle >= 0. C103 on
+    the identical path and limits: a fixed 0.5-share MH_INIT cycle, one leg filled on the fall -> -0.21 with no
+    reversal, +0.035 with it."""
+    run_fn = _runner(tmp_path, monkeypatch)
+    new_env, old_env = dict(W.LIVE, **W.PLANNER), dict(W.LIVE)
+    assert not any(k in new_env for k in W.ILLUSTRATIVE_BAND)
+    out = {}
+    for name in ("C1", "C2"):
+        n, o = run_fn("n" + name, name, new_env), run_fn("o" + name, name, old_env)
+        out[name] = (n, o)
+        ns, os_ = [x for x in n["orders"] if x["sent"]], [x for x in o["orders"] if x["sent"]]
+        assert [x["kind"] for x in ns][:2] == [x["kind"] for x in os_][:2] == [MH.KIND_OPEN, MH.KIND_OPEN]
+        assert [(x["side"], str(x["price"])) for x in ns[:2]] == [(x["side"], str(x["price"])) for x in os_[:2]]
+        assert all(x["post_only"] is True for x in ns) and not [x for x in ns if x["kind"] == MH.KIND_INIT]
+        assert [x for x in os_ if x["kind"] == MH.KIND_INIT] and not [x for x in os_ if x["kind"] == "MH_WW_ADD"]
+        adds = [x for x in ns if x["kind"] == "MH_WW_ADD"]
+        #: falling-side follow: the first add is on UP (the side that fell), below the core's UP price, and smaller
+        #: than the fixed 0.5 cycle quantity
+        assert adds[0]["side"] == UP and D(str(adds[0]["price"])) < D("0.47") and D(str(adds[0]["qty"])) < D("0.5")
+        assert [x for x in adds if D(x["filled"] or 0) > 0]
+        seen = False
+        for s in n["states"]:
+            seen = seen or s["qty"][UP] == s["qty"][DN] > 0
+            if seen:
+                assert min(W.CP.worst_vector(s["qty"], s["cost"], s["pending"]).values()) >= 0, s["t"]
+    (n1, o1), (n2, o2) = out["C1"], out["C2"]
+    assert D(n1["payoff"][UP]) == D("0.0316") and D(o1["payoff"][UP]) == D("0.0350")
+    assert D(n2["payoff"][DN]) == D("0.0007") and D(o2["payoff"][DN]) == D("-0.2100")
+    #: reversal acquisition: on C1 the NEW controller buys DOWN after the reversal (completion rungs fill)
+    assert [x for x in n1["orders"] if x["side"] == DN and x["kind"] == MH.KIND_RUNG and D(x["filled"] or 0) > 0]
+
+
+def test_milestone_path_d_incremental_quantity_vs_core(tmp_path, monkeypatch):
+    """Path D (49/51, three reversals), existing limits unchanged. Default floor: every add is paid for out of the
+    matched lock, the worst case never goes below 0 and the incremental quantity stays BELOW the core quantity
+    (blocked by FLOOR). With a risk budget (a planner setting, inside the unchanged limits) the milestone is
+    reached and passed; at the largest setting the existing PER_SIDE / EXPOSURE limits downsize the adds."""
+    import json as _j
+    run_fn = _runner(tmp_path, monkeypatch)
+    got = {}
+    for i, (_name, params) in enumerate(W.MILESTONE_SETTINGS):
+        res = run_fn("d%d" % i, "D", dict(W.LIVE, **{W.WWI.ENV: "ON", W.WWI.PARAMS_ENV: _j.dumps(params)}))
+        sent = [o for o in res["orders"] if o["sent"]]
+        assert all(o["post_only"] is True for o in sent) and not [o for o in sent if o["kind"] == MH.KIND_INIT]
+        core = sum(D(o["filled"] or 0) for o in sent if o["kind"] == MH.KIND_OPEN)
+        inc = sum(D(o["filled"] or 0) for o in sent if o["kind"] != MH.KIND_OPEN)
+        adds = [o for o in sent if o["kind"] == "MH_WW_ADD" and D(o["filled"] or 0) > 0]
+        assert core == 1 and {o["side"] for o in adds} == {UP, DN}          # falling side, then the reversed side
+        assert [o for o in sent if o["kind"] == MH.KIND_RUNG and D(o["filled"] or 0) > 0]   # reversal purchases
+        got[i] = (inc, res, json.dumps(res["step_lines"], default=str))
+    assert got[0][0] < 1 and '"why": "FLOOR"' in got[0][2]
+    seen = False
+    for s in got[0][1]["states"]:
+        seen = seen or s["qty"][UP] == s["qty"][DN] > 0
+        if seen:
+            assert min(W.CP.worst_vector(s["qty"], s["cost"], s["pending"]).values()) >= 0
+    assert got[1][0] > 1 and got[2][0] > 2
+    assert "LIMIT:PER_SIDE" in got[2][2] and "LIMIT:EXPOSURE" in got[2][2]
+    for i in got:
+        assert min(D(got[i][1]["payoff"][UP]), D(got[i][1]["payoff"][DN])) >= 0
+
+
 GUARDS = {
     "GUARD_UNSET": {CG.GUARD_ENV: None, CG.MODE_ENV: None, CG.LATE_ENV: None},
     "LATE_150": {},
@@ -85,14 +149,14 @@ GUARDS = {
 }
 
 
-@pytest.mark.parametrize("name", ["A", "B"])
+@pytest.mark.parametrize("name", ["A", "B", "C1", "C2"])
 def test_cycle_profit_guard_and_leg_fill_log_never_touch_the_planners_orders(tmp_path, monkeypatch, name):
     """The late-cycle profit guard acts only on MH_INIT legs; with the planner ON no MH_INIT leg exists, so in
     every guard mode (and with the d21f04d7 leg-fill log ON) the orders, cancels, per-step open sets and payoffs
     of the walk-through are identical, and no CYCLE_PROFIT_GUARD refusal is ever recorded."""
     out = {}
     for g, delta in GUARDS.items():
-        env = dict(ILLU)
+        env = dict(ILLU) if name in ("A", "B") else dict(W.LIVE, **W.PLANNER)
         for k, v in delta.items():
             if v is None:
                 env.pop(k, None)

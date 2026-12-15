@@ -43,6 +43,14 @@ CONFIGS = {
     "W3_B05_HOLD": _ww({"risk_budget_usd": "0.05", "clip_frac": "0.5", "hold_ticks": 3}),
     "W4_B15_HOLD": _ww({"risk_budget_usd": "0.15", "clip_frac": "0.34", "hold_ticks": 3}),
 }
+#: OPENING-ADMISSION EVALUATION arms (research only; the live band and its default are NOT changed): the existing
+#: default-OFF admission switches of open_admission_v2 applied to three controllers. "@a40_60" is the base arm.
+ADM = {"b30_70": {MH.OPEN_BAND_LO_ENV: "0.30", MH.OPEN_BAND_HI_ENV: "0.70"},
+       "c20_80": {MH.OPEN_BAND_LO_ENV: "0.20", MH.OPEN_BAND_HI_ENV: "0.80"},
+       "d_paircost": {MH.OPEN_ADMISSION_ENV: "PAIR_COST"}}
+for _c in ("A_C103_LATE150", "B_OPENING_ONLY", "W1_STRICT"):
+    for _a, _e in ADM.items():
+        CONFIGS["%s@%s" % (_c, _a)] = dict(CONFIGS[_c], **_e)
 ITEMS = [(c, m, w["slug"]) for c in CONFIGS for m in ("THROUGH", "QUEUE") for w in RR.WS
          if not os.environ.get("L5_WWI_ONLY") or c in os.environ["L5_WWI_ONLY"].split(",")]
 _sh = os.environ.get("L5_WWI_SHARD", "0/1").split("/")
@@ -93,7 +101,13 @@ def _extra(res, w):
         matched = m * (1 - c["UP"] / q["UP"] - c["DOWN"] / q["DOWN"]) - fee * (2 * m / (q["UP"] + q["DOWN"]))
     out = w["outcome"]
     net = D(res["payoff"][out]) if out else None
-    return {"adds_sent": len([r for r in rows if r["kind"] in ADD_KINDS and r["sent"]]),
+    kinds = {}
+    for r in rows:
+        if r["sent"]:
+            kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
+    return {"orders_by_kind": kinds, "final_cost": {x: str(c[x]) for x in c},
+            "avg_cost": {x: (None if q[x] == 0 else str((c[x] / q[x]).quantize(D("0.0001")))) for x in q},
+            "adds_sent": len([r for r in rows if r["kind"] in ADD_KINDS and r["sent"]]),
             "adds_filled": len(adds), "adds_filled_qty": str(sum((fq(r) for r in adds), D(0))),
             "adds_filled_usd": str(sum((fq(r) * D(str(r["price"])) for r in adds), D(0))),
             "rungs_filled_qty": str(sum((fq(r) for r in rows if r["kind"] == MH.KIND_RUNG), D(0))),
