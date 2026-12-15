@@ -1,4 +1,21 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 14:20Z
+# Owner approval queue (consolidated) — updated 2026-12-15 20:50Z
+
+## Current state (2026-12-15 20:50Z) — all BTC5m trading DISARMED; Sports locked
+
+- C103 (c2c8bb95) closed early at owner instruction, disarmed 19:56Z. Settled per lane ledger: net -$0.415 over nine windows (venue independent settle check unreadable throughout).
+- 19:10Z booked result corrected through the lowering-only publisher path (owner-approved), applied 20:23Z; reserve list back to the single pre-existing item. First attempt was refused (evidence field format) and changed nothing.
+- Cycle-risk branch dev/l5-btc5m-cycle-leg-risk d21f04d78608dc89f5433481b33829421220e83c: full regression 28,334 passed; failing/erroring ids identical to base (43), 0 new.
+- Permanent publisher commission fix dev/l5-publisher-commission-accounting 99cd28284f2695e97299833e7cf2b59743539d50 (parent 95ef05e4): commission booked once inside leg cost; 40 new tests pass; full regression in progress. Not deployed; needs owner approval for this SHA.
+- Session-report taker-fee fix dev/l5-btc5m-taker-fee-booking 9242e8f54 (from d21f04d7): targeted tests only so far.
+- Win-Win inventory controller: building on dev/l5-btc5m-winwin-inventory (default-off). Owner requires walk-throughs (30/70 and 49/51 starts, with and without reversal), comparison with C103 on identical paths and limits, and guard-interaction check before C104 review.
+
+## Pending owner decisions (20:50Z)
+
+1. Deploy publisher 99cd2828 (after full regression) — required before any campaign with taker fills, otherwise the reserve block repeats.
+2. C104 release (lane candidate = d21f04d7 + 9242e8f54 + Win-Win controller, when validated): review package, then approval for the exact SHA.
+3. Participation: a prior window's unsettled reservation/residual blocks the next opening under the $2.00 exposure limit (three C103 sit-outs). Limit change is an owner decision; not altered.
+4. Opening admission at prices outside 0.40-0.60: offline evaluation in progress; live band unchanged.
+
 
 ## Next campaign package (prepared 14:16Z, not deployed) — btc5m-c100-20261215-1615z, 16:15-18:15Z, release 2c69f7655ee24465118d12e65a737390700e9f93
 
