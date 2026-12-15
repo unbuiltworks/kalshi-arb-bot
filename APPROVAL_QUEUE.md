@@ -1,5 +1,16 @@
 # Owner approval queue (consolidated) — updated 2026-12-14 22:55Z
 
+## Current state (2026-12-15 00:45Z) — publisher on 95ef05e4; lane DISARMED, waiting for the accounting snapshot
+- Owner approved (in their own words) deploying `95ef05e4` with `L5_EQUITY_FEED_BACKGROUND=1` and `L5_EQUITY_FEED_PAGES_PER_STEP=8`, then Package 1 on `455e6e7f` at the earliest feasible start, if every check passes.
+- Deployed 00:06Z (deployment `5b54c872`). The watchdog was healthy beforehand.
+- Transfer-history read: COMPLETE, END_OF_FEED, 405 pages in 634 s; the equity refusal is cleared. The 15-minute refresh is running.
+- Accounting snapshot: REFUSED (CASH_NOT_READ, then JOURNAL_PASS_STALE). The boot came more than 6 h after the journal's last complete pass (about 18:27Z), so the journal must re-read the whole feed with no short passes beside it. That rule is pre-existing.
+- The journal's full walk failed at 00:33Z (HTTP error) and twice more at 00:35 and 00:36 (venue throttling), and restarted from page 0. There have been no failures since 00:36. The publisher logged 5 rate-limit responses in total, all recovered.
+- Package 1 for 00:40Z was built and checked (READY; only times, IDs and digests differ) but NOT used. It must be rebuilt for the next feasible start.
+
+## Pending owner decisions (00:45Z)
+1. Only if the journal keeps failing: whether the background walker should yield while another account-activity walk is running. This would be a code change needing a new SHA and approval.
+
 ## Current state (2026-12-14 23:45Z) — publisher pace fix built, awaiting deploy approval
 - Publisher `l5-pmus-live` remains on `1b760ac0` (all 15 approved commits; ceiling $100). Lane on `455e6e7f`, DISARMED. Sports locked. Watchdog healthy.
 - Pace fix candidate: `95ef05e4f9af990cb9826a73783246bfeeba5260` (branch `dev/l5-publisher-feed-pages-per-step`, on `1b760ac0`). Opt-in background transfer walker, 8 pages per step, gated behind the publisher's own trading reads; resume-retry backoff 5 s doubling to 60 s.
