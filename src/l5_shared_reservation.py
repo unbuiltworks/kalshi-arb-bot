@@ -383,3 +383,25 @@ def aggregate(file_path: Optional[str] = None) -> Dict[str, Any]:
         return {"ok": True, "reason": None, "usd": held,
                 "holds": len(doc["holds"]),
                 "by_lane": {k: str(v) for k, v in sorted(by_lane.items())}}
+
+
+def snapshot(file_path: Optional[str] = None) -> Dict[str, Any]:
+    """READ-ONLY copy of every hold {key: {"lane", "usd"}} and the total,
+    taken under the lock, or why it is unknown. Changes nothing; used by the
+    BTC5m completion-priority pre-checks (default OFF)."""
+    p = file_path or path()
+    if not p:
+        return {"ok": False, "reason": "RESERVATION_PATH_UNSET"}
+    with _Locked(p) as lk:
+        if lk.error or lk.fh is None:
+            return {"ok": False, "reason": "RESERVATION_LOCK_FAILED"}
+        doc = lk.read()
+        if doc is None:
+            return {"ok": False, "reason": "RESERVATION_FILE_UNREADABLE"}
+        held = _total(doc["holds"])
+        if held is None:
+            return {"ok": False, "reason": "RESERVATION_FILE_UNREADABLE"}
+        return {"ok": True, "reason": None, "usd": held,
+                "holds": {str(k): {"lane": str((h or {}).get("lane")),
+                                   "usd": _dec((h or {}).get("usd"))}
+                          for k, h in doc["holds"].items()}}
