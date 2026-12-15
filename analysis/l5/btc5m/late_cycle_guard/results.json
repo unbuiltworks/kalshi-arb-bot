@@ -1,0 +1,6575 @@
+{
+ "a_quiet_balanced": {
+  "ON": {
+   "completed_cycles": 3,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 3,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 4,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "3.50",
+   "final_floor": "-0.2100",
+   "floor_high_water": "0.0500",
+   "floor_high_water_t": 190.0,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.9650",
+     "qty": "2.00"
+    },
+    "UP": {
+     "cost": "0.7450",
+     "qty": "1.50"
+    }
+   },
+   "matched_qty": "1.50",
+   "payoff": {
+    "DOWN": "0.2900",
+    "UP": "-0.2100"
+   },
+   "sends": 22,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 5.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 5.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 10.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 15.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 20.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 25.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 30.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 35.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 40.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 45.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 50.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 55.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 60.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 65.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 70.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 75.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 80.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 85.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 90.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 95.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 100.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 105.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 110.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 115.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 120.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 125.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 130.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 135.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 140.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 145.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 150.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 155.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 160.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 165.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 170.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 3,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 3,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 4,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "3.00",
+   "final_floor": "0.0500",
+   "floor_high_water": "0.0500",
+   "floor_high_water_t": 190.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.7050",
+     "qty": "1.50"
+    },
+    "UP": {
+     "cost": "0.7450",
+     "qty": "1.50"
+    }
+   },
+   "matched_qty": "1.50",
+   "payoff": {
+    "DOWN": "0.0500",
+    "UP": "0.0500"
+   },
+   "sends": 14,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 3,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 3,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "3.00",
+   "final_floor": "0.0500",
+   "floor_high_water": "0.0500",
+   "floor_high_water_t": 190.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.7050",
+     "qty": "1.50"
+    },
+    "UP": {
+     "cost": "0.7450",
+     "qty": "1.50"
+    }
+   },
+   "matched_qty": "1.50",
+   "payoff": {
+    "DOWN": "0.0500",
+    "UP": "0.0500"
+   },
+   "sends": 10,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 3,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 3,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "3.00",
+   "final_floor": "0.0500",
+   "floor_high_water": "0.0500",
+   "floor_high_water_t": 190.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.7050",
+     "qty": "1.50"
+    },
+    "UP": {
+     "cost": "0.7450",
+     "qty": "1.50"
+    }
+   },
+   "matched_qty": "1.50",
+   "payoff": {
+    "DOWN": "0.0500",
+    "UP": "0.0500"
+   },
+   "sends": 10,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 5.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 5.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 10.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 15.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 20.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 25.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 30.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 35.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 40.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 45.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 50.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 55.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 60.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 65.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 70.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 75.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 80.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 85.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 90.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 95.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 100.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 105.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 110.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 115.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 120.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 125.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 130.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 135.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 140.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 145.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 150.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 155.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 160.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 165.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 170.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  }
+ },
+ "b_one_sided_open": {
+  "ON": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 80.0,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 9,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 80.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 80.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 85.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 90.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 95.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 100.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 105.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 110.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 115.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 120.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 125.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 130.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 135.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 140.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 145.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 150.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 155.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 160.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 165.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 170.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 80.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 9,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 80.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 9,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 80.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 155.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 160.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 165.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 170.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 9,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 80.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 80.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 85.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 90.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 95.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 100.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 105.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 110.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 115.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 120.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 125.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 130.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 135.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 140.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 145.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 150.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 155.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 160.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 165.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 170.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  }
+ },
+ "c_partial_open": {
+  "ON": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 210.0,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 210.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 210.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 210.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 210.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 210.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  }
+ },
+ "d_one_way": {
+  "ON": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  }
+ },
+ "e_reversal": {
+  "ON": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.75",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": "0.9433",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "2.00",
+   "final_floor": "-0.1625",
+   "floor_high_water": "0.0425",
+   "floor_high_water_t": 175.0,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.5675",
+     "qty": "1.25"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0.75",
+   "payoff": {
+    "DOWN": "0.3375",
+    "UP": "-0.1625"
+   },
+   "sends": 11,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.75",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": "0.9433",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.50",
+   "final_floor": "0.0425",
+   "floor_high_water": "0.0425",
+   "floor_high_water_t": 175.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.3625",
+     "qty": "0.75"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0.75",
+   "payoff": {
+    "DOWN": "0.0425",
+    "UP": "0.0425"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.75",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": "0.9433",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "2.00",
+   "final_floor": "-0.1625",
+   "floor_high_water": "0.0425",
+   "floor_high_water_t": 175.0,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.5675",
+     "qty": "1.25"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0.75",
+   "payoff": {
+    "DOWN": "0.3375",
+    "UP": "-0.1625"
+   },
+   "sends": 11,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.75",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": "0.9433",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.50",
+   "final_floor": "0.0425",
+   "floor_high_water": "0.0425",
+   "floor_high_water_t": 175.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.3625",
+     "qty": "0.75"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0.75",
+   "payoff": {
+    "DOWN": "0.0425",
+    "UP": "0.0425"
+   },
+   "sends": 6,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.75",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": "0.9433",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.50",
+   "final_floor": "0.0425",
+   "floor_high_water": "0.0425",
+   "floor_high_water_t": 175.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.3625",
+     "qty": "0.75"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0.75",
+   "payoff": {
+    "DOWN": "0.0425",
+    "UP": "0.0425"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.75",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": "0.9433",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.50",
+   "final_floor": "0.0425",
+   "floor_high_water": "0.0425",
+   "floor_high_water_t": 175.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.3625",
+     "qty": "0.75"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0.75",
+   "payoff": {
+    "DOWN": "0.0425",
+    "UP": "0.0425"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  }
+ },
+ "f_falling_complement": {
+  "ON": {
+   "completed_cycles": 4,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 3,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 4,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "4.00",
+   "final_floor": "0.0600",
+   "floor_high_water": "0.0600",
+   "floor_high_water_t": 170.0,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.8350",
+     "qty": "2.00"
+    },
+    "UP": {
+     "cost": "1.1050",
+     "qty": "2.00"
+    }
+   },
+   "matched_qty": "2.00",
+   "payoff": {
+    "DOWN": "0.0600",
+    "UP": "0.0600"
+   },
+   "sends": 12,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 40.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 40.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 45.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 50.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 55.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 60.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 65.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 70.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 75.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 80.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 85.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 90.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 95.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 100.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 105.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 110.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 115.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 120.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 125.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 130.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 135.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 140.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 145.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 150.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 155.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 160.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 165.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 170.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 4,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 3,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 4,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "4.00",
+   "final_floor": "0.0600",
+   "floor_high_water": "0.0600",
+   "floor_high_water_t": 170.0,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.8350",
+     "qty": "2.00"
+    },
+    "UP": {
+     "cost": "1.1050",
+     "qty": "2.00"
+    }
+   },
+   "matched_qty": "2.00",
+   "payoff": {
+    "DOWN": "0.0600",
+    "UP": "0.0600"
+   },
+   "sends": 12,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 4,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 3,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 4,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "4.00",
+   "final_floor": "0.0600",
+   "floor_high_water": "0.0600",
+   "floor_high_water_t": 170.0,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.8350",
+     "qty": "2.00"
+    },
+    "UP": {
+     "cost": "1.1050",
+     "qty": "2.00"
+    }
+   },
+   "matched_qty": "2.00",
+   "payoff": {
+    "DOWN": "0.0600",
+    "UP": "0.0600"
+   },
+   "sends": 12,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 4,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 3,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 4,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "4.00",
+   "final_floor": "0.0600",
+   "floor_high_water": "0.0600",
+   "floor_high_water_t": 170.0,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.8350",
+     "qty": "2.00"
+    },
+    "UP": {
+     "cost": "1.1050",
+     "qty": "2.00"
+    }
+   },
+   "matched_qty": "2.00",
+   "payoff": {
+    "DOWN": "0.0600",
+    "UP": "0.0600"
+   },
+   "sends": 12,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 40.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 40.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 45.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 50.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 55.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 60.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 65.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 70.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 75.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 80.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 85.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 90.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 95.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 100.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 105.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 110.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 115.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 120.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 125.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 130.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 135.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 140.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 145.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 150.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 155.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 160.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 165.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 170.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  }
+ },
+ "g_late_completion": {
+  "ON": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0.75"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.75",
+   "final_floor": "-0.3450",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0.3450",
+     "qty": "0.75"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "-0.3450",
+    "UP": "0.4050"
+   },
+   "sends": 4,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  }
+ },
+ "h_1425z_cap": {
+  "ON": {
+   "completed_cycles": 2,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "2.00",
+   "final_floor": "0.0400",
+   "floor_high_water": "0.0400",
+   "floor_high_water_t": 245.0,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.4600",
+     "qty": "1.00"
+    },
+    "UP": {
+     "cost": "0.5000",
+     "qty": "1.00"
+    }
+   },
+   "matched_qty": "1.00",
+   "payoff": {
+    "DOWN": "0.0400",
+    "UP": "0.0400"
+   },
+   "sends": 6,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 40.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 40.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 45.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 50.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 55.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 60.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 65.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 70.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 75.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 80.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 85.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 90.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 95.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 100.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 105.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 110.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 115.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 120.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 125.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 130.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 135.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 140.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 145.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 150.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 155.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 160.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 165.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 170.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 2,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "2.00",
+   "final_floor": "0.0400",
+   "floor_high_water": "0.0400",
+   "floor_high_water_t": 245.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.4600",
+     "qty": "1.00"
+    },
+    "UP": {
+     "cost": "0.5000",
+     "qty": "1.00"
+    }
+   },
+   "matched_qty": "1.00",
+   "payoff": {
+    "DOWN": "0.0400",
+    "UP": "0.0400"
+   },
+   "sends": 6,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 2,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "2.00",
+   "final_floor": "0.0400",
+   "floor_high_water": "0.0400",
+   "floor_high_water_t": 245.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.4600",
+     "qty": "1.00"
+    },
+    "UP": {
+     "cost": "0.5000",
+     "qty": "1.00"
+    }
+   },
+   "matched_qty": "1.00",
+   "payoff": {
+    "DOWN": "0.0400",
+    "UP": "0.0400"
+   },
+   "sends": 6,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 2,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    },
+    {
+     "cycle": 2,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9800",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "2.00",
+   "final_floor": "0.0400",
+   "floor_high_water": "0.0400",
+   "floor_high_water_t": 245.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.4600",
+     "qty": "1.00"
+    },
+    "UP": {
+     "cost": "0.5000",
+     "qty": "1.00"
+    }
+   },
+   "matched_qty": "1.00",
+   "payoff": {
+    "DOWN": "0.0400",
+    "UP": "0.0400"
+   },
+   "sends": 6,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 1,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0.50"
+     },
+     "pair_cost_all_in": "0.9400",
+     "status": "COMPLETED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "1.00",
+   "final_floor": "0.0300",
+   "floor_high_water": "0.0300",
+   "floor_high_water_t": 40.0,
+   "guard_refusals": [
+    {
+     "action": "INIT",
+     "t": 40.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 45.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 50.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 55.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 60.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 65.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 70.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 75.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 80.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 85.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 90.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 95.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 100.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 105.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 110.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 115.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 120.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 125.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 130.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 135.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 140.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 145.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 150.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 155.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 160.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 165.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 170.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 175.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 180.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 185.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 190.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 195.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 200.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 205.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 210.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 215.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 220.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 225.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 230.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 235.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 240.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 245.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 250.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 255.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 260.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    },
+    {
+     "action": "INIT",
+     "t": 265.0,
+     "why": "CYCLE_PROFIT_GUARD:SINGLE_LEG_BELOW_LOCKED_FLOOR"
+    }
+   ],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0.2350",
+     "qty": "0.50"
+    }
+   },
+   "matched_qty": "0.50",
+   "payoff": {
+    "DOWN": "0.0300",
+    "UP": "0.0300"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "FAIL",
+    "R4": "FAIL",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  }
+ },
+ "i_presend_pda_off_before": {
+  "ON": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  }
+ },
+ "i_presend_pda_off_gap": {
+  "ON": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  }
+ },
+ "i_presend_pda_on_before": {
+  "ON": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "NONE_FILLED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0",
+   "final_floor": "0.0000",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0",
+     "qty": "0"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.0000",
+    "UP": "0.0000"
+   },
+   "sends": 2,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "N/A",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  }
+ },
+ "i_presend_pda_on_gap": {
+  "ON": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.50",
+   "final_floor": "-0.2550",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2550",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.2450",
+    "UP": "-0.2550"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_BOTH": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.50",
+   "final_floor": "-0.2550",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2550",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.2450",
+    "UP": "-0.2550"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.50",
+   "final_floor": "-0.2550",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2550",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.2450",
+    "UP": "-0.2550"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_120": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.50",
+   "final_floor": "-0.2550",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2550",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.2450",
+    "UP": "-0.2550"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_LATE_150": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.50",
+   "final_floor": "-0.2550",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2550",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.2450",
+    "UP": "-0.2550"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  },
+  "ON+G_SINGLE_LEG": {
+   "completed_cycles": 0,
+   "cycles": [
+    {
+     "cycle": 1,
+     "filled": {
+      "DOWN": "0.50",
+      "UP": "0"
+     },
+     "pair_cost_all_in": null,
+     "status": "ABANDONED"
+    }
+   ],
+   "fees_usd": "0.0000",
+   "filled_qty": "0.50",
+   "final_floor": "-0.2550",
+   "floor_high_water": "0",
+   "floor_high_water_t": null,
+   "guard_refusals": [],
+   "inventory": {
+    "DOWN": {
+     "cost": "0.2550",
+     "qty": "0.50"
+    },
+    "UP": {
+     "cost": "0",
+     "qty": "0"
+    }
+   },
+   "matched_qty": "0",
+   "payoff": {
+    "DOWN": "0.2450",
+    "UP": "-0.2550"
+   },
+   "sends": 3,
+   "verdicts": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "N/A",
+    "R4": "N/A",
+    "R5": "N/A",
+    "R6": "PASS"
+   }
+  }
+ }
+}

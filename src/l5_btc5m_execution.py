@@ -2190,6 +2190,13 @@ def _CPM() -> Any:
     return _m
 
 
+def _CYG() -> Any:
+    #: LATE-CYCLE PROFIT GUARD (src/l5_btc5m_cycle_profit_guard.py;
+    #: L5_BTC5M_CYCLE_PROFIT_GUARD, default OFF)
+    from src import l5_btc5m_cycle_profit_guard as _m
+    return _m
+
+
 def taker_completion_allowed(default: bool = False) -> bool:
     """Whether a COMPLETION may cross the spread. Explicit YES only, and
     this is still only one of three gates."""
@@ -7155,6 +7162,45 @@ class Btc5mExecutor:
             return not br, _dec(rk["worst"]["loss"]), (br or None)
         return fn
 
+    def _cycle_profit_guard(self, st_: Dict[str, Any], pend: List[Any],
+                            keep: List[Dict[str, Any]],
+                            new: List[Dict[str, Any]], f: Any, t: Any,
+                            ctr: Dict[str, Any], tr: Dict[str, Any]
+                            ) -> List[Dict[str, Any]]:
+        """LATE-CYCLE PROFIT GUARD on a CYCLE initiating set (only called
+        with L5_BTC5M_CYCLE_PROFIT_GUARD=ON). The worst case it protects is
+        the filled inventory plus every outstanding order that stays
+        whatever is decided here (`pend`, not this mode's, and `keep`);
+        resting MH orders that are not kept are withdrawn by the set step
+        unless re-wanted. Refused: every MH_INIT leg is dropped (the planner
+        sends the pair both or none); any other leg is returned untouched.
+        Unreadable state or settings: refused (fail closed)."""
+        MH, CG = _MH(), _CYG()
+        init = [w for w in new if w["kind"] == MH.KIND_INIT]
+        rest = [w for w in new if w["kind"] != MH.KIND_INIT]
+        try:
+            fee = f or ZERO
+            stay = list(pend) + [(k["side"], k["qty"], k["price"],
+                                  k["qty"] * fee) for k in keep]
+            v = CG.verdict(
+                qty=st_["qty"], cost=st_["cost"], pending=stay,
+                legs=[(w["side"], w["qty"], w["price"], w["qty"] * fee)
+                      for w in init],
+                remaining_s=None if t is None else D("300") - t,
+                cfg=CG.settings())
+        except Exception as exc:                               # noqa: BLE001
+            v = {"ok": False, "reason": CG.REFUSE_STATE,
+                 "detail": {"error": type(exc).__name__}}
+        tr["cycle_profit_guard"] = dict(v.get("detail") or {},
+                                        ok=bool(v.get("ok")),
+                                        reason=v.get("reason"))
+        if v.get("ok"):
+            return new
+        ctr.setdefault("refused", []).append(
+            {"action": "INIT", "why": v.get("reason")})
+        ctr["blocked"] = tr["why"] = "CYCLE_BLOCKED:%s" % v.get("reason")
+        return rest
+
     def _mh_dcfg(self, tr: Dict[str, Any]) -> Any:
         """M's retention config for the whole outstanding set (DI.set_ok via
         `_winwin_reserve_ok`): SPLIT_BUDGET by default, STRICT on request.
@@ -7280,6 +7326,13 @@ class Btc5mExecutor:
                 tr["cycle"] = ctr
                 if ctr.get("blocked"):
                     tr["why"] = ctr["blocked"]
+                if _CYG().on() and any(w["kind"] == MH.KIND_INIT
+                                       for w in new):
+                    #: LATE-CYCLE PROFIT GUARD (default OFF; exact ON;
+                    #: src/l5_btc5m_cycle_profit_guard.py): only MH_INIT
+                    #: legs can be removed, both or none
+                    new = self._cycle_profit_guard(st_, pend, keep, new,
+                                                   f, t, ctr, tr)
             else:
                 cands, ctr = MH.candidates(cfg=mcfg, book=bk,
                                            unmatched=pl["unmatched"],
