@@ -170,7 +170,7 @@ def test_cancelled_with_partial_fill_and_corrected_fee(tmp_path):
 
 
 def test_late_fill_during_cancellation(tmp_path):
-    """1510z E49TRJHG15P1: cancel requested, the venue answers FILLED."""
+    """1510z SYN000000118: cancel requested, the venue answers FILLED."""
     v = Venue({"VA": [vrow("ORDER_STATE_FILLED", "1", fee="0.0040",
                            px="0.5500")]})   # wire (YES) avg of a DOWN buy
     ex = executor(tmp_path, v)

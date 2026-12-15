@@ -1,6 +1,6 @@
 """Fill cost is the venue's EXECUTED price, not our limit (2026-12-04 1405z).
 
-The 1405z taker completion E48W007G15P7: DOWN 0.02, limit 0.05, filled at
+The 1405z taker completion SYN000000090: DOWN 0.02, limit 0.05, filled at
 wire 0.97 (own 0.03). It was booked at 0.05; the account ledger compared the
 venue's own price and refused, leaving the window at the $1 bound and
 blocking every later window. These tests cover:
@@ -77,9 +77,9 @@ def ex_for(path, venue=None):
 
 def test_price_improved_taker_fill_books_the_venue_price(tmp_path):
     v = Venue()
-    v.rows["E48W007G15P7"] = row("0.02", "0.9700")
+    v.rows["SYN000000090"] = row("0.02", "0.9700")
     ex = ex_for(ledger(tmp_path, {P + "t": order("DOWN", "0.05", "0.02",
-                                                  "E48W007G15P7")}), v)
+                                                  "SYN000000090")}), v)
     fills = []
     assert ex._read(P + "t", fills)["ok"] is True
     ex._save_or_halt()
@@ -163,7 +163,7 @@ def _1405z(tmp_path, settled=True):
                        "FILLED", venue_avg_px_wire="0.7929"),
         P + "b": order("DOWN", "0.12", "0.26", "D1", "0.26", "0.0312",
                        "FILLED", venue_avg_px_wire="0.8800"),
-        P + "t": order("DOWN", "0.05", "0.02", "E48W007G15P7", "0.02",
+        P + "t": order("DOWN", "0.05", "0.02", "SYN000000090", "0.02",
                        "0.0010", "FILLED", venue_avg_px_wire="0.9700"),
         P + "r": order("DOWN", "0.02", "0.08", "D2", "0.08", "0.0016",
                        "FILLED", venue_avg_px_wire="0.9800"),
@@ -215,9 +215,9 @@ def test_the_feed_publishes_the_executed_price_and_the_account_attests(
     ex = ex_for(path)
     doc = RUN.fills_document(ex)
     by = {o["venue_order_id"]: o for o in doc["orders"]}
-    assert D(by["E48W007G15P7"]["price"]) == D("0.03")
-    assert by["E48W007G15P7"]["limit_price"] == "0.05"
-    assert D(by["E48W007G15P7"]["filled_cost"]) == D("0.0006")
+    assert D(by["SYN000000090"]["price"]) == D("0.03")
+    assert by["SYN000000090"]["limit_price"] == "0.05"
+    assert D(by["SYN000000090"]["filled_cost"]) == D("0.0006")
     # the account ledger, holding the venue's NET position at the bound
     s = LX.InventoryStore(str(tmp_path / "inv.json"))
     up = sum(D(o["filled_qty"]) for o in doc["orders"] if o["side"] == "UP")
@@ -237,7 +237,7 @@ def test_the_feed_publishes_the_executed_price_and_the_account_attests(
     assert not [k for k in (s.state.get("leg_cost_basis_unknown") or [])
                 if str(k).startswith(M)]
     # the pre-fix feed (limit price) is still refused: the gate is intact
-    bad = [dict(f, price="0.05") if f["venue_order_id"] == "E48W007G15P7"
+    bad = [dict(f, price="0.05") if f["venue_order_id"] == "SYN000000090"
            else f for f in feed]
     s2 = LX.InventoryStore(str(tmp_path / "inv2.json"))
     s2.adopt_venue_position(M, {"%s|UP" % M: str(up),
