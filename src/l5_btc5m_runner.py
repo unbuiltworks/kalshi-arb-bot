@@ -5373,6 +5373,299 @@ def wake_end(sess) -> None:
     sess._wake = None
 
 
+#: ---------------- STALE-REFUSAL RECOMPUTE (feature 2, 2026-12-15).
+#: DEFAULT OFF; exact spelling ON of L5_BTC5M_STALE_REFUSAL_RECOMPUTE
+#: enables it. Independent of L5_BTC5M_EVENT_WAKEUP and
+#: L5_BTC5M_OWN_FILL_WAKE; meaningful only with
+#: L5_BTC5M_PRESEND_BOOK_REFRESH=ON (nothing else produces the refusal).
+#:
+#: WHY. With the pre-send book refresh on, a post-only BUY whose own-side
+#: touch moved (or that would now cross) is NOT sent: its ledger row is
+#: closed CANCELLED with nothing sent (`_presend_abort`), and the order is
+#: re-priced only at the NEXT step, up to one whole STEP_S later -- on
+#: the very book motion that made it stale.
+#:
+#: WHAT IT DOES. When a step's report carries such a STALE refusal, the
+#: loop body runs ONCE MORE, at once (after a short backoff), as an early
+#: decision: the whole unchanged body -- `gates()` (both halts, account
+#: risk, loss room), the verified authenticated quote read afresh, and
+#: `Btc5mExecutor.step` with everything `_place` enforces (approval, the
+#: OPEN / REPLACE / COMPLETE submission budgets, the order caps, exposure,
+#: pair cost, post-only, AND the pre-send refresh itself, against the
+#: recompute's own decision book). Nothing is bypassed and no price is
+#: changed outside the controller's own pricing.
+#:
+#: BOUNDS.
+#:   * COALESCED: every stale refusal in one step (both legs of a set, a
+#:     sibling) makes ONE recompute.
+#:   * At most MAX_PER_STEP recomputes follow one ordinary step (default 1:
+#:     a stale refusal inside a recompute waits for the next step), and at
+#:     most MAX_PER_WINDOW in a window (default 3).
+#:   * BACKOFF before each recompute: BACKOFF_S x 2^(recomputes already
+#:     taken in this window), never above STALE_RECOMPUTE_BACKOFF_MAX_S.
+#:   * Never in the window's last interval (less than STEP_S before the
+#:     stop, plus the backoff).
+#:   * A recompute is NOT a reconciliation step and moves none: it runs
+#:     inside the wait that followed the triggering step, and the next
+#:     reconciliation step starts where that wait would have ended (plain
+#:     loop: the same time as with the switch off). With an event wait
+#:     running (EVENT WAKEUP / OWN-FILL WAKE / C6), that wait's bookkeeping
+#:     for the triggering step is taken from the end of the recompute, so
+#:     the next step can only be LATER. Either way a window holds at most
+#:     the same number of reconciliation steps.
+#:   * The public market record is NOT re-fetched: the recompute reuses
+#:     the last usable record a decision read (as an EVENT WAKEUP early
+#:     decision does), and is not taken when there is none.
+#:
+#: NO DUPLICATE ORDER. The aborted rows are terminal (CANCELLED, no venue
+#: id, nothing filled), so the controller sees what really rests and the
+#: coid sequence has moved: a re-proposed order has a NEW id, and a
+#: replayed identical intent is still caught as DUPLICATE_INTENT. Before a
+#: recompute (re-checked after the backoff) every aborted row must be
+#: confirmed so, and no own open order anywhere may be UNCERTAIN, lack a
+#: venue id, or have a cancel pending; the ledger must be readable and
+#: unhalted; the step's gates must have passed and the executor must not
+#: have reported a halt or arming refusal.
+#:
+#: FAIL CLOSED. A refusal that is not a stale-book refusal (an unreadable
+#: refresh, an unwired reader, an unreadable decision book or price) is
+#: never recomputed: if ANY refusal of the step is of that kind, nothing
+#: is. Everything held is counted by name in the window summary.
+#:
+#: COST. Each recompute is one more loop body: one account-risk read in
+#: `gates()` and, if own orders rest, the step's poll of them -- through
+#: the same transport and its shared request limiter -- at most
+#: MAX_PER_WINDOW times per window. Off: no state, no record, no call;
+#: the loop is the original loop.
+STALE_RECOMPUTE_ENV = "L5_BTC5M_STALE_REFUSAL_RECOMPUTE"
+STALE_RECOMPUTE_MAX_PER_STEP_ENV = "L5_BTC5M_STALE_RECOMPUTE_MAX_PER_STEP"
+STALE_RECOMPUTE_MAX_PER_WINDOW_ENV = "L5_BTC5M_STALE_RECOMPUTE_MAX_PER_WINDOW"
+STALE_RECOMPUTE_BACKOFF_ENV = "L5_BTC5M_STALE_RECOMPUTE_BACKOFF_S"
+STALE_RECOMPUTE_MAX_PER_STEP_DEFAULT = 1
+STALE_RECOMPUTE_MAX_PER_STEP_CEILING = 2
+STALE_RECOMPUTE_MAX_PER_WINDOW_DEFAULT = 3
+STALE_RECOMPUTE_MAX_PER_WINDOW_CEILING = 10
+STALE_RECOMPUTE_BACKOFF_DEFAULT_S = 0.25
+STALE_RECOMPUTE_BACKOFF_FLOOR_S = 0.1
+STALE_RECOMPUTE_BACKOFF_MAX_S = 2.0
+STALE_RECOMPUTE_KIND = "STALE_REFUSAL_RECOMPUTE"
+#: the pre-send refusals that mean "the book moved", and only those
+STALE_RECOMPUTE_WHYS = frozenset((
+    "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS", "PRESEND_SIBLING_STALE"))
+STALE_RECOMPUTE_PRIMARY_WHYS = frozenset((
+    "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS"))
+
+
+def stale_recompute_on() -> bool:
+    """Exact spelling ON. Anything else, or unset: nothing changes."""
+    return (os.getenv(STALE_RECOMPUTE_ENV) or "").strip() == "ON"
+
+
+def stale_recompute_config() -> Dict[str, Any]:
+    """The bounds in force. Unreadable values keep the default; nothing can
+    be configured above its ceiling or the backoff below its floor."""
+    def count(env: str, dflt: int, ceil: int) -> int:
+        raw = (os.getenv(env) or "").strip()
+        v = int(raw) if raw.isdigit() else dflt
+        return min(v, ceil)
+
+    raw = (os.getenv(STALE_RECOMPUTE_BACKOFF_ENV) or "").strip()
+    try:
+        b = float(raw) if raw else STALE_RECOMPUTE_BACKOFF_DEFAULT_S
+    except ValueError:
+        b = STALE_RECOMPUTE_BACKOFF_DEFAULT_S
+    if b != b:                                       # NaN
+        b = STALE_RECOMPUTE_BACKOFF_DEFAULT_S
+    b = min(STALE_RECOMPUTE_BACKOFF_MAX_S,
+            max(STALE_RECOMPUTE_BACKOFF_FLOOR_S, b))
+    return {"enabled": stale_recompute_on(),
+            "max_per_step": count(STALE_RECOMPUTE_MAX_PER_STEP_ENV,
+                                  STALE_RECOMPUTE_MAX_PER_STEP_DEFAULT,
+                                  STALE_RECOMPUTE_MAX_PER_STEP_CEILING),
+            "max_per_window": count(STALE_RECOMPUTE_MAX_PER_WINDOW_ENV,
+                                    STALE_RECOMPUTE_MAX_PER_WINDOW_DEFAULT,
+                                    STALE_RECOMPUTE_MAX_PER_WINDOW_CEILING),
+            "backoff_s": b, "backoff_max_s": STALE_RECOMPUTE_BACKOFF_MAX_S}
+
+
+def stale_recompute_begin(sess) -> None:
+    """Before the first step of a window. Off: nothing at all, and nothing
+    is asked of `sess`."""
+    if not stale_recompute_on():
+        if getattr(sess, "_srr", None) is not None:
+            sess._srr = None
+        return None
+    sess._srr = {"cfg": stale_recompute_config(), "chain": 0,
+                 "origin_prev": None, "resume_at": None, "public": None, "public_t": None,
+                 "n": 0, "triggers": 0, "stale_refusals": 0,
+                 "coalesced": 0, "held": {}, "backoff_s": []}
+    return None
+
+
+def is_stale_recompute(wk: Any) -> bool:
+    return isinstance(wk, Mapping) and wk.get("kind") == STALE_RECOMPUTE_KIND
+
+
+def stale_recompute_public_book(sess, wk: Any,
+                                read: Callable[[], Dict[str, Any]]
+                                ) -> Dict[str, Any]:
+    """The public record for this decision. Off (no state): exactly
+    `wake_public_book`. On: a recompute reuses the last usable record a
+    decision read; every other decision reads as before and is kept."""
+    st = getattr(sess, "_srr", None)
+    if st is not None and is_stale_recompute(wk):
+        return dict(st["public"] or {"bid": None, "ask": None,
+                                     "age_s": None,
+                                     "reason": "RECOMPUTE_NO_PUBLIC_RECORD"})
+    book = wake_public_book(sess, wk, read)
+    if st is not None and isinstance(book, Mapping):
+        if book.get("reason") is None and not book.get("closed"):
+            st["public"], st["public_t"] = dict(book), sess.clock()
+        elif wk is None:
+            #: a reconciliation step whose read failed or found the market
+            #: closed: nothing may be decided on an older record
+            st["public"], st["public_t"] = None, None
+    return book
+
+
+def stale_refusals(rep: Any) -> List[Dict[str, Any]]:
+    """The pre-send refusals in a step's report, in order."""
+    if not isinstance(rep, Mapping):
+        return []
+    return [dict(a) for a in rep.get("presend_aborted") or ()
+            if isinstance(a, Mapping)]
+
+
+def stale_recompute_refusal(sess, st: Dict[str, Any], stop_at: float,
+                            g: Any, rep: Any, aborts: List[Dict[str, Any]],
+                            delay: float) -> Optional[str]:
+    """Why no recompute may follow now, or None. Every doubt is a no."""
+    cfg = st["cfg"]
+    whys = {a.get("why") for a in aborts}
+    if not whys <= STALE_RECOMPUTE_WHYS or not (
+            whys & STALE_RECOMPUTE_PRIMARY_WHYS):
+        return "NOT_A_STALE_BOOK_REFUSAL"
+    if not (isinstance(g, Mapping) and g.get("ok")):
+        return "GATES_REFUSED"
+    if isinstance(rep, Mapping) and (rep.get("halted_reason")
+                                     or rep.get("arming_refusal")):
+        return "EXECUTOR_REFUSED"
+    if st["n"] >= cfg["max_per_window"]:
+        return "WINDOW_CAP"
+    if st["chain"] >= cfg["max_per_step"]:
+        return "STEP_CAP"
+    if stop_at - sess.clock() - delay < STEP_S:
+        return "LAST_INTERVAL"
+    if st["public"] is None:
+        return "NO_PUBLIC_RECORD"
+    try:
+        if sess.ex.halted_reason:
+            return "LEDGER_HALTED"
+        live = sess.ex.live_orders()
+        rows = sess.ex.orders()
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return "LEDGER_UNREADABLE"
+    if not isinstance(live, Mapping) or not isinstance(rows, Mapping):
+        return "LEDGER_UNREADABLE"
+    for r in live.values():
+        if not isinstance(r, Mapping):
+            return "LEDGER_UNREADABLE"
+        if r.get("state") == X.UNCERTAIN or not r.get("venue_order_id"):
+            return "ORDER_STATE_UNKNOWN"
+        if r.get("cancel_requested"):
+            return "CANCEL_PENDING"
+    for a in aborts:
+        r = rows.get(a.get("client_order_id"))
+        if (not isinstance(r, Mapping) or r.get("state") != X.CANCELLED
+                or r.get("venue_order_id") or not r.get("presend_abort")
+                or (_dec(r.get("filled_qty")) or Decimal(0)) != 0):
+            return "ABORT_NOT_CONFIRMED"
+    return None
+
+
+def stale_recompute_wait(sess, stop_at: float, prev: Any = None,
+                         g: Any = None, rep: Any = None
+                         ) -> Optional[Dict[str, Any]]:
+    """Between two loop bodies. Off (no state): exactly `wake_wait`. On:
+    a step whose report carries a stale pre-send refusal may be followed
+    at once by ONE bounded recompute (a record with `decide` True);
+    otherwise the wait is the one `wake_wait` gives."""
+    st = getattr(sess, "_srr", None)
+    if st is None:
+        return wake_wait(sess, stop_at, prev, g)
+    if not is_stale_recompute(prev):
+        st["chain"], st["origin_prev"], st["resume_at"] = 0, prev, None
+    aborts = stale_refusals(rep)
+    if aborts:
+        st["triggers"] += 1
+        st["stale_refusals"] += len(aborts)
+        st["coalesced"] += len(aborts) - 1
+        cfg = st["cfg"]
+        delay = min(cfg["backoff_max_s"], cfg["backoff_s"] * (2 ** st["n"]))
+        why = stale_recompute_refusal(sess, st, stop_at, g, rep, aborts,
+                                      delay)
+        if why is None:
+            if st["chain"] == 0 and getattr(sess, "_wake", None) is None \
+                    and not LAT.event_loop_on():
+                #: where the triggering step's own wait would have ended:
+                #: the recompute happens INSIDE that wait, which keeps its
+                #: end (the reconciliation cadence is unchanged)
+                st["resume_at"] = sess.clock() + step_wait_s(sess)
+            sess.sleep(delay)
+            #: the ledger may not have changed underneath while waiting
+            why = stale_recompute_refusal(sess, st, stop_at, g, rep, aborts,
+                                          0.0)
+        if why is None:
+            st["chain"] += 1
+            st["n"] += 1
+            st["backoff_s"].append(round(delay, 3))
+            return {"kind": STALE_RECOMPUTE_KIND, "decide": True,
+                    "n": st["n"], "chain": st["chain"],
+                    "coalesced_refusals": len(aborts),
+                    "refused": sorted({str(a.get("why")) for a in aborts}),
+                    "client_order_ids": [a.get("client_order_id")
+                                         for a in aborts],
+                    "backoff_s": round(delay, 3),
+                    "public_record_age_s": round(
+                        sess.clock() - st["public_t"], 3)}
+        st["held"][why] = st["held"].get(why, 0) + 1
+    if not is_stale_recompute(prev):
+        return wake_wait(sess, stop_at, prev, g)
+    #: after a recompute: the wait the step that started this chain would
+    #: have had. A recompute is never a reconciliation step and moves none
+    #: earlier. Plain loop: the original wait's end, kept. With an event
+    #: wait running (EVENT WAKEUP / OWN-FILL WAKE / C6), its own bookkeeping
+    #: for that step, taken from now (the next step can only be later).
+    if st["resume_at"] is not None:
+        sess.sleep(max(0.0, min(st["resume_at"], stop_at) - sess.clock()))
+        st["resume_at"] = None
+        return None
+    return wake_wait(sess, stop_at, st["origin_prev"], g)
+
+
+def stale_recompute_log_fields(sess, wk: Any) -> Dict[str, Any]:
+    """The STEP line's `stale_recompute` key: only on a recompute."""
+    if getattr(sess, "_srr", None) is None or not is_stale_recompute(wk):
+        return {}
+    return {"stale_recompute": dict(wk)}
+
+
+def stale_recompute_end(sess) -> None:
+    """One summary per window. Off: nothing."""
+    st = getattr(sess, "_srr", None)
+    if st is None:
+        return
+    sess._log("L5_BTC5M_STALE_RECOMPUTE_SUMMARY", {
+        "config": dict(st["cfg"]), "recomputes": st["n"],
+        "steps_with_stale_refusals": st["triggers"],
+        "stale_refusals": st["stale_refusals"],
+        "refusals_coalesced": st["coalesced"],
+        "held": dict(st["held"]), "backoff_s": list(st["backoff_s"])})
+    sess._srr = None
+
+
 #: ---------------- OWN-FILL WAKE, SHADOW COUNTERFACTUAL: REPAY ON vs OFF.
 #: Runs ONLY while L5_BTC5M_PRIVATE_ORDER_STREAM_SHADOW=ON, in the loop that
 #: is also the disarmed / resident loop. It sends nothing and reads nothing
@@ -6422,6 +6715,10 @@ class Session:
         #: on every reconciliation step; with the flag off it is None always
         #: and each `_wake_*` call below is the original statement.
         _wk = wake_begin(self)
+        #: STALE-REFUSAL RECOMPUTE (L5_BTC5M_STALE_REFUSAL_RECOMPUTE, default
+        #: off): off, no state is created and each `stale_recompute_*` call
+        #: below is the original statement.
+        stale_recompute_begin(self)
         #: PRE-SEND BOOK REFRESH (L5_BTC5M_PRESEND_BOOK_REFRESH=ON only):
         #: the executor re-reads the verified authenticated quote just
         #: before each POST through this reader. In-memory socket read; no
@@ -6434,6 +6731,7 @@ class Session:
             now = self.clock()
             #: iteration start, read only by `step_wait_s` (flag-gated)
             self._iter_t0 = now
+            _srr_rep = None
             if _wk is None:
                 #: HEALTH BEFORE ANY BRANCH: blocked steps emit it too
                 loop_health_tick(vars(self.t).get("ws_book"), now)
@@ -6467,7 +6765,7 @@ class Session:
             elif _wk is None or _wk.get("decide") is True:
                 #: A FAILED READ IS A STEP WITH NO BOOK, never the end of
                 #: the process. See `read_book`.
-                book = wake_public_book(
+                book = stale_recompute_public_book(
                     self, _wk, lambda: read_book(self.book_fn, self.market))
                 est = self.p_fn(self.market, ws, now) or {}
                 p_up = est.get("p_up") if est.get("ok") else None
@@ -6535,6 +6833,7 @@ class Session:
                     #: estimator produced one, i.e. only with the flag set
                     **({"settle_est": est["settle_filter"]}
                        if "settle_filter" in est else {}))
+                _srr_rep = rep
                 self.would_submit += len(rep.get("would_submit") or ())
                 try:
                     LC.ECON.observe_step(self.market, now - ws, rep,
@@ -6734,6 +7033,7 @@ class Session:
                     #: (logging only; absent when unset: byte-identical)
                     **profit_trace_step_fields(rep),
                     **wake_log_fields(self, _wk),
+                    **stale_recompute_log_fields(self, _wk),
                     #: C6 LATENCY (default off): MEASURED intervals and the
                     #: event-loop wake reason; absent with the flags off
                     **LAT.step_fields(rep),
@@ -6774,7 +7074,8 @@ class Session:
                     #: time to both filled, outcome
                     self._log("L5_BTC5M_TAKER_OPEN",
                               _sle_plain(dict(rep["taker_open"])))
-            _wk = wake_wait(self, stop_at, _wk, g)
+            _wk = stale_recompute_wait(self, stop_at, _wk, g, _srr_rep)
+        stale_recompute_end(self)
         wake_end(self)
 
     # ------------------------------------------------- event wakeup (opt-in)
