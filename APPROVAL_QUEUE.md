@@ -1,5 +1,16 @@
 # Owner approval queue (consolidated) — updated 2026-12-15 12:10Z
 
+## Current state (2026-12-15 12:45Z) — campaign btc5m-c98-20261215-1300z ARMED on 0c14ada3; Sports locked
+
+- Step A done: publisher on 95ef05e4; 0240z accepted at the conservative bound (correction path preserved).
+- Step C done: 0c14ada3 validated disarmed (CYCLE+FALLBACK, params valid, INIT pair prevalidate ON, no submissions, watchdog registry OK).
+- Step D: watchdog hard expiry 15:00Z confirmed in sweep; lane armed 12:42Z, pre-arm checks ARM_OK; remaining blockers are pre-window only.
+
+## Pending owner decisions (12:45Z)
+
+1. Publisher sibling transport-retry fix ee57a02966f23a47c1cd43b60391876fd5038796 (branch dev/l5-publisher-sibling-transport-retry, parent 95ef05e4): transport faults no longer spend venue-cost attestation attempts (cap 48). 39 new tests; full-suite failure set identical to 95ef05e4. Not deployed; needs approval for this SHA.
+2. 0240z stays at the bound under that fix. Options: count only the proven transport attempt as un-spent, or a one-off owner-named reopen for an exact SHA.
+
 ## Current state (2026-12-15 12:10Z) — consolidated package ready; lane DISARMED; Sports locked
 - Release `0c14ada314eb76d6a7b2ef66104ead3a3c1d3c00`: 0.96 preferred all-in; exposure-reducing top-rung completion up to 0.98 all-in when the 0.96 price is off the touch. Full regression: no new failures.
 - 0240z is the only unresolved market on the publisher. Accepting it at the bound leaves a later venue-confirmed restatement possible (proven at publisher SHA 95ef05e4).
