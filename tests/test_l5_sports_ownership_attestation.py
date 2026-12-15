@@ -358,6 +358,8 @@ def venue_orders(market):
         wire = own if o["side"] == "YES" else D(1) - own
         out[o["venue_order_id"]] = {"marketSlug": market,
                                     "cumQuantity": o["filled_qty"],
+                                    "commissionNotionalTotalCollected":
+                                        {"value": "0"},
                                     "avgPx": {"value": str(wire)}}
     return out
 

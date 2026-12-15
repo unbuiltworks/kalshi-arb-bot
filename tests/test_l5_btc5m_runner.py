@@ -417,10 +417,13 @@ def fills(**over):
 
 
 def venue(**over):
+    #: maker fills: the venue's terminal order row states a ZERO commission
+    #: (an absent one is booked at the rounded-up bound; see
+    #: tests/test_l5_publisher_commission_accounting.py)
     rows = {"v1": {"marketSlug": M5, "cumQuantity": "0.17",
-                   "avgPx": {"value": "0.58"}},
+                   "avgPx": {"value": "0.58"}, "commissionNotionalTotalCollected": {"value": "0"}},
             "v2": {"marketSlug": M5, "cumQuantity": "0.17",
-                   "avgPx": {"value": "0.62"}}}        # DOWN 0.38 in own terms
+                   "avgPx": {"value": "0.62"}, "commissionNotionalTotalCollected": {"value": "0"}}}    # DOWN 0.38 in own terms
     for k, v in over.items():
         if v is None:
             rows.pop(k)
@@ -810,7 +813,8 @@ def _nfills(up="0.13", dn="0.15", extra=()):
 
 def _nrow(cum, avg, **kw):
     r = {"marketSlug": M5, "cumQuantity": cum, "leavesQuantity": "0",
-         "state": "ORDER_STATE_FILLED", "avgPx": {"value": avg}}
+         "state": "ORDER_STATE_FILLED", "avgPx": {"value": avg},
+         "commissionNotionalTotalCollected": {"value": "0"}}
     r.update(kw)
     return r
 

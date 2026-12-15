@@ -45,6 +45,7 @@ class Venue:
     def __init__(self, rows=WINDOW, fail=None):
         self.rows = {"V%02d" % i: {
             "marketSlug": M, "cumQuantity": q,
+            "commissionNotionalTotalCollected": {"value": "0"},
             "avgPx": {"value": str(D(px) if side == "UP" else 1 - D(px))}}
             for i, (side, q, px) in enumerate(rows)}
         self.fail = fail

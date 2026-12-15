@@ -48,7 +48,8 @@ import json
 import os
 import pathlib
 import re
-from decimal import ROUND_FLOOR, Decimal as D, InvalidOperation
+from decimal import (ROUND_CEILING, ROUND_FLOOR, Decimal as D,
+                     InvalidOperation)
 from typing import (Any, Dict, Iterable, List, Mapping, Optional,
                     Sequence)
 
@@ -319,6 +320,62 @@ def resolution_refusal(market: str, resolution: Optional[Mapping[str, Any]],
             return {"reason": "RESOLUTION_VALUE_DISAGREES",
                     "resolution_yes_value": str(stated)[:40]}
     return None
+
+
+#: THE COMMISSION ON ANOTHER STRATEGY'S ORDER, COUNTED ONCE (2026-12-15).
+#: See `sibling_order_commission`. The coefficient of the bound used ONLY
+#: when the venue's order row does not state a readable commission: the
+#: larger of the published taker coefficient and the 0.11 the 5-minute
+#: market objects quote. Rounded UP to the cent, so the booking is never
+#: more optimistic than what the venue can have charged.
+UNSTATED_COMMISSION_THETA_FLOOR = D("0.11")
+COMMISSION_VENUE_STATED = "VENUE_STATED"
+COMMISSION_VENUE_CREDIT = "VENUE_STATED_CREDIT_NOT_IN_COST"
+COMMISSION_UNSTATED_BOUND = "UNSTATED_FORMULA_BOUND_ROUNDED_UP"
+
+
+def unstated_commission_bound(qty: D, price: D) -> D:
+    """max(published taker theta, 0.11) x qty x p x (1 - p), rounded UP to
+    the cent. An upper bound on a whole-cent charge, never an estimate."""
+    theta = max(fees.taker_theta(), UNSTATED_COMMISSION_THETA_FLOOR)
+    raw = theta * qty * price * (D(1) - price)
+    return raw.quantize(D("0.01"), rounding=ROUND_CEILING)
+
+
+def sibling_order_commission(row: Mapping[str, Any], qty: D, price: D
+                             ) -> Dict[str, Any]:
+    """What one of ANOTHER strategy's filled orders cost in commission, for
+    the booking of its market: `{"in_cost", "credit", "basis", "stated"}`.
+
+    THE DEFECT (live 2026-12-15, cpc-btc-updown-5m-2026-12-15-1910z).
+    `attest_other_strategy_cost` booked quantity x price and nothing else,
+    on the assumption that every order of the other strategy is a post-only
+    maker buy. One crossing order filled 0.5 at 0.39 and the venue's order
+    row stated a commission of 0.0100. The market was booked at -0.20500;
+    the venue's fills say -0.21500. The cent was in no booked figure at
+    all, and surfaced only as an unexpected reserve row.
+
+    THE RULE, the same one `settle_from_sibling_feed` already applies:
+      stated and >= 0   it is part of the cost (a stated ZERO is a fact);
+      stated and < 0    a venue credit: recorded beside the row, never
+                        inside it (a rebate is not a cheaper fill);
+      absent/unreadable ABSENT IS NOT ZERO: the rounded-up formula bound is
+                        booked. If the venue in fact charged less, the
+                        booking is more pessimistic than the venue and the
+                        difference is reported as pending, never credited.
+    """
+    stated = _money_or_none(row.get("commissionNotionalTotalCollected"))
+    if stated is not None and not stated.is_finite():
+        stated = None
+    if stated is None:
+        return {"in_cost": unstated_commission_bound(qty, price),
+                "credit": D(0), "basis": COMMISSION_UNSTATED_BOUND,
+                "stated": None}
+    if stated < 0:
+        return {"in_cost": D(0), "credit": -stated,
+                "basis": COMMISSION_VENUE_CREDIT, "stated": stated}
+    return {"in_cost": stated, "credit": D(0),
+            "basis": COMMISSION_VENUE_STATED, "stated": stated}
 
 
 def order_progress(row: Mapping[str, Any]) -> Dict[str, Any]:
@@ -6157,6 +6214,13 @@ class InventoryStore:
         cost together, records its source, and never touches realized P&L:
         settlement posts the result through the one ordinary path.
 
+        COMMISSION (2026-12-15). The cost written is quantity x price PLUS
+        the commission the venue's own order row states (a crossing order
+        pays one; 1910z: 0.5 @ 0.39, 0.0100), so the settled result is
+        payout - fills - commission, once, in the venue-basis convention.
+        Unstated is booked at the rounded-up bound; a venue credit is
+        recorded and never inside. See `sibling_order_commission`.
+
         OWNERSHIP OF THE NETTED FORM (2026-12-04). `/v1/order/{id}` is not
         proven account-scoped, so the netted form additionally needs
         `activity`: OUR `/v1/portfolio/activities` rows back to the window
@@ -6208,6 +6272,11 @@ class InventoryStore:
                 return no("FRESH_POSITION_UNREADABLE")
             held = fresh
         got = {UP: [D(0), D(0)], DOWN: [D(0), D(0)]}
+        #: COMMISSION, COUNTED ONCE (2026-12-15): per side, what the venue's
+        #: own order rows charged (inside the cost) and credited (beside
+        #: it). See `sibling_order_commission`.
+        comm = {UP: [D(0), D(0)], DOWN: [D(0), D(0)]}
+        comm_basis: Dict[str, int] = {}
         seen = set()
         owned: Dict[str, Any] = {}
         zero: List[Any] = []
@@ -6254,6 +6323,10 @@ class InventoryStore:
                               venue_own_price=str(own), ledger_price=str(px))
             got[side][0] += qty
             got[side][1] += qty * px
+            _c = sibling_order_commission(row, qty, px)
+            comm[side][0] += _c["in_cost"]
+            comm[side][1] += _c["credit"]
+            comm_basis[_c["basis"]] = comm_basis.get(_c["basis"], 0) + 1
         netted = None
         if any(got[side][0] != held[side] for side in (UP, DOWN)):
             # THE NETTED FORM (2026-12-04, 0320z). The venue's position row
@@ -6279,6 +6352,15 @@ class InventoryStore:
                           netted_refusal=why)
             netted = {side: str(held[side]) for side in (UP, DOWN)}
         lc = self.state.setdefault("leg_cost", {})
+
+        def booked_cost(side: str) -> D:
+            #: fills plus the commission inside the cost. A ZERO commission
+            #: (however the venue writes it: "0", "0.0000") leaves the
+            #: figure, and its text, exactly what the fills alone give.
+            if comm[side][0] == 0:
+                return got[side][1]
+            return got[side][1] + comm[side][0]
+
         if netted is not None or fresh is not None:
             # book GROSS: settlement then redeems the matched part at $1 a
             # pair and the residual at the settlement value, separately.
@@ -6287,14 +6369,14 @@ class InventoryStore:
                 k = "%s|%s" % (market, side)
                 if got[side][0] > 0:
                     pos[k] = str(got[side][0])
-                    lc[k] = str(got[side][1])
+                    lc[k] = str(booked_cost(side))
                 else:
                     pos.pop(k, None)
                     lc.pop(k, None)
         for side in (UP, DOWN):
             k = "%s|%s" % (market, side)
             if netted is None and fresh is None and held[side] > 0:
-                lc[k] = str(got[side][1])
+                lc[k] = str(booked_cost(side))
         self.state["leg_cost_basis_unknown"] = [
             k for k in (self.state.get("leg_cost_basis_unknown") or [])
             if str(k).rsplit("|", 1)[0] != market]
@@ -6308,6 +6390,26 @@ class InventoryStore:
                "legs": {side: {"qty": str(got[side][0]),
                                "cost": str(got[side][1])}
                         for side in (UP, DOWN)}}
+        fee_in = comm[UP][0] + comm[DOWN][0]
+        credit = comm[UP][1] + comm[DOWN][1]
+        if fee_in != 0 or credit != 0 or set(comm_basis) - {
+                COMMISSION_VENUE_STATED}:
+            #: written only when there is something to say, so a market
+            #: whose every order row states a zero commission is recorded
+            #: exactly as it always was. `legs[side].cost` stays the fills
+            #: alone; the booked leg cost is that plus `fees_usd_in_cost`.
+            rec["commission"] = {
+                "fees_usd_in_cost": str(fee_in),
+                "venue_credit_usd_not_in_cost": str(credit),
+                "by_side": {side: {"fees_usd_in_cost": str(comm[side][0]),
+                                   "venue_credit_usd_not_in_cost":
+                                       str(comm[side][1])}
+                            for side in (UP, DOWN)},
+                "orders_by_basis": dict(sorted(comm_basis.items())),
+                "labels": ("the commission the venue's own order rows "
+                           "state is INSIDE the booked cost, once; an "
+                           "unstated one is booked at the rounded-up "
+                           "formula bound; a venue credit is not inside")}
         if fresh is not None:
             rec["venue_position_fresh"] = dict(
                 {side: str(fresh[side]) for side in (UP, DOWN)},
@@ -6820,7 +6922,20 @@ class InventoryStore:
         book.setdefault("markets", {})[market] = {
             "status": "FEED_ATTESTED_AT_SETTLEMENT", "t": now.isoformat(),
             "confirm_attempts": 0}
+        if fees_total != 0:
+            #: this form has always put the venue's positive commission
+            #: inside the cost; the log line now says so (2026-12-15)
+            row["fees_in_settlement_pnl"] = True
         self.save()
+        if fees_total != 0:
+            out = dict(out, fees_usd_in_settlement_pnl=str(fees_total),
+                       labels=("SETTLED. matched and residual are separate "
+                               "lines and are NOT summed here. The "
+                               "venue-stated commission "
+                               "(fees_usd_in_settlement_pnl) is INSIDE the "
+                               "cost and settlement_pnl, once; maker "
+                               "rebates are their own line elsewhere and "
+                               "are not in settlement_pnl."))
         return dict(out, settlement_pnl=row["settlement_pnl"],
                     pnl_provenance=row["pnl_provenance"],
                     sibling_feed_settlement=evidence, fallback=False)
@@ -7381,8 +7496,22 @@ class InventoryStore:
                 unknown_basis=bool(unknown_basis_at_settlement),
                 other_strategy_order_seen=(
                     self.state.get("foreign_orders_seen") or {}).get(market))
+        #: COMMISSION INSIDE THE COST (2026-12-15). When the attestation of
+        #: another strategy's cost put a venue-stated commission into the
+        #: leg cost, `settlement_pnl` above is payout - fills - commission:
+        #: the same convention as the venue-basis result it is compared
+        #: with. Said on the row and on the log line; nothing is added.
+        _fee_in = None
+        if isinstance(_att, Mapping) and not unknown_basis_at_settlement \
+                and isinstance(_att.get("commission"), Mapping):
+            _fee_in = finite_decimal(
+                _att["commission"].get("fees_usd_in_cost"))
+        _fee_keys = ({"fees_usd": str(_fee_in),
+                      "fees_in_settlement_pnl": True}
+                     if _fee_in is not None and _fee_in != 0 else {})
         _now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
         self.state.setdefault("retired_markets", {})[market] = {
+            **_fee_keys,
             "origin": _og["origin"],
             "origin_cost_basis": _og["cost_basis"],
             "origin_evidence": _og["evidence"],
@@ -7408,7 +7537,21 @@ class InventoryStore:
                                "OWNERSHIP_NOT_ATTESTED"),
         }
         self.save()
+        if _fee_in is not None and _fee_in != 0:
+            _label = ("SETTLED. matched and residual are separate lines and "
+                      "are NOT summed here. The commission the attestation "
+                      "booked (fees_usd_in_settlement_pnl) is INSIDE the "
+                      "cost and settlement_pnl, once; maker rebates are "
+                      "their own line elsewhere and are not in "
+                      "settlement_pnl.")
+        else:
+            _label = ("SETTLED. matched and residual are separate lines and "
+                      "are NOT summed here. Commissions and maker rebates "
+                      "are their own lines elsewhere and are not in "
+                      "settlement_pnl.")
         return {
+            **({"fees_usd_in_settlement_pnl": str(_fee_in)}
+               if _fee_in is not None and _fee_in != 0 else {}),
             "retired": True, "market": market, "yes_value": str(v),
             "resolution_source": (dict(resolution).get("source")
                                   if isinstance(resolution, Mapping)
@@ -7428,10 +7571,7 @@ class InventoryStore:
             "settlement_pnl": str(pnl),
             "committed_released": str(released),
             "realized_today_after": str(self.realized_today()),
-            "labels": ("SETTLED. matched and residual are separate lines and "
-                       "are NOT summed here. Commissions and maker rebates "
-                       "are their own lines elsewhere and are not in "
-                       "settlement_pnl."),
+            "labels": _label,
         }
 
     def adopt_venue_position(self, market: str,

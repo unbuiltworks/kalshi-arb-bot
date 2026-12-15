@@ -1,0 +1,1551 @@
+{
+ "markets": {
+  "cpc-btc-updown-5m-2026-12-04-0320z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.044900",
+      "qty": "0.15"
+     },
+     "UP": {
+      "cost": "0.083800",
+      "qty": "0.13"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-0320z",
+    "orders": [
+     "E3ZKX39G15P9",
+     "E3ZM14K015P6",
+     "E3ZM2F1G55P9",
+     "E3ZM45F015P6",
+     "E3ZMJ2HG15P6",
+     "E3ZMKSK015PB",
+     "E3ZMVF5015P1"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-0320z|DOWN": "0.044900",
+    "cpc-btc-updown-5m-2026-12-04-0320z|UP": "0.083800"
+   },
+   "retired_row": {
+    "cost_total": "0.128700",
+    "dn_qty": "0.15",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.13",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.001300",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.13",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.128700",
+    "dn_cost": "0.044900",
+    "dn_qty": "0.15",
+    "market": "cpc-btc-updown-5m-2026-12-04-0320z",
+    "matched_cost": "0.1227133333333333333333333333",
+    "matched_pnl": "0.0072866666666666666666666667",
+    "matched_qty": "0.13",
+    "matched_redeem": "0.13",
+    "realized_today_after": "0.001300",
+    "redemption_total": "0.13",
+    "residual_cost": "0.0059866666666666666666666667",
+    "residual_pnl": "-0.0059866666666666666666666667",
+    "residual_qty": "0.02",
+    "residual_redeem": "0.00",
+    "residual_side": "DOWN",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.001300",
+    "up_cost": "0.083800",
+    "up_qty": "0.13",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-0355z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.168000",
+      "qty": "0.43"
+     },
+     "UP": {
+      "cost": "0.221500",
+      "qty": "0.42"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-0355z",
+    "orders": [
+     "E403V2CG15P4",
+     "E403VDZ015P1",
+     "E403ZR8G15PB",
+     "E4042QR015P2",
+     "E404A07015P4",
+     "E404ABH055P9",
+     "E404BNR015PA",
+     "E404ENQ015P5",
+     "E404JYBG35P4",
+     "E404Q7E035PA",
+     "E404RX3015P4",
+     "E404VF8035P8",
+     "E404VTN015P4",
+     "E404X4YG35P7",
+     "E404YTG015PB",
+     "E40504T015P9",
+     "E4051EN015P7",
+     "E4058BXG15P2",
+     "E4059NXG15P7",
+     "E405A1CG15P8",
+     "E405BBR055P2",
+     "E405D1QG55P2",
+     "E405EQD015P7",
+     "E405HMTG15P5"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-0355z|DOWN": "0.168000",
+    "cpc-btc-updown-5m-2026-12-04-0355z|UP": "0.221500"
+   },
+   "retired_row": {
+    "cost_total": "0.389500",
+    "dn_qty": "0.43",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.43",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.040500",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.42",
+    "yes_value": "0"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.389500",
+    "dn_cost": "0.168000",
+    "dn_qty": "0.43",
+    "market": "cpc-btc-updown-5m-2026-12-04-0355z",
+    "matched_cost": "0.3855930232558139534883720930",
+    "matched_pnl": "0.0344069767441860465116279070",
+    "matched_qty": "0.42",
+    "matched_redeem": "0.42",
+    "realized_today_after": "0.041800",
+    "redemption_total": "0.43",
+    "residual_cost": "0.0039069767441860465116279070",
+    "residual_pnl": "0.0060930232558139534883720930",
+    "residual_qty": "0.01",
+    "residual_redeem": "0.01",
+    "residual_side": "DOWN",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.040500",
+    "up_cost": "0.221500",
+    "up_qty": "0.42",
+    "yes_value": "0"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-0410z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.134100",
+      "qty": "0.23"
+     },
+     "UP": {
+      "cost": "0.093100",
+      "qty": "0.25"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-0410z",
+    "orders": [
+     "E40AQ4HG15P1",
+     "E40AREV035P7",
+     "E40AVCBG95P5",
+     "E40AWPGG15P4",
+     "E40B313015P8",
+     "E40B4PZ015PA",
+     "E40B611015P9",
+     "E40B900G15PA",
+     "E40BD8MG15P1",
+     "E40BDKZ015P4"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-0410z|DOWN": "0.134100",
+    "cpc-btc-updown-5m-2026-12-04-0410z|UP": "0.093100"
+   },
+   "retired_row": {
+    "cost_total": "0.227200",
+    "dn_qty": "0.23",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.23",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.002800",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.25",
+    "yes_value": "0"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.227200",
+    "dn_cost": "0.134100",
+    "dn_qty": "0.23",
+    "market": "cpc-btc-updown-5m-2026-12-04-0410z",
+    "matched_cost": "0.2197520000000000000000000000",
+    "matched_pnl": "0.0102480000000000000000000000",
+    "matched_qty": "0.23",
+    "matched_redeem": "0.23",
+    "realized_today_after": "0.044600",
+    "redemption_total": "0.23",
+    "residual_cost": "0.0074480000000000000000000000",
+    "residual_pnl": "-0.0074480000000000000000000000",
+    "residual_qty": "0.02",
+    "residual_redeem": "0.00",
+    "residual_side": "UP",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.002800",
+    "up_cost": "0.093100",
+    "up_qty": "0.25",
+    "yes_value": "0"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-0415z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.084200",
+      "qty": "0.15"
+     },
+     "UP": {
+      "cost": "0.073400",
+      "qty": "0.18"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-0415z",
+    "orders": [
+     "E40D0Z5G15P9",
+     "E40D2NBG55P8",
+     "E40D659G15P4",
+     "E40D7FAG15P6",
+     "E40DGBAG15P1",
+     "E40DKFM015P7",
+     "E40DSYAG15P9"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-0415z|DOWN": "0.084200",
+    "cpc-btc-updown-5m-2026-12-04-0415z|UP": "0.073400"
+   },
+   "retired_row": {
+    "cost_total": "0.157600",
+    "dn_qty": "0.15",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.15",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "-0.007600",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.18",
+    "yes_value": "0"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.157600",
+    "dn_cost": "0.084200",
+    "dn_qty": "0.15",
+    "market": "cpc-btc-updown-5m-2026-12-04-0415z",
+    "matched_cost": "0.1453666666666666666666666667",
+    "matched_pnl": "0.0046333333333333333333333333",
+    "matched_qty": "0.15",
+    "matched_redeem": "0.15",
+    "realized_today_after": "0.037000",
+    "redemption_total": "0.15",
+    "residual_cost": "0.0122333333333333333333333333",
+    "residual_pnl": "-0.0122333333333333333333333333",
+    "residual_qty": "0.03",
+    "residual_redeem": "0.00",
+    "residual_side": "UP",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "-0.007600",
+    "up_cost": "0.073400",
+    "up_qty": "0.18",
+    "yes_value": "0"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-0420z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.032200",
+      "qty": "0.13"
+     },
+     "UP": {
+      "cost": "0.089800",
+      "qty": "0.13"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-0420z",
+    "orders": [
+     "E40FJJMG15P4",
+     "E40FN8J015P5",
+     "E40FPPXG15P2",
+     "E40FQ2N015P2",
+     "E40FRD7G15P9",
+     "E40G0CDG15P7",
+     "E40G232G55P4",
+     "E40G3DG035P1",
+     "E40G3SSG15P4"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-0420z|DOWN": "0.032200",
+    "cpc-btc-updown-5m-2026-12-04-0420z|UP": "0.089800"
+   },
+   "retired_row": {
+    "cost_total": "0.122000",
+    "dn_qty": "0.13",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.13",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.008000",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.13",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.122000",
+    "dn_cost": "0.032200",
+    "dn_qty": "0.13",
+    "market": "cpc-btc-updown-5m-2026-12-04-0420z",
+    "matched_cost": "0.1220000000000000000000000000",
+    "matched_pnl": "0.0080000000000000000000000000",
+    "matched_qty": "0.13",
+    "matched_redeem": "0.13",
+    "realized_today_after": "0.045000",
+    "redemption_total": "0.13",
+    "residual_cost": "0E-28",
+    "residual_pnl": "0E-28",
+    "residual_qty": "0.00",
+    "residual_redeem": "0.00",
+    "residual_side": null,
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.008000",
+    "up_cost": "0.089800",
+    "up_qty": "0.13",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-0430z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.095400",
+      "qty": "0.14"
+     },
+     "UP": {
+      "cost": "0.051600",
+      "qty": "0.30"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-0430z",
+    "orders": [
+     "E40MY58G55P5",
+     "E40MZW5G15PA",
+     "E40N2EZ055P6",
+     "E40N459015P2",
+     "E40N8EZG15P1",
+     "E40N8TZ015P5"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-0430z|DOWN": "0.095400",
+    "cpc-btc-updown-5m-2026-12-04-0430z|UP": "0.051600"
+   },
+   "retired_row": {
+    "cost_total": "0.147000",
+    "dn_qty": "0.14",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.14",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "-0.007000",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.30",
+    "yes_value": "0"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.147000",
+    "dn_cost": "0.095400",
+    "dn_qty": "0.14",
+    "market": "cpc-btc-updown-5m-2026-12-04-0430z",
+    "matched_cost": "0.1194800000000000000000000000",
+    "matched_pnl": "0.0205200000000000000000000000",
+    "matched_qty": "0.14",
+    "matched_redeem": "0.14",
+    "realized_today_after": "0.038000",
+    "redemption_total": "0.14",
+    "residual_cost": "0.0275200000000000000000000000",
+    "residual_pnl": "-0.0275200000000000000000000000",
+    "residual_qty": "0.16",
+    "residual_redeem": "0.00",
+    "residual_side": "UP",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "-0.007000",
+    "up_cost": "0.051600",
+    "up_qty": "0.30",
+    "yes_value": "0"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-0435z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.064400",
+      "qty": "0.13"
+     },
+     "UP": {
+      "cost": "0.030400",
+      "qty": "0.08"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-0435z",
+    "orders": [
+     "E40PDTN015P2",
+     "E40PGTK015P5",
+     "E40PQFGG15P9"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-0435z|DOWN": "0.064400",
+    "cpc-btc-updown-5m-2026-12-04-0435z|UP": "0.030400"
+   },
+   "retired_row": {
+    "cost_total": "0.094800",
+    "dn_qty": "0.13",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.08",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "-0.014800",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.08",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.094800",
+    "dn_cost": "0.064400",
+    "dn_qty": "0.13",
+    "market": "cpc-btc-updown-5m-2026-12-04-0435z",
+    "matched_cost": "0.07003076923076923076923076923",
+    "matched_pnl": "0.00996923076923076923076923077",
+    "matched_qty": "0.08",
+    "matched_redeem": "0.08",
+    "realized_today_after": "0.023200",
+    "redemption_total": "0.08",
+    "residual_cost": "0.02476923076923076923076923077",
+    "residual_pnl": "-0.02476923076923076923076923077",
+    "residual_qty": "0.05",
+    "residual_redeem": "0.00",
+    "residual_side": "DOWN",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "-0.014800",
+    "up_cost": "0.030400",
+    "up_qty": "0.08",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-0445z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.062400",
+      "qty": "0.08"
+     },
+     "UP": {
+      "cost": "0.012600",
+      "qty": "0.08"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-0445z",
+    "orders": [
+     "E40VDQGG15PA",
+     "E40VHS8G15P9",
+     "E40VKJWGD5P1",
+     "E40W0X0G15PB"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-0445z|DOWN": "0.062400",
+    "cpc-btc-updown-5m-2026-12-04-0445z|UP": "0.012600"
+   },
+   "retired_row": {
+    "cost_total": "0.075000",
+    "dn_qty": "0.08",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.08",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.005000",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.08",
+    "yes_value": "0"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.075000",
+    "dn_cost": "0.062400",
+    "dn_qty": "0.08",
+    "market": "cpc-btc-updown-5m-2026-12-04-0445z",
+    "matched_cost": "0.075000",
+    "matched_pnl": "0.005000",
+    "matched_qty": "0.08",
+    "matched_redeem": "0.08",
+    "realized_today_after": "0.028200",
+    "redemption_total": "0.08",
+    "residual_cost": "0.000000",
+    "residual_pnl": "0.000000",
+    "residual_qty": "0.00",
+    "residual_redeem": "0.00",
+    "residual_side": null,
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.005000",
+    "up_cost": "0.012600",
+    "up_qty": "0.08",
+    "yes_value": "0"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-0500z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.054900",
+      "qty": "0.20"
+     },
+     "UP": {
+      "cost": "0.131700",
+      "qty": "0.20"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-0500z",
+    "orders": [
+     "E4127DS015P2",
+     "E412D0SG15PA",
+     "E4130B9G15P8",
+     "E4131PEG35PA",
+     "E413611015P5",
+     "E4137QHG35P1",
+     "E413BJVG15P5",
+     "E413D96015P6"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-0500z|DOWN": "0.054900",
+    "cpc-btc-updown-5m-2026-12-04-0500z|UP": "0.131700"
+   },
+   "retired_row": {
+    "cost_total": "0.186600",
+    "dn_qty": "0.20",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.20",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.013400",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.20",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.186600",
+    "dn_cost": "0.054900",
+    "dn_qty": "0.20",
+    "market": "cpc-btc-updown-5m-2026-12-04-0500z",
+    "matched_cost": "0.186600",
+    "matched_pnl": "0.013400",
+    "matched_qty": "0.20",
+    "matched_redeem": "0.20",
+    "realized_today_after": "0.041600",
+    "redemption_total": "0.20",
+    "residual_cost": "0.000000",
+    "residual_pnl": "0.000000",
+    "residual_qty": "0.00",
+    "residual_redeem": "0.00",
+    "residual_side": null,
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.013400",
+    "up_cost": "0.131700",
+    "up_qty": "0.20",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1405z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.045200",
+      "qty": "0.36"
+     },
+     "UP": {
+      "cost": "0.222000",
+      "qty": "0.28"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1405z",
+    "orders": [
+     "E48V2EAG15PA",
+     "E48V44B015P1",
+     "E48V5SNG15PA",
+     "E48V744G15PB",
+     "E48V7FFG15P7",
+     "E48V8SRG15P8",
+     "E48VCKR015P7",
+     "E48VCZA015P5",
+     "E48VMJFG15P7",
+     "E48VQHD015P8",
+     "E48VVSR055P2",
+     "E48W007G15P7",
+     "E48W561G35P9",
+     "E48W84H015PA",
+     "E48WFCKG15P2"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1405z|DOWN": "0.045200",
+    "cpc-btc-updown-5m-2026-12-04-1405z|UP": "0.222000"
+   },
+   "retired_row": {
+    "cost_total": "0.267200",
+    "dn_qty": "0.36",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.28",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.012800",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.28",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.267200",
+    "dn_cost": "0.045200",
+    "dn_qty": "0.36",
+    "market": "cpc-btc-updown-5m-2026-12-04-1405z",
+    "matched_cost": "0.2571555555555555555555555556",
+    "matched_pnl": "0.0228444444444444444444444444",
+    "matched_qty": "0.28",
+    "matched_redeem": "0.28",
+    "realized_today_after": "0.054400",
+    "redemption_total": "0.28",
+    "residual_cost": "0.0100444444444444444444444444",
+    "residual_pnl": "-0.0100444444444444444444444444",
+    "residual_qty": "0.08",
+    "residual_redeem": "0.00",
+    "residual_side": "DOWN",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.012800",
+    "up_cost": "0.222000",
+    "up_qty": "0.28",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1510z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.242100",
+      "qty": "0.48"
+     },
+     "UP": {
+      "cost": "0.213200",
+      "qty": "0.48"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1510z",
+    "orders": [
+     "E49RWP1G15PA",
+     "E49RYCJG15P9",
+     "E49RZTXG15P1",
+     "E49S06M015P2",
+     "E49S1HE015PB",
+     "E49S37N015P2",
+     "E49S4VD015P8",
+     "E49SDTF015P2",
+     "E49SE65015PA",
+     "E49SFGRG15PA",
+     "E49STWK035P1",
+     "E49SV81015PA",
+     "E49SZH6055P2",
+     "E49T0V9015P4",
+     "E49T2H6015PB",
+     "E49T3VB015PB",
+     "E49T5HC015PA",
+     "E49T5WRG15P9",
+     "E49T8HTG15P2",
+     "E49TB3K015PB",
+     "E49TM65G55P1",
+     "E49TMHT015P1",
+     "E49TNWSG15P2",
+     "E49TQ7Y015P7",
+     "E49TRJHG15P1"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1510z|DOWN": "0.242100",
+    "cpc-btc-updown-5m-2026-12-04-1510z|UP": "0.213200"
+   },
+   "retired_row": {
+    "cost_total": "0.455300",
+    "dn_qty": "0.48",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.48",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.024700",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.48",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.455300",
+    "dn_cost": "0.242100",
+    "dn_qty": "0.48",
+    "market": "cpc-btc-updown-5m-2026-12-04-1510z",
+    "matched_cost": "0.4553000000000000000000000000",
+    "matched_pnl": "0.0247000000000000000000000000",
+    "matched_qty": "0.48",
+    "matched_redeem": "0.48",
+    "realized_today_after": "0.079100",
+    "redemption_total": "0.48",
+    "residual_cost": "0E-28",
+    "residual_pnl": "0E-28",
+    "residual_qty": "0.00",
+    "residual_redeem": "0.00",
+    "residual_side": null,
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.024700",
+    "up_cost": "0.213200",
+    "up_qty": "0.48",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1525z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.141700",
+      "qty": "0.23"
+     },
+     "UP": {
+      "cost": "0.097200",
+      "qty": "0.32"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1525z",
+    "orders": [
+     "E49ZWZTG35P4",
+     "E49ZYP0G15P8",
+     "E4A0001015P7",
+     "E4A0308015PB",
+     "E4A04AF015P5",
+     "E4A04NZG15P8",
+     "E4A0609015PA",
+     "E4A0A6C015P9",
+     "E4A0BH7015P9",
+     "E4A1F4VG15P7",
+     "E4A1GF8G15PA",
+     "E4A1HSNG15P5"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1525z|DOWN": "0.141700",
+    "cpc-btc-updown-5m-2026-12-04-1525z|UP": "0.097200"
+   },
+   "retired_row": {
+    "cost_total": "0.238900",
+    "dn_qty": "0.23",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.23",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "-0.008900",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.32",
+    "yes_value": "0"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.238900",
+    "dn_cost": "0.141700",
+    "dn_qty": "0.23",
+    "market": "cpc-btc-updown-5m-2026-12-04-1525z",
+    "matched_cost": "0.2115625000000000000000000000",
+    "matched_pnl": "0.0184375000000000000000000000",
+    "matched_qty": "0.23",
+    "matched_redeem": "0.23",
+    "realized_today_after": "0.070200",
+    "redemption_total": "0.23",
+    "residual_cost": "0.0273375000000000000000000000",
+    "residual_pnl": "-0.0273375000000000000000000000",
+    "residual_qty": "0.09",
+    "residual_redeem": "0.00",
+    "residual_side": "UP",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "-0.008900",
+    "up_cost": "0.097200",
+    "up_qty": "0.32",
+    "yes_value": "0"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1555z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.099100",
+      "qty": "0.27"
+     },
+     "UP": {
+      "cost": "0.169900",
+      "qty": "0.29"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1555z",
+    "orders": [
+     "E4ADBZA015P7",
+     "E4ADCB8G15PB",
+     "E4ADDPF015P9",
+     "E4ADFPA015P6",
+     "E4ADM6H015P5",
+     "E4ADMJV015PB",
+     "E4ADSZPG15P8",
+     "E4ADVAP035P4",
+     "E4ADX1SG15P5",
+     "E4ADYCTG15PA",
+     "E4AE1EGG15P7",
+     "E4AE2SF015P5",
+     "E4AE357015PA",
+     "E4AE4GTG15P9",
+     "E4AEA3S035P7"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1555z|DOWN": "0.099100",
+    "cpc-btc-updown-5m-2026-12-04-1555z|UP": "0.169900"
+   },
+   "retired_row": {
+    "cost_total": "0.269000",
+    "dn_qty": "0.27",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.27",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.001000",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.29",
+    "yes_value": "0"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.269000",
+    "dn_cost": "0.099100",
+    "dn_qty": "0.27",
+    "market": "cpc-btc-updown-5m-2026-12-04-1555z",
+    "matched_cost": "0.2572827586206896551724137931",
+    "matched_pnl": "0.0127172413793103448275862069",
+    "matched_qty": "0.27",
+    "matched_redeem": "0.27",
+    "realized_today_after": "0.071200",
+    "redemption_total": "0.27",
+    "residual_cost": "0.0117172413793103448275862069",
+    "residual_pnl": "-0.0117172413793103448275862069",
+    "residual_qty": "0.02",
+    "residual_redeem": "0.00",
+    "residual_side": "UP",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.001000",
+    "up_cost": "0.169900",
+    "up_qty": "0.29",
+    "yes_value": "0"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1600z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.075600",
+      "qty": "0.18"
+     },
+     "UP": {
+      "cost": "0.083200",
+      "qty": "0.16"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1600z",
+    "orders": [
+     "E4AFSR0G15P8",
+     "E4AFT3PG15P4",
+     "E4AFVEAG15P5",
+     "E4AFVSY015P8",
+     "E4AFYQA015P1",
+     "E4AH8QE035P6",
+     "E4AHABS015PA",
+     "E4AHBP5015PA",
+     "E4AHC1JG15P5",
+     "E4AHDQMG15P2"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1600z|DOWN": "0.075600",
+    "cpc-btc-updown-5m-2026-12-04-1600z|UP": "0.083200"
+   },
+   "retired_row": {
+    "cost_total": "0.158800",
+    "dn_qty": "0.18",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.16",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.001200",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.16",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.158800",
+    "dn_cost": "0.075600",
+    "dn_qty": "0.18",
+    "market": "cpc-btc-updown-5m-2026-12-04-1600z",
+    "matched_cost": "0.150400",
+    "matched_pnl": "0.009600",
+    "matched_qty": "0.16",
+    "matched_redeem": "0.16",
+    "realized_today_after": "0.072400",
+    "redemption_total": "0.16",
+    "residual_cost": "0.008400",
+    "residual_pnl": "-0.008400",
+    "residual_qty": "0.02",
+    "residual_redeem": "0.00",
+    "residual_side": "DOWN",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.001200",
+    "up_cost": "0.083200",
+    "up_qty": "0.16",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1605z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.057300",
+      "qty": "0.16"
+     },
+     "UP": {
+      "cost": "0.114900",
+      "qty": "0.20"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1605z",
+    "orders": [
+     "E4AJ0R5015P1",
+     "E4AJ14C015PA",
+     "E4AJ2TR035PB",
+     "E4AJ5R8015P2",
+     "E4AJ72D015PA",
+     "E4AJ7E0G15PA",
+     "E4AKMCY015P1",
+     "E4AKMRK015P4",
+     "E4AKQSXG55P6"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1605z|DOWN": "0.057300",
+    "cpc-btc-updown-5m-2026-12-04-1605z|UP": "0.114900"
+   },
+   "retired_row": {
+    "cost_total": "0.172200",
+    "dn_qty": "0.16",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.20",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.027800",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.20",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.172200",
+    "dn_cost": "0.057300",
+    "dn_qty": "0.16",
+    "market": "cpc-btc-updown-5m-2026-12-04-1605z",
+    "matched_cost": "0.14922000",
+    "matched_pnl": "0.01078000",
+    "matched_qty": "0.16",
+    "matched_redeem": "0.16",
+    "realized_today_after": "0.100200",
+    "redemption_total": "0.20",
+    "residual_cost": "0.02298000",
+    "residual_pnl": "0.01702000",
+    "residual_qty": "0.04",
+    "residual_redeem": "0.04",
+    "residual_side": "UP",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.027800",
+    "up_cost": "0.114900",
+    "up_qty": "0.20",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1610z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.005000",
+      "qty": "0.34"
+     },
+     "UP": {
+      "cost": "0.048000",
+      "qty": "0.08"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1610z",
+    "orders": [
+     "E4AMA3QG15P6",
+     "E4ANP1PG15P5",
+     "E4ANQCB015PB"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1610z|DOWN": "0.005000",
+    "cpc-btc-updown-5m-2026-12-04-1610z|UP": "0.048000"
+   },
+   "retired_row": {
+    "cost_total": "0.053000",
+    "dn_qty": "0.34",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.08",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.027000",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.08",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.053000",
+    "dn_cost": "0.005000",
+    "dn_qty": "0.34",
+    "market": "cpc-btc-updown-5m-2026-12-04-1610z",
+    "matched_cost": "0.04917647058823529411764705882",
+    "matched_pnl": "0.03082352941176470588235294118",
+    "matched_qty": "0.08",
+    "matched_redeem": "0.08",
+    "realized_today_after": "0.127200",
+    "redemption_total": "0.08",
+    "residual_cost": "0.00382352941176470588235294118",
+    "residual_pnl": "-0.00382352941176470588235294118",
+    "residual_qty": "0.26",
+    "residual_redeem": "0.00",
+    "residual_side": "DOWN",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.027000",
+    "up_cost": "0.048000",
+    "up_qty": "0.08",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1635z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.063700",
+      "qty": "0.17"
+     },
+     "UP": {
+      "cost": "0.100000",
+      "qty": "0.17"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1635z",
+    "orders": [
+     "E4AZRXN035P9",
+     "E4AZS9G015P7",
+     "E4AZW13G15PA",
+     "E4AZXRHG15P2",
+     "E4AZZJGG15P5",
+     "E4B00Y0015P9",
+     "E4B1GZ1015P2",
+     "E4B1N74G15PB"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1635z|DOWN": "0.063700",
+    "cpc-btc-updown-5m-2026-12-04-1635z|UP": "0.100000"
+   },
+   "retired_row": {
+    "cost_total": "0.163700",
+    "dn_qty": "0.17",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.17",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.006300",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.17",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.163700",
+    "dn_cost": "0.063700",
+    "dn_qty": "0.17",
+    "market": "cpc-btc-updown-5m-2026-12-04-1635z",
+    "matched_cost": "0.1637000000000000000000000000",
+    "matched_pnl": "0.0063000000000000000000000000",
+    "matched_qty": "0.17",
+    "matched_redeem": "0.17",
+    "realized_today_after": "0.133500",
+    "redemption_total": "0.17",
+    "residual_cost": "0E-28",
+    "residual_pnl": "0E-28",
+    "residual_qty": "0.00",
+    "residual_redeem": "0.00",
+    "residual_side": null,
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.006300",
+    "up_cost": "0.100000",
+    "up_qty": "0.17",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1650z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.065000",
+      "qty": "0.15"
+     },
+     "UP": {
+      "cost": "0.090100",
+      "qty": "0.17"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1650z",
+    "orders": [
+     "E4B6N6NG15P7",
+     "E4B6NJF015P6",
+     "E4B6PX9015P4",
+     "E4B8CPSG15P7",
+     "E4B8E13G15P9",
+     "E4B8FQN015PA",
+     "E4B8H1YG15P5"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1650z|DOWN": "0.065000",
+    "cpc-btc-updown-5m-2026-12-04-1650z|UP": "0.090100"
+   },
+   "retired_row": {
+    "cost_total": "0.155100",
+    "dn_qty": "0.15",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.17",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.014900",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.17",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.155100",
+    "dn_cost": "0.065000",
+    "dn_qty": "0.15",
+    "market": "cpc-btc-updown-5m-2026-12-04-1650z",
+    "matched_cost": "0.1445000000000000000000000000",
+    "matched_pnl": "0.0055000000000000000000000000",
+    "matched_qty": "0.15",
+    "matched_redeem": "0.15",
+    "realized_today_after": "0.148400",
+    "redemption_total": "0.17",
+    "residual_cost": "0.0106000000000000000000000000",
+    "residual_pnl": "0.0094000000000000000000000000",
+    "residual_qty": "0.02",
+    "residual_redeem": "0.02",
+    "residual_side": "UP",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.014900",
+    "up_cost": "0.090100",
+    "up_qty": "0.17",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1805z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.037700",
+      "qty": "0.23"
+     },
+     "UP": {
+      "cost": "0.096000",
+      "qty": "0.12"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1805z",
+    "orders": [
+     "E4C8VEP015PB",
+     "E4C8VTQ015P9",
+     "E4C98GFG15P9",
+     "E4C9A6Y015PB",
+     "E4C9BHB015PB",
+     "E4C9EH0015P1",
+     "E4C9KMXG15P9",
+     "E4C9M0G035PB"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1805z|DOWN": "0.037700",
+    "cpc-btc-updown-5m-2026-12-04-1805z|UP": "0.096000"
+   },
+   "retired_row": {
+    "cost_total": "0.133700",
+    "dn_qty": "0.23",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.12",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "-0.013700",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.12",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.133700",
+    "dn_cost": "0.037700",
+    "dn_qty": "0.23",
+    "market": "cpc-btc-updown-5m-2026-12-04-1805z",
+    "matched_cost": "0.1156695652173913043478260870",
+    "matched_pnl": "0.0043304347826086956521739130",
+    "matched_qty": "0.12",
+    "matched_redeem": "0.12",
+    "realized_today_after": "0.134700",
+    "redemption_total": "0.12",
+    "residual_cost": "0.0180304347826086956521739130",
+    "residual_pnl": "-0.0180304347826086956521739130",
+    "residual_qty": "0.11",
+    "residual_redeem": "0.00",
+    "residual_side": "DOWN",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "-0.013700",
+    "up_cost": "0.096000",
+    "up_qty": "0.12",
+    "yes_value": "1"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1815z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.118000",
+      "qty": "0.24"
+     },
+     "UP": {
+      "cost": "0.134000",
+      "qty": "0.27"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1815z",
+    "orders": [
+     "E4CDH9SG15P4",
+     "E4CDHNB035P4",
+     "E4CDK3RG15P6",
+     "E4CDKFXG15P5",
+     "E4CDRXF015PA",
+     "E4CE087015PB",
+     "E4CE1Z0G15P1",
+     "E4CE39H015P5",
+     "E4CE3N3015P2",
+     "E4CE500G15P7",
+     "E4CEHNYG15PB",
+     "E4CEK0NGK5P5",
+     "E4CETAE015P8"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1815z|DOWN": "0.118000",
+    "cpc-btc-updown-5m-2026-12-04-1815z|UP": "0.134000"
+   },
+   "retired_row": {
+    "cost_total": "0.252000",
+    "dn_qty": "0.24",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.24",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "-0.012000",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.27",
+    "yes_value": "0"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.252000",
+    "dn_cost": "0.118000",
+    "dn_qty": "0.24",
+    "market": "cpc-btc-updown-5m-2026-12-04-1815z",
+    "matched_cost": "0.2371111111111111111111111111",
+    "matched_pnl": "0.0028888888888888888888888889",
+    "matched_qty": "0.24",
+    "matched_redeem": "0.24",
+    "realized_today_after": "0.122700",
+    "redemption_total": "0.24",
+    "residual_cost": "0.0148888888888888888888888889",
+    "residual_pnl": "-0.0148888888888888888888888889",
+    "residual_qty": "0.03",
+    "residual_redeem": "0.00",
+    "residual_side": "UP",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "-0.012000",
+    "up_cost": "0.134000",
+    "up_qty": "0.27",
+    "yes_value": "0"
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-04-1950z": {
+   "attested": {
+    "legs": {
+     "DOWN": {
+      "cost": "0.257900",
+      "qty": "0.41"
+     },
+     "UP": {
+      "cost": "0.165300",
+      "qty": "0.46"
+     }
+    },
+    "market": "cpc-btc-updown-5m-2026-12-04-1950z",
+    "orders": [
+     "E4DS1DD015P4",
+     "E4DS2V7015P2",
+     "E4DS5KH015P8",
+     "E4DS5ZQ015P6",
+     "E4DS7BVG15P7",
+     "E4DSA1J015P9",
+     "E4DSBTNG15P4",
+     "E4DSKKWG15P9",
+     "E4DSPSX015P6",
+     "E4DSR57015P5",
+     "E4DSSXBG15P9",
+     "E4DSV9AG15P6",
+     "E4DSVNX015P8",
+     "E4DT04NG35P1",
+     "E4DT0GRG15PB",
+     "E4DT2A5015P5",
+     "E4DT2PAG55P7",
+     "E4DT6QW015P5",
+     "E4DTEYTG15P9"
+    ],
+    "origin": "BTC5M",
+    "source": "REPLAY"
+   },
+   "labels": "SETTLED. matched and residual are separate lines and are NOT summed here. Commissions and maker rebates are their own lines elsewhere and are not in settlement_pnl.",
+   "leg_cost": {
+    "cpc-btc-updown-5m-2026-12-04-1950z|DOWN": "0.257900",
+    "cpc-btc-updown-5m-2026-12-04-1950z|UP": "0.165300"
+   },
+   "retired_row": {
+    "cost_total": "0.423200",
+    "dn_qty": "0.41",
+    "l5_owner_attribution_verified": false,
+    "origin": "BTC5M",
+    "origin_cost_basis": "AUTHENTICATED_FILLS",
+    "origin_evidence": "OTHER_STRATEGY_FILLS_CONFIRMED_BY_VENUE_ORDER_READS",
+    "pnl_provenance": "OWNERSHIP_NOT_ATTESTED",
+    "redemption_total": "0.46",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "settlement_pnl": "0.036800",
+    "unverified_cost_basis_keys": [],
+    "up_qty": "0.46",
+    "yes_value": "1"
+   },
+   "settled": {
+    "committed_released": "0",
+    "cost_total": "0.423200",
+    "dn_cost": "0.257900",
+    "dn_qty": "0.41",
+    "market": "cpc-btc-updown-5m-2026-12-04-1950z",
+    "matched_cost": "0.4052326086956521739130434783",
+    "matched_pnl": "0.0047673913043478260869565217",
+    "matched_qty": "0.41",
+    "matched_redeem": "0.41",
+    "realized_today_after": "0.159500",
+    "redemption_total": "0.46",
+    "residual_cost": "0.0179673913043478260869565217",
+    "residual_pnl": "0.0320326086956521739130434783",
+    "residual_qty": "0.05",
+    "residual_redeem": "0.05",
+    "residual_side": "UP",
+    "resolution_source": "VENUE_SETTLEMENT_PX",
+    "retired": true,
+    "settlement_pnl": "0.036800",
+    "up_cost": "0.165300",
+    "up_qty": "0.46",
+    "yes_value": "1"
+   }
+  }
+ },
+ "realized_attributed": "0.159500",
+ "realized_today": "0.159500"
+}
