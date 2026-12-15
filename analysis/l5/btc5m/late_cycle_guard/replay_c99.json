@@ -1,0 +1,5157 @@
+{
+ "results": {
+  "cpc-btc-updown-5m-2026-12-15-1400z": {
+   "NEAR1": {
+    "ADAPTIVE": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.00",
+     "final_floor": "0.0250",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [
+      {
+       "action": "INIT",
+       "t": 30.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 35.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 40.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 45.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 50.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 55.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 60.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 65.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 70.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 75.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 80.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 85.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 90.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 100.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 105.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      }
+     ],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.2200",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0250",
+      "UP": "0.0250"
+     },
+     "payoff_at_proxy": "0.0250",
+     "sends": 3
+    },
+    "LATE_120": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "LATE_150": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "LATE_60": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "LATE_90": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "OFF": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    }
+   },
+   "PARTIAL": {
+    "ADAPTIVE": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.37",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.87",
+     "final_floor": "-0.0387",
+     "floor_high_water": "0.0185",
+     "floor_high_water_t": 35.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.1887",
+       "qty": "0.37"
+      },
+      "UP": {
+       "cost": "0.2200",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.37",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0387",
+      "UP": "0.0913"
+     },
+     "payoff_at_proxy": "-0.0387",
+     "sends": 2
+    },
+    "LATE_120": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.37",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.87",
+     "final_floor": "-0.0387",
+     "floor_high_water": "0.0185",
+     "floor_high_water_t": 35.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.1887",
+       "qty": "0.37"
+      },
+      "UP": {
+       "cost": "0.2200",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.37",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0387",
+      "UP": "0.0913"
+     },
+     "payoff_at_proxy": "-0.0387",
+     "sends": 2
+    },
+    "LATE_150": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.37",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.87",
+     "final_floor": "-0.0387",
+     "floor_high_water": "0.0185",
+     "floor_high_water_t": 35.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.1887",
+       "qty": "0.37"
+      },
+      "UP": {
+       "cost": "0.2200",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.37",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0387",
+      "UP": "0.0913"
+     },
+     "payoff_at_proxy": "-0.0387",
+     "sends": 2
+    },
+    "LATE_60": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.37",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.87",
+     "final_floor": "-0.0387",
+     "floor_high_water": "0.0185",
+     "floor_high_water_t": 35.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.1887",
+       "qty": "0.37"
+      },
+      "UP": {
+       "cost": "0.2200",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.37",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0387",
+      "UP": "0.0913"
+     },
+     "payoff_at_proxy": "-0.0387",
+     "sends": 2
+    },
+    "LATE_90": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.37",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.87",
+     "final_floor": "-0.0387",
+     "floor_high_water": "0.0185",
+     "floor_high_water_t": 35.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.1887",
+       "qty": "0.37"
+      },
+      "UP": {
+       "cost": "0.2200",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.37",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0387",
+      "UP": "0.0913"
+     },
+     "payoff_at_proxy": "-0.0387",
+     "sends": 2
+    },
+    "OFF": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.37",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.87",
+     "final_floor": "-0.0387",
+     "floor_high_water": "0.0185",
+     "floor_high_water_t": 35.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.1887",
+       "qty": "0.37"
+      },
+      "UP": {
+       "cost": "0.2200",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.37",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0387",
+      "UP": "0.0913"
+     },
+     "payoff_at_proxy": "-0.0387",
+     "sends": 2
+    }
+   },
+   "THROUGH2": {
+    "ADAPTIVE": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.00",
+     "final_floor": "0.0250",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [
+      {
+       "action": "INIT",
+       "t": 30.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 35.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 40.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 45.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 50.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 55.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 60.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 65.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 70.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 75.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 80.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 85.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 90.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 100.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 105.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      }
+     ],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.2200",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0250",
+      "UP": "0.0250"
+     },
+     "payoff_at_proxy": "0.0250",
+     "sends": 3
+    },
+    "LATE_120": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "LATE_150": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "LATE_60": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "LATE_90": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "OFF": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    }
+   },
+   "TOUCH": {
+    "ADAPTIVE": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.00",
+     "final_floor": "0.0250",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [
+      {
+       "action": "INIT",
+       "t": 30.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 35.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 40.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 45.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 50.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 55.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 60.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 65.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 70.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 75.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 80.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 85.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 90.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 100.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 105.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      }
+     ],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.2200",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0250",
+      "UP": "0.0250"
+     },
+     "payoff_at_proxy": "0.0250",
+     "sends": 3
+    },
+    "LATE_120": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "LATE_150": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "LATE_60": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "LATE_90": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    },
+    "OFF": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.50",
+     "final_floor": "-0.0950",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 30.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2550",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.3400",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "-0.0950",
+      "UP": "0.4050"
+     },
+     "payoff_at_proxy": "-0.0950",
+     "sends": 8
+    }
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-15-1405z": {
+   "NEAR1": {
+    "ADAPTIVE": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_120": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_150": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_60": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_90": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "OFF": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    }
+   },
+   "PARTIAL": {
+    "ADAPTIVE": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.62",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.62",
+     "final_floor": "-0.3018",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3018",
+       "qty": "0.62"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3182",
+      "UP": "-0.3018"
+     },
+     "payoff_at_proxy": "-0.3018",
+     "sends": 4
+    },
+    "LATE_120": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.62",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.62",
+     "final_floor": "-0.3018",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3018",
+       "qty": "0.62"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3182",
+      "UP": "-0.3018"
+     },
+     "payoff_at_proxy": "-0.3018",
+     "sends": 4
+    },
+    "LATE_150": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.62",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.62",
+     "final_floor": "-0.3018",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3018",
+       "qty": "0.62"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3182",
+      "UP": "-0.3018"
+     },
+     "payoff_at_proxy": "-0.3018",
+     "sends": 4
+    },
+    "LATE_60": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.62",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.62",
+     "final_floor": "-0.3018",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3018",
+       "qty": "0.62"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3182",
+      "UP": "-0.3018"
+     },
+     "payoff_at_proxy": "-0.3018",
+     "sends": 4
+    },
+    "LATE_90": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.62",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.62",
+     "final_floor": "-0.3018",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3018",
+       "qty": "0.62"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3182",
+      "UP": "-0.3018"
+     },
+     "payoff_at_proxy": "-0.3018",
+     "sends": 4
+    },
+    "OFF": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.62",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.62",
+     "final_floor": "-0.3018",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3018",
+       "qty": "0.62"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3182",
+      "UP": "-0.3018"
+     },
+     "payoff_at_proxy": "-0.3018",
+     "sends": 4
+    }
+   },
+   "THROUGH2": {
+    "ADAPTIVE": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_120": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_150": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_60": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_90": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "OFF": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    }
+   },
+   "TOUCH": {
+    "ADAPTIVE": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_120": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_150": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_60": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "LATE_90": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    },
+    "OFF": {
+     "completed_cycles": 0,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.75",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "0.75",
+     "final_floor": "-0.3525",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.3525",
+       "qty": "0.75"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.3975",
+      "UP": "-0.3525"
+     },
+     "payoff_at_proxy": "-0.3525",
+     "sends": 6
+    }
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-15-1410z": {
+   "NEAR1": {
+    "ADAPTIVE": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_120": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_150": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_60": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_90": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "OFF": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    }
+   },
+   "PARTIAL": {
+    "ADAPTIVE": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_120": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_150": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_60": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_90": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "OFF": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    }
+   },
+   "THROUGH2": {
+    "ADAPTIVE": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_120": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_150": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_60": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_90": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "OFF": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    }
+   },
+   "TOUCH": {
+    "ADAPTIVE": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_120": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_150": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_60": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "LATE_90": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    },
+    "OFF": {
+     "completed_cycles": 0,
+     "cycles": [],
+     "fees_usd": "0.0000",
+     "filled_qty": "0",
+     "final_floor": "0.0000",
+     "floor_high_water": "0",
+     "floor_high_water_t": null,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0",
+       "qty": "0"
+      },
+      "UP": {
+       "cost": "0",
+       "qty": "0"
+      }
+     },
+     "matched_qty": "0",
+     "one_legged_final": false,
+     "outcome_proxy": "DOWN",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0000",
+      "UP": "0.0000"
+     },
+     "payoff_at_proxy": "0.0000",
+     "sends": 0
+    }
+   }
+  },
+  "cpc-btc-updown-5m-2026-12-15-1425z": {
+   "NEAR1": {
+    "ADAPTIVE": {
+     "completed_cycles": 2,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "2.00",
+     "final_floor": "0.0350",
+     "floor_high_water": "0.0350",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [
+      {
+       "action": "INIT",
+       "t": 35.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 40.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 160.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 165.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 170.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 175.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 180.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 185.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 190.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 195.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 200.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 205.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 210.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 215.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 220.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 225.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 230.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 235.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 240.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 245.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 250.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 255.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 260.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 265.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      }
+     ],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.4700",
+       "qty": "1.00"
+      },
+      "UP": {
+       "cost": "0.4950",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "1.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0350",
+      "UP": "0.0350"
+     },
+     "payoff_at_proxy": "0.0350",
+     "sends": 6
+    },
+    "LATE_120": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 195.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "1.0850",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "0.8600",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 12
+    },
+    "LATE_150": {
+     "completed_cycles": 2,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "2.00",
+     "final_floor": "0.0350",
+     "floor_high_water": "0.0350",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [
+      {
+       "action": "INIT",
+       "t": 160.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 165.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 170.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 175.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 180.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 185.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 190.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 195.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 200.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 205.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 210.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 215.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 220.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 225.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 230.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 235.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 240.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 245.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 250.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 255.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 260.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 265.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      }
+     ],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.4800",
+       "qty": "1.00"
+      },
+      "UP": {
+       "cost": "0.4850",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "1.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0350",
+      "UP": "0.0350"
+     },
+     "payoff_at_proxy": "0.0350",
+     "sends": 6
+    },
+    "LATE_60": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 195.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "1.0850",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "0.8600",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 12
+    },
+    "LATE_90": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 195.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "1.0850",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "0.8600",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 12
+    },
+    "OFF": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 195.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "1.0850",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "0.8600",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 12
+    }
+   },
+   "PARTIAL": {
+    "ADAPTIVE": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.00",
+     "final_floor": "0.0250",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 175.0,
+     "guard_refusals": [
+      {
+       "action": "INIT",
+       "t": 175.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 180.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 185.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 190.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 195.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 200.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 205.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 210.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 215.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 220.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 225.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 230.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 235.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 240.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 245.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 250.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 255.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 260.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 265.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      }
+     ],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2250",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.2500",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0250",
+      "UP": "0.0250"
+     },
+     "payoff_at_proxy": "0.0250",
+     "sends": 2
+    },
+    "LATE_120": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.37",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.37",
+     "final_floor": "-0.2256",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 175.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.4756",
+       "qty": "0.87"
+      },
+      "UP": {
+       "cost": "0.2500",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.1444",
+      "UP": "-0.2256"
+     },
+     "payoff_at_proxy": "-0.2256",
+     "sends": 8
+    },
+    "LATE_150": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.00",
+     "final_floor": "0.0250",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 175.0,
+     "guard_refusals": [
+      {
+       "action": "INIT",
+       "t": 175.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 180.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 185.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 190.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 195.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 200.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 205.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 210.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 215.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 220.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 225.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 230.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 235.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 240.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 245.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 250.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 255.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 260.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      },
+      {
+       "action": "INIT",
+       "t": 265.0,
+       "why": "CYCLE_PROFIT_GUARD:LATE_WINDOW"
+      }
+     ],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.2250",
+       "qty": "0.50"
+      },
+      "UP": {
+       "cost": "0.2500",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0250",
+      "UP": "0.0250"
+     },
+     "payoff_at_proxy": "0.0250",
+     "sends": 2
+    },
+    "LATE_60": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.37",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.37",
+     "final_floor": "-0.2256",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 175.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.4756",
+       "qty": "0.87"
+      },
+      "UP": {
+       "cost": "0.2500",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.1444",
+      "UP": "-0.2256"
+     },
+     "payoff_at_proxy": "-0.2256",
+     "sends": 8
+    },
+    "LATE_90": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.37",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.37",
+     "final_floor": "-0.2256",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 175.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.4756",
+       "qty": "0.87"
+      },
+      "UP": {
+       "cost": "0.2500",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.1444",
+      "UP": "-0.2256"
+     },
+     "payoff_at_proxy": "-0.2256",
+     "sends": 8
+    },
+    "OFF": {
+     "completed_cycles": 1,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.37",
+        "UP": "0"
+       },
+       "pair_cost_all_in": null,
+       "status": "ABANDONED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "1.37",
+     "final_floor": "-0.2256",
+     "floor_high_water": "0.0250",
+     "floor_high_water_t": 175.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.4756",
+       "qty": "0.87"
+      },
+      "UP": {
+       "cost": "0.2500",
+       "qty": "0.50"
+      }
+     },
+     "matched_qty": "0.50",
+     "one_legged_final": true,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.1444",
+      "UP": "-0.2256"
+     },
+     "payoff_at_proxy": "-0.2256",
+     "sends": 8
+    }
+   },
+   "THROUGH2": {
+    "ADAPTIVE": {
+     "completed_cycles": 2,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "2.00",
+     "final_floor": "0.0350",
+     "floor_high_water": "0.0350",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [
+      {
+       "action": "INIT",
+       "t": 35.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 40.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 160.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 165.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 170.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 175.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 180.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 185.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 190.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 195.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 200.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 205.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 210.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 215.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 220.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 225.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 230.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 235.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 240.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 245.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 250.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 255.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 260.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 265.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      }
+     ],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.4700",
+       "qty": "1.00"
+      },
+      "UP": {
+       "cost": "0.4950",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "1.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0350",
+      "UP": "0.0350"
+     },
+     "payoff_at_proxy": "0.0350",
+     "sends": 6
+    },
+    "LATE_120": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.8400",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "1.1050",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 19
+    },
+    "LATE_150": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.8400",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "1.1050",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 19
+    },
+    "LATE_60": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.8400",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "1.1050",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 19
+    },
+    "LATE_90": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.8400",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "1.1050",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 19
+    },
+    "OFF": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.8400",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "1.1050",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 19
+    }
+   },
+   "TOUCH": {
+    "ADAPTIVE": {
+     "completed_cycles": 2,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "2.00",
+     "final_floor": "0.0350",
+     "floor_high_water": "0.0350",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [
+      {
+       "action": "INIT",
+       "t": 35.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 40.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 160.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 165.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 170.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 175.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 180.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 185.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 190.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 195.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 200.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 205.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 210.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 215.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 220.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 225.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 230.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 235.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 240.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 245.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 250.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 255.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 260.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      },
+      {
+       "action": "INIT",
+       "t": 265.0,
+       "why": "CYCLE_PROFIT_GUARD:ADAPTIVE_EV_BELOW_ONE_LEG_LOSS"
+      }
+     ],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.4700",
+       "qty": "1.00"
+      },
+      "UP": {
+       "cost": "0.4950",
+       "qty": "1.00"
+      }
+     },
+     "matched_qty": "1.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0350",
+      "UP": "0.0350"
+     },
+     "payoff_at_proxy": "0.0350",
+     "sends": 6
+    },
+    "LATE_120": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.8450",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "1.1000",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 18
+    },
+    "LATE_150": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.8450",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "1.1000",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 18
+    },
+    "LATE_60": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.8450",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "1.1000",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 18
+    },
+    "LATE_90": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.8450",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "1.1000",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 18
+    },
+    "OFF": {
+     "completed_cycles": 4,
+     "cycles": [
+      {
+       "cycle": 1,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9500",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 2,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 3,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      },
+      {
+       "cycle": 4,
+       "filled": {
+        "DOWN": "0.50",
+        "UP": "0.50"
+       },
+       "pair_cost_all_in": "0.9800",
+       "status": "COMPLETED"
+      }
+     ],
+     "fees_usd": "0.0000",
+     "filled_qty": "4.00",
+     "final_floor": "0.0550",
+     "floor_high_water": "0.0550",
+     "floor_high_water_t": 160.0,
+     "guard_refusals": [],
+     "inventory": {
+      "DOWN": {
+       "cost": "0.8450",
+       "qty": "2.00"
+      },
+      "UP": {
+       "cost": "1.1000",
+       "qty": "2.00"
+      }
+     },
+     "matched_qty": "2.00",
+     "one_legged_final": false,
+     "outcome_proxy": "UP",
+     "outcome_settled": null,
+     "payoff": {
+      "DOWN": "0.0550",
+      "UP": "0.0550"
+     },
+     "payoff_at_proxy": "0.0550",
+     "sends": 18
+    }
+   }
+  }
+ },
+ "skipped": {
+  "cpc-btc-updown-5m-2026-12-15-1415z": "books=1 first_t=4.12",
+  "cpc-btc-updown-5m-2026-12-15-1430z": "books=2 first_t=4.27"
+ },
+ "windows": {
+  "cpc-btc-updown-5m-2026-12-15-1400z": {
+   "books": 19,
+   "file": "c99.json",
+   "outcome_settled": null,
+   "t_first": 4.24,
+   "t_last": 107.58
+  },
+  "cpc-btc-updown-5m-2026-12-15-1405z": {
+   "books": 44,
+   "file": "c99.json",
+   "outcome_settled": null,
+   "t_first": 4.16,
+   "t_last": 244.07
+  },
+  "cpc-btc-updown-5m-2026-12-15-1410z": {
+   "books": 27,
+   "file": "c99.json",
+   "outcome_settled": null,
+   "t_first": 4.04,
+   "t_last": 145.92
+  },
+  "cpc-btc-updown-5m-2026-12-15-1425z": {
+   "books": 45,
+   "file": "c99.json",
+   "outcome_settled": null,
+   "t_first": 6.56,
+   "t_last": 266.88
+  }
+ }
+}
