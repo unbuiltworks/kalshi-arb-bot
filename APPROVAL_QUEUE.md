@@ -1,4 +1,18 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 04:45Z
+# Owner approval queue (consolidated) — updated 2026-12-15 12:10Z
+
+## Current state (2026-12-15 12:10Z) — consolidated package ready; lane DISARMED; Sports locked
+- Release `0c14ada314eb76d6a7b2ef66104ead3a3c1d3c00`: 0.96 preferred all-in; exposure-reducing top-rung completion up to 0.98 all-in when the 0.96 price is off the touch. Full regression: no new failures.
+- 0240z is the only unresolved market on the publisher. Accepting it at the bound leaves a later venue-confirmed restatement possible (proven at publisher SHA 95ef05e4).
+- Watchdog healthy (0 open orders, halt clear).
+- Package `btc5m-c98-20261215-1300z` (13:00–15:00Z): limits byte-identical to the last campaign; readiness READY.
+
+## Pending owner decisions (12:10Z)
+1. Steps A–C:
+   - publisher `L5_ACCEPT_BOUND_MARKETS` += 0240z, plus redeploy (optional daily halt 50 → 5);
+   - watchdog check;
+   - lane → 0c14ada3 DISARMED (stage set), exact-SHA validation.
+2. Step D: arm 13:00–15:00Z (taker fallback ≤ 0.98 all-in, or maker-only) + watchdog hard expiry 15:00Z.
+
 
 ## Current state (2026-12-15 04:20Z) — revised release 0c14ada3 ready; lane DISARMED; Sports locked
 - Release `0c14ada314eb76d6a7b2ef66104ead3a3c1d3c00` (`dev/l5-btc5m-cycle-096`):
