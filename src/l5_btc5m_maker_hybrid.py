@@ -138,7 +138,7 @@ DEFAULTS: Dict[str, Any] = {
     "rung_margins": [D("0.02"), D("0.06"), D("0.12")],
     "ld_step": 3, "ld_min_remaining_s": 60, "ld_max_reversal_ticks": 15, "ld_max_adds": None, "tk_late_s": 30, "tk_move_ticks": 5,
     "ladder": [D("0.40"), D("0.35"), D("0.30"), D("0.25"), D("0.20")],
-    "level_qty": D("0.50"), "margin": D("0.02"), "pair_ceiling": D("0.96"), "ladder_until_s": 285, "reprice_ticks": 1,
+    "level_qty": D("0.50"), "margin": D("0.02"), "pair_ceiling": D("0.96"), "completion_ceiling": D("0.96"), "ladder_until_s": 285, "reprice_ticks": 1,
     "retention": "SPLIT_BUDGET", "retain_frac": D("0.5"), "inventory_risk_budget": "AUTO",
     "fallback_pair_cap": D("1.02"), "fallback_max_loss_usd": D("0.10"),
     "fb_move_ticks": 3, "fb_wait_s": 20, "fallback_deadline_s": 120, "fallback_retries": 1,
@@ -151,6 +151,7 @@ _INTS = {"open_ticks_below": (0, 5), "init_ticks": (0, 5), "ld_step": (1, 10), "
 #: (lo, hi, lo exclusive, cent grid)
 _DECS = {"open_qty": (D("0.01"), D("2.00"), False, True), "level_qty": (D("0.01"), D("2.00"), False, True),
          "margin": (ZERO, D("0.20"), False, True), "pair_ceiling": (D("0.80"), D("0.96"), False, True),
+         "completion_ceiling": (D("0.80"), D("0.98"), False, True),
          "cycle_qty": (D("0.01"), D("2.00"), False, True), "fallback_pair_cap": (D("0.90"), D("1.06"), False, True),
          "fallback_max_loss_usd": (ZERO, D("0.10"), True, True), "retain_frac": (ZERO, ONE, False, False),
          "fee_coef_floor": (D("0.0695"), D("0.11"), False, False)}
@@ -258,6 +259,9 @@ def config(env: Optional[Mapping[str, str]] = None) -> Any:
         if any(a <= b for a, b in zip(xs, xs[1:])):
             return INVALID
         out["ladder"] = xs
+    #: the exposure-reducing completion ceiling can only RELAX the preferred one (never tighten acquisition)
+    if out["completion_ceiling"] < out["pair_ceiling"]:
+        return INVALID
     return out
 
 
@@ -278,10 +282,11 @@ def mode_label(cfg: Any, env: Optional[Mapping[str, str]] = None) -> str:
 
 def fallback_cfg(cfg: Mapping[str, Any]) -> Dict[str, Any]:
     """The fallback's params in the shape `l5_btc5m_taker_open.plan_light` prices with."""
-    return {"pair_cap": min(cfg["fallback_pair_cap"], cfg["pair_ceiling"]),
+    return {"pair_cap": min(cfg["fallback_pair_cap"], cfg.get("completion_ceiling", cfg["pair_ceiling"])),
             "max_open_loss_usd": cfg["fallback_max_loss_usd"],
             #: all-in: heavy ACTUAL avg (incl. fees) + light limit + the light leg's worst taker fee per share
-            "pair_ceiling_all_in": cfg["pair_ceiling"]}
+            #: the fallback only completes the opening (exposure-reducing): up to the completion ceiling
+            "pair_ceiling_all_in": cfg.get("completion_ceiling", cfg["pair_ceiling"])}
 
 
 def pair_cap(cfg: Mapping[str, Any]) -> D:
@@ -666,6 +671,7 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
     left = (U - covered.get(lt, ZERO)).quantize(CENT, rounding=ROUND_DOWN)
     lots = list(heavy_lots) if heavy_lots else [(U, a)]
     ceil_ = cfg["pair_ceiling"]
+    relief_ceil = cfg.get("completion_ceiling", ceil_)
     kept_lt = covered.get(lt, ZERO)
     kept_px = {D(str(k_["price"])) for k_ in keep if k_.get("side") == lt and k_.get("price") is not None}
     #: provisional prices from the margins alone fix the rung count and sizes (one rung per distinct price)
@@ -693,6 +699,18 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
             dear = a if dear is None else dear
             cpx = floor_cent(ceil_ - fee - dear)
             fpx = min(px, cpx) if prev is None else min(px, cpx, prev)
+            rung_ceil, relief = ceil_, None
+            if prev is None and relief_ceil > ceil_ and qs[lt]["bid"] > fpx:
+                #: EXPOSURE-REDUCING RELIEF (top rung only): the preferred <= pair_ceiling price sits below the
+                #: light touch (the market moved away; the 0.96 rung is not at the touch). Raise the top rung
+                #: to the touch, capped so the dearest lot it pairs + rung + fee <= completion_ceiling: it only
+                #: pairs existing unmatched shares (qty <= U - covered), stays a post-only bid at or below the
+                #: best bid, and still locks >= 1 - completion_ceiling per pair after fees.
+                rpx = min(qs[lt]["bid"], floor_cent(relief_ceil - fee - dear))
+                if rpx > fpx:
+                    relief = {"preferred_px": str(fpx), "relief_px": str(rpx), "light_bid": str(qs[lt]["bid"]),
+                              "pair_cost": str(rpx + fee + dear), "completion_ceiling": str(relief_ceil)}
+                    fpx, rung_ceil = rpx, relief_ceil
             #: never at a kept light bid's price (one order per (side, price)): one cent below it, cheaper
             while fpx in kept_px:
                 fpx -= CENT
@@ -707,8 +725,10 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
                                 pair_ref_dearest=str(max(dear, D(legs[-1]["pair_ref_dearest"]))))
             else:
                 legs.append(_leg(lt, fpx, q, KIND_RUNG, margin=str(m), pair_cost=str(fpx + fee + dear),
-                                 pair_ref_dearest=str(dear), pair_ceiling=str(ceil_),
-                                 ceiling_bound=fpx < px))
+                                 pair_ref_dearest=str(dear), pair_ceiling=str(rung_ceil),
+                                 ceiling_bound=fpx < px, **({"relief": True} if relief else {})))
+                if relief:
+                    tr["relief"] = relief
             prev = fpx
         #: rungs only REDUCE the window's worst case; still re-checked, dropping the deepest first
         while legs:
@@ -720,6 +740,7 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
     tr["rungs"] = [{"price": str(l_["price"]), "qty": str(l_["qty"]), "margin": l_["margin"],
                     "pair_cost": l_.get("pair_cost"), "ceiling_bound": l_.get("ceiling_bound")} for l_ in legs]
     tr["pair_ceiling"] = str(ceil_)
+    tr["completion_ceiling"] = str(relief_ceil)
     if ld_time and slots - len(legs) >= 1:
         p = min(qs[h]["bid"], floor_cent(a - CENT * cfg["ld_step"]))
         if p < CENT:
