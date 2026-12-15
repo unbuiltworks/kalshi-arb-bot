@@ -50,13 +50,15 @@ def test_off_band_refuses_on_admits_outside_band_same_prices_rule():
     off = MH.config({MH.ENV: "YES"})
     assert MH.opening_prices(off, SKEW)[1]["why"] == "OUTSIDE_OPEN_BAND"
     on = MH.config(ON)
-    px, tr = MH.opening_prices(on, SKEW)
+    # the band function is untouched even with the key present; the switch routes `opening` to the PAIR_ECON one
+    assert MH.opening_prices(on, SKEW)[1]["why"] == "OUTSIDE_OPEN_BAND"
+    px, tr = MH.opening_prices_pair_econ(on, SKEW)
     # one-tick spread: each side's best bid - 2 ticks; UP 0.69, DOWN (bid 0.28) 0.26; pair 0.95 <= 0.96
     assert px == {UP: D("0.69"), DN: D("0.26")}
     assert tr["admission"] == "PAIR_ECON" and tr["band_would_refuse"] is True and tr["pair_cost_all_in"] == "0.95"
     # inside the band PAIR_ECON gives the band's own prices
     for book in ({"bid": "0.49", "ask": "0.51"}, {"bid": "0.50", "ask": "0.51"}, {"bid": "0.46", "ask": "0.52"}):
-        assert MH.opening_prices(on, book)[0] == MH.opening_prices(off, book)[0]
+        assert MH.opening_prices_pair_econ(on, book)[0] == MH.opening_prices(off, book)[0]
 
 
 def test_pair_econ_refuses_instead_of_shading_above_the_ceiling():
@@ -65,10 +67,11 @@ def test_pair_econ_refuses_instead_of_shading_above_the_ceiling():
     # fee 0.01/share: 0.47 + 0.48 + 0.02 = 0.97 > 0.96 -- the band rule shades, PAIR_ECON refuses
     px, tr = MH.opening_prices(off, book, D("0.01"))
     assert px is not None and "shaded_for_pair_ceiling" in tr
-    px, tr = MH.opening_prices(on, book, D("0.01"))
+    px, tr = MH.opening_prices_pair_econ(on, book, D("0.01"))
     assert px is None and tr["why"] == "OPEN_PAIR_ECON_CEILING" and tr["pair_cost_all_in"] == "0.97"
     # never at or above the ask, whatever the mid
-    assert MH.opening_prices(on, {"bid": "0.97", "ask": "0.98"})[1]["why"] == "OPEN_PRICE_INVALID"
+    assert MH.opening_prices_pair_econ(on, {"bid": "0.97", "ask": "0.98"})[1]["why"] == "OPEN_PRICE_INVALID"
+    assert MH.opening_prices_pair_econ(on, {"bid": "x"})[1]["why"] == "BOOK_UNREADABLE"
 
 
 def test_depth_unknown_refuses_and_depth_caps_quantity():

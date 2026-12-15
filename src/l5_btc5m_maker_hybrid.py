@@ -555,13 +555,7 @@ def opening_prices(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tuple[Op
         return None, {"why": "BOOK_UNREADABLE"}
     lo, hi = cfg["open_band"]
     tr: Dict[str, Any] = {"mid": {s: str(qs[s]["mid"]) for s in SIDES}, "band": [str(lo), str(hi)]}
-    pair_econ = cfg.get("open_admission") == OPEN_ADMISSION_PAIR_ECON
-    if pair_econ:
-        #: PAIR_ECON (default OFF): no mid band; admitted on the pair's own economics (below), the depth and
-        #: the unchanged risk_fn in `opening`
-        tr["admission"] = OPEN_ADMISSION_PAIR_ECON
-        tr["band_would_refuse"] = not all(lo <= qs[s]["mid"] <= hi for s in SIDES)
-    elif not all(lo <= qs[s]["mid"] <= hi for s in SIDES):
+    if not all(lo <= qs[s]["mid"] <= hi for s in SIDES):
         return None, dict(tr, why="OUTSIDE_OPEN_BAND")
     one_tick = qs[UP]["ask"] - qs[UP]["bid"] <= CENT
     px = {}
@@ -570,11 +564,6 @@ def opening_prices(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tuple[Op
         px[s] = floor_cent(ref - CENT * cfg["open_ticks_below"])
         if px[s] < CENT or px[s] >= qs[s]["ask"]:
             return None, dict(tr, why="OPEN_PRICE_INVALID")
-    if pair_econ:
-        pc = px[UP] + px[DOWN] + 2 * fee
-        tr["pair_cost_all_in"] = str(pc)
-        if pc > cfg["pair_ceiling"]:
-            return None, dict(tr, why="OPEN_PAIR_ECON_CEILING", pair_ceiling=str(cfg["pair_ceiling"]))
     fit = fit_pair(px, fee, cfg["pair_ceiling"])
     if fit is None:
         return None, dict(tr, why="OPEN_PAIR_CEILING")
@@ -585,10 +574,40 @@ def opening_prices(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tuple[Op
     return px, tr
 
 
+def opening_prices_pair_econ(cfg: Mapping[str, Any], book: Any, fee: D = ZERO
+                             ) -> Tuple[Optional[Dict[str, D]], Dict[str, Any]]:
+    """PAIR-ECONOMIC ADMISSION (`L5_BTC5M_MH_OPEN_ADMISSION`=PAIR_ECON, default OFF; `opening_prices` itself is
+    untouched): the same reference - open_ticks_below prices, never at or above the ask, at ANY mid (the band is
+    reported, not applied), admitted only when the UNSHADED all-in pair (both maker prices + fees) is <=
+    pair_ceiling (OPEN_PAIR_ECON_CEILING otherwise: no shading of the dearer leg away from the touch). Depth and
+    the single-leg bound are checked in `opening`."""
+    qs = quotes(book)
+    if qs is None:
+        return None, {"why": "BOOK_UNREADABLE"}
+    lo, hi = cfg["open_band"]
+    tr: Dict[str, Any] = {"mid": {s: str(qs[s]["mid"]) for s in SIDES}, "band": [str(lo), str(hi)],
+                          "admission": OPEN_ADMISSION_PAIR_ECON,
+                          "band_would_refuse": not all(lo <= qs[s]["mid"] <= hi for s in SIDES)}
+    one_tick = qs[UP]["ask"] - qs[UP]["bid"] <= CENT
+    px = {}
+    for s in SIDES:
+        ref = qs[s]["bid"] if one_tick else qs[s]["mid"]
+        px[s] = floor_cent(ref - CENT * cfg["open_ticks_below"])
+        if px[s] < CENT or px[s] >= qs[s]["ask"]:
+            return None, dict(tr, why="OPEN_PRICE_INVALID")
+    pc = px[UP] + px[DOWN] + 2 * fee
+    tr["pair_cost_all_in"] = str(pc)
+    if pc > cfg["pair_ceiling"]:
+        return None, dict(tr, why="OPEN_PAIR_ECON_CEILING", pair_ceiling=str(cfg["pair_ceiling"]))
+    tr.update(reference="BEST_BID_ONE_TICK_SPREAD" if one_tick else "MID", open_px={s: str(px[s]) for s in SIDES})
+    return px, tr
+
+
 def opening(*, cfg: Mapping[str, Any], book: Any, risk_fn: RiskFn, fee: D = ZERO) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """The flat window's opening: one post-only BUY a side at `opening_prices`, at the largest quantity <=
     open_qty (cent grid) whose window worst case passes `risk_fn`; both or neither."""
-    px, tr = opening_prices(cfg, book, fee)
+    pair_econ = cfg.get("open_admission") == OPEN_ADMISSION_PAIR_ECON
+    px, tr = (opening_prices_pair_econ if pair_econ else opening_prices)(cfg, book, fee)
     if px is None:
         return [], tr
     lo, hi = 1, int(cfg["open_qty"] / CENT)
