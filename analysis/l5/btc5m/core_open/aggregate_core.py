@@ -8,6 +8,7 @@ import os
 import random
 import sys
 
+WAITS = ("W0", "W5", "W10")
 CAPS = ("0.98", "1.00", "1.02", "1.05", "1.10", "1.20", "1.31")
 
 
@@ -62,29 +63,31 @@ def summary(rows, cfg, model, base="BASE"):
             "max_side_usd": max(float(r["held"]["side_usd"]) for r in rs),
             "max_exposure_usd": max(float(r["held"]["exposure_usd"]) for r in rs),
             "max_taker_px": max((float(o[2]) for r in rs for o in r["taker_orders"]), default=None),
+            "recovery_steps": sum(r.get("recovery_steps") or 0 for r in rs),
+            "light_absent_steps": sum(r.get("light_absent_steps") or 0 for r in rs),
             "resv_violations": sum(r["resv_violations"] for r in rs)}
 
 
 def main(d, out=None):
     rows = load(d)
-    cfgs = ["BASE"] + ["CORE|%s" % c for c in CAPS] + ["CORE60|%s" % c for c in CAPS] + ["CORE_LR|%s" % c for c in CAPS]
+    cfgs = ["BASE"] + ["%s|%s" % (w, c) for w in WAITS for c in CAPS] + ["CORE|%s" % c for c in CAPS] + ["CORE60|%s" % c for c in CAPS] + ["CORE_LR|%s" % c for c in CAPS]
     models = sorted({m for _c, m, _s in rows})
     res = {}
     for m in models:
         print("\n== %s  (SIMULATED; net and fees with the taker fee rounded up per order)" % m)
-        print("%-13s %4s %4s %4s %4s %6s %5s %6s %8s %8s %8s %6s %8s %6s %7s" % (
+        print("%-13s %4s %4s %4s %4s %6s %5s %6s %8s %8s %8s %6s %8s %6s %7s %s" % (
             "arm", "open", "2sd", "1leg", "none", "cover", "tk", "fees", "matched", "resid", "resLoss", "net", "se",
-            "diff", "se"))
+            "diff", "se", "absent/recov"))
         for c in cfgs:
             s = summary(rows, c, m)
             if s is None:
                 continue
             res["%s/%s" % (m, c)] = s
-            print("%-13s %4d %4d %4d %4d %3d/%-2d %5d %6.2f %8.3f %8.3f %8.3f %6.3f %8.3f %6.3f %7.3f%s" % (
+            print("%-13s %4d %4d %4d %4d %3d/%-2d %5d %6.2f %8.3f %8.3f %8.3f %6.3f %8.3f %6.3f %7.3f %4d/%-4d%s" % (
                 c, s["opened"], s["two_sided"], s["one_legged"], s["neither_filled"],
                 s["base_one_legged_now_two_sided"], s["base_one_legged"], s["taker_orders"], s["fees_up"],
                 s["matched_pnl"], s["residual_pnl"], s["residual_losses"], s["net"], s["se"], s["diff"],
-                s["diff_se"] or 0, "  ERR %d" % s["errors"] if s["errors"] else ""))
+                s["diff_se"] or 0, s["light_absent_steps"], s["recovery_steps"], "  ERR %d" % s["errors"] if s["errors"] else ""))
     if out:
         with open(out, "w") as fh:
             json.dump(res, fh, indent=1, sort_keys=True)

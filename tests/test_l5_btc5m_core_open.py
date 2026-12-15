@@ -177,3 +177,55 @@ def test_wait_zero_equals_the_rapid_recovery_at_the_same_cap(tmp_path, monkeypat
     b = _run(tmp_path / "b", monkeypatch, SLOW, _core(**{MH.OPEN_CORE_CAP_ENV: "1.12", MH.OPEN_CORE_WAIT_ENV: "0"}))
     for k in ("orders", "cancels", "payoff", "inventory", "fees_usd"):
         assert a[k] == b[k], k
+
+
+# ------------------------------------------------------------------ the maker leg is never left absent
+def _jump(t):
+    """UP fills at 14.5 (0.44). DOWN is buyable inside a 1.05 cap until t=22 (ask ~0.56), then runs away (0.7x)."""
+    if t < 14.5:
+        return E.q("0.46", "0.48")
+    if t < 22:
+        return E.mid_book(0.45)
+    return E.mid_book(0.30)
+
+
+JUMP = dict(path=_jump, hooks=[(14.5, E.fill_open(UP))])
+
+
+def _light_rests(res, t_from, t_to):
+    return {D(str(s["t"])): [p for sd, p in s["open"] if sd == DN] for s in res["steps"]
+            if t_from <= D(str(s["t"])) <= t_to}
+
+
+def test_refused_before_the_cancel_keeps_the_maker_leg(tmp_path, monkeypatch):
+    """The cap / depth / loss / risk checks run BEFORE the withdrawal: while the cross is refused the DOWN opening
+    leg is never cancelled -- it rests at its own price on every step, all window."""
+    res = _run(tmp_path, monkeypatch, SLOW, _core(**{MH.OPEN_CORE_CAP_ENV: "1.00"}))
+    dn = [o for o in res["orders"] if o["kind"] == MH.KIND_OPEN and o["side"] == DN][0]
+    assert not any(f == "CANCEL_PENDING" for _t, f in _fb(res))
+    rests = _light_rests(res, D("15"), D("260"))
+    assert rests and all(dn["price"] in v for v in rests.values()), rests
+    assert _takers(res) == []
+
+
+def test_refused_after_the_cancel_re_rests_through_the_planner(tmp_path, monkeypatch):
+    """The cross is admitted at t=20 (the DOWN leg is withdrawn by exact id: CANCEL_PENDING), the book has run
+    away by the re-price at t=25 (refused: no taker order). On that same step the existing completion planner
+    re-rests the DOWN side as completion rungs at ITS prices (inside the pair ceilings, through risk_fn and the
+    live-order bound) -- the light side is without a resting order for the cancel step only."""
+    res = _run(tmp_path, monkeypatch, JUMP, _core(**{MH.OPEN_CORE_CAP_ENV: "1.05"}))
+    fb = dict(_fb(res))
+    assert fb[D("20")] == "CANCEL_PENDING" and fb[D("25")].startswith("NO_CROSS"), sorted(fb.items())[:8]
+    assert _takers(res) == []
+    dn_open = [o for o in res["orders"] if o["kind"] == MH.KIND_OPEN and o["side"] == DN][0]
+    assert dn_open["state"] == "CANCELLED" and D(dn_open["filled"]) == 0
+    rung = [o for o in res["orders"] if o["side"] == DN and o["sent"] and o["kind"] != MH.KIND_OPEN]
+    assert rung and {o["kind"] for o in rung} == {MH.KIND_RUNG}
+    assert min(D(str(o["t"])) for o in rung) == D("25")
+    #: its price is the completion logic's (heavy 0.44 + rung <= the completion ceiling), never the opening's rule
+    assert all(D("0.44") + D(o["price"]) <= D("0.98") for o in rung)
+    rests = _light_rests(res, D("30"), D("120"))
+    assert rests and all(v for v in rests.values()), rests
+    #: nothing same-side was bought and no limit moved
+    assert not [o for o in res["orders"] if o["side"] == UP and o["sent"] and o["kind"] != MH.KIND_OPEN]
+    assert D(res["inventory"][UP]["qty"]) == D("0.5") and not res["resv_violations"]

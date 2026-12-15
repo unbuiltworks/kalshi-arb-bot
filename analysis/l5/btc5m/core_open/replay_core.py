@@ -11,6 +11,7 @@ Arms (fixed before any result; the caps are the owner's list):
   CORE|<cap>    L5_BTC5M_MH_OPEN_CORE_TAKER=ON, wait 20 s, L5_BTC5M_MH_OPEN_CORE_PAIR_CAP = 0.98 / 1.00 / 1.02 / 1.05 /
                 1.10 / 1.20 / 1.31; per-order max loss unchanged at 0.10 (so at 0.50 shares a cap above 1.20 cannot
                 be used in full: the loss check refuses first)
+  W0|W5|W10|<cap> the same switch with a 0 / 5 / 10 s wait (only when named in L5_CO_ONLY)
   CORE60|<cap>  POST HOC sensitivity: CORE with a 60 s wait (only when named in L5_CO_ONLY)
   CORE_LR|<cap> CORE + the existing last resort when NEITHER leg filled (params taker_pair_last_resort,
                 last_resort_after_s 20; H1 taker pair, its own cap min(cap, 1.06 = its code bound))
@@ -50,12 +51,15 @@ for _c in CAPS:
     _e = dict(C104, **{MH.OPEN_CORE_ENV: "ON", MH.OPEN_CORE_WAIT_ENV: "20", MH.OPEN_CORE_CAP_ENV: _c})
     CONFIGS["CORE|%s" % _c] = (_e, False)
     CONFIGS["CORE_LR|%s" % _c] = (_e, True)
+    #: WAIT GRID (second brief): immediate, 5 s and 10 s waits (CORE|cap is the 20 s wait)
+    for _w in ("0", "5", "10"):
+        CONFIGS["W%s|%s" % (_w, _c)] = (dict(_e, **{MH.OPEN_CORE_WAIT_ENV: _w}), False)
     #: POST HOC sensitivity (added after the first table): the same switch with a 60 s wait
     CONFIGS["CORE60|%s" % _c] = (dict(_e, **{MH.OPEN_CORE_WAIT_ENV: "60"}), False)
 _only = [x for x in (os.environ.get("L5_CO_ONLY") or "").split(",") if x]
 _models = [x for x in (os.environ.get("L5_CO_MODELS") or "THROUGH_L1,QUEUE_L1").split(",") if x]
 ITEMS = [(c, m, w["slug"]) for c in CONFIGS for m in _models for w in RR.WS
-         if (not _only or c in _only) and (_only or not c.startswith(("CORE_LR", "CORE60")))]
+         if (not _only or c in _only) and (_only or not c.startswith(("CORE_LR", "CORE60", "W")))]
 _sh = os.environ.get("L5_CO_SHARD", "0/1").split("/")
 ITEMS = [x for i, x in enumerate(ITEMS) if i % int(_sh[1]) == int(_sh[0])]
 
@@ -99,6 +103,18 @@ def test_replay(tmp_path, monkeypatch, cfg, model, slug):
         m["open_fill_t"] = {s: o.get("first_fill_t") for s, o in opens.items()}
         m["held"] = RO._limits(res)
         m["final"] = {s: inv[s] for s in inv}
+        #: steps on which the window held ONE side only and no order of ours was resting on the other side
+        #: (within 120 s of the opening): the maker leg "left absent"
+        ab = nrec = 0
+        for st in res["steps"]:
+            qs = {k: D(str(v)) for k, v in st["inv"].items()}
+            if m.get("open_t") is None or float(st["t"]) > float(m["open_t"]) + 120:
+                continue
+            one = [k for k in qs if qs[k] > 0 and qs[[x for x in qs if x != k][0]] == 0]
+            if one:
+                nrec += 1
+                ab += not any(sd != one[0] for sd, _p in st["open"])
+        m["recovery_steps"], m["light_absent_steps"] = nrec, ab
         fb = [(s.get("t_in_window_s"), ((s.get("maker_hybrid") or {}).get("fallback") or {}).get("outcome"),
                (((s.get("maker_hybrid") or {}).get("fallback") or {}).get("plan") or {}).get("why"),
                ((s.get("maker_hybrid") or {}).get("last_resort") or {}).get("outcome"))
