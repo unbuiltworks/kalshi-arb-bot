@@ -1,0 +1,7 @@
+#!/bin/sh
+# Private-data guard: refuse to commit real venue order ids, account
+# identifiers, credentials or production execution records.
+# Install (once per clone):  git config core.hooksPath tools/git-hooks
+# Details: docs/SECURITY_EXPOSURE_20261215.md
+root="$(git rev-parse --show-toplevel)" || exit 1
+exec python3 "$root/tools/private_data_guard.py" --staged --root "$root"
