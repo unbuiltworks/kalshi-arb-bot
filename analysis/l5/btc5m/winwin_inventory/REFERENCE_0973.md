@@ -315,10 +315,12 @@ What the four do in the simulation:
 - **Stale-leg re-price.** A resting leg more than 3 ticks behind its target is re-priced. It completed the pair
   in the reversal path where the reference stayed one-sided, and left the oscillating path one-sided where the
   reference completed. Mixed.
-- **Continuous completion.** Re-evaluates the completion every step, capped at a 0.96 pair. In two paths it
-  completed more cheaply; in drop-and-recover it paid 0.67 for a leg the reference got at 0.46.
+- **Continuous completion.** Re-evaluates the completion every step, capped at a 0.96 pair. It completed the
+  low-oscillation path where the reference stayed one-sided and was cheaper in the oscillating path; in
+  drop-and-recover it paid 0.67 for a leg the reference got at 0.46.
 - All four together (REF_DRAFT): one path (flat) ends one-sided at -0.255 worst case where the reference locked
-  +0.010; one path ends with no trade.
+  +0.010; the one-way path ends with no trade, where the
+  reference took a one-sided position (worst case -0.325).
 
 Necessary fix or suppression? They were written after the reference campaign to address one live event (0610z:
 a venue-rejected leg re-placed on a new book while its sibling stayed 18 ticks stale) and the review's
@@ -359,8 +361,8 @@ Under the recommended configuration no code path can send a taker order. Three g
    `L5_BTC5M_RECOVERY_TAKER` absent (needs `YES`, 1775); `L5_BTC5M_TAKER_OPEN` absent (6298);
    the hybrid's opening and cycle fallbacks need the hybrid `YES` and their own `YES` (6246-6278).
 
-The seed module itself can only propose post-only orders (its module contract). In all runs above, 0 of 558
-simulated sends were non-post-only.
+The seed module itself can only propose post-only orders (its module contract). Across all 19 simulated runs, 0 of
+1,506 sends were non-post-only.
 
 ## 4. Arm
 
