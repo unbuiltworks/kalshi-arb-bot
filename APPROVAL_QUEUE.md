@@ -593,3 +593,9 @@ Account figures are kept out of this public file and are in the private session 
 - Lesson: disarm the lane (and confirm the new deployment is running) BEFORE the watchdog expiry, not after.
 - Fills (venue-confirmed, unsettled at close): 1420z, 1425z, 1430z, 1435z, 1445z (Win-Win +0.125 both outcomes), 1500z (partial window; ledger from steps, no session report). Worst-case sum across windows −0.88; best-case +2.32. Settlement to be audited.
 - Next: candidate 64a31756 (F1–F4 + pre-decision account read). Owner added explicit end-to-end acceptance criteria (two-sided open, opening recovery, repeated pairs, profit protection, reservation release). E2E acceptance harness in progress on dev/l5-btc5m-e2e-acceptance; completion-priority on dev/l5-btc5m-completion-priority. 15:30Z start withdrawn; earliest safe start depends on E2E results and the halt reset.
+
+## 2026-12-15 15:22Z — halt reset executed (owner-approved, watchdog 6a38acb0)
+- One-time boot reset, deployment c54ba660. Cleared 15:21:07Z; reviewed latch digest matched (reason BTC5M_CAMPAIGN_HARD_EXPIRY). Reset id spent.
+- Machine-verified at clear: venue 0 working orders, 0 positions; registries (Sports probe, BTC5m lane, publisher) all readable, 0 live orders, submission_disabled true.
+- Reset gates disarmed afterwards (AT_BOOT=NO, confirm/expect/reason/attest/who emptied, INSPECT=YES). Watchdog sweeping, heartbeat halt false, open_orders 0.
+- Nothing armed. Watchdog BTC5m expiry still 15:00Z (passed) until the next approved arming sets it.
