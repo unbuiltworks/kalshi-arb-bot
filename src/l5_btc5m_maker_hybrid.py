@@ -277,6 +277,76 @@ def open_ref_bid_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(OPEN_REF_BID_ENV) or "").strip() == "ON"
 
 
+#: OPENING ADMISSION v2 (2026-12-15; every switch default OFF / unset -> the cfg is byte-identical and the opening
+#: is admitted exactly as before: both mids inside open_band, t <= open_by_s).
+#:   L5_BTC5M_MH_OPEN_ADMISSION   "BAND" (= today) | "PAIR_COST": no fixed band; an opening is admitted when the
+#:                                fitted maker pair (each side at its reference - open_ticks_below, shaded to the
+#:                                unchanged pair_ceiling, never at/above the ask, >= 0.01) passes, the one-leg worst
+#:                                case passes risk_fn (unchanged), and the recorded-data completion table says
+#:                                P(complete) x pair edge - (1 - P) x E[one-leg loss] > 0 (`pair_cost_admit`).
+#:   L5_BTC5M_MH_OPEN_BAND_LO / _HI  cent-grid overrides of open_band (0.05 <= lo < hi <= 0.95).
+#:   L5_BTC5M_MH_OPEN_BY_S        integer override of open_by_s inside the existing 0..240 bound.
+#: Anything set but unreadable makes the whole cfg INVALID (fail closed: nothing new is placed).
+OPEN_ADMISSION_ENV = "L5_BTC5M_MH_OPEN_ADMISSION"
+OPEN_BAND_LO_ENV, OPEN_BAND_HI_ENV = "L5_BTC5M_MH_OPEN_BAND_LO", "L5_BTC5M_MH_OPEN_BAND_HI"
+OPEN_BY_S_ENV = "L5_BTC5M_MH_OPEN_BY_S"
+#: OPENING STATE MACHINE (owner requirement 2026-12-15; exact "ON"; default OFF):
+#:   OPENING -> OPENING_RECOVERY (an opening leg filled, the other not) -> ACCUMULATION (only once the opening's
+#:   two-sided acquisition is confirmed complete: the window's inventory balanced with both sides > 0).
+#: Recovery is evaluated at once on a confirmed opening fill (no move/wait trigger) as a bounded marketable LIMIT
+#: (limit <= cap price, <= the existing slippage ticks past the ask; remainder cancelled by exact id), and its
+#: deadline counts from the opening's placement: min(placed_t + fallback_deadline_s, ladder_until_s).
+#: In OPENING and OPENING_RECOVERY no same-side purchase is made (no ladder-down, no extend, no initiation); the
+#: opening fallback is never handed over because of a ladder fill; recovery uses its own allowance
+#: (L5_BTC5M_MH_OPEN_RECOVERY_PAIR_CAP / _MAX_LOSS_USD, default the approved 0.98 / 0.10, never above the existing
+#: fallback terms), separate from the accumulation pair ceilings. Executor side: `l5_btc5m_execution`.
+OPEN_STATES_ENV = "L5_BTC5M_MH_OPEN_STATES"
+OPEN_RECOVERY_CAP_ENV = "L5_BTC5M_MH_OPEN_RECOVERY_PAIR_CAP"
+OPEN_RECOVERY_LOSS_ENV = "L5_BTC5M_MH_OPEN_RECOVERY_MAX_LOSS_USD"
+OPEN_RECOVERY_CAP_MAX = D("1.12")
+ST_OPENING, ST_RECOVERY, ST_ACCUM = "OPENING", "OPENING_RECOVERY", "ACCUMULATION"
+
+
+def open_states_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(OPEN_STATES_ENV) or "").strip() == "ON"
+
+
+def _open_v2(env: Mapping[str, str], out: Dict[str, Any]) -> bool:
+    """Apply the opening-admission / state-machine env overrides to `out`. False = INVALID. Keys are only added
+    when a switch is set, so the default cfg is unchanged."""
+    adm = (env.get(OPEN_ADMISSION_ENV) or "").strip()
+    if adm:
+        if adm not in ("BAND", "PAIR_COST"):
+            return False
+        if adm == "PAIR_COST":
+            out["open_admission"] = "PAIR_COST"
+    lo_r, hi_r = (env.get(OPEN_BAND_LO_ENV) or "").strip(), (env.get(OPEN_BAND_HI_ENV) or "").strip()
+    if lo_r or hi_r:
+        lo = _dec(lo_r) if lo_r else out["open_band"][0]
+        hi = _dec(hi_r) if hi_r else out["open_band"][1]
+        if lo is None or hi is None or lo % CENT or hi % CENT or not D("0.05") <= lo < hi <= D("0.95"):
+            return False
+        out["open_band"] = [lo, hi]
+    by = (env.get(OPEN_BY_S_ENV) or "").strip()
+    if by:
+        if not by.isdigit() or not 0 < int(by) < 240:
+            return False
+        out["open_by_s"] = int(by)
+    if open_states_on(env):
+        out["open_states"] = True
+        cap = _dec((env.get(OPEN_RECOVERY_CAP_ENV) or "0.98").strip())
+        loss = _dec((env.get(OPEN_RECOVERY_LOSS_ENV) or "0.10").strip())
+        #: the opening allowance can only be the approved terms or tighter
+        #: study range (owner, OFFLINE only): 0.98 (today's approved term, the default) .. 1.12
+        if cap is None or cap % CENT or not D("0.80") <= cap <= OPEN_RECOVERY_CAP_MAX:
+            return False
+        if loss is None or loss % CENT or not ZERO < loss <= D("0.10"):
+            return False
+        out["open_recovery_pair_cap"], out["open_recovery_max_loss_usd"] = cap, loss
+    return True
+
+
 def config(env: Optional[Mapping[str, str]] = None) -> Any:
     """None when the flag is not exactly YES; INVALID; or the params dict (defaults filled)."""
     env = os.environ if env is None else env
@@ -364,6 +434,8 @@ def config(env: Optional[Mapping[str, str]] = None) -> Any:
     #: dynamic adds are counted beyond an explicit ld_max_adds (null already means no count limit)
     if out["ld_dynamic"] and out["ld_max_adds"] is None:
         return INVALID
+    if not _open_v2(env, out):
+        return INVALID
     return out
 
 
@@ -391,6 +463,19 @@ def fallback_cfg(cfg: Mapping[str, Any]) -> Dict[str, Any]:
             #: all-in: heavy ACTUAL avg (incl. fees) + light limit + the light leg's worst taker fee per share
             #: the fallback only completes the opening (exposure-reducing): up to the completion ceiling
             "pair_ceiling_all_in": cfg.get("completion_ceiling", cfg["pair_ceiling"])}
+
+
+def fallback_cfg_for(cfg: Mapping[str, Any]) -> Dict[str, Any]:
+    """`fallback_cfg`, or with the opening state machine ON the opening recovery's OWN allowance (separate from
+    the accumulation pair ceilings; default the approved 0.98 all-in / $0.10), never above the existing terms."""
+    out = fallback_cfg(cfg)
+    if cfg.get("open_states"):
+        #: NOT clamped by completion_ceiling (owner, 2026-12-15): the initial acquisition has its own all-in cap;
+        #: the per-order loss stays inside the existing fallback_max_loss_usd and every window/campaign limit
+        out = {"pair_cap": cfg["open_recovery_pair_cap"],
+               "max_open_loss_usd": min(out["max_open_loss_usd"], cfg["open_recovery_max_loss_usd"]),
+               "pair_ceiling_all_in": cfg["open_recovery_pair_cap"]}
+    return out
 
 
 def pair_cap(cfg: Mapping[str, Any]) -> D:
@@ -583,18 +668,62 @@ def opening_prices_bid(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tupl
 
 
 def opening_prices_for(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tuple[Optional[Dict[str, D]], Dict[str, Any]]:
-    """The opening price rule in force: `opening_prices` (unchanged) unless L5_BTC5M_MH_OPEN_REF_BID=ON."""
+    """The opening price rule in force: `opening_prices` (unchanged) unless L5_BTC5M_MH_OPEN_REF_BID=ON.
+    PAIR_COST admission (default OFF): no fixed band -- every other check of the rule in force is unchanged."""
+    if cfg.get("open_admission") == "PAIR_COST":
+        cfg = dict(cfg, open_band=[ZERO, ONE])
     if cfg.get("open_ref_bid"):
         return opening_prices_bid(cfg, book, fee)
     return opening_prices(cfg, book, fee)
 
 
-def opening(*, cfg: Mapping[str, Any], book: Any, risk_fn: RiskFn, fee: D = ZERO) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+#: PAIR_COST admission's completion table (analysis/l5/btc5m/open_admission_v2, recorded 2026-12-10 23:20 ->
+#: 12-11 07:00Z, 91 windows, THROUGH fill model, maker completion at the pair ceiling; SIMULATED/REPLAY):
+#: (abs(UP mid - 0.5) upper edge, time-remaining lower edge s) -> (P(complete | a leg filled), E[one-leg loss $
+#: per 0.50 shares]). Signed settled one-leg P&L, Beta(1,1) / one prior observation shrunk.
+OPEN_EV_TABLE: Tuple[Tuple[D, int, D, D], ...] = (
+    (D("0.10"), 240, D("0.88"), D("0.23")), (D("0.10"), 180, D("0.85"), D("0.23")),
+    (D("0.10"), 120, D("0.80"), D("0.23")), (D("0.10"), 0, D("0.78"), D("0.22")),
+    (D("0.20"), 240, D("0.86"), D("0.22")), (D("0.20"), 180, D("0.81"), D("0.24")),
+    (D("0.20"), 120, D("0.81"), D("0.22")), (D("0.20"), 0, D("0.71"), D("0.16")),
+    (D("0.30"), 240, D("0.82"), D("0.15")), (D("0.30"), 180, D("0.71"), D("0.17")),
+    (D("0.30"), 120, D("0.80"), D("0.16")), (D("0.30"), 0, D("0.72"), D("0.13")),
+    (D("0.50"), 240, D("0.75"), D("0.19")), (D("0.50"), 180, D("0.78"), D("0.09")),
+    (D("0.50"), 120, D("0.60"), D("0.04")), (D("0.50"), 0, D("0.64"), D("0.04")))
+
+
+def pair_cost_admit(cfg: Mapping[str, Any], book: Any, px: Mapping[str, D], fee: D,
+                    remaining_s: Optional[D]) -> Tuple[bool, Dict[str, Any]]:
+    """EV(complete) - P(one-leg) x one-leg loss > 0 for the fitted opening pair, per 0.50 shares (scale-free
+    sign). Unknown time or book: refused."""
+    qs = quotes(book)
+    if qs is None or remaining_s is None:
+        return False, {"why": "STATE_UNKNOWN"}
+    sk = abs(qs[UP]["mid"] - D("0.5"))
+    p_c, loss = D("0"), D("0.25")
+    for edge, t_lo, pc, ll in OPEN_EV_TABLE:
+        if sk <= edge and remaining_s >= t_lo:
+            p_c, loss = pc, ll
+            break
+    pair = px[UP] + px[DOWN] + 2 * fee
+    gain = (ONE - pair) * D("0.50")
+    ev = p_c * gain - (ONE - p_c) * loss
+    return ev > 0, {"skew": str(sk), "remaining_s": str(remaining_s), "p_complete": str(p_c),
+                    "one_leg_loss": str(loss), "pair_all_in": str(pair), "ev_usd": str(ev.quantize(D("0.0001")))}
+
+
+def opening(*, cfg: Mapping[str, Any], book: Any, risk_fn: RiskFn, fee: D = ZERO,
+            remaining_s: Optional[D] = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """The flat window's opening: one post-only BUY a side at `opening_prices`, at the largest quantity <=
     open_qty (cent grid) whose window worst case passes `risk_fn`; both or neither."""
     px, tr = opening_prices_for(cfg, book, fee)
     if px is None:
         return [], tr
+    if cfg.get("open_admission") == "PAIR_COST":
+        ok_, adoc = pair_cost_admit(cfg, book, px, fee, remaining_s)
+        tr["pair_cost_admission"] = adoc
+        if not ok_:
+            return [], dict(tr, why="OPEN_PAIR_COST_EV")
     lo, hi = 1, int(cfg["open_qty"] / CENT)
     best, last = None, None
     while lo <= hi:
@@ -857,7 +986,8 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
                fee: D, initiate_ok: bool, remaining_s: Optional[D], slots: int, risk_fn: RiskFn,
                keep: List[Dict[str, Any]], ld_adds: int = 0,
                heavy_lots: Optional[List[Tuple[D, D]]] = None, dyn_state: Optional[Mapping[str, Any]] = None,
-               credited_reward_per_share: D = ZERO) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+               credited_reward_per_share: D = ZERO, no_same_side: Optional[str] = None
+               ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """CYCLE mode: the wanted NEW legs beside `keep` (legs kept regardless), and the refused alternatives.
 
     BALANCED: an initiating pair (both or none). IMBALANCED (heavy side H holds U unmatched at FIFO avg a):
@@ -923,7 +1053,11 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
     tr["ld_adds"] = int(ld_adds)
     tr["ld_max_adds"] = mx
     dyn_add = False
-    if not ld_time:
+    if no_same_side:
+        #: OPENING STATE MACHINE (default OFF; None = unchanged): no same-side add before the opening completes
+        ld_time = False
+        tr["refused"].append({"action": "LADDER_DOWN", "why": no_same_side})
+    elif not ld_time:
         tr["refused"].append({"action": "LADDER_DOWN", "why": "CUTOFF_OR_REMAINING_TIME"})
     elif mx is not None and ld_adds >= mx and cfg.get("ld_dynamic") \
             and ld_adds < mx + cfg["ld_dynamic_max_adds"]:

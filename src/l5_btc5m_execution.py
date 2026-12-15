@@ -7285,14 +7285,24 @@ class Btc5mExecutor:
                     tr["why"] = "UNRELATED_RESIDUAL:%s" % res_why
                 else:
                     want, otr = MH.opening(cfg=mcfg, book=bk, risk_fn=risk_fn,
-                                           fee=f or ZERO)
+                                           fee=f or ZERO,
+                                           remaining_s=D("300") - t)
                     tr["opening"] = otr
         else:
             cyc = mcfg["ladder_mode"] == "CYCLE"
+            #: OPENING STATE MACHINE (L5_BTC5M_MH_OPEN_STATES=ON; default
+            #: OFF -> None, every line below unchanged)
+            ost = (self._mh_open_state(market)
+                   if mcfg.get("open_states") else None)
+            in_open = ost in (MH.ST_OPENING, MH.ST_RECOVERY)
+            if ost is not None:
+                tr["open_state"] = ost
             #: the opening's own legs are kept (patience) -- in CYCLE mode
             #: only while the taker fallback manages the opening
             keep = [dict(k) for k in own if k["open"]
-                    and (not cyc or MH.fallback_on())]
+                    and (not cyc or MH.fallback_on()
+                         or (in_open and (ost == MH.ST_OPENING
+                                          or k["side"] == self._mh_heavy(st_))))]
             initiate_ok = t is not None and 0 <= t <= D(mcfg["ladder_until_s"])
             pl = MH.pair_ledger(self._mh_lots(market))
             open_px = {}
@@ -7316,6 +7326,7 @@ class Btc5mExecutor:
                     remaining_s=(None if t is None else D("300") - t),
                     slots=slots, risk_fn=risk_fn, keep=keep,
                     ld_adds=self._mh_ld_adds(market),
+                    **({"no_same_side": ost} if in_open else {}),
                     heavy_lots=None if not any(
                         pl["unmatched"][s_]["qty"] >= MH.MIN_QTY
                         for s_ in C.SIDES) else pl["open_lots"][max(
@@ -7347,6 +7358,19 @@ class Btc5mExecutor:
                                      risk_fn=risk_fn)
                 ltr.update(ctr, slots_free=slots)
                 tr["ladder"] = ltr
+            if in_open:
+                #: OPENING / OPENING_RECOVERY: no same-side purchase -- no
+                #: ladder-down, extend or initiation; only light-side
+                #: completions of the held opening shares
+                hv = self._mh_heavy(st_)
+                drop = [w for w in new if ost == MH.ST_OPENING or hv is None
+                        or w["side"] == hv or w["kind"] not in (
+                            MH.KIND_RUNG, MH.KIND_COMPLETE)]
+                if drop:
+                    tr["open_state_dropped"] = [
+                        {"side": w["side"], "price": _s(w["price"]),
+                         "kind": w["kind"]} for w in drop]
+                new = [w for w in new if w not in drop]
             #: PATIENCE: a resting non-opening bid within reprice_ticks of a
             #: wanted one is kept at its own price instead
             spare = [k for k in own if k not in keep]
@@ -7439,6 +7463,39 @@ class Btc5mExecutor:
         tr["want"] = [{"side": w["side"], "price": _s(w["price"]),
                        "qty": _s(w["qty"]), "kind": w["kind"]} for w in want]
         return want, {"maker_hybrid": tr}
+
+    @staticmethod
+    def _mh_heavy(st_: Mapping[str, Any]) -> Optional[str]:
+        q_ = st_.get("qty") or {}
+        u_, d_ = q_.get(C.UP) or ZERO, q_.get(C.DOWN) or ZERO
+        if abs(u_ - d_) < MIN_QTY:
+            return None
+        return C.UP if u_ > d_ else C.DOWN
+
+    def _mh_open_state(self, market: str) -> Optional[str]:
+        """OPENING STATE MACHINE (L5_BTC5M_MH_OPEN_STATES=ON only). None when
+        the window has no maker opening. OPENING: opening placed, nothing
+        filled. OPENING_RECOVERY: some fill, the opening's two-sided
+        acquisition not yet confirmed complete. ACCUMULATION: once the
+        window's inventory has been balanced with both sides > 0 (latched on
+        the opening rows as `mh_open_complete`, durable in the ledger)."""
+        from src import l5_btc5m_winwin_seed as WW
+        MH = _MH()
+        rows = [(c_, r) for c_, r in self._taker_open_rows(market)
+                if r.get("reason") == WW.REASON and r.get("open_pair")]
+        if not rows:
+            return None
+        if any(r.get("mh_open_complete") for _c, r in rows):
+            return MH.ST_ACCUM
+        inv = self.inventory(market)
+        u_, d_ = inv[C.UP]["qty"], inv[C.DOWN]["qty"]
+        if u_ > 0 and d_ > 0 and abs(u_ - d_) < MIN_QTY:
+            for c_, _r in rows:
+                self._ledger["orders"][c_]["mh_open_complete"] = True
+            return MH.ST_ACCUM
+        if u_ > 0 or d_ > 0:
+            return MH.ST_RECOVERY
+        return MH.ST_OPENING
 
     def _mh_last_resort(self, market: str, now: Optional[dt.datetime],
                         t_in_window_s: Any, report: Dict[str, Any],
@@ -7641,8 +7698,16 @@ class Btc5mExecutor:
         if not opening:
             return out("NO_OPENING")
         fbids = {c_ for c_, _r in fb}
-        if any((_dec(r.get("filled_qty")) or ZERO) > 0
+        _ost = (self._mh_open_state(market)
+                if mcfg.get("open_states") else None)
+        if _ost is not None:
+            tr["open_state"] = _ost
+        if _ost == _MH().ST_ACCUM:
+            return out("HANDED_OVER:OPENING_COMPLETE")
+        if _ost is None and any((_dec(r.get("filled_qty")) or ZERO) > 0
                and c_ not in opening and c_ not in fbids for c_, r in rows):
+            #: (with the opening state machine ON a ladder fill never hands
+            #: the opening recovery over: recovery has absolute priority)
             return out("HANDED_OVER:LADDER_ACTIVE")
         inv = self.inventory(market)
         q = {s_: inv[s_]["qty"] for s_ in C.SIDES}
@@ -7670,7 +7735,18 @@ class Btc5mExecutor:
         t = _dec(t_in_window_s)
         if t is None or t < 0:
             return out("REFUSED:WINDOW_TIME_UNREADABLE")
-        if t > D(mcfg["fallback_deadline_s"]):
+        if mcfg.get("open_states"):
+            #: deadline from the opening's own placement, never past the
+            #: window's add cutoff
+            _pt = [_dec(r.get("mh_placed_t")) for c_, r in rows
+                   if c_ in opening and r.get("mh_placed_t") is not None]
+            _t0 = min([x for x in _pt if x is not None] or [ZERO])
+            _dl = min(_t0 + D(mcfg["fallback_deadline_s"]),
+                      D(mcfg["ladder_until_s"]))
+            tr["deadline_s"] = _s(_dl)
+            if t > _dl:
+                return out("HANDED_OVER:PAST_DEADLINE")
+        elif t > D(mcfg["fallback_deadline_s"]):
             return out("HANDED_OVER:PAST_DEADLINE")
         if attempts >= 1 + mcfg["fallback_retries"]:
             return out("HANDED_OVER:RETRIES_EXHAUSTED")
@@ -7703,6 +7779,10 @@ class Btc5mExecutor:
             cfg=mcfg, book=bk, light=lt, elapsed_s=elapsed, resting_px=[
                 _dec(r.get("price")) for _c, r in light_rest
                 if _dec(r.get("price")) is not None])
+        if mcfg.get("open_states") and not trig:
+            #: RAPID RECOVERY: evaluated on the confirmed opening fill itself
+            trig = True
+            tdoc = dict(tdoc, by_rapid=True)
         ev: Dict[str, Any] = dict(tdoc, heavy=h, light=lt,
                                   gap=_s(q[h] - q[lt]),
                                   heavy_avg=_s(inv[h]["cost"] / q[h]),
@@ -7721,7 +7801,7 @@ class Btc5mExecutor:
         tr["fee_coef"] = str(coef)
         tr["fee_coef_market"] = (None if bk.get("fee_coefficient") is None
                                  else str(bk.get("fee_coefficient")))
-        fcfg = MH.fallback_cfg(mcfg)
+        fcfg = MH.fallback_cfg_for(mcfg)
         skip = {c_ for c_, _r in light_rest}
 
         def risk_ok(legs: List[Any]) -> Tuple[bool, Any]:
