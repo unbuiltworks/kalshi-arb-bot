@@ -2183,6 +2183,13 @@ def _MH() -> Any:
     return _m
 
 
+def _CPM() -> Any:
+    #: COMPLETION PRIORITY / EXTEND PROFIT GUARD / RESERVATION PRE-CHECK
+    #: (src/l5_btc5m_completion_priority.py; every switch default OFF)
+    from src import l5_btc5m_completion_priority as _m
+    return _m
+
+
 def taker_completion_allowed(default: bool = False) -> bool:
     """Whether a COMPLETION may cross the spread. Explicit YES only, and
     this is still only one of three gates."""
@@ -5044,6 +5051,30 @@ class Btc5mExecutor:
         if _why is not None:
             return refuse(_why[0], client_order_id=coid,
                           **({} if _why[1] is None else {"detail": _why[1]}))
+        if _CPM().any_on():
+            #: COMPLETION PRIORITY / EXTEND PROFIT GUARD / PRE-CHECK (each
+            #: default OFF; src/l5_btc5m_completion_priority.py). Side-effect
+            #: free and BEFORE the claim, so nothing here spends a ticket.
+            _cap, _cpr, _cpe = self._completion_priority(
+                market, [(side, qty, price, intent.get("post_only"))],
+                _cap, now)
+            report["exposure"]["completion_priority"] = _cpe
+            if _cpr is not None:
+                return refuse(_cpr, client_order_id=coid, detail=_cpe)
+            if _CPM().precheck_on():
+                _snap = RESV.snapshot()
+                if not _snap.get("ok"):
+                    return refuse("SHARED_RESERVATION:%s" % _snap.get("reason"),
+                                  client_order_id=coid,
+                                  detail={"precheck": True})
+                if coid not in _snap["holds"] \
+                        and _snap["usd"] + notional > _cap:
+                    return refuse("SHARED_RESERVATION:RESERVATION_WOULD_EXCEED_CAP",
+                                  client_order_id=coid,
+                                  detail={"precheck": True,
+                                          "aggregate_usd": _s(_snap["usd"]),
+                                          "adding": _s(notional),
+                                          "cap_usd": _s(_cap)})
         #: THE CLAIM COMES AFTER EVERY SIDE-EFFECT-FREE GUARD (exec
         #: hygiene, 2026-12-10). Observed live: once the campaign loss halt
         #: was exhausted, each step's refused opening still consumed one
@@ -9733,6 +9764,88 @@ class Btc5mExecutor:
                      "pending_worst_case_usd": _s(_pw)})
         return _cap, None
 
+    def _completion_priority(self, market: str, legs: List[Any],
+                             base_cap: Any, now: Optional[dt.datetime]
+                             ) -> Tuple[Any, Optional[str], Dict[str, Any]]:
+        """(cap, refusal, evidence) for a candidate set of BUY legs
+        [(side, qty, price, post_only)] under the completion-priority
+        switches (src/l5_btc5m_completion_priority.py, all default OFF).
+
+        Side-effect free. It can RAISE the cap only for an order that
+        completes unmatched inventory and strictly raises the market's
+        worst-case payoff (fills, fees, every outstanding order), only up
+        to the envelope's gross aggregate cap, and only when this market's
+        worst-case loss after it plus every other shared hold (at gross)
+        fits the loss-derived cap. Every other order's cap can only fall.
+        Any unreadable state: the base cap (priority) / refusal (guard)."""
+        CP = _CPM()
+        ev: Dict[str, Any] = {"base_cap_usd": _s(base_cap)}
+        pon, gon = CP.priority_on(), CP.guard_on()
+        if not (pon or gon):
+            return base_cap, None, ev
+        from src import l5_btc5m_profit_lock as PL
+        st_ = self._profit_lock_state(market)
+        if not st_.get("ok"):
+            ev["state"] = (st_.get("detail") or {}).get("why")
+            if gon:
+                return None, CP.GUARD_UNREADABLE, ev
+            ev["priority"] = "NO_LIFT:STATE_UNREADABLE"
+            return base_cap, None, ev
+        try:
+            cand = [(sd, _dec(q), _dec(px),
+                     PL.order_fee(_dec(q), _dec(px), po, st_["cfg"]))
+                    for sd, q, px, po in legs]
+            if any(c[1] is None or c[2] is None or c[3] is None
+                   for c in cand):
+                raise ValueError("CANDIDATE_UNREADABLE")
+            c = CP.classify(st_["qty"], st_["cost"], st_["pending"], cand)
+        except Exception as exc:                               # noqa: BLE001
+            ev["state"] = "ERROR:%s" % type(exc).__name__
+            if gon:
+                return None, CP.GUARD_UNREADABLE, ev
+            ev["priority"] = "NO_LIFT:STATE_UNREADABLE"
+            return base_cap, None, ev
+        ev.update(kind=c["kind"], worst_before=_s(c["worst_before"]),
+                  worst_after=_s(c["worst_after"]),
+                  worst_if_filled=_s(c["worst_if_filled"]),
+                  locked_profit=_s(c["locked_profit"]))
+        if gon:
+            g = CP.guard_verdict(st_["qty"], st_["cost"], st_["pending"],
+                                 cand, CP.guard_retain())
+            ev["guard"] = g.get("detail")
+            if not g.get("ok"):
+                return None, g.get("reason"), ev
+        if not pon:
+            return base_cap, None, ev
+        gross = RESV.MAX_AGGREGATE_USD
+        _env = PMODE.envelope(now=now)
+        if _env.get("ok"):
+            _g = _dec(_env["scope"].get("max_aggregate_usd"))
+            if _g is None:
+                ev["priority"] = "NO_LIFT:GROSS_UNREADABLE"
+                return base_cap, None, ev
+            gross = min(gross, _g)
+        others = None
+        if c["kind"] == CP.COMPLETION:
+            snap = RESV.snapshot()
+            if snap.get("ok"):
+                mine = {k for k, r in self._ledger["orders"].items()
+                        if r.get("market") == market}
+                own = sum(((h.get("usd") or ZERO)
+                           for k, h in snap["holds"].items()
+                           if k in mine and h.get("lane") == STRATEGY), ZERO)
+                others = snap["usd"] - own
+        headroom = CP.completion_headroom(st_["qty"], st_["cost"],
+                                          st_["pending"])
+        cap, why = CP.priority_cap(
+            kind=c["kind"], base_cap=base_cap, gross_cap=gross,
+            worst_after=c["worst_after"], others_held=others,
+            headroom=headroom)
+        ev.update(priority=why, gross_cap_usd=_s(gross),
+                  headroom_usd=_s(headroom), cap_usd=_s(cap),
+                  others_held_usd=None if others is None else _s(others))
+        return cap, None, ev
+
     def _winwin_set_precheck(self, market: str, now: Optional[dt.datetime],
                              legs: List[Dict[str, Any]], lims: Dict[str, Any],
                              f: Any, cfg: Dict[str, Any],
@@ -9774,6 +9887,14 @@ class Btc5mExecutor:
         if why is not None:
             return {"ok": False, "why": "SHARED_RESERVATION",
                     "reason": why[0]}
+        if _CPM().priority_on() or _CPM().guard_on():
+            #: completion priority (default OFF): the SAME cap `_place`
+            #: would compute for this whole set
+            cap, _cpr, _ = self._completion_priority(
+                market, [(w["side"], w["qty"], w["price"], True)
+                         for w in legs], cap, now)
+            if _cpr is not None:
+                return {"ok": False, "why": "PROFIT_GUARD", "reason": _cpr}
         agg = RESV.aggregate()
         if not agg.get("ok"):
             return {"ok": False, "why": "SHARED_RESERVATION",
