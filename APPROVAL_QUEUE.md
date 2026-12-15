@@ -1,4 +1,12 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 12:10Z
+# Owner approval queue (consolidated) — updated 2026-12-15 13:45Z
+
+## Current state (2026-12-15 13:45Z) — campaign btc5m-c99-20261215-1400z ARMED on e652c6f5; Sports locked
+
+- 13:00Z campaign btc5m-c98-20261215-1300z stopped early: every window sat out with CAMPAIGN_LEDGER_NOT_RECONCILED (lane ledger vs account bound on 0240z). Disarmed 13:07Z; no orders sent.
+- Fix e652c6f500c9930b039d594978772bd846b6fadd (branch dev/l5-btc5m-recon-accept-bound): owner-named markets whose account figure is the more conservative one reconcile. Full regression: failing set identical to 0c14ada3.
+- Owner approved e652c6f5 for 14:00-16:00Z (24 windows). Validated disarmed, watchdog hard expiry 16:00Z, armed 13:40Z; pre-arm checks ARM_OK; only pre-window blockers remain.
+- In parallel (offline, off by default): CYCLE F1 ladder 8023192d, F2 wake e88833f1, F3 taker a3f32458, F4 partial recovery fb8d55e8; integration branch dev/l5-btc5m-cycle-f1234 in regression.
+
 
 ## Current state (2026-12-15 12:45Z) — campaign btc5m-c98-20261215-1300z ARMED on 0c14ada3; Sports locked
 
