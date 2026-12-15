@@ -586,3 +586,10 @@ Account figures are kept out of this public file and are in the private session 
 - Account: publisher 4ffc5306, snapshot 17:06Z RESERVED, no reasons/alerts, equity baseline cleared; only reserve 0150z -0.16 (owner accepted worst case, kept deducted).
 - Reserve allowlist release 82a8b193f (off by default) merged into 558a5200; activation needs owner approval of pin.
 - Watchdog clean (0 open orders). Nothing armed or deployed. No new research per owner direction.
+
+## 2026-12-15 15:10Z — campaign btc5m-c99 (e652c6f5) closed early at 15:00Z; HALT LATCHED
+- Close: owner asked to close at 15:00Z. Watchdog expiry was set to 15:00Z; the lane's disarm redeploy started late (15:01Z). The old process placed a 1500z order at 15:00:46 that the watchdog could not cancel in time → account halt BTC5M_CAMPAIGN_HARD_EXPIRY / LATE_SUBMISSION_NOT_CANCELLED latched 15:00:52Z. The lane cancelled that order at 15:00:58 under the halt.
+- Now: lane disarmed (22d6b254 SUCCESS); watchdog sweeps show 0 open orders, 0 unverified. Halt remains latched until the owner-gated boot reset. No campaign can start before it is cleared.
+- Lesson: disarm the lane (and confirm the new deployment is running) BEFORE the watchdog expiry, not after.
+- Fills (venue-confirmed, unsettled at close): 1420z, 1425z, 1430z, 1435z, 1445z (Win-Win +0.125 both outcomes), 1500z (partial window; ledger from steps, no session report). Worst-case sum across windows −0.88; best-case +2.32. Settlement to be audited.
+- Next: candidate 64a31756 (F1–F4 + pre-decision account read). Owner added explicit end-to-end acceptance criteria (two-sided open, opening recovery, repeated pairs, profit protection, reservation release). E2E acceptance harness in progress on dev/l5-btc5m-e2e-acceptance; completion-priority on dev/l5-btc5m-completion-priority. 15:30Z start withdrawn; earliest safe start depends on E2E results and the halt reset.
