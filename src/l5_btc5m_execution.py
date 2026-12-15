@@ -3087,6 +3087,89 @@ def mh_init_prevalidate_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(MH_INIT_PREVALIDATE_ENV) or "").strip() == "ON"
 
 
+#: CYCLE INITIATING PAIR PARTIAL-EXECUTION RECOVERY (feature 4, 2026-12-15;
+#: default OFF -- unset or anything but exactly "ON" leaves every path
+#: byte-identical). The initiating pair (MH_INIT) is planned "both or none",
+#: but at execution one leg can be accepted while the other is refused,
+#: rejected or UNCERTAIN, and the accepted leg can fill (wholly or partly)
+#: before it is withdrawn. With L5_BTC5M_MH_INIT_PARTIAL_RECOVERY=ON:
+#:   DETECT     an MH_INIT pair whose send outcome is asymmetric (deferred
+#:              pre-validated path or the sequential set loop);
+#:   CANCEL     every accepted leg is withdrawn by EXACT order id through the
+#:              existing `_cancel` (cancel, then exact-id re-read; a fill
+#:              that beat the cancel is booked by that re-read);
+#:   RECONCILE  every order of the pair is re-read by exact id; until EVERY
+#:              one is venue-terminal (FILLED / CANCELLED) the recovery HOLDS:
+#:              nothing new is placed in the market, and an order whose state
+#:              is unknown (cancel unconfirmed, refused, UNCERTAIN, no venue
+#:              id) stays OPEN in the ledger, so its full remaining quantity
+#:              stays reserved and counted as filling in every worst case;
+#:   REPLAN     once reconciled, the TRUE filled inventory is re-derived from
+#:              the durable ledger and, if it holds unmatched shares, the
+#:              Win-Win step is re-run immediately (once) with the maker
+#:              hybrid restricted to exposure-reducing COMPLETION RUNGS
+#:              (MH_RUNG / MH_COMPLETE): post-only, at or below the light
+#:              best bid, priced by `cycle_plan` under pair_ceiling (relief
+#:              to completion_ceiling on the top rung only, as configured),
+#:              every `_place` gate unchanged. No taker, no crossing, no
+#:              initiation, no ladder-down in the recovery replan. Flat ->
+#:              DONE (the normal planner resumes on the next step).
+#: A HOLD persists across steps (rows tagged `mh_recovery_pair`) and is
+#: resumed by exact-id reads at the start of each Win-Win step. No price,
+#: size, cap or limit changes. Every step is traced with its reason in
+#: report["mh_init_recovery"] and report["winwin"]["mh_init_recovery"].
+MH_INIT_RECOVERY_ENV = "L5_BTC5M_MH_INIT_PARTIAL_RECOVERY"
+MH_INIT_RECOVERY_KINDS = ("MH_RUNG", "MH_COMPLETE")
+
+
+def mh_init_recovery_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(MH_INIT_RECOVERY_ENV) or "").strip() == "ON"
+
+
+def init_recovery_verdict(pair: Any, rows: Mapping[str, Any]) -> Dict[str, Any]:
+    """Reconciliation verdict over the initiating pair's ledger rows. Pure.
+
+    RECONCILED only when EVERY order of the pair is in the ledger and
+    venue-terminal (FILLED / CANCELLED). Anything else -- missing row, OPEN
+    (NEW / LIVE, e.g. cancel not yet confirmed), UNCERTAIN, unreadable
+    quantities -- is HOLD: the order may still fill, so its remaining
+    quantity stays reserved. `filled` is the booked filled quantity per side
+    (all orders of the pair, terminal or not)."""
+    out: Dict[str, Any] = {"state": "RECONCILED", "orders": [],
+                           "hold": [], "filled": {s_: "0" for s_ in C.SIDES}}
+    filled = {s_: ZERO for s_ in C.SIDES}
+    for c_ in list(pair or []):
+        r = rows.get(c_) if isinstance(rows, Mapping) else None
+        if not isinstance(r, Mapping):
+            out["hold"].append({"id": c_, "why": "ROW_MISSING"})
+            continue
+        q = _dec(r.get("qty"))
+        fq = _dec(r.get("filled_qty"))
+        st = r.get("state")
+        doc = {"id": c_, "side": r.get("side"), "state": st,
+               "qty": None if q is None else _s(q),
+               "filled_qty": None if fq is None else _s(fq),
+               "cancel_requested": bool(r.get("cancel_requested")),
+               "venue_order_id": bool(r.get("venue_order_id"))}
+        out["orders"].append(doc)
+        if q is None or fq is None or r.get("side") not in C.SIDES:
+            out["hold"].append({"id": c_, "why": "ROW_UNREADABLE"})
+            continue
+        filled[r["side"]] += fq
+        if st == UNCERTAIN:
+            out["hold"].append({"id": c_, "why": "UNCERTAIN_ASSUME_MAY_FILL",
+                                "reserved_qty": _s(q - fq)})
+        elif st not in TERMINAL:
+            out["hold"].append({"id": c_, "why": (
+                "CANCEL_UNCONFIRMED" if r.get("cancel_requested")
+                else "OPEN_NOT_WITHDRAWN"), "reserved_qty": _s(q - fq)})
+    out["filled"] = {s_: _s(filled[s_]) for s_ in C.SIDES}
+    if out["hold"]:
+        out["state"] = "HOLD"
+    return out
+
+
 def is_mh_init_pair(left: Any) -> bool:
     """A two-sided set made only of MH_INIT legs."""
     try:
@@ -7133,6 +7216,10 @@ class Btc5mExecutor:
                                 done.add(i_)
                             break
             want = keep + new
+        if getattr(self, "_mh_recovery_replan", None) == market:
+            #: MH_INIT PARTIAL RECOVERY replan: completion rungs only
+            want, tr["recovery_filter"] = self._mh_recovery_filter(
+                want, mcfg, bk, flat)
         ok, worst, _b = risk_fn(want)
         tr["outstanding_worst_loss_usd"] = None if worst is None else _s(worst)
         try:
@@ -8355,6 +8442,11 @@ class Btc5mExecutor:
         profit-lock veto also applies when that flag is on. The full state
         snapshot (payoffs, floor, reserved floor, high water, budget, max
         next size, position state) is logged in report["winwin"]."""
+        if (mh_init_recovery_on() and not getattr(self, "_mh_rec_inner", False)
+                and _MH().on()):
+            #: MH_INIT PARTIAL RECOVERY (flag only): resume a recovering
+            #: initiating pair by exact-id reads before anything else acts
+            return self._mh_recovery_step(market, now, t_in_window_s, report)
         from src import l5_btc5m_winwin_seed as WW
         tr: Dict[str, Any] = {}
         report["winwin"] = tr
@@ -8546,6 +8638,275 @@ class Btc5mExecutor:
                 "first_pass": first, "reservation_sync_ok": bool(
                     isinstance(_sync, Mapping) and _sync.get("ok"))}
 
+    # ------------------------------------------- MH_INIT partial recovery
+
+    def _mh_init_recover(self, market: str, now: Optional[dt.datetime],
+                         t_in_window_s: Any, report: Dict[str, Any],
+                         tr: Dict[str, Any], pair: List[str],
+                         accepted: List[str], rb: Mapping[str, Any],
+                         legs: List[Dict[str, Any]], placed: List[Any]) -> str:
+        """MH_INIT_RECOVERY_ENV=ON only: an initiating pair executed
+        asymmetrically. DETECT -> CANCEL every accepted leg by exact id
+        (unless this step's pre-validate rollback already did) -> RECONCILE
+        -> REPLAN (`_mh_recovery_advance`). Returns the advance verdict."""
+        rec: Dict[str, Any] = {"phase": "DETECT", "switch": MH_INIT_RECOVERY_ENV,
+                               "pair": list(pair), "accepted": list(accepted),
+                               "steps": [{"step": "DETECT",
+                                          "why": "ASYMMETRIC_INIT_PAIR",
+                                          "legs": [dict(l_) for l_ in legs]}]}
+        report.setdefault("mh_init_recovery", []).append(rec)
+        tr["mh_init_recovery"] = rec
+        for coid in accepted:
+            if coid in rb:
+                res = rb[coid]
+                via = "PREVALIDATE_ROLLBACK"
+            else:
+                res = self._cancel(coid, now, report["fills"])
+                via = "RECOVERY_EXACT_CANCEL"
+                if res.get("refused"):
+                    report["refused"].append(
+                        {"order": {"op": "CANCEL", "id": coid},
+                         "reason": res["refused"]})
+                else:
+                    report["cancelled"].append(res)
+                for l_ in legs:
+                    if l_.get("client_order_id") == coid:
+                        l_["outcome"] = (
+                            "rollback_refused" if res.get("refused")
+                            else "rolled_back" if res.get("terminal")
+                            else "rollback_pending")
+                        if not res.get("refused") and l_.get("kind") in placed:
+                            placed.remove(l_["kind"])
+            rec["steps"].append({
+                "step": "CANCEL_SURVIVOR", "id": coid, "via": via,
+                "result": ("REFUSED:%s" % res.get("refused")
+                           if res.get("refused") else "CONFIRMED_TERMINAL"
+                           if res.get("terminal") else
+                           "PENDING_HOLD_RESERVATION"),
+                "filled_at_read": _s(_dec(res.get("filled")) or ZERO)})
+        tr["placed_kinds"] = placed
+        tr["placed"] = bool(placed)
+        for c_ in pair:
+            r = self._ledger["orders"].get(c_)
+            if r is not None:
+                r["mh_recovery_pair"] = list(pair)
+        self._save_or_halt()
+        return self._mh_recovery_advance(market, now, t_in_window_s, report,
+                                         rec, list(pair), set(rb) | set(
+                                             accepted), replan_now=True)
+
+    def _mh_recovery_advance(self, market: str, now: Optional[dt.datetime],
+                             t_in_window_s: Any, report: Dict[str, Any],
+                             rec: Dict[str, Any], pair: List[str],
+                             read_this_step: Any = (),
+                             replan_now: bool = False) -> str:
+        """RECONCILE then (maybe) REPLAN. Every non-terminal order of the
+        pair that has a venue id is withdrawn by exact id through `_cancel`
+        (re-sent only when due; always re-read) unless it was already read
+        this step. Returns "HOLD" (something may still fill: nothing new is
+        placed, reservations stay), "DONE" (reconciled, no unmatched
+        inventory) or "REPLAN" (reconciled with unmatched inventory: the
+        rung-only replan ran now, or runs on this step's set pass)."""
+        MH = _MH()
+        rows = self._ledger["orders"]
+        for c_ in pair:
+            r = rows.get(c_)
+            if r is None or r.get("state") in TERMINAL or c_ in read_this_step:
+                continue
+            if not r.get("venue_order_id"):
+                rec["steps"].append({"step": "RECONCILE_READ", "id": c_,
+                                     "result": "NO_VENUE_ORDER_ID_KEPT_RESERVED",
+                                     "state": r.get("state")})
+                continue
+            res = self._cancel(c_, now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append({"order": {"op": "CANCEL", "id": c_},
+                                          "reason": res["refused"]})
+            else:
+                report["cancelled"].append(res)
+            rec["steps"].append({
+                "step": "RECONCILE_READ", "id": c_, "via": "EXACT_CANCEL_REREAD",
+                "result": ("REFUSED:%s" % res.get("refused")
+                           if res.get("refused") else "TERMINAL"
+                           if res.get("terminal") else "STILL_OPEN"),
+                "state": r.get("state")})
+        v = init_recovery_verdict(pair, rows)
+        rec["steps"].append(dict(v, step="RECONCILE"))
+        if v["state"] != "RECONCILED":
+            rec.update(state="HOLD", why="RESERVATION_RETAINED_UNTIL_RECONCILED")
+            self._save_or_halt()
+            return "HOLD"
+        st_ = self._profit_lock_state(market)
+        if not st_.get("ok"):
+            rec.update(state="HOLD", why="STATE:%s" % (
+                st_.get("detail") or {}).get("why"))
+            return "HOLD"
+        pl = MH.pair_ledger(self._mh_lots(market))
+        un = pl["unmatched"]
+        rec["true_inventory"] = {
+            "qty": {s_: _s(st_["qty"][s_]) for s_ in C.SIDES},
+            "unmatched": {s_: {k_: _s(v_) for k_, v_ in un[s_].items()}
+                          for s_ in C.SIDES},
+            "pending_other": len(st_["pending"])}
+        residual = any(un[s_]["qty"] >= MH.MIN_QTY for s_ in C.SIDES)
+
+        def done(result: str) -> None:
+            for c_ in pair:
+                r = rows.get(c_)
+                if r is not None:
+                    r["mh_recovery_done"] = result
+            self._save_or_halt()
+
+        if not residual:
+            done("DONE_NO_RESIDUAL")
+            rec.update(state="DONE", why="NO_UNMATCHED_INVENTORY")
+            return "DONE"
+        if not replan_now:
+            #: the caller runs this step's set pass with the rung-only filter
+            done("REPLAN_STEP")
+            rec.update(state="REPLAN", why="UNMATCHED_INVENTORY_RUNGS_ONLY")
+            return "REPLAN"
+        if (getattr(self, "_c6_reentered", False) or not self._ledger_ok
+                or self.halted_reason):
+            #: not now: left pending, resumed (rung-only) at the next step
+            rec.update(state="REPLAN_NEXT_STEP", why=(
+                "ALREADY_REENTERED" if getattr(self, "_c6_reentered", False)
+                else "LEDGER_HALTED"))
+            return "REPLAN"
+        done("REPLAN_SAME_CYCLE")
+        rec.update(state="REPLAN", why="UNMATCHED_INVENTORY_RUNGS_ONLY")
+        prev = getattr(self, "_mh_recovery_replan", None)
+        self._mh_recovery_replan = market
+        try:
+            self._winwin_same_cycle(market, now, t_in_window_s, report,
+                                    {"why": "MH_INIT_RECOVERY_REPLAN"})
+        finally:
+            self._mh_recovery_replan = prev
+        w2 = report.get("winwin") if isinstance(report.get("winwin"), dict) else {}
+        rec["replan"] = {
+            "placed_kinds": w2.get("placed_kinds"), "why": w2.get("why"),
+            "filter": (w2.get("maker_hybrid") or {}).get("recovery_filter")}
+        w2["mh_init_recovery"] = rec
+        return "REPLAN"
+
+    def _mh_recovery_resume(self, market: str, now: Optional[dt.datetime],
+                            t_in_window_s: Any,
+                            report: Dict[str, Any]) -> Optional[str]:
+        """At the start of a Win-Win step: a recovering pair (rows tagged
+        `mh_recovery_pair`, not `mh_recovery_done`) is re-read by exact id
+        before anything else acts. None when nothing is pending."""
+        rows = self._ledger["orders"]
+        phase = "RESUME"
+        pair: List[str] = []
+        for c_, r in sorted(rows.items()):
+            if (r.get("market") == market and r.get("mh_recovery_pair")
+                    and not r.get("mh_recovery_done")):
+                for x in r["mh_recovery_pair"]:
+                    if x not in pair:
+                        pair.append(x)
+        ended = None
+        if not pair:
+            #: DETECT (post-acceptance): an accepted initiating pair one of
+            #: whose legs the venue ended unfilled without our cancel request
+            #: (rejected / venue-cancelled) while its sibling is still open
+            for c_, r in sorted(rows.items()):
+                ids = r.get("mh_init_pair")
+                if (r.get("market") != market or not ids
+                        or r.get("mh_recovery_pair")):
+                    continue
+                mem = [rows.get(x) for x in ids]
+                if any(m_ is None for m_ in mem):
+                    continue
+                gone = [x for x, m_ in zip(ids, mem)
+                        if m_.get("state") == CANCELLED
+                        and not m_.get("cancel_requested")
+                        and (_dec(m_.get("filled_qty")) or ZERO) == 0]
+                live = [x for x, m_ in zip(ids, mem)
+                        if m_.get("state") not in TERMINAL]
+                if gone and live:
+                    pair, ended, phase = list(ids), gone, "DETECT_VENUE_ENDED"
+                    for x in ids:
+                        rows[x]["mh_recovery_pair"] = list(ids)
+                    self._save_or_halt()
+                    break
+        if not pair:
+            return None
+        rec: Dict[str, Any] = {"phase": phase, "switch": MH_INIT_RECOVERY_ENV,
+                               "pair": pair, "steps": []}
+        if ended:
+            rec["steps"].append({"step": "DETECT", "why":
+                                 "SIBLING_ENDED_AT_VENUE_UNFILLED",
+                                 "ended": ended})
+        report.setdefault("mh_init_recovery", []).append(rec)
+        return self._mh_recovery_advance(market, now, t_in_window_s, report,
+                                         rec, pair, replan_now=False)
+
+    def _mh_recovery_step(self, market: str, now: Optional[dt.datetime],
+                          t_in_window_s: Any, report: Dict[str, Any]) -> None:
+        """`_winwin_step` with MH_INIT recovery resumed first (flag only)."""
+        self._mh_rec_inner = True
+        res = None
+        try:
+            res = self._mh_recovery_resume(market, now, t_in_window_s, report)
+            if res == "HOLD":
+                self._mh_recovery_hold = market
+            elif res == "REPLAN":
+                self._mh_recovery_replan = market
+            self._winwin_step(market, now, t_in_window_s, report)
+        finally:
+            self._mh_rec_inner = False
+            self._mh_recovery_hold = None
+            self._mh_recovery_replan = None
+        if res is not None and isinstance(report.get("winwin"), dict):
+            report["winwin"].setdefault("mh_init_recovery",
+                                        report["mh_init_recovery"][-1])
+
+    @staticmethod
+    def _mh_recovery_filter(want: List[Dict[str, Any]], mcfg: Mapping[str, Any],
+                            book: Any, flat: bool
+                            ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+        """The recovery replan's wanted set: kept orders and exposure-
+        reducing completion legs only (MH_RUNG / MH_COMPLETE), each
+        post-only, at or below its side's best bid, its stated all-in pair
+        cost <= completion_ceiling (>= pair_ceiling). Never an opening, an
+        initiation or a ladder-down. Pure."""
+        MH = _MH()
+        doc: Dict[str, Any] = {"kept": [], "dropped": []}
+        if flat:
+            doc["why"] = "RECOVERY_FLAT_NO_REINIT"
+            doc["dropped"] = [{"kind": w.get("kind"), "why": "FLAT"} for w in want]
+            return [], doc
+        qs = MH.quotes(book)
+        ceil_ = mcfg.get("completion_ceiling", mcfg["pair_ceiling"])
+        out = []
+        for w in want:
+            k = str(w.get("kind"))
+            why = None
+            if k.startswith("KEEP"):
+                out.append(w)
+                doc["kept"].append({"kind": k, "side": w.get("side"),
+                                    "price": _s(w["price"]), "existing": True})
+                continue
+            pc = _dec(w.get("pair_cost"))
+            if k not in MH_INIT_RECOVERY_KINDS:
+                why = "NOT_EXPOSURE_REDUCING"
+            elif w.get("post_only") is not True:
+                why = "NOT_POST_ONLY"
+            elif qs is None or w["price"] > qs[w["side"]]["bid"]:
+                why = "ABOVE_BEST_BID_OR_BOOK_UNREADABLE"
+            elif pc is not None and pc > ceil_:
+                why = "ABOVE_CEILING"
+            if why is None:
+                out.append(w)
+                doc["kept"].append({"kind": k, "side": w["side"],
+                                    "price": _s(w["price"]), "qty": _s(w["qty"]),
+                                    "pair_cost": w.get("pair_cost")})
+            else:
+                doc["dropped"].append({"kind": k, "side": w.get("side"),
+                                       "price": _s(w["price"]), "why": why})
+        doc["ceiling"] = _s(ceil_)
+        return out, doc
+
     @staticmethod
     def _winwin_two_sided_on() -> bool:
         if (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() != "ON":
@@ -8667,6 +9028,14 @@ class Btc5mExecutor:
         reserving all resting notional, arming chain, reservation)."""
         from src import l5_btc5m_winwin_seed as WW
         tr["two_sided"] = True
+        if getattr(self, "_mh_recovery_hold", None) == market:
+            #: MH_INIT PARTIAL RECOVERY (flag only): an initiating pair's
+            #: order is not yet reconciled terminal by exact id -- nothing new
+            #: is placed or withdrawn here; its reservation stays held
+            tr["why"] = "MH_INIT_RECOVERY_HOLD"
+            tr["placed_kinds"] = []
+            tr["placed"] = False
+            return
         if isinstance(report.get("accumulation_eval"), dict):
             #: WINWIN owns placement here; the core's evaluation is a trace
             report["accumulation_eval"]["advisory"] = True
@@ -8994,7 +9363,12 @@ class Btc5mExecutor:
             tr["mh_init_prevalidate"] = {"deferred": True}
         if _pv:
             tr["open_pair_prevalidate"] = {"deferred": _simul is not None}
-        _keys0 = set(self._ledger["orders"]) if (_pv or _ipv) else set()
+        #: MH_INIT PARTIAL RECOVERY (flag only; never inside its own replan)
+        _rec = (mh_init_recovery_on() and _MH().on() and is_mh_init_pair(left)
+                and getattr(self, "_mh_recovery_replan", None) is None)
+        _rb: Dict[str, Any] = {}
+        _keys0 = (set(self._ledger["orders"]) if (_pv or _ipv or _rec)
+                  else set())
         for w in left:
             if w.get("post_only") is not True:     # structurally impossible
                 tr["why"] = "NOT_POST_ONLY"
@@ -9144,6 +9518,8 @@ class Btc5mExecutor:
                 for leg in done:
                     coid = leg.get("client_order_id")
                     res = self._cancel(coid, now, report["fills"])
+                    if _rec:
+                        _rb[coid] = res
                     if res.get("refused"):
                         report["refused"].append(
                             {"order": {"op": "CANCEL", "id": coid},
@@ -9182,6 +9558,8 @@ class Btc5mExecutor:
                 for leg in done:
                     coid = leg.get("client_order_id")
                     res = self._cancel(coid, now, report["fills"])
+                    if _rec:
+                        _rb[coid] = res
                     if res.get("refused"):
                         report["refused"].append(
                             {"order": {"op": "CANCEL", "id": coid},
@@ -9200,6 +9578,28 @@ class Btc5mExecutor:
                 tr["rollback"] = [l_.get("client_order_id") for l_ in done]
         tr["placed_kinds"] = placed
         tr["placed"] = bool(placed)
+        if _rec and len(done) == len(left) == 2:
+            #: both legs accepted: tag them as one initiating pair, so a leg
+            #: the venue ends unfilled AFTER acceptance (without our cancel)
+            #: is detected by `_mh_recovery_resume` on later steps
+            _ids = [l_.get("client_order_id") for l_ in done]
+            if all(c_ in self._ledger["orders"] for c_ in _ids):
+                for c_ in _ids:
+                    self._ledger["orders"][c_]["mh_init_pair"] = list(_ids)
+                self._save_or_halt()
+        if _rec and done and len(done) < len(left):
+            #: MH_INIT PARTIAL RECOVERY: one leg accepted, the other refused /
+            #: rejected / UNCERTAIN / never sent -> cancel, reconcile, replan
+            _pair = sorted(
+                c_ for c_ in set(self._ledger["orders"]) - _keys0
+                if self._ledger["orders"][c_].get("market") == market)
+            _acc = [l_.get("client_order_id") for l_ in done
+                    if l_.get("client_order_id")]
+            for c_ in _acc:
+                if c_ not in _pair:
+                    _pair.append(c_)
+            self._mh_init_recover(market, now, t_in_window_s, report, tr,
+                                  _pair, _acc, _rb, legs, placed)
 
     def _reservation_cap(self, market: str, now: Optional[dt.datetime],
                          exposure: Dict[str, Any]) -> Tuple[Any, Any]:
