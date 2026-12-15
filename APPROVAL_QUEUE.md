@@ -629,3 +629,11 @@ Account figures are kept out of this public file and are in the private session 
 - Candidate: `dev/l5-btc5m-open-admission-v2` @ c2c8bb959abe00724c6657e52855d2f7a39209f7 (c557ccb5 + late-cycle guard OFF + opening states / recovery cap / admission switches, all default OFF). Baseline full regression on 7c718287: 0 new failures vs base 43. Full regression on c2c8bb95 in progress.
 - Study (SIMULATED, 91 recorded windows, no live parity): every arm loses incl. current release (~−0.04/window); wider bands (30/70, 20/80) and recovery caps above 1.02 are worse; late-cycle cutoffs 60/90/120 change no replayed window. Reports: `analysis/l5/btc5m/open_admission_v2/REPORT.md`, `analysis/l5/btc5m/late_cycle_guard/REPORT.md` (on the candidate branch).
 - PENDING OWNER DECISION: Option A (L5_BTC5M_MH_OPEN_STATES=ON, 40/60 band, recovery cap 0.98, taker terms as C102, guard OFF) or Option B (wider band and/or higher recovery cap; needs explicit new taker terms). Option A package pre-built offline: btc5m-c103-20261215-1815z, 18:15–20:15Z, READY, limits byte-identical. Not deployed, not armed.
+
+## C103 armed (2026-12-15 18:21Z)
+
+- Owner approved release c2c8bb959abe00724c6657e52855d2f7a39209f7 for campaign btc5m-c103-20261215-1830z, 18:30–20:30Z (fallback 18:45–20:45Z not used).
+- Changes from C102: `L5_BTC5M_MH_OPEN_STATES=ON`; `L5_BTC5M_CYCLE_PROFIT_GUARD=ON`, `_MODE=LATE`, `_LATE_S=150`. Taker terms, limits and loss stops unchanged. Sports locked.
+- Validation: targeted regression 399 passed; full suite 28,297 passed with the 43 base failures and 0 new; disarmed boot on the exact SHA passed headroom and watchdog pre-arm checks with no latch.
+- Sequence: stage vars 18:13Z, disarmed deploy SUCCESS 18:15Z, watchdog expiry 20:30Z sweeping 18:17Z, armed 18:21Z (state ARMED). Pre-campaign windows refuse as WINDOW_BEFORE_AUTHORIZED_START.
+- Initial acquisition quality study (SIMULATED, 91 recorded windows): no pre-fill signal separates adverse from benign first-leg fills beyond noise; deeper quotes and start delays are worse. No opening filter recommended. Report: analysis/l5/btc5m/acq_quality/REPORT.md. Untested input: BTC spot momentum (not recorded).
