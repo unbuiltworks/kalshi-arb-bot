@@ -265,6 +265,18 @@ def floor_cent(x: D) -> D:
     return x.quantize(CENT, rounding=ROUND_FLOOR)
 
 
+#: OPENING REFERENCE = BEST BID (owner acceptance criterion 1, 2026-12-15). Exact "ON" only; default OFF.
+#: OFF: the opening rests open_ticks_below under the side's MID (its best bid only on a one-tick spread), unchanged.
+#: ON: each side's opening rests open_ticks_below under that side's BEST BID on every spread. Nothing else changes:
+#: the band, open_by_s, never-at-the-ask, the pair-ceiling shading and every risk check still apply.
+OPEN_REF_BID_ENV = "L5_BTC5M_MH_OPEN_REF_BID"
+
+
+def open_ref_bid_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(OPEN_REF_BID_ENV) or "").strip() == "ON"
+
+
 def config(env: Optional[Mapping[str, str]] = None) -> Any:
     """None when the flag is not exactly YES; INVALID; or the params dict (defaults filled)."""
     env = os.environ if env is None else env
@@ -278,6 +290,9 @@ def config(env: Optional[Mapping[str, str]] = None) -> Any:
     if not isinstance(doc, dict) or set(doc) - set(DEFAULTS):
         return INVALID
     out = dict(DEFAULTS)
+    if open_ref_bid_on(env):
+        #: only present when ON, so the default cfg is byte-identical to the release before it
+        out["open_ref_bid"] = True
     for k, (lo, hi) in _INTS.items():
         if k in doc:
             v = doc[k]
@@ -542,10 +557,42 @@ def opening_prices(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tuple[Op
     return px, tr
 
 
+def opening_prices_bid(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tuple[Optional[Dict[str, D]], Dict[str, Any]]:
+    """L5_BTC5M_MH_OPEN_REF_BID=ON only: as `opening_prices` (band, never at/above the ask, pair-ceiling shading),
+    but each side's reference is its BEST BID on every spread. `opening_prices` itself is left untouched."""
+    qs = quotes(book)
+    if qs is None:
+        return None, {"why": "BOOK_UNREADABLE"}
+    lo, hi = cfg["open_band"]
+    tr: Dict[str, Any] = {"mid": {s: str(qs[s]["mid"]) for s in SIDES}, "band": [str(lo), str(hi)]}
+    if not all(lo <= qs[s]["mid"] <= hi for s in SIDES):
+        return None, dict(tr, why="OUTSIDE_OPEN_BAND")
+    px = {}
+    for s in SIDES:
+        px[s] = floor_cent(qs[s]["bid"] - CENT * cfg["open_ticks_below"])
+        if px[s] < CENT or px[s] >= qs[s]["ask"]:
+            return None, dict(tr, why="OPEN_PRICE_INVALID")
+    fit = fit_pair(px, fee, cfg["pair_ceiling"])
+    if fit is None:
+        return None, dict(tr, why="OPEN_PAIR_CEILING")
+    if fit != px:
+        tr["shaded_for_pair_ceiling"] = {s: str(px[s]) for s in SIDES}
+        px = fit
+    tr.update(reference="BEST_BID", open_px={s: str(px[s]) for s in SIDES})
+    return px, tr
+
+
+def opening_prices_for(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tuple[Optional[Dict[str, D]], Dict[str, Any]]:
+    """The opening price rule in force: `opening_prices` (unchanged) unless L5_BTC5M_MH_OPEN_REF_BID=ON."""
+    if cfg.get("open_ref_bid"):
+        return opening_prices_bid(cfg, book, fee)
+    return opening_prices(cfg, book, fee)
+
+
 def opening(*, cfg: Mapping[str, Any], book: Any, risk_fn: RiskFn, fee: D = ZERO) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """The flat window's opening: one post-only BUY a side at `opening_prices`, at the largest quantity <=
     open_qty (cent grid) whose window worst case passes `risk_fn`; both or neither."""
-    px, tr = opening_prices(cfg, book, fee)
+    px, tr = opening_prices_for(cfg, book, fee)
     if px is None:
         return [], tr
     lo, hi = 1, int(cfg["open_qty"] / CENT)

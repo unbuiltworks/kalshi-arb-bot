@@ -121,4 +121,5 @@ COPY src/pmus_ws_evidence_recorder.py src/pmus_ws_evidence_recorder.py
 COPY src/l5_btc5m_taker_open.py src/l5_btc5m_taker_open.py
 #: the maker-first hybrid M (L5_BTC5M_MAKER_HYBRID, default OFF), read lazily
 COPY src/l5_btc5m_maker_hybrid.py src/l5_btc5m_maker_hybrid.py
+COPY src/l5_btc5m_completion_priority.py src/l5_btc5m_completion_priority.py
 CMD ["python3", "-u", "-m", "src.l5_btc5m_runner"]
