@@ -1,4 +1,20 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 20:50Z
+# Owner approval queue (consolidated) — updated 2026-12-15 21:50Z
+
+## Current state (2026-12-15 21:50Z) — all BTC5m trading DISARMED; Sports locked
+
+- Publisher candidate dev/l5-publisher-commission-accounting 5a1d52f3d2ac1735845289f34ad6bf3b41a06460 (commission booked once; synthetic order ids): full regression 22,622 passed, failing set = the 50 base failures of 95ef05e4 plus one load-flaky test that fails equally on the base under load. Not deployed.
+- Lane candidate dev/l5-btc5m-c104 639902a04f6ae6c52f7c4eb2b0c5c9c18c21ee5e (Win-Win inventory planner default OFF + cycle-leg-risk + taker-fee report fix + synthetic ids): full regression 28,443 passed, failing set identical to base (43). Not deployed. SHA will change if the opening-reliability correction lands.
+- Win-Win controller findings (MODELED/SIMULATED, no live parity): accumulation is limited by the controller's own rules (price-fall admission, locked-profit floor, 150 s cutoff), not by capital limits; ratio does not change with core size; a risk budget does change it; no setting distinguishable from opening-only on net; all arms lose on the 91 windows because of one-legged openings. Reports: analysis/l5/btc5m/winwin_inventory/ on dev/l5-btc5m-winwin-inventory (5694cd9d).
+- In progress (owner direction 21:40Z, no redesign): one-legged opening autopsy and smallest correction; $0.05 risk-budget candidate vs default; economic contribution of the 3-tick fall, 4-tick bid-distance and 150 s rules.
+- Private-data safeguard on its own branch dev/l5-private-data-guard 84b840df (not a C104 dependency); exposure record docs/SECURITY_EXPOSURE_20261215.md there. Repository is public; no visibility change or history rewrite made.
+
+## Pending owner decisions (21:50Z)
+
+1. Deploy publisher 5a1d52f3 — needed before any campaign with taker fills.
+2. C104: review package (final lane SHA pending), then approval for the exact SHA and settings (controller ON with risk budget 0.05 is a settings decision).
+3. Participation block from prior-window reservation/residual under the $2.00 exposure limit (unchanged).
+4. Repository privacy / legacy identifier exposure remediation (assessment in the exposure record).
+
 
 ## Current state (2026-12-15 20:50Z) — all BTC5m trading DISARMED; Sports locked
 
