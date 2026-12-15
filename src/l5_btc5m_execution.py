@@ -1987,6 +1987,44 @@ def taker_fee_coef_floor() -> Optional[Decimal]:
     return raw
 
 
+#: TAKER FEE BOOKING FLOOR (2026-12-15, window 1910z; default OFF, exact
+#: "ON"). The venue's order row (`commissionNotionalTotalCollected`) and its
+#: activity feed (the cash) are two readings of one fee. OFF: a stated
+#: commission is booked as stated, exactly as before. ON: a filled CROSSING
+#: order (post_only False) is never booked with a fee BELOW the documented
+#: formula (coefficient floor 0.11, rounded UP to the cent) -- a stated zero
+#: on a crossing fill cannot make this ledger more optimistic than the
+#: venue's cash. It only ever raises a booked cost; it changes no limit.
+TAKER_FEE_BOOKING_FLOOR_ENV = "L5_BTC5M_TAKER_FEE_BOOKING_FLOOR"
+
+
+def taker_fee_booking_floor_on(env: Optional[Mapping[str, str]] = None
+                               ) -> bool:
+    e = os.environ if env is None else env
+    return str(e.get(TAKER_FEE_BOOKING_FLOOR_ENV, "") or "") == "ON"
+
+
+def booked_order_fee(r: Mapping[str, Any], q: Decimal,
+                     coef: Decimal) -> Decimal:
+    """The fee one filled order row is booked with (`q` = its filled
+    quantity): the venue's stated commission when it is readable and not
+    negative; otherwise, for a crossing order, the formula fee at its limit
+    rounded UP to the cent, and zero for a post-only order. With
+    TAKER_FEE_BOOKING_FLOOR_ENV on, a crossing order's stated commission
+    below that formula fee is booked at the formula fee."""
+    est = ZERO
+    if r.get("post_only") is False:
+        px = _dec(r.get("price")) or ZERO
+        est = (coef * q * px * (D("1") - px)).quantize(
+            CENT, rounding="ROUND_CEILING")
+    f = _dec(r.get("venue_fees"))
+    if f is None or f < 0:
+        return est
+    if est > f and taker_fee_booking_floor_on():
+        return est
+    return f
+
+
 STRADDLE_ENTRY_BID_BAND_ENV = "L5_BTC5M_STRADDLE_ENTRY_BID_BAND"
 #: what an unreadable band becomes: one no price can satisfy
 ENTRY_BAND_REFUSE_ALL = (D("1"), D("0"))
@@ -3791,15 +3829,7 @@ class Btc5mExecutor:
             q = _dec(r.get("filled_qty")) or ZERO
             if q <= 0:
                 continue
-            f = _dec(r.get("venue_fees"))
-            if f is None or f < 0:
-                if r.get("post_only") is False:
-                    px = _dec(r.get("price")) or ZERO
-                    f = (coef * q * px * (D("1") - px)).quantize(
-                        CENT, rounding="ROUND_CEILING")
-                else:
-                    f = ZERO
-            out[r["side"]] += f
+            out[r["side"]] += booked_order_fee(r, q, coef)
         return out
 
     def held_lots(self, market: str, side: str) -> List[tuple]:
@@ -6361,11 +6391,7 @@ class Btc5mExecutor:
                 if q > 0:
                     if c is None:
                         return no(PL.R_STATE, "ROW_COST_UNREADABLE")
-                    f = _dec(r.get("venue_fees"))
-                    if f is None or f < 0:
-                        f = ((coef * q * px * (D("1") - px)).quantize(
-                            CENT, rounding="ROUND_CEILING")
-                            if r.get("post_only") is False else ZERO)
+                    f = booked_order_fee(r, q, coef)
                     fills.append((side, q, c + f))
                     rq[side] += q
                     fee_side[side] += f
@@ -7155,12 +7181,7 @@ class Btc5mExecutor:
             q = _dec(r.get("filled_qty")) or ZERO
             if q <= 0:
                 continue
-            fee = _dec(r.get("venue_fees"))
-            if fee is None or fee < 0:
-                px = _dec(r.get("price")) or ZERO
-                fee = ((coef * q * px * (D("1") - px)).quantize(
-                    CENT, rounding="ROUND_CEILING")
-                    if r.get("post_only") is False else ZERO)
+            fee = booked_order_fee(r, q, coef)
             out.append({"id": c_, "side": r["side"], "qty": q,
                         "cost": (_dec(r.get("filled_cost")) or ZERO) + fee,
                         "t": str(r.get("created_at") or "")})
