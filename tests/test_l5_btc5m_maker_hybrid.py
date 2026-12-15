@@ -212,10 +212,15 @@ def test_inventory_complete_is_priced_from_the_opposite_unmatched_average_and_ne
 def test_reentry_fixed_and_off_modes():
     c = dict(MH.config({MH.ENV: "YES"}), ladder_mode="INVENTORY")
     book = {"bid": "0.49", "ask": "0.51"}
+    # 0.48 + the opposite bid 0.49 = 0.97 > the 0.96 all-in pair ceiling: no re-entry
     cands, _ = MH.candidates(cfg=c, book=book, unmatched=_un(), open_px={UP: "0.48", DN: "0.48"},
                              covered={}, fee=D("0"))
+    assert not [l for _v, l in cands if l["kind"] == MH.KIND_REENTRY]
+    cands, _ = MH.candidates(cfg=c, book=book, unmatched=_un(), open_px={UP: "0.47", DN: "0.47"},
+                             covered={}, fee=D("0"))
     re_ = sorted((l["side"], l["price"]) for _v, l in cands if l["kind"] == MH.KIND_REENTRY)
-    assert re_ == [(DN, D("0.48")), (UP, D("0.48"))]
+    assert re_ == [(DN, D("0.47")), (UP, D("0.47"))]
+    assert all(D(l["pair_cost"]) <= D("0.96") for _v, l in cands)
     assert not [l for _v, l in cands if l["kind"] == MH.KIND_FIXED]           # INVENTORY: no fixed deep bids
     cf, _ = MH.candidates(cfg=dict(c, ladder_mode="FIXED"), book=book, unmatched=_un(), open_px={},
                           covered={}, fee=D("0"))
@@ -289,6 +294,42 @@ def test_opening_rests_both_sides_two_ticks_below_prevalidated_and_concurrent(tm
     bounded(sim)
 
 
+@pytest.fixture
+def pre_ceiling_fallback(monkeypatch):
+    """MECHANISM tests only (cancel-before-cross, waiting, uncertain POST, slot bound): price the fallback as the
+    pre-ceiling release did (light limit <= 1.02 - heavy avg, no all-in pair ceiling), because the stranded path
+    (heavy 0.48, light ask 0.52+) can never pass the 0.96 all-in ceiling. The ceiling itself is tested in
+    test_fallback_refuses_above_the_all_in_pair_ceiling."""
+    monkeypatch.setattr(MH, "fallback_cfg", lambda cfg: {"pair_cap": D("1.02"), "max_open_loss_usd": D("0.10")})
+
+
+def test_fallback_refuses_above_the_all_in_pair_ceiling(tmp_path, monkeypatch):
+    sim = _msim(tmp_path, monkeypatch, path=stranded)
+    sim.session.run()
+    assert not [s for s in sim.venue.sent if s.get("post_only") is False]
+    whys = {l["plan"].get("why") for l in fb_lines(sim) if l.get("plan")}
+    assert whys & {"LIGHT_ABOVE_CAP", "PAIR_ABOVE_CEILING_ALL_IN"}, whys
+    assert all(not l.get("light_cancel") for l in fb_lines(sim))       # never withdrew the maker leg for it
+    bounded(sim)
+
+
+def test_fallback_cfg_carries_the_all_in_ceiling():
+    c = MH.config({MH.ENV: "YES"})
+    fc = MH.fallback_cfg(c)
+    assert fc["pair_cap"] == D("0.96") and fc["pair_ceiling_all_in"] == D("0.96")
+    # all-in: heavy 0.45 + light limit 0.50 + worst taker fee > 0.96 even though 0.45 + 0.50 <= 0.96
+    book = {"bid": "0.49", "ask": "0.50", "ask_shares": "100", "bid_shares": "100"}
+    plan = TO.plan_light(book=book, cfg=fc, light=UP, gap=D("0.5"), heavy_avg=D("0.45"),
+                         held_cost_usd=D("0.225"), matched_after=D("0.5"), room_usd=D("1"), coef=D("0.11"),
+                         slip_ticks=0, haircut=D("0.25"), risk_ok=lambda legs: (True, None))
+    assert plan["ok"] is False and plan["why"] == "PAIR_ABOVE_CEILING_ALL_IN", plan
+    plan = TO.plan_light(book=dict(book, bid="0.48", ask="0.49"), cfg=fc, light=UP, gap=D("0.5"),
+                         heavy_avg=D("0.45"), held_cost_usd=D("0.225"), matched_after=D("0.5"), room_usd=D("1"),
+                         coef=D("0.11"), slip_ticks=0, haircut=D("0.25"), risk_ok=lambda legs: (True, None))
+    assert plan["ok"] is False or D(plan["pair_all_in"]) <= D("0.96")
+
+
+@pytest.mark.usefixtures("pre_ceiling_fallback")
 def test_stranded_leg_cancel_confirmed_then_capped_taker_completion(tmp_path, monkeypatch):
     sim = _msim(tmp_path, monkeypatch, path=stranded)
     sim.session.run()
@@ -337,6 +378,7 @@ def test_cost_check_refuses_and_leaves_the_light_leg_to_the_maker(tmp_path, monk
     bounded(sim)
 
 
+@pytest.mark.usefixtures("pre_ceiling_fallback")
 def test_waits_for_fb_wait_s_when_the_light_side_does_not_move(tmp_path, monkeypatch):
     sim = _msim(tmp_path, monkeypatch, path=flat)
     _at(sim, 5, _fill_side(UP))
@@ -351,6 +393,7 @@ def test_waits_for_fb_wait_s_when_the_light_side_does_not_move(tmp_path, monkeyp
     bounded(sim)
 
 
+@pytest.mark.usefixtures("pre_ceiling_fallback")
 def test_cancel_not_yet_confirmed_holds_and_never_crosses_beside_a_resting_leg(tmp_path, monkeypatch):
     sim = _msim(tmp_path, monkeypatch, path=stranded)
 
@@ -396,6 +439,7 @@ def test_place_gate_refuses_a_taker_beside_an_open_same_side_order(tmp_path, mon
     assert "TAKER_OPEN_COMPLETE" in PMODE.CROSSING_REASONS
 
 
+@pytest.mark.usefixtures("pre_ceiling_fallback")
 def test_uncertain_fallback_post_is_never_duplicated(tmp_path, monkeypatch):
     sim = _msim(tmp_path, monkeypatch, path=stranded)
 
@@ -433,6 +477,7 @@ def test_accumulation_starts_once_balanced_with_lone_bids_inside_the_limits(tmp_
     assert "residual_at_settlement" in split and split["cycles"]
 
 
+@pytest.mark.usefixtures("pre_ceiling_fallback")
 def test_ladder_mode_off_is_config_b_no_proactive_accumulation(tmp_path, monkeypatch):
     sim = _msim(tmp_path, monkeypatch, path=stranded, ladder_mode="OFF")
     sim.session.run()
@@ -541,11 +586,8 @@ def _cfg(**kw):
     return c
 
 
-def _plan(unmatched, *, book=None, covered=None, initiate_ok=True, remaining_s=D("200"), slots=2, risk_fn=None,
-          ld_adds=0, **kw):
-    return MH.cycle_plan(cfg=_cfg(**kw), book=book or {"bid": "0.49", "ask": "0.51"}, unmatched=unmatched,
-                         covered=covered or {}, fee=D("0"), initiate_ok=initiate_ok, remaining_s=remaining_s,
-                         slots=slots, risk_fn=risk_fn or _ok(), keep=[], ld_adds=ld_adds)
+def _plan(*a, **kw):
+    return _plan_v2(*a, **kw)
 
 
 def test_cycle_balanced_places_an_initiating_pair_at_bid_minus_init_ticks():
@@ -567,8 +609,10 @@ def test_cycle_imbalanced_prices_rungs_off_the_actual_unmatched_average_and_neve
     assert tr["state"] == "IMBALANCED" and tr["no_new_initiation"] == "UNMATCHED_HELD"
     assert not [l for l in legs if l["kind"] == MH.KIND_INIT]
     rungs = [l for l in legs if l["kind"] == MH.KIND_RUNG]
-    # DOWN bid 0.58; rungs at min(0.58, floor(1 - 0.43 - m)) for m in 0.02, 0.06 (two slots, no ladder-down)
-    assert [l["price"] for l in rungs] == [D("0.55"), D("0.51")]
+    # DOWN bid 0.58; rungs at min(0.58, floor(1 - 0.43 - m), floor(0.96 - 0.43)) for m in 0.02, 0.06
+    # (two slots, no ladder-down): the 0.02 rung is pulled to the 0.96 all-in pair ceiling
+    assert [l["price"] for l in rungs] == [D("0.53"), D("0.51")]
+    assert all(D(l["pair_cost"]) <= D("0.96") for l in rungs)
     assert all(l["side"] == DN for l in rungs) and sum(l["qty"] for l in rungs) == D("0.5")
     # already covered by resting completion bids: nothing more
     legs, tr = _plan(_un(up=("0.5", "0.215")), covered={DN: D("0.5")}, remaining_s=D("30"))
@@ -657,6 +701,9 @@ def _decisions(sim):
 
 def _cycle_invariants(sim):
     bounded(sim)
+    # THE ALL-IN PAIR CEILING: every FIFO pair this window formed costs <= 0.96 per pair, fees included
+    for p_ in MH.pair_ledger(sim.ex._mh_lots(F.M0))["pairs"]:
+        assert p_["cost_per_pair"] <= D("0.96"), p_
     for t, open_ in sim.open_sets:
         assert len(open_) == len(set(open_)), (t, open_)                 # no duplicate resting order
     rows = list(sim.ex._ledger["orders"].values())
@@ -674,12 +721,15 @@ def _cycle_invariants(sim):
 
 
 def test_unprofitable_opening_then_cycles_run_repeatedly(tmp_path, monkeypatch):
-    """Opening completed by the fallback at a loss (0.48 + 0.54 + fee); the cycle still repeats."""
+    """A stranded opening (0.48 heavy; light ask 0.54+): the fallback may NOT complete it above the 0.96 all-in
+    pair ceiling, so it stays with the maker rungs; the cycles still repeat, every completed one <= 0.96."""
     sim = _msim(tmp_path, monkeypatch, path=lambda t: stranded(t) if t < 60 else osc50(t))
     sim.session.run()
     cy = _cycles(sim)
-    assert cy[0]["status"] == "COMPLETED" and D(cy[0]["pair_cost_all_in"]) > 1
-    assert len([c for c in cy if c["status"] == "COMPLETED"]) >= 2
+    assert not [s for s in sim.venue.sent if s.get("post_only") is False]
+    done = [c for c in cy if c["status"] == "COMPLETED"]
+    assert len(done) >= 2
+    assert all(D(c["pair_cost_all_in"]) <= D("0.96") for c in done)
     _cycle_invariants(sim)
 
 
@@ -695,7 +745,9 @@ def test_cycles_complete_repeatedly_with_an_exact_ledger(tmp_path, monkeypatch):
     sim.session.run()
     cy = _cycles(sim)
     done = [c for c in cy if c["status"] == "COMPLETED"]
-    assert len(done) >= 4, [(c["cycle"], c["status"]) for c in cy]
+    #: 4 completed at the old 0.98 first rung; the 0.96 all-in ceiling gives up one on this path
+    assert len(done) >= 3, [(c["cycle"], c["status"]) for c in cy]
+    assert all(D(c["pair_cost_all_in"]) <= D("0.96") for c in done)
     ids = [c["cycle"] for c in cy]
     assert ids == sorted(ids) and len(set(ids)) == len(ids)
     pl = MH.pair_ledger(sim.ex._mh_lots(F.M0))
@@ -818,3 +870,186 @@ def test_package_ld_max_adds_switch():
         F.PKG.maker_hybrid_vars(True, ld_max_adds=11)
     with pytest.raises(SystemExit):
         F.PKG.maker_hybrid_vars(False, ld_max_adds=1)
+
+
+# ------------------------------------------------------------------ ALL-IN PAIR CEILING (owner 2026-12-15)
+
+def test_pair_ceiling_param_cannot_exceed_096_and_defaults_to_it():
+    assert MH.config({MH.ENV: "YES"})["pair_ceiling"] == D("0.96")
+    assert MH.config({MH.ENV: "YES", MH.PARAMS_ENV: json.dumps({"pair_ceiling": "0.94"})})["pair_ceiling"] == D("0.94")
+    for bad in ("0.97", "0.98", "1.00", "0.955", "0.79", "x"):
+        assert MH.config({MH.ENV: "YES", MH.PARAMS_ENV: json.dumps({"pair_ceiling": bad})}) == MH.INVALID
+
+
+def test_seg_max_and_open_lots_follow_fifo():
+    lots = [(D("0.5"), D("0.48")), (D("0.25"), D("0.45")), (D("0.5"), D("0.50"))]
+    assert MH.seg_max(lots, D("0"), D("0.5")) == D("0.48")
+    assert MH.seg_max(lots, D("0.5"), D("0.75")) == D("0.45")
+    assert MH.seg_max(lots, D("0.5"), D("0.76")) == D("0.50")
+    assert MH.seg_max(lots, D("1.25"), D("2")) is None
+    pl = MH.pair_ledger([_lot("a", UP, "0.5", "0.24", "1"), _lot("b", UP, "0.25", "0.1125", "2"),
+                         _lot("c", DN, "0.3", "0.15", "3")])
+    assert pl["open_lots"][UP] == [(D("0.2"), D("0.48")), (D("0.25"), D("0.45"))]
+    assert pl["open_lots"][DN] == []
+
+
+def _plan_lots(lots, **kw):
+    U = sum(q for q, _u in lots)
+    cost = sum(q * u for q, u in lots)
+    return _plan(_un(up=(str(U), str(cost))), heavy_lots=lots, **kw)
+
+
+def _plan_v2(unmatched, *, book=None, covered=None, initiate_ok=True, remaining_s=D("200"), slots=2, risk_fn=None,
+          ld_adds=0, heavy_lots=None, keep=None, fee=D("0"), **kw):
+    return MH.cycle_plan(cfg=_cfg(**kw), book=book or {"bid": "0.49", "ask": "0.51"}, unmatched=unmatched,
+                         covered=covered or {}, fee=fee, initiate_ok=initiate_ok, remaining_s=remaining_s,
+                         slots=slots, risk_fn=risk_fn or _ok(), keep=keep or [], ld_adds=ld_adds,
+                         heavy_lots=heavy_lots)
+
+
+def test_rungs_price_against_the_exact_fifo_lots_they_pair_with():
+    # UP lots oldest first: 0.5 @ 0.50 then 0.5 @ 0.40 (a ladder-down); avg 0.45. DOWN bid 0.58.
+    lots = [(D("0.5"), D("0.50")), (D("0.5"), D("0.40"))]
+    legs, tr = _plan_lots(lots, book={"bid": "0.42", "ask": "0.44"}, remaining_s=D("30"), slots=3)
+    rungs = [l for l in legs if l["kind"] == MH.KIND_RUNG]
+    # the first DOWN shares to fill pair the dear 0.50 lot: capped at 0.96 - 0.50 = 0.46 although the
+    # average alone (1 - 0.45 - 0.02 = 0.53) would allow 0.53 -- that pair would cost 1.03 under FIFO
+    assert rungs[0]["price"] == D("0.46")
+    # prices never increase down the rungs (fill order = rung order)
+    assert all(a["price"] > b["price"] for a, b in zip(rungs, rungs[1:]))
+    # replay every possible fill sequence top-down through the FIFO ledger: every pair <= 0.96
+    _assert_every_fill_prefix_pairs_under_ceiling(lots, rungs)
+
+
+def _assert_every_fill_prefix_pairs_under_ceiling(lots, rungs, kept=()):
+    """Fill the light bids highest price first (kept bids anywhere among equals), one cent of qty at a time,
+    and check every pair the FIFO ledger forms."""
+    base = [_lot("h%d" % i, UP, str(q), str(q * u), "0%d" % i) for i, (q, u) in enumerate(lots)]
+    bids = sorted([(l["price"], l["qty"]) for l in rungs] + list(kept), key=lambda x: -x[0])
+    fills, k = [], 0
+    for px, q in bids:
+        n = int(q / D("0.01"))
+        for j in range(n):
+            k += 1
+            fills.append(_lot("f%04d" % k, DN, "0.01", str(px * D("0.01")), "9%04d" % k))
+            for p_ in MH.pair_ledger(base + fills)["pairs"]:
+                assert p_["cost_per_pair"] <= D("0.96"), (p_, px)
+
+
+def test_partial_fills_keep_every_pair_under_the_ceiling():
+    lots = [(D("0.3"), D("0.49")), (D("0.2"), D("0.44")), (D("0.5"), D("0.41"))]
+    legs, _ = _plan_lots(lots, book={"bid": "0.40", "ask": "0.42"}, remaining_s=D("30"), slots=3)
+    rungs = [l for l in legs if l["kind"] == MH.KIND_RUNG]
+    assert rungs and sum(l["qty"] for l in rungs) == D("1.0")
+    _assert_every_fill_prefix_pairs_under_ceiling(lots, rungs)
+    # after a partial fill of the top rung the ledger re-prices the rest from the lots still open
+    pl = MH.pair_ledger([_lot("h0", UP, "0.3", "0.147", "1"), _lot("h1", UP, "0.2", "0.088", "2"),
+                         _lot("h2", UP, "0.5", "0.205", "3"), _lot("f", DN, "0.1", str(rungs[0]["price"] * D("0.1")), "4")])
+    left = pl["open_lots"][UP]
+    legs2, _ = _plan_lots(left, book={"bid": "0.40", "ask": "0.42"}, remaining_s=D("30"), slots=3)
+    _assert_every_fill_prefix_pairs_under_ceiling(left, [l for l in legs2 if l["kind"] == MH.KIND_RUNG])
+
+
+def test_kept_light_bids_widen_each_rung_interval_and_never_share_a_price():
+    lots = [(D("0.5"), D("0.48")), (D("0.25"), D("0.45"))]
+    keep = [{"id": "k", "side": DN, "price": D("0.48"), "qty": D("0.5"), "kind": "KEEP_OPEN", "open": True}]
+    legs, _ = _plan_lots(lots, book={"bid": "0.49", "ask": "0.51"}, covered={DN: D("0.5")}, keep=keep,
+                         remaining_s=D("30"))
+    rungs = [l for l in legs if l["kind"] == MH.KIND_RUNG]
+    assert rungs and all(l["price"] != D("0.48") for l in rungs)
+    assert all(l["price"] + D("0.48") <= D("0.96") for l in rungs)        # the interval reaches the 0.48 lot
+    _assert_every_fill_prefix_pairs_under_ceiling(lots, rungs, kept=[(D("0.48"), D("0.5"))])
+
+
+def test_maker_fee_counts_inside_the_ceiling():
+    lots = [(D("0.5"), D("0.45"))]
+    legs, _ = _plan_lots(lots, book={"bid": "0.40", "ask": "0.42"}, remaining_s=D("30"), fee=D("0.01"))
+    rungs = [l for l in legs if l["kind"] == MH.KIND_RUNG]
+    assert rungs[0]["price"] == D("0.50")                                 # 0.96 - 0.01 - 0.45
+    assert all(D(l["pair_cost"]) <= D("0.96") for l in rungs)
+
+
+def test_initiating_and_opening_pairs_are_shaded_under_the_ceiling():
+    # one-tick spread UP 0.50/0.51: bids 0.50 + 0.49; init 2 ticks below -> 0.48 + 0.47 = 0.95 (fits)
+    legs, tr = _plan(_un(), book={"bid": "0.50", "ask": "0.51"})
+    assert sum(l["price"] for l in legs) <= D("0.96") and "init_shaded_for_pair_ceiling" not in tr
+    # init_ticks 0: 0.50 + 0.49 = 0.99 -> shaded dearer side first to 0.96
+    legs, tr = _plan(_un(), book={"bid": "0.50", "ask": "0.51"}, init_ticks=0)
+    assert sum(l["price"] for l in legs) == D("0.96") and tr["init_shaded_for_pair_ceiling"]
+    assert all(D(l["pair_cost"]) <= D("0.96") for l in legs)
+    # with a maker fee the shading includes it
+    legs, tr = _plan(_un(), book={"bid": "0.50", "ask": "0.51"}, init_ticks=0, fee=D("0.01"))
+    assert sum(l["price"] for l in legs) + D("0.02") <= D("0.96")
+    c = dict(MH.config({MH.ENV: "YES"}), open_ticks_below=0)
+    px, tr = MH.opening_prices(c, {"bid": "0.49", "ask": "0.50"})
+    assert px[UP] + px[DN] <= D("0.96") and tr["shaded_for_pair_ceiling"]
+    px, tr = MH.opening_prices(c, {"bid": "0.49", "ask": "0.50"}, D("0.01"))
+    assert px[UP] + px[DN] + D("0.02") <= D("0.96")
+
+
+def test_ladder_down_reachability_uses_the_ceiling():
+    legs, tr = _plan(_un(up=("0.5", "0.24")), book={"bid": "0.40", "ask": "0.42"})
+    ld = [l for l in legs if l["kind"] == MH.KIND_LADDER_DOWN]
+    assert ld and D(ld[0]["completion_target"]) <= D("0.96") - D(ld[0]["new_unmatched_avg"])
+
+
+def test_package_params_parity_states_the_ceiling():
+    """The campaign package's params, read back through config(), carry the ceiling the approval names."""
+    doc = {"ladder_mode": "CYCLE", "ld_max_adds": 1, "pair_ceiling": "0.96", "rung_margins": ["0.04", "0.06", "0.12"]}
+    c = MH.config({MH.ENV: "YES", MH.PARAMS_ENV: json.dumps(doc)})
+    assert c not in (None, MH.INVALID) and c["pair_ceiling"] == D("0.96")
+    assert MH.pair_cap(c) == D("0.96") and MH.fallback_cfg(c)["pair_ceiling_all_in"] == D("0.96")
+
+
+# ------------------------------------------------------------------ MH_INIT pair: both or neither at the send
+
+def _init_sends(sim):
+    """{placed_t: set of sides SENT} for MH_INIT rows."""
+    sent = {s["client_order_id"] for s in sim.venue.sent}
+    out = {}
+    for c_, r in sim.ex._ledger["orders"].items():
+        if r.get("mh_kind") == MH.KIND_INIT and c_ in sent:
+            out.setdefault(r.get("mh_placed_t"), set()).add(r["side"])
+    return out
+
+
+def _down_stale(monkeypatch, sim):
+    """Every DOWN-side pre-send check is stale (TOUCH_MOVED) while the injected window is open."""
+    real = X.presend_book_fault
+    st = {"on": False, "hits": 0}
+
+    def fake(side, price, book, fresh, tol=None):
+        if st["on"] and side == DN:
+            st["hits"] += 1
+            return {"why": "PRESEND_TOUCH_MOVED", "test": True}
+        return real(side, price, book, fresh, tol) if tol is not None else real(side, price, book, fresh)
+    monkeypatch.setattr(X, "presend_book_fault", fake)
+    real_step = sim.ex.step
+
+    def step(**k):
+        t = float(k.get("t_in_window_s") or 0)
+        st["on"] = 40 <= t <= 200
+        return real_step(**k)
+    sim.ex.step = step
+    return st
+
+
+@pytest.mark.parametrize("prevalidate", [False, True])
+def test_init_pair_is_never_sent_one_legged_with_prevalidate(tmp_path, monkeypatch, prevalidate):
+    monkeypatch.setenv(X.PRESEND_REFRESH_ENV, "ON")
+    if prevalidate:
+        monkeypatch.setenv(X.MH_INIT_PREVALIDATE_ENV, "ON")
+    else:
+        monkeypatch.delenv(X.MH_INIT_PREVALIDATE_ENV, raising=False)
+    sim = _msim(tmp_path, monkeypatch, path=fast_osc, fallback=False)
+    st = _down_stale(monkeypatch, sim)
+    sim.session.run()
+    assert st["hits"] > 0
+    lone = {t: s for t, s in _init_sends(sim).items() if len(s) < 2}
+    if prevalidate:
+        assert not lone, lone                      # both or neither, always
+        rows = sim.ex._ledger["orders"].values()
+        assert any(r.get("presend_abort", {}).get("why") == "PRESEND_SIBLING_STALE" for r in rows)
+    else:
+        assert lone                                # the 0230Z defect, reproduced without the switch
+    _cycle_invariants(sim)

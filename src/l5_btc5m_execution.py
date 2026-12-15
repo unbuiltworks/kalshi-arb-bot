@@ -3059,6 +3059,35 @@ def open_pair_prevalidate_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(OPEN_PAIR_PREVALIDATE_ENV) or "").strip() == "ON"
 
 
+#: CYCLE INITIATING PAIR PRE-VALIDATE (2026-12-15; default OFF). Live
+#: btc5m-mhfb-20261215-0210z, 0230Z t=56 s: an MH_INIT pair (UP 0.50 /
+#: DOWN 0.45) was planned "both or none", but the set loop POSTed UP first
+#: and the pre-send refresh then refused DOWN (TOUCH_MOVED). UP filled 0.15 s
+#: later, before the rollback cancel, leaving 0.5 UP unpaired; it settled
+#: worthless (-$0.25 of the window's -$0.195). With
+#: L5_BTC5M_MH_INIT_PAIR_PREVALIDATE=ON a two-sided set made ONLY of MH_INIT
+#: legs, with no order of ours resting in the market, takes the same
+#: deferred path the flat opening takes: both legs are claimed, reserved and
+#: written (every per-leg check unchanged), re-checked on ONE fresh read, and
+#: either both are POSTed together or neither is; an asymmetric venue
+#: outcome withdraws the accepted leg by exact id. Prices are never changed.
+MH_INIT_PREVALIDATE_ENV = "L5_BTC5M_MH_INIT_PAIR_PREVALIDATE"
+
+
+def mh_init_prevalidate_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(MH_INIT_PREVALIDATE_ENV) or "").strip() == "ON"
+
+
+def is_mh_init_pair(left: Any) -> bool:
+    """A two-sided set made only of MH_INIT legs."""
+    try:
+        return (len(left) == 2 and {w["side"] for w in left} == set(C.SIDES)
+                and all(w.get("kind") == "MH_INIT" for w in left))
+    except (TypeError, KeyError, AttributeError):
+        return False
+
+
 def open_pair_orphan(mine: Any, rows: Any, st_: Any) -> Optional[Dict[str, Any]]:
     """The resting opening leg to withdraw, or None. Pure.
 
@@ -6984,7 +7013,8 @@ class Btc5mExecutor:
                 if res_why:
                     tr["why"] = "UNRELATED_RESIDUAL:%s" % res_why
                 else:
-                    want, otr = MH.opening(cfg=mcfg, book=bk, risk_fn=risk_fn)
+                    want, otr = MH.opening(cfg=mcfg, book=bk, risk_fn=risk_fn,
+                                           fee=f or ZERO)
                     tr["opening"] = otr
         else:
             cyc = mcfg["ladder_mode"] == "CYCLE"
@@ -7009,7 +7039,12 @@ class Btc5mExecutor:
                     covered=covered, fee=f or ZERO, initiate_ok=initiate_ok,
                     remaining_s=(None if t is None else D("300") - t),
                     slots=slots, risk_fn=risk_fn, keep=keep,
-                    ld_adds=self._mh_ld_adds(market))
+                    ld_adds=self._mh_ld_adds(market),
+                    heavy_lots=None if not any(
+                        pl["unmatched"][s_]["qty"] >= MH.MIN_QTY
+                        for s_ in C.SIDES) else pl["open_lots"][max(
+                            C.SIDES,
+                            key=lambda s_: pl["unmatched"][s_]["qty"])])
                 ctr["slots_free"] = slots
                 tr["cycle"] = ctr
                 if ctr.get("blocked"):
@@ -7031,23 +7066,37 @@ class Btc5mExecutor:
             #: PATIENCE: a resting non-opening bid within reprice_ticks of a
             #: wanted one is kept at its own price instead
             spare = [k for k in own if k not in keep]
-            for i_, w in enumerate(new):
-                for k in spare:
-                    _d = w["price"] - k["price"]
-                    if (k["side"] == w["side"] and k["qty"] <= w["qty"]
-                            and abs(_d) <= CENT * mcfg["reprice_ticks"]
-                            #: a completion / ladder-down bid is never kept
-                            #: DEARER than its ledger-priced target
-                            and (_d >= 0 or w["kind"] not in (
-                                MH.KIND_RUNG, MH.KIND_LADDER_DOWN,
-                                MH.KIND_COMPLETE))):
-                        alt = list(new)
-                        alt[i_] = dict(w, price=k["price"], qty=w["qty"],
-                                       kept_instead_of=_s(w["price"]))
-                        if risk_fn(keep + alt)[0]:
-                            new = alt
-                            spare.remove(k)
-                        break
+            #: two passes: an exact-price resting bid is matched first, then
+            #: one within reprice_ticks -- and never onto a price another
+            #: wanted leg on that side already holds (no duplicate order
+            #: at one (side, price), e.g. when the pair ceiling pulls two
+            #: rungs to adjacent cents)
+            done: set = set()
+            for tol in (0, int(mcfg["reprice_ticks"])):
+                for i_, w in enumerate(new):
+                    if i_ in done:
+                        continue
+                    for k in spare:
+                        _d = w["price"] - k["price"]
+                        if (k["side"] == w["side"] and k["qty"] <= w["qty"]
+                                and abs(_d) <= CENT * tol
+                                #: a completion / ladder-down bid is never
+                                #: kept DEARER than its ledger-priced target
+                                and (_d >= 0 or w["kind"] not in (
+                                    MH.KIND_RUNG, MH.KIND_LADDER_DOWN,
+                                    MH.KIND_COMPLETE))
+                                and not any(
+                                    j_ != i_ and o_["side"] == k["side"]
+                                    and o_["price"] == k["price"]
+                                    for j_, o_ in enumerate(new))):
+                            alt = list(new)
+                            alt[i_] = dict(w, price=k["price"], qty=w["qty"],
+                                           kept_instead_of=_s(w["price"]))
+                            if risk_fn(keep + alt)[0]:
+                                new = alt
+                                spare.remove(k)
+                                done.add(i_)
+                            break
             want = keep + new
         ok, worst, _b = risk_fn(want)
         tr["outstanding_worst_loss_usd"] = None if worst is None else _s(worst)
@@ -8501,15 +8550,23 @@ class Btc5mExecutor:
         #: opening): the same deferral, then all-or-nothing before any POST
         _pv = (_ops and open_pair_prevalidate_on() and len(left) > 1
                and len({w["side"] for w in left}) > 1)
+        #: CYCLE INITIATING PAIR: the same all-or-nothing deferral, with
+        #: inventory held (see MH_INIT_PREVALIDATE_ENV); never beside a
+        #: resting order of ours in this market
+        _ipv = (not _pv and mh_init_prevalidate_on() and presend_refresh_on()
+                and not mine and is_mh_init_pair(left))
         if ((simul_open_on() or _pv) and len(left) > 1 and not mine
                 and (dcfg is not None or not WW.atomic_set_on() or _pv)):
             _inv0 = self._ledger["inventory"].get(market) or {}
             if all((_dec((_inv0.get(s_) or {}).get("qty", "0")) or ZERO) == 0
                    for s_ in C.SIDES):
                 _simul = []
+        if _ipv:
+            _simul = []
+            tr["mh_init_prevalidate"] = {"deferred": True}
         if _pv:
             tr["open_pair_prevalidate"] = {"deferred": _simul is not None}
-        _keys0 = set(self._ledger["orders"]) if _pv else set()
+        _keys0 = set(self._ledger["orders"]) if (_pv or _ipv) else set()
         for w in left:
             if w.get("post_only") is not True:     # structurally impossible
                 tr["why"] = "NOT_POST_ONLY"
@@ -8594,7 +8651,7 @@ class Btc5mExecutor:
                 for c_ in _new:
                     self._ledger["orders"][c_]["open_pair"] = list(_new)
                 self._save_or_halt()
-        if _pv and _simul is not None and 0 < len(_simul) < len(left):
+        if (_pv or _ipv) and _simul is not None and 0 < len(_simul) < len(left):
             #: PRE-VALIDATE (1): a leg could not be claimed/reserved/deferred,
             #: so the deferred one(s) are closed unsent -- never a lone POST
             for (w_, (_snd, fin)) in zip(_simul_w, _simul):
@@ -8605,7 +8662,8 @@ class Btc5mExecutor:
                 legs.append({"side": w_["side"], "kind": w_.get("kind"),
                              "outcome": "refused",
                              "why": OPEN_PAIR_UNSENT_REASON})
-            tr["open_pair_prevalidate"]["unsent"] = len(_simul)
+            tr["mh_init_prevalidate" if _ipv else "open_pair_prevalidate"][
+                "unsent"] = len(_simul)
             _simul = []
         if _simul and presend_refresh_on():
             #: PRE-SEND BOOK REFRESH for the deferred opening set: every leg
@@ -8648,12 +8706,13 @@ class Btc5mExecutor:
                            "why": (report["refused"][-1].get("reason")
                                    if report["refused"] else None)}
                 legs.append(leg)
-            if _pv and done and len(done) < len(_simul_w):
+            if (_pv or _ipv) and done and len(done) < len(_simul_w):
                 #: PRE-VALIDATE (4): asymmetric venue outcome (one accepted,
                 #: the other refused or UNCERTAIN): withdraw the accepted
                 #: leg(s) by exact id; the refused/UNCERTAIN row is not
                 #: touched (an UNCERTAIN one keeps its reservation)
-                tr["open_pair_or_skip"] = {"why": "ASYMMETRIC_OPENING_ROLLBACK"}
+                tr["mh_init_prevalidate" if _ipv else "open_pair_or_skip"] = {
+                    "why": "ASYMMETRIC_OPENING_ROLLBACK"}
                 for leg in done:
                     coid = leg.get("client_order_id")
                     res = self._cancel(coid, now, report["fills"])
@@ -8670,7 +8729,8 @@ class Btc5mExecutor:
                             placed.remove(leg["kind"])
                 tr["rollback"] = [l_.get("client_order_id") for l_ in done]
         if refused_after:
-            w_ref = left[min(len(left) - 1, len(_simul_w) if _pv else len(done))]
+            w_ref = left[min(len(left) - 1,
+                             len(_simul_w) if (_pv or _ipv) else len(done))]
             legs.append({"side": w_ref["side"], "kind": w_ref.get("kind"),
                          "outcome": "refused", "why": tr.get("why")
                          or (report["refused"][-1].get("reason")

@@ -279,6 +279,14 @@ def plan_light(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, heavy_a
     loss = allin - matched_after
     doc.update(limit=str(lim), fee=str(fee), all_in_usd=str(allin), projected_loss_usd=str(loss),
                max_open_loss_usd=str(maxloss), room_usd=str(room_usd))
+    pc = cfg.get("pair_ceiling_all_in")
+    if pc is not None:
+        #: ALL-IN PAIR CEILING (maker hybrid fallback only; absent for H1): heavy actual avg (incl. its fees)
+        #: + this leg's limit + its worst taker fee per share
+        pair_all_in = heavy_avg + lim + fee / gap
+        doc.update(pair_all_in=str(pair_all_in.quantize(D("0.0001"))), pair_ceiling_all_in=str(pc))
+        if pair_all_in > D(str(pc)):
+            return dict(doc, ok=False, why="PAIR_ABOVE_CEILING_ALL_IN")
     if loss > maxloss:
         return dict(doc, ok=False, why="LOSS_ABOVE_MAX")
     if loss > room_usd:

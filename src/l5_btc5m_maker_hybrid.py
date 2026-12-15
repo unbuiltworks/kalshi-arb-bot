@@ -39,6 +39,14 @@ make the whole document INVALID: the executor then places NOTHING new through th
                           strictly descending, 1..10 entries.
     level_qty             Decimal, default 0.50, 0.01..2.00: shares per accumulation bid.
     margin                Decimal, default 0.02, 0..0.20.
+    pair_ceiling          Decimal, default 0.96, 0.80..0.96 (cent grid): THE ALL-IN PAIR CEILING (owner direction
+                          2026-12-15). Every pair this mode can complete -- a completion rung against the exact
+                          FIFO lots its fill will pair with, the initiating pair, the opening pair, the INVENTORY /
+                          FIXED / RE-ENTRY bids and the taker fallback (taker fee included) -- costs <= this per
+                          pair, fees included. It binds BESIDE the margins: a rung's price is
+                          min(light best bid, floor_cent(1 - a - fee - margin_k),
+                              floor_cent(pair_ceiling - fee - dearest FIFO lot that rung can pair with)),
+                          non-increasing down the rungs. It cannot be raised above 0.96 by params.
     ladder_until_s        int, default 285, 0..295: the add cutoff -- no initiation, ladder-down or other new
                           accumulation bid later (completions continue to the window end).
     init_ticks            int, default 2, 0..5: CYCLE initiation distance below each side's best bid.
@@ -130,7 +138,7 @@ DEFAULTS: Dict[str, Any] = {
     "rung_margins": [D("0.02"), D("0.06"), D("0.12")],
     "ld_step": 3, "ld_min_remaining_s": 60, "ld_max_reversal_ticks": 15, "ld_max_adds": None, "tk_late_s": 30, "tk_move_ticks": 5,
     "ladder": [D("0.40"), D("0.35"), D("0.30"), D("0.25"), D("0.20")],
-    "level_qty": D("0.50"), "margin": D("0.02"), "ladder_until_s": 285, "reprice_ticks": 1,
+    "level_qty": D("0.50"), "margin": D("0.02"), "pair_ceiling": D("0.96"), "ladder_until_s": 285, "reprice_ticks": 1,
     "retention": "SPLIT_BUDGET", "retain_frac": D("0.5"), "inventory_risk_budget": "AUTO",
     "fallback_pair_cap": D("1.02"), "fallback_max_loss_usd": D("0.10"),
     "fb_move_ticks": 3, "fb_wait_s": 20, "fallback_deadline_s": 120, "fallback_retries": 1,
@@ -142,7 +150,8 @@ _INTS = {"open_ticks_below": (0, 5), "init_ticks": (0, 5), "ld_step": (1, 10), "
          "fallback_retries": (0, 3), "last_resort_after_s": (0, 120)}
 #: (lo, hi, lo exclusive, cent grid)
 _DECS = {"open_qty": (D("0.01"), D("2.00"), False, True), "level_qty": (D("0.01"), D("2.00"), False, True),
-         "margin": (ZERO, D("0.20"), False, True), "cycle_qty": (D("0.01"), D("2.00"), False, True), "fallback_pair_cap": (D("0.90"), D("1.06"), False, True),
+         "margin": (ZERO, D("0.20"), False, True), "pair_ceiling": (D("0.80"), D("0.96"), False, True),
+         "cycle_qty": (D("0.01"), D("2.00"), False, True), "fallback_pair_cap": (D("0.90"), D("1.06"), False, True),
          "fallback_max_loss_usd": (ZERO, D("0.10"), True, True), "retain_frac": (ZERO, ONE, False, False),
          "fee_coef_floor": (D("0.0695"), D("0.11"), False, False)}
 
@@ -269,7 +278,41 @@ def mode_label(cfg: Any, env: Optional[Mapping[str, str]] = None) -> str:
 
 def fallback_cfg(cfg: Mapping[str, Any]) -> Dict[str, Any]:
     """The fallback's params in the shape `l5_btc5m_taker_open.plan_light` prices with."""
-    return {"pair_cap": cfg["fallback_pair_cap"], "max_open_loss_usd": cfg["fallback_max_loss_usd"]}
+    return {"pair_cap": min(cfg["fallback_pair_cap"], cfg["pair_ceiling"]),
+            "max_open_loss_usd": cfg["fallback_max_loss_usd"],
+            #: all-in: heavy ACTUAL avg (incl. fees) + light limit + the light leg's worst taker fee per share
+            "pair_ceiling_all_in": cfg["pair_ceiling"]}
+
+
+def pair_cap(cfg: Mapping[str, Any]) -> D:
+    """The all-in pair cap every MH bid is priced under: min(1 - margin, pair_ceiling)."""
+    return min(ONE - cfg["margin"], cfg["pair_ceiling"])
+
+
+def fit_pair(px: Dict[str, D], fee: D, ceiling: D) -> Optional[Dict[str, D]]:
+    """Shade a two-sided bid pair (dearer side first, one cent at a time) until px[UP] + px[DOWN] + 2 fee <=
+    ceiling; None when a side would go below one cent."""
+    out = dict(px)
+    while out[UP] + out[DOWN] + 2 * fee > ceiling:
+        s = UP if out[UP] >= out[DOWN] else DOWN
+        out[s] -= CENT
+        if out[s] < CENT:
+            return None
+    return out
+
+
+def seg_max(lots: List[Tuple[D, D]], lo: D, hi: D) -> Optional[D]:
+    """The dearest unit cost among FIFO lots [(left, unit), ...] (oldest first) overlapping the open-closed
+    share interval (lo, hi]; None when the interval is empty or past the lots."""
+    best, at = None, ZERO
+    for left, unit in lots:
+        a, b = at, at + left
+        at = b
+        if left <= 0:
+            continue
+        if b > lo and a < hi:
+            best = unit if best is None or unit > best else best
+    return best
 
 
 def cycle_budget(cfg: Mapping[str, Any], book: Any) -> D:
@@ -346,7 +389,9 @@ def pair_ledger(lots: List[Mapping[str, Any]]) -> Dict[str, Any]:
             unmatched[s]["cost"] += l_["left"] * l_["unit"]
             use[l_["id"]] = {"side": s, "qty": l_["qty"], "paired": used, "unpaired": l_["left"],
                              "unit": l_["unit"]}
-    return {"rule": "FIFO_BY_ORDER", "pairs": pairs, "matched": matched, "unmatched": unmatched, "lots": use}
+    open_lots = {s: [(l_["left"], l_["unit"]) for l_ in q[s] if l_["left"] > 0] for s in SIDES}
+    return {"rule": "FIFO_BY_ORDER", "pairs": pairs, "matched": matched, "unmatched": unmatched, "lots": use,
+            "open_lots": open_lots}
 
 
 def ledger_doc(pl: Mapping[str, Any]) -> Dict[str, Any]:
@@ -376,7 +421,7 @@ def _leg(side: str, px: D, qty: D, kind: str, **kw: Any) -> Dict[str, Any]:
     return dict({"side": side, "price": px, "qty": qty, "post_only": True, "kind": kind}, **kw)
 
 
-def opening_prices(cfg: Mapping[str, Any], book: Any) -> Tuple[Optional[Dict[str, D]], Dict[str, Any]]:
+def opening_prices(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tuple[Optional[Dict[str, D]], Dict[str, Any]]:
     """Each side's opening bid: reference (mid; best bid when the spread is one tick) - open_ticks_below,
     floored to the cent; None (with why) outside the band, on an unreadable book or at/above the ask."""
     qs = quotes(book)
@@ -393,14 +438,20 @@ def opening_prices(cfg: Mapping[str, Any], book: Any) -> Tuple[Optional[Dict[str
         px[s] = floor_cent(ref - CENT * cfg["open_ticks_below"])
         if px[s] < CENT or px[s] >= qs[s]["ask"]:
             return None, dict(tr, why="OPEN_PRICE_INVALID")
+    fit = fit_pair(px, fee, cfg["pair_ceiling"])
+    if fit is None:
+        return None, dict(tr, why="OPEN_PAIR_CEILING")
+    if fit != px:
+        tr["shaded_for_pair_ceiling"] = {s: str(px[s]) for s in SIDES}
+        px = fit
     tr.update(reference="BEST_BID_ONE_TICK_SPREAD" if one_tick else "MID", open_px={s: str(px[s]) for s in SIDES})
     return px, tr
 
 
-def opening(*, cfg: Mapping[str, Any], book: Any, risk_fn: RiskFn) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+def opening(*, cfg: Mapping[str, Any], book: Any, risk_fn: RiskFn, fee: D = ZERO) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """The flat window's opening: one post-only BUY a side at `opening_prices`, at the largest quantity <=
     open_qty (cent grid) whose window worst case passes `risk_fn`; both or neither."""
-    px, tr = opening_prices(cfg, book)
+    px, tr = opening_prices(cfg, book, fee)
     if px is None:
         return [], tr
     lo, hi = 1, int(cfg["open_qty"] / CENT)
@@ -427,7 +478,7 @@ def candidates(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
     qs = quotes(book)
     if qs is None:
         return [], {"why": "BOOK_UNREADABLE"}
-    mode, cap = cfg["ladder_mode"], ONE - cfg["margin"]
+    mode, cap = cfg["ladder_mode"], pair_cap(cfg)
     out: List[Tuple[D, Dict[str, Any]]] = []
     if mode == "OFF":
         return out, {"mode": mode}
@@ -439,7 +490,7 @@ def candidates(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
         if mode in ("INVENTORY", "BOTH"):
             gap = (uq - covered.get(s, ZERO)).quantize(CENT, rounding=ROUND_DOWN)
             if avg_o is not None and gap >= MIN_QTY:
-                px = min(floor_cent(ONE - avg_o - fee - cfg["margin"]), bid)
+                px = min(floor_cent(cap - avg_o - fee), bid)
                 if px >= CENT:
                     q = min(cfg["level_qty"], gap)
                     out.append(((ONE - px - fee - avg_o) * q, _leg(
@@ -546,7 +597,8 @@ def completion_due_by_time(cfg: Mapping[str, Any], t_in_window_s: Any) -> bool:
 
 def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any], covered: Mapping[str, D],
                fee: D, initiate_ok: bool, remaining_s: Optional[D], slots: int, risk_fn: RiskFn,
-               keep: List[Dict[str, Any]], ld_adds: int = 0) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+               keep: List[Dict[str, Any]], ld_adds: int = 0,
+               heavy_lots: Optional[List[Tuple[D, D]]] = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """CYCLE mode: the wanted NEW legs beside `keep` (legs kept regardless), and the refused alternatives.
 
     BALANCED: an initiating pair (both or none). IMBALANCED (heavy side H holds U unmatched at FIFO avg a):
@@ -555,7 +607,14 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
     the cutoff with >= ld_min_remaining_s left; the completion target T = 1 - new avg - fee - min margin is within
     ld_max_reversal_ticks of the light side's best bid (completion plausibly reachable); and the whole
     outstanding set, every order filling on the losing side, stays inside every limit (`risk_fn`: window loss =
-    min payoff incl. pending, unmatched, per side, exposure, retention). No initiating bid while U >= 0.01."""
+    min payoff incl. pending, unmatched, per side, exposure, retention). No initiating bid while U >= 0.01.
+
+    PAIR CEILING: `heavy_lots` is H's open FIFO lots [(left qty, all-in unit cost)], oldest first (the pair
+    ledger's `open_lots[H]`; None = one lot at the avg a). Light-side bids fill highest price first and each
+    filled share pairs the oldest open H share, so rung k (prices non-increasing) pairs H's shares in
+    (sum of earlier rungs, sum through rung k + every kept light bid]; its price is capped so that the DEAREST
+    lot in that interval + the rung + fee <= pair_ceiling. The kept light bids are counted at the far end
+    (whichever order they fill in, no rung pairs a lot outside its interval)."""
     qs = quotes(book)
     tr: Dict[str, Any] = {"refused": []}
     if qs is None:
@@ -573,6 +632,14 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
             if px < CENT or px >= qs[s]["ask"]:
                 return [], dict(tr, blocked="CYCLE_BLOCKED:BOOK")
             legs.append(_leg(s, px, cfg["cycle_qty"], KIND_INIT))
+        fit = fit_pair({l_["side"]: l_["price"] for l_ in legs}, fee, cfg["pair_ceiling"])
+        if fit is None:
+            return [], dict(tr, blocked="CYCLE_BLOCKED:PAIR_CEILING")
+        if any(fit[l_["side"]] != l_["price"] for l_ in legs):
+            tr["init_shaded_for_pair_ceiling"] = {l_["side"]: str(l_["price"]) for l_ in legs}
+            legs = [dict(l_, price=fit[l_["side"]]) for l_ in legs]
+        for l_ in legs:
+            l_["pair_cost"] = str(fit[UP] + fit[DOWN] + 2 * fee)
         ok, worst, det = risk_fn(list(keep) + legs)
         tr["init"] = {"px": {l_["side"]: str(l_["price"]) for l_ in legs}, "qty": str(cfg["cycle_qty"]),
                       "worst_loss_usd": None if worst is None else str(worst)}
@@ -597,24 +664,52 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
         tr["blocked"] = "CYCLE_BLOCKED:LD_MAX_ADDS"
     rung_slots = max(0, slots - (1 if ld_time and slots >= 2 else 0))
     left = (U - covered.get(lt, ZERO)).quantize(CENT, rounding=ROUND_DOWN)
-    prices = []
+    lots = list(heavy_lots) if heavy_lots else [(U, a)]
+    ceil_ = cfg["pair_ceiling"]
+    kept_lt = covered.get(lt, ZERO)
+    kept_px = {D(str(k_["price"])) for k_ in keep if k_.get("side") == lt and k_.get("price") is not None}
+    #: provisional prices from the margins alone fix the rung count and sizes (one rung per distinct price)
+    prov = []
     for m in cfg["rung_margins"]:
         px = min(qs[lt]["bid"], floor_cent(ONE - a - fee - m))
-        if px >= CENT and px not in prices:
-            prices.append(px)
-    prices = prices[:rung_slots]
+        if px >= CENT and px not in [p_ for p_, _m in prov]:
+            prov.append((px, m))
+    prov = prov[:rung_slots]
     legs: List[Dict[str, Any]] = []
     if left < MIN_QTY:
         tr["rungs_note"] = "GAP_COVERED"
-    elif not prices:
+    elif not prov:
         tr["refused"].append({"action": "RUNGS", "why": "SLOTS" if rung_slots <= 0 else "RUNG_PRICE"})
     else:
-        n = len(prices)
+        n = len(prov)
         per = (left / n).quantize(CENT, rounding=ROUND_DOWN)
         qtys = [per] * n
         qtys[0] += left - per * n
-        legs = [_leg(lt, px, q, KIND_RUNG, margin=str(m), pair_cost=str(px + fee + a))
-                for px, q, m in zip(prices, qtys, cfg["rung_margins"]) if q >= MIN_QTY]
+        lo, prev = ZERO, None
+        for (px, m), q in zip(prov, qtys):
+            if q < MIN_QTY:
+                continue
+            dear = seg_max(lots, lo, lo + q + kept_lt)
+            dear = a if dear is None else dear
+            cpx = floor_cent(ceil_ - fee - dear)
+            fpx = min(px, cpx) if prev is None else min(px, cpx, prev)
+            #: never at a kept light bid's price (one order per (side, price)): one cent below it, cheaper
+            while fpx in kept_px:
+                fpx -= CENT
+            lo += q
+            if fpx < CENT:
+                tr["refused"].append({"action": "RUNG@%s" % px, "why": "PAIR_CEILING"})
+                break
+            if legs and legs[-1]["price"] == fpx:
+                #: same price after the ceiling: one order (its interval is the union, its price fits both)
+                legs[-1] = dict(legs[-1], qty=legs[-1]["qty"] + q,
+                                pair_cost=str(fpx + fee + max(dear, D(legs[-1]["pair_ref_dearest"]))),
+                                pair_ref_dearest=str(max(dear, D(legs[-1]["pair_ref_dearest"]))))
+            else:
+                legs.append(_leg(lt, fpx, q, KIND_RUNG, margin=str(m), pair_cost=str(fpx + fee + dear),
+                                 pair_ref_dearest=str(dear), pair_ceiling=str(ceil_),
+                                 ceiling_bound=fpx < px))
+            prev = fpx
         #: rungs only REDUCE the window's worst case; still re-checked, dropping the deepest first
         while legs:
             ok, worst, det = risk_fn(list(keep) + legs)
@@ -622,7 +717,9 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
                 break
             tr["refused"].append({"action": "RUNG@%s" % legs[-1]["price"], "why": _blocked(det)})
             legs = legs[:-1]
-    tr["rungs"] = [{"price": str(l_["price"]), "qty": str(l_["qty"]), "margin": l_["margin"]} for l_ in legs]
+    tr["rungs"] = [{"price": str(l_["price"]), "qty": str(l_["qty"]), "margin": l_["margin"],
+                    "pair_cost": l_.get("pair_cost"), "ceiling_bound": l_.get("ceiling_bound")} for l_ in legs]
+    tr["pair_ceiling"] = str(ceil_)
     if ld_time and slots - len(legs) >= 1:
         p = min(qs[h]["bid"], floor_cent(a - CENT * cfg["ld_step"]))
         if p < CENT:
@@ -633,7 +730,7 @@ def cycle_plan(*, cfg: Mapping[str, Any], book: Any, unmatched: Mapping[str, Any
             q = cfg["cycle_qty"]
             while q >= MIN_QTY:
                 new_avg = (U * a + q * (p + fee)) / (U + q)
-                target = ONE - new_avg - fee - m_min
+                target = min(ONE - m_min, cfg["pair_ceiling"]) - new_avg - fee
                 if qs[lt]["bid"] - target > CENT * cfg["ld_max_reversal_ticks"]:
                     why = "COMPLETION_UNREACHABLE"
                 else:

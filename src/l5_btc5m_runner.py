@@ -7491,6 +7491,17 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                                        "reason": type(_exc).__name__})
     _armed: Any = None
     _ceremony: Any = None
+    #: PRE-ARM REFUSED, STAYING RESIDENT (L5_BTC5M_RESIDENT_WHEN_DISARMED=YES
+    #: only). Before, a pre-arm refusal always ended the process, which also
+    #: took down the read-only fills registry the publisher's cost
+    #: attestation reads -- so the campaign's last traded window stayed at
+    #: the $1 bound (SIBLING_FEED_UNREACHABLE), the snapshot stayed
+    #: UNRECONCILED, and the next pre-arm refused on exactly that: a
+    #: deadlock (2026-12-15, 0240Z). With the switch on, a refusal skips the
+    #: arming ceremony ENTIRELY (nothing is written, nothing can arm in this
+    #: boot) and the lane idles disarmed in the loop below, serving the
+    #: registry. Re-arming still needs a fresh boot through every gate.
+    _prearm_refused = False
     if (os.getenv(PMODE.ENVELOPE_ENV) or "").strip() and plan["markets"]:
         #: PRE-ARM WATCHDOG GATE: see `prearm_watchdog_gate`. A refusal
         #: writes nothing and exits; it is not a halt and not a latch.
@@ -7505,10 +7516,16 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                 "latch_written": False,
                 "note": ("refused before arming; no state written. Verify "
                          "an L5_WATCHDOG_SWEEP with halt null, then "
-                         "redeploy this lane manually")})
-            return 0
+                         "redeploy this lane manually"),
+                "resident": resident_when_disarmed()})
+            if not resident_when_disarmed():
+                return 0
+            _prearm_refused = True
+
         #: PRE-ARM LIFETIME HEADROOM GATE: see `prearm_headroom_gate`.
-        if prearm_headroom_gate_on():
+        if _prearm_refused:
+            pass
+        elif prearm_headroom_gate_on():
             _pnow = dt.datetime.now(UTC)
             #: OWN SETTLED, NOT YET BOOKED (default OFF): the same own-
             #: pending classification the in-campaign re-check uses. Off,
@@ -7528,11 +7545,16 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                     "note": ("refused before arming; no state written. "
                              "Needs a fresh RECONCILED account snapshot "
                              "with positive headroom, then a manual "
-                             "redeploy of this lane")})
-                return 0
+                             "redeploy of this lane"),
+                    "resident": resident_when_disarmed()})
+                if not resident_when_disarmed():
+                    return 0
+                _prearm_refused = True
         else:
             emit("L5_BTC5M_PREARM_HEADROOM", {
                 "verdict": "DISABLED", "env": PREARM_HEADROOM_ENV})
+    if (os.getenv(PMODE.ENVELOPE_ENV) or "").strip() and plan["markets"] \
+            and not _prearm_refused:
         _first = window_start(plan["markets"][0])
         _ceremony_kw = dict(
             #: THE SAME VARIABLE THE AUTHORIZATION GATE READS. The fleet

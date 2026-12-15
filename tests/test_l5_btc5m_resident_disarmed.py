@@ -405,3 +405,48 @@ class TestNoResumptionAndAReadableRegistry:
         doc = REG.registry(Broken())
         assert doc["readable"] is False
         assert doc["orders"] == []
+
+
+# ========== PRE-ARM REFUSAL WITH THE SWITCH ON: RESIDENT, NEVER ARMED ==========
+#
+# 2026-12-15 0240Z: the disarmed boot refused pre-arm (ALERTS_PRESENT) and
+# EXITED, taking the fills registry down; the publisher's cost attestation
+# for the campaign's last traded window then read SIBLING_FEED_UNREACHABLE,
+# kept it at the $1 bound, the snapshot stayed UNRECONCILED, and the next
+# pre-arm refused on that: a deadlock. With the switch on, a pre-arm refusal
+# skips the arming ceremony and idles in the disarmed loop.
+
+def _boot_block():
+    src = inspect.getsource(RUN)
+    i = src.index("_prearm_refused = False")
+    j = src.index("A STORED ARMED THAT THIS BOOT DID NOT EARN IS REMOVED")
+    return src[i:j]
+
+
+def test_prearm_refusals_still_exit_with_the_switch_off():
+    b = _boot_block()
+    for tag in ("PREARM_WATCHDOG_NOT_READY", "PREARM_HEADROOM_REFUSED"):
+        k = b.index(tag)
+        nxt = b[k:k + 900]
+        assert "if not resident_when_disarmed():\n" in nxt
+        assert "return 0" in nxt
+        assert "_prearm_refused = True" in nxt
+
+
+def test_a_prearm_refusal_never_reaches_the_arming_ceremony():
+    b = _boot_block()
+    i_cer = b.index("PMODE.enter_armed(**_ceremony_kw")
+    guard = b[:i_cer]
+    #: the ceremony sits under a condition that requires NOT refused
+    assert "and not _prearm_refused:" in guard[guard.rindex("if (os.getenv(PMODE.ENVELOPE_ENV)"):]
+    #: and the headroom gate is not evaluated after a watchdog refusal
+    assert "if _prearm_refused:\n            pass" in b
+
+
+def test_a_stored_armed_is_still_demoted_when_the_ceremony_is_skipped():
+    """`demote_stale_armed(None, ...)` runs whether the ceremony refused or
+    never ran, so a stored ARMED cannot stand in for this boot."""
+    src = inspect.getsource(RUN)
+    i = src.index("_prearm_refused = False")
+    assert src.index("_stale = demote_stale_armed(_armed,", i) > i
+    assert "_ceremony: Any = None" in src[:i + 10]
