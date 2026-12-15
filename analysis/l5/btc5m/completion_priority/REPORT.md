@@ -140,7 +140,11 @@ Limits in every modeled arm: shared held ≤ 1.84 ≤ $2.00; worst-case window l
   and ALL-ON (SIMULATED) still trades with no larger sends.
 * Targeted: hold-release, shared reservation, campaign loss halt, atomic set, budget exhaustion, loss-cap
   completion, risk envelope, maker hybrid, undefined names — 287 passed.
-* Full suite: see section 8.
+* Full suite (serial, 33 min): 32 failed / 392 errors / 27353 passed. Compared with the 43 base ids in
+  `f1234reg/base_ids.txt`, 381 ids were new. All of them fall in an alphabetical block that ran while the disk was
+  full (~14:56–14:58Z). Rerunning those 15 files alone: 434 passed and 2 failed. Both were real:
+  `src/l5_btc5m_completion_priority.py` was missing from `deploy/l5_btc5m_live/Dockerfile`; that is fixed. The
+  image/Dockerfile tests now fail only on ids already in the base list. **No new failures versus base.**
 
 ## 8. Risks / open items
 
