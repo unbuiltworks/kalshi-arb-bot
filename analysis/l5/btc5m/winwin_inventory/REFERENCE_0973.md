@@ -395,3 +395,82 @@ Still open, and what would close it (no venue query was made):
   it. If this is the $0.16 the owner means, it is an account-level reserve item, not a gap in the baseline.
 
 Status of the baseline: **LIVE SETTLED and venue-P&L-confirmed at +$0.9652; not cash-confirmed.**
+
+---
+
+# Part 3: final configuration (`REF_DRY`) against the reference, point by point
+
+Owner decision recorded by the coordinator: the four switches are blank; `EXTEND_PROFIT_GUARD` and
+`COMPLETION_BUDGET_PRIORITY` stay **ON** (this supersedes the two optional rows in Part 2); arm A.
+
+**Parity re-run on the built package.** The non-secret strategy keys of `go26/REF_DRY/lv.min.json` were run
+through the same driver on `a6ab5825`: **9 of 9 scenarios identical** to `0973c6bc` + the reference arm-A
+configuration (SIMULATED). Its strategy keys equal the set tested in Part 2 key for key; `taker_allowed` is
+false; the dollar limits and seed parameters equal the reference package's.
+
+Build note: `make_c96.sh` could not blank the four switches (its base lane variables already carry them ON and
+they were not in its override list). The coordinator built `REF_DRY` with a copy that overrides them. Check on
+the real package: all four must be `""` or absent in the final `lv.min.json`.
+
+## The six points
+
+"Sim" columns are SIMULATED and are equal for the reference and for `a6ab5825` + `REF_DRY` in every cell
+(the runs are identical). "Live reference" is the 0973c6bc campaign (LIVE SETTLED; arm A unless stated).
+
+| point | sim: 0973c6bc reference | sim: a6ab5825 + REF_DRY | live reference |
+|---|---|---|---|
+| 1. Opening frequency | 9 of 9 windows opened, both legs at the first step | same | 24 of 24 opened; arm A first order at median 7.7 s, latest 25.9 s |
+| 1. Price admission | own-side bids from 0.26 to 0.77 admitted; no band | same | first fills imply mids outside 0.40-0.60 in 14 of 24 windows (INFERRED) |
+| 2. Quote distance | 4 ticks under each own-side bid, both legs, 9 of 9 | same | 4.6 ticks measured (arm A) |
+| 2. Opening pair cost | 0.90 posted in 9 of 9 | same | median 0.90, range 0.76-0.92 (arm A) |
+| 3. Re-pricing | 3-11 cancel/re-place cycles per window (46 cancels in 9 windows); the other leg is left resting | same | median 4.5 orders per window, maximum 12 (arm A) |
+| 3. Persistence of the second leg | second side filled 20-240 s after the first; latest completion at 260 s; 4 of 9 windows never completed | same | second side at median 58 s, latest 102 s (arm A), 220 s (arm B); 12 of 12 completed |
+| 4. Add sizing and replenishment | **not exercised**: every simulated order is the 0.50 opening size; no later add was proposed in either release | same | adds of about 0.12 shares; matched grew beyond the opening in 5 of 12 arm-A windows (12 of 24 overall) |
+| 5. Residual exposure | at most 0.50 shares unmatched, at most $0.335 at cost, inside the $0.40 limit; 4 of 9 windows end 0.50 one-sided | same | arm A: residual in 3 of 12 windows, at most 0.37 shares, -$0.179 in total; no one-sided opening |
+
+Point 4 is the gap in the simulation: its scenarios never reach the accumulation branch, so parity of add
+sizing rests on the code (the accumulation, completion and controller modules are byte-identical between the
+releases, and the same configuration gives identical streams), not on an exercised comparison. It is also the
+branch where the two retained guards act, so their effect on reference adds is **unverified** and has to be
+watched live.
+
+## 6. Still-active fixes and guards: what they emit, and whether a firing can cost a reference decision
+
+Fault injection (SIMULATED, `a6ab5825` + `REF_DRY`, all 9 scenarios each): the fault was forced once and the
+window compared with the un-faulted run.
+
+| mechanism | log string(s) | fires when | classification | forced in the driver |
+|---|---|---|---|---|
+| Pre-send book check, tolerance 1,2 | refusal `PRESEND_BOOK_STALE` with detail `why`: `PRESEND_TOUCH_MOVED`, `PRESEND_WOULD_CROSS`, `PRESEND_OFFER_ABOVE_LIMIT`, `PRESEND_BOOK_UNREADABLE`, `PRESEND_DECISION_BOOK_UNREADABLE`, `PRESEND_PRICE_UNREADABLE`, `PRESEND_READER_NOT_WIRED`, `PRESEND_READ_RAISED:*`; step field `presend_aborted` | own-side bid fell more than 1 tick or rose more than 2 since the decision, or the order would cross, or the fresh quote is unreadable | `WOULD_CROSS` and unreadable: NECESSARY SAFETY. `TOUCH_MOVED`: necessary once, **an unintended restriction if it repeats** on the same leg | opening leg stale: the pair went out 0.2 s later in the same step, same prices, 9 of 9 windows end as un-faulted. First order after a fill stale: re-sent 0.2 s later; 9 of 9 same fills |
+| Stale-refusal recompute | event `STALE_REFUSAL_RECOMPUTE` | right after a pre-send refusal: one immediate re-decision | helper, restores the decision | it is what produced the 0.2 s re-send above |
+| Pair pre-validation | `PRESEND_SIBLING_STALE`, `OPEN_PAIR_SIBLING_NOT_DEFERRED`, `PREVALIDATE_ROLLBACK`, `OPEN_PAIR_ORPHAN_WITHDRAWN` | one opening leg cannot be reserved or is stale (neither is sent); or the venue drops one leg after accepting both (the other is withdrawn) | NECESSARY SAFETY (prevents a lone opening leg); a restriction only if it repeats every step | venue drops leg 2: the resting leg was withdrawn at 5 s and a fresh pair posted at 10 s; all 9 windows traded; none ended worse than un-faulted |
+| Pair-or-skip | `OPEN_PAIR_OR_SKIP`, `SET_PRECHECK:<why>`, `WINWIN_SET_PRECHECK:<why>` | flat window and the two-leg set fails its whole-set check, or leg 2 is refused after leg 1 | NECESSARY SAFETY for one step; **restriction if it persists** (no opening for the window) | leg 2 refused: neither leg stayed; the pair was posted at the next step (5 s); fills as un-faulted in 9 of 9 |
+| Reservation pre-check | `SHARED_RESERVATION:RESERVATION_WOULD_EXCEED_CAP` with detail `precheck: true`; `SHARED_RESERVATION:<reason>` when unreadable | the order does not fit the shared reservation cap | NECESSARY SAFETY (the cap is the limit). Without it the same refusal would also burn the single-use claim (`AUTHORIZATION_ALREADY_USED` on retry) | not forced separately (same path as the leg-2 refusal) |
+| Pre-decision account read | none of its own; event `PREDECISION_SNAPSHOT` | every step | timing only | - |
+| Fast tail / next-window preparation | none | between windows | timing only | - |
+| **Extend profit guard (retained)** | refusal `PROFIT_GUARD:EXTEND_BELOW_LOCKED_FLOOR`; also `PROFIT_GUARD:STATE_UNREADABLE`, `PROFIT_GUARD:RETAIN_UNREADABLE`; set-level `why: PROFIT_GUARD` | a profitable pair is locked and a same-side add on the larger side would take the worst case (every outstanding order counted as filled against us) below zero | **can be an UNINTENDED RESTRICTION**: this is exactly a reference "extend". Each such line on an add the reference would have placed is a suppressed decision | not forced; never fired in the simulation because no add was proposed |
+| **Completion budget priority (retained)** | no refusal string of its own. Evidence in each order's `exposure.completion_priority`: `kind` (`COMPLETION` / `ADD`), `priority`, `cap_usd`, `base_cap_usd`, `headroom_usd`. A suppression shows as `SHARED_RESERVATION:RESERVATION_WOULD_EXCEED_CAP` on an order whose `kind` is `ADD` and whose `cap_usd` is below `base_cap_usd` | an opening or add when unmatched inventory exists somewhere: its cap is lowered by the headroom reserved for completion | **can be an UNINTENDED RESTRICTION** on openings and adds; it never restricts a completion | not forced; single-window simulation |
+
+In every forced case the reference decision was resumed within the same or the next step. No fault lost a
+window.
+
+## Strings to watch live
+
+Count per window, and for each note whether the same order went out on a later step.
+
+1. `PRESEND_BOOK_STALE` (with `why`). Expected occasionally. Concern: the same leg refused on consecutive steps,
+   or an opening or completion that never goes out.
+2. `PROFIT_GUARD:EXTEND_BELOW_LOCKED_FLOOR`. Any occurrence is a suppressed reference add; record side, price,
+   quantity and the `worst_before` / `worst_after` in its detail.
+3. `SHARED_RESERVATION:RESERVATION_WOULD_EXCEED_CAP` where `exposure.completion_priority.kind` is `ADD` and
+   `cap_usd` < `base_cap_usd`: a suppression by the budget priority. With `cap_usd` = `base_cap_usd` it is the
+   ordinary limit.
+4. `OPEN_PAIR_OR_SKIP`, `SET_PRECHECK:*`, `WINWIN_SET_PRECHECK:*`, `PRESEND_SIBLING_STALE`,
+   `OPEN_PAIR_SIBLING_NOT_DEFERRED`: an opening held back. Concern if a window never opens.
+5. `OPEN_PAIR_ORPHAN_WITHDRAWN`, `PREVALIDATE_ROLLBACK`: a leg withdrawn; expect a fresh pair next step.
+6. `PROFIT_GUARD:STATE_UNREADABLE`, `SHARED_RESERVATION_UNREADABLE`, `AUTHORIZATION_ALREADY_USED`: should not
+   appear; each blocks orders until it clears.
+
+Reference yardsticks for the first windows (arm A, LIVE): opens in every window, first order within about 10 s,
+both legs about 5 ticks under their bids, pair cost about 0.90, about 5 orders per window, second side filled
+within about a minute, later adds of about 0.12 shares.

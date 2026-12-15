@@ -26,6 +26,50 @@ PATHS = {
 }
 
 
+def _inject(mp, sim, mode):
+    """Fault injection (a6ab5825 only). PRESEND_OPEN: 2nd pre-send check stale. PRESEND_LATE: the first pre-send
+    check after the first fill is stale. VENUE_DROP2: the venue drops the 2nd opening leg after accepting it.
+    REFUSE2: the 2nd opening leg is refused before it is sent (as a reservation refusal would)."""
+    if not mode:
+        return
+    from src import l5_btc5m_execution as X
+    if mode in ("PRESEND_OPEN", "PRESEND_LATE"):
+        real = X.presend_book_fault
+        st = {"n": 0, "done": False}
+
+        def fake(side, price, book, fresh, tol=None):
+            st["n"] += 1
+            hit = (mode == "PRESEND_OPEN" and st["n"] == 2) or (
+                mode == "PRESEND_LATE" and not st["done"] and any(D(c) > 0 for c in sim.venue.cum.values()))
+            if hit:
+                st["done"] = True
+                return {"why": "PRESEND_TOUCH_MOVED", "test": True}
+            return real(side, price, book, fresh) if tol is None else real(side, price, book, fresh, tol=tol)
+        mp.setattr(X, "presend_book_fault", fake)
+    elif mode == "VENUE_DROP2":
+        orig = sim.venue.submit
+        n = {"k": 0}
+
+        def submit(intent):
+            ack = orig(intent)
+            n["k"] += 1
+            if n["k"] == 2:
+                sim.venue.retired.add(ack["order_id"])
+            return ack
+        sim.venue.submit = submit
+    elif mode == "REFUSE2":
+        real = X.Btc5mExecutor._place
+        n = {"k": 0}
+
+        def place(self, market, op, now, report, **kw):
+            n["k"] += 1
+            if n["k"] == 2:
+                report["refused"].append({"order": dict(op), "reason": "TEST_SECOND_LEG_REFUSED"})
+                return None
+            return real(self, market, op, now, report, **kw)
+        mp.setattr(X.Btc5mExecutor, "_place", place)
+
+
 def run_all(tmp_path, monkeypatch):
     out = {}
     for name, path in PATHS.items():
@@ -57,6 +101,17 @@ def run_all(tmp_path, monkeypatch):
                                 str(it.get("price")), str(it.get("qty"))])
                     return _rc(order_id, market_slug)
                 v.submit, v.cancel = submit, cancel
+                fl = []
+                rf = v.fill
+
+                def fill(oid, qty=None, _rf=rf, _sim=sim, _fl=fl, _v=v):
+                    if oid not in _v.full:
+                        it = _v.by_oid.get(oid, {})
+                        _fl.append([round(_sim.clock() - F.T0.timestamp(), 1), it.get("side"), str(it.get("price")),
+                                    str(qty if qty is not None else it.get("qty"))])
+                    return _rf(oid, qty)
+                v.fill = fill
+                _inject(mp, sim, os.environ.get("PARITY_FAULT") or "")
                 sim.session.run()
                 fills = sorted([it.get("side"), str(it.get("price")), str(v.cum.get(o))]
                                for o, it in v.by_oid.items() if D(v.cum.get(o, "0")) > 0)
@@ -69,7 +124,17 @@ def run_all(tmp_path, monkeypatch):
                     for r_ in (s_.get("refused") or []):
                         w_ = str((r_ or {}).get("why") if isinstance(r_, dict) else r_)[:60]
                         ref_[w_] = ref_.get(w_, 0) + 1
-                out[name] = {"refused": ref_, "events": ev, "fills": fills, "n_steps": len(sim.steps()), "whys": whys,
+                rr_ = {}
+                for s_ in sim.steps():
+                    for r_ in (s_.get("refused") or []):
+                        if isinstance(r_, dict):
+                            k_ = "%s|%s" % (r_.get("reason"), ((r_.get("detail") or {}) if isinstance(r_.get("detail"), dict) else {}).get("why"))
+                            rr_.setdefault(k_, []).append(s_.get("t_in_window_s"))
+                bk_ = {}
+                for e_ in ev:
+                    q_ = path(e_[1])
+                    bk_[str(e_[1])] = [str(q_["bid"]), str(q_["ask"])]
+                out[name] = {"fill_log": fl, "refusal_reasons": rr_, "book_at": bk_, "refused": ref_, "events": ev, "fills": fills, "n_steps": len(sim.steps()), "whys": whys,
                              "non_post_only": [e for e in ev if e[0] == "SEND" and not e[5]]}
             except Exception as exc:                                    # noqa: BLE001
                 out[name] = {"error": "%s:%s" % (type(exc).__name__, str(exc)[:300])}
