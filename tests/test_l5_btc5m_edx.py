@@ -89,12 +89,17 @@ SCENARIOS = {
     "FAST_OSC": (H.fast_osc, None, 0.0),
 }
 
+PDA = {X.PREDECISION_ACCOUNT_ENV: "ON"}        # the baseline fix (dev/l5-btc5m-submission-regression)
 ARMS = {
     "OFF": {},
-    "F2_RECOMPUTE": {"L5_BTC5M_STALE_REFUSAL_RECOMPUTE": "ON"},
+    "PDA": dict(PDA),
+    "PDA_F2": dict(PDA, L5_BTC5M_STALE_REFUSAL_RECOMPUTE="ON"),
+    "PDA_EDX": dict(PDA, **{EDX.ENV: "ON"}),
+    "PDA_LATE": dict(PDA, **{EDX.LATE_ENV: "ON"}),
+    "PDA_PREOPEN": dict(PDA, **{EDX.PREOPEN_ENV: "ON"}),
+    "PDA_EDX_LATE_PREOPEN": dict(PDA, **{EDX.ENV: "ON", EDX.LATE_ENV: "ON", EDX.PREOPEN_ENV: "ON"}),
+    #: without the baseline fix: EDX's own in-step account prefetch (needs the step snapshot)
     "EDX": {EDX.ENV: "ON"},
-    "LATE": {EDX.LATE_ENV: "ON", X.STEP_ACCOUNT_SNAPSHOT_ENV: "1"},
-    "PREOPEN": {EDX.PREOPEN_ENV: "ON"},
     "EDX_LATE_PREOPEN": {EDX.ENV: "ON", EDX.LATE_ENV: "ON", X.STEP_ACCOUNT_SNAPSHOT_ENV: "1",
                          EDX.PREOPEN_ENV: "ON"},
 }
@@ -207,7 +212,8 @@ def _exact_sleep(self, s):
 
 def lat_sim(tmp_path, mp, scenario, arm_env):
     path, params, pf_t = SCENARIOS[scenario]
-    for k in SWITCHES + ("L5_BTC5M_STALE_REFUSAL_RECOMPUTE", X.STEP_ACCOUNT_SNAPSHOT_ENV):
+    for k in SWITCHES + ("L5_BTC5M_STALE_REFUSAL_RECOMPUTE", X.STEP_ACCOUNT_SNAPSHOT_ENV,
+                         X.PREDECISION_ACCOUNT_ENV):
         mp.delenv(k, raising=False)
     for k, v in DEPLOYED.items():
         mp.setenv(k, v)
@@ -445,9 +451,10 @@ def test_timing_switch_is_log_only(tmp_path, monkeypatch):
 
 # ------------------------------------------------------------------ the latency-model simulation
 
+@pytest.mark.parametrize("arm", ["EDX_LATE_PREOPEN", "PDA_EDX_LATE_PREOPEN"])
 @pytest.mark.parametrize("scenario", sorted(SCENARIOS))
-def test_event_driven_keeps_every_limit_and_bound(tmp_path, monkeypatch, scenario):
-    r = run_arm(tmp_path, monkeypatch, scenario, "EDX_LATE_PREOPEN")
+def test_event_driven_keeps_every_limit_and_bound(tmp_path, monkeypatch, scenario, arm):
+    r = run_arm(tmp_path, monkeypatch, scenario, arm)
     sim, edx = r["_sim"], r["edx"]
     assert edx is not None and edx["switches"] == {"event_driven": True, "late_decision": True,
                                                    "preopen_prep": True}
@@ -544,6 +551,17 @@ def test_fast_open_event_driven_late_decision_beats_off(tmp_path, monkeypatch):
     assert on["decision_to_presend_s"]["p95"] < off["decision_to_presend_s"]["p95"]
     #: the opening is decided at the first body instead of after refusals (PREOPEN_PREP + LATE_DECISION)
     assert on["first_post_body_t"] < off["first_post_body_t"]
+
+
+def test_fast_open_on_the_predecision_baseline(tmp_path, monkeypatch):
+    """With PREDECISION_ACCOUNT_READ=ON as the baseline: the baseline alone cuts decision->presend; the full
+    EDX arm is no worse on decision->presend or on the opening body."""
+    off = run_arm(tmp_path, monkeypatch, "FAST_OPEN", "OFF")
+    base = run_arm(tmp_path, monkeypatch, "FAST_OPEN", "PDA")
+    on = run_arm(tmp_path, monkeypatch, "FAST_OPEN", "PDA_EDX_LATE_PREOPEN")
+    assert base["decision_to_presend_s"]["p95"] < off["decision_to_presend_s"]["p95"]
+    assert on["decision_to_presend_s"]["p95"] <= base["decision_to_presend_s"]["p95"] + 0.05
+    assert on["first_post_body_t"] <= base["first_post_body_t"]
 
 
 def test_dump_simulation_table(tmp_path, monkeypatch):

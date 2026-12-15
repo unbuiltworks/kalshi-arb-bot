@@ -1,7 +1,11 @@
 # BTC5m execution: latency breakdown, event-driven execution, pre-open preparation
 
-Branch `dev/l5-btc5m-exec-eventdriven`, based on `2c69f765` (`dev/l5-btc5m-cycle-f1234`). Offline work: nothing was
-deployed, armed or sent, no venue was called, and no variable was read from a deployment.
+Branch `dev/l5-btc5m-exec-eventdriven`, based on `2c69f765` (`dev/l5-btc5m-cycle-f1234`). It also merges
+`dev/l5-btc5m-submission-regression` (`64a31756`, code `ab4f0bf1`), which adds the default-OFF
+`L5_BTC5M_PREDECISION_ACCOUNT_READ=ON` fix. **That fix is the latency baseline in this report**: the event-driven path is
+built on top of it and does not move the account reads again.
+
+Offline work: nothing was deployed, armed or sent, no venue was called, and no variable was read from a deployment.
 
 Labels used throughout:
 - **MEASURED**: read from live log lines.
@@ -33,7 +37,8 @@ Analysis script: `lat2.py`, kept in the session scratchpad, not committed.
 | Decision to second POST of the same step (serial legs) | about 3.1 s | MEASURED | as above, 2026-12-13, before pair pre-validation |
 | Decision to STEP log, step placed orders | p50 2.15 s, p95 3.0 s | MEASURED | today, n=18 |
 | Read-limiter wait per signed read when the bucket is empty | 0.667 s (1/1.5 rps) | code | `PMUS_RPS` default 1.5, `PMUS_BURST` 4; neither is set in the lane variables |
-| What fills the decision-to-pre-send gap | 2 accounts reads × 2 legs (open orders + positions); 2 of them waited on the limiter, plus round trips, claim, reservation and ledger write | INFERRED | 4 reads with about 2 tokens left gives 2 × 0.667 + 4 × 0.04 ≈ 1.5 s, which matches 1.2 to 1.4 s |
+| What fills the decision-to-pre-send gap | Signed account reads per opening leg (open orders, positions, buying power: about 3 per leg according to the regression workstream), with both legs pre-validated before either pre-send read, waiting on the 1.5 rps / burst 4 limiter; plus round trips, claim, reservation and ledger write | INFERRED here; attributed in `analysis/l5/btc5m/submission_regression/` | about 2 × 0.667 s of limiter wait + round trips ≈ 1.5 s, which matches 1.2 to 1.4 s |
+| **Same gap with `PREDECISION_ACCOUNT_READ=ON` (baseline fix)** | **0.0 s p50/p95 in the simulation (FAST_OPEN), against 1.87 s p95 without it** | SIMULATED | account rows read before the decision book and reused for 3 s or less inside the step |
 | Signed GET round trip | `orders/open` 0.039 s, `positions` 0.042 s, `order/*` 0.053 s (p50) | MEASURED | today, OWN_FILL_SHADOW `signed_call_rtt` |
 | POST to ack | p50 0.109 s (n=15); `POST /v1/orders` 0.078 s + `preview` 0.0375 s | MEASURED | SUBMIT_EVIDENCE; `signed_call_rtt` |
 | Private stream ping RTT | p50 5.5 ms | MEASURED | PRIVATE_ORDER_STREAM |
@@ -60,8 +65,8 @@ Analysis script: `lat2.py`, kept in the session scratchpad, not committed.
 | Switch | Effect |
 |---|---|
 | `L5_BTC5M_EVENT_DRIVEN_EXEC` | Event-driven wait. Each wake runs the **whole, unchanged loop body**: gates and halts, the public record, the verified authenticated quote, the signed poll, `Btc5mExecutor.step`, and everything `_place` enforces. |
-| `L5_BTC5M_EDX_LATE_DECISION` | In `Btc5mExecutor.step`, after the poll: first the account read (only when flat and with `L5_BTC5M_STEP_ACCOUNT_SNAPSHOT=1`, under that flag's existing rules), then the decision book is rebuilt from the socket through the same `verified_auth_quote`, `auth_priced_book` and `step_book`. If it does not verify, the loop's book is kept. |
-| `L5_BTC5M_PREOPEN_PREP` | The first body waits for a verified tradable authenticated book, in memory, for at most `STEP_S`. The opening step does its account read before the decision and reuses it for both legs (snapshot rules for that step only), then re-reads the book. |
+| `L5_BTC5M_EDX_LATE_DECISION` | In `Btc5mExecutor.step`, after the poll, the decision book is rebuilt from the socket through the same `verified_auth_quote`, `auth_priced_book` and `step_book`. If it does not verify, the loop's book is kept. **With `PREDECISION_ACCOUNT_READ=ON` this is all it does.** Without that switch it first does its own account prefetch (only when flat, under the `STEP_ACCOUNT_SNAPSHOT` rules). |
+| `L5_BTC5M_PREOPEN_PREP` | The first body waits for a verified tradable authenticated book, in memory, for at most `STEP_S`. Without `PREDECISION_ACCOUNT_READ`, the opening step also does its account read before the decision and reuses it for both legs (snapshot rules for that step only), then re-reads the book. With the baseline switch on, that read is left to the baseline. |
 | `L5_BTC5M_EDX_TIMING` | Log only: MEASURED stage stamps. |
 | `L5_BTC5M_EDX_MIN_GAP_S` | Default 0.25 s, floor 0.1 s, ceiling `STEP_S`. |
 | `L5_BTC5M_EDX_MAX_PER_WINDOW` | Default 40, ceiling 120. |
@@ -105,60 +110,70 @@ Size-only changes never wake it.
 
 **Settings.** The deployed execution switches are on (`PRESEND_BOOK_REFRESH=ON`, `PRESEND_TOUCH_TOL_TICKS=1,2`, MH_INIT and open-pair pre-validation), and EDX_TIMING is on in every arm.
 
+**Arms.** "PDA" means `L5_BTC5M_PREDECISION_ACCOUNT_READ=ON`, the baseline. Every `PDA_*` arm adds switches on top of it. `EDX` and `EDX_LATE_PREOPEN` (the latter with `STEP_ACCOUNT_SNAPSHOT=1`) are the pre-merge arms, without the baseline, kept for comparison.
+
 **Scenarios**
 - **FAST_OPEN** reproduces 1405z: bid 0.45 at the open, 0.57 about 1.5 s later, then ±2-tick moves every 0.35 s for a minute. Preflight passes at 3.8 s.
-- ONE_WAY, TWO_REVERSALS and fast_osc are the existing paths. They open at t=0, and the book becomes tradable at 1.0 s (assumption from the single t=1.1 s sample).
+- ONE_WAY, TWO_REVERSALS and FAST_OSC are the existing paths. They open at t=0, and the book becomes tradable at 1.0 s (assumption from the single t=1.1 s sample).
 
 Full numbers: `sim_table.json`.
 
-**FAST_OPEN**
+**FAST_OPEN (1405z)**
 
-| Arm | POSTs | Stale pre-send refusals | Refusals per POST | First POST body t (s) | Decision to pre-send p50 / p95 (s) | Decision to POST p50 / p95 (s) | Signed reads | Max reads in 10 s | Event bodies | Event to body p50 (s) | Filled UP / DOWN |
+| Arm | POSTs | Stale pre-send refusals | Refusals per POST | First POST body t (s) | Decision to pre-send p50 / p95 (s) | Decision to POST p95 (s) | Signed reads | Max reads in 10 s | Event bodies | Event to body p50 / p95 (s) | Filled UP / DOWN (cost $) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| OFF | 15 | 5 | 0.33 | 10.84 | 0.14 / 1.87 | 0.07 / 0.39 | 136 | 9 | - | - | 1.04 / 2.05 |
-| F2_RECOMPUTE | 16 | 5 | 0.31 | 10.84 | 0.14 / 2.29 | 0.105 / 0.70 | 136 | 13 | - | - | 1.04 / 2.06 |
-| EDX | 15 | 5 | 0.33 | 8.47 | 0.105 / 1.87 | 0.07 / 0.58 | 170 | 16 | 40 | 0.61 | 1.01 / 1.99 |
-| LATE (+snapshot) | 6 | 0 | 0.00 | 3.84 | 0.07 / 0.07 | 0.07 / 0.10 | 77 | 8 | - | - | 0 / 0.85 |
-| PREOPEN | 6 | 0 | 0.00 | 3.84 | 0.07 / 0.07 | 0.07 / 0.10 | 77 | 8 | - | - | 0 / 0.85 |
-| EDX+LATE+PREOPEN | 5 | 0 | 0.00 | 3.84 | 0.07 / 0.07 | 0.07 / 0.10 | 106 | 16 | 40 | 0.32 | 0 / 0.84 |
+| OFF (deployed today) | 15 | 5 | 0.33 | 10.84 | 0.14 / 1.87 | 0.39 | 136 | 9 | - | - | 1.04 / 2.05 (1.37) |
+| **PDA (baseline)** | 6 | 0 | 0.00 | 3.84 | 0.00 / 0.00 | 0.08 | 168 | 8 | - | - | 0 / 0.85 (0.40) |
+| PDA + F2 recompute | 6 | 0 | 0.00 | 3.84 | 0.00 / 0.00 | 0.08 | 168 | 8 | - | - | 0 / 0.85 (0.40) |
+| PDA + LATE | 6 | 0 | 0.00 | 3.84 | 0.00 / 0.00 | 0.08 | 168 | 8 | - | - | 0 / 0.85 (0.40) |
+| PDA + PREOPEN | 6 | 0 | 0.00 | 3.84 | 0.00 / 0.00 | 0.08 | 168 | 8 | - | - | 0 / 0.85 (0.40) |
+| PDA + EDX | 5 | 0 | 0.00 | 3.84 | 0.00 / 0.00 | 0.09 | 238 | 17 | 40 | 1.46 / 2.52 | 0 / 0.84 (0.40) |
+| PDA + EDX + LATE + PREOPEN | 5 | 0 | 0.00 | 3.84 | 0.00 / 0.00 | 0.09 | 238 | 17 | 40 | 1.46 / 2.52 | 0 / 0.84 (0.40) |
+| EDX, no baseline | 15 | 5 | 0.33 | 8.47 | 0.105 / 1.87 | 0.58 | 170 | 16 | 40 | 0.61 / 2.54 | 1.01 / 1.99 (1.37) |
+| EDX + LATE + PREOPEN, no baseline | 5 | 0 | 0.00 | 3.84 | 0.07 / 0.07 | 0.10 | 106 | 16 | 40 | 0.32 / 2.54 | 0 / 0.84 (0.40) |
 
-**Other paths**
+**Other paths (book tradable at 1.0 s)**
 
-| Path | Arm | POSTs | First POST body t (s) | Decision to pre-send p95 (s) | Signed reads | Max reads in 10 s | Event bodies | Filled UP / DOWN |
-|---|---|---|---|---|---|---|---|---|
-| ONE_WAY | OFF | 7 | 5.17 | 0.14 | 57 | 7 | - | 0 / 0 |
-| ONE_WAY | EDX | 5 | 2.0 | 0.59 | 172 | 11 | 39 | 0.75 / 0 |
-| ONE_WAY | PREOPEN | 5 | 1.01 | 0.58 | 122 | 7 | - | 0.75 / 0 |
-| ONE_WAY | EDX+LATE+PREOPEN | 5 | 1.01 | 0.10 | 170 | 9 | 39 | 0.75 / 0 |
-| TWO_REVERSALS | OFF | 6 | 5.17 | 0.14 | 46 | 7 | - | 0 / 0 |
-| TWO_REVERSALS | EDX | 22 | 2.0 | 0.93 | 212 | 11 | 40 | 1.50 / 0.75 |
-| TWO_REVERSALS | PREOPEN | 13 | 1.01 | 0.70 | 143 | 7 | - | 1.50 / 0.75 |
-| TWO_REVERSALS | EDX+LATE+PREOPEN | 24 | 1.01 | 0.10 | 202 | 11 | 40 | 0.75 / 0.75 |
-| FAST_OSC | OFF | 23 | 5.17 | 0.70 | 162 | 8 | - | 2.00 / 2.00 |
-| FAST_OSC | EDX | 42 | 2.0 | 0.14 | 300 | 13 | 40 | 1.00 / 0.75 |
-| FAST_OSC | EDX+LATE+PREOPEN | 43 | 1.01 | 0.11 | 262 | 13 | 40 | 1.25 / 1.13 |
+| Path | Arm | POSTs | First POST body t (s) | Decision to pre-send p95 (s) | Signed reads | Max reads in 10 s | Event bodies | Event to body p50 (s) | Filled UP / DOWN |
+|---|---|---|---|---|---|---|---|---|---|
+| ONE_WAY | OFF | 7 | 5.17 | 0.14 | 57 | 7 | - | - | 0 / 0 |
+| ONE_WAY | PDA | 7 | 5.70 | 0.00 | 142 | 10 | - | - | 0 / 0 |
+| ONE_WAY | PDA + PREOPEN | 5 | 1.01 | 0.09 | 214 | 10 | - | - | 0.75 / 0 |
+| ONE_WAY | PDA + EDX | 5 | 2.00 | 0.09 | 268 | 13 | 38 | 1.06 | 0.75 / 0 |
+| ONE_WAY | PDA + EDX + LATE + PREOPEN | 5 | 1.01 | 0.09 | 266 | 13 | 37 | 1.06 | 0.75 / 0 |
+| TWO_REVERSALS | OFF | 6 | 5.17 | 0.14 | 46 | 7 | - | - | 0 / 0 |
+| TWO_REVERSALS | PDA | 6 | 5.70 | 0.00 | 135 | 9 | - | - | 0 / 0 |
+| TWO_REVERSALS | PDA + PREOPEN | 13 | 1.01 | 0.11 | 224 | 11 | - | - | 1.50 / 0.75 |
+| TWO_REVERSALS | PDA + EDX | 22 | 2.00 | 0.11 | 302 | 16 | 40 | 0.00 | 1.25 / 0.75 |
+| TWO_REVERSALS | PDA + EDX + LATE + PREOPEN | 20 | 1.01 | 0.11 | 298 | 16 | 40 | 0.00 | 0.75 / 0.75 |
+| FAST_OSC | OFF | 23 | 5.17 | 0.70 | 162 | 8 | - | - | 2.00 / 2.00 |
+| FAST_OSC | PDA | 18 | 5.70 | 0.11 | 179 | 9 | - | - | 1.75 / 1.75 |
+| FAST_OSC | PDA + PREOPEN | 25 | 1.01 | 0.11 | 209 | 9 | - | - | 1.50 / 2.30 |
+| FAST_OSC | PDA + EDX | 36 | 2.00 | 0.11 | 311 | 17 | 40 | 1.39 | 1.50 / 2.12 |
+| FAST_OSC | PDA + EDX + LATE + PREOPEN | 23 | 1.01 | 0.11 | 266 | 17 | 40 | 1.44 | 1.57 / 2.38 |
 
 ### What the simulation shows
 
-1. **Waking sooner alone (EDX) does not reduce stale refusals.**
-   - FAST_OPEN: 5 refusals and 0.33 per POST, the same as OFF.
-   - The decision-to-pre-send gap is unchanged because the account reads still sit between pricing and the check.
-   - F2 recompute does no better.
-2. **Pricing last (LATE_DECISION, or PREOPEN_PREP for the opening) removes them in the model.**
-   - Stale refusals 5 → 0.
-   - Decision to pre-send p95 falls from 1.87 to 0.07 s.
-   - Decision to POST p95 falls from 0.39 to 0.10 s, which meets the sub-second target in simulation.
-   - The opening is sent at the first body (3.84 s) instead of 10.84 s.
-3. **Faster is not automatically better. This is an economic risk, not a mechanical one.**
-   - On FAST_OPEN, the arms that send at 3.84 s put both legs in before the 12-tick climb.
-   - DOWN was picked off as UP rose. UP never filled, and the window ended DOWN-only at 0.85, with a cost of $0.40.
-   - OFF was refused at the open, entered later, and finished at 1.04 UP / 2.05 DOWN.
-   - In this path, the pre-send refusal acted as an accidental fast-move filter. Whether that is true live is unknown (see section 6).
-4. **Bounds held.** In every scenario with EDX+LATE+PREOPEN, the test file asserts:
+1. **The baseline fix alone closes the decision-to-pre-send gap.**
+   - FAST_OPEN: stale refusals 5 → 0, decision to pre-send p95 1.87 → 0.00 s, decision to POST p95 0.39 → 0.08 s, and the opening is sent at the first body (3.84 s instead of 10.84 s).
+   - This matches the regression workstream's 2.92 → about 0 s.
+2. **LATE_DECISION and F2 add nothing on top of the baseline.** They give byte-identical outcomes to PDA in every scenario. LATE only re-reads the book after the poll, and with the baseline that book is already fresh. LATE is redundant once PDA is on and should not be promoted separately. Without the baseline it does the same job by itself (pre-merge rows).
+3. **PREOPEN_PREP's remaining value is the tradable hold.** On paths where the first body runs before the book is tradable, the first POST moves from 5.70 s to 1.01 s. At 1405z (preflight at 3.8 s, after the socket shows OPEN) it gains nothing.
+4. **EDX's remaining value is reaction time, and it costs reads.**
+   - On top of the baseline, EDX moves the first POST from 5.70 s to 2.00 s on the t=0 paths and gives more requotes (TWO_REVERSALS 6 → 22 POSTs).
+   - Its event-to-body delay is now 1.0 to 1.5 s at p50, against 0.3 to 0.6 s without the baseline. The baseline spends a read before every body, so the READ_BUDGET hold binds more often.
+   - Signed reads rise 1.4 to 2.2× over PDA alone (for example FAST_OPEN 168 → 238). The busiest 10 s window reaches 17 reads against a ceiling of 19.
+   - The window cap (40) is hit in most scenarios.
+5. **Faster is not automatically better. The adverse-selection risk now belongs to the baseline.**
+   - On FAST_OPEN, every arm that sends at the first body (PDA alone included) puts both legs in before the 12-tick climb. DOWN is picked off as UP rises, UP never fills, and the window ends DOWN-only at 0.85, with a cost of $0.40.
+   - OFF is refused at the open, enters later, and ends at 1.04 UP / 2.05 DOWN.
+   - In this path the stale pre-send refusal acted as an accidental fast-move filter. Removing the delay, whether by PDA, LATE or PREOPEN, removes that filter.
+   - Whether this happens live is unknown (section 6). It applies to `PREDECISION_ACCOUNT_READ` as much as to anything in this branch.
+6. **Bounds held.** The limits test runs in every scenario for both `EDX_LATE_PREOPEN` and `PDA_EDX_LATE_PREOPEN`. It asserts:
    - the window's outstanding worst case and order slots after every step (`bounded`);
    - at most 40 event bodies;
    - every event body starting at least 0.25 s after the previous body ended;
-   - signed reads within the bucket ceiling (max 16 in any 10 s, against a ceiling of 19);
+   - signed reads within the bucket ceiling;
    - post-only sends only;
    - no duplicate client order id, and every send owned by the ledger;
    - inventory equal to the venue's fills, which are booked only by the poll.
@@ -168,10 +183,6 @@ Full numbers: `sim_table.json`.
    - a foreign event wakes nothing;
    - the window cap holds at 3;
    - a shared halt raised mid-window blocks every later body.
-5. **Cost.**
-   - EDX roughly doubles or triples the signed reads (FAST_OPEN: 136 → 170; FAST_OSC: 162 → 300).
-   - The READ_BUDGET hold keeps event bodies from queueing, but it is also what bounds reaction time: event to body is 0.3 to 0.6 s at p50, and up to about 2.5 s while the bucket refills.
-   - The shared limiter also serves the rest of the process.
 
 ## 4. Pre-activation preparation (task 4)
 
@@ -190,7 +201,7 @@ Full numbers: `sim_table.json`.
 - **Book re-read after that read.**
 
 **Expected gain**
-- About 1.0 to 1.3 s off the opening decision-to-POST (INFERRED from the measured 1.0 to 1.4 s refused-step gap). Simulation: 1.87 → 0.07 s p95.
+- About 1.0 to 1.3 s off the opening decision-to-POST (INFERRED from the measured 1.0 to 1.4 s refused-step gap). Simulation: 1.87 → 0.07 s p95. The baseline `PREDECISION_ACCOUNT_READ` now delivers this part on its own, so with the baseline on, PREOPEN_PREP leaves it alone.
 - The tradable hold gains nothing today, because the first body (t ≈ 4.0) is already after the socket shows OPEN. It gains up to `STEP_S` whenever the first body runs before the book verifies. In simulation the first POST moved from 5.17 s to 1.01 s when the book became tradable 1 s after the body.
 
 **Investigated, not implemented**
@@ -203,8 +214,7 @@ Full numbers: `sim_table.json`.
 
 | Run | Result |
 |---|---|
-| `tests/test_l5_btc5m_edx.py` | 12 passed, 1 skipped (the table dump, which runs only with `EDX_SIM_OUT` set) |
-| `tests/test_l5_btc5m_f1234_all_off_parity.py` | 2 passed |
+| `tests/test_l5_btc5m_edx.py` + predecision tests + f1234 parity | 47 passed, 1 skipped (the table dump, which runs only with `EDX_SIM_OUT` set) |
 | Related suites (maker hybrid, runner, execution, event wakeup, own-fill wake and repay, stale recompute, C6, exec corrections v1–v3, preopen arming, start latency, step snapshot, dockerfile and image deps) | see the final hand-off for counts |
 | Full suite against the 43 base failures | see the final hand-off |
 
@@ -217,7 +227,7 @@ In all three, every send (minus the client order id), every exact-id cancel and 
 
 ## 6. Risks and what still needs live evidence
 
-**Adverse selection at a fast opening (SIMULATED risk).** Pricing last removes the stale-book refusals that, at a fast open, also kept us out of the move. The live question:
+**Adverse selection at a fast opening (SIMULATED risk).** Pricing last removes the stale-book refusals that, at a fast open, also kept us out of the move. This applies equally to the baseline `PREDECISION_ACCOUNT_READ` fix. The live question:
 - Do opening legs sent within the first seconds of a fast move fill one-sided more often, and settle worse, than legs entered after the move?
 
 This needs a bounded, owner-approved A/B, with settled per-window accounting. It must not be inferred from this simulation.
@@ -228,7 +238,7 @@ This needs a bounded, owner-approved A/B, with settled per-window accounting. It
 
 **ORDER_EVENT is inert today.** The private stream runs SHADOW_LOG_ONLY (`events_forwarded: 0`) and its wire format is unvalidated. The trigger is wired and tested, but it only fires once the stream forwards events.
 
-**The 3 s snapshot age.** LATE_DECISION and PREOPEN_PREP reuse account rows up to 3 s old. These are the existing `STEP_ACCOUNT_SNAPSHOT` rules: own ledger recomputed, failed reads never cached.
+**The 3 s snapshot age.** The baseline (and, without it, LATE_DECISION and PREOPEN_PREP) reuses account rows up to 3 s old. These are the existing `STEP_ACCOUNT_SNAPSHOT` rules: own ledger recomputed, failed reads never cached.
 
 **Simulation fidelity.**
 - Latencies are MEASURED medians, not distributions.
@@ -239,7 +249,7 @@ This needs a bounded, owner-approved A/B, with settled per-window accounting. It
 
 **Live evidence needed before any promotion**
 - `L5_BTC5M_EDX_TIMING=ON` on a disarmed or resident lane, to measure the real decision → pre-send → POST stages and the token level at the opening.
-- The decision-to-pre-send gap with LATE_DECISION + STEP_ACCOUNT_SNAPSHOT.
+- The decision-to-pre-send gap with the baseline `PREDECISION_ACCOUNT_READ=ON`.
 - Refusals per POST.
 - The fill and settlement outcome of opening legs (adverse selection).
 - Event-body counts against the cap.
