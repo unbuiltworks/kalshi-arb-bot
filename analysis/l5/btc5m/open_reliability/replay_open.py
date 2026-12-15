@@ -47,6 +47,19 @@ CONFIGS = {
     "P5_TICKS1": (BASE_ENV, _p(open_ticks_below=1)),
     "A0_C103": (LIVE_ENV, None),
 }
+#: CORE ACQUISITION addendum (PREREG.md): opening-only "O" and the C104 accumulation setting "W05", by recovery cap
+from src import l5_btc5m_ww_inventory as WWI  # noqa: E402
+for _cap in ("0.98", "1.02", "1.06", "1.12"):
+    CONFIGS["O|%s" % _cap] = (dict(BASE_ENV, **{MH.OPEN_RECOVERY_CAP_ENV: _cap}), None)
+    CONFIGS["W05|%s" % _cap] = (dict(LIVE_ENV, **{MH.OPEN_RECOVERY_CAP_ENV: _cap, WWI.ENV: "ON",
+                                                   WWI.PARAMS_ENV: json.dumps({"risk_budget_usd": "0.05"})}), None)
+for _cap in ("0.98", "1.12"):
+    CONFIGS["WD|%s" % _cap] = (dict(LIVE_ENV, **{MH.OPEN_RECOVERY_CAP_ENV: _cap, WWI.ENV: "ON"}), None)
+    #: the largest budget / clip / add count the planner's parameter bounds admit (_DECS / _INTS)
+    CONFIGS["WMAX|%s" % _cap] = (dict(LIVE_ENV, **{MH.OPEN_RECOVERY_CAP_ENV: _cap, WWI.ENV: "ON",
+                                                    WWI.PARAMS_ENV: json.dumps({"risk_budget_usd": "0.40",
+                                                                                "clip_max_qty": "0.50",
+                                                                                "max_adds": 20})}), None)
 _only = [x for x in (os.environ.get("L5_OR_ONLY") or "").split(",") if x]
 _models = [x for x in (os.environ.get("L5_OR_MODELS") or "THROUGH,QUEUE").split(",") if x]
 ITEMS = [(c, m, w["slug"]) for c in CONFIGS for m in _models for w in RR.WS if not _only or c in _only]
