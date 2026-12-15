@@ -763,7 +763,11 @@ def test_step_line_includes_the_fields():
     import inspect
     src = inspect.getsource(RUN)
     i = src.index('self._log("L5_BTC5M_STEP", {')
-    j = src.index("_wk = wake_wait(", i)
+    #: the loop's between-steps wait: `wake_wait`, or (since F2) its
+    #: `stale_recompute_wait` wrapper, which is exactly `wake_wait` when off
+    ends = [src.find(m, i) for m in ("_wk = wake_wait(",
+                                     "_wk = stale_recompute_wait(")]
+    j = min(e for e in ends if e >= 0)
     assert "**accumulation_step_fields(rep)})" in src[i:j]
 
 
