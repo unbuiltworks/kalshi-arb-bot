@@ -11,6 +11,23 @@ make the whole document INVALID: the executor then places NOTHING new through th
     open_band             [lo, hi], default ["0.40","0.60"]: an opening only while BOTH sides' mids are inside.
     open_qty              Decimal, default 0.50, 0.01..2.00 (reduced until the worst case passes, or none).
     open_by_s             int, default 60, 0..240: no opening later in the window.
+  OPENING ADMISSION (`L5_BTC5M_MH_OPEN_ADMISSION`, its own switch, DEFAULT OFF; exact "PAIR_ECON" enables it,
+  anything else -- or unset -- leaves the band rule above exactly as it was). PAIR_ECON replaces ONLY the
+  open_band mid test: an opening is admitted at any mid when ALL hold (else a tagged why, nothing placed):
+    the legs are the same reference - open_ticks_below post-only bids, never at or above their ask
+                          (OPEN_PRICE_INVALID), and the all-in pair, both legs at those maker prices plus fees,
+                          is <= pair_ceiling WITHOUT shading (OPEN_PAIR_ECON_CEILING: shading the dearer leg
+                          to fit would put it further from the touch and make a one-legged fill likelier);
+    executable depth: the sellers at each side's touch (UP: the UP ask size; DOWN: the UP bid size, since a
+                          DOWN offer is an UP bid) cover the opening quantity; sizes absent or unreadable
+                          refuse (OPEN_DEPTH_UNKNOWN; absent size is never read as unlimited), and the
+                          quantity is never above the smaller of the two (OPEN_DEPTH below one cent);
+    bounded single-leg loss: the executor's unchanged `risk_fn` (every subset of the legs, so each leg filling
+                          alone, on the held inventory, inside window loss / unmatched / per side / exposure
+                          and retention) -- the existing limits, not new ones; the trace carries each leg's
+                          lone-fill cost.
+  open_by_s, PREVALIDATE, pair-or-skip, freshness and reservations are unchanged. Band variants need no switch:
+  they are the open_band param.
   ACCUMULATION (lone post-only legs; never atomic pairs, never a required profitable pair)
     ladder_mode           "CYCLE" (default) | "INVENTORY" | "FIXED" | "BOTH" | "OFF".
                           CYCLE (continuous accumulation all window, `cycle_plan`): BALANCED (no side holds
@@ -179,6 +196,9 @@ PARAMS_ENV = "L5_BTC5M_MAKER_HYBRID_PARAMS"
 FALLBACK_ENV = "L5_BTC5M_MAKER_OPEN_TAKER_FALLBACK"
 FALLBACK_REASON = "TAKER_OPEN_COMPLETE"
 CYCLE_TAKER_ENV = "L5_BTC5M_MAKER_CYCLE_TAKER_FALLBACK"
+#: opening admission switch (default OFF): exact OPEN_ADMISSION_PAIR_ECON enables pair-economic admission
+OPEN_ADMISSION_ENV = "L5_BTC5M_MH_OPEN_ADMISSION"
+OPEN_ADMISSION_PAIR_ECON = "PAIR_ECON"
 CYCLE_TAKER_REASON = "TAKER_CYCLE_COMPLETE"
 #: the code ceiling on the all-in pair a cycle taker may complete (completion_ceiling can only lower it)
 CYCLE_TAKER_HARD_CEILING = D("0.98")
@@ -249,6 +269,12 @@ def cycle_taker_on(env: Optional[Mapping[str, str]] = None) -> bool:
     """The subsequent-cycle taker fallback's own owner switch (exact YES, and only with M on). Default OFF."""
     env = os.environ if env is None else env
     return on(env) and (env.get(CYCLE_TAKER_ENV) or "") == "YES"
+
+
+def open_admission_pair_econ(env: Optional[Mapping[str, str]] = None) -> bool:
+    """Pair-economic opening admission's own switch (exact PAIR_ECON, and only with M on). Default OFF."""
+    env = os.environ if env is None else env
+    return on(env) and (env.get(OPEN_ADMISSION_ENV) or "") == OPEN_ADMISSION_PAIR_ECON
 
 
 def _dec(x: Any) -> Optional[D]:
@@ -349,6 +375,10 @@ def config(env: Optional[Mapping[str, str]] = None) -> Any:
     #: dynamic adds are counted beyond an explicit ld_max_adds (null already means no count limit)
     if out["ld_dynamic"] and out["ld_max_adds"] is None:
         return INVALID
+    #: pair-economic opening admission (own env switch, default OFF): the key exists ONLY when it is on,
+    #: so the off config is the exact dict of the release before it
+    if open_admission_pair_econ(env):
+        out["open_admission"] = OPEN_ADMISSION_PAIR_ECON
     return out
 
 
@@ -366,6 +396,8 @@ def mode_label(cfg: Any, env: Optional[Mapping[str, str]] = None) -> str:
         lab += "+COMPLETION"
     if cfg.get("taker_pair_last_resort"):
         lab += "+H1_LAST_RESORT"
+    if cfg.get("open_admission") == OPEN_ADMISSION_PAIR_ECON:
+        lab += "+OPEN_PAIR_ECON"
     return lab
 
 
@@ -523,7 +555,13 @@ def opening_prices(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tuple[Op
         return None, {"why": "BOOK_UNREADABLE"}
     lo, hi = cfg["open_band"]
     tr: Dict[str, Any] = {"mid": {s: str(qs[s]["mid"]) for s in SIDES}, "band": [str(lo), str(hi)]}
-    if not all(lo <= qs[s]["mid"] <= hi for s in SIDES):
+    pair_econ = cfg.get("open_admission") == OPEN_ADMISSION_PAIR_ECON
+    if pair_econ:
+        #: PAIR_ECON (default OFF): no mid band; admitted on the pair's own economics (below), the depth and
+        #: the unchanged risk_fn in `opening`
+        tr["admission"] = OPEN_ADMISSION_PAIR_ECON
+        tr["band_would_refuse"] = not all(lo <= qs[s]["mid"] <= hi for s in SIDES)
+    elif not all(lo <= qs[s]["mid"] <= hi for s in SIDES):
         return None, dict(tr, why="OUTSIDE_OPEN_BAND")
     one_tick = qs[UP]["ask"] - qs[UP]["bid"] <= CENT
     px = {}
@@ -532,6 +570,11 @@ def opening_prices(cfg: Mapping[str, Any], book: Any, fee: D = ZERO) -> Tuple[Op
         px[s] = floor_cent(ref - CENT * cfg["open_ticks_below"])
         if px[s] < CENT or px[s] >= qs[s]["ask"]:
             return None, dict(tr, why="OPEN_PRICE_INVALID")
+    if pair_econ:
+        pc = px[UP] + px[DOWN] + 2 * fee
+        tr["pair_cost_all_in"] = str(pc)
+        if pc > cfg["pair_ceiling"]:
+            return None, dict(tr, why="OPEN_PAIR_ECON_CEILING", pair_ceiling=str(cfg["pair_ceiling"]))
     fit = fit_pair(px, fee, cfg["pair_ceiling"])
     if fit is None:
         return None, dict(tr, why="OPEN_PAIR_CEILING")
@@ -549,6 +592,16 @@ def opening(*, cfg: Mapping[str, Any], book: Any, risk_fn: RiskFn, fee: D = ZERO
     if px is None:
         return [], tr
     lo, hi = 1, int(cfg["open_qty"] / CENT)
+    if cfg.get("open_admission") == OPEN_ADMISSION_PAIR_ECON:
+        #: executable depth (PAIR_ECON only): the sellers at each side's touch cover the quantity. UP sellers =
+        #: the UP ask size; DOWN sellers = the UP bid size (a DOWN offer at 1 - b is an UP bid at b)
+        dep = {UP: _dec(book.get("ask_shares")), DOWN: _dec(book.get("bid_shares"))}
+        tr["depth_shares"] = {s: None if dep[s] is None else str(dep[s]) for s in SIDES}
+        if any(dep[s] is None or dep[s] < 0 for s in SIDES):
+            return [], dict(tr, why="OPEN_DEPTH_UNKNOWN")
+        hi = min(hi, int(min(dep[UP], dep[DOWN]) / CENT))
+        if hi < 1:
+            return [], dict(tr, why="OPEN_DEPTH")
     best, last = None, None
     while lo <= hi:
         mid = (lo + hi) // 2
@@ -562,6 +615,9 @@ def opening(*, cfg: Mapping[str, Any], book: Any, risk_fn: RiskFn, fee: D = ZERO
     if best is None:
         return [], dict(tr, why="OPEN_WINDOW_RISK", risk=last)
     tr.update(open_qty=str(best[0][0]["qty"]), worst_loss_usd=None if best[1] is None else str(best[1]))
+    if cfg.get("open_admission") == OPEN_ADMISSION_PAIR_ECON:
+        #: the bounded single-leg loss the risk_fn above admitted: each leg's cost if it alone fills
+        tr["single_leg_cost_usd"] = {l_["side"]: str(l_["qty"] * (l_["price"] + fee)) for l_ in best[0]}
     return best[0], tr
 
 
