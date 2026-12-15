@@ -1,4 +1,19 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 03:30Z
+# Owner approval queue (consolidated) — updated 2026-12-15 04:20Z
+
+## Current state (2026-12-15 04:20Z) — revised release 0c14ada3 ready; lane DISARMED; Sports locked
+- Release `0c14ada314eb76d6a7b2ef66104ead3a3c1d3c00` (`dev/l5-btc5m-cycle-096`):
+  - 0.96 all-in for acquisition and preferred completion;
+  - exposure-reducing top-rung completion up to 0.98 all-in, only when the 0.96 price is off the touch, and the opening fallback all-in ≤ 0.98;
+  - INIT-pair pre-validation; resident on pre-arm refusal.
+  - Full regression: no new failures (43 = 43 pre-existing ids).
+- Package `btc5m-c98-20261215-0500z` (05:00–07:00Z): limits byte-identical to the last campaign, readiness READY.
+- 0240z: owner acceptance at the bound does not block a later venue-confirmed correction (owner-approved restatement path, proven at publisher SHA 95ef05e4). Keep it accepted after a restatement.
+
+## Pending owner decisions (04:20Z)
+1. Publisher: accept 0240z at the bound + redeploy (95ef05e4); optional daily halt 50 → 5 in the same redeploy.
+2. Deploy lane 0c14ada3 disarmed for the exact-SHA validation.
+3. Arm 05:00–07:00Z (taker fallback ≤ 0.98 all-in, or maker-only).
+
 
 ## Current state (2026-12-15 03:30Z) — campaign closed; corrected release 2e1456c6 prepared offline
 - The 02:10Z campaign is closed. Closeout on #251 (comment 7721847554). Lane 455e6e7f disarmed (exited on a pre-arm refusal). The watchdog and publisher are unchanged. Sports stays locked.
