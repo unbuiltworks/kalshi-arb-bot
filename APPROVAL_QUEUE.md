@@ -1,4 +1,22 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 02:45Z
+# Owner approval queue (consolidated) — updated 2026-12-15 03:30Z
+
+## Current state (2026-12-15 03:30Z) — campaign closed; corrected release 2e1456c6 prepared offline
+- The 02:10Z campaign is closed. Closeout on #251 (comment 7721847554). Lane 455e6e7f disarmed (exited on a pre-arm refusal). The watchdog and publisher are unchanged. Sports stays locked.
+- Corrected release on `dev/l5-btc5m-cycle-096` at `2e1456c604b55920404095f83f2d3e1f7977127b`:
+  - every completed CYCLE pair is ≤ 0.96 all-in, fees and fallback included (rung caps 0.96/0.94/0.88);
+  - MH_INIT pair pre-validated as a set (`L5_BTC5M_MH_INIT_PAIR_PREVALIDATE=ON`);
+  - the lane stays resident on a pre-arm refusal (`L5_BTC5M_RESIDENT_WHEN_DISARMED=YES`);
+  - no duplicate (side, price) orders.
+- The 2-hour campaign package is built offline. Limits are byte-identical to the last campaign; readiness READY. Placeholder T0, regenerated for the approved time.
+- Settlement blocker: the 0240z cost attestation went final while the lane's fills feed was down. The publisher books it at the bound and every loss gate refuses until the owner accepts it.
+
+## Pending owner decisions (03:30Z)
+1. Accept the 0240z market at the bound (publisher `L5_ACCEPT_BOUND_MARKETS` + publisher redeploy, same SHA).
+2. Optional, in the same redeploy: publisher `L5_DAILY_REALIZED_LOSS_HALT_USD` 50 → 5 (code default and floor 5).
+3. Deploy lane 2e1456c6 disarmed with the package vars for the exact-SHA disarmed validation.
+4. Arm the 2-hour campaign (start time to be named). Taker fallback YES under the 0.96 all-in cap, or maker-only.
+5. Optional: `L5_BTC5M_EVENT_WAKEUP=ON` (existing, default-off, no live history).
+
 
 ## Current state (2026-12-15 02:45Z) — Package 1 ARMED and running (02:10-04:10Z)
 - Lane `455e6e7f` deployment db88704c ARMED 01:59Z for btc5m-mhfb-20261215-0210z; watchdog hard expiry 04:10Z. Taker completion off; Sports locked; no mid-campaign changes.
