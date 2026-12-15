@@ -1,4 +1,12 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 01:40Z
+# Owner approval queue (consolidated) — updated 2026-12-15 01:54Z
+
+## Current state (2026-12-15 01:54Z) — preflight PASSED disarmed; awaiting owner arming authorization
+- Settlement evidence (pin d86ae69e...) applied on publisher redeploy of `95ef05e4` (deployment 88d3430b); journal resumed from its 01:23Z checkpoint (3-page short pass); headroom unchanged. Transfer history complete about 01:50Z; snapshot RESERVED, 1 allowlisted reserve item.
+- Watchdog healthy 01:51Z. Lane `455e6e7f` deployment ea1a4669, DISARMED: venue preflight PASSED, prearm headroom PASSED, prearm watchdog ARM_OK. Remaining blockers are only the disarm switches and the not-yet-started window.
+- Package 1: campaign btc5m-mhfb-20261215-0210z, T0 02:10Z, 24 windows, hard expiry 04:10Z; limits byte-identical to C4.
+
+## Pending owner decisions (01:54Z)
+1. Explicit live arming authorization for `455e6e7f`, campaign btc5m-mhfb-20261215-0210z (arm by about 02:07Z for the 02:10Z start).
 
 ## Current state (2026-12-15 01:40Z) — journal pass complete; lane preflight REFUSED; lane DISARMED
 - Journal complete pass recorded 01:23:44Z; accounting snapshot OK. Publisher NOT redeployed (conditional recovery approval for `2f233b06` not triggered).
