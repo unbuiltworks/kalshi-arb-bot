@@ -306,3 +306,53 @@ def test_partial_two_sided_opening_recovers_only_the_gap(tmp_path, monkeypatch):
     assert D(res["inventory"][UP]["qty"]) <= D(res["inventory"][DN]["qty"]) + D("0.5")
     t_bal = next((s["t"] for s in res["steps"] if D(s["inv"][UP]) == D(s["inv"][DN]) > 0), None)
     assert t_bal is not None and t_bal <= 15
+
+
+def _fill_kind(side, kind):
+    def fn(sim):
+        for oid, i in sim.venue.by_oid.items():
+            row = E._row_for(sim, i["client_order_id"])
+            if i["side"] == side and row and row.get("mh_kind") == kind \
+                    and oid not in sim.venue.full and oid not in sim.venue.retired:
+                sim.venue.fill(oid)
+    return fn
+
+
+def _sc_1650_exact():
+    """16:50Z (C102), the POSITIVE REFERENCE, on the harness's 5 s wake grid: no valid opening before t=20; the
+    opening UP 0.52 / DOWN 0.43 is priced at t=20 on UP 0.54/0.55; UP fills (+0.4 s), DOWN ~13 s later; then
+    cycle 2 DOWN 0.39 / UP 0.56 on UP 0.58/0.59 and cycle 3 DOWN 0.23 / UP 0.72 on UP 0.74/0.75, each filled a
+    few seconds after it is placed. Every pair 0.95; 1.5 pairs; +0.075 either way."""
+    def path(t):
+        if t < 20:
+            return _q("0.01", "0.99")               # no valid opening price yet
+        if t < 35:
+            return _q("0.54", "0.55")
+        if t < 40:
+            return _q("0.58", "0.59")
+        return _q("0.74", "0.75")
+    return dict(path=path, hooks=[(20.4, E.fill_open(UP)), (33, E.fill_open(DN)),
+                                  (36, _fill_kind(DN, MH.KIND_INIT)), (36, _fill_kind(UP, MH.KIND_INIT)),
+                                  (41, _fill_kind(DN, MH.KIND_INIT)), (41, _fill_kind(UP, MH.KIND_INIT))])
+
+
+def test_1650z_positive_reference_exact_sequence(tmp_path, monkeypatch):
+    """Mandatory (owner): with the new switches ON the controller reproduces the 16:50Z order sequence and
+    inventory: opening 0.52/0.43, then 0.56/0.39, then 0.72/0.23; 1.5 pairs at 0.95; +0.075 either way; and no
+    order other than these (no same-side add while the opening was one-legged). (With the switches OFF the
+    harness places and withdraws an UP ladder-down add at t=25 while the opening is one-legged, which shifts
+    its later cycles by one 5 s wake.)"""
+    res = _run(tmp_path, monkeypatch, _sc_1650_exact(), dict(STATES_ON))
+    filled = [(o["kind"], o["side"], o["price"]) for o in res["orders"] if D(o["filled"] or 0) > 0]
+    assert filled == [(MH.KIND_OPEN, UP, "0.52"), (MH.KIND_OPEN, DN, "0.43"),
+                      (MH.KIND_INIT, UP, "0.56"), (MH.KIND_INIT, DN, "0.39"),
+                      (MH.KIND_INIT, UP, "0.72"), (MH.KIND_INIT, DN, "0.23")], filled
+    sent_before_t50 = [(o["kind"], o["side"], o["price"]) for o in res["orders"]
+                       if o["sent"] and o["t"] is not None and D(str(o["t"])) < 45]
+    assert sent_before_t50 == filled, sent_before_t50
+    assert D(res["inventory"][UP]["qty"]) == D("1.5")
+    assert D(res["inventory"][DN]["qty"]) == D("1.5")
+    assert D(res["inventory"][UP]["cost"]) + D(res["inventory"][DN]["cost"]) == D("1.425")
+    assert D(res["payoff"][UP]) == D(res["payoff"][DN]) == D("0.075")
+    done = [c for c in res["cycles"] if c["status"] == "COMPLETED"]
+    assert [c["pair_cost_all_in"] for c in done][:3] == ["0.9500"] * 3, done

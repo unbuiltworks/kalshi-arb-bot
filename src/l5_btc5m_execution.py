@@ -7482,6 +7482,16 @@ class Btc5mExecutor:
             return None
         return C.UP if u_ > d_ else C.DOWN
 
+    def _mh_min_qty(self) -> Decimal:
+        """The venue's own minimum order quantity (`minimumTradeQty`, carried
+        on the step's book read as min_trade_qty; 0.01 verified live
+        2026-11-19) when present and readable, else MIN_QTY (0.01): a gap
+        smaller than one venue lot cannot be recovered, so it is balanced."""
+        bk = getattr(self, "_step_book", None)
+        v = _dec((bk or {}).get("min_trade_qty")) if isinstance(
+            bk, Mapping) else None
+        return v if v is not None and v > 0 else MIN_QTY
+
     def _mh_open_state(self, market: str) -> Optional[str]:
         """OPENING STATE MACHINE (L5_BTC5M_MH_OPEN_STATES=ON only). None when
         the window has no maker opening. OPENING: opening placed, nothing
@@ -7499,7 +7509,7 @@ class Btc5mExecutor:
             return MH.ST_ACCUM
         inv = self.inventory(market)
         u_, d_ = inv[C.UP]["qty"], inv[C.DOWN]["qty"]
-        if u_ > 0 and d_ > 0 and abs(u_ - d_) < MIN_QTY:
+        if u_ > 0 and d_ > 0 and abs(u_ - d_) < self._mh_min_qty():
             for c_, _r in rows:
                 self._ledger["orders"][c_]["mh_open_complete"] = True
             return MH.ST_ACCUM
@@ -7721,7 +7731,8 @@ class Btc5mExecutor:
             return out("HANDED_OVER:LADDER_ACTIVE")
         inv = self.inventory(market)
         q = {s_: inv[s_]["qty"] for s_ in C.SIDES}
-        if abs(q[C.UP] - q[C.DOWN]) < MIN_QTY:
+        _mq = self._mh_min_qty() if _ost is not None else MIN_QTY
+        if abs(q[C.UP] - q[C.DOWN]) < _mq:
             return out("FLAT" if q[C.UP] == 0 else "BALANCED")
         h = C.UP if q[C.UP] > q[C.DOWN] else C.DOWN
         lt = C.DOWN if h == C.UP else C.UP
