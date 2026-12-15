@@ -199,6 +199,22 @@ F2 facts checked for the owner:
 | 3 | F2 defaults and recompute cost | Backoff doubles per recompute in the window (0.25, 0.5, 1.0; max 2.0). A recompute re-runs `gates()` and the full step: 2.42 s decision→pre-send in the sim with no switch, so on today's books it would very likely be refused again. With the switch it is ~0 s. |
 | 4 | stacked gates | First gate per opportunity is in §2. Gate on retry: the band (1405z t12-34, 1405z t40, 1415z, all of 1410z) or open_by 60 s (every window after t≈60). The 0.96 economics, account/inventory, sizing and reservation checks did not refuse anything today. |
 
+## 7. Test status (64a31756; code unchanged since ab4f0bf1)
+
+- New fixtures: 22 tests in `tests/test_l5_btc5m_predecision_account_read.py` and 6 in
+  `tests/test_l5_btc5m_predecision_parity.py`, including the `git archive` base run of 2c69f765. All pass.
+- Related existing suites: 502 passed after one fix. The executor transport-isolation test needed `prime_step_account` to call
+  `self.transport.*` directly, with no second alias. Suites: step_account_snapshot, stale_recompute,
+  open_pair_or_skip, maker_hybrid, execution, runner, c6_latency, start_latency.
+- **Full suite: incomplete.**
+  - Run 1 was invalidated: another pytest process removed the shared `/tmp/pytest-of-root`, giving 15.8k
+    ERRORs. Its four FAILED ids that were not in the base list all pass when rerun in isolation.
+  - Run 2 used a private basetemp. It was clean up to 54% (about 15,000 tests, through
+    `test_l5_first_leg_*`): 0 failures, against a base-43 list that lies entirely in later files.
+  - The coordinator then stopped run 2 deliberately. The candidate is superseded by
+    `dev/l5-btc5m-e2e-acceptance`, whose full suite the coordinator is running.
+  - The last 46% was not run on this branch.
+
 ## Missing data
 
 - There is no continuous authenticated book tape for 14:00 to 14:20Z, only two snapshots per step (decision and
