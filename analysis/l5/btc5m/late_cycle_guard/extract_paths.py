@@ -1,6 +1,7 @@
 """Extract BOOK-ONLY per-window paths from saved Railway log exports (read-only).
 
-Input: JSON exports with a top-level `deploy` list (or `rows`) of {timestamp, message}. Lines used:
+Input: JSON exports with a top-level `deploy` list (or `rows`) of {timestamp, message}, or a log-query result
+`rows: {columns: [{name}], rows: [[timestamp, message], ...]}`. Lines used:
   L5_BTC5M_STEP {...}            -> market, t_in_window_s, UP bid/ask, touch depth (shares)
   L5_BTC5M_STEP .fills           -> own live fills (side, qty, price, t) for the fill-model diagnostic only
   L5_BTC5M_SESSION_REPORT {...}  -> settlement outcome when the export carries it (UP wins iff yes_value 1)
@@ -19,8 +20,13 @@ from collections import defaultdict
 
 
 def _rows(doc):
+    """{deploy: [...]}, {rows: [...]} or a query result {rows: {columns: [{name}], rows: [[...], ...]}}."""
     if isinstance(doc, dict):
-        return doc.get("deploy") or doc.get("rows") or []
+        r = doc.get("deploy") or doc.get("rows") or []
+        if isinstance(r, dict):
+            cols = [c.get("name") for c in r.get("columns") or []]
+            return [dict(zip(cols, x)) for x in r.get("rows") or [] if isinstance(x, list)]
+        return r
     return doc if isinstance(doc, list) else []
 
 

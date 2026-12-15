@@ -20,28 +20,38 @@ def main(paths):
         wins.update(doc.get("windows") or {})
         skipped.update(doc.get("skipped") or {})
     out = []
-    out.append("### Aggregate over %d replayed windows (SIMULATED / REPLAY)\n" % len(res))
-    out.append("| fill model | arm | completed cycles | sum final floor | sum payoff at last-book proxy | "
-               "windows ending one-legged | windows where arm differs from OFF | guard-refused windows |")
-    out.append("|---|---|---|---|---|---|---|---|")
-    for m in MODELS:
-        for a in ARMS:
-            cyc = flo = prx = 0
-            one = diff = refw = 0
-            n = 0
-            for mk, r in sorted(res.items()):
-                x = (r.get(m) or {}).get(a)
-                o = (r.get(m) or {}).get("OFF")
-                if not x:
-                    continue
-                n += 1
-                cyc += x["completed_cycles"]
-                flo += D(x["final_floor"])
-                prx += D(x["payoff_at_proxy"])
-                one += bool(x["one_legged_final"])
-                refw += bool(x["guard_refusals"])
-                diff += bool(o and (x["payoff"] != o["payoff"]))
-            out.append("| %s | %s | %d | %+.4f | %+.4f | %d/%d | %d | %d |" % (m, a, cyc, flo, prx, one, n, diff, refw))
+
+    def aggregate(title, keep):
+        sel = {mk: r for mk, r in res.items() if keep(mk)}
+        out.append("### %s: %d windows (SIMULATED / REPLAY)\n" % (title, len(sel)))
+        out.append("| fill model | arm | completed cycles | sum final floor | sum payoff at last-book proxy | "
+                   "windows ending one-legged | windows where arm differs from OFF | guard-refused windows |")
+        out.append("|---|---|---|---|---|---|---|---|")
+        for m in MODELS:
+            for a in ARMS:
+                cyc = one = diff = refw = n = 0
+                flo = prx = D(0)
+                for mk, r in sorted(sel.items()):
+                    x = (r.get(m) or {}).get(a)
+                    o = (r.get(m) or {}).get("OFF")
+                    if not x:
+                        continue
+                    n += 1
+                    cyc += x["completed_cycles"]
+                    flo += D(x["final_floor"])
+                    prx += D(x["payoff_at_proxy"])
+                    one += bool(x["one_legged_final"])
+                    refw += bool(x["guard_refusals"])
+                    diff += bool(o and (x["payoff"] != o["payoff"]))
+                out.append("| %s | %s | %d | %+.4f | %+.4f | %d/%d | %d | %d |" % (
+                    m, a, cyc, flo, prx, one, n, diff, refw))
+        out.append("")
+
+    def complete(mk):
+        return float((wins.get(mk) or {}).get("t_last") or 0) >= 240
+    aggregate("Aggregate, all replayed windows", lambda mk: True)
+    aggregate("Aggregate, windows recorded to t >= 240 s (truncated exports excluded; a truncated path is held "
+              "flat after its last book)", complete)
     out.append("\n### Per window\n")
     out.append("| window | books (t first-last) | fill model | arm | cycles | payoff if UP / DOWN | final floor | "
                "floor high-water (t) | proxy outcome: payoff | filled / matched | first guard refusal |")
