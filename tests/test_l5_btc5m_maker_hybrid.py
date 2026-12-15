@@ -1186,3 +1186,356 @@ def test_package_params_with_relief_parse_exactly():
     assert (c["pair_ceiling"], c["completion_ceiling"], c["ld_max_adds"], c["ladder_mode"]) == (
         D("0.96"), D("0.98"), 1, "CYCLE")
     assert c["rung_margins"] == [D("0.04"), D("0.06"), D("0.12")] and MH.pair_cap(c) == D("0.96")
+
+
+# ---------------------------------------------------------------- F1: dynamic repeated ladder-down (default OFF)
+
+_DLIM = {"window_loss_usd": "1.00", "unmatched_usd": "1.00", "side_usd": "1.00", "exposure_usd": "1.50",
+         "account_usd": "2.00"}
+_DBOOK = {"bid": "0.40", "ask": "0.44"}                       # UP bid 0.40, DOWN bid 0.56
+
+
+def _dstate(now=D("100"), hist=None, fills=None, limits=None, inv=None):
+    return {"now_s": now,
+            "inventory": inv or {"qty": {UP: D("1.0"), DN: D("0")}, "cost": {UP: D("0.44"), DN: D("0")}},
+            "limits": dict(_DLIM) if limits is None else limits,
+            "book_hist": [(now - 20, _DBOOK), (now - 5, _DBOOK)] if hist is None else hist,
+            "fills": fills or []}
+
+
+def _dplan(*, state="default", book=None, ld_adds=1, slots=3, risk_fn=None, fee=D("0"), keep=None,
+           reward=D("0"), un=None, **kw):
+    """UP holds 1.0 unmatched at avg 0.44 (the opening fill + one ladder-down already filled)."""
+    c = _cfg(**dict({"ld_dynamic": True, "ld_max_adds": 1}, **kw))
+    return MH.cycle_plan(cfg=c, book=book or _DBOOK, unmatched=un or _un(up=("1.0", "0.44")), covered={},
+                         fee=fee, initiate_ok=True, remaining_s=D("200"), slots=slots, risk_fn=risk_fn or _ok(),
+                         keep=keep or [], ld_adds=ld_adds, heavy_lots=None,
+                         dyn_state=_dstate() if state == "default" else state, credited_reward_per_share=reward)
+
+
+def _dyn_ld(legs):
+    return [l for l in legs if l["kind"] == MH.KIND_LADDER_DOWN]
+
+
+def _refused_dyn(tr, why):
+    assert tr["ld_dynamic"]["why"] == why, tr["ld_dynamic"]
+    assert any(r["action"].startswith("LADDER_DOWN_DYN") and r["why"] == why for r in tr["refused"]), tr["refused"]
+
+
+def test_dyn_params_defaults_and_validation():
+    c = MH.config({MH.ENV: "YES"})
+    assert c["ld_dynamic"] is False and c["ld_dynamic_max_adds"] == 1
+    assert c["ld_dynamic_min_edge"] == D("0.04") and c["ld_dynamic_max_unmatched_qty"] == D("1.50")
+    assert (c["ld_dynamic_adverse_ticks"], c["ld_dynamic_adverse_window_s"], c["ld_dynamic_onesided_fills"]) == (
+        3, 30, 3)
+    ok = {"ld_dynamic": True, "ld_max_adds": 1, "ld_dynamic_max_adds": 2}
+    assert MH.config({MH.ENV: "YES", MH.PARAMS_ENV: json.dumps(ok)})["ld_dynamic_max_adds"] == 2
+    for bad in ({"ld_dynamic": "yes"}, {"ld_dynamic": 1}, {"ld_dynamic": True},          # needs integer ld_max_adds
+                {"ld_dynamic": True, "ld_max_adds": None}, {"ld_dynamic_max_adds": 0},
+                {"ld_dynamic_max_adds": 6}, {"ld_dynamic_min_edge": "0"}, {"ld_dynamic_min_edge": "0.21"},
+                {"ld_dynamic_min_edge": "0.045"}, {"ld_dynamic_max_unmatched_qty": "4.01"},
+                {"ld_dynamic_adverse_ticks": 0}, {"ld_dynamic_adverse_window_s": 4},
+                {"ld_dynamic_onesided_fills": 1}, {"ld_dynamic_reward": "0.01"}):
+        assert MH.config({MH.ENV: "YES", MH.PARAMS_ENV: json.dumps(bad)}) == MH.INVALID, bad
+
+
+def test_dyn_admits_a_second_add_only_through_every_gate():
+    legs, tr = _dplan()
+    ld = _dyn_ld(legs)
+    assert len(ld) == 1 and ld[0]["dynamic"] is True and ld[0]["side"] == UP and ld[0]["price"] == D("0.40")
+    assert ld[0]["qty"] == D("0.50") and tr["ladder_down"]["dynamic"] is True and not tr.get("blocked")
+    d = tr["ld_dynamic"]
+    assert d["add_index"] == 2 and d["max_adds_total"] == 2 and D(d["marginal_edge"]) == D("0.04")
+    assert d["credited_reward_per_share"] == "0"
+    assert d["worst_case@0.50"]["breach"] == [] and d["worst_case@0.50"]["n_vertices"] == 2 ** (len(legs))
+    # OFF (the same state): the base LD_MAX_ADDS refusal, nothing dynamic in the trace
+    legs, tr = _dplan(ld_dynamic=False)
+    assert _dyn_ld(legs) == [] and tr["blocked"] == "CYCLE_BLOCKED:LD_MAX_ADDS" and "ld_dynamic" not in tr
+    # the first add (ld_adds < ld_max_adds) is the unchanged base add, no dynamic gate
+    legs, tr = _dplan(ld_adds=0, state=None)
+    assert len(_dyn_ld(legs)) == 1 and "dynamic" not in _dyn_ld(legs)[0] and "ld_dynamic" not in tr
+
+
+def test_dyn_max_adds_bounds_the_extra_adds():
+    legs, tr = _dplan(ld_adds=2)
+    assert _dyn_ld(legs) == [] and tr["blocked"] == "CYCLE_BLOCKED:LD_MAX_ADDS"
+    assert {"action": "LADDER_DOWN_DYN", "why": "DYN_MAX_ADDS"} in tr["refused"]
+    legs, tr = _dplan(ld_adds=2, ld_dynamic_max_adds=2)
+    assert len(_dyn_ld(legs)) == 1 and tr["ld_dynamic"]["add_index"] == 3
+    legs, tr = _dplan(ld_adds=3, ld_dynamic_max_adds=2)
+    assert _dyn_ld(legs) == [] and tr["blocked"] == "CYCLE_BLOCKED:LD_MAX_ADDS"
+
+
+def test_dyn_fails_closed_without_state_or_limits():
+    legs, tr = _dplan(state=None)
+    assert _dyn_ld(legs) == []
+    _refused_dyn(tr, "DYN_STATE_MISSING")
+    lim = dict(_DLIM)
+    del lim["account_usd"]
+    legs, tr = _dplan(state=_dstate(limits=lim))
+    assert _dyn_ld(legs) == []
+    _refused_dyn(tr, "DYN_LIMITS_MISSING")
+    legs, tr = _dplan(state=_dstate(hist=[(D("95"), _DBOOK)]))           # 5 s of history < 15 s
+    assert _dyn_ld(legs) == []
+    _refused_dyn(tr, "DYN_HISTORY_SHORT")
+    # the reserved ladder-down slot is released when a state gate refuses: the rungs get it
+    legs0, _ = _dplan(state=None, slots=3)
+    assert len([l for l in legs0 if l["kind"] == MH.KIND_RUNG]) == 3
+
+
+def test_dyn_adverse_move_gate():
+    up = lambda b: {"bid": b, "ask": str(D(b) + D("0.04"))}            # noqa: E731
+    # UP bid fell 0.44 -> 0.40 (4 ticks > 3) within the 30 s window: refused
+    legs, tr = _dplan(state=_dstate(hist=[(D("80"), up("0.44")), (D("95"), up("0.42"))]))
+    assert _dyn_ld(legs) == []
+    _refused_dyn(tr, "DYN_ADVERSE_MOVE")
+    assert tr["ld_dynamic"]["adverse_ticks"] == 4
+    # exactly 3 ticks: allowed
+    legs, tr = _dplan(state=_dstate(hist=[(D("80"), up("0.43")), (D("95"), up("0.42"))]))
+    assert len(_dyn_ld(legs)) == 1
+    # the 0.44 high is older than the window: allowed
+    legs, tr = _dplan(state=_dstate(hist=[(D("60"), up("0.44")), (D("80"), up("0.40")), (D("95"), up("0.40"))]))
+    assert len(_dyn_ld(legs)) == 1
+    # a tighter threshold refuses the 3-tick move
+    legs, tr = _dplan(state=_dstate(hist=[(D("80"), up("0.43"))]), ld_dynamic_adverse_ticks=2)
+    _refused_dyn(tr, "DYN_ADVERSE_MOVE")
+
+
+def test_dyn_one_sided_flow_gate():
+    f3 = [(D("90"), UP, D("0.5")), (D("94"), UP, D("0.5")), (D("98"), UP, D("0.5"))]
+    legs, tr = _dplan(state=_dstate(fills=f3))
+    assert _dyn_ld(legs) == []
+    _refused_dyn(tr, "DYN_ONE_SIDED_FLOW")
+    # one light-side fill in the window: not one-sided
+    assert len(_dyn_ld(_dplan(state=_dstate(fills=f3 + [(D("97"), DN, D("0.1"))]))[0])) == 1
+    # two heavy fills (< 3): allowed; three but older than the window: allowed
+    assert len(_dyn_ld(_dplan(state=_dstate(fills=f3[1:]))[0])) == 1
+    old = [(D("50"), UP, D("0.5"))] * 3
+    assert len(_dyn_ld(_dplan(state=_dstate(fills=old))[0])) == 1
+
+
+def test_dyn_economics_gate_and_rewards_count_only_when_credited():
+    # DOWN bid 0.58: 0.40 + 0.58 = 0.98 > the 0.96 pair ceiling -> no dynamic add
+    bk = {"bid": "0.40", "ask": "0.42"}
+    legs, tr = _dplan(book=bk, state=_dstate(hist=[(D("80"), bk), (D("95"), bk)]))
+    assert _dyn_ld(legs) == []
+    _refused_dyn(tr, "DYN_ECONOMICS")
+    # a reward input never relaxes the pair ceiling
+    legs, tr = _dplan(book=bk, state=_dstate(hist=[(D("80"), bk), (D("95"), bk)]), reward=D("0.10"))
+    _refused_dyn(tr, "DYN_ECONOMICS")
+    # min edge 0.05 > the 0.04 marginal: refused; an explicit CREDITED reward of 0.01/share closes it
+    legs, tr = _dplan(ld_dynamic_min_edge=D("0.05"))
+    _refused_dyn(tr, "DYN_ECONOMICS")
+    legs, tr = _dplan(ld_dynamic_min_edge=D("0.05"), reward=D("0.01"))
+    assert len(_dyn_ld(legs)) == 1 and tr["ld_dynamic"]["credited_reward_per_share"] == "0.01"
+    # the add must lower the heavy unmatched average (fee 0.04: 0.40 + 0.04 >= 0.44)
+    legs, tr = _dplan(fee=D("0.04"))
+    _refused_dyn(tr, "DYN_AVG_NOT_IMPROVED")
+
+
+def test_dyn_imbalance_gate_shrinks_or_refuses():
+    legs, tr = _dplan(ld_dynamic_max_unmatched_qty=D("1.20"))
+    assert [l["qty"] for l in _dyn_ld(legs)] == [D("0.12")]               # 1.12 <= 1.20 after halving
+    assert "DYN_IMBALANCE" in tr["ld_dynamic"]["worst_case@0.50"]["breach"]
+    legs, tr = _dplan(ld_dynamic_max_unmatched_qty=D("1.00"))
+    assert _dyn_ld(legs) == []
+    _refused_dyn(tr, "DYN_IMBALANCE")
+    # the executor's unmatched share limit, when given, binds too (never raised by the param)
+    legs, tr = _dplan(state=_dstate(limits=dict(_DLIM, unmatched_qty="1.00")))
+    _refused_dyn(tr, "DYN_IMBALANCE")
+
+
+@pytest.mark.parametrize("key,val,why", [("window_loss_usd", "0.40", "DYN_WC_WINDOW_LOSS"),
+                                         ("unmatched_usd", "0.50", "DYN_WC_UNMATCHED"),
+                                         ("side_usd", "0.44", "DYN_WC_PER_SIDE"),
+                                         ("exposure_usd", "0.90", "DYN_WC_EXPOSURE"),
+                                         ("account_usd", "0.50", "DYN_WC_ACCOUNT")])
+def test_dyn_worst_case_gate_each_cap(key, val, why):
+    legs, tr = _dplan(state=_dstate(limits=dict(_DLIM, **{key: val})))
+    assert _dyn_ld(legs) == []
+    _refused_dyn(tr, why)
+
+
+def test_dyn_then_the_executor_risk_fn_still_binds():
+    rf = lambda legs: (not any(l.get("dynamic") for l in legs), D("0.1"), ["EXPOSURE"])   # noqa: E731
+    legs, tr = _dplan(risk_fn=rf)
+    assert _dyn_ld(legs) == []
+    _refused_dyn(tr, "EXPOSURE")
+
+
+def _brute_states(inv, orders, fee, levels=(D("0"), D("0.5"), D("1"))):
+    """Every combination of every order filling at 0 / half / full: (Q, C) per state."""
+    import itertools
+    for combo in itertools.product(levels, repeat=len(orders)):
+        Q = {s: D(str(inv["qty"][s])) for s in (UP, DN)}
+        C = {s: D(str(inv["cost"][s])) for s in (UP, DN)}
+        for o, x in zip(orders, combo):
+            q = D(str(o["qty"])) * x
+            Q[o["side"]] += q
+            C[o["side"]] += q * (D(str(o["price"])) + fee)
+        yield Q, C
+
+
+def _assert_states_inside(inv, orders, fee, lim, imb_cap):
+    lim = {k: D(str(v)) for k, v in lim.items()}
+    for Q, C in _brute_states(inv, orders, fee):
+        tot = C[UP] + C[DN]
+        h = UP if Q[UP] >= Q[DN] else DN
+        l_ = DN if h == UP else UP
+        unm = (Q[h] - Q[l_]) * C[h] / Q[h] if Q[h] > 0 else D("0")
+        assert tot - min(Q[UP], Q[DN]) <= min(lim["window_loss_usd"], lim["unmatched_usd"]), (Q, C)
+        assert unm <= lim["unmatched_usd"] and max(C.values()) <= lim["side_usd"], (Q, C)
+        assert tot <= lim["exposure_usd"] and tot <= lim["account_usd"], (Q, C)
+        assert abs(Q[UP] - Q[DN]) <= imb_cap, (Q, C)
+
+
+def test_dyn_worst_case_exhaustive_over_every_outstanding_fill_combination():
+    """Randomized held inventories, kept orders, books and caps: whenever a DYNAMIC add is admitted, every
+    combination of every outstanding order (kept + rungs + the add) filling at 0 / half / full stays inside
+    every cap and the imbalance bound. And `dyn_worst_case` itself never passes a set that breaches."""
+    import random
+    rng = random.Random(20261215)
+    admitted = refused = 0
+    for _ in range(300):
+        up_q = D(rng.choice(["0.5", "0.75", "1.0", "1.25"]))
+        avg = D(rng.choice(["0.40", "0.44", "0.48", "0.52"]))
+        dn_q = D(rng.choice(["0", "0", "0.25"]))
+        inv = {"qty": {UP: up_q + dn_q, DN: dn_q}, "cost": {UP: up_q * avg + dn_q * D("0.47"), DN: dn_q * D("0.47")}}
+        ub = D(rng.choice(["0.30", "0.34", "0.38", "0.40", "0.42"]))
+        bk = {"bid": str(ub), "ask": str(ub + D(rng.choice(["0.02", "0.04", "0.06"])))}
+        lim = {k: str(D(rng.choice(["0.40", "0.60", "0.80", "1.00", "1.50", "2.50"]))) for k in MH.DYN_LIMIT_KEYS}
+        keep = []
+        if rng.random() < 0.5:
+            keep = [{"id": "k1", "side": DN, "price": D("0.30"), "qty": D("0.25"), "kind": "KEEP", "open": False}]
+        fee = D(rng.choice(["0", "0.01"]))
+        imb = D(rng.choice(["1.00", "1.50", "2.00"]))
+        legs, tr = _dplan(book=bk, un=_un(up=(str(up_q), str(up_q * avg))), keep=keep, fee=fee,
+                          state=_dstate(inv=inv, limits=lim, hist=[(D("80"), bk), (D("95"), bk)]),
+                          ld_dynamic_max_unmatched_qty=imb, ld_dynamic_min_edge=D("0.01"))
+        ld = [l for l in _dyn_ld(legs) if l.get("dynamic")]
+        if ld:
+            admitted += 1
+            _assert_states_inside(inv, keep + legs, fee, lim, imb)
+        else:
+            refused += 1
+            assert tr.get("ld_dynamic", {}).get("why") or tr.get("blocked"), tr
+        # the checker alone, on arbitrary order sets
+        orders = [{"side": rng.choice([UP, DN]), "price": D(rng.choice(["0.30", "0.40", "0.50"])),
+                   "qty": D(rng.choice(["0.25", "0.5"]))} for _i in range(rng.randint(0, 5))]
+        ok, doc = MH.dyn_worst_case(inv, orders, fee, lim, imb)
+        if ok:
+            _assert_states_inside(inv, orders, fee, lim, imb)
+        assert doc["n_vertices"] == 2 ** len(orders)
+    assert admitted >= 20 and refused >= 20, (admitted, refused)
+    # above the enumeration bound: refused, never silently truncated
+    many = [{"side": UP, "price": D("0.01"), "qty": D("0.01")}] * (MH.DYN_MAX_ORDERS + 1)
+    assert MH.dyn_worst_case(_dstate()["inventory"], many, D("0"), _DLIM, D("4"))[1]["breach"] == [
+        "DYN_TOO_MANY_ORDERS"]
+
+
+def _base_module():
+    """The planner exactly as at the base commit (0c14ada3), from git; None when git/the commit is absent."""
+    import importlib.util
+    import pathlib
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    try:
+        src = subprocess.run(["git", "show", "0c14ada314eb76d6a7b2ef66104ead3a3c1d3c00:src/l5_btc5m_maker_hybrid.py"],
+                             cwd=root, capture_output=True, check=True, timeout=30).stdout
+    except Exception:                                                   # noqa: BLE001
+        return None
+    d = tempfile.mkdtemp()
+    p = pathlib.Path(d) / "mh_base_0c14ada.py"
+    p.write_bytes(src)
+    spec = importlib.util.spec_from_file_location("mh_base_0c14ada", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _random_cycle_args(rng):
+    up_q = D(rng.choice(["0", "0", "0.25", "0.5", "1.0", "1.5"]))
+    dn_q = D(rng.choice(["0", "0", "0", "0.5"])) if up_q == 0 else D("0")
+    un = _un(up=(str(up_q), str(up_q * D(rng.choice(["0.40", "0.46", "0.52"])))),
+             dn=(str(dn_q), str(dn_q * D(rng.choice(["0.44", "0.50"])))))
+    ub = D(rng.choice(["0.10", "0.30", "0.40", "0.46", "0.49", "0.55", "0.70"]))
+    bk = rng.choice([{"bid": str(ub), "ask": str(ub + D(rng.choice(["0.01", "0.02", "0.04"])))}, None, {"bid": "x"}])
+    keep = []
+    if rng.random() < 0.3:
+        keep = [{"id": "k", "side": rng.choice([UP, DN]), "price": D("0.35"), "qty": D("0.25"), "kind": "KEEP",
+                 "open": True}]
+    covered = {}
+    for k in keep:
+        covered[k["side"]] = covered.get(k["side"], D("0")) + k["qty"]
+    lim = D(rng.choice(["0.2", "0.4", "9"]))
+    rf = lambda legs, lim=lim: (sum(l["qty"] * l["price"] for l in legs) <= lim,                # noqa: E731
+                                sum(l["qty"] * l["price"] for l in legs), None if sum(
+                                    l["qty"] * l["price"] for l in legs) <= lim else ["WINDOW_LOSS"])
+    params = {"ld_max_adds": rng.choice([None, 0, 1, 2])}
+    if rng.random() < 0.3:
+        params["completion_ceiling"] = "0.98"
+    if rng.random() < 0.3:
+        params["cycle_qty"] = rng.choice(["0.25", "1.00"])
+    kw = dict(book=bk, unmatched=un, covered=covered, fee=D(rng.choice(["0", "0.01", "0.02"])),
+              initiate_ok=rng.random() < 0.85, remaining_s=rng.choice([None, D("30"), D("59"), D("200")]),
+              slots=rng.randint(0, 4), risk_fn=rf, keep=keep, ld_adds=rng.randint(0, 3),
+              heavy_lots=rng.choice([None, [(D("0.25"), D("0.52")), (D("10"), D("0.44"))]]))
+    return params, kw
+
+
+def test_off_mode_parity_with_the_base_commit_on_randomized_states():
+    """ld_dynamic OFF: `cycle_plan` returns EXACTLY the base commit's legs and trace (repr-identical) on 3000
+    randomized states -- with or without a dyn_state / reward input and with every dynamic knob moved -- and
+    `config` agrees on every base key."""
+    import random
+    base = _base_module()
+    if base is None:
+        pytest.skip("base commit 0c14ada3 not available to git here")
+    rng = random.Random(7)
+    knobs = {"ld_dynamic_max_adds": 5, "ld_dynamic_min_edge": "0.20", "ld_dynamic_max_unmatched_qty": "0.01",
+             "ld_dynamic_adverse_ticks": 1, "ld_dynamic_adverse_window_s": 120, "ld_dynamic_onesided_fills": 2}
+    n_ld = 0
+    for i in range(3000):
+        params, kw = _random_cycle_args(rng)
+        cb = base.config({base.ENV: "YES", base.PARAMS_ENV: json.dumps(params)})
+        cn = MH.config({MH.ENV: "YES", MH.PARAMS_ENV: json.dumps(params)})
+        assert {k: cn[k] for k in cb} == cb and cn["ld_dynamic"] is False
+        want = repr(base.cycle_plan(cfg=cb, **kw))
+        assert repr(MH.cycle_plan(cfg=cn, **kw)) == want, (i, params)
+        cn2 = MH.config({MH.ENV: "YES", MH.PARAMS_ENV: json.dumps(dict(params, ld_dynamic=False, **knobs))})
+        assert repr(MH.cycle_plan(cfg=cn2, dyn_state=_dstate(), credited_reward_per_share=D("0.05"), **kw)) == want
+        n_ld += "ladder_down" in want
+    assert n_ld >= 25, n_ld
+    # the module's other public planners are untouched
+    for name in ("opening_prices", "candidates", "choose", "pair_ledger", "fallback_cfg", "retention_cfg"):
+        assert getattr(base, name).__code__.co_code == getattr(MH, name).__code__.co_code, name
+
+
+def _sent(sim):
+    return [(s.get("side"), str(s.get("price")), str(s.get("qty") or s.get("count")), s.get("post_only"))
+            for s in sim.venue.sent]
+
+
+@pytest.mark.parametrize("path_name", ["ONE_WAY", "TWO_REVERSALS"])
+def test_off_mode_parity_in_the_simulated_loop(tmp_path, monkeypatch, path_name):
+    """The production loop: explicit ld_dynamic=false sends exactly what the base params send, step for step;
+    ld_dynamic=true without the executor supplying dyn_state (not wired in this commit) also sends exactly the
+    same orders -- every extra add fails closed with DYN_STATE_MISSING."""
+    path = {"ONE_WAY": ONE_WAY, "TWO_REVERSALS": TWO_REVERSALS}[path_name]
+    runs = {}
+    for lab, extra in (("base", {}), ("off", {"ld_dynamic": False, "ld_dynamic_max_adds": 5}),
+                       ("on_unwired", {"ld_dynamic": True, "ld_dynamic_max_adds": 3})):
+        with monkeypatch.context() as mp:
+            sim = _msim(tmp_path / lab, mp, path=path, fallback=False,
+                        params=json.dumps(dict({"ld_max_adds": 1}, **extra)))
+            sim.session.run()
+            runs[lab] = (_sent(sim), sim.open_sets, sim)
+            _cycle_invariants(sim)
+    assert runs["off"][0] == runs["base"][0] and runs["off"][1] == runs["base"][1]
+    assert runs["on_unwired"][0] == runs["base"][0] and runs["on_unwired"][1] == runs["base"][1]
+    assert runs["base"][0]
+    refused = [x for _t, p in _decisions(runs["on_unwired"][2])
+               for x in ((p.get("cycle") or {}).get("refused") or [])]
+    if path_name == "ONE_WAY":
+        assert {"action": "LADDER_DOWN_DYN", "why": "DYN_STATE_MISSING"} in refused
