@@ -608,3 +608,10 @@ Account figures are kept out of this public file and are in the private session 
 - Validation: targeted 324 passed; e2e matrix R1–R6 PASS/N/A on all 12 scenarios (sim); completion-priority property test 32k states, no counterexample; full suite running (2 shards). Exact-SHA disarmed boot 8b2d1d1f: clean, PREARM watchdog ARM_OK, headroom ARM_OK (daily 4.4385 binding, lifetime 5.7543).
 - Blocker: lane persistent latch STOPPED (15:02:04Z, WATCHDOG:HALT:halt_asserted, latch ab9a7dbb…) — needs owner-approved L5_PERSISTENT_LATCH_RESET on a disarmed restart before arming.
 - Known residual risks: late new cycle can erase locked profit (sim scenario a: +0.05 → −0.21/+0.29); completion follows best bid so later pairs ~0.94–0.98; no separate initial-acquisition allowance; taker fee not reserved on non-lifted path (≤0.014).
+
+## 2026-12-15 15:50Z — c102 approved (owner, exact SHA c557ccb5); arming at ~16:06Z
+- Lane latch ab9a7dbb cleared 15:42:45Z (owner-approved, all reset conditions passed); lane MONITOR, transport disarmed.
+- Full suite on c557ccb5: 43 failing = base 43, 0 new. Targeted 324 passed.
+- Offline next: default-off late-cycle profit guard (dev/l5-btc5m-late-cycle-guard) for the late-cycle erosion seen live in c99 1425z/1430z and sim scenario (a). Not part of c102.
+- Event-driven exec study (dev/l5-btc5m-exec-eventdriven 593b77fa): PREDECISION_ACCOUNT_READ alone removes the stale gap; EDX adds speed at 1.4–2.2× signed reads; faster opens raise one-sided adverse-selection risk. Default off; not proposed.
+- Opening admission study (dev/l5-btc5m-open-admission bb7304e0): not distinguishable from noise; not proposed.
