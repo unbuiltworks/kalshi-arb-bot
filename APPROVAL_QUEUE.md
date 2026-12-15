@@ -1,4 +1,15 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 13:45Z
+# Owner approval queue (consolidated) — updated 2026-12-15 14:20Z
+
+## Next campaign package (prepared 14:16Z, not deployed) — btc5m-c100-20261215-1615z, 16:15-18:15Z, release 2c69f7655ee24465118d12e65a737390700e9f93
+
+- Release: dev/l5-btc5m-cycle-f1234 = F1 ladder + F2 stale-refusal recompute + F3 cycle taker + F4 INIT partial recovery + recon accept-bound, all default OFF. All-off parity vs 0c14ada3 shown (7 sim scenarios, identical sends/cancels/open orders). Full suite: failing/erroring ids identical to base (43).
+- Variant ON (68 vars): L5_BTC5M_MAKER_HYBRID_PARAMS adds ld_dynamic=true; L5_BTC5M_STALE_REFUSAL_RECOMPUTE=ON; L5_BTC5M_MAKER_CYCLE_TAKER_FALLBACK=YES (new taker path: max 0.50 qty, $0.03/order, 1 order and $0.50/window, $1.00 and $0.10 loss per campaign); L5_BTC5M_MH_INIT_PARTIAL_RECOVERY=ON. Each switch is separable.
+- Variant OFF (65 vars): same release, no feature switches.
+- Limits byte-identical to the current campaign; readiness READY; watchdog hard expiry would be 18:15Z.
+- Earliest start 16:15Z: the lane can be redeployed only after the 16:00Z expiry (disarmed boot and validation, then arm).
+
+## In progress (offline, default-off): latency/event-driven execution; opening admission study; submission regression bisect (owner comment 14:14Z).
+
 
 ## Current state (2026-12-15 13:45Z) — campaign btc5m-c99-20261215-1400z ARMED on e652c6f5; Sports locked
 
