@@ -599,3 +599,12 @@ Account figures are kept out of this public file and are in the private session 
 - Machine-verified at clear: venue 0 working orders, 0 positions; registries (Sports probe, BTC5m lane, publisher) all readable, 0 live orders, submission_disabled true.
 - Reset gates disarmed afterwards (AT_BOOT=NO, confirm/expect/reason/attest/who emptied, INSPECT=YES). Watchdog sweeping, heartbeat halt false, open_orders 0.
 - Nothing armed. Watchdog BTC5m expiry still 15:00Z (passed) until the next approved arming sets it.
+
+## 2026-12-15 15:35Z — APPROVAL PACKAGE: campaign btc5m-c102-20261215-1615z on c557ccb56dda8c3ad759ac1ce7a5652e8980c37c
+- Branch dev/l5-btc5m-e2e-acceptance. = 64a31756 (F1–F4 + PREDECISION_ACCOUNT_READ) + completion-priority f950652c3 + MH_OPEN_REF_BID + Dockerfile fix + e2e harness.
+- Window 16:15–18:15Z, 24 windows, size 0.5 (S0/S1 alternation as before). Watchdog L5_WATCHDOG_BTC5M_HARD_EXPIRY_UTC=18:15Z at arming; lane hard expiry/not-after 18:15Z.
+- Dollar limits byte-identical to C4: aggregate/per-market 2.00, daily loss 5.00, campaign loss 2.00 (stop 0.15/window, 3 consecutive), window loss 0.50 (S1 0.80), unmatched 0.40 (S1 0.80), side 1.20. Taker terms unchanged (open/cycle fallback YES, taker completion NO).
+- New switches ON: COMPLETION_BUDGET_PRIORITY (completion orders charged by worst-case loss, gross cap 2.00 unchanged — owner decision), EXTEND_PROFIT_GUARD (RETAIN 0), RESV_PRECHECK_BEFORE_CLAIM, MH_OPEN_REF_BID, LATENCY_MEASURE (instrumentation).
+- Validation: targeted 324 passed; e2e matrix R1–R6 PASS/N/A on all 12 scenarios (sim); completion-priority property test 32k states, no counterexample; full suite running (2 shards). Exact-SHA disarmed boot 8b2d1d1f: clean, PREARM watchdog ARM_OK, headroom ARM_OK (daily 4.4385 binding, lifetime 5.7543).
+- Blocker: lane persistent latch STOPPED (15:02:04Z, WATCHDOG:HALT:halt_asserted, latch ab9a7dbb…) — needs owner-approved L5_PERSISTENT_LATCH_RESET on a disarmed restart before arming.
+- Known residual risks: late new cycle can erase locked profit (sim scenario a: +0.05 → −0.21/+0.29); completion follows best bid so later pairs ~0.94–0.98; no separate initial-acquisition allowance; taker fee not reserved on non-lifted path (≤0.014).
