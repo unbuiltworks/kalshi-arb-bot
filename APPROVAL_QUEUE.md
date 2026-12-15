@@ -1,4 +1,13 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 01:15Z
+# Owner approval queue (consolidated) — updated 2026-12-15 01:40Z
+
+## Current state (2026-12-15 01:40Z) — journal pass complete; lane preflight REFUSED; lane DISARMED
+- Journal complete pass recorded 01:23:44Z; accounting snapshot OK. Publisher NOT redeployed (conditional recovery approval for `2f233b06` not triggered).
+- Watchdog healthy. Package 1 rebuilt for T0 02:10Z on `455e6e7f` (READY; limits byte-identical to C4). Lane redeployed DISARMED; prearm headroom gate REFUSED: RESERVE_ALLOWLIST:ITEM_COUNT_MISMATCH. Two small worst-case reserves from the 2026-12-14 19:00Z campaign are not covered by the allowlist (its hard cap is a code constant and cannot cover them).
+- Prepared offline, existing supported path: publisher `L5_ACCOUNT_SETTLEMENT_EVIDENCE` list (2 entries, venue public status RESOLVED) with pin `d86ae69e782f3d83eeea7f7c47cf94a13a1b0542aa360a9d10e4ad8d98771f28`. Headroom unchanged by it.
+
+## Pending owner decisions (01:40Z)
+1. Set the settlement-evidence list and pin on `l5-pmus-live` and redeploy the publisher on `95ef05e4`, then re-run lane preflight and rebuild Package 1 for the next feasible T0.
+2. After preflight passes: explicit live arming authorization.
 
 ## Current state (2026-12-15 01:15Z) — journal full walk in progress; lane DISARMED; contingency ready offline
 - Journal full walk running since about 00:37Z with no failures; no rate-limit responses since 00:36Z. Accounting snapshot still JOURNAL_PASS_STALE; expected to clear about 01:35-01:40Z. Package 1 will be rebuilt for the next feasible start once it clears.
