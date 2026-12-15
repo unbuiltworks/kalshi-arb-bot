@@ -28,9 +28,10 @@ when the main switch is ON and the plan contains `MH_INIT` legs.
 | switch | values | default |
 |---|---|---|
 | `L5_BTC5M_CYCLE_PROFIT_GUARD` | exact `ON`; anything else is OFF | OFF |
-| `L5_BTC5M_CYCLE_PROFIT_GUARD_MODE` | `SINGLE_LEG` \| `LATE` \| `BOTH` | `BOTH` |
+| `L5_BTC5M_CYCLE_PROFIT_GUARD_MODE` | `SINGLE_LEG` \| `LATE` \| `BOTH` \| `ADAPTIVE` (§7) | `BOTH` |
 | `L5_BTC5M_CYCLE_PROFIT_GUARD_RETAIN` | decimal in [0, 1] | 0 |
 | `L5_BTC5M_CYCLE_PROFIT_GUARD_LATE_S` | decimal seconds in [0, 300] | 90 |
+| `L5_BTC5M_CYCLE_PROFIT_GUARD_PCOMPLETE` | ADAPTIVE only: JSON `[[min_remaining_s, p], ...]` | `DEFAULT_PCOMPLETE` (§7) |
 
 **LOCKED** is the minimum, over outcomes, of the worst-case settlement payoff. It counts filled inventory and fees,
 plus every outstanding order that stays whatever is decided about the initiation:
@@ -241,7 +242,408 @@ L5_CPG_OUT=/path/results.json python3 -m pytest -q tests/test_l5_btc5m_cycle_pro
 python3 analysis/l5/btc5m/late_cycle_guard/render.py /path/results.json
 ```
 
-## 5. Authority
+## 5. Completion is never blocked (owner requirement)
+
+Stopping new cycles must never prevent an economically beneficial completion of existing inventory. That covers
+maker completion, completion rungs, the light side, the opening recovery and the approved cycle-taker fallback.
+
+**Why it holds by construction.**
+
+- `MH.cycle_plan` emits `MH_INIT` legs only in the BALANCED state (no side holds ≥ 0.01 unmatched). With
+  unmatched inventory it emits completion rungs (and at most one ladder-down add), never `MH_INIT`.
+- The guard is called only when the plan contains `MH_INIT` legs, and it can only remove `MH_INIT` legs.
+- The fallback, cycle-taker, init-recovery and `_place` paths never reference the guard.
+
+**What the tests check** (`tests/test_l5_btc5m_cycle_profit_guard_completion_safety.py`). The tests run
+trajectories over every harness scenario (a)–(h), plus the two re-price scenarios (e1) and (e2) of §6. They cover
+the guard OFF and the guard ON in every mode at every cutoff: LATE and BOTH at LATE_S 60/90/120/150, plus
+SINGLE_LEG and ADAPTIVE. Those two do not read LATE_S, which a separate test pins.
+
+On every step of every trajectory, the executor's maker-hybrid proposal (`_mh_propose`) is evaluated again on the
+identical state under five settings:
+
+- guard OFF;
+- the trajectory's own setting;
+- the most refusing setting of each test: SINGLE_LEG at RETAIN 1, LATE at LATE_S 300, and ADAPTIVE at P = 0.
+
+The tests assert the following:
+
+- **Unmatched state:** whenever either side holds ≥ 0.01 more filled shares than the other, the wanted set is
+  identical to the guard-OFF set under every setting. That means the same kinds, sides, prices, quantities and
+  order: completion rungs, light-side bids, ladder-down adds, kept opening legs and recovery-filtered sets.
+- **Any state:** every non-`MH_INIT` leg is identical to the guard-OFF leg, in the same order.
+- **Guard calls:** every call to the guard happens on a balanced state.
+- **Trajectory before the first refusal:** until the guard's first refusal, each guarded trajectory has the same
+  plans, fallback, cycle-taker and init-recovery outcomes, and step states, as the OFF run. After it, every refusal
+  is `INIT`.
+- **`_place`:** no `_place` call is ever refused by this guard, and no reservation is released early.
+- **Pure read:** the re-evaluation does not perturb the run. A run with it and a plain OFF run give identical
+  orders, payoffs and steps.
+- **Structural:** the guard module is consulted at exactly one site, in the CYCLE branch of `_mh_propose`.
+
+Result: all pass (counts in §8). Every scenario passes through unmatched states on the OFF trajectory, and the test
+insists that it does.
+
+## 6. Re-price dependence of the LATE cutoff (scenario (e))
+
+**What happened in (e) with LATE_S 120 (SIMULATED).** The trace comes from the harness, release arm ON.
+
+| t (s) | remaining | release arm ON (guard OFF) | ON + LATE_120 |
+|---|---|---|---|
+| 175 | 125 | cycle 2 proposed and placed: UP 0.50 / DOWN 0.44 (`MH_INIT`, 0.50 each); locked floor +0.0425 | same: 125 ≥ 120, the guard passes |
+| 180 | 120 | the book moved: the plan re-prices the pair to UP 0.53 / DOWN 0.41; both resting legs are cancelled by exact id (the venue confirms after one more read) | same (120 is not < 120) |
+| 185 | 115 | the re-priced pair UP 0.53 / DOWN 0.41 is placed | the re-priced pair is a NEW initiation with 115 s left: **refused** (`LATE_WINDOW`); nothing is placed |
+| 195 | 105 | DOWN 0.41 fills alone; UP 0.53, then completion rungs UP 0.57 / 0.53, never fill | flat at +0.0425 |
+| end | | **−0.1625 if UP** / +0.3375 if DOWN | **+0.0425 / +0.0425** |
+
+LATE_120 therefore did not stop the cycle proposed at t = 175 s. It stopped the replacement pair that the re-price
+would have placed at t = 185 s. The catch depends on three accidents of this path:
+
+1. the book moved enough at t = 180 s to trigger a re-price;
+2. the re-price withdraws and re-places, so the replacement counts as a new initiation;
+3. neither original leg filled before it was withdrawn.
+
+There is also a design detail. A resting initiation that is being re-priced is left out of LOCKED (§2). Without
+that, the guard could not have fired on the re-price.
+
+**New scenarios: the leg fills before the cutoff.** These are (e1) and (e2) in the completion-safety module, with
+the same book path as (e):
+
+- **(e1):** the t = 175 s DOWN 0.44 initiation fills at t = 177 s, before the re-price.
+- **(e2):** the same leg fills in the race with the t = 180 s re-price cancel. The venue fills it just before the
+  cancel reaches it.
+
+| scenario | arm | payoff if UP / DOWN | first guard refusal | what happens |
+|---|---|---|---|---|
+| (e) | ON / LATE_90 | −0.1625 / +0.3375 | – | as above |
+| (e) | LATE_120 | +0.0425 / +0.0425 | t = 185 (the re-price) | caught only through the re-price |
+| (e) | LATE_150, SINGLE_LEG, ADAPTIVE | +0.0425 / +0.0425 | t = 175 | refused at proposal |
+| (e1) | ON / LATE_90 / **LATE_120** | **−0.1775 / +0.3225** | – | DOWN 0.44 fills at 177. The state is IMBALANCED, so the planner emits completion rungs (UP 0.54 from t = 185; 0.54 / 0.50 at t = 250), identical on every arm. They never fill: UP rallies to 0.60. One-legged at the close. |
+| (e1) | LATE_150, SINGLE_LEG, ADAPTIVE | +0.0425 / +0.0425 | t = 175 | the pair is never placed |
+| (e2) | ON / LATE_90 / **LATE_120** | **−0.1775 / +0.3225** | – | identical to (e1): the fill in the race leaves the same IMBALANCED state, and the same rungs are placed |
+| (e2) | LATE_150, SINGLE_LEG, ADAPTIVE | +0.0425 / +0.0425 | t = 175 | never placed |
+
+Reading:
+
+- A LATE cutoff protects only cycles proposed after it, plus, by accident, a re-placement after it. Once a leg of a
+  pair proposed before the cutoff has filled, the guard rightly does nothing: that state needs completion, and
+  completion is never blocked (§5).
+- The completion rungs are placed exactly as with the guard OFF. On this path they do not fill, so the outcome is
+  the unguarded one.
+- To catch (e) without relying on a re-price, the cutoff must exceed the remaining time at proposal: here
+  LATE_S > 125 s, e.g. 150.
+
+## 7. Cutoff study on recorded market paths (SIMULATED / REPLAY)
+
+**All numbers in this section are SIMULATED REPLAY on recorded books. Fill-model parity with live is NOT
+established, and §7.2 shows it is poor.** Nothing here is a fill, a settlement or realized P&L.
+
+### 7.1 Tool
+
+There are three parts:
+
+- **`analysis/l5/btc5m/late_cycle_guard/extract_paths.py`** reads saved Railway exports (`deploy` or `rows` lists of
+  `{timestamp, message}`). From each window it keeps only:
+  - per `L5_BTC5M_STEP`: `t_in_window_s`, the UP bid and ask, and the touch depth;
+  - the own fills' time, side, price and quantity (used for the diagnostic only);
+  - the settlement outcome, when a session report carries one.
+
+  It writes no order, fill, client or account id, and no balance. The c99 extraction is committed as
+  `paths/c99.json`.
+- **`tests/test_l5_btc5m_cycle_guard_replay.py`** drives the e2e acceptance harness, which runs the production
+  runner, controller and executor on the release arm ON. The book at simulated time t is the last recorded book at
+  or before t.
+  - Arms: guard OFF, LATE 60/90/120/150 and ADAPTIVE.
+  - Fill models (a resting maker BUY at px):
+    - **TOUCH:** the harness default. The side's ask ≤ px, or its bid < px.
+    - **THROUGH2:** the side's bid ≤ px − 2 ticks. This is pessimistic: a queue proxy.
+    - **NEAR1:** the side's ask ≤ px + 1 tick, or its bid ≤ px. This is optimistic: fills that happen between two
+      recorded books.
+    - **PARTIAL:** TOUCH, but each qualifying step fills half of the remainder.
+  - Outputs: `$L5_CGR_OUT`, rendered by `render_replay.py`. Windows with fewer than 10 two-sided books, or a first
+    book after 30 s, are skipped and listed.
+- **`pcomplete.py`** estimates P(complete | ≥ 1 leg filled) by remaining time. It also runs the live-fill
+  diagnostic.
+
+Reproduce:
+
+```
+python3 analysis/l5/btc5m/late_cycle_guard/extract_paths.py analysis/l5/btc5m/late_cycle_guard/paths/c99.json EXPORTS...
+L5_CGR_OUT=/tmp/r.json python3 -m pytest -q tests/test_l5_btc5m_cycle_guard_replay.py
+python3 analysis/l5/btc5m/late_cycle_guard/render_replay.py /tmp/r.json
+python3 analysis/l5/btc5m/late_cycle_guard/pcomplete.py analysis/l5/btc5m/late_cycle_guard/paths/*.json
+```
+
+### 7.2 Fill-model diagnostic against live fills (c99)
+
+Each own live maker fill of c99 1425z (seven fills, all in the exports) was checked against the recorded book just
+before the step that reported it, and the book at that step:
+
+| model | live fills it would detect on the recorded books |
+|---|---|
+| TOUCH (harness default) | 2 / 7 |
+| THROUGH2 | 2 / 7 |
+| NEAR1 | 6 / 7 |
+
+Five of the seven live fills happened while the recorded book, sampled about every 5.5 s, never reached the
+order's price under TOUCH. The fills occur inside the sampling interval. Replay on sampled books therefore
+under-fills relative to live, for both the second leg and the lone leg.
+
+There is a second symptom. Live, 1425z went from +0.04 to −0.07. The TOUCH replay of the same books completes four
+cycles and ends +0.055. The replay does not reproduce live, and this is the reason every number below is
+SIMULATED.
+
+### 7.3 Results on c99 paths
+
+Four windows were replayed (1400z, 1405z, 1410z, 1425z). 1415z and 1430z have one and two books only. 1400z is
+truncated at 107 s and held flat after that. The proxy outcome is UP if and only if the last recorded UP mid is
+above 0.5; it is NOT a settlement (no export carries one).
+
+**Aggregate over 4 replayed windows (SIMULATED / REPLAY)**
+
+| fill model | arm | completed cycles | sum final floor | sum payoff at last-book proxy | windows ending one-legged | windows where arm differs from OFF | guard-refused windows |
+|---|---|---|---|---|---|---|---|
+| TOUCH | OFF | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| TOUCH | LATE_60 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| TOUCH | LATE_90 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| TOUCH | LATE_120 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| TOUCH | LATE_150 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| TOUCH | ADAPTIVE | 3 | -0.2925 | -0.2925 | 1/4 | 2 | 2 |
+| THROUGH2 | OFF | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| THROUGH2 | LATE_60 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| THROUGH2 | LATE_90 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| THROUGH2 | LATE_120 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| THROUGH2 | LATE_150 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| THROUGH2 | ADAPTIVE | 3 | -0.2925 | -0.2925 | 1/4 | 2 | 2 |
+| NEAR1 | OFF | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| NEAR1 | LATE_60 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| NEAR1 | LATE_90 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| NEAR1 | LATE_120 | 5 | -0.3925 | -0.3925 | 2/4 | 0 | 0 |
+| NEAR1 | LATE_150 | 3 | -0.4125 | -0.4125 | 2/4 | 1 | 1 |
+| NEAR1 | ADAPTIVE | 3 | -0.2925 | -0.2925 | 1/4 | 2 | 2 |
+| PARTIAL | OFF | 1 | -0.5661 | -0.5661 | 3/4 | 0 | 0 |
+| PARTIAL | LATE_60 | 1 | -0.5661 | -0.5661 | 3/4 | 0 | 0 |
+| PARTIAL | LATE_90 | 1 | -0.5661 | -0.5661 | 3/4 | 0 | 0 |
+| PARTIAL | LATE_120 | 1 | -0.5661 | -0.5661 | 3/4 | 0 | 0 |
+| PARTIAL | LATE_150 | 1 | -0.3155 | -0.3155 | 2/4 | 1 | 1 |
+| PARTIAL | ADAPTIVE | 1 | -0.3155 | -0.3155 | 2/4 | 1 | 1 |
+
+<details><summary>Per window, every arm and fill model (c99)</summary>
+
+| window | books (t first-last) | fill model | arm | cycles | payoff if UP / DOWN | final floor | floor high-water (t) | proxy outcome: payoff | filled / matched | first guard refusal |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1400z | 19 (4.24-107.58) | TOUCH | OFF | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | TOUCH | LATE_60 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | TOUCH | LATE_90 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | TOUCH | LATE_120 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | TOUCH | LATE_150 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | TOUCH | ADAPTIVE | 1 | 0.0250 / 0.0250 | 0.0250 | 0.0250 (30.0) | DOWN: 0.0250 | 1.00 / 0.50 | t=30.0 ADAPTIVE_EV_BELOW_ONE_LEG_LOSS |
+| 1400z | 19 (4.24-107.58) | THROUGH2 | OFF | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | THROUGH2 | LATE_60 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | THROUGH2 | LATE_90 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | THROUGH2 | LATE_120 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | THROUGH2 | LATE_150 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | THROUGH2 | ADAPTIVE | 1 | 0.0250 / 0.0250 | 0.0250 | 0.0250 (30.0) | DOWN: 0.0250 | 1.00 / 0.50 | t=30.0 ADAPTIVE_EV_BELOW_ONE_LEG_LOSS |
+| 1400z | 19 (4.24-107.58) | NEAR1 | OFF | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | NEAR1 | LATE_60 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | NEAR1 | LATE_90 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | NEAR1 | LATE_120 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | NEAR1 | LATE_150 | 1 | 0.4050 / -0.0950 | -0.0950 | 0.0250 (30.0) | DOWN: -0.0950 | 1.50 / 0.50 | - |
+| 1400z | 19 (4.24-107.58) | NEAR1 | ADAPTIVE | 1 | 0.0250 / 0.0250 | 0.0250 | 0.0250 (30.0) | DOWN: 0.0250 | 1.00 / 0.50 | t=30.0 ADAPTIVE_EV_BELOW_ONE_LEG_LOSS |
+| 1400z | 19 (4.24-107.58) | PARTIAL | OFF | 0 | 0.0913 / -0.0387 | -0.0387 | 0.0185 (35.0) | DOWN: -0.0387 | 0.87 / 0.37 | - |
+| 1400z | 19 (4.24-107.58) | PARTIAL | LATE_60 | 0 | 0.0913 / -0.0387 | -0.0387 | 0.0185 (35.0) | DOWN: -0.0387 | 0.87 / 0.37 | - |
+| 1400z | 19 (4.24-107.58) | PARTIAL | LATE_90 | 0 | 0.0913 / -0.0387 | -0.0387 | 0.0185 (35.0) | DOWN: -0.0387 | 0.87 / 0.37 | - |
+| 1400z | 19 (4.24-107.58) | PARTIAL | LATE_120 | 0 | 0.0913 / -0.0387 | -0.0387 | 0.0185 (35.0) | DOWN: -0.0387 | 0.87 / 0.37 | - |
+| 1400z | 19 (4.24-107.58) | PARTIAL | LATE_150 | 0 | 0.0913 / -0.0387 | -0.0387 | 0.0185 (35.0) | DOWN: -0.0387 | 0.87 / 0.37 | - |
+| 1400z | 19 (4.24-107.58) | PARTIAL | ADAPTIVE | 0 | 0.0913 / -0.0387 | -0.0387 | 0.0185 (35.0) | DOWN: -0.0387 | 0.87 / 0.37 | - |
+| 1405z | 44 (4.16-244.07) | TOUCH | OFF | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | TOUCH | LATE_60 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | TOUCH | LATE_90 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | TOUCH | LATE_120 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | TOUCH | LATE_150 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | TOUCH | ADAPTIVE | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | THROUGH2 | OFF | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | THROUGH2 | LATE_60 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | THROUGH2 | LATE_90 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | THROUGH2 | LATE_120 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | THROUGH2 | LATE_150 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | THROUGH2 | ADAPTIVE | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | NEAR1 | OFF | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | NEAR1 | LATE_60 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | NEAR1 | LATE_90 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | NEAR1 | LATE_120 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | NEAR1 | LATE_150 | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | NEAR1 | ADAPTIVE | 0 | -0.3525 / 0.3975 | -0.3525 | 0 (None) | UP: -0.3525 | 0.75 / 0 | - |
+| 1405z | 44 (4.16-244.07) | PARTIAL | OFF | 0 | -0.3018 / 0.3182 | -0.3018 | 0 (None) | UP: -0.3018 | 0.62 / 0 | - |
+| 1405z | 44 (4.16-244.07) | PARTIAL | LATE_60 | 0 | -0.3018 / 0.3182 | -0.3018 | 0 (None) | UP: -0.3018 | 0.62 / 0 | - |
+| 1405z | 44 (4.16-244.07) | PARTIAL | LATE_90 | 0 | -0.3018 / 0.3182 | -0.3018 | 0 (None) | UP: -0.3018 | 0.62 / 0 | - |
+| 1405z | 44 (4.16-244.07) | PARTIAL | LATE_120 | 0 | -0.3018 / 0.3182 | -0.3018 | 0 (None) | UP: -0.3018 | 0.62 / 0 | - |
+| 1405z | 44 (4.16-244.07) | PARTIAL | LATE_150 | 0 | -0.3018 / 0.3182 | -0.3018 | 0 (None) | UP: -0.3018 | 0.62 / 0 | - |
+| 1405z | 44 (4.16-244.07) | PARTIAL | ADAPTIVE | 0 | -0.3018 / 0.3182 | -0.3018 | 0 (None) | UP: -0.3018 | 0.62 / 0 | - |
+| 1410z | 27 (4.04-145.92) | TOUCH | OFF | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | TOUCH | LATE_60 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | TOUCH | LATE_90 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | TOUCH | LATE_120 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | TOUCH | LATE_150 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | TOUCH | ADAPTIVE | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | THROUGH2 | OFF | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | THROUGH2 | LATE_60 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | THROUGH2 | LATE_90 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | THROUGH2 | LATE_120 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | THROUGH2 | LATE_150 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | THROUGH2 | ADAPTIVE | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | NEAR1 | OFF | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | NEAR1 | LATE_60 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | NEAR1 | LATE_90 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | NEAR1 | LATE_120 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | NEAR1 | LATE_150 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | NEAR1 | ADAPTIVE | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | PARTIAL | OFF | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | PARTIAL | LATE_60 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | PARTIAL | LATE_90 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | PARTIAL | LATE_120 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | PARTIAL | LATE_150 | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1410z | 27 (4.04-145.92) | PARTIAL | ADAPTIVE | 0 | 0.0000 / 0.0000 | 0.0000 | 0 (None) | DOWN: 0.0000 | 0 / 0 | - |
+| 1425z | 45 (6.56-266.88) | TOUCH | OFF | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (160.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | TOUCH | LATE_60 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (160.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | TOUCH | LATE_90 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (160.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | TOUCH | LATE_120 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (160.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | TOUCH | LATE_150 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (160.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | TOUCH | ADAPTIVE | 2 | 0.0350 / 0.0350 | 0.0350 | 0.0350 (160.0) | UP: 0.0350 | 2.00 / 1.00 | t=35.0 ADAPTIVE_EV_BELOW_ONE_LEG_LOSS |
+| 1425z | 45 (6.56-266.88) | THROUGH2 | OFF | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (160.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | THROUGH2 | LATE_60 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (160.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | THROUGH2 | LATE_90 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (160.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | THROUGH2 | LATE_120 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (160.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | THROUGH2 | LATE_150 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (160.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | THROUGH2 | ADAPTIVE | 2 | 0.0350 / 0.0350 | 0.0350 | 0.0350 (160.0) | UP: 0.0350 | 2.00 / 1.00 | t=35.0 ADAPTIVE_EV_BELOW_ONE_LEG_LOSS |
+| 1425z | 45 (6.56-266.88) | NEAR1 | OFF | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (195.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | NEAR1 | LATE_60 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (195.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | NEAR1 | LATE_90 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (195.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | NEAR1 | LATE_120 | 4 | 0.0550 / 0.0550 | 0.0550 | 0.0550 (195.0) | UP: 0.0550 | 4.00 / 2.00 | - |
+| 1425z | 45 (6.56-266.88) | NEAR1 | LATE_150 | 2 | 0.0350 / 0.0350 | 0.0350 | 0.0350 (160.0) | UP: 0.0350 | 2.00 / 1.00 | t=160.0 LATE_WINDOW |
+| 1425z | 45 (6.56-266.88) | NEAR1 | ADAPTIVE | 2 | 0.0350 / 0.0350 | 0.0350 | 0.0350 (160.0) | UP: 0.0350 | 2.00 / 1.00 | t=35.0 ADAPTIVE_EV_BELOW_ONE_LEG_LOSS |
+| 1425z | 45 (6.56-266.88) | PARTIAL | OFF | 1 | -0.2256 / 0.1444 | -0.2256 | 0.0250 (175.0) | UP: -0.2256 | 1.37 / 0.50 | - |
+| 1425z | 45 (6.56-266.88) | PARTIAL | LATE_60 | 1 | -0.2256 / 0.1444 | -0.2256 | 0.0250 (175.0) | UP: -0.2256 | 1.37 / 0.50 | - |
+| 1425z | 45 (6.56-266.88) | PARTIAL | LATE_90 | 1 | -0.2256 / 0.1444 | -0.2256 | 0.0250 (175.0) | UP: -0.2256 | 1.37 / 0.50 | - |
+| 1425z | 45 (6.56-266.88) | PARTIAL | LATE_120 | 1 | -0.2256 / 0.1444 | -0.2256 | 0.0250 (175.0) | UP: -0.2256 | 1.37 / 0.50 | - |
+| 1425z | 45 (6.56-266.88) | PARTIAL | LATE_150 | 1 | 0.0250 / 0.0250 | 0.0250 | 0.0250 (175.0) | UP: 0.0250 | 1.00 / 0.50 | t=175.0 LATE_WINDOW |
+| 1425z | 45 (6.56-266.88) | PARTIAL | ADAPTIVE | 1 | 0.0250 / 0.0250 | 0.0250 | 0.0250 (175.0) | UP: 0.0250 | 1.00 / 0.50 | t=175.0 ADAPTIVE_EV_BELOW_ONE_LEG_LOSS |
+
+</details>
+
+Skipped (fewer than 10 two-sided books, or first book after t=30 s): 1415z (books=1 first_t=4.12), 1430z (books=2 first_t=4.27)
+
+Reading:
+
+- **No post-lock cycle in c99 is late enough for a cutoff ≤ 120 s to matter.** Under every fill model, LATE
+  60/90/120 changed no window.
+  - The one-legged outcomes on these paths come from cycles started EARLY:
+    - **1400z:** a cycle proposed at t ≈ 30 s with 270 s left; one leg fills and the window ends at −0.095 if
+      DOWN.
+    - **1405z:** the opening leg never completes.
+  - No time cutoff can catch these.
+- **LATE_150 is sensitive to the fill model.**
+  - Under NEAR1 it refuses at t = 160 s in 1425z and gives up two completed cycles: final floor +0.055 → +0.035.
+  - Under PARTIAL it refuses at t = 175 s in 1425z and avoids a one-legged end: −0.2256 → +0.025.
+  - Under TOUCH and THROUGH2 it changes nothing.
+- **ADAPTIVE** (default table, §7.4) refuses early, at t = 30–35 s:
+  - It fixes 1400z (−0.095 → +0.025) under every model except PARTIAL.
+  - It costs 1425z two cycles (+0.055 → +0.035) under TOUCH, THROUGH2 and NEAR1.
+  - It saves 1425z under PARTIAL (−0.2256 → +0.025).
+  - Summed over windows it is the best arm under every fill model here, but the sample is four windows.
+- **The TOUCH and THROUGH2 rows are identical in aggregate.** BTC5m books move several ticks between 5.5 s
+  samples, so whenever the touch condition holds, the two-ticks-through condition usually holds too.
+- **The sensitive assumption is fill completeness (PARTIAL), not the fill price rule.**
+
+### 7.4 ADAPTIVE rule (`L5_BTC5M_CYCLE_PROFIT_GUARD_MODE=ADAPTIVE`, default OFF)
+
+While LOCKED > 0, a new initiation pair is allowed only if
+
+    P(remaining) × EDGE  ≥  (1 − P(remaining)) × LOSS
+
+where:
+
+- **EDGE** = the pair's locked edge if both legs fill: q × (1 − p_UP − p_DOWN) − fees.
+- **LOSS** = LOCKED minus the worst case if the worse leg fills alone. This is the floor a one-legged outcome
+  gives up, with current inventory and every staying order included.
+- **P(remaining)** = P(the pair completes | at least one leg fills), read from a step table at the remaining window
+  time.
+
+EDGE ≤ 0 refuses. The book enters through the leg prices, which set EDGE and LOSS. P depends on remaining time
+only, because there are too few windows to condition on more. The SINGLE_LEG and LATE tests are still evaluated
+and reported beside it.
+
+- **The table is overridable.** `L5_BTC5M_CYCLE_PROFIT_GUARD_PCOMPLETE` accepts a JSON
+  `[[min_remaining_s, p], ...]`.
+- **It fails closed.** An invalid table refuses (`CONFIG_UNREADABLE`), and so does an unknown time
+  (`STATE_UNREADABLE`).
+- **Parity tests** (`tests/test_l5_btc5m_cycle_profit_guard_adaptive.py`):
+  - ADAPTIVE with P ≡ 1 is identical to the unguarded release arm on every harness scenario.
+  - ADAPTIVE with P ≡ 0 is identical to LATE with LATE_S 300.
+  - OFF parity against c557ccb5 is unchanged.
+
+**The break-even P is high.** With pair ceiling 0.96, EDGE ≥ 0.02 on q = 0.50. LOSS ≈ q × the dearer leg's price
+≈ 0.25. Break-even is P ≥ LOSS / (EDGE + LOSS) ≈ 0.90–0.93. ADAPTIVE is therefore close to "no new cycle after the
+first lock, unless completion is nearly certain or the pair is unusually cheap". This follows directly from
+valuing a one-legged outcome at its floor cost. Valuing it at expected settlement, where a fairly priced lone leg
+has EV ≈ 0 before adverse selection, would allow almost every cycle. The floor view is what this guard exists to
+protect.
+
+**Estimated P (`pcomplete.py`, c99).** Proposals are 5 s apart in each replayable window (books from ≤ 30 s to
+≥ 240 s). The legs are priced as the planner prices them (best bid − 2 ticks, shaded to ≤ 0.96) and rest
+unchanged. Late proposals are censored, because the books end before 300 s.
+
+own live maker fills: 7; seen on the recorded books by TOUCH 2, THROUGH2 2, NEAR1 6
+windows used: 2 (1405z, 1425z)
+| fill model | remaining s | events (>= 1 leg filled) | completed | P(complete) | 90% Wilson | windows with events |
+|---|---|---|---|---|---|---|
+| TOUCH | >= 0 | 5 | 2 | 0.40 | [0.14, 0.73] | 1 |
+| TOUCH | >= 60 | 8 | 5 | 0.62 | [0.35, 0.84] | 2 |
+| TOUCH | >= 90 | 12 | 5 | 0.42 | [0.22, 0.64] | 2 |
+| TOUCH | >= 120 | 12 | 8 | 0.67 | [0.43, 0.84] | 2 |
+| TOUCH | >= 150 | 58 | 54 | 0.93 | [0.85, 0.97] | 2 |
+| THROUGH2 | >= 0 | 5 | 2 | 0.40 | [0.14, 0.73] | 1 |
+| THROUGH2 | >= 60 | 7 | 5 | 0.71 | [0.41, 0.90] | 2 |
+| THROUGH2 | >= 90 | 12 | 4 | 0.33 | [0.16, 0.57] | 2 |
+| THROUGH2 | >= 120 | 12 | 8 | 0.67 | [0.43, 0.84] | 2 |
+| THROUGH2 | >= 150 | 58 | 53 | 0.91 | [0.83, 0.96] | 2 |
+| NEAR1 | >= 0 | 5 | 2 | 0.40 | [0.14, 0.73] | 1 |
+| NEAR1 | >= 60 | 12 | 6 | 0.50 | [0.29, 0.71] | 2 |
+| NEAR1 | >= 90 | 12 | 5 | 0.42 | [0.22, 0.64] | 2 |
+| NEAR1 | >= 120 | 12 | 8 | 0.67 | [0.43, 0.84] | 2 |
+| NEAR1 | >= 150 | 58 | 54 | 0.93 | [0.85, 0.97] | 2 |
+
+`DEFAULT_PCOMPLETE` takes the lowest of the fill models per bucket, then the non-decreasing lower envelope in
+remaining time:
+
+| remaining ≥ (s) | 0 | 60 | 90 | 120 | 150 |
+|---|---|---|---|---|---|
+| P | 0.33 | 0.33 | 0.33 | 0.67 | 0.91 |
+
+It rests on **two windows** (1405z and 1425z). Proposals within a window are strongly dependent, so the 90 % Wilson
+intervals shown understate the uncertainty.
+
+## 8. Tests run (this commit)
+
+Run with a private `--basetemp`. All pass:
+
+| file | tests | result |
+|---|---|---|
+| `tests/test_l5_btc5m_cycle_profit_guard_completion_safety.py` | 214 | pass |
+| `tests/test_l5_btc5m_cycle_profit_guard_parity.py` (OFF vs c557ccb5), `_e2e.py`, unit tests, `_adaptive.py`, `tests/test_l5_btc5m_dockerfile_import_closure.py`, `tests/test_l5_btc5m_image_deps.py` | 163 | pass |
+| `tests/test_l5_btc5m_cycle_guard_replay.py` (c99 paths × 6 arms × 4 fill models) | 96 | pass |
+
+The completion-safety module covers 110 trajectories (10 scenarios × 11 settings) and 5,940 steps. 3,693 of those
+steps hold unmatched inventory, and each was re-evaluated under 5 settings: OFF, the trajectory's own, SINGLE_LEG
+RETAIN 1, LATE 300 and ADAPTIVE P = 0. Every unmatched step emitted exactly the guard-OFF wanted set.
+
+Unmatched steps per scenario on the OFF trajectory:
+
+| (a) | (b) | (c) | (d) | (e) | (e1) | (e2) | (f) | (g) | (h) |
+|---|---|---|---|---|---|---|---|---|---|
+| 24 | 15 | 41 | 53 | 49 | 52 | 51 | 28 | 53 | 42 |
+
+## 9. Authority
 
 Nothing was deployed, armed or sent to a venue. The switch is default OFF. Turning it on in any live lane needs the
 owner's explicit approval for an exact SHA.
