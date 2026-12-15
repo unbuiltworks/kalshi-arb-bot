@@ -54,6 +54,12 @@ no state is created and no extra call is made):
   L5_BTC5M_EVENT_LOOP and L5_BTC5M_STALE_REFUSAL_RECOMPUTE (none of them is
   consulted), so two wait policies never stack.
 
+BASELINE. Built on L5_BTC5M_PREDECISION_ACCOUNT_READ=ON (branch
+dev/l5-btc5m-submission-regression, merged here): with it on, the account
+rows are read by the runner BEFORE the book, and the prefetch below is
+skipped (never read twice); LATE_DECISION then only re-reads the book after
+the executor's poll, which that fix leaves between book read and decision.
+
 * ``L5_BTC5M_EDX_LATE_DECISION=ON`` -- inside `Btc5mExecutor.step`, after the
   signed poll and before the pure decision: (1) when we hold no open order in
   the market and L5_BTC5M_STEP_ACCOUNT_SNAPSHOT=1, the account rows are read
@@ -228,7 +234,8 @@ def reads_needed(n_open: int, flat: bool) -> int:
     flat opening read twice unless the step snapshot serves the second)."""
     from src import l5_btc5m_execution as X
     acct = ACCOUNT_READS
-    if flat and not (X.step_account_snapshot_on() or preopen_on()):
+    if flat and not (X.step_account_snapshot_on() or preopen_on()
+                     or X.predecision_account_on()):
         acct *= 2
     return int(n_open) + acct
 
@@ -549,7 +556,12 @@ def late_decision(ex: Any, market: str, book: Any, report: Dict[str, Any],
     t0 = _t(ex)
     try:
         snap = X.step_account_snapshot_on()
-        if mode.get("flat") and (snap or mode.get("opening")):
+        if X.predecision_account_on():
+            #: L5_BTC5M_PREDECISION_ACCOUNT_READ already read the account
+            #: rows before the loop read its book (the baseline fix); no
+            #: second read here -- only the book is re-read below
+            rec["prefetch"] = {"skipped": "PREDECISION_ACCOUNT_READ"}
+        elif mode.get("flat") and (snap or mode.get("opening")):
             if mode.get("opening") and not snap:
                 #: the STEP_ACCOUNT_SNAPSHOT rules, for this step only
                 ex._edx_snap_force = True

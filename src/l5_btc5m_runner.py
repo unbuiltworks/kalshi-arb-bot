@@ -6830,6 +6830,12 @@ class Session:
                     "cancelled": [c["venue_order_id"]
                                   for c in rep.get("cancelled") or ()]})
             elif _wk is None or _wk.get("decide") is True:
+                #: PRE-DECISION ACCOUNT READ (flag only, default OFF): the
+                #: signed account reads `_place` would make between the
+                #: decision and the pre-send check are made HERE, before the
+                #: book is read (see X.PREDECISION_ACCOUNT_ENV)
+                _pda = (self.ex.prime_step_account()
+                        if X.predecision_account_on() else None)
                 #: A FAILED READ IS A STEP WITH NO BOOK, never the end of
                 #: the process. See `read_book`.
                 book = stale_recompute_public_book(
@@ -6995,6 +7001,8 @@ class Session:
                     "bid": book.get("bid"), "ask": book.get("ask"),
                     "book_reason": step_book_reason(book, rep),
                     "decision_utc": _decision_utc,
+                    **({"predecision_account": _pda}
+                       if _pda is not None else {}),
                     "p_up": p_up, "p_reason": est.get("reason"),
                     "p_age_s": est.get("index_age_s"),
                     **campaign_step_fields(rep),

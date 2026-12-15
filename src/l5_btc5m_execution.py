@@ -2573,6 +2573,34 @@ def step_account_snapshot_on() -> bool:
     return str(os.environ.get(STEP_ACCOUNT_SNAPSHOT_ENV, "")
                or "").strip() == "1"
 
+
+#: PRE-DECISION ACCOUNT READ (submission-regression fix, 2026-12-15;
+#: default OFF, exact value "ON"). Live 2026-12-15 14:00-14:20Z (e652c6f5):
+#: every opening pair was withheld by the pre-send book check because the
+#: book moved 3-12 ticks between the pricing decision and the pre-send read,
+#: 2.5 s apart at window start (decision 14:15:04.279, pre-send refusal
+#: 14:15:06.784). The same 2.50 s decision->POST gap existed on 455e6e7f
+#: (0215z) and was harmless on a quiet book. The gap is the signed account
+#: reads every opening leg's `_place` makes (open orders + positions, and in
+#: REPORTED foreign mode the buying-power read) through the shared read
+#: limiter, whose bucket the window-boundary reads have already drained.
+#: With L5_BTC5M_PREDECISION_ACCOUNT_READ=ON the runner reads those venue
+#: lists (and, in REPORTED mode, buying power) ONCE, immediately BEFORE it
+#: reads the book it prices on, and the executor step that follows reuses
+#: them for at most STEP_ACCOUNT_SNAPSHOT_MAX_AGE_S (measured from the start
+#: of the read), exactly as L5_BTC5M_STEP_ACCOUNT_SNAPSHOT reuses the first
+#: in-step read. Everything derived from OUR ledger is still recomputed on
+#: every call; a failed or unreadable read is never cached (the step then
+#: reads for itself, as before); a snapshot is consumed by one step only.
+#: No check, limit, price or freshness rule changes: only WHERE the reads
+#: happen (before the decision instead of between decision and send).
+PREDECISION_ACCOUNT_ENV = "L5_BTC5M_PREDECISION_ACCOUNT_READ"
+
+
+def predecision_account_on() -> bool:
+    return str(os.environ.get(PREDECISION_ACCOUNT_ENV, "")
+               or "").strip() == "ON"
+
 #: THE MOST LANES THAT MAY SHARE ONE ACCOUNT. Not a risk limit -- a
 #: typo guard. Sixteen $1 lanes already slice a $17 account past the
 #: point where any of them can buy a share.
@@ -4197,6 +4225,36 @@ class Btc5mExecutor:
                           else "quantity-cumQuantity"))
         return out
 
+    def prime_step_account(self) -> Dict[str, Any]:
+        """PRE-DECISION ACCOUNT READ (L5_BTC5M_PREDECISION_ACCOUNT_READ=ON
+        only; see PREDECISION_ACCOUNT_ENV). Reads the venue's open-order and
+        position lists (and buying power in REPORTED foreign mode) now, for
+        the NEXT executor step to reuse. Off: nothing is read or kept."""
+        self._primed_acct = None
+        if not predecision_account_on():
+            return {"primed": False, "why": "OFF"}
+        _t = self._now()
+        if self.transport is None or _t is None:
+            return {"primed": False, "why": "NO_TRANSPORT_OR_CLOCK"}
+        try:
+            open_rows = self.transport.open_orders()
+            pos_rows = self.transport.positions()
+        except Exception as exc:                               # noqa: BLE001
+            return {"primed": False,
+                    "why": "READ_FAILED:%s" % type(exc).__name__}
+        if not isinstance(open_rows, (list, tuple)) or not isinstance(
+                pos_rows, (list, tuple)):
+            return {"primed": False, "why": "ROWS_NOT_A_LIST"}
+        bp = None
+        if foreign_exposure_mode() == FOREIGN_REPORTED:
+            bp = _buying_power(self.transport)   # None: not cached
+        self._primed_acct = (_t.timestamp(), tuple(open_rows),
+                             tuple(pos_rows), bp)
+        _t2 = self._now()
+        return {"primed": True, "buying_power": bp is not None,
+                "read_s": (round(_t2.timestamp() - _t.timestamp(), 3)
+                           if _t2 is not None else None)}
+
     def account_exposure(self) -> Dict[str, Any]:
         """Dollars at risk on the whole account, every market.
 
@@ -4226,7 +4284,7 @@ class Btc5mExecutor:
         if t is None:
             return unknown("TRANSPORT_MISSING")
         #: EDX PREOPEN_PREP arms the same snapshot for one opening step only
-        _snap_flag = (step_account_snapshot_on()
+        _snap_flag = (step_account_snapshot_on() or predecision_account_on()
                       or vars(self).get("_edx_snap_force") is True)
         _snap = getattr(self, "_step_acct_rows", None) \
             if _snap_flag else None
@@ -4861,7 +4919,17 @@ class Btc5mExecutor:
                               account_cap_usd=_s(cap), account_lanes=lanes,
                               foreign_mode=mode,
                               other_usd_reported=_s(acct["other_usd"]))
-            bp = _buying_power(self.transport)
+            _sbp = getattr(self, "_step_bp", None) \
+                if predecision_account_on() else None
+            _nw = self._now() if _sbp is not None else None
+            if (_sbp is not None and _nw is not None and 0.0 <= (
+                    _nw.timestamp() - _sbp[0])
+                    <= STEP_ACCOUNT_SNAPSHOT_MAX_AGE_S):
+                bp = _sbp[1]
+                report["exposure"]["buying_power_source"] = \
+                    "PREDECISION_SNAPSHOT"
+            else:
+                bp = _buying_power(self.transport)
             report["exposure"]["buying_power_usd"] = (None if bp is None
                                                       else _s(bp))
             if bp is None:
@@ -5583,6 +5651,17 @@ class Btc5mExecutor:
         #: only for the duration of this step (see STEP_ACCOUNT_SNAPSHOT_ENV)
         self._step_acct_rows = None
         self._step_acct_armed = step_account_snapshot_on()
+        if predecision_account_on():
+            #: PRE-DECISION ACCOUNT READ: the rows the runner read just
+            #: before this step's decision, consumed by this step only
+            _pa = getattr(self, "_primed_acct", None)
+            self._primed_acct = None
+            self._step_acct_armed = True
+            self._step_bp = None
+            if _pa is not None:
+                self._step_acct_rows = (_pa[0], _pa[1], _pa[2])
+                self._step_bp = (_pa[0], _pa[3]) if _pa[3] is not None \
+                    else None
         #: C6 LATENCY MEASUREMENT (default off): one env read when unset
         _lat_on = _LAT().measure_on()
         if _lat_on:
@@ -5606,6 +5685,8 @@ class Btc5mExecutor:
                 self._edx_snap_force = False
             if vars(self).get("_edx_tm_report") is not None:
                 self._edx_tm_report = None
+            if predecision_account_on():
+                self._step_bp = None
             if _lat_on:
                 _lr = _LAT().end_step(self)
                 if _lr is not None:
