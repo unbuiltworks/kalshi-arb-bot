@@ -423,7 +423,7 @@ the real package: all four must be `""` or absent in the final `lv.min.json`.
 | 1. Price admission | own-side bids from 0.26 to 0.77 admitted; no band | same | first fills imply mids outside 0.40-0.60 in 14 of 24 windows (INFERRED) |
 | 2. Quote distance | 4 ticks under each own-side bid, both legs, 9 of 9 | same | 4.6 ticks measured (arm A) |
 | 2. Opening pair cost | 0.90 posted in 9 of 9 | same | median 0.90, range 0.76-0.92 (arm A) |
-| 3. Re-pricing | 3-11 cancel/re-place cycles per window (46 cancels in 9 windows); the other leg is left resting | same | median 4.5 orders per window, maximum 12 (arm A) |
+| 3. Re-pricing | 0-11 cancel/re-place cycles per window (46 cancels in 9 windows); the other leg is left resting | same | median 4.5 orders per window, maximum 12 (arm A) |
 | 3. Persistence of the second leg | second side filled 20-240 s after the first; latest completion at 260 s; 4 of 9 windows never completed | same | second side at median 58 s, latest 102 s (arm A), 220 s (arm B); 12 of 12 completed |
 | 4. Add sizing and replenishment | **not exercised**: every simulated order is the 0.50 opening size; no later add was proposed in either release | same | adds of about 0.12 shares; matched grew beyond the opening in 5 of 12 arm-A windows (12 of 24 overall) |
 | 5. Residual exposure | at most 0.50 shares unmatched, at most $0.335 at cost, inside the $0.40 limit; 4 of 9 windows end 0.50 one-sided | same | arm A: residual in 3 of 12 windows, at most 0.37 shares, -$0.179 in total; no one-sided opening |
