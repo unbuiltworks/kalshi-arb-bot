@@ -21,7 +21,7 @@ M = "cpc-btc-updown-5m-2026-12-04-1510z"
 OTHER = "cpc-btc-updown-5m-2026-12-04-1505z"
 SPORT = "aec-atp-timleg-karpol-2026-11-25"
 T_UP = "2026-12-04T15:12:40.100000000Z"
-T_DN_LATE = "2026-12-04T15:14:59.900000000Z"   # E49TRJHG15P1, while cancelling
+T_DN_LATE = "2026-12-04T15:14:59.900000000Z"   # SYN000000118, while cancelling
 
 
 def adopted(tmp_path, market=M, up="0.05", dn="0"):
@@ -38,7 +38,7 @@ def adopted(tmp_path, market=M, up="0.05", dn="0"):
 def feed(market=M, up="0.48", dn="0.48"):
     return [{"market": market, "venue_order_id": "U1", "side": "UP",
              "filled_qty": up, "price": "0.50"},
-            {"market": market, "venue_order_id": "E49TRJHG15P1",
+            {"market": market, "venue_order_id": "SYN000000118",
              "side": "DOWN", "filled_qty": dn, "price": "0.46"},
             {"market": market, "venue_order_id": "Z0", "side": "UP",
              "filled_qty": "0", "price": "0.40"}]
@@ -52,7 +52,7 @@ def orders(market=M, up="0.48", dn="0.48"):
         r.update(kw)
         return r
     return {"U1": row(up, "0.50", T_UP),
-            "E49TRJHG15P1": row(dn, "0.54", T_DN_LATE),
+            "SYN000000118": row(dn, "0.54", T_DN_LATE),
             "Z0": row("0", "0.40", T_UP, state="ORDER_STATE_CANCELED")}
 
 
@@ -66,7 +66,7 @@ def activity(up="0.48", dn="0.48"):
             "aggressorExecution": mine, "passiveExecution": them,
             "isAggressor": True}}
     return [tr("t1", "U1", up, "OUTCOME_SIDE_YES"),
-            tr("t2", "E49TRJHG15P1", dn, "OUTCOME_SIDE_NO")]
+            tr("t2", "SYN000000118", dn, "OUTCOME_SIDE_NO")]
 
 
 def pos_row(market=M, bought="0.48", sold="0.48",
@@ -240,7 +240,7 @@ def test_fresh_read_timeout(tmp_path, wired, monkeypatch):
 
 def test_fill_arrives_between_reads(tmp_path, wired):
     def late(v):
-        v.rows["E49TRJHG15P1"]["lastTransactTime"] = \
+        v.rows["SYN000000118"]["lastTransactTime"] = \
             "2026-12-04T15:15:40.000000000Z"
     _refused(adopted(tmp_path), Venue(orders(), positions=[],
                                       on_position=late),
@@ -281,7 +281,7 @@ def test_two_rows_for_the_market(tmp_path, wired):
 
 def test_non_terminal_order(tmp_path, wired):
     o = orders()
-    o["E49TRJHG15P1"].update(state="ORDER_STATE_PARTIALLY_FILLED",
+    o["SYN000000118"].update(state="ORDER_STATE_PARTIALLY_FILLED",
                              leavesQuantity="0.02")
     v = Venue(o, positions=[])
     _refused(adopted(tmp_path), v, "FRESH_ORDER_NOT_TERMINAL")

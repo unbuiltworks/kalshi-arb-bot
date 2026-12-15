@@ -143,7 +143,7 @@ of the attestation can book this; only the feed form does.
 | 0430z (28) | 0420z | UP 0.02 | 0.13 / 0.13 (0) | per-side form only | FRESH | booked | +0.0080 |
 | 0445z (20) | 0430z | UP 0.16 | 0.30 / 0.14 (UP 0.16) | per-side form only | NETTED | booked | −0.0070 |
 | 0500z (19) | 0445z | DOWN 0.02 | 0.08 / 0.08 (0) | per-side form only | FRESH | booked | +0.0050 |
-| 1410z (48), 1415z (15) | 1405z | UP 0.02 | 0.28 / 0.36 (DOWN 0.08) | `VENUE_PRICE_DISAGREES`: feed 0.05 vs venue 0.03 on E48W007G15P7 | — | **refused** (`VENUE_PRICE_NE_FEED_PRICE`); bound kept | — (walk refused twice, restated 14:33) |
+| 1410z (48), 1415z (15) | 1405z | UP 0.02 | 0.28 / 0.36 (DOWN 0.08) | `VENUE_PRICE_DISAGREES`: feed 0.05 vs venue 0.03 on SYN000000090 | — | **refused** (`VENUE_PRICE_NE_FEED_PRICE`); bound kept | — (walk refused twice, restated 14:33) |
 | 1515z (29) | 1510z | UP 0.05 | 0.48 / 0.48 (0) | `NET_FILLS_NE_NET_POSITION` (no fresh read yet) | FRESH | booked | +0.0247 |
 | 1530z (32) | 1525z | DOWN 0.03 | 0.32 / 0.23 (UP 0.09) | `NET_FILLS_NE_NET_POSITION` | FEED | booked (feed form) | −0.0089 |
 | 1600z (33) | 1555z | UP 0.03 | 0.29 / 0.27 (UP 0.02) | `NET_FILLS_NE_NET_POSITION` | FEED | booked (feed form) | +0.0010 |
@@ -165,7 +165,7 @@ campaign, so no `ACCOUNT_RISK` step occurred. These are also replayed:
 - 18 of the 20 blocked windows (18 of the 19 unresolved rows) would not have blocked on this branch.
 - Of those 18 rows, 10 are FEED-shape. The deployed `d696a02b6` can never book these; it was confirmed by running the same replay against `d696a02b6`, where every FEED case books the bound.
 - The other 8 rows are NETTED/FRESH shapes. The deployed netted form and fresh read already book these when our activity read proves ownership, and the feed form books them when it does not.
-- **1405z (1410z + 1415z, 63 steps) stays blocked, correctly.** The BTC5m feed published a different price for E48W007G15P7 than the venue (feed cost 0.0010, venue 0.0006). The feed form compares every order's cost and refuses. The venue walk refused it too until 14:33.
+- **1405z (1410z + 1415z, 63 steps) stays blocked, correctly.** The BTC5m feed published a different price for SYN000000090 than the venue (feed cost 0.0010, venue 0.0006). The feed form compares every order's cost and refuses. The venue walk refused it too until 14:33.
 - In every production record the snapshot was netted and no larger than the feed's gross on its side. Neither new check would have refused a real case. 1610z sits exactly at the bound: snapshot UP 0.08 equals the whole UP gross of 0.08.
 
 **Ownership standard, stated plainly.**
