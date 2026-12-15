@@ -1,4 +1,14 @@
-# Owner approval queue (consolidated) — updated 2026-12-14 22:55Z
+# Owner approval queue (consolidated) — updated 2026-12-15 01:15Z
+
+## Current state (2026-12-15 01:15Z) — journal full walk in progress; lane DISARMED; contingency ready offline
+- Journal full walk running since about 00:37Z with no failures; no rate-limit responses since 00:36Z. Accounting snapshot still JOURNAL_PASS_STALE; expected to clear about 01:35-01:40Z. Package 1 will be rebuilt for the next feasible start once it clears.
+- Cause of the three restarts: one 429 on the journal's own request, then two local limiter refusals (VenueThrottled) during cool-offs caused by other activity-feed readers' 429s. Five readers were walking the feed at once.
+- Why it restarted from page 1: by design, a failed complete walk is dropped. No supported mid-walk resume existed; the boot checkpoint only helps when the last pass is under 6 h old.
+- Contingency (NOT deployed): `2f233b0663a644b4f9a2766c403dd67fad5e3b61`, branch `dev/l5-journal-walk-resume`, on `95ef05e4`. Default-off flag `L5_ACCOUNT_JOURNAL_WALK_RESUME=1` keeps a complete walk's cursor after a transport fault and retries the same page (6 consecutive faults still drop it; ingest errors still drop it; a pass is still recorded only at end of feed). 12 new tests. Full regression: 36 failed, 22,595 passed, 14 errors; the 36 failures are identical to the `95ef05e4` baseline and the 14 errors are the known `test_pmus_status_live_handoff` errors.
+- Operational note: avoid restarting the publisher more than 6 h after its last complete journal pass.
+
+## Pending owner decisions (01:15Z)
+1. Only if the journal walk fails again: deploy `2f233b06` to `l5-pmus-live` with `L5_ACCOUNT_JOURNAL_WALK_RESUME=1` (the redeploy restarts the journal walk once).
 
 ## Current state (2026-12-15 00:45Z) — publisher on 95ef05e4; lane DISARMED, waiting for the accounting snapshot
 - Owner approved (in their own words) deploying `95ef05e4` with `L5_EQUITY_FEED_BACKGROUND=1` and `L5_EQUITY_FEED_PAGES_PER_STEP=8`, then Package 1 on `455e6e7f` at the earliest feasible start, if every check passes.
