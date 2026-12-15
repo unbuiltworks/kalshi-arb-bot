@@ -215,8 +215,8 @@ Full numbers: `sim_table.json`.
 | Run | Result |
 |---|---|
 | `tests/test_l5_btc5m_edx.py` + predecision tests + f1234 parity | 47 passed, 1 skipped (the table dump, which runs only with `EDX_SIM_OUT` set) |
-| Related suites (maker hybrid, runner, execution, event wakeup, own-fill wake and repay, stale recompute, C6, exec corrections v1–v3, preopen arming, start latency, step snapshot, dockerfile and image deps) | see the final hand-off for counts |
-| Full suite against the 43 base failures | see the final hand-off |
+| Related suites (maker hybrid, runner, execution, event wakeup, own-fill wake and repay, stale recompute, C6, exec corrections v1–v3, preopen arming, start latency, step snapshot, dockerfile and image deps; 25 files) | 974 passed, 2 skipped |
+| Full suite, serial | 27716 passed, 29 failed, 14 errors, 36 skipped, 1 xfailed. The 43 failing ids are exactly the 43 base failures (29 failures plus the 14 `test_pmus_status_live_handoff` setup errors), with 0 new |
 
 **All-off parity.** `test_all_off_sends_exactly_what_base_2c69f765_sends` runs the production stack on four paths in three ways:
 - with every EDX switch unset;
