@@ -1,0 +1,1418 @@
+{
+ "B05|QUEUE": {
+  "add_orders_filled": 31,
+  "add_orders_sent": 496,
+  "add_qty_filled": 7.59,
+  "attribution": {
+   "admitted": 275.59999999999997,
+   "intended": 2740.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     326,
+     163.0
+    ],
+    "CORE_NOT_BALANCED": [
+     965,
+     482.5
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1866,
+     933.0
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     20,
+     8.469999999999999
+    ],
+    "FLOOR": [
+     818,
+     210.43000000000004
+    ],
+    "NOT_FALLEN": [
+     1090,
+     545.0
+    ],
+    "PRICE_INVALID": [
+     8,
+     4.0
+    ],
+    "SLOTS": [
+     236,
+     118.0
+    ]
+   }
+  },
+  "attribution_h2": {
+   "admitted": 131.59000000000003,
+   "intended": 1475.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     138,
+     69.0
+    ],
+    "CORE_NOT_BALANCED": [
+     532,
+     266.0
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1041,
+     520.5
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     11,
+     5.140000000000001
+    ],
+    "FLOOR": [
+     459,
+     121.26999999999995
+    ],
+    "NOT_FALLEN": [
+     588,
+     294.0
+    ],
+    "PRICE_INVALID": [
+     4,
+     2.0
+    ],
+    "SLOTS": [
+     131,
+     65.5
+    ]
+   }
+  },
+  "best_window": 0.1725,
+  "core_balanced": 58,
+  "core_qty": 64.5,
+  "depth": {
+   "orders": 859,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 23,
+    "10": 65,
+    "2": 25,
+    "4": 46
+   }
+  },
+  "diff_h2": 0.2988,
+  "diff_se": 0.2572527433150632,
+  "diff_vs_open_only": 0.4,
+  "gross_payout_down": 40.56,
+  "gross_payout_realised": 35.56,
+  "gross_payout_up": 38.09,
+  "incremental_qty": 14.15,
+  "losing_windows": 17,
+  "matched_pnl": 2.364929418553108,
+  "max_add_qty": 0.5,
+  "max_cost_outstanding": 1.1051,
+  "max_ratio": 1.38,
+  "max_side_cost": 0.753,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.0,
+  "min_worst": -0.285,
+  "min_worst_after_core": -0.05,
+  "net": -1.34,
+  "net_h2": -0.8862,
+  "net_se": 0.9797062262808841,
+  "opened": 71,
+  "residual_pnl": -3.7049294185531076,
+  "resv_violations": 0,
+  "total_cost": 36.886,
+  "windows": 91,
+  "windows_ratio_ge_025": 27,
+  "windows_ratio_ge_1": 3,
+  "worst_window": -0.285
+ },
+ "B05|THROUGH": {
+  "add_orders_filled": 31,
+  "add_orders_sent": 457,
+  "add_qty_filled": 7.71,
+  "attribution": {
+   "admitted": 255.79,
+   "intended": 2708.5,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     312,
+     156.0
+    ],
+    "CORE_NOT_BALANCED": [
+     1054,
+     527.0
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1867,
+     933.5
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     16,
+     7.32
+    ],
+    "FLOOR": [
+     747,
+     192.39000000000007
+    ],
+    "NOT_FALLEN": [
+     1015,
+     507.5
+    ],
+    "PRICE_INVALID": [
+     11,
+     5.5
+    ],
+    "SLOTS": [
+     247,
+     123.5
+    ]
+   }
+  },
+  "attribution_h2": {
+   "admitted": 129.21000000000004,
+   "intended": 1466.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     138,
+     69.0
+    ],
+    "CORE_NOT_BALANCED": [
+     535,
+     267.5
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1038,
+     519.0
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     13,
+     6.1
+    ],
+    "FLOOR": [
+     447,
+     117.68999999999997
+    ],
+    "NOT_FALLEN": [
+     574,
+     287.0
+    ],
+    "PRICE_INVALID": [
+     4,
+     2.0
+    ],
+    "SLOTS": [
+     137,
+     68.5
+    ]
+   }
+  },
+  "best_window": 0.1725,
+  "core_balanced": 57,
+  "core_qty": 64.0,
+  "depth": {
+   "orders": 815,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 24,
+    "10": 62,
+    "2": 26,
+    "4": 46
+   }
+  },
+  "diff_h2": 0.3074,
+  "diff_se": 0.26057853392983804,
+  "diff_vs_open_only": 0.3706,
+  "gross_payout_down": 39.71,
+  "gross_payout_realised": 34.88,
+  "gross_payout_up": 38.38,
+  "incremental_qty": 14.09,
+  "losing_windows": 18,
+  "matched_pnl": 2.3859513002162207,
+  "max_add_qty": 0.5,
+  "max_cost_outstanding": 1.1237,
+  "max_ratio": 1.38,
+  "max_side_cost": 0.7716,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.0,
+  "min_worst": -0.285,
+  "min_worst_after_core": -0.05,
+  "net": -1.6094,
+  "net_h2": -0.8775999999999999,
+  "net_se": 1.0015331749778165,
+  "opened": 71,
+  "residual_pnl": -3.9953513002162206,
+  "resv_violations": 0,
+  "total_cost": 36.4747,
+  "windows": 91,
+  "windows_ratio_ge_025": 27,
+  "windows_ratio_ge_1": 3,
+  "worst_window": -0.285
+ },
+ "B0_DEFAULT|QUEUE": {
+  "add_orders_filled": 37,
+  "add_orders_sent": 521,
+  "add_qty_filled": 2.63,
+  "attribution": {
+   "admitted": 104.58999999999999,
+   "intended": 1364.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     326,
+     81.5
+    ],
+    "CORE_NOT_BALANCED": [
+     965,
+     241.25
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1837,
+     459.25
+    ],
+    "FLOOR": [
+     961,
+     160.40999999999997
+    ],
+    "NOT_FALLEN": [
+     1095,
+     273.75
+    ],
+    "PRICE_INVALID": [
+     8,
+     2.0
+    ],
+    "SLOTS": [
+     165,
+     41.25
+    ]
+   }
+  },
+  "attribution_h2": {
+   "admitted": 48.74000000000001,
+   "intended": 741.25,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     138,
+     34.5
+    ],
+    "CORE_NOT_BALANCED": [
+     532,
+     133.0
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1038,
+     259.5
+    ],
+    "FLOOR": [
+     536,
+     92.76000000000002
+    ],
+    "NOT_FALLEN": [
+     607,
+     151.75
+    ],
+    "PRICE_INVALID": [
+     4,
+     1.0
+    ],
+    "SLOTS": [
+     80,
+     20.0
+    ]
+   }
+  },
+  "best_window": 0.0696,
+  "core_balanced": 58,
+  "core_qty": 64.5,
+  "depth": {
+   "orders": 882,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 19,
+    "10": 44,
+    "2": 23,
+    "4": 31
+   }
+  },
+  "diff_h2": 0.07259999999999998,
+  "diff_se": 0.08641553177220439,
+  "diff_vs_open_only": 0.10879999999999997,
+  "gross_payout_down": 35.96,
+  "gross_payout_realised": 31.2,
+  "gross_payout_up": 33.36,
+  "incremental_qty": 4.82,
+  "losing_windows": 13,
+  "matched_pnl": 1.8303756016582289,
+  "max_add_qty": 0.25,
+  "max_cost_outstanding": 0.7589,
+  "max_ratio": 0.62,
+  "max_side_cost": 0.5008,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.0,
+  "min_worst": -0.285,
+  "min_worst_after_core": 0.0,
+  "net": -1.6312,
+  "net_h2": -1.1124,
+  "net_se": 0.9337433031786281,
+  "opened": 71,
+  "residual_pnl": -3.461575601658229,
+  "resv_violations": 0,
+  "total_cost": 32.8277,
+  "windows": 91,
+  "windows_ratio_ge_025": 3,
+  "windows_ratio_ge_1": 0,
+  "worst_window": -0.285
+ },
+ "B0_DEFAULT|THROUGH": {
+  "add_orders_filled": 37,
+  "add_orders_sent": 483,
+  "add_qty_filled": 2.59,
+  "attribution": {
+   "admitted": 95.70999999999998,
+   "intended": 1340.5,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     312,
+     78.0
+    ],
+    "CORE_NOT_BALANCED": [
+     1054,
+     263.5
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1809,
+     452.25
+    ],
+    "FLOOR": [
+     891,
+     150.29000000000002
+    ],
+    "NOT_FALLEN": [
+     1020,
+     255.0
+    ],
+    "PRICE_INVALID": [
+     11,
+     2.75
+    ],
+    "SLOTS": [
+     172,
+     43.0
+    ]
+   }
+  },
+  "attribution_h2": {
+   "admitted": 48.59000000000001,
+   "intended": 740.5,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     138,
+     34.5
+    ],
+    "CORE_NOT_BALANCED": [
+     535,
+     133.75
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1038,
+     259.5
+    ],
+    "FLOOR": [
+     534,
+     92.41000000000003
+    ],
+    "NOT_FALLEN": [
+     603,
+     150.75
+    ],
+    "PRICE_INVALID": [
+     4,
+     1.0
+    ],
+    "SLOTS": [
+     80,
+     20.0
+    ]
+   }
+  },
+  "best_window": 0.0696,
+  "core_balanced": 57,
+  "core_qty": 64.0,
+  "depth": {
+   "orders": 845,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 19,
+    "10": 41,
+    "2": 22,
+    "4": 30
+   }
+  },
+  "diff_h2": 0.07259999999999998,
+  "diff_se": 0.08677660661753266,
+  "diff_vs_open_only": 0.09119999999999996,
+  "gross_payout_down": 35.35,
+  "gross_payout_realised": 30.64,
+  "gross_payout_up": 33.37,
+  "incremental_qty": 4.72,
+  "losing_windows": 14,
+  "matched_pnl": 1.8055140879235707,
+  "max_add_qty": 0.25,
+  "max_cost_outstanding": 0.7679,
+  "max_ratio": 0.62,
+  "max_side_cost": 0.5098,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.0,
+  "min_worst": -0.285,
+  "min_worst_after_core": 0.0,
+  "net": -1.8888,
+  "net_h2": -1.1124,
+  "net_se": 0.9546477042449651,
+  "opened": 71,
+  "residual_pnl": -3.694314087923571,
+  "resv_violations": 0,
+  "total_cost": 32.5253,
+  "windows": 91,
+  "windows_ratio_ge_025": 3,
+  "windows_ratio_ge_1": 0,
+  "worst_window": -0.285
+ },
+ "B0_WIDE|QUEUE": {
+  "add_orders_filled": 36,
+  "add_orders_sent": 524,
+  "add_qty_filled": 2.38,
+  "attribution": {
+   "admitted": 120.82999999999998,
+   "intended": 2731.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     326,
+     163.0
+    ],
+    "CORE_NOT_BALANCED": [
+     965,
+     482.5
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1839,
+     919.5
+    ],
+    "FLOOR": [
+     1015,
+     411.17
+    ],
+    "NOT_FALLEN": [
+     1099,
+     549.5
+    ],
+    "PRICE_INVALID": [
+     8,
+     4.0
+    ],
+    "SLOTS": [
+     161,
+     80.5
+    ]
+   }
+  },
+  "attribution_h2": {
+   "admitted": 52.74,
+   "intended": 1482.5,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     138,
+     69.0
+    ],
+    "CORE_NOT_BALANCED": [
+     532,
+     266.0
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1038,
+     519.0
+    ],
+    "FLOOR": [
+     554,
+     230.26
+    ],
+    "NOT_FALLEN": [
+     607,
+     303.5
+    ],
+    "PRICE_INVALID": [
+     4,
+     2.0
+    ],
+    "SLOTS": [
+     80,
+     40.0
+    ]
+   }
+  },
+  "best_window": 0.0696,
+  "core_balanced": 58,
+  "core_qty": 64.5,
+  "depth": {
+   "orders": 879,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 19,
+    "10": 44,
+    "2": 23,
+    "4": 34
+   }
+  },
+  "diff_h2": 0.07259999999999998,
+  "diff_se": 0.0827265795602685,
+  "diff_vs_open_only": 0.08869999999999996,
+  "gross_payout_down": 35.71,
+  "gross_payout_realised": 30.95,
+  "gross_payout_up": 33.11,
+  "incremental_qty": 4.32,
+  "losing_windows": 13,
+  "matched_pnl": 1.8102756016582289,
+  "max_add_qty": 0.5,
+  "max_cost_outstanding": 0.6472,
+  "max_ratio": 0.36,
+  "max_side_cost": 0.4026,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.0,
+  "min_worst": -0.285,
+  "min_worst_after_core": 0.0,
+  "net": -1.6513,
+  "net_h2": -1.1124,
+  "net_se": 0.9322641276676217,
+  "opened": 71,
+  "residual_pnl": -3.461575601658229,
+  "resv_violations": 0,
+  "total_cost": 32.5978,
+  "windows": 91,
+  "windows_ratio_ge_025": 2,
+  "windows_ratio_ge_1": 0,
+  "worst_window": -0.285
+ },
+ "B0_WIDE|THROUGH": {
+  "add_orders_filled": 36,
+  "add_orders_sent": 486,
+  "add_qty_filled": 2.34,
+  "attribution": {
+   "admitted": 111.02999999999997,
+   "intended": 2684.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     312,
+     156.0
+    ],
+    "CORE_NOT_BALANCED": [
+     1054,
+     527.0
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1811,
+     905.5
+    ],
+    "FLOOR": [
+     941,
+     382.96999999999997
+    ],
+    "NOT_FALLEN": [
+     1024,
+     512.0
+    ],
+    "PRICE_INVALID": [
+     11,
+     5.5
+    ],
+    "SLOTS": [
+     168,
+     84.0
+    ]
+   }
+  },
+  "attribution_h2": {
+   "admitted": 52.59,
+   "intended": 1481.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     138,
+     69.0
+    ],
+    "CORE_NOT_BALANCED": [
+     535,
+     267.5
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1038,
+     519.0
+    ],
+    "FLOOR": [
+     552,
+     229.41000000000003
+    ],
+    "NOT_FALLEN": [
+     603,
+     301.5
+    ],
+    "PRICE_INVALID": [
+     4,
+     2.0
+    ],
+    "SLOTS": [
+     80,
+     40.0
+    ]
+   }
+  },
+  "best_window": 0.0696,
+  "core_balanced": 57,
+  "core_qty": 64.0,
+  "depth": {
+   "orders": 843,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 19,
+    "10": 41,
+    "2": 22,
+    "4": 33
+   }
+  },
+  "diff_h2": 0.07259999999999998,
+  "diff_se": 0.08531760180082572,
+  "diff_vs_open_only": 0.08009999999999996,
+  "gross_payout_down": 35.1,
+  "gross_payout_realised": 30.39,
+  "gross_payout_up": 33.12,
+  "incremental_qty": 4.22,
+  "losing_windows": 14,
+  "matched_pnl": 1.7944140879235706,
+  "max_add_qty": 0.5,
+  "max_cost_outstanding": 0.6472,
+  "max_ratio": 0.36,
+  "max_side_cost": 0.4026,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.0,
+  "min_worst": -0.285,
+  "min_worst_after_core": 0.0,
+  "net": -1.8999000000000001,
+  "net_h2": -1.1124,
+  "net_se": 0.9538827682253815,
+  "opened": 71,
+  "residual_pnl": -3.694314087923571,
+  "resv_violations": 0,
+  "total_cost": 32.2864,
+  "windows": 91,
+  "windows_ratio_ge_025": 2,
+  "windows_ratio_ge_1": 0,
+  "worst_window": -0.285
+ },
+ "B15|QUEUE": {
+  "add_orders_filled": 32,
+  "add_orders_sent": 495,
+  "add_qty_filled": 15.0,
+  "attribution": {
+   "admitted": 460.3900000000001,
+   "intended": 2725.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     326,
+     163.0
+    ],
+    "CORE_NOT_BALANCED": [
+     965,
+     482.5
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1806,
+     903.0
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     7,
+     3.1799999999999997
+    ],
+    "FLOOR": [
+     403,
+     35.92999999999999
+    ],
+    "NOT_FALLEN": [
+     1105,
+     552.5
+    ],
+    "PRICE_INVALID": [
+     9,
+     4.5
+    ],
+    "SLOTS": [
+     240,
+     120.0
+    ]
+   }
+  },
+  "attribution_h2": {
+   "admitted": 242.60000000000002,
+   "intended": 1461.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     138,
+     69.0
+    ],
+    "CORE_NOT_BALANCED": [
+     532,
+     266.0
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     986,
+     493.0
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     3,
+     1.45
+    ],
+    "FLOOR": [
+     247,
+     22.45
+    ],
+    "NOT_FALLEN": [
+     602,
+     301.0
+    ],
+    "PRICE_INVALID": [
+     4,
+     2.0
+    ],
+    "SLOTS": [
+     127,
+     63.5
+    ]
+   }
+  },
+  "best_window": 0.2194,
+  "core_balanced": 58,
+  "core_qty": 64.5,
+  "depth": {
+   "orders": 834,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 24,
+    "10": 73,
+    "2": 27,
+    "4": 53
+   }
+  },
+  "diff_h2": -0.06349999999999997,
+  "diff_se": 0.4681689590642547,
+  "diff_vs_open_only": -0.2779,
+  "gross_payout_down": 46.37,
+  "gross_payout_realised": 40.26,
+  "gross_payout_up": 44.39,
+  "incremental_qty": 26.26,
+  "losing_windows": 22,
+  "matched_pnl": 2.728813222284364,
+  "max_add_qty": 0.5,
+  "max_cost_outstanding": 1.43,
+  "max_ratio": 1.88,
+  "max_side_cost": 0.93,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.0,
+  "min_worst": -0.285,
+  "min_worst_after_core": -0.15,
+  "net": -2.0179,
+  "net_h2": -1.2485,
+  "net_se": 1.0202537593698513,
+  "opened": 71,
+  "residual_pnl": -4.746713222284364,
+  "resv_violations": 0,
+  "total_cost": 42.2483,
+  "windows": 91,
+  "windows_ratio_ge_025": 25,
+  "windows_ratio_ge_1": 14,
+  "worst_window": -0.285
+ },
+ "B15|THROUGH": {
+  "add_orders_filled": 31,
+  "add_orders_sent": 454,
+  "add_qty_filled": 14.62,
+  "attribution": {
+   "admitted": 420.8500000000002,
+   "intended": 2692.5,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     312,
+     156.0
+    ],
+    "CORE_NOT_BALANCED": [
+     1054,
+     527.0
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1817,
+     908.5
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     6,
+     2.6899999999999995
+    ],
+    "FLOOR": [
+     373,
+     33.46
+    ],
+    "NOT_FALLEN": [
+     1020,
+     510.0
+    ],
+    "PRICE_INVALID": [
+     11,
+     5.5
+    ],
+    "SLOTS": [
+     257,
+     128.5
+    ]
+   }
+  },
+  "attribution_h2": {
+   "admitted": 241.89,
+   "intended": 1479.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     138,
+     69.0
+    ],
+    "CORE_NOT_BALANCED": [
+     535,
+     267.5
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1026,
+     513.0
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     3,
+     1.45
+    ],
+    "FLOOR": [
+     241,
+     21.66
+    ],
+    "NOT_FALLEN": [
+     598,
+     299.0
+    ],
+    "PRICE_INVALID": [
+     4,
+     2.0
+    ],
+    "SLOTS": [
+     127,
+     63.5
+    ]
+   }
+  },
+  "best_window": 0.2194,
+  "core_balanced": 57,
+  "core_qty": 64.0,
+  "depth": {
+   "orders": 791,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 23,
+    "10": 68,
+    "2": 26,
+    "4": 52
+   }
+  },
+  "diff_h2": 0.1535,
+  "diff_se": 0.46140701184949534,
+  "diff_vs_open_only": -0.056599999999999984,
+  "gross_payout_down": 45.24,
+  "gross_payout_realised": 39.6,
+  "gross_payout_up": 44.48,
+  "incremental_qty": 25.72,
+  "losing_windows": 21,
+  "matched_pnl": 2.818553474025974,
+  "max_add_qty": 0.5,
+  "max_cost_outstanding": 1.43,
+  "max_ratio": 1.94,
+  "max_side_cost": 0.87,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.0,
+  "min_worst": -0.285,
+  "min_worst_after_core": -0.15,
+  "net": -2.0366,
+  "net_h2": -1.0315,
+  "net_se": 1.0479366795218623,
+  "opened": 71,
+  "residual_pnl": -4.8551534740259745,
+  "resv_violations": 0,
+  "total_cost": 41.607,
+  "windows": 91,
+  "windows_ratio_ge_025": 26,
+  "windows_ratio_ge_1": 12,
+  "worst_window": -0.285
+ },
+ "B40|QUEUE": {
+  "add_orders_filled": 36,
+  "add_orders_sent": 474,
+  "add_qty_filled": 18.0,
+  "attribution": {
+   "admitted": 481.87,
+   "intended": 2708.5,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     326,
+     163.0
+    ],
+    "CORE_NOT_BALANCED": [
+     965,
+     482.5
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1803,
+     901.5
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     6,
+     2.63
+    ],
+    "NOT_FALLEN": [
+     1081,
+     540.5
+    ],
+    "PRICE_INVALID": [
+     9,
+     4.5
+    ],
+    "SLOTS": [
+     264,
+     132.0
+    ]
+   }
+  },
+  "attribution_h2": {
+   "admitted": 255.59,
+   "intended": 1450.0,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     138,
+     69.0
+    ],
+    "CORE_NOT_BALANCED": [
+     532,
+     266.0
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     983,
+     491.5
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     2,
+     0.9099999999999999
+    ],
+    "NOT_FALLEN": [
+     587,
+     293.5
+    ],
+    "PRICE_INVALID": [
+     4,
+     2.0
+    ],
+    "SLOTS": [
+     143,
+     71.5
+    ]
+   }
+  },
+  "best_window": 0.224,
+  "core_balanced": 58,
+  "core_qty": 64.5,
+  "depth": {
+   "orders": 836,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 24,
+    "10": 73,
+    "2": 27,
+    "4": 51
+   }
+  },
+  "diff_h2": 0.043600000000000014,
+  "diff_se": 0.5281813473540321,
+  "diff_vs_open_only": -0.1058,
+  "gross_payout_down": 49.25,
+  "gross_payout_realised": 43.1,
+  "gross_payout_up": 47.35,
+  "incremental_qty": 32.1,
+  "losing_windows": 22,
+  "matched_pnl": 2.9941521212121214,
+  "max_add_qty": 0.5,
+  "max_cost_outstanding": 1.6025,
+  "max_ratio": 2.0,
+  "max_side_cost": 0.9675,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.5,
+  "min_worst": -0.285,
+  "min_worst_after_core": -0.245,
+  "net": -1.8458,
+  "net_h2": -1.1414,
+  "net_se": 1.0583327473967785,
+  "opened": 71,
+  "residual_pnl": -4.8399521212121215,
+  "resv_violations": 0,
+  "total_cost": 44.9122,
+  "windows": 91,
+  "windows_ratio_ge_025": 29,
+  "windows_ratio_ge_1": 21,
+  "worst_window": -0.285
+ },
+ "B40|THROUGH": {
+  "add_orders_filled": 35,
+  "add_orders_sent": 433,
+  "add_qty_filled": 17.5,
+  "attribution": {
+   "admitted": 439.86,
+   "intended": 2674.5,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     312,
+     156.0
+    ],
+    "CORE_NOT_BALANCED": [
+     1054,
+     527.0
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1811,
+     905.5
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     5,
+     2.1399999999999997
+    ],
+    "NOT_FALLEN": [
+     996,
+     498.0
+    ],
+    "PRICE_INVALID": [
+     11,
+     5.5
+    ],
+    "SLOTS": [
+     281,
+     140.5
+    ]
+   }
+  },
+  "attribution_h2": {
+   "admitted": 254.09,
+   "intended": 1466.5,
+   "rules": {
+    "BOOK_UNREADABLE": [
+     138,
+     69.0
+    ],
+    "CORE_NOT_BALANCED": [
+     535,
+     267.5
+    ],
+    "CUTOFF_OR_REMAINING_TIME": [
+     1020,
+     510.0
+    ],
+    "EXTEND_PROFIT_GUARD": [
+     2,
+     0.9099999999999999
+    ],
+    "NOT_FALLEN": [
+     583,
+     291.5
+    ],
+    "PRICE_INVALID": [
+     4,
+     2.0
+    ],
+    "SLOTS": [
+     143,
+     71.5
+    ]
+   }
+  },
+  "best_window": 0.224,
+  "core_balanced": 57,
+  "core_qty": 64.0,
+  "depth": {
+   "orders": 795,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 25,
+    "10": 70,
+    "2": 28,
+    "4": 52
+   }
+  },
+  "diff_h2": 0.2952,
+  "diff_se": 0.5165132557856913,
+  "diff_vs_open_only": 0.16130000000000003,
+  "gross_payout_down": 48.0,
+  "gross_payout_realised": 42.41,
+  "gross_payout_up": 47.41,
+  "incremental_qty": 31.41,
+  "losing_windows": 21,
+  "matched_pnl": 3.081323333333333,
+  "max_add_qty": 0.5,
+  "max_cost_outstanding": 1.6025,
+  "max_ratio": 2.0,
+  "max_side_cost": 0.9675,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.5,
+  "min_worst": -0.285,
+  "min_worst_after_core": -0.245,
+  "net": -1.8187,
+  "net_h2": -0.8897999999999999,
+  "net_se": 1.085865258719519,
+  "opened": 71,
+  "residual_pnl": -4.900023333333333,
+  "resv_violations": 0,
+  "total_cost": 44.1951,
+  "windows": 91,
+  "windows_ratio_ge_025": 30,
+  "windows_ratio_ge_1": 22,
+  "worst_window": -0.285
+ },
+ "OPEN_ONLY|QUEUE": {
+  "add_orders_filled": 0,
+  "add_orders_sent": 0,
+  "add_qty_filled": 0.0,
+  "attribution": {
+   "admitted": 0.0,
+   "intended": 0.0,
+   "rules": {}
+  },
+  "attribution_h2": {
+   "admitted": 0.0,
+   "intended": 0.0,
+   "rules": {}
+  },
+  "best_window": 0.035,
+  "core_balanced": 58,
+  "core_qty": 64.5,
+  "depth": {
+   "orders": 142,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 12,
+    "10": 20,
+    "2": 12,
+    "4": 20
+   }
+  },
+  "diff_h2": 0.0,
+  "diff_se": 0.0,
+  "diff_vs_open_only": 0.0,
+  "gross_payout_down": 33.5,
+  "gross_payout_realised": 29.0,
+  "gross_payout_up": 31.0,
+  "incremental_qty": 0.0,
+  "losing_windows": 13,
+  "matched_pnl": 1.5350000000000001,
+  "max_add_qty": 0.0,
+  "max_cost_outstanding": 0.475,
+  "max_ratio": 0.0,
+  "max_side_cost": 0.285,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.0,
+  "min_worst": -0.285,
+  "min_worst_after_core": 0.025,
+  "net": -1.74,
+  "net_h2": -1.185,
+  "net_se": 0.9239959733411316,
+  "opened": 71,
+  "residual_pnl": -3.275,
+  "resv_violations": 0,
+  "total_cost": 30.74,
+  "windows": 91,
+  "windows_ratio_ge_025": 0,
+  "windows_ratio_ge_1": 0,
+  "worst_window": -0.285
+ },
+ "OPEN_ONLY|THROUGH": {
+  "add_orders_filled": 0,
+  "add_orders_sent": 0,
+  "add_qty_filled": 0.0,
+  "attribution": {
+   "admitted": 0.0,
+   "intended": 0.0,
+   "rules": {}
+  },
+  "attribution_h2": {
+   "admitted": 0.0,
+   "intended": 0.0,
+   "rules": {}
+  },
+  "best_window": 0.035,
+  "core_balanced": 57,
+  "core_qty": 64.0,
+  "depth": {
+   "orders": 142,
+   "over_10pct_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_5lvl": {
+    "1": 0,
+    "10": 0,
+    "2": 0,
+    "4": 0
+   },
+   "over_touch": {
+    "1": 12,
+    "10": 20,
+    "2": 12,
+    "4": 20
+   }
+  },
+  "diff_h2": 0.0,
+  "diff_se": 0.0,
+  "diff_vs_open_only": 0.0,
+  "gross_payout_down": 33.0,
+  "gross_payout_realised": 28.5,
+  "gross_payout_up": 31.0,
+  "incremental_qty": 0.0,
+  "losing_windows": 14,
+  "matched_pnl": 1.51,
+  "max_add_qty": 0.0,
+  "max_cost_outstanding": 0.475,
+  "max_ratio": 0.0,
+  "max_side_cost": 0.285,
+  "max_unmatched_cost": 0.285,
+  "median_ratio_balanced": 0.0,
+  "min_worst": -0.285,
+  "min_worst_after_core": 0.025,
+  "net": -1.98,
+  "net_h2": -1.185,
+  "net_se": 0.9453813060423774,
+  "opened": 71,
+  "residual_pnl": -3.49,
+  "resv_violations": 0,
+  "total_cost": 30.48,
+  "windows": 91,
+  "windows_ratio_ge_025": 0,
+  "windows_ratio_ge_1": 0,
+  "worst_window": -0.285
+ }
+}
