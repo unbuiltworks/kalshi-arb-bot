@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import json
 import os
-from decimal import Decimal as D, InvalidOperation, ROUND_CEILING, ROUND_FLOOR
+from decimal import Decimal as D, InvalidOperation, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 ENV = "L5_BTC5M_TAKER_OPEN"
@@ -172,18 +172,23 @@ def walk(levels: List[Tuple[D, D]], qty: D, haircut: D) -> Optional[Dict[str, D]
     return {"vwap": spend / got, "top": top}
 
 
-def leg_fee(px: D, qty: D, coef: D) -> D:
+def leg_fee(px: D, qty: D, coef: D, venue_rounding: bool = False) -> D:
     """Charged taker fee for `qty` at `px` at the cost check's coefficient `coef`, rounded UP to the cent. At the
     default coefficient (0.11) this is never below the schedule fee of `pmus_q1_executor.taker_fee`; the
-    coefficient alone decides, so an owner-approved `fee_coef_floor` takes effect without a code change."""
-    return (coef * qty * px * (ONE - px)).quantize(CENT, rounding=ROUND_CEILING)
+    coefficient alone decides, so an owner-approved `fee_coef_floor` takes effect without a code change.
+    `venue_rounding` (default False: unchanged): the venue's own documented rule instead -- nearest cent, half to
+    even (docs.polymarket.us/fees: an order's total commission never exceeds the banker's rounding of its
+    cumulative exact fee), so it is still an upper bound on what the venue charges at that price."""
+    return (coef * qty * px * (ONE - px)).quantize(CENT, rounding=ROUND_HALF_EVEN if venue_rounding
+                                                   else ROUND_CEILING)
 
 
-def worst_fee(lo: D, hi: D, qty: D, coef: D) -> D:
+def worst_fee(lo: D, hi: D, qty: D, coef: D, venue_rounding: bool = False) -> D:
     """The fee at the price in [lo, hi] closest to 0.50 (p(1-p) is largest there): we may fill anywhere between
     the walk's vwap and our limit."""
     p = min(max(D("0.50"), lo), hi)
-    return max(leg_fee(p, qty, coef), leg_fee(lo, qty, coef), leg_fee(hi, qty, coef))
+    return max(leg_fee(p, qty, coef, venue_rounding), leg_fee(lo, qty, coef, venue_rounding),
+               leg_fee(hi, qty, coef, venue_rounding))
 
 
 def floor_cent(x: D) -> D:
@@ -254,7 +259,8 @@ def plan_pair(*, book: Any, cfg: Mapping[str, Any], room_usd: D, coef: D, slip_t
 
 def plan_light(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, heavy_avg: D, held_cost_usd: D,
                matched_after: D, room_usd: D, coef: D, slip_ticks: int, haircut: D,
-               risk_ok: Callable[[List[Tuple[str, D, D, D]]], Tuple[bool, Any]]) -> Dict[str, Any]:
+               risk_ok: Callable[[List[Tuple[str, D, D, D]]], Tuple[bool, Any]],
+               venue_rounding: bool = False) -> Dict[str, Any]:
     """A capped taker top-up of the light side for exactly `gap` shares, or a refusal.
 
     Its limit may not exceed pair_cap - heavy_avg (the heavy side's ACTUAL average fill price), and the whole
@@ -274,11 +280,13 @@ def plan_light(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, heavy_a
     if w["top"] > cap_px:
         return dict(doc, ok=False, why="LIGHT_ABOVE_CAP")
     lim = min(w["top"] + CENT * slip_ticks, cap_px, D("0.99"))
-    fee = worst_fee(w["vwap"], lim, gap, coef)
+    fee = worst_fee(w["vwap"], lim, gap, coef, venue_rounding)
     allin = held_cost_usd + gap * lim + fee
     loss = allin - matched_after
     doc.update(limit=str(lim), fee=str(fee), all_in_usd=str(allin), projected_loss_usd=str(loss),
                max_open_loss_usd=str(maxloss), room_usd=str(room_usd))
+    if venue_rounding:
+        doc["fee_rounding"] = "VENUE"
     pc = cfg.get("pair_ceiling_all_in")
     if pc is not None:
         #: ALL-IN PAIR CEILING (maker hybrid fallback only; absent for H1): heavy actual avg (incl. its fees)

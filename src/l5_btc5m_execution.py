@@ -2235,6 +2235,13 @@ WW_OPEN_TAKER_WAIT_ENV = "L5_BTC5M_WW_OPEN_TAKER_WAIT_S"
 WW_OPEN_TAKER_MOVE_ENV = "L5_BTC5M_WW_OPEN_TAKER_MOVE_TICKS"
 WW_OPEN_TAKER_DEADLINE_ENV = "L5_BTC5M_WW_OPEN_TAKER_DEADLINE_S"
 WW_OPEN_TAKER_ORDERS_ENV = "L5_BTC5M_WW_OPEN_TAKER_MAX_ORDERS"
+#: FEE ROUNDING of the opening recovery's cost check (exact "VENUE"; default
+#: unset: the formula fee rounded UP to the cent, unchanged). VENUE: the
+#: venue's documented rule, nearest cent half-to-even, which every taker fill
+#: on record matches or undercuts (6 of 7 equal, 1 charged $0.00). It changes
+#: only the fee the recovery's pair cap / loss allowance are judged with;
+#: booking uses the venue-charged fee and no cap, allowance or limit changes.
+WW_OPEN_TAKER_FEE_ROUNDING_ENV = "L5_BTC5M_WW_OPEN_TAKER_FEE_ROUNDING"
 WW_OPEN_TAKER_CAP_MAX = D("1.20")
 WW_OPEN_TAKER_LOSS_MAX = D("0.10")
 
@@ -8224,7 +8231,10 @@ class Btc5mExecutor:
                 held_cost_usd=st0["cost"][C.UP] + st0["cost"][C.DOWN],
                 matched_after=qq[h], room_usd=room, coef=coef,
                 slip_ticks=taker_slippage_ticks(),
-                haircut=TAKER_DEPTH_HAIRCUT, risk_ok=risk_ok)
+                haircut=TAKER_DEPTH_HAIRCUT, risk_ok=risk_ok,
+                **({"venue_rounding": True}
+                   if mcfg.get("seed_open_recovery") and os.environ.get(
+                       WW_OPEN_TAKER_FEE_ROUNDING_ENV) == "VENUE" else {}))
 
         plan = price()
         tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
