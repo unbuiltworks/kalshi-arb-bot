@@ -481,6 +481,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           stop_k=None, stop_usd=None, hard_expiry=None,
           adaptive_completion=None, ac_budget_usd=None,
           release_sha=None, window_loss_usd_s1=None,
+          window_loss_usd_all=None, open_qty=None,
           taker_open_pair_cap=None, taker_open_max_loss_usd=None,
           taker_open_h2: bool = False, maker_hybrid: bool = False,
           mh_ladder_mode=None, mh_fallback: bool = False,
@@ -611,6 +612,23 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         if D(s1) < D(wloss):
             raise SystemExit("--window-loss-usd-s1 below --window-loss-usd")
         probe[PROBE.S1_WINDOW_LOSS_FIELD] = s1
+    wall = None
+    if window_loss_usd_all is not None:
+        #: SIZE-AWARE, every window (not with SIZE A/B): the SAME ceiling as
+        #: the S1 field; the lane's all-window limits are set EQUAL to it.
+        if s1 is not None:
+            raise SystemExit("--window-loss-usd-all excludes --window-loss-usd-s1")
+        wall = str(_usd("--window-loss-usd-all", window_loss_usd_all,
+                        PROBE.CAMPAIGN_MAX_WINDOW_LOSS_USD_S1))
+        if D(wall) < D(wloss):
+            raise SystemExit("--window-loss-usd-all below --window-loss-usd")
+        probe[PROBE.ALL_WINDOW_LOSS_FIELD] = wall
+    if open_qty is not None:
+        from src import l5_btc5m_winwin_seed as _WWS
+        if s1 is not None or _WWS.open_qty(
+                {_WWS.OPEN_QTY_ENV: str(open_qty)}) in (None, _WWS.INVALID):
+            raise SystemExit("--open-qty unreadable (0.01..10, cent grid) "
+                             "or combined with --window-loss-usd-s1")
     if accumulation:
         probe["accumulation"] = (PROBE.ACCUMULATION_SCHEDULE_ALL
                                  if accumulation_all else
@@ -627,6 +645,12 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         extra["L5_BTC5M_SIZE_AB_QTYS"] = "0.5,1.0"
         extra["L5_BTC5M_SIZE_S1_LIMITS"] = c({"unmatched_usd": s1,
                                               "window_loss_usd": s1})
+    #: explicit and independent: a quantity sets no limit, a limit no quantity
+    if wall is not None:
+        extra["L5_BTC5M_SIZE_ALL_LIMITS"] = c({"unmatched_usd": wall,
+                                               "window_loss_usd": wall})
+    if open_qty is not None:
+        extra["L5_BTC5M_OPEN_QTY"] = str(open_qty)
     return {
         **extra,
         "L5_PERSISTENT_ENVELOPE": c(envelope),
@@ -863,6 +887,20 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
             bad.append(("s1_window_loss", str(_s1), "LANE_S1_LIMITS_DIFFER"))
     elif pkg.get("L5_BTC5M_SIZE_S1_LIMITS") is not None:
         bad.append(("s1_window_loss", None, "S1_LIMITS_WITHOUT_DOCUMENT_FIELD"))
+    if PROBE.ALL_WINDOW_LOSS_FIELD in pdoc:
+        _wa = D(str(pdoc[PROBE.ALL_WINDOW_LOSS_FIELD]))
+        _lim = json.loads(pkg.get("L5_BTC5M_SIZE_ALL_LIMITS") or "null")
+        if _wa > PROBE.CAMPAIGN_MAX_WINDOW_LOSS_USD_S1 \
+                or _wa < D(str(pdoc["max_window_loss_usd"])):
+            bad.append(("all_window_loss", str(_wa), "OUT_OF_RANGE"))
+        elif not isinstance(_lim, dict) \
+                or D(str(_lim.get("window_loss_usd"))) != _wa \
+                or D(str(_lim.get("unmatched_usd"))) > _wa \
+                or pkg.get("L5_BTC5M_SIZE_ALTERNATE") == "ON":
+            bad.append(("all_window_loss", str(_wa), "LANE_ALL_LIMITS_DIFFER"))
+    elif pkg.get("L5_BTC5M_SIZE_ALL_LIMITS") is not None:
+        bad.append(("all_window_loss", None,
+                    "ALL_LIMITS_WITHOUT_DOCUMENT_FIELD"))
     if D(str(halt["max_loss_usd"])) > D(str(pdoc["max_campaign_loss_usd"])):
         bad.append(("loss_halt", None, "LOOSER_THAN_DOCUMENT"))
     if pkg.get("L5_BTC5M_ACCUM_SELECTION") not in (
@@ -1035,6 +1073,12 @@ def main(argv=None) -> int:
     ap.add_argument("--recorder-url", default=None,
                     help="recorder /freshness URL; emits "
                          "L5_BTC5M_RECORDER_GATE=ON with it")
+    ap.add_argument("--window-loss-usd-all", default=None,
+                    help="SIZE-AWARE: every-window loss ceiling (<= 0.80); "
+                         "sets L5_BTC5M_SIZE_ALL_LIMITS. Not with -s1")
+    ap.add_argument("--open-qty", default=None,
+                    help="SIZE-AWARE: opening qty per side in every window "
+                         "(L5_BTC5M_OPEN_QTY). Sets NO limit")
     ap.add_argument("--window-loss-usd-s1", default=None,
                     help="SIZE A/B: S1-window loss ceiling (<= 0.80); also "
                          "sets L5_BTC5M_SIZE_ALTERNATE and _S1_LIMITS")
@@ -1215,6 +1259,8 @@ def main(argv=None) -> int:
                 ac_budget_usd=a.ac_budget_usd,
                 release_sha=a.release_sha,
                 window_loss_usd_s1=a.window_loss_usd_s1,
+                window_loss_usd_all=a.window_loss_usd_all,
+                open_qty=a.open_qty,
                 taker_open_pair_cap=a.taker_open_pair_cap,
                 taker_open_max_loss_usd=a.taker_open_max_loss_usd,
                 taker_open_h2=a.taker_open_h2,

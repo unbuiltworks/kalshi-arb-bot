@@ -367,7 +367,7 @@ def _q4(v: Any) -> Optional[str]:
 
 WW_SET_LOG_KEYS = ("set_legs", "set_precheck", "rollback", "completion_reprice",
                    "kept_prices", "why", "placed_kinds", "losscap",
-                   "losscap_config")
+                   "losscap_config", "size_aware")
 
 
 def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
@@ -431,7 +431,7 @@ def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
                ("why", "sizing", "admission", "seed_set", "placed_kinds",
                 "engine", "base", "choice", "candidates", "be_candidate",
                 "rest_scoring", "would_cancel", "open_model_gap", "c7",
-                "completion_payoff", "cheap_ladder")
+                "completion_payoff", "cheap_ladder", "size_aware")
                if k in tr}
         return {"winwin_dyn": out}
     except Exception as exc:                            # noqa: BLE001

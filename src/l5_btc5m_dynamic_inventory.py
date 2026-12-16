@@ -330,6 +330,8 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits
     f = cfg.get("maker_fee_per_share") or ZERO
     flat = qty[UP] == 0 and qty[DOWN] == 0 and not pending and not fills
     lo, hi = (dcfg["seed_min"], dcfg["seed_max"]) if flat else (dcfg["clip_min"], dcfg["clip_max"])
+    if not flat:
+        lo, hi = WW.replenish_clip(lo, hi, cfg)      # SIZE_LOTS_ENV (default unset: unchanged)
     tr["sizing"] = {"stage": "SEED" if flat else "CLIP", "min": str(lo), "max": str(hi)}
     prob_fn = prob_fn or ESTIMATORS[dcfg["estimator"]]
     if flat and b[DOWN] is not None and b[UP] + b[DOWN] + 2 * f < ONE:
@@ -577,6 +579,8 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
     tr["base"] = {"why": btr.get("why"), "n": len(base)}
     if "completion_payoff" in btr:
         tr["completion_payoff"] = btr["completion_payoff"]
+    if "size_aware" in btr:                      # SIZE-AWARE opening evidence (WW.OPEN_QTY_ENV; unset: absent)
+        tr["size_aware"] = btr["size_aware"]
     flat = qty[UP] == 0 and qty[DOWN] == 0 and not fills
     pu, bm = WW._d(p_up), mid_estimator(UP, book)
     gap_hit = (dcfg.get("model_gap_gate") == "ON" and pu is not None and bm is not None

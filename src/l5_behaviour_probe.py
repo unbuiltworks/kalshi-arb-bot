@@ -269,7 +269,13 @@ CAMPAIGN_FIELDS = ("class", "acknowledgement", "entry_ev", "markets",
 #: refused exactly as before. It moves no limit: the window and campaign
 #: loss ceilings, the side, unmatched, exposure and account caps all bind
 #: unchanged, and it arms nothing.
-CAMPAIGN_OPTIONAL_FIELDS = ("completion", "accumulation", "max_window_loss_usd_s1")
+CAMPAIGN_OPTIONAL_FIELDS = ("completion", "accumulation", "max_window_loss_usd_s1",
+                            "max_window_loss_usd_all")
+#: THE FOURTH OPTIONAL CAMPAIGN FIELD: the per-window loss ceiling approved for EVERY window while the
+#: all-window limit profile is in force (SIZE A/B off, valid L5_BTC5M_SIZE_ALL_LIMITS). Same rule and the
+#: SAME code ceiling as the S1 field (CAMPAIGN_MAX_WINDOW_LOSS_USD_S1); it is its own field so a document
+#: approved for S1 windows is never read as approving every window. Absent: max_window_loss_usd, as before.
+ALL_WINDOW_LOSS_FIELD = "max_window_loss_usd_all"
 #: THE THIRD OPTIONAL CAMPAIGN FIELD (owner option (b), 2026-12-14): the
 #: per-window loss ceiling approved for SIZE A/B arm-S1 windows only
 #: (L5_BTC5M_SIZE_ALTERNATE=ON, S1 arm, valid L5_BTC5M_SIZE_S1_LIMITS). A
@@ -405,6 +411,14 @@ def read_campaign_document(market: Any, now: dt.datetime,
                 or cap_s1 > CAMPAIGN_MAX_WINDOW_LOSS_USD_S1:
             return _no("PROBE_S1_LOSS_CEILING_INVALID",
                        maximum=str(CAMPAIGN_MAX_WINDOW_LOSS_USD_S1))
+    cap_all = None
+    if ALL_WINDOW_LOSS_FIELD in doc:
+        _r = doc[ALL_WINDOW_LOSS_FIELD]
+        cap_all = _dec(_r) if isinstance(_r, str) else None
+        if cap_all is None or not cap_all.is_finite() or cap_all < cap \
+                or cap_all > CAMPAIGN_MAX_WINDOW_LOSS_USD_S1 or cap_s1 is not None:
+            return _no("PROBE_ALL_LOSS_CEILING_INVALID",
+                       maximum=str(CAMPAIGN_MAX_WINDOW_LOSS_USD_S1))
     total = _dec(doc["max_campaign_loss_usd"])
     if total is None or total <= 0:
         return _no("PROBE_CAMPAIGN_LOSS_CEILING_UNREADABLE")
@@ -438,6 +452,7 @@ def read_campaign_document(market: Any, now: dt.datetime,
             "campaign_expires_utc": last_end.isoformat(),
             "max_campaign_loss_usd": str(total),
             **({S1_WINDOW_LOSS_FIELD: cap_s1} if cap_s1 is not None else {}),
+            **({ALL_WINDOW_LOSS_FIELD: cap_all} if cap_all is not None else {}),
             **({"completion": completion} if "completion" in doc else {})}
 
 
@@ -448,10 +463,19 @@ def _approved_window_loss(grant: Mapping[str, Any]) -> Any:
     doubt, max_window_loss_usd."""
     base = _dec(grant.get("max_window_loss_usd"))
     s1 = grant.get(S1_WINDOW_LOSS_FIELD)
+    try:
+        #: the ALL-WINDOW profile reads ONLY its own document field; the S1 field only an S1 window
+        from src import l5_btc5m_winwin_seed as _WWS
+        _prof = _WWS.size_limit_profile()
+    except Exception:                                          # noqa: BLE001
+        return base
+    if _prof == "ALL":
+        s1 = grant.get(ALL_WINDOW_LOSS_FIELD)
+    elif _prof != "S1":
+        return base
     if s1 is None:
         return base
     try:
-        from src import l5_btc5m_winwin_seed as _WWS
         if _WWS.size_limit_override("window_loss_usd") is None:
             return base
         v = _dec(s1)
