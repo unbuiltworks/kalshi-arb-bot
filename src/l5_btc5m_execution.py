@@ -4649,6 +4649,15 @@ class Btc5mExecutor:
             fills.append({"client_order_id": coid, "venue_order_id": vid,
                           "market": row["market"], "side": row["side"],
                           "qty": delta, "price": price, "cost": cost})
+            if vars(self).get("_oa_on"):
+                #: OPENING ATTRIBUTION (log only; in memory): the venue's
+                #: own time on the first fill row of this market
+                try:
+                    self.__dict__.setdefault("_oa_fill_ts", {}).setdefault(
+                        row["market"], _LAT()._first_ts(
+                            got, _LAT().FILL_TS_KEYS))
+                except Exception:                              # noqa: BLE001
+                    pass
             if _LAT().measure_on():
                 #: C6 LATENCY (default off): the venue's own fill time
                 if _LAT().detail_on():
@@ -4808,6 +4817,189 @@ class Btc5mExecutor:
             return "QTY_OFF_GRID"
         return None
 
+    def _open_attr(self, market: str, now: Optional[dt.datetime],
+                   t_in_window_s: Any,
+                   report: Mapping[str, Any]) -> Dict[str, Any]:
+        """OPENING ATTRIBUTION for the STEP record (log only, in memory, per
+        market; present only with an opening-candidate switch or
+        L5_BTC5M_OPEN_ATTRIBUTION=ON). Every `*_t` is the window time at
+        the START of the step in which the fact was first seen, except
+        first_fill_t (the venue's own fill time, when its row carries one).
+        Separates entry timing (ready -> sent, held reasons), spread
+        qualification (spread_at_entry_ticks) and fill reaction (first fill
+        -> seen -> fallback evaluated -> cancel confirmed -> completion).
+        No decision reads it."""
+        mem = self.__dict__.setdefault("_oa_mem", {})
+        a = mem.get(market)
+        if a is None:
+            if len(mem) > 8:
+                mem.clear()
+            a = mem[market] = {
+                "opening_ready_t": None, "opening_held": {},
+                "opening_held_s": None, "opening_sent_t": None,
+                "spread_at_entry_ticks": None, "first_fill_t": None,
+                "fill_seen_t": None, "fallback_eval_t": None,
+                "cancel_confirm_t": None, "completion_t": None,
+                "reprices": 0}
+        t = _dec(t_in_window_s)
+        ts = None if t is None else _s(t.quantize(D("0.01")))
+        ww = report.get("winwin")
+        ww = ww if isinstance(ww, Mapping) else {}
+        if a["opening_ready_t"] is None and ww.get("open_ready"):
+            a["opening_ready_t"] = ts
+        held = ww.get("why") if ww.get("open_held") else None
+        if held is None:
+            held = next((r.get("reason") for r in report.get("refused") or ()
+                         if str(r.get("reason")).startswith("OPEN_HELD:")),
+                        None)
+        if held:
+            a["opening_held"][held] = a["opening_held"].get(held, 0) + 1
+        if a["opening_sent_t"] is None and any(
+                True for _p in report.get("placed") or ()):
+            a["opening_sent_t"] = ts
+            a["spread_at_entry_ticks"] = _MH().spread_ticks(
+                getattr(self, "_step_book", None))
+            r0 = _dec(a["opening_ready_t"])
+            if t is not None and r0 is not None:
+                a["opening_held_s"] = _s((t - r0).quantize(D("0.01")))
+        if a["fill_seen_t"] is None and any(
+                f.get("market") == market for f in report.get("fills") or ()):
+            a["fill_seen_t"] = ts
+            ft = (vars(self).get("_oa_fill_ts") or {}).get(market)
+            if ft is not None and now is not None and t is not None:
+                a["first_fill_t"] = _s((D(str(ft)) - D(str(
+                    now.timestamp())) + t).quantize(D("0.01")))
+        fb = (report.get("maker_hybrid") or {}).get("fallback") \
+            if isinstance(report.get("maker_hybrid"), Mapping) else None
+        fb = fb if isinstance(fb, Mapping) else {}
+        if a["fallback_eval_t"] is None and "eval" in fb:
+            a["fallback_eval_t"] = ts
+        lc = fb.get("light_cancel")
+        if a["cancel_confirm_t"] is None and (
+                "fast_cancel_confirm" in fb
+                or str(fb.get("outcome")).startswith("CANCEL_CONFIRMED")
+                or (isinstance(lc, Mapping) and lc and all(
+                    v == "CONFIRMED_TERMINAL" for v in lc.values()))):
+            a["cancel_confirm_t"] = ts
+        inv = self._ledger["inventory"].get(market) or {}
+        q = {s_: _dec((inv.get(s_) or {}).get("qty", "0")) or ZERO
+             for s_ in C.SIDES}
+        if (a["completion_t"] is None and q[C.UP] > 0 and q[C.DOWN] > 0
+                and abs(q[C.UP] - q[C.DOWN]) < MIN_QTY):
+            a["completion_t"] = ts
+        if (q[C.UP] > 0) != (q[C.DOWN] > 0) and ww.get("cancelled"):
+            #: the existing controller re-pricing the missing leg
+            a["reprices"] += 1
+        return dict(a, opening_held=dict(a["opening_held"]))
+
+    def _open_fill_ref(self, market: str) -> Optional[Dict[str, Any]]:
+        """The window's first-fill record {t, light, bid} (Decimals or
+        None), from memory or, after a restart, from the stamp on the
+        opening's durable rows; None when there is none."""
+        fr = (vars(self).get("_oc_fill_ref") or {}).get(market)
+        if isinstance(fr, dict):
+            return fr
+        for _c, r in self._taker_open_rows(market):
+            d_ = r.get("oc_fill_ref")
+            if isinstance(d_, Mapping) and d_.get("light") in C.SIDES:
+                fr = {"t": _dec(d_.get("t")), "light": d_.get("light"),
+                      "bid": _dec(d_.get("bid"))}
+                self.__dict__.setdefault("_oc_fill_ref", {})[market] = fr
+                return fr
+        return None
+
+    def _open_fill_note(self, market: str, t_in_window_s: Any,
+                        book: Any) -> None:
+        """PATIENT MAKER / MOVE FROM FILL (default off; never an order).
+        Called once per step, after the poll. While the market's inventory
+        is balanced (flat included) it is marked seen-balanced; the FIRST
+        step that then finds it one-sided is the step that first observes
+        the first fill: its time and, from a readable book no older than a
+        crossing order's book may be, the missing side's best bid are kept
+        for the window -- in memory and stamped ONCE on the opening's own
+        durable rows (`oc_fill_ref`; written only with a switch on), so a
+        restart keeps them. One-sided with no balanced step seen before it
+        in this process and no stamp: the record holds no time and no
+        reference -> no early trigger, nothing held."""
+        if self._open_fill_ref(market) is not None:
+            return
+        inv = self._ledger["inventory"].get(market) or {}
+        q = {s_: _dec((inv.get(s_) or {}).get("qty", "0")) or ZERO
+             for s_ in C.SIDES}
+        seen = self.__dict__.setdefault("_oc_seen_balanced", set())
+        if q[C.UP] == q[C.DOWN]:
+            if len(seen) > 8:
+                seen.clear()
+            seen.add(market)
+            return
+        lt = C.DOWN if q[C.UP] > q[C.DOWN] else C.UP
+        fresh = market in seen
+        t, bid = (_dec(t_in_window_s) if fresh else None), None
+        if fresh and isinstance(book, Mapping):
+            bids = _MH().side_bids(book)
+            try:
+                age = float(book.get("age_s"))
+            except (TypeError, ValueError):
+                age = None
+            if (bids is not None and age is not None
+                    and 0 <= age <= TAKER_BOOK_MAX_AGE_S):
+                bid = bids[lt]
+        ref = self.__dict__.setdefault("_oc_fill_ref", {})
+        if len(ref) > 8:
+            ref.clear()
+        ref[market] = {"t": t, "light": lt, "bid": bid}
+        if t is not None:
+            doc = {"t": _s(t), "light": lt,
+                   "bid": None if bid is None else _s(bid)}
+            dirty = False
+            for _c, r in self._taker_open_rows(market):
+                if r.get("open_pair") and r.get("oc_fill_ref") is None:
+                    r["oc_fill_ref"] = dict(doc)
+                    dirty = True
+            if dirty:
+                self._save_or_halt()
+
+    def _open_patient_elapsed(self, market: str, light: Any,
+                              t_in_window_s: Any) -> Optional[Decimal]:
+        """Seconds since the first opening fill was first observed, for the
+        patient hold of the `light` side's opening leg. None = nothing is
+        held (today's behaviour): the time is unknown, or the missing side's
+        best bid now stands the recovery's own move ticks or more above its
+        value at the first fill (a genuine post-fill move releases the
+        hold, exactly as it releases the taker)."""
+        t = _dec(t_in_window_s)
+        fr = self._open_fill_ref(market)
+        if t is None or fr is None or fr.get("light") != light \
+                or fr.get("t") is None:
+            return None
+        bids = _MH().side_bids(getattr(self, "_step_book", None))
+        if fr.get("bid") is not None and bids is not None:
+            mcfg = _MH().config() if _MH().on() else ww_open_taker_cfg()
+            k = (mcfg if isinstance(mcfg, dict) else _MH().DEFAULTS)[
+                "fb_move_ticks"]
+            if bids[light] - fr["bid"] >= CENT * k:
+                return None
+        return t - fr["t"]
+
+    def _open_gate_hold(self, market: str) -> Optional[str]:
+        """OPENING CANDIDATE GATES (default off -> always None). The reason
+        this step may not START the window's inventory, or None. Applies
+        only while the market holds no inventory AND no open order of ours
+        (so a completion, a re-price beside a resting or filled leg, the
+        taker recovery and every cancel are never held). The verdict is one
+        per step, so an opening pair is held or admitted whole."""
+        g = vars(self).get("_open_gate")
+        if not isinstance(g, dict) or not g.get("hold"):
+            return None
+        inv = self._ledger["inventory"].get(market) or {}
+        if any((_dec((inv.get(s_) or {}).get("qty", "0")) or ZERO) != 0
+               for s_ in C.SIDES):
+            return None
+        if any(r.get("market") == market and r.get("state") in OPEN
+               for r in self._ledger["orders"].values()):
+            return None
+        return str(g["hold"])
+
     def _place(self, market: str, order: Mapping[str, Any],
                now: Optional[dt.datetime], report: Dict[str, Any],
                defer: Optional[List[Any]] = None) -> None:
@@ -4848,6 +5040,13 @@ class Btc5mExecutor:
                 except Exception:                              # noqa: BLE001
                     pass
 
+        #: OPENING CANDIDATE GATES (default off: one attribute read). The
+        #: backstop for every path that could start a window's inventory;
+        #: it only refuses.
+        if vars(self).get("_open_gate") is not None:
+            _oh = self._open_gate_hold(market)
+            if _oh:
+                return refuse(_oh)
         #: THE CROSSING PERMISSION, computed here and nowhere else. A
         #: maker order never reaches any of this. Held inventory comes
         #: from our OWN ledger so the first leg's cost cannot be supplied
@@ -5810,6 +6009,10 @@ class Btc5mExecutor:
         (L5_BTC5M_VALUATION_SETTLE_FILTER); it is handed to the dynamic
         accumulation arm only, and only when given."""
         now = self._now()
+        #: the opening-gate verdict never outlives its step
+        self._open_gate = None
+        #: OPENING ATTRIBUTION (log only; default off: None -> no key)
+        self._oa_on = _MH().open_candidate_doc() is not None
         #: logging only: the id every evidence line of this step carries
         self._step_id = next_step_id() if submit_evidence_log_on() else None
         #: STEP ACCOUNT SNAPSHOT: every step starts without one; it is armed
@@ -5847,6 +6050,13 @@ class Btc5mExecutor:
                 if _lr is not None:
                     report["latency"] = _lr
             report["arming_refusal"] = self.arming_refusal(market, now)
+            if self._oa_on and self._ledger_ok and isinstance(market, str):
+                #: reporting only; it can never fail or alter a step
+                try:
+                    report["open_attr"] = self._open_attr(
+                        market, now, t_in_window_s, report)
+                except Exception as exc:                       # noqa: BLE001
+                    report["open_attr"] = {"error": type(exc).__name__}
             if self._ledger_ok:
                 report["inventory"] = self.inventory(market)
                 report["exposure"]["btc5m"] = C.exposure(
@@ -5884,6 +6094,24 @@ class Btc5mExecutor:
         # 1. the venue's word on our orders, before anything is decided
         report["fills"].extend(self.poll()["fills"])
         self._step_book = book
+        #: OPENING CANDIDATE GATES (L5_BTC5M_OPEN_MIN_DELAY_S /
+        #: L5_BTC5M_OPEN_MAX_SPREAD_TICKS; default off -> None, nothing
+        #: reported): this step's verdict, from the step's own start time
+        #: and pricing book, read by `_open_gate_hold`. It can only HOLD.
+        _ogc = _MH().open_gate_config()
+        if _ogc is not None:
+            self._open_gate = _MH().open_gate(_ogc, t_in_window_s, book)
+            if self._open_gate is not None:
+                report["open_gate"] = dict(self._open_gate)
+        #: PATIENT MAKER / MOVE FROM FILL (default off: two env reads):
+        #: remember, in memory, the step that first sees the first fill
+        if (_MH().open_patient_wait_s() is not None
+                or _MH().open_move_from_fill_on()):
+            try:
+                self._open_fill_note(market, t_in_window_s, book)
+            except Exception:                                  # noqa: BLE001
+                #: no reference = no early trigger (never the old rule)
+                pass
         #: the step's model probability, read only by the default-OFF
         #: loss-cap completion (L5_BTC5M_LOSSCAP_COMPLETION)
         self._step_p = (p_up, p_age_s)
@@ -8109,6 +8337,31 @@ class Btc5mExecutor:
             if any(self._ledger["orders"][c_].get("state") in OPEN
                    for c_, _r in light_rest):
                 return out("CANCEL_PENDING", hold=True)
+            if (MH.fb_fast_confirm_on()
+                    and not getattr(self, "_fb_reentered", False)
+                    and self._ledger_ok and not self.halted_reason
+                    and self._ledger.get("halt_kind") != HALT_WRITE):
+                #: FAST CANCEL CONFIRM (L5_BTC5M_FB_FAST_CANCEL_CONFIRM=ON;
+                #: default off): every light-side cancel was just CONFIRMED
+                #: terminal by its exact-id read (never assumed), the ledger
+                #: is saved and healthy. The step is re-entered ONCE on state
+                #: re-derived from the ledger (a racing fill re-sizes or
+                #: closes the gap); every gate above and in `_place` runs
+                #: again, on the reservation as it now stands.
+                try:
+                    _sync = self.sync_reservation()
+                except Exception as exc:                       # noqa: BLE001
+                    _sync = {"ok": False, "reason": type(exc).__name__}
+                self._fb_reentered = True
+                try:
+                    res2 = self._mh_fallback_step(
+                        market, now, t_in_window_s, report, loss_room_usd)
+                finally:
+                    self._fb_reentered = False
+                res2["fast_cancel_confirm"] = {
+                    "path": "LATER_STEP_READ", "reservation_sync_ok": bool(
+                        isinstance(_sync, Mapping) and _sync.get("ok"))}
+                return res2
             return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
         attempts = max([int((r.get("mh_fallback") or {}).get("attempt") or 0)
                         for _c, r in fb] or [0])
@@ -8162,9 +8415,27 @@ class Btc5mExecutor:
             _rpx = [x for x in (_dec(r.get("ww_ref_bid")) for c_, r in rows
                                 if c_ in opening and r.get("side") == lt)
                     if x is not None]
+        #: PATIENT MAKER / MOVE FROM FILL (default off: `_tcfg` is `mcfg`
+        #: and `_rpx` untouched). The wait replaces fb_wait_s; the move is
+        #: measured from the missing side's best bid at the first fill, or
+        #: not at all. Every cost check, cap and limit below is unchanged.
+        _pw, _mff = MH.open_patient_wait_s(), MH.open_move_from_fill_on()
+        _tcfg = mcfg
+        if _pw is not None or _mff:
+            _fr = self._open_fill_ref(market) or {}
+            _frb = _fr.get("bid") if _fr.get("light") == lt else None
+            _tcfg, _rpx = MH.patient_trigger_inputs(
+                mcfg, _rpx, wait_s=_pw, move_from_fill=_mff,
+                fill_ref_bid=_frb)
+            tr["patient"] = {
+                "wait_s": _pw, "move_from_fill": _mff,
+                "fill_ref_bid": None if _frb is None else _s(_frb),
+                "fill_seen_t": (None if _fr.get("t") is None
+                                else _s(_fr["t"]))}
         trig, tdoc = MH.fallback_trigger(
-            cfg=mcfg, book=bk, light=lt, elapsed_s=elapsed, resting_px=_rpx)
+            cfg=_tcfg, book=bk, light=lt, elapsed_s=elapsed, resting_px=_rpx)
         if (mcfg.get("open_states") and not trig
+                and _pw is None and not _mff
                 and not mcfg.get("seed_open_recovery")):
             #: RAPID RECOVERY: evaluated on the confirmed opening fill itself
             trig = True
@@ -8276,6 +8547,17 @@ class Btc5mExecutor:
                     report["cancelled"].append(res)
                     cs[c_] = ("CONFIRMED_TERMINAL" if res.get("terminal")
                               else "PENDING")
+                    if (cs[c_] == "PENDING" and MH.fb_fast_confirm_on()
+                            and not res.get("read_error")):
+                        #: FAST CANCEL CONFIRM (default off): ONE more
+                        #: exact-id read of this order, no more. Only the
+                        #: venue's terminal word confirms; anything else
+                        #: stays PENDING and nothing crosses this step.
+                        r2 = self._read(c_, report["fills"])
+                        tr.setdefault("light_cancel_second_read", {})[c_] = \
+                            bool(r2.get("terminal"))
+                        if r2.get("ok") and r2.get("terminal"):
+                            cs[c_] = "CONFIRMED_TERMINAL"
             tr["light_cancel"] = cs
             self._refresh_halt()
             self._save_or_halt()
@@ -9912,6 +10194,7 @@ class Btc5mExecutor:
         left = list(want)
         cancelled = []
         _mt = _LAT().reprice_min_ticks()
+        _pwait = _MH().open_patient_wait_s()
         _sc = {"ok": bool(mine), "fills0": len(report["fills"])}
         #: OPENING SIBLING RESYNC (L5_BTC5M_OPEN_SIBLING_RESYNC=ON only)
         _rsync = None
@@ -9940,6 +10223,24 @@ class Btc5mExecutor:
                     tr.setdefault("reprice_suppressed", []).append({
                         "side": r.get("side"), "resting_px": r.get("price"),
                         "wanted_px": str(hit["price"]), "min_ticks": _mt})
+            if (hit is None and _pwait is not None and r.get("open_pair")
+                    and not r.get("cancel_requested")):
+                #: PATIENT MAKER (default off): inside the patient wait the
+                #: opening's missing leg keeps its ORIGINAL price and queue
+                #: position instead of an UPWARD re-price. The cheaper,
+                #: already-checked resting order stays; the wanted leg of
+                #: that side is dropped, so the leg never has two orders.
+                _pel = self._open_patient_elapsed(market, r.get("side"),
+                                                  t_in_window_s)
+                hit = next((w for w in left if w["side"] == r.get("side")
+                            and _MH().patient_keep(
+                                r.get("price"), rem, w["price"], w["qty"],
+                                _pel, _pwait)), None)
+                if hit is not None:
+                    tr.setdefault("patient_kept", []).append({
+                        "side": r.get("side"), "resting_px": r.get("price"),
+                        "wanted_px": str(hit["price"]),
+                        "elapsed_s": _s(_pel), "wait_s": _pwait})
             if _rsync is not None and coid == _rsync.get("withdraw"):
                 hit = None                   # withdrawn, re-proposed together
             if hit is not None:
@@ -9992,6 +10293,25 @@ class Btc5mExecutor:
         if others:
             tr["why"] = "ONE_OUTSTANDING_ORDER"
             return
+        if (vars(self).get("_open_gate") is not None
+                or _MH().open_attribution_on()):
+            #: OPENING CANDIDATE GATES (default off). Reached only with a
+            #: wanted set, nothing of this mode resting and no other order
+            #: of ours open: the opening is READY here. Held (minimum entry
+            #: delay / fresh tight spread), nothing is checked, claimed,
+            #: reserved or sent; it is re-evaluated on the next step, and
+            #: the controller's own opening cutoff is untouched.
+            _oh = self._open_gate_hold(market)
+            if st_.get("ok") and not mine and not (
+                    st_["qty"]["UP"] > ZERO or st_["qty"]["DOWN"] > ZERO
+                    or st_["fills"] or st_["pending"]):
+                tr["open_ready"] = True
+            if _oh:
+                tr["why"] = _oh
+                tr["open_held"] = dict(self._open_gate)
+                tr["placed_kinds"] = []
+                tr["placed"] = False
+                return
         #: L5_BTC5M_OPEN_FASTMOVE_SCOPE=SINGLE (default: ALL): the filter
         #: blocks only a single-side opening; a two-sided set is placed
         _fm_two_exempt = ((os.environ.get("L5_BTC5M_OPEN_FASTMOVE_SCOPE")

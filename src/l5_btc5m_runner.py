@@ -395,6 +395,28 @@ def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
         return {"winwin_set": {"error": type(exc).__name__}}
 
 
+def open_candidate_step_fields(rep: Any) -> Dict[str, Any]:
+    """OPENING CANDIDATE trace on the STEP line (L5_BTC5M_OPEN_MIN_DELAY_S,
+    L5_BTC5M_OPEN_MAX_SPREAD_TICKS, L5_BTC5M_FB_FAST_CANCEL_CONFIRM,
+    L5_BTC5M_OPEN_ATTRIBUTION). LOGGING ONLY. `open_gate` is the step's gate
+    verdict (hold reason, spread, book age), `open_attr` the per-window
+    attribution. Each is absent unless the executor wrote it, so with the
+    switches unset the STEP record is byte-identical. Never raises."""
+    try:
+        if not isinstance(rep, Mapping):
+            return {}
+        out = {k: _sle_plain(rep.get(k)) for k in ("open_gate", "open_attr")
+               if isinstance(rep.get(k), Mapping)}
+        ww = rep.get("winwin")
+        if isinstance(ww, Mapping) and ww.get("patient_kept"):
+            #: PATIENT MAKER: the missing opening leg kept at its original
+            #: price instead of an upward re-price this step
+            out["open_patient_kept"] = _sle_plain(ww.get("patient_kept"))
+        return out
+    except Exception as exc:                            # noqa: BLE001
+        return {"open_candidate": {"error": type(exc).__name__}}
+
+
 def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
     """DYNAMIC INVENTORY trace on the STEP line. LOGGING ONLY. Present only
     when L5_BTC5M_DYNAMIC_INVENTORY is ON (the executor then writes
@@ -7371,6 +7393,8 @@ class Session:
                     #: C6 LATENCY (default off): MEASURED intervals and the
                     #: event-loop wake reason; absent with the flags off
                     **LAT.step_fields(rep),
+                    #: OPENING CANDIDATE (default off: no key)
+                    **open_candidate_step_fields(rep),
                     **(LAT.event_loop_fields(self)
                        if LAT.event_loop_on() else {}),
                     #: ACCUMULATION CAMPAIGN (logging only; present only
@@ -8072,6 +8096,9 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             "p_lone_win_set": _ep.straddle_p_lone_win is not None,
             "inventory_ranking": X.inventory_ranking_enabled(),
             "taker_completion": X.taker_completion_allowed(),
+            #: OPENING CANDIDATE switches (key absent when none is set)
+            **({"open_candidate": X._MH().open_candidate_doc()}
+               if X._MH().open_candidate_doc() is not None else {}),
             "labels": ("what the executor WOULD resolve this window, "
                        "emitted before the arming gate so it is on the "
                        "record even when the lane exits at boot. "
