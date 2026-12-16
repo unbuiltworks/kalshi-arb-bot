@@ -781,3 +781,255 @@ class TestTheWholeSwitchSet:
                        setup=lambda s_: setattr(s_, "doc", MH.open_candidate_doc()))
         assert sim.doc["inert"] == {} and sim.doc["invalid"] == []
         assert sim.doc["open_patient_wait_s"] == 30 and sim.doc["open_move_from_fill"] is True
+
+
+# ====================================================================
+# 3. BOOK FRESHNESS: quiet-but-healthy vs disconnected vs gapped
+# ====================================================================
+from src import l5_live_safety as SAFE                      # noqa: E402
+from src import l5_pmus_auth_book as AB                     # noqa: E402
+
+SLUG = "cpc-btc-updown-5m-2026-12-16-1910z"
+
+
+def _frame(bid, ask, slug=SLUG):
+    return {"marketData": {"marketSlug": slug, "state": "MARKET_STATE_OPEN",
+                           "bids": [{"px": {"value": bid}, "qty": "100"}],
+                           "offers": [{"px": {"value": ask}, "qty": "100"}]}}
+
+
+class TestStreamLivenessEvidence:
+    """What the authenticated stream itself can say (src/l5_pmus_auth_book.py `_liveness`)."""
+
+    def book(self):
+        t = [1000.0]
+        ab = AB.AuthBook(clock=lambda: t[0], window_s=300)
+        ab.connected, ab.conn_t = True, 990.0
+        ab.state[SLUG] = {"bid": "0.48", "bid_qty": "100", "ask": "0.50", "ask_qty": "100",
+                          "both_sides_served": True, "trades": [], "book_updates": 7,
+                          "bbo_history": [{"t": 995.0}], "market_state": "MARKET_STATE_OPEN"}
+        ab.last_frame_t, ab.slug_frame_t[SLUG] = 995.0, 995.0
+        return ab, t
+
+    def test_the_existing_keys_are_unchanged(self):
+        ab, t = self.book()
+        s = ab.snapshot(SLUG)
+        assert (s["bid"], s["ask"], s["stream_age_s"], s["book_updates"], s["source"]) == (
+            "0.48", "0.50", 5.0, 7, "authenticated_ws")
+
+    def test_a_frame_of_any_kind_is_liveness_a_book_change_is_not_needed(self):
+        ab, t = self.book()
+        #: a heartbeat, then another market's book: the socket is alive although THIS book did not change
+        t[0] = 1003.0
+        ab.ingest({"heartbeat": {}}, 1002.9)
+        s = ab.snapshot(SLUG)
+        assert s["stream_age_s"] == pytest.approx(0.1) and s["book_change_age_s"] == 8.0
+        assert s["slug_frame_age_s"] == 8.0 and s["connected"] is True and s["gap_suspected"] is False
+        assert s["conn_age_s"] == 13.0
+
+    def test_a_silent_socket_has_no_liveness_signal(self):
+        """Nothing arrives: the only thing that changes is the age. (No ping/pong or sequence evidence is
+        exposed; the socket is replaced by STALL_S, not sooner.)"""
+        ab, t = self.book()
+        t[0] = 1001.5
+        s = ab.snapshot(SLUG)
+        assert s["stream_age_s"] == 6.5 and s["connected"] is True and s["gap_suspected"] is False
+        assert AB.STALL_S == 10.0
+
+    def test_disconnected_gives_no_snapshot(self):
+        ab, t = self.book()
+        ab.connected = False
+        assert ab.snapshot(SLUG) is None
+        #: and a reconnect never serves the previous socket's top of book
+        ab.connected = True
+        ab.drop_books()
+        assert ab.snapshot(SLUG) is None
+
+    def test_a_draining_backlog_is_a_suspected_gap(self):
+        ab, t = self.book()
+        iso = dt.datetime.fromtimestamp(996.0, UTC).isoformat().replace("+00:00", "Z")
+        ab.state[SLUG]["trades"] = [{"t": 999.5, "trade_time": iso}]        # received 3.5 s after it happened
+        assert ab.snapshot(SLUG)["gap_suspected"] is True
+        iso = dt.datetime.fromtimestamp(999.45, UTC).isoformat().replace("+00:00", "Z")
+        ab.state[SLUG]["trades"] = [{"t": 999.5, "trade_time": iso}]
+        assert ab.snapshot(SLUG)["gap_suspected"] is False
+        #: an old late print (before the look-back) no longer marks the stream
+        iso = dt.datetime.fromtimestamp(980.0, UTC).isoformat().replace("+00:00", "Z")
+        ab.state[SLUG]["trades"] = [{"t": 985.0, "trade_time": iso}]
+        assert ab.snapshot(SLUG)["gap_suspected"] is False
+
+
+class TestBookFreshnessRule:
+    B1 = D("1")
+
+    def bk(self, age, pub=("0.48", "0.50", "0.2"), **fr):
+        f = {"connected": True, "gap_suspected": False, "conn_age_s": 30, "slug_frame_age_s": age,
+             "book_change_age_s": 9.0, "public": dict(zip(("bid", "ask", "age_s"), pub))}
+        f.update(fr)
+        return {"bid": "0.48", "ask": "0.50", "age_s": age, "freshness": f}
+
+    def v(self, book, quiet=True):
+        return MH.book_freshness(book, self.B1, quiet_confirm=quiet)
+
+    def test_the_quiet_ceiling_is_the_existing_pricing_bound(self):
+        assert MH.OPEN_BOOK_QUIET_MAX_AGE_S == SAFE.AUTH_PRICING_MAX_STREAM_AGE_S == D("2.0")
+        assert MH.OPEN_BOOK_QUIET_MAX_AGE_S <= MH.OPEN_BOOK_AGE_RANGE[1]
+
+    def test_a_frame_within_the_bound_is_fresh_whatever_the_book_change_age(self):
+        r = self.v(self.bk(0.4))
+        assert r["fresh"] and r["why"] == "FRAME" and r["book_change_age_s"] == "9.0"
+        assert self.v(self.bk(1.0))["why"] == "FRAME"
+
+    def test_quiet_and_healthy_is_fresh_only_with_an_agreeing_fresh_confirm(self):
+        r = self.v(self.bk(1.6))
+        assert r["fresh"] and r["why"] == "QUIET_CONFIRMED"
+        #: the switch off: exactly the strict rule
+        r = self.v(self.bk(1.6), quiet=False)
+        assert not r["fresh"] and r["why"] == "NO_FRAME_WITHIN_BOUND"
+        #: the confirm disagrees by a tick, is itself old, or is missing
+        assert self.v(self.bk(1.6, pub=("0.47", "0.50", "0.2")))["why"] == "QUIET_CONFIRM_DISAGREES"
+        assert self.v(self.bk(1.6, pub=("0.48", "0.51", "0.2")))["why"] == "QUIET_CONFIRM_DISAGREES"
+        assert self.v(self.bk(1.6, pub=("0.48", "0.50", "1.2")))["why"] == "QUIET_NO_FRESH_CONFIRM"
+        assert self.v(self.bk(1.6, pub=(None, None, None)))["why"] == "QUIET_NO_FRESH_CONFIRM"
+        assert self.v(self.bk(1.6, pub=("0.48", "0.50", None)))["why"] == "QUIET_NO_FRESH_CONFIRM"
+
+    def test_silent_past_the_pricing_bound_is_stale_even_when_confirmed(self):
+        for age in (2.01, 3.0, 9.0):
+            r = self.v(self.bk(age))
+            assert not r["fresh"] and r["why"] == "SILENT_TOO_LONG"
+
+    def test_disconnected_is_stale_at_any_age(self):
+        for age in (0.1, 1.6):
+            r = self.v(self.bk(age, connected=False))
+            assert not r["fresh"] and r["why"] == "DISCONNECTED"
+
+    def test_gapped_is_stale_at_any_age(self):
+        for age in (0.1, 1.6):
+            r = self.v(self.bk(age, gap_suspected=True))
+            assert not r["fresh"] and r["why"] == "GAP_SUSPECTED"
+
+    def test_quiet_without_explicit_liveness_is_not_confirmed(self):
+        assert self.v(self.bk(1.6, connected=None))["why"] == "QUIET_LIVENESS_UNPROVEN"
+        assert self.v(self.bk(1.6, gap_suspected=None))["why"] == "QUIET_LIVENESS_UNPROVEN"
+        #: no stream evidence at all (another book source): the age rule alone, never the quiet path
+        plain = {"bid": "0.48", "ask": "0.50", "age_s": 1.6}
+        assert self.v(plain)["why"] == "NO_FRAME_WITHIN_BOUND" and self.v(plain)["evidence"] == "AGE_ONLY"
+        assert self.v(dict(plain, age_s=0.3))["fresh"]
+
+    def test_unreadable_age(self):
+        for age in (None, "x", -1):
+            assert self.v(self.bk(age))["why"] == "AGE_UNREADABLE"
+
+    def gate(self, book, quiet="ON"):
+        cfg = MH.open_gate_config({OC.SPREAD: "2", OC.AGE: "1", MH.OPEN_BOOK_QUIET_CONFIRM_ENV: quiet})
+        return MH.open_gate(cfg, 10, book)
+
+    def test_the_gate(self):
+        assert self.gate(self.bk(0.3))["hold"] is None
+        g = self.gate(self.bk(1.6))
+        assert g["hold"] is None and g["freshness"]["why"] == "QUIET_CONFIRMED"
+        assert self.gate(self.bk(1.6), quiet="")["hold"] == MH.HELD_STALE
+        assert self.gate(self.bk(1.6, connected=False))["hold"] == MH.HELD_STALE
+        assert self.gate(self.bk(0.2, gap_suspected=True))["hold"] == MH.HELD_STALE
+        assert self.gate(self.bk(2.5))["hold"] == MH.HELD_STALE
+        assert self.gate({"bid": None, "ask": None, "age_s": 0.1})["hold"] == MH.HELD_BOOK
+        #: a wide quiet-confirmed book is still judged on its spread
+        wide = dict(self.bk(1.6, pub=("0.44", "0.52", "0.2")), bid="0.44", ask="0.52")
+        assert self.gate(wide)["hold"] == MH.HELD_SPREAD
+
+    def test_the_switch(self):
+        assert MH.open_gate_config({OC.SPREAD: "2"})["quiet_confirm"] is False
+        assert MH.open_gate_config({OC.SPREAD: "2", MH.OPEN_BOOK_QUIET_CONFIRM_ENV: "ON"})["quiet_confirm"]
+        c = MH.open_gate_config({OC.SPREAD: "2", MH.OPEN_BOOK_QUIET_CONFIRM_ENV: "on"})
+        assert c["quiet_confirm"] is False and MH.OPEN_BOOK_QUIET_CONFIRM_ENV in c["invalid"]
+        #: without the spread gate it is inert, and says so
+        assert MH.open_gate_config({MH.OPEN_BOOK_QUIET_CONFIRM_ENV: "ON"}) is None
+        d = MH.open_candidate_doc({MH.OPEN_BOOK_QUIET_CONFIRM_ENV: "ON"})
+        assert MH.OPEN_BOOK_QUIET_CONFIRM_ENV in d["inert"] and d["open_book_quiet_confirm"] is False
+
+
+class TestFreshnessThroughTheSession:
+    """The runner carries the stream's evidence to the gate; production configuration, real proposer."""
+
+    ENV = dict(ALL, **{OC.SPREAD: "2", OC.AGE: "1"})
+
+    def run(self, tmp_path, mp, auth, env=None, rows=None):
+        def setup(sim):
+            real = sim.venue.ws_book.snapshot
+
+            def snapshot(slug):
+                s = dict(real(slug))
+                s.update(auth(sim._t()))
+                return s
+            sim.venue.ws_book.snapshot = snapshot
+        return prod_run(tmp_path, mp, rows or [(0.0, "0.4800", "0.5000")], dict(self.ENV, **(env or {})),
+                        fill_at=[], setup=setup)
+
+    def held(self, sim):
+        return [(s["t_in_window_s"], s["open_gate"]["hold"], (s["open_gate"].get("freshness") or {}).get("why"))
+                for s in steps(sim) if (s.get("open_gate") or {}).get("hold")]
+
+    def first_send(self, sim):
+        return next((e[1] for e in sim.ev if e[0] == "SEND"), None)
+
+    HEALTHY = {"connected": True, "gap_suspected": False, "conn_age_s": 60}
+
+    def test_a_busy_healthy_stream_opens_at_once(self, tmp_path, monkeypatch):
+        sim = self.run(tmp_path, monkeypatch, lambda t: dict(self.HEALTHY, stream_age_s="0.05"))
+        assert self.first_send(sim) == 0.0 and self.held(sim) == []
+
+    def test_a_quiet_healthy_stream_is_held_stale_without_the_confirm(self, tmp_path, monkeypatch):
+        """The builder's concern, reproduced: last frame 1.5 s ago on a healthy socket, bound 1 s."""
+        sim = self.run(tmp_path, monkeypatch,
+                       lambda t: dict(self.HEALTHY, stream_age_s="1.5" if t < 20 else "0.05"))
+        h = self.held(sim)
+        assert h and {x[1] for x in h} == {MH.HELD_STALE} and {x[2] for x in h} == {"NO_FRAME_WITHIN_BOUND"}
+        assert self.first_send(sim) >= 20.0
+
+    def test_a_quiet_healthy_stream_opens_with_the_confirm(self, tmp_path, monkeypatch):
+        sim = self.run(tmp_path, monkeypatch, lambda t: dict(self.HEALTHY, stream_age_s="1.5"),
+                       {MH.OPEN_BOOK_QUIET_CONFIRM_ENV: "ON"})
+        assert self.first_send(sim) == 0.0 and self.held(sim) == []
+        g = [s["open_gate"] for s in steps(sim) if s.get("open_gate")][0]
+        assert g["freshness"]["why"] == "QUIET_CONFIRMED" and g["freshness"]["public"]["bid"] == "0.4800"
+        assert sim.live_max[0] <= 2 and sim.open_dupes == []
+
+    @pytest.mark.parametrize("bad,why", [
+        ({"connected": False}, "DISCONNECTED"), ({"gap_suspected": True}, "GAP_SUSPECTED")])
+    def test_a_disconnected_or_gapped_stream_never_opens(self, tmp_path, monkeypatch, bad, why):
+        for age in ("0.05", "1.5"):
+            sim = self.run(tmp_path, monkeypatch, lambda t: dict(self.HEALTHY, stream_age_s=age, **bad),
+                           {MH.OPEN_BOOK_QUIET_CONFIRM_ENV: "ON"})
+            assert sim.ev == [] and {x[2] for x in self.held(sim)} == {why}
+
+    def test_silent_past_two_seconds_has_no_price_at_all(self, tmp_path, monkeypatch):
+        """Unchanged upstream rule: the step is given no price (AUTH_BOOK_STALE), confirm or not."""
+        sim = self.run(tmp_path, monkeypatch, lambda t: dict(self.HEALTHY, stream_age_s="2.5"),
+                       {MH.OPEN_BOOK_QUIET_CONFIRM_ENV: "ON"})
+        assert sim.ev == []
+        assert {x[1] for x in self.held(sim)} <= {MH.HELD_BOOK, MH.HELD_STALE}
+
+    def test_the_confirm_disagreeing_holds(self, tmp_path, monkeypatch):
+        """The stream says 0.48/0.50, the public record read in the same step says 0.49/0.51."""
+        def setup(sim_):
+            real_pub = sim_.session.book_fn
+            sim_.session.book_fn = lambda m: dict(real_pub(m), bid=D("0.49"), ask=D("0.51"))
+            real = sim_.venue.ws_book.snapshot
+            sim_.venue.ws_book.snapshot = lambda slug: dict(
+                real(slug), **dict(self.HEALTHY, stream_age_s="1.5", bid="0.48", ask="0.50"))
+        sim = prod_run(tmp_path, monkeypatch, [(0.0, "0.4800", "0.5000")],
+                       dict(self.ENV, **{MH.OPEN_BOOK_QUIET_CONFIRM_ENV: "ON"}), fill_at=[], setup=setup)
+        assert sim.ev == [] and {x[2] for x in self.held(sim)} == {"QUIET_CONFIRM_DISAGREES"}
+
+    def test_with_the_spread_gate_off_the_step_book_carries_no_evidence(self, tmp_path, monkeypatch):
+        seen = []
+
+        def setup(sim):
+            real = sim.ex.step
+
+            def step(**kw):
+                seen.append("freshness" in kw["book"])
+                return real(**kw)
+            sim.ex.step = step
+        prod_run(tmp_path, monkeypatch, FLAT, dict(LATS, **CAND), fill_at=[], setup=setup)
+        assert seen and not any(seen)

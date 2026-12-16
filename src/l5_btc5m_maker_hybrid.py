@@ -1388,6 +1388,11 @@ def cycle_taker_plan(*, cfg: Mapping[str, Any], book: Any, qty: Mapping[str, D],
 #                                   is re-evaluated on the next step, until the controller's own opening cutoff.
 #   L5_BTC5M_OPEN_MAX_BOOK_AGE_S    seconds, 0.2..3.0; the freshness bound of the spread gate (only read with
 #                                   it). Unset: 3.0, the bound a crossing order's book already has to meet.
+#   L5_BTC5M_OPEN_BOOK_QUIET_CONFIRM exact "ON" (only read with the spread gate): a QUIET but healthy stream (no
+#                                   frame within the bound, yet connected, no gap, last frame within the 2.0 s
+#                                   every maker price already needs) counts as fresh when the public record read
+#                                   in the same step, itself within the bound, shows the same best bid and ask.
+#                                   Off: a frame within the bound, or the opening is held. See `book_freshness`.
 #   L5_BTC5M_FB_FAST_CANCEL_CONFIRM exact "ON": in the opening taker recovery, a light-leg cancel that a later
 #                                   step's exact-id read CONFIRMS terminal is re-evaluated in that same step
 #                                   (one re-entry on re-derived state) instead of the next one.
@@ -1420,6 +1425,11 @@ FB_FAST_CONFIRM_ENV = "L5_BTC5M_FB_FAST_CANCEL_CONFIRM"
 OPEN_ATTRIBUTION_ENV = "L5_BTC5M_OPEN_ATTRIBUTION"
 OPEN_PATIENT_WAIT_ENV = "L5_BTC5M_OPEN_PATIENT_WAIT_S"
 OPEN_MOVE_FROM_FILL_ENV = "L5_BTC5M_OPEN_MOVE_FROM_FILL"
+#: exact "ON" (default off; only read with the spread gate): see `book_freshness`
+OPEN_BOOK_QUIET_CONFIRM_ENV = "L5_BTC5M_OPEN_BOOK_QUIET_CONFIRM"
+#: a quiet stream is never confirmed past this last-frame age: the bound every maker price already has to meet
+#: (SAFE.AUTH_PRICING_MAX_STREAM_AGE_S; a test pins the two together)
+OPEN_BOOK_QUIET_MAX_AGE_S = D("2.0")
 OPEN_PATIENT_WAIT_MAX_S = 90
 OPEN_MIN_DELAY_MAX_S = D("30")
 OPEN_MAX_SPREAD_RANGE = (1, 20)
@@ -1532,7 +1542,11 @@ def open_gate_config(env: Optional[Mapping[str, str]] = None) -> Optional[Dict[s
             age = v
     if delay == 0 and spread is None and not invalid:
         return None
-    return {"min_delay_s": delay, "max_spread_ticks": spread, "max_book_age_s": age, "invalid": invalid}
+    raw_q = env.get(OPEN_BOOK_QUIET_CONFIRM_ENV) or ""
+    if raw_q not in ("", "ON"):
+        invalid.append(OPEN_BOOK_QUIET_CONFIRM_ENV)
+    return {"min_delay_s": delay, "max_spread_ticks": spread, "max_book_age_s": age, "invalid": invalid,
+            "quiet_confirm": spread is not None and raw_q == "ON"}
 
 
 def spread_ticks(book: Any) -> Optional[int]:
@@ -1541,6 +1555,67 @@ def spread_ticks(book: Any) -> Optional[int]:
     if qs is None:
         return None
     return int(((qs[UP]["ask"] - qs[UP]["bid"]) / CENT).to_integral_value(rounding="ROUND_CEILING"))
+
+
+def open_book_quiet_confirm_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(OPEN_BOOK_QUIET_CONFIRM_ENV) or "") == "ON"
+
+
+def book_freshness(book: Any, max_age_s: D, *, quiet_confirm: bool = False) -> Dict[str, Any]:
+    """Is the pricing book FRESH for the opening's spread gate? {"fresh": bool, "why": ..., evidence...}.
+
+    The book's `age_s` is the authenticated stream's last-FRAME age (any frame: this market, another subscribed
+    market, a print, a heartbeat) -- not the age of the last book change, so an unchanged book on a busy socket is
+    fresh. `book["freshness"]` (present only when the runner built the book from the authenticated stream with the
+    spread gate on) carries the stream's own liveness evidence and the public record read in the same step.
+
+    FRESH needs ALL of: a two-sided, uncrossed snapshot (the caller's `spread_ticks`); the stream CONNECTED and no
+    GAP suspected, wherever the evidence says (an explicit False / True refuses; evidence the source does not
+    give is not invented); and
+      * a frame of any kind within `max_age_s`  -> "FRAME"; or
+      * ONLY with L5_BTC5M_OPEN_BOOK_QUIET_CONFIRM=ON, a QUIET stream: the last frame is older than `max_age_s`
+        but within OPEN_BOOK_QUIET_MAX_AGE_S (the bound every maker price already has to meet), the evidence
+        says connected=True and gap_suspected=False EXPLICITLY, and the public record read in this same step, no
+        older than `max_age_s`, shows exactly the same best bid and ask -> "QUIET_CONFIRMED". A second,
+        independent, sub-bound read replaces the missing frame; the bound itself is not loosened.
+    Anything else is NOT fresh (the gate holds OPEN_HELD:BOOK_STALE): a disconnected, gapped, silent-too-long or
+    unconfirmed-quiet stream, and any age that cannot be read."""
+    age = _dec(book.get("age_s")) if isinstance(book, Mapping) else None
+    fr = book.get("freshness") if isinstance(book, Mapping) else None
+    fr = fr if isinstance(fr, Mapping) else None
+    doc: Dict[str, Any] = {"fresh": False, "why": None, "age_s": None if age is None else str(age),
+                           "max_age_s": str(max_age_s), "evidence": "AGE_ONLY" if fr is None else "STREAM"}
+    if fr is not None:
+        pub = fr.get("public") if isinstance(fr.get("public"), Mapping) else {}
+        doc.update(connected=fr.get("connected"), gap_suspected=fr.get("gap_suspected"),
+                   slug_frame_age_s=None if fr.get("slug_frame_age_s") is None else str(fr.get("slug_frame_age_s")),
+                   book_change_age_s=(None if fr.get("book_change_age_s") is None
+                                      else str(fr.get("book_change_age_s"))),
+                   conn_age_s=None if fr.get("conn_age_s") is None else str(fr.get("conn_age_s")),
+                   public={k: None if pub.get(k) is None else str(pub.get(k)) for k in ("bid", "ask", "age_s")})
+        if fr.get("connected") is False:
+            return dict(doc, why="DISCONNECTED")
+        if fr.get("gap_suspected") is True:
+            return dict(doc, why="GAP_SUSPECTED")
+    if age is None or age < 0:
+        return dict(doc, why="AGE_UNREADABLE")
+    if age <= max_age_s:
+        return dict(doc, fresh=True, why="FRAME")
+    if not quiet_confirm or fr is None:
+        return dict(doc, why="NO_FRAME_WITHIN_BOUND")
+    if age > OPEN_BOOK_QUIET_MAX_AGE_S:
+        return dict(doc, why="SILENT_TOO_LONG")
+    if fr.get("connected") is not True or fr.get("gap_suspected") is not False:
+        return dict(doc, why="QUIET_LIVENESS_UNPROVEN")
+    pub = fr.get("public") if isinstance(fr.get("public"), Mapping) else {}
+    pb, pa, page = _dec(pub.get("bid")), _dec(pub.get("ask")), _dec(pub.get("age_s"))
+    b, a = _dec(book.get("bid")), _dec(book.get("ask"))
+    if pb is None or pa is None or page is None or page < 0 or page > max_age_s:
+        return dict(doc, why="QUIET_NO_FRESH_CONFIRM")
+    if b is None or a is None or pb != b or pa != a:
+        return dict(doc, why="QUIET_CONFIRM_DISAGREES")
+    return dict(doc, fresh=True, why="QUIET_CONFIRMED")
 
 
 def open_gate(cfg: Optional[Mapping[str, Any]], t_in_window_s: Any, book: Any) -> Optional[Dict[str, Any]]:
@@ -1564,7 +1639,10 @@ def open_gate(cfg: Optional[Mapping[str, Any]], t_in_window_s: Any, book: Any) -
     if cfg["max_spread_ticks"] is not None:
         if sp is None:
             return dict(doc, hold=HELD_BOOK)
-        if age is None or age < 0 or age > cfg["max_book_age_s"]:
+        fv = book_freshness(book, cfg["max_book_age_s"], quiet_confirm=bool(cfg.get("quiet_confirm")))
+        if fv["evidence"] != "AGE_ONLY" or cfg.get("quiet_confirm"):
+            doc["freshness"] = fv
+        if not fv["fresh"]:
             return dict(doc, hold=HELD_STALE)
         if sp > cfg["max_spread_ticks"]:
             return dict(doc, hold=HELD_SPREAD)
@@ -1575,11 +1653,12 @@ def open_candidate_doc(env: Optional[Mapping[str, str]] = None) -> Optional[Dict
     """The boot/config line's view of these switches; None when none of them is set (the line is unchanged)."""
     env = os.environ if env is None else env
     names = (OPEN_MIN_DELAY_ENV, OPEN_MAX_SPREAD_ENV, OPEN_MAX_BOOK_AGE_ENV, FB_FAST_CONFIRM_ENV,
-             OPEN_ATTRIBUTION_ENV, OPEN_PATIENT_WAIT_ENV, OPEN_MOVE_FROM_FILL_ENV)
+             OPEN_ATTRIBUTION_ENV, OPEN_PATIENT_WAIT_ENV, OPEN_MOVE_FROM_FILL_ENV, OPEN_BOOK_QUIET_CONFIRM_ENV)
     if not any((env.get(k) or "").strip() for k in names):
         return None
     g = open_gate_config(env) or {"min_delay_s": ZERO, "max_spread_ticks": None,
-                                  "max_book_age_s": OPEN_BOOK_AGE_DEFAULT_S, "invalid": []}
+                                  "max_book_age_s": OPEN_BOOK_AGE_DEFAULT_S, "invalid": [],
+                                  "quiet_confirm": False}
     inv = list(g["invalid"])
     for k in (FB_FAST_CONFIRM_ENV, OPEN_ATTRIBUTION_ENV, OPEN_MOVE_FROM_FILL_ENV):
         if (env.get(k) or "") not in ("", "ON"):
@@ -1604,13 +1683,15 @@ def open_candidate_doc(env: Optional[Mapping[str, str]] = None) -> Optional[Dict
                        "L5_BTC5M_WW_OPEN_TAKER_RECOVERY=ON with valid terms")
     elif not fallback_on(env):
         why.append("NO_OPENING_TAKER_RECOVERY:needs %s=YES" % FALLBACK_ENV)
+    if open_book_quiet_confirm_on(env) and g["max_spread_ticks"] is None:
+        inert[OPEN_BOOK_QUIET_CONFIRM_ENV] = ["NO_SPREAD_GATE:needs %s" % OPEN_MAX_SPREAD_ENV]
     if why:
         for k, is_set in ((OPEN_PATIENT_WAIT_ENV, open_patient_wait_s(env) is not None),
                           (OPEN_MOVE_FROM_FILL_ENV, open_move_from_fill_on(env)),
                           (FB_FAST_CONFIRM_ENV, fb_fast_confirm_on(env))):
             if is_set:
                 inert[k] = list(why)
-    return {"inert": inert,
+    return {"inert": inert, "open_book_quiet_confirm": bool(g.get("quiet_confirm")),
             "open_min_delay_s": str(g["min_delay_s"]), "open_max_spread_ticks": g["max_spread_ticks"],
             "open_max_book_age_s": str(g["max_book_age_s"]) if g["max_spread_ticks"] is not None else None,
             "fb_fast_cancel_confirm": fb_fast_confirm_on(env), "open_attribution": open_attribution_on(env),

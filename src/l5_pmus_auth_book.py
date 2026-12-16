@@ -123,6 +123,8 @@ def wanted_slugs(now: Optional[float] = None, lead_s: float = LEAD_S) -> List[st
 #: is slow. Two such bursts appeared in 8 recorded windows; outside them the
 #: median lag was 0.0s and the p90 0.1s.
 GAP_LAG_S = 1.0
+#: how far back `snapshot`'s `gap_suspected` looks (receipt time)
+GAP_RECENT_S = 10.0
 
 
 def parse_venue_time(v: Any) -> Optional[float]:
@@ -443,11 +445,60 @@ class AuthBook:
                     "book_updates": s.get("book_updates"),
                     "market_state": s.get("market_state"),
                     "source": "authenticated_ws",
+                    #: LIVENESS EVIDENCE (additive, read-only; nothing
+                    #: above changed). See `liveness`.
+                    **self._liveness(slug, s, hist, now),
                     #: present only while L5_BTC5M_TAKER_OPEN keeps them
                     **({"bid_levels": [list(r) for r in s["bid_levels"]],
                         "ask_levels": [list(r) for r in s["ask_levels"]]}
                        if s.get("bid_levels") and s.get("ask_levels")
                        else {})}
+
+    def _liveness(self, slug: str, s: Dict[str, Any], hist: List[dict],
+                  now: float) -> Dict[str, Any]:
+        """What this socket itself knows about whether `slug`'s book is
+        LIVE, apart from whether it changed. Caller holds the lock.
+
+          connected            the receive loop is on an open socket
+          conn_age_s           age of this connection (a new one starts
+                               from the venue's full snapshot)
+          stream_age_s         (existing key) age of the last frame of ANY
+                               kind on the socket: this market's book or
+                               state, another subscribed market's, a trade
+                               print, a venue heartbeat or control frame
+          slug_frame_age_s     age of the last market frame for THIS slug
+                               on this connection
+          book_change_age_s    age of the last top-of-book CHANGE
+          gap_suspected        a print received in the last
+                               GAP_RECENT_S arrived more than GAP_LAG_S
+                               after the venue's own timestamp on it: a
+                               reconnect backlog is draining, so the book
+                               may be behind although frames are arriving
+        The venue's frames carry no sequence number this client reads, and
+        the socket is silent when nothing changes anywhere: there is NO
+        signal here that separates "quiet and healthy" from "silently
+        stalled" faster than the next frame (the library's protocol ping
+        runs every ~20 s, an application heartbeat only after 20 s idle,
+        STALL_S replaces a silent socket after 10 s)."""
+        gap = False
+        for r in reversed(s.get("trades") or ()):
+            t = r.get("t")
+            if t is None or now - float(t) > GAP_RECENT_S:
+                break
+            src = parse_venue_time(r.get("trade_time"))
+            if src is not None and float(t) - src > GAP_LAG_S:
+                gap = True
+                break
+        sf = self.slug_frame_t.get(slug)
+        ct = hist[-1].get("t") if hist else None
+        return {"connected": bool(self.connected),
+                "conn_age_s": (round(now - self.conn_t, 3)
+                               if self.conn_t is not None else None),
+                "slug_frame_age_s": (round(now - sf, 3)
+                                     if sf is not None else None),
+                "book_change_age_s": (round(now - float(ct), 3)
+                                      if ct is not None else None),
+                "gap_suspected": gap}
 
     def trades(self, slug: str) -> List[dict]:
         """A copy of the rolling trade prints for one slug.

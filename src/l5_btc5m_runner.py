@@ -2021,6 +2021,8 @@ def step_book(book: Mapping[str, Any],
                            "ask_shares": sized.get("ask_shares")}
     for k in (VC.BOOK_MIN_QTY, VC.BOOK_TICK, VC.BOOK_FEE,
               "auth_bid", "auth_ask", "price_source",
+              #: present only with the opening spread gate on
+              "freshness",
               #: present only under L5_BTC5M_TAKER_OPEN=YES (with_ladder)
               "ask_rungs"):
         if k in book:
@@ -2046,6 +2048,21 @@ def auth_priced_book(public: Mapping[str, Any], auth: Mapping[str, Any],
                    age_s=_dec(aq.get("stream_age_s")),
                    auth_bid=aq["bid"], auth_ask=aq["ask"],
                    price_source="AUTH_WS")
+        _ogc = X._MH().open_gate_config()
+        if _ogc is not None and _ogc.get("max_spread_ticks") is not None:
+            #: OPENING SPREAD GATE on (default off: key absent, the book
+            #: is byte-identical): the stream's own liveness evidence and
+            #: the public record just read, for `MH.book_freshness`.
+            #: Evidence only -- no price is taken from the public record.
+            out["freshness"] = {
+                "connected": auth.get("connected"),
+                "gap_suspected": auth.get("gap_suspected"),
+                "conn_age_s": auth.get("conn_age_s"),
+                "slug_frame_age_s": auth.get("slug_frame_age_s"),
+                "book_change_age_s": auth.get("book_change_age_s"),
+                "public": {"bid": (public or {}).get("bid"),
+                           "ask": (public or {}).get("ask"),
+                           "age_s": (public or {}).get("age_s")}}
         sized = SAFE.depth_for_pricing(
             book=None, auth=auth,
             public={"bid": aq["bid"], "ask": aq["ask"],
@@ -7591,6 +7608,14 @@ class Session:
                   "stream_age_s", "market_state", "source"):
             v = snap.get(k)
             out[k] = None if v is None else str(v)
+        _ogc = X._MH().open_gate_config()
+        if _ogc is not None and _ogc.get("max_spread_ticks") is not None:
+            #: OPENING SPREAD GATE on (default off: no key added): the
+            #: stream's liveness evidence, as given (booleans kept)
+            for k in ("connected", "gap_suspected", "conn_age_s",
+                      "slug_frame_age_s", "book_change_age_s"):
+                if k in snap:
+                    out[k] = snap.get(k)
         return out
 
     def fees(self) -> Dict[str, Any]:
