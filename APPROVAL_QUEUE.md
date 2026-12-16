@@ -1,4 +1,24 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 00:46Z (12-16)
+# Owner approval queue (consolidated) — updated 2026-12-16 03:00Z
+
+## Current state (2026-12-16 03:00Z) — all BTC5m trading DISARMED; corrected Win-Win package ready for owner approval; Sports locked
+
+- Reference campaign btc5m-ref-20261216-0050z (seed controller, a6ab5825, maker-only): stopped on owner instruction, disarmed 02:06:49Z, 0 open orders, all windows venue-settled. LIVE VENUE-SETTLED +0.3169 over 16 windows, fees 0. 13 completed-opening windows +0.9619; 3 one-legged openings (01:15Z, 01:40Z, 02:00Z) -0.6450. UTC-day total incl. C104 (+0.0142): +0.3311, lane and publisher agree.
+- Root cause (seed controller): the light-side completion price is capped from the heavy side's average cost against the pair target; the adaptive-completion evaluator is advisory on this lane and never places; the two existing completion switches act only before the initial pair. So complements are under-priced after the opening and a one-legged opening is never recovered.
+- Correction branch dev/l5-btc5m-completion-payoff @ b73dbd5fce1869f4111b7716fe4db30a8823f9db (base a6ab5825; NOT deployed). All default-off:
+  - L5_BTC5M_WW_COMPLETION_PAYOFF (ON | ACCUMULATION): maker-only completion priced from the whole-position payoff under either outcome; never above the bid; accumulation class never locks a loss and keeps the highest locked floor; recovery class (one-legged opening only) bounded by the existing 0.05 completion loss budget.
+  - L5_BTC5M_WW_OPEN_TAKER_RECOVERY=ON with _PAIR_CAP (all-in incl. fee, 0.80..1.20), _MAX_LOSS_USD (<= 0.10, cent grid, no default), optional _WAIT_S (20), _MOVE_TICKS (3), _DEADLINE_S (120), _MAX_ORDERS (1): reuses the existing hybrid opening fallback step for the seed controller; price-protected limit order; only to complete the opening core; needs the envelope taker grant; all limits, reservation and pre-send checks unchanged.
+  - Arming-package generator flags --ww-open-taker-* / --ww-completion-payoff (grant validated through the lane's own parser).
+- Regression on b73dbd5f: see the line below (filled when the run finishes).
+- Trial package (offline, nothing staged): cap 1.15, allowance 0.08, wait 20 s or 3-tick move, 1 taker order/window, completion payoff ON; readiness READY, no blockers; dollar limits byte-identical; differences vs the reference package = the six new keys, the envelope taker grant, campaign identity/expiry documents.
+- Replays are SIMULATED decisions, not fills. Not verified: no venue fill of the new paths; 02:00Z not replayed; taker recovery never exercised live with the seed controller.
+
+## Pending owner decisions (03:00Z)
+
+- Approval, in the owner's own words, for: deploying b73dbd5f to the BTC5m lane (disarmed), the envelope taker grant limited to opening recovery, the cap / allowance / trigger, and staging + arming a two-hour campaign for a named slot.
+- Pre-arm ledger-reconciliation gate (c32b5426) is not on this branch; the day ledger currently reconciles (+0.3311 both sides).
+- Publisher fix 3005e59b daily-figure option (a/b/c); deploy of the two permanent fixes; repository privacy / identifier remediation (unchanged).
+
+## (previous header) Owner approval queue (consolidated) — updated 2026-12-15 00:46Z (12-16)
 
 ## Current state (2026-12-16 00:46Z) — reference campaign ARMED for 00:50Z-02:50Z on a6ab5825 (owner approval ~00:16Z); Sports locked
 
