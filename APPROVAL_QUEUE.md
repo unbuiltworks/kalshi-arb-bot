@@ -1,4 +1,19 @@
-# Owner approval queue (consolidated) — updated 2026-12-15 21:50Z
+# Owner approval queue (consolidated) — updated 2026-12-15 00:46Z (12-16)
+
+## Current state (2026-12-16 00:46Z) — reference campaign ARMED for 00:50Z-02:50Z on a6ab5825 (owner approval ~00:16Z); Sports locked
+
+- C104 (btc5m-c104-20261216-0000z) started cleanly at 00:00Z (no ledger block; planner on), then was disarmed at 00:12Z on owner instruction after 3 windows. LIVE SETTLED +0.0142 (+0.0076, -0.0375, +0.0441), fees 0, lane and publisher agree. Peak locked profit 0.1642, surrendered 0.1500 by two late unmatched falling-side adds (planner retain 0 let one add spend the whole cushion).
+- Reference campaign btc5m-ref-20261216-0050z: Win-Win seed controller, plain opening arm; hybrid/planner/size-alternate/AB off; WW_OPEN_SYNC, OPEN_SIBLING_RESYNC, WW_STALE_LEG_TICKS, WW_COMPLETION_CONTINUOUS off; EXTEND_PROFIT_GUARD and COMPLETION_BUDGET_PRIORITY ON; maker-only (taker_allowed false); limits byte-identical to C104. Pre-arm 00:18Z headroom ARM_OK (5.01), watchdog ARM_OK; watchdog expiry 02:50Z confirmed 00:23Z; armed 00:24:51Z. Publisher untouched.
+- Reporting owed: first six windows ~01:20Z; per window opening cost, adds, matched profit, residual loss, settled net, plus highest locked profit / final / surrendered; counts of pre-send refusals, extend-guard and budget-priority suppressions.
+- Permanent fixes (not deployed): dev/l5-btc5m-prearm-recon c32b5426 (pre-arm live-gates incl. campaign ledger reconciliation) full regression 28,479 passed, 43 failures = base, 0 new. dev/l5-publisher-market-corrections 3005e59b (corrected markets published at corrected result) regression running.
+- Core-open b2885674 regression = base; not deployed, no cell justified on net.
+
+## Pending owner decisions (00:46Z)
+
+- Publisher fix side effect: lane daily-loss figure becomes $0.01 less conservative for a corrected market. Options: (a) accept; (b) fold corrections into published day/lifetime totals and stop the snapshot adding them; (c) lane adds back the correction from the new corrections_reflected key.
+- Deploy of the two permanent fixes (separate approval, exact SHAs) after regressions.
+- Giveback control for accumulation: candidate is the existing profit-retention setting (how much locked profit an unmatched add may risk); completion re-pricing while pair <= 0.96. No change without approval.
+- Opening taker option; repository privacy / identifier remediation (unchanged).
 
 ## Current state (2026-12-15 23:46Z) — C104 ARMED for 00:00Z-02:00Z on a6ab5825 (owner approval 23:2xZ); Sports locked
 
