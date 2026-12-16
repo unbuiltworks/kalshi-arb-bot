@@ -974,3 +974,27 @@ Openings: pair costs 0.89, 1.02 (+0.01 fee, taker recovery), 0.91, 1.09 (recover
 - One-contract requirements (read-only analysis): all-window 1.0 is not possible by configuration alone on c7559a12; needs code + owner-approved limits. Minimum-limit package pending the size-aware build.
 
 **Pending owner decisions:** approval of the integrated release (lane + watchdog SHAs) when regression-cleared; whether to expose an authenticated stop endpoint on the watchdog (new access surface) to make an unplanned stop immediate.
+
+## 2026-12-16 20:45Z — patient campaign windows 1–18 and integrated release candidate (NOT approved, NOT deployed)
+
+**btc5m-wwpatient-20261216-1910z (c7559a12, live, unchanged)** — venue-settled, 18 of 24 windows:
+
+| | W1–6 | W7–12 | W13–18 | Cum 18 |
+|---|---|---|---|---|
+| opening matched | +0.1400 | +0.1250 | +0.3450 | +0.6100 |
+| opening residual | 0 | 0 | 0 | 0 |
+| accumulation matched | +0.0565 | +0.0970 | +0.2018 | +0.3553 |
+| accumulation residual | −0.0515 | −0.0601 | −0.0150 | −0.1266 |
+| fees | −0.01 | −0.01 | 0 | −0.02 |
+| net settled | +0.1350 | +0.1519 | +0.5318 | +0.8187 |
+
+16 of 18 windows positive, no one-sided opening. One session, small sample; not proof of profitability.
+
+**Integrated RC: `dev/l5-btc5m-integrated-rc` 460467f6e7d16f387d8d03f4915801d082ea0112** — opening candidate + latency + accumulation (default off) + boundary stop. Independent full regression, single clean pass: 43 failing ids, identical to the baseline set on the deployed line (0 new, 0 removed).
+
+Prepared packages (readiness READY, no blockers; limits and permissions byte-identical to the live patient campaign): `btc5m-rc1-20261216-2135z` (21:35–23:35Z) and fallback `btc5m-rc1-20261216-2150z` (21:50–23:50Z). Switch differences vs live config, all others unchanged:
+EVENT_LOOP, PRIVATE_ORDER_STREAM, OWN_FILL_WAKE, SIMUL_OPEN, PREPARED_PREFLIGHT, L5_PMUS_HTTP_KEEPALIVE, OPEN_MOVE_FROM_FILL, FB_FAST_CANCEL_CONFIRM, OPEN_ATTRIBUTION, BOUNDARY_STOP, ACCUM_SPLIT_LOG = ON; OPEN_PATIENT_WAIT_S = 30. Left off: WW_PAYOFF_SLOTS, WW_FILL_REASSESS, opening entry gates, quiet-confirm, PREOPEN_ARMING.
+
+Not verified against the real venue: private order stream, keep-alive, request load, cancel-confirm timing; late-window cancel/replace churn is about 2.2x more frequent with the event loop in offline runs.
+
+Separate, not merged, not approved: watchdog stop-request `dev/l5-halt-watchdog-stop-request` 5d646a629; size-aware `dev/l5-btc5m-size-aware` b6650b52e (one-contract openings need two limit changes: unmatched 0.40→0.80, window loss 0.50→0.80).
