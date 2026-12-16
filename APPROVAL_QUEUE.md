@@ -1,4 +1,18 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 06:45Z
+# Owner approval queue (consolidated) — updated 2026-12-16 08:50Z
+
+## Current state (2026-12-16 08:50Z) — btc5m-wwfix2-20261216-0515z ENDED 07:15Z; lane cannot submit (envelope expired) but disarm settings NOT yet applied; next candidate prepared, NOT deployed; Sports locked
+
+- Campaign over. Watchdog sweeps 07:16Z and 07:45Z: hard expiry passed, 0 orders submitted after expiry, 0 open orders. Lane logs RESIDENT_DISARMED can_submit false, reason ENVELOPE_EXPIRED.
+- DISARM PENDING: the four disarm settings on l5-btc5m-live were attempted three times (07:16Z, ~07:25Z, ~07:48Z); each approval prompt went unanswered, so nothing was changed. Needs the owner present. Watchdog expiry untouched until then.
+- LIVE VENUE-SETTLED campaign total, after fees: -0.9101 over 23 traded windows (15 positive, 1 zero, 7 negative; 07:00Z no fills). Later windows: 06:40Z -0.0100, 06:45Z 0.0000, 06:50Z +0.0474, 06:55Z +0.0296, 07:05Z -0.1400, 07:10Z +0.0161. Publisher UTC-day figure moved 0.2301 -> -0.6800 = -0.9101, the same amount; 0 unresolved accounting rows, account exposure 0. Limit 2.00, no automatic stop.
+- Loss split through 07:05Z (opening = fills until both sides hold 0.5): opening -0.2975, later accumulation -0.6287. By opening outcome: profitable opening (7 windows) opening +0.3400 / accumulation -0.0504; opening at or above $1 (13 windows) opening -0.2575 / accumulation -0.5783; opening never completed (05:20Z, 07:05Z) -0.3800.
+- 05:25Z, 05:35Z, 06:05Z, 06:15Z (-1.2338 together): each had a taker-recovered opening above $1 (-0.01 to -0.03), then a full 0.5 lot filled alone 4-11 s later and its partner never filled (-0.215 to -0.364 each).
+- Cause in code: retention check (winwin_seed.set_reserve_ok, dynamic_inventory.retention) only binds when the opening locked a profit; after an opening at or above $1 a full 0.5-a-side set is judged on hard limits only.
+- AWAITING APPROVAL (not deployed, no package built): dev/l5-btc5m-fee-rounding @ 0456a641d88288fa40eb2ccd0a000a5c3a679a6c = 40edb0d5 + L5_BTC5M_WW_OPEN_TAKER_FEE_ROUNDING=VENUE + L5_BTC5M_WW_LOSS_OPEN_RETAIN_BUDGET_USD=<B>. Both default unset = unchanged. Full exact-SHA regression clean (28,554 passed; 43 failures = base list; 0 new). Owner to choose B: 0 = no floor-lowering adds after an opening at or above $1; 0.05 = one cheap-side 0.12 clip; 0.10 = 0.12 clips both sides. Not tested end to end with both switches on.
+- Audit result: the running seed controller does NOT keep a resting cheap-side ladder (one order per side, re-priced off the current bid each ~5.6 s step, blended averages, no lot ledger). The cost-anchored ladder exists in the maker-hybrid controller + inventory planner, switched off; tonight's opening recovery is not verified on that controller.
+
+## (previous header) Owner approval queue (consolidated) — updated 2026-12-16 06:45Z
+
 
 ## Current state (2026-12-16 05:55Z) — btc5m-wwfix2-20261216-0515z still ARMED on 40edb0d5, unchanged; fee-rounding commit prepared, NOT deployed; Sports locked
 
