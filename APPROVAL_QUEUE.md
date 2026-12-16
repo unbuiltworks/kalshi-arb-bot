@@ -1,4 +1,4 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 03:00Z
+# Owner approval queue (consolidated) — updated 2026-12-16 03:22Z
 
 ## Current state (2026-12-16 03:00Z) — all BTC5m trading DISARMED; corrected Win-Win package ready for owner approval; Sports locked
 
@@ -8,7 +8,8 @@
   - L5_BTC5M_WW_COMPLETION_PAYOFF (ON | ACCUMULATION): maker-only completion priced from the whole-position payoff under either outcome; never above the bid; accumulation class never locks a loss and keeps the highest locked floor; recovery class (one-legged opening only) bounded by the existing 0.05 completion loss budget.
   - L5_BTC5M_WW_OPEN_TAKER_RECOVERY=ON with _PAIR_CAP (all-in incl. fee, 0.80..1.20), _MAX_LOSS_USD (<= 0.10, cent grid, no default), optional _WAIT_S (20), _MOVE_TICKS (3), _DEADLINE_S (120), _MAX_ORDERS (1): reuses the existing hybrid opening fallback step for the seed controller; price-protected limit order; only to complete the opening core; needs the envelope taker grant; all limits, reservation and pre-send checks unchanged.
   - Arming-package generator flags --ww-open-taker-* / --ww-completion-payoff (grant validated through the lane's own parser).
-- Regression on b73dbd5f: see the line below (filled when the run finishes).
+- 03:22Z UPDATE: final commit is 34d2c759afbde4657461474943f85e61a493f04d (adds: half-cent allowance so 0.075 is accepted; move trigger measured from the book of the step that placed the opening). Full regression on 34d2c759: 28,513 passed, 43 failures = the base list, 0 new. Owner terms: cap 1.15, allowance 0.075, wait 20 s or 3-tick move, both maker completion classes. Package btc5m-wwfix-20261216-0345z built (READY, limits byte-identical); awaiting owner approval; nothing deployed.
+- 02:00Z replay (SIMULATED): with the terms above the opening is completed by one taker order on first sight, projected loss 0.065 incl. fee, vs live -0.255. 01:40Z: 0.03 vs live -0.14. 01:15Z: 0.06 vs live -0.25. 00:50Z: no taker (maker leg fills), unchanged.
 - Trial package (offline, nothing staged): cap 1.15, allowance 0.08, wait 20 s or 3-tick move, 1 taker order/window, completion payoff ON; readiness READY, no blockers; dollar limits byte-identical; differences vs the reference package = the six new keys, the envelope taker grant, campaign identity/expiry documents.
 - Replays are SIMULATED decisions, not fills. Not verified: no venue fill of the new paths; 02:00Z not replayed; taker recovery never exercised live with the seed controller.
 
