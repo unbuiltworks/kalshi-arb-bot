@@ -1392,10 +1392,13 @@ def cycle_taker_plan(*, cfg: Mapping[str, Any], book: Any, qty: Mapping[str, D],
 #                                   step's exact-id read CONFIRMS terminal is re-evaluated in that same step
 #                                   (one re-entry on re-derived state) instead of the next one.
 #   L5_BTC5M_OPEN_ATTRIBUTION       exact "ON": the STEP record's `open_attr` (log only) without any gate.
-#   L5_BTC5M_OPEN_PATIENT_WAIT_S    integer 0..90 (unset = today). PATIENT MAKER for the opening's missing leg.
-#                                   After the first opening fill: (a) the opening taker recovery's wait is THIS
-#                                   many seconds since that fill (it replaces fb_wait_s / _WW_OPEN_TAKER_WAIT_S
-#                                   for the trigger; nothing else of the recovery changes), and (b) until it has
+#   L5_BTC5M_OPEN_PATIENT_WAIT_S    integer 1..90 (unset / 0 = off = today). PATIENT MAKER for the opening's
+#                                   missing leg. After the first opening fill: (a) the opening taker recovery's
+#                                   wait is max(its own configured wait fb_wait_s / _WW_OPEN_TAKER_WAIT_S, THIS)
+#                                   seconds since that fill -- the switch can only make the taker LATER, never
+#                                   earlier; nothing else of the recovery changes -- and (b) while that taker
+#                                   recovery can still come (enabled and valid, before its deadline, an order
+#                                   left) and before the controller's late completion (late_from_s), until it has
 #                                   elapsed the missing leg's resting opening bid is never re-priced UPWARD: it
 #                                   keeps its original price and queue position -- unless the missing side's best
 #                                   bid already stands the recovery's move ticks above its value at the first fill
@@ -1426,6 +1429,22 @@ HELD_MIN_DELAY, HELD_SPREAD, HELD_STALE = "OPEN_HELD:MIN_DELAY", "OPEN_HELD:SPRE
 HELD_BOOK, HELD_TIME = "OPEN_HELD:BOOK_UNREADABLE", "OPEN_HELD:TIME_UNREADABLE"
 
 
+def _ascii_int(raw: Any) -> Optional[int]:
+    """A non-negative integer written in ASCII digits only, else None. (`str.isdigit` alone also accepts
+    superscripts, which `int` rejects by raising, and other scripts' digits, which it silently accepts.)"""
+    raw = raw if isinstance(raw, str) else ""
+    if not raw or not raw.isascii() or not raw.isdigit() or len(raw) > 6:
+        return None
+    return int(raw)
+
+
+def _ascii_dec(raw: Any) -> Optional[D]:
+    """`_dec` of an ASCII-only string (Decimal itself accepts other scripts' digits), else None."""
+    if not isinstance(raw, str) or not raw.isascii():
+        return None
+    return _dec(raw)
+
+
 def fb_fast_confirm_on(env: Optional[Mapping[str, str]] = None) -> bool:
     env = os.environ if env is None else env
     return (env.get(FB_FAST_CONFIRM_ENV) or "") == "ON"
@@ -1440,9 +1459,11 @@ def open_patient_wait_s(env: Optional[Mapping[str, str]] = None) -> Optional[int
     """The patient wait in whole seconds, or None (unset, unreadable or out of 0..90 = today's behaviour)."""
     env = os.environ if env is None else env
     raw = (env.get(OPEN_PATIENT_WAIT_ENV) or "").strip()
-    if not raw.isdigit() or int(raw) > OPEN_PATIENT_WAIT_MAX_S:
+    v = _ascii_int(raw)
+    #: 0 is OFF (as unset): the switch can only ADD patience
+    if v is None or not 1 <= v <= OPEN_PATIENT_WAIT_MAX_S:
         return None
-    return int(raw)
+    return v
 
 
 def open_move_from_fill_on(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -1457,7 +1478,12 @@ def patient_trigger_inputs(cfg: Mapping[str, Any], resting_px: List[D], *, wait_
     wait_s: replaces fb_wait_s. move_from_fill: the only reference is the missing side's best bid at the first
     fill; without one there is NO reference (so no move trigger) -- never the caller's old one."""
     if wait_s is not None:
-        cfg = dict(cfg, fb_wait_s=int(wait_s))
+        #: never EARLIER than the recovery's own configured wait: the switch can only add patience
+        try:
+            base = int(cfg.get("fb_wait_s"))
+        except (TypeError, ValueError):
+            base = 0
+        cfg = dict(cfg, fb_wait_s=max(base, int(wait_s)))
     if move_from_fill:
         resting_px = [fill_ref_bid] if fill_ref_bid is not None else []
     return cfg, resting_px
@@ -1484,21 +1510,22 @@ def open_gate_config(env: Optional[Mapping[str, str]] = None) -> Optional[Dict[s
     invalid: List[str] = []
     delay = ZERO
     if raw_d:
-        v = _dec(raw_d)
+        v = _ascii_dec(raw_d)
         if v is None or not ZERO <= v <= OPEN_MIN_DELAY_MAX_S:
             invalid.append(OPEN_MIN_DELAY_ENV)
         else:
             delay = v
     spread = None
     if raw_s:
-        if raw_s.isdigit() and OPEN_MAX_SPREAD_RANGE[0] <= int(raw_s) <= OPEN_MAX_SPREAD_RANGE[1]:
-            spread = int(raw_s)
+        _sv = _ascii_int(raw_s)
+        if _sv is not None and OPEN_MAX_SPREAD_RANGE[0] <= _sv <= OPEN_MAX_SPREAD_RANGE[1]:
+            spread = _sv
         else:
             invalid.append(OPEN_MAX_SPREAD_ENV)
     age = OPEN_BOOK_AGE_DEFAULT_S
     raw_a = (env.get(OPEN_MAX_BOOK_AGE_ENV) or "").strip()
     if raw_a and spread is not None:
-        v = _dec(raw_a)
+        v = _ascii_dec(raw_a)
         if v is None or not OPEN_BOOK_AGE_RANGE[0] <= v <= OPEN_BOOK_AGE_RANGE[1]:
             invalid.append(OPEN_MAX_BOOK_AGE_ENV)
         else:
@@ -1559,7 +1586,32 @@ def open_candidate_doc(env: Optional[Mapping[str, str]] = None) -> Optional[Dict
             inv.append(k)
     if (env.get(OPEN_PATIENT_WAIT_ENV) or "").strip() and open_patient_wait_s(env) is None:
         inv.append(OPEN_PATIENT_WAIT_ENV)
-    return {"open_min_delay_s": str(g["min_delay_s"]), "open_max_spread_ticks": g["max_spread_ticks"],
+    #: SET BUT INERT (reporting only): what each set switch needs from the rest of the configuration to act.
+    #: The patient wait, the move-from-fill reference and the fast cancel confirm all act on the opening's own
+    #: rows, which are recognised by the `open_pair` stamp (written only by a pre-validated pair-or-skip seed
+    #: opening), and only around an enabled opening taker recovery.
+    inert: Dict[str, List[str]] = {}
+    why: List[str] = []
+    m_on = on(env)
+    if not m_on:
+        if (env.get("L5_BTC5M_OPEN_PAIR_OR_SKIP") or "").strip() != "ON" \
+                or (env.get("L5_BTC5M_OPEN_PAIR_PREVALIDATE") or "").strip() != "ON":
+            why.append("OPENING_ROWS_NOT_STAMPED:needs L5_BTC5M_OPEN_PAIR_OR_SKIP=ON and "
+                       "L5_BTC5M_OPEN_PAIR_PREVALIDATE=ON")
+        if (env.get("L5_BTC5M_WINWIN_SEED") or "").strip() != "ON" \
+                or (env.get("L5_BTC5M_WW_OPEN_TAKER_RECOVERY") or "") != "ON":
+            why.append("NO_OPENING_TAKER_RECOVERY:needs L5_BTC5M_WINWIN_SEED=ON and "
+                       "L5_BTC5M_WW_OPEN_TAKER_RECOVERY=ON with valid terms")
+    elif not fallback_on(env):
+        why.append("NO_OPENING_TAKER_RECOVERY:needs %s=YES" % FALLBACK_ENV)
+    if why:
+        for k, is_set in ((OPEN_PATIENT_WAIT_ENV, open_patient_wait_s(env) is not None),
+                          (OPEN_MOVE_FROM_FILL_ENV, open_move_from_fill_on(env)),
+                          (FB_FAST_CONFIRM_ENV, fb_fast_confirm_on(env))):
+            if is_set:
+                inert[k] = list(why)
+    return {"inert": inert,
+            "open_min_delay_s": str(g["min_delay_s"]), "open_max_spread_ticks": g["max_spread_ticks"],
             "open_max_book_age_s": str(g["max_book_age_s"]) if g["max_spread_ticks"] is not None else None,
             "fb_fast_cancel_confirm": fb_fast_confirm_on(env), "open_attribution": open_attribution_on(env),
             "open_patient_wait_s": open_patient_wait_s(env), "open_move_from_fill": open_move_from_fill_on(env),

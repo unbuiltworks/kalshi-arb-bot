@@ -116,6 +116,8 @@ class TestConfig:
     def test_the_config_line(self):
         d = MH.open_candidate_doc({DELAY: "10", SPREAD: "2", AGE: "1",
                                    FAST: "ON"})
+        #: set-but-inert reporting: nothing here enables an opening recovery
+        assert set(d.pop("inert")) == {FAST}
         assert d == {"open_min_delay_s": "10", "open_max_spread_ticks": 2,
                      "open_max_book_age_s": "1",
                      "fb_fast_cancel_confirm": True,
@@ -739,9 +741,11 @@ class TestPatientFunctions:
 
     def test_wait_parse(self):
         assert MH.open_patient_wait_s({}) is None
-        for raw, want in (("0", 0), ("20", 20), ("90", 90), (" 45 ", 45)):
+        for raw, want in (("1", 1), ("20", 20), ("90", 90), (" 45 ", 45)):
             assert MH.open_patient_wait_s({WAIT: raw}) == want
-        for raw in ("91", "-1", "x", "20.5", "1e1", ""):
+        #: 0 is OFF (S3); non-ASCII digits fail OFF, never raise (S2)
+        for raw in ("0", "91", "-1", "x", "20.5", "1e1", "", "\u00b2",
+                    "\u0663\u0660", "4\u00b2"):
             assert MH.open_patient_wait_s({WAIT: raw}) is None
         assert MH.open_candidate_doc({WAIT: "91"})["invalid"] == [WAIT]
         assert MH.open_candidate_doc({WAIT: "45", MOVE: "ON"})[
@@ -959,11 +963,14 @@ class TestPatientHoldOfTheUpwardReprice:
     """The executor's hold, driven by a proposer that (SYNTHETIC) wants the
     missing opening leg `bump` dearer/cheaper once the other leg has filled
     -- what the recovery-class completion re-price does live. The taker
-    recovery is OFF here, to isolate the maker path."""
+    recovery is ON but can never cross here (pair cap 0.80), to isolate the
+    maker path: the hold exists only while that recovery can still come
+    (review S1), so with it OFF nothing is held (NO_RECOVERY below)."""
 
-    OFF = {X.WW_OPEN_TAKER_ENV: ""}
+    OFF = W.terms("0.80", "0.08")
+    NO_RECOVERY = {X.WW_OPEN_TAKER_ENV: ""}
 
-    def run(self, tmp_path, mp, rows, env, bump="0.03"):
+    def run(self, tmp_path, mp, rows, env, bump="0.03", fill_t=7.4):
         from src import l5_btc5m_dynamic_inventory as DI
         with mp.context() as m:
             real = DI.engine
@@ -978,7 +985,7 @@ class TestPatientHoldOfTheUpwardReprice:
                 return want, tr
             m.setattr(DI, "engine", engine)
             return sim_run(tmp_path, m, rows, dict(self.OFF, **env),
-                           exact=True, fill_at=(7.4, DOWN))
+                           exact=True, fill_at=(fill_t, DOWN))
 
     def first_up_cancel(self, sim):
         return next((e[1] for e in sim.ev if e[0] == "CANCEL"
@@ -1023,21 +1030,53 @@ class TestPatientHoldOfTheUpwardReprice:
         sim = self.run(tmp_path, monkeypatch, FLAT_AFTER, {WAIT: "0"})
         assert sim.ev == base.ev
 
-    def test_a_late_first_fill_and_the_end_of_window(self, tmp_path,
-                                                     monkeypatch):
-        """First fill at 150 s, wait 90: the controller's 210 s upward
-        re-price of the missing leg is held until 240 s (fill + wait), and
-        the end-of-window unwind still withdraws everything."""
-        rows = [(0.0, "0.4800", "0.5000"), (150.0, "0.5100", "0.5300")]
+    @pytest.mark.parametrize("fill_t", [150.0, 200.0, 265.0])
+    def test_a_first_fill_after_the_taker_deadline_holds_nothing(
+            self, tmp_path, monkeypatch, fill_t):
+        """(S1) First fill after the recovery's deadline (120 s from the
+        placement): no taker can come, so nothing is held -- the controller's
+        210 s late completion and every cutoff are exactly the base's."""
+        rows = [(0.0, "0.4800", "0.5000"), (fill_t, "0.5100", "0.5300")]
         base = sim_run(tmp_path, monkeypatch, rows, dict(self.OFF),
-                       exact=True, fill_at=(150.0, DOWN))
+                       exact=True, fill_at=(fill_t, DOWN))
         sim = sim_run(tmp_path, monkeypatch, rows,
                       dict(self.OFF, **{WAIT: "90"}), exact=True,
-                      fill_at=(150.0, DOWN))
-        assert self.first_up_cancel(base) == 210.0
-        assert self.first_up_cancel(sim) == 240.0
+                      fill_at=(fill_t, DOWN))
+        assert sim.ev == base.ev and self.kept(sim) == []
         assert sim.ex.live_orders() == {} and base.ex.live_orders() == {}
         assert sim.side_live_max[0] <= 1 and sim.live_max[0] <= 2
+
+    def test_the_hold_ends_at_the_taker_deadline(self, tmp_path,
+                                                 monkeypatch):
+        """(S1) First fill seen at 100 s, wait 90: held only while the
+        recovery can still come (t <= 120 s), released by the next step."""
+        sim = self.run(tmp_path, monkeypatch,
+                       [(0.0, "0.4800", "0.5000"), (97.4, "0.5100", "0.5300")],
+                       {WAIT: "90"}, fill_t=97.4)
+        k = self.kept(sim)
+        assert k[0][0] == 100.0 and k[-1][0] == 120.0
+        assert self.first_up_cancel(sim) == 125.0
+
+    def test_the_hold_never_reaches_the_late_completion(self, tmp_path,
+                                                        monkeypatch):
+        """(S1) deadline moved to 240 s: the hold still ends at the
+        controller's late completion start (210 s)."""
+        env = {WAIT: "90", X.WW_OPEN_TAKER_DEADLINE_ENV: "240"}
+        sim = self.run(tmp_path, monkeypatch,
+                       [(0.0, "0.4800", "0.5000"),
+                        (172.4, "0.5100", "0.5300")], env, fill_t=172.4)
+        k = self.kept(sim)
+        assert k and k[-1][0] == 205.0
+        assert self.first_up_cancel(sim) == 210.0
+
+    def test_no_recovery_no_hold(self, tmp_path, monkeypatch):
+        """(S1) the recovery off, or its parameters invalid: nothing held."""
+        for off in (self.NO_RECOVERY, W.terms("9.99", "0.08")):
+            base = self.run(tmp_path, monkeypatch, FLAT_AFTER, off)
+            sim = self.run(tmp_path, monkeypatch, FLAT_AFTER,
+                           dict(off, **{WAIT: "45"}))
+            assert sim.ev == base.ev and self.kept(sim) == []
+            assert self.first_up_cancel(sim) == 10.0
 
 
 class TestComposesWithTheExistingSwitches:

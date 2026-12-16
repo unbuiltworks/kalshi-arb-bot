@@ -2273,7 +2273,7 @@ def ww_open_taker_cfg(env: Optional[Mapping[str, str]] = None) -> Any:
         raw = (env.get(name) or "").strip()
         if not raw:
             ints[key] = dflt
-        elif raw.isdigit() and lo <= int(raw) <= hi:
+        elif raw.isascii() and raw.isdigit() and lo <= int(raw) <= hi:
             ints[key] = int(raw)
         else:
             return MH.INVALID
@@ -4959,18 +4959,64 @@ class Btc5mExecutor:
             if dirty:
                 self._save_or_halt()
 
+    def _open_recovery_pending(self, market: str, t: Decimal) -> bool:
+        """Can the opening taker recovery still come for this market at
+        window time `t`? The same facts `_mh_fallback_step` hands over on,
+        read only: its switch and parameters are on and valid, `t` is not
+        past its deadline (from the opening's placement, never past the add
+        cutoff) and it has an order left. Anything unreadable: False."""
+        from src import l5_btc5m_winwin_seed as WW
+        MH = _MH()
+        if MH.on():
+            mcfg = MH.config() if MH.fallback_on() else None
+        else:
+            mcfg = (ww_open_taker_cfg() if (os.environ.get(
+                "L5_BTC5M_WINWIN_SEED") or "").strip() == "ON" else None)
+        if not isinstance(mcfg, dict):
+            return False
+        rows = self._taker_open_rows(market)
+        if mcfg.get("open_states"):
+            _pt = [_dec(r.get("mh_placed_t")) for _c, r in rows
+                   if r.get("reason") == WW.REASON and r.get("open_pair")
+                   and r.get("mh_placed_t") is not None]
+            _t0 = min([x for x in _pt if x is not None] or [ZERO])
+            dl = min(_t0 + D(mcfg["fallback_deadline_s"]),
+                     D(mcfg["ladder_until_s"]))
+        else:
+            dl = D(mcfg["fallback_deadline_s"])
+        if t > dl:
+            return False
+        attempts = max([int((r.get("mh_fallback") or {}).get("attempt") or 0)
+                        for _c, r in rows
+                        if r.get("reason") == TAKER_OPEN_COMPLETE_REASON]
+                       or [0])
+        return attempts < 1 + int(mcfg["fallback_retries"])
+
     def _open_patient_elapsed(self, market: str, light: Any,
                               t_in_window_s: Any) -> Optional[Decimal]:
         """Seconds since the first opening fill was first observed, for the
         patient hold of the `light` side's opening leg. None = nothing is
-        held (today's behaviour): the time is unknown, or the missing side's
+        held (today's behaviour): the time is unknown; or the missing side's
         best bid now stands the recovery's own move ticks or more above its
         value at the first fill (a genuine post-fill move releases the
-        hold, exactly as it releases the taker)."""
+        hold, exactly as it releases the taker); or the controller's late
+        completion has begun (t >= late_from_s: the hold never delays the
+        late completion or any cutoff); or no taker recovery can still come
+        (off or invalid, past its deadline, no order left) -- the hold only
+        ever waits FOR that bounded recovery, never instead of the maker
+        completion. Anything unreadable here: None."""
         t = _dec(t_in_window_s)
         fr = self._open_fill_ref(market)
         if t is None or fr is None or fr.get("light") != light \
                 or fr.get("t") is None:
+            return None
+        try:
+            from src import l5_btc5m_winwin_seed as WW
+            if t >= D(WW.config()["late_from_s"]):
+                return None
+            if not self._open_recovery_pending(market, t):
+                return None
+        except Exception:                                      # noqa: BLE001
             return None
         bids = _MH().side_bids(getattr(self, "_step_book", None))
         if fr.get("bid") is not None and bids is not None:
@@ -8352,6 +8398,15 @@ class Btc5mExecutor:
                     _sync = self.sync_reservation()
                 except Exception as exc:                       # noqa: BLE001
                     _sync = {"ok": False, "reason": type(exc).__name__}
+                if not (isinstance(_sync, Mapping) and _sync.get("ok")):
+                    #: FAIL CLOSED: the reservation could not be brought up
+                    #: to date in this step, so there is no fast re-entry;
+                    #: exactly the switch-off outcome (re-evaluated by the
+                    #: next step, behind every gate, as before).
+                    return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP",
+                               hold=True, fast_cancel_confirm={
+                                   "path": "REFUSED:RESERVATION_SYNC",
+                                   "reservation_sync_ok": False})
                 self._fb_reentered = True
                 try:
                     res2 = self._mh_fallback_step(
