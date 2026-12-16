@@ -34,6 +34,7 @@ import datetime as dt
 import json
 import os
 import re
+import threading
 import time
 from decimal import Decimal as D
 from typing import Any, Dict, List, Mapping, Optional, Sequence
@@ -125,6 +126,16 @@ class RateLimiter:
         self.backoff_max_s = float(backoff_max_s)
         self._now = now_fn or time.monotonic
         self._sleep = sleep_fn or time.sleep
+        #: TWO USERS NOW (the session's transport and the prepared next
+        #: window's, on a background thread), ONE bucket. `_lock` guards
+        #: every read and write of the state below and is never held across
+        #: a sleep. `_read_gate` queues the READERS that have to wait for a
+        #: token one behind the other, so two of them cannot both sleep for
+        #: the same token and both take it; a write never touches the gate,
+        #: so it still never waits behind a read. Uncontended (one thread)
+        #: both are no-ops and the arithmetic is exactly what it was.
+        self._lock = threading.Lock()
+        self._read_gate = threading.Lock()
         self.tokens = float(burst)
         self.last_t = self._now()
         self.cool_until = 0.0
@@ -154,6 +165,34 @@ class RateLimiter:
 
     def before(self, *, write: bool) -> None:
         """Called before a request leaves. Raises inside the cool-off."""
+        if write:
+            with self._lock:
+                self._enter()
+                # not queued, but it still spends what is there
+                self.tokens = max(0.0, self.tokens - 1.0)
+                self.counts["requests"] += 1
+            return
+        with self._read_gate:
+            with self._lock:
+                self._enter()
+                wait = None
+                if self.tokens < 1.0:
+                    wait = ((1.0 - self.tokens) / self.rps
+                            if self.rps > 0 else 0.0)
+                    self.counts["throttled_waits"] += 1
+                    self.total_wait_s += wait
+                    self.max_wait_s = max(self.max_wait_s, wait)
+            if wait is not None:
+                self._sleep(wait)           # the gate is held, the lock not
+            with self._lock:
+                if wait is not None:
+                    self._refill()
+                self.tokens = max(0.0, self.tokens - 1.0)
+                self.counts["requests"] += 1
+
+    def _enter(self) -> None:
+        """Count the demand, refuse inside the cool-off, refill. Caller
+        holds `_lock`."""
         now = self._now()
         self.counts["demanded"] += 1
         if now < self.cool_until:
@@ -162,48 +201,43 @@ class RateLimiter:
                 "venue rate limit: %.1fs of cool-off remaining"
                 % (self.cool_until - now))
         self._refill()
-        if write:
-            # not queued, but it still spends what is there
-            self.tokens = max(0.0, self.tokens - 1.0)
-            self.counts["requests"] += 1
-            return
-        if self.tokens < 1.0:
-            wait = (1.0 - self.tokens) / self.rps if self.rps > 0 else 0.0
-            self.counts["throttled_waits"] += 1
-            self.total_wait_s += wait
-            self.max_wait_s = max(self.max_wait_s, wait)
-            self._sleep(wait)
-            self._refill()
-        self.tokens = max(0.0, self.tokens - 1.0)
-        self.counts["requests"] += 1
 
     def on_success(self) -> None:
-        if self.consecutive_429:
-            self.counts["recoveries"] += 1
-            if self.first_429_t is not None:
-                # TIME TO AUTHORITATIVE RECOVERY: how long the venue spent
-                # refusing us before an answer came back. This is the number
-                # that says whether the backoff is actually working.
-                self.last_recovery_s = self._now() - self.first_429_t
-        self.consecutive_429 = 0
-        self.first_429_t = None
-        self.cool_until = 0.0
+        with self._lock:
+            if self.consecutive_429:
+                self.counts["recoveries"] += 1
+                if self.first_429_t is not None:
+                    # TIME TO AUTHORITATIVE RECOVERY: how long the venue
+                    # spent refusing us before an answer came back. This is
+                    # the number that says whether the backoff is actually
+                    # working.
+                    self.last_recovery_s = self._now() - self.first_429_t
+            self.consecutive_429 = 0
+            self.first_429_t = None
+            self.cool_until = 0.0
 
     def on_429(self) -> float:
-        if self.first_429_t is None:
-            self.first_429_t = self._now()
-        self.consecutive_429 += 1
-        self.counts["http_429"] += 1
-        span = min(self.backoff_max_s,
-                   self.backoff_s * (2 ** (self.consecutive_429 - 1)))
-        # deterministic jitter from the counter, so a test can predict it
-        # and two processes do not resynchronise on the same boundary.
-        jitter = span * 0.25 * ((self.consecutive_429 * 7919) % 100) / 100.0
-        span += jitter
-        self.cool_until = self._now() + span
-        return span
+        with self._lock:
+            if self.first_429_t is None:
+                self.first_429_t = self._now()
+            self.consecutive_429 += 1
+            self.counts["http_429"] += 1
+            span = min(self.backoff_max_s,
+                       self.backoff_s * (2 ** (self.consecutive_429 - 1)))
+            # deterministic jitter from the counter, so a test can predict
+            # it and two processes do not resynchronise on the same
+            # boundary.
+            jitter = (span * 0.25
+                      * ((self.consecutive_429 * 7919) % 100) / 100.0)
+            span += jitter
+            self.cool_until = self._now() + span
+            return span
 
     def metrics(self) -> Dict[str, Any]:
+        with self._lock:
+            return self._metrics()
+
+    def _metrics(self) -> Dict[str, Any]:
         now = self._now()
         span = max(1e-9, now - self.started_t)
         return {
