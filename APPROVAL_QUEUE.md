@@ -1,4 +1,17 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 12:25Z
+# Owner approval queue (consolidated) — updated 2026-12-16 12:55Z
+
+## Current state (2026-12-16 12:55Z) — all BTC5m trading DISARMED; cheap-side ladder built into the seed controller, package built offline, NOT staged, NOT deployed; Sports locked
+
+- Owner ~12:20Z: do not arm ab0ca347; build the multi-rung cheap-side ladder into the current controller, keep the 0.05 budget and all limits.
+- BUILT: dev/l5-btc5m-fee-rounding @ f9dd035236574f6f15fb62ea852e2713f3e0dd2b = ab0ca347 + switch L5_BTC5M_WW_CHEAP_LADDER (default unset = unchanged). After the opening pair is established, the lower-bid side is quoted as several small resting maker bids anchored on the other side's actual acquisition cost (FIFO pair ledger reused from maker_hybrid): 48 -> 35/30/25/20. Sizes come from the unchanged exposure cap, any-subset limits, retention (incl. the 0.05 loss-opening budget) and the existing extend profit guard, on the whole outstanding set. Opening, maker/taker recovery untouched.
+- LIMIT THAT BINDS: the lane's hard live-order bound is 2 (unchanged). The ladder therefore rests at most TWO rungs at a time (or one rung + one complement on the other side); deeper levels are placed as rungs fill or the market moves. Four simultaneous rungs needs the bound raised = a safety-limit change needing explicit owner approval; NOT built.
+- Under the 0.05 budget two rungs are about 0.07-0.12 contracts each.
+- Tests: 24 focused (rule + whole session, SIMULATED venue) pass. Full exact-SHA regression: 28,589 passed; 43 failures = base list; plus test_l5_btc5m_completion_priority_parity::test_other_non_enabling_values_match_unset[on] failed once in the parallel run and passed 3 of 3 reruns alone (ladder switch unset in that test).
+- AWAITING APPROVAL: deploy f9dd0352, stage and arm btc5m-wwladder-20261216-1330z 13:30Z-15:30Z (rebuilt for a later start if approval comes after ~13:05Z). Offline package: READY, no blockers; limits byte-identical to the last campaign; 89 lane keys = last campaign's 86 + fee rounding VENUE + loss-opening budget 0.05 + cheap ladder ON.
+- Sports daily read (12:37Z, read-only, lane locked, 0 open exposure): rewards credited 25.10 (was 14.13 on 11-17); venue-settled trading -37.65 (was -24.39); book-settled -64.41.
+
+## (previous header) Owner approval queue (consolidated) — updated 2026-12-16 12:25Z
+
 
 ## Current state (2026-12-16 12:25Z) — all BTC5m trading DISARMED (owner approval ~12:13Z); candidate ab0ca347 package built offline, NOT staged, NOT deployed; Sports locked
 
