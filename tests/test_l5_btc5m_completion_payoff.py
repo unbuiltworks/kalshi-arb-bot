@@ -75,7 +75,14 @@ class IncidentSim(F.Sim):
                             str(intent.get("qty")),
                             bool(intent.get("post_only"))])
             self.books.append((intent.get("side"), D(str(intent["price"])), q))
-            return rs(intent)
+            ack = rs(intent)
+            if intent.get("post_only") is False and q["bid"] is not None:
+                #: a marketable limit fills (SIMULATED) only when the
+                #: recorded offer of that step is at or under its limit
+                ask = q["ask"] if intent["side"] == UP else 1 - q["bid"]
+                if ask <= D(str(intent["price"])):
+                    v.fill(ack["order_id"])
+            return ack
 
         def cancel(oid, market_slug=None):
             it = v.by_oid.get(oid, {})

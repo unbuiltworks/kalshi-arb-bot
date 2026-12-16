@@ -1,7 +1,8 @@
 # Completion payoff correction (offline, default OFF)
 
 Base `a6ab58251585c57347afdc7c2eff9a2406967d6c` (dev/l5-btc5m-c104). Branch `dev/l5-btc5m-completion-payoff`.
-**Offline code and SIMULATED replays only.** Nothing was deployed, armed or changed on any campaign. Every table is
+Two default-OFF switches: the maker completion payoff rule (sections 1-6) and the opening taker recovery
+(section 7). **Offline code and SIMULATED replays only.** Nothing was deployed, armed or changed on any campaign. Every table is
 a replayed *decision*: not a fill, not a settlement, not profit. Whether any re-priced maker order would have
 FILLED at the venue is **unknown**.
 
@@ -79,7 +80,7 @@ any-subset risk check.
   before any scaled-down set (a scale would shrink the complement while still extending the heavy side).
 * **Market beyond the cap** (01:15Z after 30 s; 00:50Z after 100 s): the bid **rests at the cap** and is never
   moved above it. If the market never trades back, nothing completes and the window settles as it did live.
-  Above-budget completion is impossible by any path; there is no taker path.
+  Above-budget completion is impossible by this rule; it never sends a taker (the separate opening taker recovery is section 7).
 * **Churn.** An own resting completion is kept within 1 tick of the target (or leading the bid inside the cap);
   re-priced up only when the target moved >= 2 ticks and it has rested the existing dwell
   (`L5_BTC5M_AC_MIN_DWELL_S`, 20 s; unknown age = keep); withdrawn at once if above the cap. Cancel-first replace
@@ -206,9 +207,107 @@ a small certain loss: that trade-off is inherent to the rule and is an owner dec
 Orders per window with `ON`: incidents 9 and 5 events (25 and 5 unset); parity paths at most 16 sends
 (`up_trend`; the pair completes early and the unchanged post-pair accumulation then runs).
 
-## 7. Not verified
+## 7. Opening taker recovery for the SEED controller (second switch, default OFF)
+
+Owner direction: maker where possible, a price-protected marketable order when necessary to establish the
+initial balanced core; the initial pair may cost more than $1; reuse the existing opening taker functionality.
+
+### 7.1 What already existed, and what the SEED controller could reach
+
+| mechanism | switch(es) | what it does | reachable on the reference lane (SEED + C6, M off)? |
+|---|---|---|---|
+| taker pair completion | `L5_BTC5M_TAKER_COMPLETION=YES` + probe grant + envelope `taker_allowed` + `L5_BTC5M_TAKER_COMPLETION_MAX_USD` | crosses a `STRADDLE_COMPLETION` only when the pair locks >= 1c **profit** after fee and slippage (`completion_taker_fault`) | No: the Win-Win set step owns placement and only proposes post-only orders; and its economics gate forbids a pair above $1 by construction |
+| `TAKER_NEVER_SENT` | none | `_order_fault` refuses every non-post-only order unless one of the named exceptions passed its own gate | always in force |
+| envelope `taker_allowed` | `L5_PERSISTENT_ENVELOPE` | `may_submit` refuses any crossing order without it; reference lane has `false` | always in force |
+| taker opening pair (H1) | `L5_BTC5M_TAKER_OPEN=YES` + params | buys BOTH opening legs as takers on a flat window (pair cap 0.90..1.06) | reachable, but it replaces the maker opening instead of recovering it |
+| **M's opening taker fallback** | `L5_BTC5M_MAKER_HYBRID=YES` + `L5_BTC5M_MAKER_OPEN_TAKER_FALLBACK=YES` (+ `L5_BTC5M_MH_OPEN_STATES=ON`, `_MH_OPEN_RECOVERY_PAIR_CAP` <= 1.12, `_MAX_LOSS_USD` <= 0.10) | `_mh_fallback_step`: one-legged two-sided opening -> cancel the resting light leg by exact id, confirm terminal, ONE capped marketable limit for the gap (walked 0.25-haircut depth, limit <= ask + slippage ticks, all-in pair incl. worst fee <= cap, opening loss <= allowance and <= window room, any-subset window risk, shared reservation), remainder cancelled | **No**: dispatched only with M on, and M on replaces the SEED proposal with the hybrid's (a different placement owner) |
+| core-open (branch `dev/l5-btc5m-core-open`, b2885674, unreleased) | `L5_BTC5M_MH_OPEN_CORE_TAKER=ON`, `_WAIT_S`, `_PAIR_CAP` (<= 1.31) | a wait before M's fallback and a higher cap | No: hybrid-only, same reason; not merged here |
+
+So the exact mechanism asked for exists (M's fallback) and already operates on the seed's own two-sided opening
+rows (`WW.REASON` + `open_pair`); the only thing missing was a way to run it without switching the placement
+owner to M.
+
+### 7.2 The wiring (no new execution machinery)
+
+`L5_BTC5M_WW_OPEN_TAKER_RECOVERY` (exact `ON`; unset = one env read, nothing else) runs the same
+`_mh_fallback_step` / `_mh_fallback_place_fault` before the Win-Win set step while M is off. Every existing gate
+is kept: envelope `taker_allowed` true, this step's probe verdict ok, book age <= 3 s, no unrelated residual, no
+uncertain order, no same-side order of ours open at POST, planner-priced leg only (single use), `may_submit`,
+pre-send and reservation checks. Changes to the reused code are three lines of configuration source plus:
+
+* the trigger does not use M's "rapid recovery": it is **wait OR move** (`MH.fallback_trigger`);
+* "move" is measured from the light side's best bid **when the opening was first seen resting** (stamped once
+  on the durable opening row), not from our resting price: the seed's opening rests several ticks under the bid
+  by design, so the hybrid's measure would fire on every one-legged opening at once (00:50Z: it would have paid
+  a -0.01 taker pair 10 s before the maker leg filled for +0.05).
+* once the window's inventory has been balanced with both sides held, the opening is latched complete
+  (`mh_open_complete`) and the taker is never used again in that window; accumulation and complements stay
+  maker-only (section 3).
+
+Terms (env). The first two have **no default**: missing or out of range = `REFUSED:PARAMS_INVALID`, no taker.
+
+| key | range | default | meaning |
+|---|---|---|---|
+| `L5_BTC5M_WW_OPEN_TAKER_RECOVERY` | `ON` | unset | the switch |
+| `L5_BTC5M_WW_OPEN_TAKER_PAIR_CAP` | 0.80..1.20, cent | none | heavy ACTUAL average (incl. fees) + light limit + worst taker fee per share <= cap |
+| `L5_BTC5M_WW_OPEN_TAKER_MAX_LOSS_USD` | (0, 0.10], cent | none | opening priced on actual fills + this leg at its limit + fee may lose at most this (and at most the window's remaining loss / unmatched room) |
+| `L5_BTC5M_WW_OPEN_TAKER_WAIT_S` | 0..240 | 20 | seconds after the heavy fill is first seen |
+| `L5_BTC5M_WW_OPEN_TAKER_MOVE_TICKS` | 1..20 | 3 | or the light bid this many ticks above its level at opening |
+| `L5_BTC5M_WW_OPEN_TAKER_DEADLINE_S` | 0..240 | 120 | no taker after this window time |
+| `L5_BTC5M_WW_OPEN_TAKER_MAX_ORDERS` | 1..2 | 1 | taker orders per window |
+
+Fee: coefficient max(venue-reported, `L5_BTC5M_TAKER_FEE_COEF_FLOOR`, 0.11) x qty x p(1-p) at the worst price
+between the walked vwap and the limit, **rounded up to the cent per order** (on a 0.5-share order the fee is
+0.01-0.02, i.e. 2-4c per share), counted once in the all-in cost. Slippage: limit = min(dearest walked level +
+`L5_BTC5M_TAKER_SLIPPAGE_TICKS` (1), cap price); the cost checks are made at the limit, not at the quote.
+
+**Which limit binds.** This is NOT inside the adaptive-completion budget: `L5_BTC5M_AC_LOSS_BUDGET_USD` (0.05)
+is read only by the advisory core and by the maker RECOVERY of section 3. The taker recovery has its own
+allowance, `..._MAX_LOSS_USD`, which the owner must set; no existing budget or limit is raised or read
+differently. On the 0.5-share core:
+
+| pair cap (all-in) | worst opening loss per window | x 24 windows | relation to today's 0.05 |
+|---|---|---|---|
+| 1.05 | 0.025 | 0.60 | inside |
+| 1.10 | 0.05 | 1.20 | equal |
+| 1.15 | 0.075 | 1.80 | above: needs explicit authorization |
+| 1.20 | 0.10 | 2.40 | above; equals the code ceiling of the allowance |
+
+(the allowance, not the cap, is the dollar bound if the gap is larger than 0.5). Unchanged and still binding
+above it: window loss 0.50, unmatched 0.40, per-side 1.20, the per-window stop 0.15, the campaign loss halt
+(2.00 in the reference documents: 24 worst-case recoveries at cap 1.20 would exceed it, so the halt stops the
+campaign first) and the envelope aggregates. The locked opening loss replaces the one-legged exposure
+(-0.25 and -0.14 in the two incidents); it is not added to it.
+
+### 7.3 Replays (SIMULATED)
+
+Same rig as section 4, envelope with `taker_allowed` true, probe gate stubbed ok (the fixture carries no
+campaign document), allowance 0.10. A marketable limit is filled only if the recorded offer of that step is at
+or under its limit, and then at its limit (the worse price). "payoff" is under either outcome, incl. the fee.
+Depth is the simulated book's; real depth, latency and the venue's IOC behaviour are not modelled.
+
+| incident (live result) | cap | default trigger (wait 20 s / move 3) | wait 0 |
+|---|---|---|---|
+| 01:15Z, DOWN 0.5@0.50 (live -0.25) | 1.05 | no cross (UP ask 0.57 > cap price 0.55): unchanged | same |
+| | 1.10 | no cross: ask 0.57 + 1 tick + fee = 1.12 all-in > 1.10, then the ask left: unchanged | same |
+| | 1.15 / 1.20 | live 18.7 s (UP bid 11 ticks above its opening level): cancel UP 0.39, BUY UP 0.5 limit 0.58 (ask 0.57), fee 0.02 -> **-0.06 / -0.06** | same |
+| 01:40Z, UP 0.5@0.28 (live -0.14) | 1.05 | no cross (wait expires at ask 0.81): unchanged | live 30.8 s: DOWN limit 0.72 (ask 0.71) -> **-0.02 / -0.02** |
+| | 1.10 | no cross (0.81 + tick + fee = 1.12 > 1.10): unchanged | live 24.0 s: DOWN limit 0.74 (ask 0.73) -> **-0.03 / -0.03** |
+| | 1.15 / 1.20 | live 48.1 s: DOWN limit 0.82 (ask 0.81), fee 0.01 -> **-0.06 / -0.06** | -0.03 / -0.03 as above |
+| 00:50Z (second maker leg filled 10 s later, +0.05 pair) | any | no taker; identical to the unchanged controller | UP taker 0.49 -> -0.01 pair instead of the +0.05 maker pair |
+
+Reading: a short wait protects the cheap maker opening (00:50Z) but costs in a fast one-way move (01:40Z);
+wait 0 is the reverse. In 01:15Z the light side jumped 11 ticks in the same step the heavy leg filled, so only
+a cap >= 1.15 completes it. 02:00Z (same shape) was not replayed. These are three windows, not a distribution:
+the wait and the cap are owner parameters, not established optima.
+
+After the taker fill every later order in the replays is post-only (asserted).
+
+## 8. Not verified
 
 * No venue fill evidence for any re-priced order; no settled result; no claim about economics.
 * The replay is a simulated venue with a 5 s cadence; 00:50Z fidelity is partial (see section 4).
 * 01:35Z is covered by a rule-level test on the ledger state, not an end-to-end replay (its step traces lack a fill); 01:40Z / 02:00Z not replayed.
+* The taker recovery was not run on the nine parity paths; the readiness gate and the arming-package generator
+  do not know the new switch (a package with `taker_allowed` true and these keys cannot be generated yet).
 * Only the focused suites were run (see the hand-off message for results); the full suite was not.

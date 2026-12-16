@@ -2209,6 +2209,75 @@ def _TO() -> Any:
 #: purchase of an asymmetric opening's missing quantity, sent only after
 #: every resting light-side order of ours is confirmed terminal.
 TAKER_OPEN_COMPLETE_REASON = "TAKER_OPEN_COMPLETE"
+#: THE SAME FALLBACK FOR THE WIN-WIN SEED CONTROLLER (M off), under its own
+#: switch L5_BTC5M_WW_OPEN_TAKER_RECOVERY (exact "ON"; default OFF: one env
+#: read, nothing else changes). No new execution machinery: it runs M's
+#: `_mh_fallback_step` (cancel the resting light leg by exact id, confirm
+#: terminal, one price-protected marketable LIMIT for the missing quantity,
+#: remainder cancelled) for a ONE-LEGGED OPENING only -- never once the
+#: window's inventory has been balanced. Two parameters have NO default and
+#: must be set by the owner (unset / unreadable = INVALID = no taker):
+#:   L5_BTC5M_WW_OPEN_TAKER_PAIR_CAP      0.80..1.20, cent grid: heavy ACTUAL
+#:       average (incl. fees) + light limit + the leg's worst taker fee per
+#:       share (coef max(venue, 0.11), rounded UP per order) <= this. A
+#:       value above 1.00 is a bounded opening cost, not a profit rule.
+#:   L5_BTC5M_WW_OPEN_TAKER_MAX_LOSS_USD  (0, 0.10], cent grid: the opening
+#:       priced on actual fills may lose no more than this, and never more
+#:       than the window's remaining loss / unmatched room (unchanged).
+#: Optional: _WAIT_S (default 20, 0..240: seconds after the heavy side's
+#: first observed fill), _MOVE_TICKS (default 3, 1..20: or the light bid
+#: this many ticks above our resting light bid), _DEADLINE_S (default 120,
+#: 0..240), _MAX_ORDERS (default 1, 1..2 taker orders per window).
+WW_OPEN_TAKER_ENV = "L5_BTC5M_WW_OPEN_TAKER_RECOVERY"
+WW_OPEN_TAKER_CAP_ENV = "L5_BTC5M_WW_OPEN_TAKER_PAIR_CAP"
+WW_OPEN_TAKER_LOSS_ENV = "L5_BTC5M_WW_OPEN_TAKER_MAX_LOSS_USD"
+WW_OPEN_TAKER_WAIT_ENV = "L5_BTC5M_WW_OPEN_TAKER_WAIT_S"
+WW_OPEN_TAKER_MOVE_ENV = "L5_BTC5M_WW_OPEN_TAKER_MOVE_TICKS"
+WW_OPEN_TAKER_DEADLINE_ENV = "L5_BTC5M_WW_OPEN_TAKER_DEADLINE_S"
+WW_OPEN_TAKER_ORDERS_ENV = "L5_BTC5M_WW_OPEN_TAKER_MAX_ORDERS"
+WW_OPEN_TAKER_CAP_MAX = D("1.20")
+WW_OPEN_TAKER_LOSS_MAX = D("0.10")
+
+
+def ww_open_taker_cfg(env: Optional[Mapping[str, str]] = None) -> Any:
+    """None unless the switch is exactly ON and M is off (M has its own
+    fallback switch); "INVALID" when a parameter is missing or unreadable;
+    else M's default params with the opening-recovery terms filled in."""
+    env = os.environ if env is None else env
+    if (env.get(WW_OPEN_TAKER_ENV) or "") != "ON":
+        return None
+    from src import l5_btc5m_maker_hybrid as MH
+    if MH.on(env):
+        return None
+    cap = _dec((env.get(WW_OPEN_TAKER_CAP_ENV) or "").strip())
+    loss = _dec((env.get(WW_OPEN_TAKER_LOSS_ENV) or "").strip())
+    if (cap is None or cap % CENT
+            or not D("0.80") <= cap <= WW_OPEN_TAKER_CAP_MAX):
+        return MH.INVALID
+    if (loss is None or loss % CENT
+            or not ZERO < loss <= WW_OPEN_TAKER_LOSS_MAX):
+        return MH.INVALID
+    ints = {}
+    for key, name, dflt, lo, hi in (
+            ("fb_wait_s", WW_OPEN_TAKER_WAIT_ENV, 20, 0, 240),
+            ("fb_move_ticks", WW_OPEN_TAKER_MOVE_ENV, 3, 1, 20),
+            ("fallback_deadline_s", WW_OPEN_TAKER_DEADLINE_ENV, 120, 0, 240),
+            ("orders", WW_OPEN_TAKER_ORDERS_ENV, 1, 1, 2)):
+        raw = (env.get(name) or "").strip()
+        if not raw:
+            ints[key] = dflt
+        elif raw.isdigit() and lo <= int(raw) <= hi:
+            ints[key] = int(raw)
+        else:
+            return MH.INVALID
+    out = dict(MH.DEFAULTS)
+    out.update(open_states=True, seed_open_recovery=True,
+               open_recovery_pair_cap=cap, open_recovery_max_loss_usd=loss,
+               fallback_max_loss_usd=loss, fb_wait_s=ints["fb_wait_s"],
+               fb_move_ticks=ints["fb_move_ticks"],
+               fallback_deadline_s=ints["fallback_deadline_s"],
+               fallback_retries=ints["orders"] - 1)
+    return out
 #: M's SUBSEQUENT-CYCLE TAKER FALLBACK, under its own owner switch
 #: L5_BTC5M_MAKER_CYCLE_TAKER_FALLBACK=YES (default OFF): a capped limit
 #: purchase of the light side for at most the heavy side's unmatched
@@ -6295,6 +6364,22 @@ class Btc5mExecutor:
                 except Exception as exc:                       # noqa: BLE001
                     report.setdefault("maker_hybrid", {})["completion"] = {
                         "outcome": "REFUSED:ERROR:%s" % type(exc).__name__}
+        if (not _mh_on and os.environ.get(WW_OPEN_TAKER_ENV) == "ON"
+                and (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON"
+                and not raced and decision["action"] != C.DISABLED
+                and getattr(self, "_campaign_terminal", None) is None):
+            #: SEED-controller opening recovery (default OFF): M's existing
+            #: fallback step on the seed's own two-sided opening
+            try:
+                _to_hold = bool(self._mh_fallback_step(
+                    market, now, t_in_window_s, report,
+                    loss_room_usd).get("hold_maker"))
+            except Exception as exc:                           # noqa: BLE001
+                self._mh_fb_ctx = None
+                report.setdefault("maker_hybrid", {})["fallback"] = {
+                    "outcome": "REFUSED:ERROR:%s" % type(exc).__name__,
+                    "hold_maker": True}
+                _to_hold = True
         if (_TO().on() and not _mh_on
                 and (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON"
                 and not raced and decision["action"] != C.DISABLED
@@ -7849,8 +7934,8 @@ class Btc5mExecutor:
         and the order is exactly, single use, the leg the planner priced
         this step, at or under its cap."""
         MH = _MH()
-        mcfg = MH.config()
-        if not MH.fallback_on():
+        mcfg = MH.config() if MH.on() else ww_open_taker_cfg()
+        if not (MH.fallback_on() or isinstance(mcfg, dict)):
             return "MH_FALLBACK_DISABLED"
         if mcfg in (None, MH.INVALID):
             return "MH_PARAMS_INVALID"
@@ -7901,7 +7986,7 @@ class Btc5mExecutor:
         while a cancel or a remainder is in flight."""
         from src import l5_btc5m_winwin_seed as WW
         TO, MH = _TO(), _MH()
-        mcfg = MH.config()
+        mcfg = MH.config() if MH.on() else ww_open_taker_cfg()
         tr: Dict[str, Any] = {"hold_maker": False}
         report.setdefault("maker_hybrid", {})["fallback"] = tr
 
@@ -7932,6 +8017,21 @@ class Btc5mExecutor:
                    if r.get("reason") == WW.REASON and r.get("open_pair")}
         if not opening:
             return out("NO_OPENING")
+        if mcfg.get("seed_open_recovery"):
+            #: "moving away" for the seed's opening (which rests ticks under
+            #: the bid by design) is measured from each side's own best bid
+            #: when the opening was first seen resting, stamped once on its
+            #: durable row -- never from our resting price
+            _sb = MH.side_bids(getattr(self, "_step_book", None))
+            if _sb is not None:
+                _dirty = False
+                for c_, r in rows:
+                    if c_ in opening and r.get("ww_ref_bid") is None \
+                            and r.get("side") in _sb:
+                        r["ww_ref_bid"] = _s(_sb[r["side"]])
+                        _dirty = True
+                if _dirty:
+                    self._save_or_halt()
         fbids = {c_ for c_, _r in fb}
         _ost = (self._mh_open_state(market)
                 if mcfg.get("open_states") else None)
@@ -8011,11 +8111,16 @@ class Btc5mExecutor:
                if r.get("side") == h and (_dec(r.get("filled_qty")) or ZERO) > 0
                and r.get("mh_first_fill_t") is not None]
         elapsed = (t - min(_ft)) if _ft else None
+        _rpx = [_dec(r.get("price")) for _c, r in light_rest
+                if _dec(r.get("price")) is not None]
+        if mcfg.get("seed_open_recovery"):
+            _rpx = [x for x in (_dec(r.get("ww_ref_bid")) for c_, r in rows
+                                if c_ in opening and r.get("side") == lt)
+                    if x is not None]
         trig, tdoc = MH.fallback_trigger(
-            cfg=mcfg, book=bk, light=lt, elapsed_s=elapsed, resting_px=[
-                _dec(r.get("price")) for _c, r in light_rest
-                if _dec(r.get("price")) is not None])
-        if mcfg.get("open_states") and not trig:
+            cfg=mcfg, book=bk, light=lt, elapsed_s=elapsed, resting_px=_rpx)
+        if (mcfg.get("open_states") and not trig
+                and not mcfg.get("seed_open_recovery")):
             #: RAPID RECOVERY: evaluated on the confirmed opening fill itself
             trig = True
             tdoc = dict(tdoc, by_rapid=True)
