@@ -66,6 +66,7 @@ from src import l5_btc5m_c6_timing as LAT
 from src import l5_btc5m_settle_retry as SRETRY
 from src import l5_btc5m_boundary_stop as BSTOP
 from src import l5_btc5m_stop_request as SREQ
+from src import l5_btc5m_stop_reconcile as SRECON
 
 D = Decimal
 UTC = dt.timezone.utc
@@ -8020,6 +8021,16 @@ def boundary_stop_step(ex: Any, emit: Callable[[str, Any], None], *,
     elif recon["non_terminal_orders"] or recon["executor_halted"]:
         why.append("LEDGER_NOT_RECONCILED:%s" % (
             recon["executor_halted"] or recon["non_terminal_orders"]))
+    #: THE VENUE'S OWN ANSWER (owner decision 2026-12-16): STOPPED_CLEAN
+    #: also needs none of our orders in the venue's open list and every
+    #: held market verified against its position rows, by the campaign's
+    #: existing `Session._verify_unsettled`. An own order still open AT
+    #: THE VENUE is unclean (the halt path below); a venue that could not
+    #: be read or does not agree is STOPPED_UNRECONCILED, reasons given.
+    vrec = SRECON.venue_reconciliation(ex, Session, now=now,
+                                       market_prefix=X.MARKET_PREFIX)
+    out["venue_reconciliation"] = vrec
+    why.extend(vrec["unclean"])
     out["unclean_reasons"] = why
     out["latched"] = False
     if why:
@@ -8054,7 +8065,9 @@ def boundary_stop_step(ex: Any, emit: Callable[[str, Any], None], *,
         "own_live_orders_after": out["own_live_orders_after"],
         "cancel_not_confirmed": not_confirmed,
         "pending_settlement": recon.get("pending_settlement"),
-        "inventory": recon.get("inventory")}, now)
+        "inventory": recon.get("inventory"),
+        "venue_reconciliation": vrec}, now,
+        unreconciled=vrec["unreconciled"])
     out["exit"] = bool(req.get("source") == BSTOP.SOURCE_SIGTERM
                        or not disarmed or not resident_when_disarmed())
     out["utc"] = now.isoformat()
