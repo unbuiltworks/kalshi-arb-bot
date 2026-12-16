@@ -1,9 +1,8 @@
 {
- "utc": "2026-12-16T03:24:51Z",
+ "utc": "2026-12-16T03:29:33Z",
  "status": "ok",
  "read_only": true,
- "stage": "regression",
- "canonical_sha_matches_meta": true,
- "action_model_reproducible": true,
- "tests_pass": true
+ "stage": "shadow",
+ "fills_processed": 0,
+ "windows": 0
 }
