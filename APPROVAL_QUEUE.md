@@ -1,4 +1,4 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 05:55Z
+# Owner approval queue (consolidated) — updated 2026-12-16 06:45Z
 
 ## Current state (2026-12-16 05:55Z) — btc5m-wwfix2-20261216-0515z still ARMED on 40edb0d5, unchanged; fee-rounding commit prepared, NOT deployed; Sports locked
 
@@ -8,7 +8,10 @@
 - Pre-window resting orders: NOT possible (venue). Public market status CLOSED from 99 s before the start to the start for 05:45Z (and 42 s for 05:40Z); OPEN at the first sample after.
 - 05:25Z / 05:35Z losses came AFTER the opening pair: the seed controller's post-pair step posts a new 0.5-a-side set priced off current bids (winwin_seed.propose_set), the dearer side filled, its partner did not, and the heavy side was then extended. Inside the limits (unmatched 0.364 of 0.40).
 - Audit: the cost-anchored complement ladder and FIFO lot ledger exist in the maker-hybrid controller (maker_hybrid.cycle_plan / pair_ledger, ww_inventory planner, c7 small paired adds) — all switched OFF on the live lane, which runs the seed controller. Missing: deep rung margins (0.17-0.32), accumulation beyond the unmatched quantity, and the approved opening recovery verified on that controller.
-- In progress offline: four-way recorded-market comparison (current / fast / ladder / combined) on 33 windows from 03:00Z-05:40Z.
+- UPDATE 06:45Z, LIVE VENUE-SETTLED: 05:50Z +0.0116, 05:55Z +0.0550, 06:00Z +0.1764, 06:05Z -0.2250, 06:10Z +0.1450, 06:15Z -0.2950, 06:20Z +0.0474, 06:25Z +0.0462, 06:30Z +0.0330, 06:35Z -0.0200; campaign total -0.8532 over 17 windows (11 positive, 6 negative). Still armed, unchanged; ends 07:15Z.
+- Fee commit bdfb6d4f: full exact-SHA regression clean (28,537 passed; 43 failures = base list; 0 new). NOT deployed; needs owner approval + the new switch.
+- Offline comparison done (SIMULATED, 33 windows, parity with live NOT achieved: -1.34 sim vs -0.97 live on 10 windows, 2 sign errors): every arm net negative; current -1.77, faster -1.87/-2.89, ladder -0.54 (a third less deployed), combined -0.73; no difference distinguishable from noise. Venue fee rounding in the cost check: slightly worse in 11 windows, better in none (accuracy fix, not a profit lever).
+- Code finding (confirmed): winwin_seed.set_reserve_ok passes whenever the high-water locked profit is <= 0, so after an opening completed above $1 a full 0.5-a-side post-pair set is judged on hard limits only (05:25Z, 05:35Z). Engine's separate retention check not yet read.
 
 ## (previous header) Owner approval queue (consolidated) — updated 2026-12-16 04:56Z
 
