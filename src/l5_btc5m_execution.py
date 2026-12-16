@@ -3111,6 +3111,109 @@ def open_sibling_resync_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(OPEN_SIBLING_RESYNC_ENV) or "").strip() == "ON"
 
 
+#: OPENING PARTIAL-FILL QUEUE PRESERVATION (default OFF; exact "ON").
+#: After a PARTIAL fill of one opening leg (the heavy side) the proposer
+#: sizes the light side to the gap and withholds the heavy side, and the
+#: set step keeps a resting order only when its remainder is <= the wanted
+#: quantity -- so the light leg (remainder > gap) and the heavy remainder
+#: were both cancelled and the light leg re-placed at gap size, at the back
+#: of the queue. With L5_BTC5M_OPEN_KEEP_PARTIAL=ON, while the opening is
+#: not yet established (OPENING / OPENING_RECOVERY) and ALL of
+#: `open_keep_partial` holds, both opening rows stay where they are:
+#:   - the light opening row rests at exactly the side and price the
+#:     proposer wants now (a re-price still withdraws, as before);
+#:   - filled + outstanding quantities are EQUAL across the two sides, so
+#:     the two remainders can only finish the opening as it was placed;
+#:   - neither side can exceed the quantity the opening was placed with;
+#:   - the ACTUAL outstanding set (every other order + both remainders at
+#:     their real sizes) passes the same subset-risk and reserve checks a
+#:     wanted set passes.
+#: Anything else -- a risk or reserve breach, a re-price, a withdrawn
+#: sibling, unequal totals -- is the unchanged behaviour (withdraw by exact
+#: id, re-propose at the gap). No price, size, limit, permission, cutoff or
+#: taker term is derived from it; nothing new is ever placed by it. The
+#: taker recovery (`_mh_fallback_step`) withdraws the heavy remainder
+#: together with the light leg before it crosses, and sizes the crossing
+#: to the gap re-read after both cancels are confirmed terminal.
+OPEN_KEEP_PARTIAL_ENV = "L5_BTC5M_OPEN_KEEP_PARTIAL"
+KP_OPENING, KP_RECOVERY = "OPENING", "OPENING_RECOVERY"
+
+
+def open_keep_partial_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(OPEN_KEEP_PARTIAL_ENV) or "").strip() == "ON"
+
+
+def open_keep_partial(mine: Any, want: Any, qty: Any, pend: Any, state: Any,
+                      intended: Any, risk_fn: Any
+                      ) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+    """({client id: the wanted leg it stands for, or None for the heavy
+    remainder}, trace). Empty = nothing is kept by this rule (the set step's
+    own rules decide, unchanged). Pure; `risk_fn([(side, qty, price)])` ->
+    (ok, why) judges the ACTUAL outstanding remainders. Any error: empty."""
+    try:
+        if state not in (KP_OPENING, KP_RECOVERY):
+            return {}, None
+        rows: Dict[str, List[Any]] = {}
+        for c, r in (mine or ()):
+            if not r.get("open_pair") or r.get("cancel_requested"):
+                continue
+            rem = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty"))
+                                                  or ZERO)
+            px = _dec(r.get("price"))
+            if rem <= 0 or px is None or r.get("side") not in C.SIDES:
+                continue
+            rows.setdefault(r["side"], []).append((c, rem, px))
+        if not rows:
+            return {}, None
+        q = {s_: _dec((qty or {}).get(s_)) or ZERO for s_ in C.SIDES}
+        tr: Dict[str, Any] = {"state": state}
+        if q[C.UP] == q[C.DOWN]:
+            tr["why"] = "NO_GAP"
+            return {}, tr
+        hv = C.UP if q[C.UP] > q[C.DOWN] else C.DOWN
+        lt = C.DOWN if hv == C.UP else C.UP
+        tr.update(heavy=hv, light=lt, gap=_s(q[hv] - q[lt]))
+        if any(len(v) != 1 for v in rows.values()) or lt not in rows \
+                or hv not in rows:
+            #: (no heavy remainder: an oversize light leg alone could only
+            #: over-complete the gap -- unchanged behaviour)
+            tr["why"] = "NOT_ONE_OPENING_ROW_PER_SIDE"
+            return {}, tr
+        (lc, lrem, lpx), (hc, hrem, hpx) = rows[lt][0], rows[hv][0]
+        w = next((w_ for w_ in (want or ()) if w_.get("side") == lt
+                  and _dec(w_.get("price")) == lpx), None)
+        if w is None:
+            tr["why"] = "LIGHT_NOT_WANTED_AT_RESTING_PRICE"
+            return {}, tr
+        if any(w_.get("side") == hv for w_ in (want or ())):
+            tr["why"] = "HEAVY_SIDE_WANTED"
+            return {}, tr
+        tot = {lt: q[lt] + lrem, hv: q[hv] + hrem}
+        for p_ in (pend or ()):
+            if p_[0] in tot:
+                tot[p_[0]] += _dec(p_[1]) or ZERO
+        tr["totals"] = {s_: _s(tot[s_]) for s_ in C.SIDES}
+        if tot[C.UP] != tot[C.DOWN]:
+            tr["why"] = "TOTALS_UNEQUAL"
+            return {}, tr
+        cap = _dec(intended)
+        tr["opening_qty"] = None if cap is None else _s(cap)
+        if cap is None or tot[C.UP] > cap:
+            tr["why"] = "ABOVE_OPENING_QTY"
+            return {}, tr
+        ok, why = risk_fn([(lt, lrem, lpx), (hv, hrem, hpx)])
+        if not ok:
+            tr["why"] = "RISK_RECHECK_REFUSED"
+            tr["risk"] = why
+            return {}, tr
+        tr.update(why="OK", kept={lt: _s(lrem), hv: _s(hrem)},
+                  wanted_light_qty=_s(_dec(w.get("qty")) or ZERO))
+        return {lc: w, hc: None}, tr
+    except Exception as exc:                                   # noqa: BLE001
+        return {}, {"why": "ERROR:%s" % type(exc).__name__}
+
+
 def open_sibling_stale(mine: Any, want: Any, rows: Any, st_: Any,
                        book: Any = None) -> Optional[Dict[str, Any]]:
     """The resting sibling to withdraw, or None. Pure.
@@ -8080,6 +8183,32 @@ class Btc5mExecutor:
             return MH.ST_RECOVERY
         return MH.ST_OPENING
 
+    def _open_keep_state(self, market: str, st_: Mapping[str, Any],
+                         cfg: Mapping[str, Any]) -> Tuple[Any, Any]:
+        """(opening state, opening quantity as placed) for
+        L5_BTC5M_OPEN_KEEP_PARTIAL (only read with that switch ON). M's
+        opening state machine when it is on; else derived from the window:
+        None without a Win-Win opening pair, ACCUMULATION once the opening
+        is established (`WW.opening_established`), OPENING with nothing
+        filled, OPENING_RECOVERY otherwise."""
+        from src import l5_btc5m_winwin_seed as WW
+        MH = _MH()
+        rows = [r for r in self._ledger["orders"].values()
+                if r.get("market") == market and r.get("reason") == WW.REASON
+                and r.get("open_pair")]
+        if not rows:
+            return None, None
+        placed = max([_dec(r.get("qty")) or ZERO for r in rows])
+        mcfg = MH.config() if MH.on() else None
+        if isinstance(mcfg, dict) and mcfg.get("open_states"):
+            return self._mh_open_state(market), placed
+        q = st_["qty"]
+        if WW.opening_established(q, cfg):
+            return MH.ST_ACCUM, placed
+        if q[C.UP] == 0 and q[C.DOWN] == 0:
+            return KP_OPENING, placed
+        return KP_RECOVERY, placed
+
     def _mh_last_resort(self, market: str, now: Optional[dt.datetime],
                         t_in_window_s: Any, report: Dict[str, Any],
                         loss_room_usd: Any = None) -> bool:
@@ -8325,17 +8454,30 @@ class Btc5mExecutor:
         lt = C.DOWN if h == C.UP else C.UP
         light_rest = [(c_, r) for c_, r in rows if r.get("side") == lt
                       and r.get("state") in OPEN]
-        if any(r.get("cancel_requested") for _c, r in light_rest):
+        #: OPENING PARTIAL-FILL QUEUE PRESERVATION (default off: `wd_rest`
+        #: IS `light_rest`). With it on the heavy opening remainder may
+        #: still rest: it is withdrawn by exact id together with the light
+        #: leg and confirmed terminal before anything crosses, so the
+        #: crossing is sized to a gap that can no longer move.
+        wd_rest = light_rest
+        if open_keep_partial_on():
+            wd_rest = light_rest + [
+                (c_, r) for c_, r in rows if c_ in opening
+                and r.get("side") == h and r.get("state") in OPEN]
+        if any(r.get("cancel_requested") for _c, r in wd_rest):
             #: a withdrawal of a light-side order is in flight (ours or the
             #: set step's): read it by exact id; nothing crosses before it
             #: is terminal
-            for c_, r in light_rest:
+            for c_, r in wd_rest:
                 if r.get("cancel_requested"):
                     self._read(c_, report["fills"])
             self._refresh_halt()
             self._save_or_halt()
             if any(self._ledger["orders"][c_].get("state") in OPEN
-                   for c_, _r in light_rest):
+                   for c_, _r in light_rest) or any(
+                       self._ledger["orders"][c_].get("state") in OPEN
+                       and self._ledger["orders"][c_].get("cancel_requested")
+                       for c_, _r in wd_rest):
                 return out("CANCEL_PENDING", hold=True)
             if (MH.fb_fast_confirm_on()
                     and not getattr(self, "_fb_reentered", False)
@@ -8459,7 +8601,7 @@ class Btc5mExecutor:
         tr["fee_coef_market"] = (None if bk.get("fee_coefficient") is None
                                  else str(bk.get("fee_coefficient")))
         fcfg = MH.fallback_cfg_for(mcfg)
-        skip = {c_ for c_, _r in light_rest}
+        skip = {c_ for c_, _r in wd_rest}
 
         def risk_ok(legs: List[Any]) -> Tuple[bool, Any]:
             #: on every outstanding order EXCEPT the light-side ones this
@@ -8532,11 +8674,11 @@ class Btc5mExecutor:
             #: re-evaluated every step until the deadline; meanwhile the
             #: light side is left to maker completion
             return out("NO_CROSS:%s" % plan.get("why"))
-        if light_rest:
+        if wd_rest:
             #: WITHDRAW FIRST, by exact id; cross only on confirmed terminal
             n_fill = len(report["fills"])
             cs = {}
-            for c_, _r in light_rest:
+            for c_, _r in wd_rest:
                 res = self._cancel(c_, now, report["fills"])
                 if res.get("refused"):
                     report["refused"].append(
@@ -10207,6 +10349,30 @@ class Btc5mExecutor:
                 getattr(self, "_step_book", None))
             if _rsync is not None:
                 tr["open_sibling_resync"] = _rsync
+        #: OPENING PARTIAL-FILL QUEUE PRESERVATION
+        #: (L5_BTC5M_OPEN_KEEP_PARTIAL=ON only; default: `_kp` empty and
+        #: every line below unchanged)
+        _kp: Dict[str, Any] = {}
+        if want and st_.get("ok") and open_keep_partial_on():
+            def _kp_risk(legs: List[Any]) -> Tuple[bool, Any]:
+                #: the ACTUAL outstanding set: every other order + both
+                #: opening remainders at their real sizes
+                allo = list(_pend) + [(s_, q_, p_, q_ * f)
+                                      for s_, q_, p_ in legs]
+                rk = WW.subset_risk(st_["qty"], st_["cost"], allo, lims)
+                if not rk["ok"]:
+                    return False, {"why": "SUBSET_RISK",
+                                   "breach": rk["breach"]}
+                if not self._winwin_reserve_ok(st_, allo, cfg, dcfg, lims):
+                    return False, {"why": "RESERVE"}
+                return True, None
+            _kst, _kq = self._open_keep_state(market, st_, cfg)
+            _kp, _kpt = open_keep_partial(mine, want, st_["qty"], _pend,
+                                          _kst, _kq, _kp_risk)
+            if _kp and _rsync is not None and _rsync.get("withdraw") in _kp:
+                _kp, _kpt = {}, dict(_kpt, why="SIBLING_RESYNC_WITHDRAWS")
+            if _kpt is not None:
+                tr["open_keep_partial"] = _kpt
         for coid, r in mine:
             rem = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty")) or ZERO)
             hit = next((w for w in left if w["side"] == r.get("side")
@@ -10243,6 +10409,13 @@ class Btc5mExecutor:
                         "elapsed_s": _s(_pel), "wait_s": _pwait})
             if _rsync is not None and coid == _rsync.get("withdraw"):
                 hit = None                   # withdrawn, re-proposed together
+            if hit is None and coid in _kp:
+                #: kept in place at its real remainder (queue position); the
+                #: wanted light leg it stands for is not placed again
+                if _kp[coid] is not None and _kp[coid] in left:
+                    left.remove(_kp[coid])
+                keep.append(coid)
+                continue
             if hit is not None:
                 left.remove(hit)
                 keep.append(coid)
