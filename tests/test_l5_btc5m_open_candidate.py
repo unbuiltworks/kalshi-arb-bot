@@ -86,7 +86,8 @@ class TestConfig:
     def test_valid_values(self):
         c = MH.open_gate_config({DELAY: "10", SPREAD: "2"})
         assert c == {"min_delay_s": D("10"), "max_spread_ticks": 2,
-                     "max_book_age_s": D("3.0"), "invalid": []}
+                     "max_book_age_s": D("3.0"), "invalid": [],
+                     "quiet_confirm": False}
         assert MH.open_gate_config({DELAY: "7.5"})["min_delay_s"] == D("7.5")
         assert MH.open_gate_config({DELAY: "30"})["min_delay_s"] == D("30")
         c = MH.open_gate_config({SPREAD: "2", AGE: "1"})
@@ -118,6 +119,7 @@ class TestConfig:
                                    FAST: "ON"})
         #: set-but-inert reporting: nothing here enables an opening recovery
         assert set(d.pop("inert")) == {FAST}
+        assert d.pop("open_book_quiet_confirm") is False
         assert d == {"open_min_delay_s": "10", "open_max_spread_ticks": 2,
                      "open_max_book_age_s": "1",
                      "fb_fast_cancel_confirm": True,

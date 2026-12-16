@@ -42,8 +42,12 @@ FX = json.load(open(os.path.join(os.path.dirname(__file__), "..", "analysis", "l
                                  "prod_parity_golden.json")))
 #: the deployed behavioural keys (configuration only)
 PROD = dict(FX["prod_behavioural_env"])
-LATS = {LAT.EVENT_LOOP_ENV: "ON", OS.STREAM_ENV: "ON", X.SIMUL_OPEN_ENV: "ON", RUN.NEXT_WINDOW_PREP_ENV: "ON",
-        RUN.PREPARED_PREFLIGHT_ENV: "ON", LAT.MEASURE_ENV: "ON", PA.KEEPALIVE_ENV: "ON"}
+#: the integrated release's latency switches. OWN_FILL_WAKE is there because the private order stream is not
+#: STARTED without it (`OS.mode`); with the event loop on, the loop -- not the own-fill-wake cadence -- consumes
+#: the stream's hints.
+LATS = {LAT.EVENT_LOOP_ENV: "ON", OS.STREAM_ENV: "ON", RUN.OWN_FILL_WAKE_ENV: "ON", X.SIMUL_OPEN_ENV: "ON",
+        RUN.NEXT_WINDOW_PREP_ENV: "ON", RUN.PREPARED_PREFLIGHT_ENV: "ON", LAT.MEASURE_ENV: "ON",
+        PA.KEEPALIVE_ENV: "ON"}
 WAIT, MOVE, FAST, ATTR = OC.WAIT, OC.MOVE, OC.FAST, OC.ATTR
 CAND = {WAIT: "30", MOVE: "ON", FAST: "ON", ATTR: "ON"}
 ALL = dict(LATS, **CAND)
@@ -148,23 +152,6 @@ def prod_run(tmp_path, mp, rows, env=None, *, fill_at=(), cancel_lag=0, restart_
 @pytest.fixture(autouse=True)
 def clean(monkeypatch):
     monkeypatch.setattr(RUN, "emit", lambda *a, **k: None)
-
-
-from src import l5_btc5m_order_stream as OS
-from src import pmus_auth as PA
-LATS = {LAT.EVENT_LOOP_ENV: "ON", OS.STREAM_ENV: "ON", X.SIMUL_OPEN_ENV: "ON", RUN.NEXT_WINDOW_PREP_ENV: "ON",
-        RUN.PREPARED_PREFLIGHT_ENV: "ON", LAT.MEASURE_ENV: "ON", PA.KEEPALIVE_ENV: "ON"}
-CAND = {OC.WAIT: "30", OC.MOVE: "ON", OC.FAST: "ON", OC.ATTR: "ON"}
-ALL = dict(LATS, **CAND)
-
-def show(sim, tag):
-    print("\n==", tag)
-    for e in sim.ev: print(e)
-    print(sim.filled)
-    print(OC.fb_outcomes(sim)[:10])
-    print(sim.inv, sim.live_max, sim.side_live_max, len(W.takers(sim)))
-    print("kept", [(s["t_in_window_s"]) for s in sim.steps() if s.get("open_patient_kept")])
-
 
 
 def steps(sim):
@@ -1033,3 +1020,54 @@ class TestFreshnessThroughTheSession:
             sim.ex.step = step
         prod_run(tmp_path, monkeypatch, FLAT, dict(LATS, **CAND), fill_at=[], setup=setup)
         assert seen and not any(seen)
+
+
+# ====================================================================
+# 4. the latency switches as ONE configuration
+# ====================================================================
+class TestTheLatencySwitchesCompose:
+
+    def test_the_private_stream_needs_own_fill_wake_to_start(self):
+        assert OS.mode(dict(LATS))["mode"] == OS.MODE_HINTS
+        without = {k: v for k, v in LATS.items() if k != RUN.OWN_FILL_WAKE_ENV}
+        m = OS.mode(without)
+        assert m["mode"] == OS.MODE_OFF and RUN.OWN_FILL_WAKE_ENV in m["why"]
+
+    def test_the_switches_read_on(self, monkeypatch):
+        for k, v in LATS.items():
+            monkeypatch.setenv(k, v)
+        monkeypatch.delenv(RUN.PREOPEN_ENV, raising=False)
+        assert LAT.event_loop_on() and LAT.measure_on() and X.simul_open_on()
+        assert RUN.prepared_preflight_on() and RUN.next_window_prep_on() and PA.keepalive_on()
+        #: prepared preflight alone: none of the rest of pre-open arming comes with it
+        assert not RUN.preopen_arming_on()
+
+    def test_the_event_loop_consumes_the_hints(self, tmp_path, monkeypatch):
+        """With the event loop and own-fill-wake both on, every wake is the event loop's (a full
+        reconciliation step); the fill is seen within the loop's 1 s minimum interval."""
+        sim = prod_run(tmp_path, monkeypatch, FLAT, ALL, fill_at=[(7.4, DOWN), (27.4, UP)])
+        why = [(s.get("event_loop") or {}).get("reason") for s in steps(sim)]
+        assert LAT.WAKE_ORDER_HINT in why and None not in why[1:]
+        a = [s["open_attr"] for s in steps(sim) if s.get("open_attr")][-1]
+        assert D(a["fill_seen_t"]) <= D("8.5")
+
+    @pytest.mark.parametrize("drop", sorted(LATS))
+    def test_each_latency_switch_removed_keeps_every_invariant(self, tmp_path, monkeypatch, drop):
+        """Fast fill detection, prepared preflight, persistent connections, venue-confirmed cancel: any one
+        latency switch off, the rest and the candidate on -- one opening, one capped taker after the confirmed
+        cancel, inside every bound."""
+        env = {k: v for k, v in ALL.items() if k != drop}
+        sim = prod_run(tmp_path, monkeypatch, FLAT, env, fill_at=[(7.4, DOWN)], cancel_lag=1)
+        invariants(sim)
+        taker_terms(sim)
+
+    def test_the_orders_do_not_depend_on_the_transport_or_measurement_switches(self, tmp_path, monkeypatch):
+        """Persistent connections, latency measurement, prepared preflight, next-window preparation and the
+        stream's start switches decide WHEN something is read or sent, never WHAT: the order events are the
+        same with them off (simulated venue, zero request time)."""
+        neutral = (PA.KEEPALIVE_ENV, LAT.MEASURE_ENV, RUN.PREPARED_PREFLIGHT_ENV, RUN.NEXT_WINDOW_PREP_ENV,
+                   OS.STREAM_ENV, RUN.OWN_FILL_WAKE_ENV)
+        full = prod_run(tmp_path, monkeypatch, FLAT, ALL, fill_at=[(7.4, DOWN)], cancel_lag=1)
+        less = prod_run(tmp_path, monkeypatch, FLAT, {k: v for k, v in ALL.items() if k not in neutral},
+                        fill_at=[(7.4, DOWN)], cancel_lag=1)
+        assert full.ev == less.ev
