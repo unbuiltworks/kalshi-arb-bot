@@ -951,3 +951,26 @@ Sequence executed:
 Reporting: every six windows — opening acquisition cost, maker/maker and maker/taker completion, unmatched inventory, accumulation result, venue-settled net.
 
 Owner also asked for a window-boundary stop that does not depend on Railway restart timing: offline build started on `dev/l5-btc5m-boundary-stop` (default-off; nothing deployed).
+
+## 2026-12-16 19:45Z — patient campaign first six windows; engineering state
+
+**btc5m-wwpatient-20261216-1910z, windows 19:10Z–19:35Z (venue-settled): +$0.1350** (98¢ campaign first six: −$0.3402). Small sample.
+
+| line | value |
+|---|---|
+| opening matched | +0.1400 |
+| opening residual | 0.0000 |
+| accumulation matched | +0.0565 |
+| accumulation residual | −0.0515 |
+| fees | −0.0100 |
+
+Openings: pair costs 0.89, 1.02 (+0.01 fee, taker recovery), 0.91, 1.09 (recovery order, no commission booked — taker status unconfirmed), 0.92, 0.89; 4 of 6 maker/maker; none one-sided. Accumulation: +1.02 matched contracts on 3.0 opening; 0.41 unmatched expired worthless (19:20 and 19:35).
+
+**Engineering (all offline, default-off, nothing deployed; scope frozen by owner after the watchdog-channel stop):**
+- `dev/l5-btc5m-open-candidate` 8b8c96052: built; independent review found no blockers, three fixes (hold vs late completion; non-ASCII digit parse; wait 0 / shorter wait must not make the taker earlier) — being fixed on `dev/l5-btc5m-integrated`, with production-config scenarios, restart tests and book-freshness definition.
+- `dev/l5-btc5m-boundary-stop` fe21c2b6e: SIGTERM/stop-file boundary stop built; watchdog-channel stop-after-window request in progress (lane branch + `dev/l5-halt-watchdog-stop-request`). Needs a drain setting and a disarmed restart test on Railway (requires approval).
+- `dev/l5-btc5m-accum-candidate`: in progress (whole-inventory both-outcome evaluation, controlled asymmetry within existing budgets, slot ranking, measurement lines).
+- `dev/l5-btc5m-size-aware`: in progress (opening quantity in every window, relative established threshold; size never raises a limit).
+- One-contract requirements (read-only analysis): all-window 1.0 is not possible by configuration alone on c7559a12; needs code + owner-approved limits. Minimum-limit package pending the size-aware build.
+
+**Pending owner decisions:** approval of the integrated release (lane + watchdog SHAs) when regression-cleared; whether to expose an authenticated stop endpoint on the watchdog (new access surface) to make an unplanned stop immediate.
