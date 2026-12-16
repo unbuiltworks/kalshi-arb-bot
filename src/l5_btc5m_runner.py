@@ -1199,6 +1199,26 @@ def prepare_window(market: str, make_transport: Callable[[str], Any],
     return rec
 
 
+#: PREPARED PREFLIGHT ONLY (exec latency, 2026-12-16; default OFF; exact
+#: spelling ON of L5_BTC5M_PREPARED_PREFLIGHT). The prepared-next-window
+#: part of PREOPEN_ARMING and nothing else of it: while window N trades and
+#: runs its tail, the background thread above builds N+1's transport, waits
+#: for N+1's open and runs N+1's unchanged preflight; N+1's Session then
+#: uses that transport and, if it PASSED recently enough (`take_prepared`),
+#: that preflight instead of running the same reads again. NOT enabled by
+#: this switch: the 0.25 s preflight retry cadence, the pre-open readiness
+#: line, the fast tail. Still run fresh on the main thread before any send:
+#: readiness (every submission gate), the arm (authorization), and each
+#: step's gates, account reads, reservation and verified tradable book.
+#: With L5_BTC5M_PREOPEN_ARMING=ON this switch changes nothing.
+PREPARED_PREFLIGHT_ENV = "L5_BTC5M_PREPARED_PREFLIGHT"
+
+
+def prepared_preflight_on() -> bool:
+    return preopen_arming_on() or (
+        os.environ.get(PREPARED_PREFLIGHT_ENV) or "").strip() == "ON"
+
+
 def take_prepared(market: str, clock: Callable[[], float] = time.time
                   ) -> Dict[str, Any]:
     """Pop the prepared record for `market` ({} if none). The preflight is
@@ -5818,6 +5838,39 @@ def stale_recompute_wait(sess, stop_at: float, prev: Any = None,
     return wake_wait(sess, stop_at, st["origin_prev"], g)
 
 
+def _limiter_counts(sess) -> Optional[Dict[str, float]]:
+    try:
+        lim = vars(sess.t).get("limiter")
+        return {"requests": float(lim.counts["requests"]),
+                "throttled_waits": float(lim.counts["throttled_waits"]),
+                "wait_s": float(lim.total_wait_s)}
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return None
+
+
+def preflight_timing_begin(sess) -> Dict[str, Any]:
+    return {"t": sess.clock(), "lim": _limiter_counts(sess)}
+
+
+def preflight_timing_end(sess, t0: Mapping[str, Any], ws: Any
+                         ) -> Dict[str, Any]:
+    """LATENCY DETAIL: the START line's `preflight_timing`. Log only."""
+    now = sess.clock()
+    out: Dict[str, Any] = {
+        "began_t_in_window_s": round(t0["t"] - ws.timestamp(), 3),
+        "ended_t_in_window_s": round(now - ws.timestamp(), 3),
+        "duration_s": round(now - t0["t"], 3), "limiter": None}
+    a, b = t0.get("lim"), _limiter_counts(sess)
+    if a is not None and b is not None:
+        out["limiter"] = {"requests": int(b["requests"] - a["requests"]),
+                          "throttled_waits": int(b["throttled_waits"]
+                                                 - a["throttled_waits"]),
+                          "wait_s": round(b["wait_s"] - a["wait_s"], 3)}
+    return out
+
+
 def window_book_timing(sess) -> Dict[str, Any]:
     """`AuthBook.window_report` timing values for the session's market.
     In-memory read; never raises."""
@@ -6778,8 +6831,11 @@ class Session:
         attempts: List[Dict[str, Any]] = []
         deadline = ws.timestamp() + PREFLIGHT_UNTIL_S
         _prep = getattr(self, "prepared_preflight", None)
+        #: LATENCY DETAIL (default off; log only): how long the preflight
+        #: took and how much of that was the read limiter's pacing
+        _pft = preflight_timing_begin(self) if LAT.detail_on() else None
         while True:
-            if (_prep is not None and preopen_arming_on() and not attempts
+            if (_prep is not None and prepared_preflight_on() and not attempts
                     and (_prep or {}).get("preflight") == "PASSED"):
                 pf = _prep                    # prepared at the open, fresh
             else:
@@ -6841,6 +6897,8 @@ class Session:
                # window is spent finding out that one of them binds
                "submission_budget": submission_budget(),
                "window_start_utc": ws.isoformat()}
+        if _pft is not None:
+            rep["preflight_timing"] = preflight_timing_end(self, _pft, ws)
         self._log("L5_BTC5M_START", rep)
         return rep
 
@@ -7798,7 +7856,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
 
     def _run_one(slug: str, max_windows: int,
                  settle_wait_s: float = SETTLE_WAIT_S) -> Dict[str, Any]:
-        _prep = take_prepared(slug) if preopen_arming_on() else {}
+        _prep = take_prepared(slug) if prepared_preflight_on() else {}
         t = (_prep.get("transport")
              or T.PmusTransport(market_slug=slug, series=X.STRATEGY))
         # the socket stands in for a 404ing REST book, exactly as it does
@@ -8343,14 +8401,14 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                             _until - dt.datetime.now(UTC)).total_seconds())))
                         loop_health_tick(auth_book)
                     continue
-            if preopen_arming_on() or X.ab_alternate_on():
+            if prepared_preflight_on() or X.ab_alternate_on():
                 _ws_n = window_start(nxt["market"])
                 _nn = (persistent_next(
                     now=_ws_n + dt.timedelta(seconds=row.horizon_s + 1),
                     prefix=row.prefix, horizon_s=row.horizon_s)
                     if _ws_n is not None else {})
                 if (_nn.get("ok") and _nn.get("market") not in PREPARED
-                        and (preopen_arming_on() or ab_arm_for_market(
+                        and (prepared_preflight_on() or ab_arm_for_market(
                             _nn["market"]) == "B")):
                     import threading as _th
                     _th.Thread(target=prepare_window, daemon=True,
