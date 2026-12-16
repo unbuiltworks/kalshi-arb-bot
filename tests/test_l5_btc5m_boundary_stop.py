@@ -422,4 +422,41 @@ def test_a_stop_can_only_reduce():
               and getattr(getattr(BSTOP, n), "__module__", "") == BSTOP.__name__}
     assert public == {"enabled", "request", "requested", "set_active",
                       "active", "market_opened", "new_market_refusal",
-                      "install"}
+                      "install", "drain_probe_s"}
+
+
+# ------------------------------------------------------------ drain probe
+def test_the_drain_probe_is_off_by_default_and_bounded(monkeypatch):
+    assert BSTOP.drain_probe_s({}) == 0.0
+    for raw, want in (("", 0.0), ("x", 0.0), ("-5", 0.0), ("nan", 0.0),
+                      ("30", 30.0), ("99999", BSTOP.DRAIN_PROBE_MAX_S)):
+        assert BSTOP.drain_probe_s({BSTOP.DRAIN_PROBE_ENV: raw}) == want
+
+
+def test_the_drain_probe_holds_outside_a_window_then_exits_zero(
+        monkeypatch, capfd):
+    on(monkeypatch)
+    monkeypatch.setenv(BSTOP.DRAIN_PROBE_ENV, "12")
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(BSTOP.time, "time", lambda: clock["t"])
+    monkeypatch.setattr(BSTOP.time, "sleep",
+                        lambda s: clock.__setitem__("t", clock["t"] + s))
+    with pytest.raises(SystemExit) as e:
+        BSTOP._on_sigterm(signal.SIGTERM, None)
+    assert e.value.code == 0 and clock["t"] >= 1012.0
+    out = capfd.readouterr().out.splitlines()
+    assert out[0].startswith('L5_BTC5M_DRAIN_PROBE {"event": '
+                             '"SIGTERM_RECEIVED"')
+    assert sum("STILL_ALIVE" in ln for ln in out) == 3
+    assert '"action": "EXIT_0"' in out[-1]
+    assert BSTOP.requested()["source"] == BSTOP.SOURCE_SIGTERM
+
+
+def test_the_drain_probe_never_runs_inside_a_window(monkeypatch, capfd):
+    on(monkeypatch)
+    monkeypatch.setenv(BSTOP.DRAIN_PROBE_ENV, "600")
+    monkeypatch.setattr(BSTOP.time, "sleep", lambda s: pytest.fail("slept"))
+    BSTOP.set_active(True)
+    BSTOP._on_sigterm(signal.SIGTERM, None)
+    assert capfd.readouterr().out == ""
+    assert BSTOP.requested()["source"] == BSTOP.SOURCE_SIGTERM

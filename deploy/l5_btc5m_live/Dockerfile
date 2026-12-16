@@ -72,6 +72,11 @@ COPY src/l5_persistent_mode.py src/l5_persistent_mode.py
 COPY src/l5_btc5m_execution.py src/l5_btc5m_execution.py
 COPY src/l5_btc5m_hard_expiry.py src/l5_btc5m_hard_expiry.py
 COPY src/l5_btc5m_boundary_stop.py src/l5_btc5m_boundary_stop.py
+# stop-after-window request carried by the watchdog's record: the request
+# format (identical file on the watchdog's line) and the lane's durable
+# state machine. Stdlib only. The signer script is NOT copied.
+COPY src/l5_btc5m_stop_protocol.py src/l5_btc5m_stop_protocol.py
+COPY src/l5_btc5m_stop_request.py src/l5_btc5m_stop_request.py
 COPY src/l5_account_snapshot.py src/l5_account_snapshot.py
 COPY src/l5_arm_reserve_allowlist.py src/l5_arm_reserve_allowlist.py
 COPY src/l5_btc5m_lifecycle.py src/l5_btc5m_lifecycle.py

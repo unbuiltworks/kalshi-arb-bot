@@ -17,6 +17,11 @@ both only read when `L5_BTC5M_BOUNDARY_STOP=ON`:
                      the request; its content is never read. A path that
                      cannot be examined reads as a request (fail closed).
 
+A THIRD SOURCE sets the same flag through `request()`: an authenticated
+stop-after-window request carried by the watchdog's record, or its durable
+copy found at boot (src/l5_btc5m_stop_request.py). That is what lets the
+operator stop the lane WITHOUT restarting it.
+
 WHAT A REQUEST DOES (enforced by the callers, never here):
 
   * no NEW market is opened: a market this ledger holds no exposure in is
@@ -41,11 +46,23 @@ import datetime as dt
 import os
 import signal
 import threading
+import time
 from typing import Any, Dict, Iterable, Mapping, Optional
 
 ENABLE_ENV = "L5_BTC5M_BOUNDARY_STOP"
 ENABLE_TOKEN = "ON"
 STOP_FILE_ENV = "L5_BTC5M_STOP_FILE"
+
+#: DRAIN PROBE (default off; a measurement aid for a DISARMED restart test).
+#: Seconds this process stays alive after a SIGTERM that arrives OUTSIDE a
+#: window, writing one line every DRAIN_PROBE_STEP_S, before it exits 0. It
+#: runs inside the signal handler on the main thread, so nothing else the
+#: main thread does can run meanwhile, and the stop flag is already set.
+#: What it measures: whether the platform waits the configured drain time
+#: before SIGKILL (the last line written shows how long it was allowed).
+DRAIN_PROBE_ENV = "L5_BTC5M_STOP_DRAIN_PROBE_S"
+DRAIN_PROBE_STEP_S = 5.0
+DRAIN_PROBE_MAX_S = 900.0
 
 SOURCE_SIGTERM = "SIGTERM"
 SOURCE_FILE = "STOP_FILE"
@@ -158,18 +175,44 @@ def new_market_refusal(orders: Any, market: Any,
     return REASON
 
 
+def drain_probe_s(env: Optional[Mapping[str, str]] = None) -> float:
+    e = os.environ if env is None else env
+    try:
+        v = float(str(e.get(DRAIN_PROBE_ENV) or "0").strip())
+    except ValueError:
+        return 0.0
+    return min(max(v, 0.0), DRAIN_PROBE_MAX_S) if v == v else 0.0
+
+
+def _write(line: str) -> None:
+    try:
+        os.write(1, (line + "\n").encode())
+    except OSError:
+        pass
+
+
 def _on_sigterm(signum: int, frame: Any) -> None:
+    first = _REQ is None
     request(SOURCE_SIGTERM)
     if _ACTIVE:
         #: a window is being worked: the loop finishes it, cancels with
         #: confirmation and then exits. Nothing is printed from here (a
         #: handler may interrupt a print in progress).
         return
-    try:
-        os.write(1, b'L5_BTC5M_BOUNDARY_STOP {"source": "SIGTERM", '
-                    b'"in_window": false, "action": "EXIT_0"}\n')
-    except OSError:
-        pass
+    t0 = time.time()
+    hold = drain_probe_s() if first else 0.0
+    if hold > 0:
+        _write('L5_BTC5M_DRAIN_PROBE {"event": "SIGTERM_RECEIVED", '
+               '"pid": %d, "unix": %.3f, "hold_s": %.1f}'
+               % (os.getpid(), t0, hold))
+        while time.time() - t0 < hold:
+            time.sleep(min(DRAIN_PROBE_STEP_S,
+                           max(0.0, hold - (time.time() - t0))))
+            _write('L5_BTC5M_DRAIN_PROBE {"event": "STILL_ALIVE", '
+                   '"elapsed_s": %.1f}' % (time.time() - t0))
+    _write('L5_BTC5M_BOUNDARY_STOP {"source": "SIGTERM", "in_window": false, '
+           '"action": "EXIT_0", "pid": %d, "unix": %.3f}'
+           % (os.getpid(), time.time()))
     raise SystemExit(0)
 
 
