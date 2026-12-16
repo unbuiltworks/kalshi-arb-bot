@@ -63,9 +63,9 @@ def pset(qty, cost, *, q, lim, own=(), fills=(), up_bid="0.64", t=10):
 # ------------------------------------------------------------------ switches
 def test_switches_parse_fail_closed():
     assert WW.open_qty({}) is None and not WW.size_aware({})
-    for ok in ("0.01", "0.5", "1", "2.00", "10"):
+    for ok in ("0.01", "0.5", "1", "2.00", "10", "20"):
         assert WW.open_qty({WW.OPEN_QTY_ENV: ok}) == D(ok)
-    for bad in ("0", "-1", "10.01", "0.005", "0.555", "x", "NaN", "1e2", "inf"):
+    for bad in ("0", "-1", "20.01", "0.005", "0.555", "x", "NaN", "1e2", "inf"):
         assert WW.open_qty({WW.OPEN_QTY_ENV: bad}) == WW.INVALID, bad
     #: historical A/B wins: with SIZE_ALTERNATE=ON the new switch is not read at all
     assert WW.open_qty({WW.OPEN_QTY_ENV: "2", WW.SIZE_ENV: "ON"}) is None
@@ -540,7 +540,7 @@ def test_package_generator_emits_quantity_and_limits_independently():
     assert any(b[0] == "all_window_loss" for b in LP.validate(bad))
     assert any(b[0] == "all_window_loss" for b in LP.validate(dict(only_q, **{WW.SIZE_ALL_LIMITS_ENV: ALL80})))
     for kw in ({"window_loss_usd_all": "0.81"}, {"window_loss_usd_all": "0.80", "window_loss_usd_s1": "0.80"},
-               {"open_qty": "11"}, {"open_qty": "1", "window_loss_usd_s1": "0.80"}):
+               {"open_qty": "21"}, {"open_qty": "1", "window_loss_usd_s1": "0.80"}):
         with pytest.raises(SystemExit):
             LP.build(**kw)
 

@@ -232,7 +232,7 @@ def size_limit_profile(env=None):
     return "ALL" if size_s1_limits(env, SIZE_ALL_LIMITS_ENV) is not None else None
 
 
-#: SIZE-AWARE OPENING (default unset: byte-identical). L5_BTC5M_OPEN_QTY = q (0.01..10, cent grid): the flat
+#: SIZE-AWARE OPENING (default unset: byte-identical). L5_BTC5M_OPEN_QTY = q (0.01..20, cent grid): the flat
 #: two-sided opening quotes q per side in EVERY window (no odd/even dependence). Read only while SIZE A/B is
 #: off; with L5_BTC5M_SIZE_ALTERNATE=ON the historical S0/S1 sizing stands exactly and this is ignored.
 #: Unreadable / out of range = INVALID: a flat window opens NOTHING (OPEN_QTY_INVALID); held inventory is
@@ -245,8 +245,20 @@ def size_limit_profile(env=None):
 #: continues for the remainder (OPEN_REMAINDER) and nothing that waits for the opening (heavy-side quotes,
 #: cheap ladder, lot complement) starts early. If the limits admit no remainder the held balanced quantity
 #: becomes the opening (it is as large as the limits allow).
+#: SIZES ABOVE 10 AND THE STRICT RULE. The accepted range is 0.01..20. A request above OPEN_QTY_CLIP_MAX (10),
+#: or any request with L5_BTC5M_OPEN_QTY_STRICT=ON (exact; default unset: unchanged clip-or-refuse), is
+#: ALL-OR-NOTHING while flat: the two-sided opening is placed only at exactly the requested quantity on both
+#: sides, under the limits as they are explicitly configured; otherwise NOTHING is opened and the trace says
+#: OPEN_QTY_LIMITS_NOT_CONFIGURED with the limit that bound. It is never clipped to a smaller opening, and no
+#: limit, ceiling, taker permission, allowance or loss budget is raised, scaled or derived from the request.
+#: Only while a valid request above 10 is set, the params validator accepts max_imbalance_shares up to that
+#: request (code bound 10 otherwise, unchanged); the value itself is still the operator's explicit
+#: configuration and its default (2) does not move.
 OPEN_QTY_ENV = "L5_BTC5M_OPEN_QTY"
-OPEN_QTY_MIN, OPEN_QTY_MAX = D("0.01"), D("10")
+OPEN_QTY_STRICT_ENV = "L5_BTC5M_OPEN_QTY_STRICT"
+OPEN_QTY_MIN, OPEN_QTY_MAX = D("0.01"), D("20")
+OPEN_QTY_CLIP_MAX = D("10")
+OPEN_QTY_NOT_CONFIGURED = "OPEN_QTY_LIMITS_NOT_CONFIGURED"
 
 
 def open_qty(env=None):
@@ -266,6 +278,15 @@ def open_qty(env=None):
 
 def size_aware(env=None) -> bool:
     return open_qty(env) not in (None, INVALID)
+
+
+def open_qty_strict(env=None) -> bool:
+    """All-or-nothing flat opening: a valid request above 10, or any valid request with the strict switch."""
+    q = open_qty(env)
+    if q in (None, INVALID):
+        return False
+    env = os.environ if env is None else env
+    return q > OPEN_QTY_CLIP_MAX or (env.get(OPEN_QTY_STRICT_ENV) or "").strip() == "ON"
 
 
 def open_threshold(cfg, env=None):
@@ -425,6 +446,10 @@ def config(env=None):
                 continue
             x = D(str(v))
             lo, hi = BOUNDS[k]
+            if k == "max_imbalance_shares":
+                _oq = open_qty(env)
+                if _oq not in (None, INVALID) and _oq > hi:
+                    hi = _oq                                # only with a valid request above 10 (see OPEN_QTY_ENV)
             if not x.is_finite() or not lo <= x <= hi:
                 return INVALID
             out[k] = x
@@ -2017,6 +2042,22 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     ok_side = [s for s in SIDES if px[s] >= TICK and px[s] + f < ONE and q0[s] >= cfg["min_qty"]
                and s not in held]
     tr["quotes"] = {s: {"price": str(px[s]), "qty": str(q0[s])} for s in SIDES}
+    # SIZE-AWARE STRICT (request above 10, or OPEN_QTY_STRICT_ENV): the flat opening is exactly the request on
+    # both sides or nothing -- never a clipped or one-sided opening
+    _strict = _sa is not None and _flat and open_qty_strict()
+    if _strict:
+        tr["size_aware"]["strict"] = True
+        _rq = _q(open_qty())
+        _short = [s for s in SIDES if q0[s] != _rq]
+        if _short or len(ok_side) != 2:
+            tr["size_aware"]["refused"] = {
+                "bound": ["MAX_IMBALANCE_SHARES"] if _short else ["NO_TWO_SIDED_QUOTE"],
+                "requested": str(_rq), "quotes": {s: str(q0[s]) for s in SIDES}}
+            SIZE_STATE["open_target"] = None
+            tr["size_aware"]["admitted_open_qty"] = None
+            tr["why"] = OPEN_QTY_NOT_CONFIGURED if _short else "OPEN_QTY_STRICT_NO_TWO_SIDED_QUOTE"
+            tr["tries"] = []
+            return [], tr
     light = [s for s in SIDES if tot[s] < tot[DOWN if s == UP else UP]]
     singles = sorted(ok_side, key=lambda s: (0 if s in light else 1, px[s]))
     sets = ([tuple(SIDES)] if len(ok_side) == 2 else []) + [(s,) for s in singles]
@@ -2073,6 +2114,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         plan += [(ss, None) for ss in sets]
     else:
         plan = [(ss, k) for ss in sets for k in (ONE, D("0.5"), D("0.25"))]
+    if _strict:
+        plan = [(tuple(SIDES), ONE)]
     if _pc and len(ok_side) == 2:
         # COMPLETION PAYOFF: the full set first, then the payoff completion ALONE at the whole gap, before any
         # scaled-down set (a ladder scale would shrink the completion while still extending the heavy side)
@@ -2104,5 +2147,9 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     if tot[UP] == 0 and tot[DOWN] == 0:
         _note_open(tries, [])
     _note_open_target(_sa, _flat, _est_sa, tot, qty, tries, [], tr)
-    tr["why"] = "NO_ADMISSIBLE_SET"
+    tr["why"] = OPEN_QTY_NOT_CONFIGURED if _strict else "NO_ADMISSIBLE_SET"
+    if _strict:
+        tr["size_aware"]["refused"] = {"bound": sorted({b_ for t_ in tries
+                                                        for b_ in (t_.get("breach") or [t_.get("why")])}),
+                                       "requested": str(_q(open_qty()))}
     return [], tr

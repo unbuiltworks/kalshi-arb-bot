@@ -627,7 +627,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         from src import l5_btc5m_winwin_seed as _WWS
         if s1 is not None or _WWS.open_qty(
                 {_WWS.OPEN_QTY_ENV: str(open_qty)}) in (None, _WWS.INVALID):
-            raise SystemExit("--open-qty unreadable (0.01..10, cent grid) "
+            raise SystemExit("--open-qty unreadable (0.01..20, cent grid) "
                              "or combined with --window-loss-usd-s1")
     if accumulation:
         probe["accumulation"] = (PROBE.ACCUMULATION_SCHEDULE_ALL
