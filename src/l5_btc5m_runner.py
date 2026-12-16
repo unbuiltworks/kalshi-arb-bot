@@ -5552,9 +5552,99 @@ def stale_recompute_config() -> Dict[str, Any]:
             "backoff_s": b, "backoff_max_s": STALE_RECOMPUTE_BACKOFF_MAX_S}
 
 
+#: ---------------- OPENING STALE FRESH RETRY (exec latency, 2026-12-16).
+#: DEFAULT OFF; exact spelling ON of L5_BTC5M_OPEN_STALE_FRESH_RETRY enables
+#: it. Ignored while L5_BTC5M_STALE_REFUSAL_RECOMPUTE=ON (that switch is the
+#: superset and keeps its own behaviour unchanged).
+#:
+#: WHY. Live 2026-12-16 (17 windows): the 25-30 s openings were BOTH
+#: opening legs refused PRESEND_BOOK_STALE again and again (the pair
+#: pre-validate sends neither leg when either one's own-side touch moved
+#: between the decision book and the pre-send read), each refusal costing a
+#: whole STEP_S.
+#:
+#: WHAT IT DOES. It is the STALE-REFUSAL RECOMPUTE above -- the same state,
+#: the same refusal rules, the same caps, the same single early loop body
+#: (gates, the pre-decision account read, the verified authenticated quote
+#: read afresh, `Btc5mExecutor.step`, `_place`, and the pre-send check
+#: against the recompute's own decision book) -- restricted to the FLAT
+#: OPENING (no inventory and no working order of ours in this market), and
+#: with the blind backoff replaced by a bounded wait for the next
+#: authenticated book frame: the body runs as soon as the socket's book for
+#: this market changes, or after L5_BTC5M_OPEN_STALE_FRESH_WAIT_S (default
+#: 0.5 s, floor 0.1, ceiling 2.0) if it does not. Nothing is sent that the
+#: existing pre-send check would refuse; no price is set here.
+OPEN_STALE_RETRY_ENV = "L5_BTC5M_OPEN_STALE_FRESH_RETRY"
+OPEN_STALE_RETRY_WAIT_ENV = "L5_BTC5M_OPEN_STALE_FRESH_WAIT_S"
+OPEN_STALE_RETRY_WAIT_DEFAULT_S = 0.5
+OPEN_STALE_RETRY_WAIT_FLOOR_S = 0.1
+OPEN_STALE_RETRY_WAIT_MAX_S = 2.0
+
+
+def open_stale_retry_on() -> bool:
+    """Exact spelling ON. Anything else, or unset: nothing changes."""
+    return (os.getenv(OPEN_STALE_RETRY_ENV) or "").strip() == "ON"
+
+
+def open_stale_retry_wait_s() -> float:
+    raw = (os.getenv(OPEN_STALE_RETRY_WAIT_ENV) or "").strip()
+    try:
+        v = float(raw) if raw else OPEN_STALE_RETRY_WAIT_DEFAULT_S
+    except ValueError:
+        v = OPEN_STALE_RETRY_WAIT_DEFAULT_S
+    if v != v:                                       # NaN
+        v = OPEN_STALE_RETRY_WAIT_DEFAULT_S
+    return min(OPEN_STALE_RETRY_WAIT_MAX_S,
+               max(OPEN_STALE_RETRY_WAIT_FLOOR_S, v))
+
+
+def open_stale_retry_not_flat(sess) -> Optional[str]:
+    """Why this is not a flat opening, or None. Every doubt is a no."""
+    try:
+        inv = sess.ex.inventory(sess.market)
+        live = sess.ex.live_orders()
+        if not isinstance(inv, Mapping) or not isinstance(live, Mapping):
+            return "LEDGER_UNREADABLE"
+        for leg in inv.values():
+            if (_dec(leg.get("qty")) or Decimal(0)) != 0:
+                return "NOT_FLAT_OPENING"
+        for r in live.values():
+            if r.get("market") == sess.market:
+                return "NOT_FLAT_OPENING"
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return "LEDGER_UNREADABLE"
+    return None
+
+
+def fresh_frame_wait(sess, bound_s: float) -> Tuple[float, bool]:
+    """Wait until the authenticated socket's book for this market changes,
+    at most `bound_s`. In-process reads only. (waited seconds, changed)."""
+    seq0, t0, changed = wake_book_seq(sess), sess.clock(), False
+    while True:
+        left = bound_s - (sess.clock() - t0)
+        if left <= 1e-9:
+            break
+        sess.sleep(min(WAKE_SLICE_S, left))
+        seq = wake_book_seq(sess)
+        if seq is not None and seq != seq0:
+            changed = True
+            break
+    return sess.clock() - t0, changed
+
+
 def stale_recompute_begin(sess) -> None:
     """Before the first step of a window. Off: nothing at all, and nothing
     is asked of `sess`."""
+    if not stale_recompute_on() and open_stale_retry_on():
+        sess._srr = {"cfg": dict(stale_recompute_config(), open_only=True,
+                                 fresh_wait_s=open_stale_retry_wait_s()),
+                     "chain": 0, "origin_prev": None, "resume_at": None,
+                     "public": None, "public_t": None, "n": 0,
+                     "triggers": 0, "stale_refusals": 0, "coalesced": 0,
+                     "held": {}, "backoff_s": []}
+        return None
     if not stale_recompute_on():
         if getattr(sess, "_srr", None) is not None:
             sess._srr = None
@@ -5668,8 +5758,14 @@ def stale_recompute_wait(sess, stop_at: float, prev: Any = None,
         st["coalesced"] += len(aborts) - 1
         cfg = st["cfg"]
         delay = min(cfg["backoff_max_s"], cfg["backoff_s"] * (2 ** st["n"]))
-        why = stale_recompute_refusal(sess, st, stop_at, g, rep, aborts,
-                                      delay)
+        _open = bool(cfg.get("open_only"))
+        _fresh = None
+        if _open:
+            #: OPENING STALE FRESH RETRY: flat opening only; the wait is
+            #: bounded by `fresh_wait_s` (the worst case for LAST_INTERVAL)
+            delay = cfg["fresh_wait_s"]
+        why = (open_stale_retry_not_flat(sess) if _open else None) or \
+            stale_recompute_refusal(sess, st, stop_at, g, rep, aborts, delay)
         if why is None:
             if st["chain"] == 0 and getattr(sess, "_wake", None) is None \
                     and not LAT.event_loop_on():
@@ -5677,10 +5773,15 @@ def stale_recompute_wait(sess, stop_at: float, prev: Any = None,
                 #: the recompute happens INSIDE that wait, which keeps its
                 #: end (the reconciliation cadence is unchanged)
                 st["resume_at"] = sess.clock() + step_wait_s(sess)
-            sess.sleep(delay)
+            if _open:
+                delay, _fresh = fresh_frame_wait(sess, delay)
+            else:
+                sess.sleep(delay)
             #: the ledger may not have changed underneath while waiting
             why = stale_recompute_refusal(sess, st, stop_at, g, rep, aborts,
                                           0.0)
+            if why is None and _open:
+                why = open_stale_retry_not_flat(sess)
         if why is None:
             st["chain"] += 1
             st["n"] += 1
@@ -5692,6 +5793,8 @@ def stale_recompute_wait(sess, stop_at: float, prev: Any = None,
                     "client_order_ids": [a.get("client_order_id")
                                          for a in aborts],
                     "backoff_s": round(delay, 3),
+                    **({"open_fresh_retry": True, "fresh_frame": _fresh}
+                       if _open else {}),
                     "public_record_age_s": round(
                         sess.clock() - st["public_t"], 3)}
         st["held"][why] = st["held"].get(why, 0) + 1
