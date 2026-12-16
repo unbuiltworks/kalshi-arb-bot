@@ -1,4 +1,14 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 03:22Z
+# Owner approval queue (consolidated) — updated 2026-12-16 03:45Z
+
+## Current state (2026-12-16 03:45Z) — btc5m-wwfix-20261216-0400z ARMED for 04:00Z-06:00Z on 34d2c759 (owner approval ~03:28Z); Sports locked
+
+- Owner approved 34d2c759afbde4657461474943f85e61a493f04d in place of b73dbd5f: opening taker recovery only, all-in pair cap 1.15, allowance 0.08, one taker order per window, trigger 20 s or 3 ticks, both maker completion classes on; all limits unchanged. Superseded regression on b73dbd5f stopped on owner instruction.
+- Sequence: lane confirmed disarmed -> staged disarmed + commit switched (deploy 03:31Z, boot 03:32Z: watchdog ARM_OK, headroom ARM_OK 5.3311, steps NOT_ARMED) -> watchdog expiry 06:00Z confirmed in sweep 03:39Z (0 open orders) -> armed 03:40Z (boot 03:41Z: ARM_OK, state ARMED).
+- Ledger reconciliation before arming: publisher day figure 0.3311 = lane 0.3169 + 0.0142; publisher reconciliation RESERVED with no alerts, no bookings without venue result, no corrections awaiting approval; zero CAMPAIGN_LEDGER_NOT_RECONCILED lines today; no taker fees booked today before this campaign.
+- Reporting owed per window: balanced-core acquisition rate, maker vs taker opening cost, opening recovery losses avoided, additional matched inventory and its profit, residual losses, venue-settled net after fees.
+- No strategy changes during the campaign.
+
+## (previous header) Owner approval queue (consolidated) — updated 2026-12-16 03:22Z
 
 ## Current state (2026-12-16 03:00Z) — all BTC5m trading DISARMED; corrected Win-Win package ready for owner approval; Sports locked
 
