@@ -1,4 +1,15 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 08:50Z
+# Owner approval queue (consolidated) — updated 2026-12-16 12:25Z
+
+## Current state (2026-12-16 12:25Z) — all BTC5m trading DISARMED (owner approval ~12:13Z); candidate ab0ca347 package built offline, NOT staged, NOT deployed; Sports locked
+
+- Disarm settings applied to l5-btc5m-live 12:14Z (watchdog healthy, 0 open orders beforehand). Lane restarted and logs RESIDENT_DISARMED can_submit false. Still on 40edb0d5. Watchdog expiry untouched.
+- UTC-day settled figure (publisher, account-wide): -0.6800 = +0.2301 before the last campaign, -0.9101 in btc5m-wwfix2-20261216-0515z.
+- AWAITING APPROVAL: deploy dev/l5-btc5m-fee-rounding @ ab0ca347d5e89cb0da80be515b41fc6f37e50394, stage and arm btc5m-wwfix3-20261216-1330z for 13:30Z-15:30Z (rebuilt for a later start if approval comes after ~13:05Z). Offline package: readiness READY, no blockers; dollar/size limits byte-identical to the last campaign; 88 lane keys = last campaign's 86 + L5_BTC5M_WW_OPEN_TAKER_FEE_ROUNDING=VENUE + L5_BTC5M_WW_LOSS_OPEN_RETAIN_BUDGET_USD=0.05; opening taker recovery terms unchanged (cap 1.15, allowance 0.08, 20 s / 3 ticks); taker completion NO; hybrid and inventory planner off.
+- Budget semantics (confirmed in code): after an opening completed at or above $1, all outstanding orders together may lower the worst-case floor by at most $0.05 below the opening's level, once per window, never re-granted after an adverse fill. Unreadable value = 0.
+- NOT delivered by this candidate: a multi-level resting cheap-side ladder. It rests ONE cheap-side maker order, re-priced each step.
+
+## (previous header) Owner approval queue (consolidated) — updated 2026-12-16 08:50Z
+
 
 ## Current state (2026-12-16 08:50Z) — btc5m-wwfix2-20261216-0515z ENDED 07:15Z; lane cannot submit (envelope expired) but disarm settings NOT yet applied; next candidate prepared, NOT deployed; Sports locked
 
