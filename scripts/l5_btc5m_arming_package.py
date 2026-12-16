@@ -272,6 +272,33 @@ def taker_open_vars(pair_cap=None, max_loss_usd=None, h2=False) -> dict:
     return out
 
 
+def ww_open_taker_vars(pair_cap=None, max_loss_usd=None, wait_s=None,
+                       move_ticks=None) -> dict:
+    """{} unless --ww-open-taker-pair-cap. The SEED controller's opening
+    taker recovery (its own owner approval): L5_BTC5M_WW_OPEN_TAKER_RECOVERY=
+    ON + pair cap and loss allowance (both required, validated by the lane's
+    own parser), optional wait / move trigger. Dollar limits unchanged."""
+    if pair_cap is None and max_loss_usd is None:
+        if wait_s is not None or move_ticks is not None:
+            raise SystemExit("--ww-open-taker-wait-s / -move-ticks need "
+                             "--ww-open-taker-pair-cap")
+        return {}
+    if pair_cap is None or max_loss_usd is None:
+        raise SystemExit("--ww-open-taker-pair-cap and "
+                         "--ww-open-taker-max-loss-usd go together")
+    out = {X.WW_OPEN_TAKER_ENV: "ON",
+           X.WW_OPEN_TAKER_CAP_ENV: str(D(str(pair_cap))),
+           X.WW_OPEN_TAKER_LOSS_ENV: str(D(str(max_loss_usd)))}
+    if wait_s is not None:
+        out[X.WW_OPEN_TAKER_WAIT_ENV] = str(int(wait_s))
+    if move_ticks is not None:
+        out[X.WW_OPEN_TAKER_MOVE_ENV] = str(int(move_ticks))
+    if X.ww_open_taker_cfg(out) in (None, "INVALID"):
+        raise SystemExit("seed opening taker recovery params out of range: "
+                         "pair_cap 0.80..1.20, max_loss_usd (0, 0.10]")
+    return out
+
+
 def maker_hybrid_vars(on=False, ladder_mode=None, fallback=False,
                       completion=False, last_resort=False,
                       ld_max_adds=None) -> dict:
@@ -458,7 +485,21 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           taker_open_h2: bool = False, maker_hybrid: bool = False,
           mh_ladder_mode=None, mh_fallback: bool = False,
           mh_completion: bool = False,
-          mh_last_resort: bool = False, mh_ld_max_adds=None) -> dict:
+          mh_last_resort: bool = False, mh_ld_max_adds=None,
+          ww_open_taker_pair_cap=None, ww_open_taker_max_loss_usd=None,
+          ww_open_taker_wait_s=None, ww_open_taker_move_ticks=None,
+          ww_completion_payoff=None) -> dict:
+    if ww_completion_payoff not in (None, "ON", "ACCUMULATION"):
+        raise SystemExit("--ww-completion-payoff is ON or ACCUMULATION")
+    _wwt_vars = ww_open_taker_vars(ww_open_taker_pair_cap,
+                                   ww_open_taker_max_loss_usd,
+                                   ww_open_taker_wait_s,
+                                   ww_open_taker_move_ticks)
+    if _wwt_vars and (selective_taker or maker_hybrid
+                      or taker_open_pair_cap is not None):
+        raise SystemExit("--ww-open-taker-* is the SEED controller's "
+                         "opening recovery: exclusive with --maker-hybrid, "
+                         "--taker-open-* and --selective-taker")
     if adaptive_completion not in (None, "ALTERNATE", "ON"):
         raise SystemExit("--adaptive-completion is ALTERNATE or ON")
     if adaptive_completion and ac_budget_usd is None:
@@ -484,7 +525,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         raise SystemExit("--mh-taker-pair-last-resort needs "
                          "--taker-open-pair-cap / --taker-open-max-loss-usd")
     #: the envelope taker grant: the taker opening, or M's fallback / D
-    _new_taker = bool(_to_vars) or mh_fallback or mh_completion
+    _new_taker = (bool(_to_vars) or mh_fallback or mh_completion
+                  or bool(_wwt_vars))
     unm = None
     if unmatched_usd is not None:
         unm = _usd("--unmatched-usd", unmatched_usd,
@@ -614,6 +656,10 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         **_to_vars,
         #: the maker-first hybrid (absent unless --maker-hybrid)
         **_mh_vars,
+        #: seed opening taker recovery (absent unless --ww-open-taker-*)
+        **_wwt_vars,
+        **({"L5_BTC5M_WW_COMPLETION_PAYOFF": ww_completion_payoff}
+           if ww_completion_payoff else {}),
         # the mechanical recorder prerequisite (owner #251 15:31Z)
         **({"L5_BTC5M_ACCUM_SELECTION": "FLOOR_NO_UNDERDOG_HEAVY"}
            if accum_selection else {}),
@@ -701,7 +747,22 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     _completion_new = mh_completion
     #: below, `taker_open` means "a separately approved new taker grant"
     _to_only = taker_open
-    taker_open = taker_open or _mh_taker
+    _wwt = pkg.get(X.WW_OPEN_TAKER_ENV) == "ON"
+    if _wwt:
+        #: the seed controller's opening taker recovery: its own grant
+        if mh_on or _to_only:
+            bad.append(("ww_open_taker", None, "EXCLUSIVE_WITH_M_OR_TAKER_OPEN"))
+        elif X.ww_open_taker_cfg(pkg) in (None, "INVALID"):
+            bad.append(("ww_open_taker", None, "PARAMS_INVALID"))
+        if pkg.get("L5_BTC5M_WINWIN_SEED") not in (None, "ON"):
+            bad.append(("ww_open_taker", None, "WINWIN_SEED_NOT_ON"))
+    elif any(pkg.get(k) for k in (X.WW_OPEN_TAKER_CAP_ENV,
+                                  X.WW_OPEN_TAKER_LOSS_ENV)):
+        bad.append(("ww_open_taker", None, "PARAMS_WITHOUT_SWITCH"))
+    if pkg.get("L5_BTC5M_WW_COMPLETION_PAYOFF") not in (
+            None, "ON", "ACCUMULATION"):
+        bad.append(("ww_completion_payoff", None, "VALUE_INVALID"))
+    taker_open = taker_open or _mh_taker or _wwt
     if _to_only:
         from src import l5_btc5m_taker_open as TO
         _tc = TO.config({TO.ENV: "YES",
@@ -1077,6 +1138,19 @@ def main(argv=None) -> int:
                          "(1 PHASED, default when no value; 2 PAIR) "
                          "(maker-only; exclusive with the other placing "
                          "modes and any taker path)")
+    ap.add_argument("--ww-open-taker-pair-cap", default=None,
+                    help="SEED OPENING TAKER RECOVERY (owner-approved "
+                         "separately): L5_BTC5M_WW_OPEN_TAKER_RECOVERY=ON "
+                         "with this all-in pair cap (0.80..1.20) and the "
+                         "envelope taker_allowed=true; needs "
+                         "--ww-open-taker-max-loss-usd")
+    ap.add_argument("--ww-open-taker-max-loss-usd", default=None,
+                    help="opening recovery loss allowance (<= 0.10)")
+    ap.add_argument("--ww-open-taker-wait-s", default=None)
+    ap.add_argument("--ww-open-taker-move-ticks", default=None)
+    ap.add_argument("--ww-completion-payoff", default=None,
+                    choices=["ON", "ACCUMULATION"],
+                    help="L5_BTC5M_WW_COMPLETION_PAYOFF (maker-only)")
     ap.add_argument("--two-sided-open", action="store_true",
                     help="with --winwin-phased 2: add two_sided_open=true "
                          "to L5_BTC5M_WINWIN_SEED_PARAMS (default off)")
@@ -1147,7 +1221,12 @@ def main(argv=None) -> int:
                 maker_hybrid=a.maker_hybrid, mh_ladder_mode=a.mh_ladder_mode,
                 mh_fallback=a.mh_fallback, mh_completion=a.mh_completion,
                 mh_last_resort=a.mh_taker_pair_last_resort,
-                mh_ld_max_adds=a.mh_ld_max_adds)
+                mh_ld_max_adds=a.mh_ld_max_adds,
+                ww_open_taker_pair_cap=a.ww_open_taker_pair_cap,
+                ww_open_taker_max_loss_usd=a.ww_open_taker_max_loss_usd,
+                ww_open_taker_wait_s=a.ww_open_taker_wait_s,
+                ww_open_taker_move_ticks=a.ww_open_taker_move_ticks,
+                ww_completion_payoff=a.ww_completion_payoff)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
