@@ -1,8 +1,12 @@
 """BTC5m STOP-AFTER-WINDOW over the watchdog's record: the lane's side.
 
-Everything here is behind `L5_BTC5M_BOUNDARY_STOP=ON` (the switch of
-src/l5_btc5m_boundary_stop.py). Unset: `observe` and `boot` return at once,
-nothing is read, written or logged.
+ACCEPTING a request is behind `L5_BTC5M_BOUNDARY_STOP=ON` (the switch of
+src/l5_btc5m_boundary_stop.py). Unset: `observe` and `boot` return at once
+and nothing new can be stored. A stop that was ALREADY STORED is another
+matter: it stays in force with the switch unset, under a new campaign id
+and on a new commit (`guard`, reached from `BSTOP.requested`), until it is
+explicitly resumed. A lane that never stored a stop has no record, `guard`
+is never called, and nothing is read, written or logged.
 
 THE GAP THIS CLOSES. The boundary stop could be requested only by SIGTERM or
 by a file on the lane's own volume, and the operator can produce neither
@@ -31,7 +35,15 @@ it runs no arming ceremony, even if the watchdog no longer publishes the
 request. A record that cannot be read is a stop in force (fail closed).
 
 STATES.  STOP_REQUESTED -> STOPPING_AFTER_WINDOW -> STOPPED_CLEAN
+                                                 -> STOPPED_UNRECONCILED
                                                  -> STOPPED_UNCLEAN
+STOPPED_CLEAN is written only when, in addition to the lane's own evidence
+(disarmed, every own order terminal by exact id), the VENUE was read and
+agrees: none of our orders is in its open list and every market we still
+hold is verified against its position rows by the campaign's existing
+per-market verification (`venue_reconciliation`). When the venue could not
+be read or does not agree, the state is STOPPED_UNRECONCILED with the
+reasons. An order of ours still open AT THE VENUE is STOPPED_UNCLEAN.
 Forward only. RESUMED is written only by `boot`, only for a finished stop,
 and only on the owner's resume token: an HMAC over (this stop's digest, a
 NEW campaign id) -- `L5_BTC5M_STOP_RESUME_EXPECT` names the digest,
@@ -68,11 +80,12 @@ STOP_REQUESTED = "STOP_REQUESTED"
 STOPPING_AFTER_WINDOW = "STOPPING_AFTER_WINDOW"
 STOPPED_CLEAN = "STOPPED_CLEAN"
 STOPPED_UNCLEAN = "STOPPED_UNCLEAN"
+STOPPED_UNRECONCILED = "STOPPED_UNRECONCILED"
 RESUMED = "RESUMED"
-TERMINAL = (STOPPED_CLEAN, STOPPED_UNCLEAN)
+TERMINAL = (STOPPED_CLEAN, STOPPED_UNCLEAN, STOPPED_UNRECONCILED)
 IN_FORCE = (STOP_REQUESTED, STOPPING_AFTER_WINDOW) + TERMINAL
 _RANK = {STOP_REQUESTED: 1, STOPPING_AFTER_WINDOW: 2,
-         STOPPED_CLEAN: 3, STOPPED_UNCLEAN: 3}
+         STOPPED_CLEAN: 3, STOPPED_UNCLEAN: 3, STOPPED_UNRECONCILED: 3}
 
 SOURCE_WATCHDOG = "WATCHDOG_STOP_REQUEST"
 SOURCE_DURABLE = "DURABLE_STOP_RECORD"
@@ -127,11 +140,13 @@ def default_path(root: str) -> str:
 
 
 # ------------------------------------------------------------ durable file
-def _load() -> Tuple[str, Optional[Dict[str, Any]]]:
-    if not _PATH:
+def _load(path: Optional[str] = None
+          ) -> Tuple[str, Optional[Dict[str, Any]]]:
+    path = path or _PATH
+    if not path:
         return (ABSENT, None)
     try:
-        with open(_PATH, "r", encoding="utf-8") as fh:
+        with open(path, "r", encoding="utf-8") as fh:
             text = fh.read()
     except FileNotFoundError:
         return (ABSENT, None)
@@ -319,6 +334,7 @@ def transition(state: str, detail: Optional[Mapping[str, Any]] = None,
                     "acked_utc": req.get("at_utc"), "durable": False,
                     "final": None, "resumed": None,
                     "spent_digests": list(_SPENT), "history": []}
+            _file_stop_durable(_DOC)
         cur = _DOC["state"]
         if _RANK[state] <= _RANK.get(cur, 0):
             return cur
@@ -334,9 +350,32 @@ def transition(state: str, detail: Optional[Mapping[str, Any]] = None,
 
 
 def finalize(clean: bool, detail: Mapping[str, Any],
-             now: Optional[dt.datetime] = None) -> Optional[str]:
-    return transition(STOPPED_CLEAN if clean else STOPPED_UNCLEAN,
-                      detail, now)
+             now: Optional[dt.datetime] = None, *,
+             unreconciled: Any = None) -> Optional[str]:
+    """`unreconciled`: the reasons the venue could not be read or does not
+    agree (`venue_reconciliation`). Never upgrades an unclean stop."""
+    unrec = [str(x) for x in (unreconciled or ())]
+    if not clean:
+        state = STOPPED_UNCLEAN
+    elif unrec:
+        state = STOPPED_UNRECONCILED
+        detail = dict(detail, unreconciled=unrec)
+    else:
+        state = STOPPED_CLEAN
+    return transition(state, detail, now)
+
+
+def _file_stop_durable(doc: Dict[str, Any]) -> None:
+    """A STOP-FILE stop is stored too (never a SIGTERM: every redeploy
+    sends one). The record names the file; it stays in force while that
+    file exists, whatever `L5_BTC5M_STOP_FILE` or the switch later say."""
+    if doc.get("source") != BSTOP.SOURCE_FILE or not _PATH:
+        return
+    path = str(os.environ.get(BSTOP.STOP_FILE_ENV) or "").strip()
+    if not path:
+        return
+    doc.update(durable=True, digest="", stop_file=path)
+    doc["durable_written"] = _save(doc)
 
 
 def status() -> Dict[str, Any]:
@@ -349,7 +388,7 @@ def status() -> Dict[str, Any]:
             "source": (d or {}).get("source") or (req or {}).get("source"),
             "state": (d["state"] if d else
                       (STOP_REQUESTED if req is not None else NONE)),
-            "acknowledged_digest": (d or {}).get("digest"),
+            "acknowledged_digest": (d or {}).get("digest") or None,
             "campaign_id": (d or {}).get("campaign_id"),
             "acked_utc": (d or {}).get("acked_utc"),
             "durable": bool((d or {}).get("durable")),
@@ -357,9 +396,14 @@ def status() -> Dict[str, Any]:
             "final": (d or {}).get("final"),
             "last_resumed_digest": (_SPENT[-1] if _SPENT else None),
             "labels": ("STOPPED_CLEAN: disarmed, every own order read "
-                       "terminal by exact id, ledger readable. Nothing here "
-                       "says the lane may trade; resuming needs the owner's "
-                       "resume token and the whole arming ceremony."),
+                       "terminal by exact id, ledger readable, none of our "
+                       "orders in the venue's open list and every held "
+                       "market verified against the venue's position rows. "
+                       "STOPPED_UNRECONCILED: stopped, but the venue could "
+                       "not be read or does not agree (final.unreconciled). "
+                       "Nothing here says the lane may trade; resuming "
+                       "needs the owner's resume token and the whole arming "
+                       "ceremony."),
         }
 
 
@@ -373,6 +417,9 @@ def _resume_verdict(doc: Mapping[str, Any], e: Mapping[str, str],
                     lane_latched: Optional[bool]) -> Tuple[bool, str]:
     expect = str(e.get(RESUME_EXPECT_ENV) or "").strip()
     token = str(e.get(RESUME_TOKEN_ENV) or "").strip()
+    if doc.get("source") == BSTOP.SOURCE_FILE:
+        #: a stop-file stop ends when the file it names is removed
+        return (False, "RESUME_BY_REMOVING_THE_STOP_FILE")
     if not expect and not token:
         return (False, "RESUME_NOT_REQUESTED")
     if doc.get("state") not in TERMINAL:
@@ -397,29 +444,57 @@ def _resume_verdict(doc: Mapping[str, Any], e: Mapping[str, str],
     return (True, "RESUME_AUTHORIZED")
 
 
-def boot(now: Optional[dt.datetime] = None, *,
-         env: Optional[Mapping[str, str]] = None,
-         lane_latched: Optional[bool] = None) -> Dict[str, Any]:
-    """Read the durable record ONCE at process start. Switch off: nothing.
+def _find(e: Mapping[str, str], paths: Any = None
+          ) -> Tuple[str, Optional[Dict[str, Any]], Optional[str]]:
+    """(kind, record, path) over every place a record may be: the
+    configured path, then `BSTOP.durable_paths` (so re-pointing the state
+    root cannot hide a stop stored under the default one). An unreadable
+    record or one in force wins over a resumed one."""
+    cands: List[str] = []
+    for p in ([_PATH] if _PATH else []) + list(
+            paths if paths is not None else BSTOP.durable_paths(e)):
+        if p and p not in cands:
+            cands.append(p)
+    resumed: Optional[Tuple[str, Optional[Dict[str, Any]], str]] = None
+    for p in cands:
+        kind, doc = _load(p)
+        if kind == ABSENT and BSTOP.present(p) is None:
+            kind = UNREADABLE           # cannot be examined: not "absent"
+        if kind == UNREADABLE:
+            return (UNREADABLE, None, p)
+        if kind == PRESENT and doc is not None:
+            if doc.get("state") != RESUMED:
+                return (PRESENT, doc, p)
+            resumed = resumed or (PRESENT, doc, p)
+    return resumed or (ABSENT, None, None)
 
-    `lane_latched`: False only when the lane's persistent state was
-    positively read and is not HALTED/STOPPED.
-    """
-    global _DOC, _SPENT
-    e = os.environ if env is None else env
-    if not BSTOP.enabled(e):
-        return {"enabled": False, "stop_in_force": False}
-    at = now or _now()
+
+def _file_stop_removed(doc: Mapping[str, Any]) -> bool:
+    """A stored STOP-FILE stop whose file is positively gone."""
+    return (doc.get("source") == BSTOP.SOURCE_FILE
+            and bool(doc.get("stop_file"))
+            and BSTOP.present(str(doc.get("stop_file"))) is False)
+
+
+def _boot(at: dt.datetime, e: Mapping[str, str],
+          lane_latched: Optional[bool], switch_on: bool,
+          paths: Any = None) -> Dict[str, Any]:
+    global _DOC, _SPENT, _PATH
+    mark = BSTOP.request if switch_on else BSTOP.guard_hit
     out: Dict[str, Any] = {
-        "enabled": True, "stop_in_force": False, "state": NONE,
+        "enabled": switch_on, "stop_in_force": False, "state": NONE,
         "digest": None, "state_path_set": bool(_PATH),
         "secret_set": SP.usable_secret(e.get(SECRET_ENV)) is not None,
         "campaign_id_set": bool(str(e.get(CAMPAIGN_ENV) or "").strip()),
         "resume": None, "utc": at.isoformat()}
     with _LOCK:
-        kind, doc = _load()
+        kind, doc, where = _find(e, paths)
+        if where and where != _PATH:
+            #: the record is where it was STORED; later writes go there
+            out["record_found_at_other_root"] = True
+            _PATH = where
         if kind == UNREADABLE:
-            BSTOP.request(SOURCE_DURABLE_UNREADABLE)
+            mark(SOURCE_DURABLE_UNREADABLE)
             _DOC = {"schema": SCHEMA, "state": STOP_REQUESTED, "digest": None,
                     "campaign_id": None, "source": SOURCE_DURABLE_UNREADABLE,
                     "request": None, "acked_utc": None, "durable": False,
@@ -435,38 +510,106 @@ def boot(now: Optional[dt.datetime] = None, *,
             if doc.get("state") == RESUMED:
                 out.update(state=RESUMED, digest=doc.get("digest"))
             else:
-                ok, why = _resume_verdict(doc, e, lane_latched)
+                if not switch_on:
+                    #: NOTHING IS RESUMED WITH THE SWITCH UNSET
+                    ok, why = (False, "RESUME_REQUIRES_THE_SWITCH_ON")
+                elif _file_stop_removed(doc):
+                    ok, why = (True, "STOP_FILE_REMOVED")
+                else:
+                    ok, why = _resume_verdict(doc, e, lane_latched)
                 out["resume"] = why
-                out["digest"] = doc.get("digest")
+                out["digest"] = doc.get("digest") or None
                 if ok:
+                    spent = _SPENT + ([doc["digest"]] if doc.get("digest")
+                                      else [])
                     done = dict(doc, state=RESUMED, resumed={
                         "at_utc": at.isoformat(),
-                        "from_state": doc.get("state"),
-                        "new_campaign_id": str(e.get(CAMPAIGN_ENV)).strip()},
-                        spent_digests=_SPENT + [doc["digest"]])
+                        "from_state": doc.get("state"), "by": why,
+                        "new_campaign_id": str(
+                            e.get(CAMPAIGN_ENV) or "").strip()},
+                        spent_digests=spent)
                     if _save(done):
-                        _SPENT = list(done["spent_digests"])
+                        _SPENT = list(spent)
                         out.update(state=RESUMED)
                         _emit("L5_BTC5M_STOP_RESUMED", {
-                            "digest": doc["digest"],
+                            "digest": doc.get("digest") or None,
                             "stopped_campaign_id": doc.get("campaign_id"),
                             "new_campaign_id": done["resumed"][
                                 "new_campaign_id"],
-                            "from_state": doc.get("state"),
+                            "from_state": doc.get("state"), "by": why,
                             "effect": ("the stop is removed. Nothing is "
                                        "armed by this: every arming gate "
                                        "still has to pass"),
                             "utc": at.isoformat()})
                         return out
                     out["resume"] = "RESUME_NOT_RECORDED"
-                BSTOP.request(SOURCE_DURABLE)
+                mark(SOURCE_DURABLE)
                 _DOC = dict(doc, durable=True)
                 out.update(stop_in_force=True, state=doc.get("state"),
                            campaign_id=doc.get("campaign_id"),
                            acked_utc=doc.get("acked_utc"),
-                           reason="DURABLE_STOP_IN_FORCE")
-    _emit("L5_BTC5M_STOP_BOOT", out)
+                           reason=("DURABLE_STOP_IN_FORCE" if switch_on else
+                                   "DURABLE_STOP_IN_FORCE_SWITCH_UNSET"))
+                if not switch_on:
+                    out["note"] = (
+                        "a stop was stored on this lane's volume and has "
+                        "not been resumed. It stays in force although %s "
+                        "is not ON: no market is opened and no arming "
+                        "ceremony runs. Resume needs the switch ON and the "
+                        "owner's resume token for a new campaign id."
+                        % BSTOP.ENABLE_ENV)
+        if switch_on and not out["stop_in_force"]:
+            #: a STOP-FILE stop seen at boot is stored as well
+            req = BSTOP.requested(e)
+            if req is not None and req.get("source") == BSTOP.SOURCE_FILE:
+                transition(STOP_REQUESTED, None, at)
+                if _DOC is None:
+                    _DOC = {"schema": SCHEMA, "state": STOP_REQUESTED,
+                            "digest": None, "campaign_id": None,
+                            "source": BSTOP.SOURCE_FILE, "request": None,
+                            "acked_utc": req.get("at_utc"), "durable": False,
+                            "final": None, "resumed": None,
+                            "spent_digests": list(_SPENT), "history": []}
+                    _file_stop_durable(_DOC)
+                out.update(stop_in_force=True, state=STOP_REQUESTED,
+                           reason="STOP_FILE_PRESENT",
+                           durable_written=_DOC.get("durable_written"))
+    if switch_on or out["stop_in_force"]:
+        _emit("L5_BTC5M_STOP_BOOT", out)
     return out
+
+
+def boot(now: Optional[dt.datetime] = None, *,
+         env: Optional[Mapping[str, str]] = None,
+         lane_latched: Optional[bool] = None) -> Dict[str, Any]:
+    """Read the durable record ONCE at process start (switch ON; with the
+    switch unset the same reading is reached through `guard`).
+
+    `lane_latched`: False only when the lane's persistent state was
+    positively read and is not HALTED/STOPPED.
+    """
+    e = os.environ if env is None else env
+    if not BSTOP.enabled(e):
+        return {"enabled": False, "stop_in_force": False}
+    return _boot(now or _now(), e, lane_latched, True)
+
+
+def guard(paths: Any, env: Optional[Mapping[str, str]] = None
+          ) -> Optional[Dict[str, Any]]:
+    """SWITCH UNSET, and something exists where a stop record is kept
+    (called by `BSTOP.requested`, at most until it answers). Returns the
+    stop in force, or None when every record found was explicitly resumed.
+    Resumes nothing, arms nothing; a record that cannot be read is a
+    stop."""
+    e = os.environ if env is None else env
+    try:
+        out = _boot(_now(), e, None, False, list(paths))
+    except BaseException as exc:                               # noqa: BLE001
+        _reraise(exc)
+        return BSTOP.guard_hit(SOURCE_DURABLE_UNREADABLE)
+    if not out.get("stop_in_force"):
+        return None
+    return BSTOP.guard_hit(SOURCE_DURABLE)
 
 
 def _reset_for_tests() -> None:

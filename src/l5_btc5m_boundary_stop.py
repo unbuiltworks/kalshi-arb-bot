@@ -33,6 +33,17 @@ WHAT A REQUEST DOES (enforced by the callers, never here):
   * afterwards the durable state goes ARMED -> MONITOR (never over a
     latch) and the process exits or stays resident and disarmed.
 
+A STORED STOP SURVIVES CONFIGURATION CHANGES (owner decision 2026-12-16).
+With the switch UNSET, `requested()` still asks ONE question, once per
+process: does a durable stop record exist on the lane's volume (beside the
+authorization ledger, or at the default state root)? No such file -- the
+case for every lane that never stored a stop -- and the answer is None
+forever, exactly as before. A file that exists is judged by
+src/l5_btc5m_stop_request.py (`guard`): a stop that was stored and not
+explicitly resumed is IN FORCE whatever the switch, the campaign id or the
+commit now say, and a record that cannot be read is a stop. Nothing is
+resumed with the switch unset.
+
 A REQUEST CAN ONLY REDUCE ACTIVITY. Nothing here arms, submits, extends a
 deadline, clears a latch or releases a reservation, and there is no way to
 withdraw a request short of a new process -- which must pass the whole
@@ -68,11 +79,27 @@ SOURCE_SIGTERM = "SIGTERM"
 SOURCE_FILE = "STOP_FILE"
 SOURCE_FILE_UNREADABLE = "STOP_FILE_UNREADABLE"
 
+#: WHERE A DURABLE STOP RECORD MAY BE (see src/l5_btc5m_stop_request.py; the
+#: names are pinned equal to the runner's and that module's by test). The
+#: runner keeps it in the directory of the authorization ledger; the default
+#: root is looked at as well so that re-pointing that variable cannot hide
+#: a stop that was stored under the default.
+AUTH_LEDGER_ENV = "L5_LIVE_AUTH_LEDGER"
+DEFAULT_AUTH_LEDGER = "/state/btc5m/auth.jsonl"
+DURABLE_NAME = "btc5m_stop_request.json"
+SOURCE_DURABLE = "DURABLE_STOP_RECORD"
+SOURCE_DURABLE_UNREADABLE = "DURABLE_STOP_RECORD_UNREADABLE"
+
 #: refusal reason at every layer
 REASON = "STOP_AFTER_WINDOW_REQUESTED"
 
 #: the one-way flag. `_REQ` is None or {"source", "at_utc"}.
 _REQ: Optional[Dict[str, Any]] = None
+#: SWITCH-UNSET GUARD. `_GUARD_SEEN`: the candidate paths already found
+#: empty in this process (nothing can store a stop while the switch is
+#: unset, so one look is enough). `_GUARD`: the stored stop found in force.
+_GUARD_SEEN: Optional[tuple] = None
+_GUARD: Optional[Dict[str, Any]] = None
 #: True from just before a window's session is built until the runner's
 #: loop has dealt with it. The SIGTERM handler never exits while it is set.
 _ACTIVE = False
@@ -112,12 +139,73 @@ def _file_request(env: Optional[Mapping[str, str]] = None) -> Optional[str]:
     return SOURCE_FILE
 
 
+def durable_paths(env: Optional[Mapping[str, str]] = None) -> tuple:
+    """Every place a durable stop record may be: the configured state root
+    first, then the default one."""
+    e = os.environ if env is None else env
+    out = []
+    for led in (str(e.get(AUTH_LEDGER_ENV) or "").strip()
+                or DEFAULT_AUTH_LEDGER, DEFAULT_AUTH_LEDGER):
+        p = os.path.join(os.path.dirname(led), DURABLE_NAME)
+        if p not in out:
+            out.append(p)
+    return tuple(out)
+
+
+def present(path: str) -> Optional[bool]:
+    """Is there something at `path`? None: it cannot be examined."""
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return None
+    return True
+
+
+def guard_hit(source: str) -> Dict[str, Any]:
+    """Record the stored stop found with the switch unset (first wins)."""
+    global _GUARD
+    if _GUARD is None:
+        _GUARD = {"source": str(source), "at_utc": _now_iso()}
+    return dict(_GUARD)
+
+
+def _stored_stop(env: Optional[Mapping[str, str]] = None
+                 ) -> Optional[Dict[str, Any]]:
+    """SWITCH UNSET: the stored stop in force, or None. One look per
+    process at paths that hold nothing; a record that exists is judged by
+    the stop-request module, and anything that goes wrong is a stop."""
+    global _GUARD_SEEN
+    if _GUARD is not None:
+        return dict(_GUARD)
+    paths = durable_paths(env)
+    if _GUARD_SEEN == paths:
+        return None
+    found = [p for p in paths if present(p) is not False]
+    if not found:
+        _GUARD_SEEN = paths
+        return None
+    try:
+        from src import l5_btc5m_stop_request as _sreq
+        got = _sreq.guard(found, env)
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return guard_hit(SOURCE_DURABLE_UNREADABLE)
+    if got is None:
+        _GUARD_SEEN = paths          # every record found was RESUMED
+    return got
+
+
 def requested(env: Optional[Mapping[str, str]] = None
               ) -> Optional[Dict[str, Any]]:
-    """The stop request in force, or None. Switch unset: always None, and
-    nothing is read."""
+    """The stop request in force, or None. Switch unset: None unless a
+    stop was STORED on the volume and never resumed (`_stored_stop`)."""
     if not enabled(env):
-        return None
+        return _stored_stop(env)
     if _REQ is not None:
         return dict(_REQ)
     src = _file_request(env)
@@ -235,5 +323,5 @@ def install() -> Dict[str, Any]:
 
 
 def _reset_for_tests() -> None:
-    global _REQ, _ACTIVE
-    _REQ, _ACTIVE = None, False
+    global _REQ, _ACTIVE, _GUARD, _GUARD_SEEN
+    _REQ, _ACTIVE, _GUARD, _GUARD_SEEN = None, False, None, None

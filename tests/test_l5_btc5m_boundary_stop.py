@@ -422,7 +422,9 @@ def test_a_stop_can_only_reduce():
               and getattr(getattr(BSTOP, n), "__module__", "") == BSTOP.__name__}
     assert public == {"enabled", "request", "requested", "set_active",
                       "active", "market_opened", "new_market_refusal",
-                      "install", "drain_probe_s"}
+                      "install", "drain_probe_s",
+                      # reads, and "a stored stop is in force" (one-way)
+                      "durable_paths", "present", "guard_hit"}
 
 
 # ------------------------------------------------------------ drain probe
