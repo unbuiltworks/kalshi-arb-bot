@@ -1420,6 +1420,12 @@ def public_book(market: str, *, fetch: Optional[Callable[[str], Any]] = None
                 ) -> Dict[str, Any]:
     """YES best bid/ask from the venue's public market record. GET only."""
     def get(url: str) -> Any:
+        #: L5_PMUS_HTTP_KEEPALIVE=ON (default off): a kept-alive connection
+        from src import pmus_auth as _Q1
+        raw = _Q1.keepalive_request("GET", url, None,
+                                    {"Accept": "application/json"}, 3.0)
+        if raw is not None:
+            return json.loads(raw.decode("utf-8"))
         req = urllib.request.Request(url, headers={"Accept":
                                                    "application/json"})
         with urllib.request.urlopen(req, timeout=3.0) as r:     # noqa: S310

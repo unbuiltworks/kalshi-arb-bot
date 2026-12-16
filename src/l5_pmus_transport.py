@@ -443,6 +443,12 @@ class _SignedHTTP:
         data = _json.dumps(body).encode() if body is not None else None
         headers = (Q1.signed_headers(m, path) if base == Q1.API
                    else {"User-Agent": "pmus-l5-probe"})
+        #: L5_PMUS_HTTP_KEEPALIVE=ON (default off): a kept-alive connection.
+        #: A POST is never resent (see pmus_auth.KeepAlivePool).
+        raw = Q1.keepalive_request(m, base + path, data, headers, 15,
+                                   write_ok=True)
+        if raw is not None:
+            return _json.loads(raw or b"{}")
         req = urllib.request.Request(base + path, data=data, headers=headers,
                                      method=m)
         with urllib.request.urlopen(
