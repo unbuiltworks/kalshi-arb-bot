@@ -9860,7 +9860,9 @@ class Btc5mExecutor:
                 #: slot bound and every per-leg check in `_place` still run
                 want, tr["cheap_ladder"] = self._winwin_cheap_ladder(
                     market, want, st_, _pend, _mine_rest, mine,
-                    t_in_window_s, cfg, dcfg, lims, f, cap, _cl)
+                    t_in_window_s, cfg, dcfg, lims, f, cap, _cl,
+                    (lambda v: None if v == WW.INVALID else v)(
+                        WW.lot_complement_ceiling()))
             #: protected floor, judged on the set the controller WANTS
             #: (every other outstanding order + the wanted set), not on the
             #: orders it is about to replace: a set that would breach is
@@ -10468,7 +10470,8 @@ class Btc5mExecutor:
                              own: List[Any], mine: List[Any],
                              t_in_window_s: Any, cfg: Dict[str, Any],
                              dcfg: Any, lims: Dict[str, Any], f: Any,
-                             cap: Any, cl: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+                             cap: Any, cl: Dict[str, Any],
+                             lot_ceiling: Any = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         """The step's proposal with the cheap side quoted as a ladder (see
         WW.CHEAP_LADDER_ENV). Reuses the maker-hybrid FIFO pair ledger for
         the unmatched lots; the whole outstanding set (every order that is
@@ -10507,6 +10510,19 @@ class Btc5mExecutor:
                                           fills=st_["fills"], cfg=cfg))
         slots = self.max_live_orders - (len(self.live_orders()) - len(mine))
         pl = _MH().pair_ledger(self._mh_lots(market))
+        _bk = (dict(self._step_book) if isinstance(
+            getattr(self, "_step_book", None), Mapping) else None)
+        if lot_ceiling is not None:
+            #: LOT-PRICED COMPLEMENT (WW.LOT_COMPLEMENT_ENV): same whole-set
+            #: check, same ledger, applied to the ladder's result
+            out, ltr = WW.cheap_ladder(
+                want=want, qty=qty, cost=cost, own=own, book=_bk,
+                t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
+                open_lots=pl["open_lots"], fits=fits, cl=cl)
+            out, ctr = WW.lot_complement(
+                want=out, qty=qty, own=own, book=_bk, cfg=cfg, fee=f,
+                open_lots=pl["open_lots"], fits=fits, ceiling=lot_ceiling)
+            return out, dict(ltr, lot_complement=ctr)
         return WW.cheap_ladder(
             want=want, qty=qty, cost=cost, own=own,
             book=(dict(self._step_book) if isinstance(

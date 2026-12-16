@@ -531,6 +531,80 @@ def cheap_ladder_config(env=None):
     return out
 
 
+#: LOT-PRICED COMPLEMENT (owner 2026-12-16, live 14:30Z: three DOWN rungs bought at 0.03 were to be paired by
+#: UP bids capped at 0.68-0.78 while UP traded 0.93-0.98, because the completion cap is the pair target less
+#: the AVERAGE cost of the whole held side -- opening contracts that are already matched included -- and the
+#: order was priced to turn the whole window Win-Win). L5_BTC5M_WW_LOT_COMPLEMENT_CEILING = c (0.90..0.99 on
+#: the cent grid; unset = nothing changes; anything else = off) and only with the cheap-side ladder on:
+#: a COMPLEMENT / COMPLETE the controller already proposes for the light side is priced from the pair
+#: ledger's still-UNMATCHED lots alone: price <= floor_cent(c - fee - weighted unit cost of the unmatched
+#: lots), never above that side's own bid (maker, post-only), never below the controller's own price, for at
+#: most the unmatched quantity. Each such fill is a pair under c on its own; it is not required to repair
+#: the opening. Matched contracts are in no lot here, so they cannot be counted twice. The caller's whole-set
+#: check (`fits`: exposure cap, any-subset limits, retention incl. the loss-opening budget) decides; when it
+#: refuses, the controller's proposal stands unchanged.
+LOT_COMPLEMENT_ENV = "L5_BTC5M_WW_LOT_COMPLEMENT_CEILING"
+LOT_COMPLEMENT_KINDS = ("COMPLEMENT", "COMPLETE")
+
+
+def lot_complement_ceiling(env=None):
+    raw = ((env if env is not None else os.environ).get(LOT_COMPLEMENT_ENV) or "").strip()
+    if not raw:
+        return None
+    v = _d(raw)
+    if v is None or v != _cent(v) or not (D("0.90") <= v <= D("0.99")):
+        return INVALID
+    return v
+
+
+def lot_complement(*, want, qty, own, book, cfg, fee, open_lots, fits, ceiling):
+    """(orders, trace); `want` is returned unchanged whenever the rule does not apply."""
+    tr = {"on": True, "ceiling": str(ceiling)}
+    if min(qty[UP], qty[DOWN]) < cfg["add_qty"]:
+        tr["why"] = "OPENING_NOT_ESTABLISHED"
+        return want, tr
+    un = {s: [(q_, u_) for q_, u_ in ((open_lots or {}).get(s) or []) if q_ > 0] for s in SIDES}
+    heavy = [s for s in SIDES if sum((q_ for q_, _ in un[s]), ZERO) >= cfg["min_qty"]]
+    if len(heavy) != 1:
+        tr["why"] = "NO_UNMATCHED_LOT" if not heavy else "LEDGER_BOTH_SIDES_OPEN"
+        return want, tr
+    h = heavy[0]
+    o = DOWN if h == UP else UP
+    idx = [i for i, w in enumerate(want) if w["side"] == o and w.get("kind") in LOT_COMPLEMENT_KINDS]
+    if len(idx) != 1:
+        tr["why"] = "NO_COMPLEMENT_PROPOSED" if not idx else "SEVERAL_COMPLEMENTS"
+        return want, tr
+    w = want[idx[0]]
+    uq = sum((q_ for q_, _ in un[h]), ZERO)
+    unit = sum((q_ * u_ for q_, u_ in un[h]), ZERO) / uq
+    bid = bid_of(o, book)
+    cap = _cent(ceiling - fee - unit)
+    tr.update(side=o, unmatched_side=h, unmatched_qty=str(uq), unmatched_unit_cost=str(unit.quantize(D("0.0001"))),
+              cap=str(cap), bid=None if bid is None else str(bid), controller_price=str(w["price"]))
+    if bid is None:
+        tr["why"] = "BOOK_UNREADABLE"
+        return want, tr
+    px = min(cap, bid)
+    #: patience: an own resting bid within one tick under the touch and inside the cap is kept, not chased
+    for sd, q_, p_ in (own or []):
+        if sd == o and p_ is not None and q_ > 0 and bid - TICK <= p_ <= min(cap, bid):
+            px = p_
+    if px < TICK or px <= w["price"]:
+        tr["why"] = "NOT_ABOVE_CONTROLLER"
+        return want, tr
+    q = min(w["qty"], _cent(uq))
+    if q < cfg["min_qty"]:
+        tr["why"] = "BELOW_MIN_QTY"
+        return want, tr
+    nw = dict(w, price=px, qty=q, post_only=True, lot_priced=True)
+    out = [nw if i == idx[0] else x for i, x in enumerate(want)]
+    if not fits(out):
+        tr["why"] = "DOES_NOT_FIT"
+        return want, tr
+    tr.update(why="OK", price=str(px), qty=str(q), pair_cost=str((unit + px + fee).quantize(D("0.0001"))))
+    return out, tr
+
+
 def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, open_lots, fits, cl):
     """(orders, trace). `want` = the controller's proposal for this step (returned unchanged whenever the
     ladder does not apply); `own` = this mode's resting orders [(side, q_left, px)]; `open_lots` = the pair
