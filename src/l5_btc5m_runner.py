@@ -64,6 +64,8 @@ from src import l5_btc5m_lifecycle as LC
 from src import l5_btc5m_order_stream as OSTREAM
 from src import l5_btc5m_c6_timing as LAT
 from src import l5_btc5m_settle_retry as SRETRY
+from src import l5_btc5m_boundary_stop as BSTOP
+from src import l5_btc5m_stop_request as SREQ
 
 D = Decimal
 UTC = dt.timezone.utc
@@ -3155,6 +3157,14 @@ def shared_halt(url: str) -> Dict[str, Any]:
     try:
         from src import l5_halt_gate as HG
         st = HG.HaltGate(HG.HttpHaltStore(url)).state()
+        #: STOP-AFTER-WINDOW REQUEST carried by the watchdog's record
+        #: (L5_BTC5M_BOUNDARY_STOP=ON only; unset, this line is one
+        #: boolean test). `observe` never raises and never changes `st`:
+        #: what this function returns about the HALT is exactly what it
+        #: returned before. Only a present, fresh, not-halted record can
+        #: carry a request. See src/l5_btc5m_stop_request.py.
+        if BSTOP.enabled():
+            SREQ.observe(st)
     except BaseException as exc:                               # noqa: BLE001
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
@@ -3323,6 +3333,10 @@ def serve_fills(ex: "X.Btc5mExecutor", port: int):
                                "risk gate are each separate and are not "
                                "evaluated by this endpoint."),
                 }
+                #: the stop-after-window state and the ACKNOWLEDGED
+                #: request's digest (switch ON only; unset, no key)
+                if BSTOP.enabled():
+                    doc["boundary_stop"] = SREQ.status()
                 body, code = json.dumps(doc, default=str).encode(), 200
                 self.send_response(code)
                 self.send_header("Content-Type", "application/json")
@@ -6923,6 +6937,12 @@ class Session:
             return {"ok": False, "reason": "NOT_A_BTC5M_MARKET"}
         if self.clock() >= ws.timestamp() + WINDOW_S - CANCEL_LEAD_S:
             return {"ok": False, "reason": "WINDOW_ALREADY_PAST"}
+        #: WINDOW-BOUNDARY STOP (default off: `requested()` is None). A
+        #: session that has not armed yet opens nothing once a stop is
+        #: requested: checked here, while waiting for the open, and again
+        #: immediately before the transport would be armed.
+        if BSTOP.requested() is not None:
+            return self._stop_not_started("BEFORE_WAIT")
         if preopen_arming_on() and self.clock() < ws.timestamp():
             #: PRE-OPEN READINESS (read-only, informative): every gate that
             #: does not need the open market is evaluated BEFORE the open so a
@@ -6942,6 +6962,8 @@ class Session:
                 pre, t_before_open_s=round(ws.timestamp() - self.clock(), 2))
             self._log("L5_BTC5M_PREOPEN_READINESS", self.preopen_readiness)
         while self.clock() < ws.timestamp():
+            if BSTOP.requested() is not None:
+                return self._stop_not_started("WAITING_FOR_OPEN")
             self.sleep(min(STEP_S, ws.timestamp() - self.clock()))
         attempts: List[Dict[str, Any]] = []
         deadline = ws.timestamp() + PREFLIGHT_UNTIL_S
@@ -6989,6 +7011,8 @@ class Session:
                      "blocking": True}
                     for b in readiness.get("blockers") or ()]
         self.last_preflight = pf
+        if BSTOP.requested() is not None:
+            return self._stop_not_started("BEFORE_ARM")
         armed = False
         arm_error = None
         if (pf or {}).get("preflight") == "PASSED":
@@ -7016,6 +7040,12 @@ class Session:
             rep["preflight_timing"] = preflight_timing_end(self, _pft, ws)
         self._log("L5_BTC5M_START", rep)
         return rep
+
+    def _stop_not_started(self, phase: str) -> Dict[str, Any]:
+        """The refusal a not-yet-armed session returns once a boundary stop
+        is requested. The transport was never armed and nothing was sent."""
+        return {"ok": False, "reason": BSTOP.REASON, "phase": phase,
+                "stop": BSTOP.requested(), "transport_armed": False}
 
     #: gates the readiness check at the window start does not repeat:
     #: `pmus_arm_token` is enforced by the transport's own `arm()` (it
@@ -7090,6 +7120,21 @@ class Session:
                 self.book_depth(),
                 prev_book_updates=getattr(self, "_auth_prev_updates", None))
         while self.clock() < stop_at:
+            #: WINDOW-BOUNDARY STOP (default off: `requested()` is None and
+            #: nothing else is evaluated). A stop requested while this
+            #: window holds no exposure ends the window here -- `close()`
+            #: then cancels by exact id and disarms as always. A window
+            #: that holds exposure is NOT interrupted. The executor's own
+            #: gate refuses the same opening, so a request landing inside
+            #: a step cannot slip an order through before this is read.
+            if BSTOP.requested() is not None and BSTOP.market_opened(
+                    self.ex.orders(), self.market) is not True:
+                self._log("L5_BTC5M_BOUNDARY_STOP", {
+                    "phase": "WINDOW_NOT_OPENED", "market": self.market,
+                    "stop": BSTOP.requested(),
+                    "t_in_window_s": round(self.clock() - ws, 2),
+                    "action": "no order for this market; closing it"})
+                break
             now = self.clock()
             #: iteration start, read only by `step_wait_s` (flag-gated)
             self._iter_t0 = now
@@ -7816,6 +7861,207 @@ def _settle_recon_hook(sess: "Session", ref: Any,
     return run
 
 
+def _stop_inventory(ex: Any) -> Dict[str, Any]:
+    """What the durable ledger holds once a stop has cancelled everything:
+    orders whose state is not terminal, the executor's own halt, and the
+    filled inventory still awaiting the venue's settlement. `readable`
+    False when any part could not be read (never an empty answer)."""
+    out: Dict[str, Any] = {"readable": False, "non_terminal_orders": None,
+                           "executor_halted": None,
+                           "pending_settlement": None, "inventory": {}}
+    try:
+        out["executor_halted"] = ex.halted_reason
+        out["non_terminal_orders"] = sum(
+            1 for r in ex.orders().values()
+            if r.get("state") in X.OPEN)
+        pend = list(ex.pending_settlement())
+        out["pending_settlement"] = pend
+        for m in pend:
+            out["inventory"][m] = {
+                side: {"qty": str(leg["qty"]), "cost": str(leg["cost"])}
+                for side, leg in ex.inventory(m).items()}
+        out["readable"] = True
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        out["error"] = type(exc).__name__
+    return out
+
+
+def boundary_stop_step(ex: Any, emit: Callable[[str, Any], None], *,
+                       now: dt.datetime,
+                       halt: Optional[Callable[[], Mapping[str, Any]]] = None
+                       ) -> Optional[Dict[str, Any]]:
+    """BETWEEN WINDOWS: act on a requested boundary stop, or return None.
+
+    Called only where no window is being worked (the window that was
+    active has already been closed by its own session, which cancels by
+    exact id and re-reads every order; a close that was not clean has
+    already latched HALTED before this is reached).
+
+    It can only reduce: the durable state goes ARMED -> MONITOR (a latch
+    or MONITOR is left exactly as it is), so `persistent_gate` refuses
+    every later window and re-arming needs a new boot through the whole
+    ceremony. Any order of ours the ledger still shows working is
+    cancelled by exact id through the executor's own `end_of_window`.
+
+    Returns {"exit": bool, ...}. `exit` is True for a SIGTERM, when the
+    lane is not configured to stay resident while disarmed, and whenever
+    the disarm could not be written or read back (never resident while
+    possibly still ARMED)."""
+    req = BSTOP.requested()
+    if req is None:
+        return None
+    #: THE HALT FIRST, AND IT WINS. If the watchdog's record is asserted
+    #: or unreadable while this lane is ARMED, this is the SAME latch and
+    #: unwind the trading loop performs at this point -- not a disarm to
+    #: MONITOR. The stop never stands in front of a halt.
+    wd: Optional[Dict[str, Any]] = None
+    if halt is not None:
+        try:
+            wd = dict(halt() or {})
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            wd = {"ok": False,
+                  "reason": "HALT_UNREADABLE:%s" % type(exc).__name__}
+        if not wd.get("ok"):
+            _st0 = PMODE.read_state()
+            if _st0.get("ok") and _st0.get("state") == PMODE.ARMED:
+                PMODE.write_state(PMODE.HALTED,
+                                  why="WATCHDOG:%s" % wd.get("reason"),
+                                  now=now)
+                unwound = ex.stop(reason="WATCHDOG:%s" % wd.get("reason"),
+                                  now=now)
+                emit("L5_BTC5M_PERSISTENT_HALTED",
+                     {"reason": wd.get("reason"), "source": "WATCHDOG",
+                      "stop": unwound, "during": "BOUNDARY_STOP",
+                      "utc": now.isoformat()})
+                SREQ.finalize(False, {"reasons": [
+                    "HALT:%s" % wd.get("reason")]}, now)
+                res = {"stop": req, "latched": True, "exit": True,
+                       "clean": False, "halt": wd,
+                       "stop_state": SREQ.STOPPED_UNCLEAN,
+                       "utc": now.isoformat()}
+                emit("L5_BTC5M_BOUNDARY_STOP",
+                     dict(res, phase="BETWEEN_WINDOWS"))
+                return res
+    SREQ.transition(SREQ.STOPPING_AFTER_WINDOW,
+                    {"phase": "BETWEEN_WINDOWS"}, now)
+    out: Dict[str, Any] = {"stop": req, "state_before": None,
+                           "state_after": None, "disarm_written": None,
+                           "own_live_orders_before": None,
+                           "own_live_orders_after": None,
+                           "cancel_sweep": [], "can_submit": False}
+    disarmed = False
+    try:
+        st = PMODE.read_state()
+        out["state_before"] = st.get("state") if st.get("ok") \
+            else "UNREADABLE:%s" % st.get("reason")
+        if st.get("ok") and st.get("state") == PMODE.ARMED:
+            w = PMODE.write_state(PMODE.MONITOR,
+                                  why="BOUNDARY_STOP:%s" % req.get("source"),
+                                  now=now)
+            out["disarm_written"] = bool(w.get("ok"))
+        after = PMODE.read_state()
+        out["state_after"] = after.get("state") if after.get("ok") \
+            else "UNREADABLE:%s" % after.get("reason")
+        #: no state file configured at all is the bounded (non-persistent)
+        #: campaign: there is no ARMED to remove
+        disarmed = (after.get("ok") and after.get("state") != PMODE.ARMED) \
+            or after.get("reason") == "STATE_PATH_UNSET"
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        out["state_error"] = type(exc).__name__
+    try:
+        live = ex.live_orders()
+        out["own_live_orders_before"] = len(live)
+        if live and getattr(ex, "transport", None) is not None:
+            for m in sorted({r["market"] for r in live.values()}):
+                r = ex.end_of_window(m)
+                out["cancel_sweep"].append({
+                    "market": m,
+                    "cancelled": len(r.get("cancelled") or ()),
+                    "filled": len(r.get("filled") or ()),
+                    "not_confirmed": len((r.get("still_open") or [])
+                                         + (r.get("unresolved") or []))})
+        out["own_live_orders_after"] = len(ex.live_orders())
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        out["orders_error"] = type(exc).__name__
+    out["clean"] = out["own_live_orders_after"] == 0
+    out["disarmed"] = bool(disarmed)
+    #: STOPPED_CLEAN NEEDS POSITIVE EVIDENCE FOR EVERY PART: disarmed (read
+    #: back), every own order terminal by exact-id cancel and venue
+    #: re-read, the ledger readable with no non-terminal order and no
+    #: executor halt, no latch, and (where read) the watchdog's halt
+    #: clear. Inventory still awaiting settlement is REPORTED, not a
+    #: failure: the window just ended and settlement continues as always.
+    recon = _stop_inventory(ex)
+    out["reconciliation"] = recon
+    not_confirmed = sum(int(c.get("not_confirmed") or 0)
+                        for c in out["cancel_sweep"])
+    why: List[str] = []
+    if not disarmed:
+        why.append("NOT_DISARMED:%s" % out["state_after"])
+    if out["state_after"] in PMODE.LATCHED:
+        why.append("LANE_LATCHED:%s" % out["state_after"])
+    if wd is not None and not wd.get("ok"):
+        why.append("HALT:%s" % wd.get("reason"))
+    if out.get("orders_error") or out["own_live_orders_after"] != 0 \
+            or not_confirmed:
+        why.append("OWN_ORDERS_NOT_CONFIRMED_CANCELLED:%s"
+                   % (out.get("orders_error")
+                      or out["own_live_orders_after"]))
+    if not recon["readable"]:
+        why.append("INVENTORY_UNREADABLE")
+    elif recon["non_terminal_orders"] or recon["executor_halted"]:
+        why.append("LEDGER_NOT_RECONCILED:%s" % (
+            recon["executor_halted"] or recon["non_terminal_orders"]))
+    out["unclean_reasons"] = why
+    out["latched"] = False
+    if why:
+        #: UNCLEAN FALLS INTO THE EXISTING HALT PATH: the same latch and
+        #: unwind a not-clean close gets. Never over an existing latch
+        #: (its record is the owner's evidence) and never over a state
+        #: that could not be read.
+        try:
+            _st1 = PMODE.read_state()
+            if _st1.get("ok") and _st1.get("state") not in PMODE.LATCHED:
+                _why = "BOUNDARY_STOP_UNCLEAN:%s" % why[0]
+                PMODE.write_state(PMODE.HALTED, why=_why, now=now)
+                out["latched"] = True
+                try:
+                    out["unwind"] = ex.stop(reason=_why, now=now)
+                except BaseException as exc:                   # noqa: BLE001
+                    if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                        raise
+                    out["unwind"] = {"ok": False,
+                                     "error": type(exc).__name__}
+                emit("L5_BTC5M_PERSISTENT_HALTED",
+                     {"reason": _why, "source": "BOUNDARY_STOP",
+                      "stop": out["unwind"], "utc": now.isoformat()})
+            elif _st1.get("ok"):
+                out["latched"] = True
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            out["latch_error"] = type(exc).__name__
+    out["stop_state"] = SREQ.finalize(not why, {
+        "reasons": why, "disarmed": bool(disarmed),
+        "own_live_orders_after": out["own_live_orders_after"],
+        "cancel_not_confirmed": not_confirmed,
+        "pending_settlement": recon.get("pending_settlement"),
+        "inventory": recon.get("inventory")}, now)
+    out["exit"] = bool(req.get("source") == BSTOP.SOURCE_SIGTERM
+                       or not disarmed or not resident_when_disarmed())
+    out["utc"] = now.isoformat()
+    emit("L5_BTC5M_BOUNDARY_STOP", dict(out, phase="BETWEEN_WINDOWS"))
+    return out
+
+
 def main() -> int:            # pragma: no cover - the service entrypoint
     from src import l5_btc_reference as REF
     from src import l5_series_registry as REG
@@ -7825,8 +8071,27 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     if OSTREAM.mode()["mode"] == OSTREAM.MODE_SHADOW:
         T.REQUEST_OBSERVER = REQUEST_RTT.note
     market = (os.getenv(X.MARKET_ENV) or "").strip()
+    #: WINDOW-BOUNDARY STOP (L5_BTC5M_BOUNDARY_STOP=ON only). Unset: no
+    #: handler is installed, nothing is emitted, SIGTERM is as before.
+    if BSTOP.enabled():
+        emit("L5_BTC5M_BOUNDARY_STOP", dict(
+            BSTOP.install(), phase="BOOT", stop=BSTOP.requested(),
+            #: 1 means this interpreter IS the container's init process,
+            #: so the platform's SIGTERM is delivered to it directly
+            pid=os.getpid()))
     root = (os.getenv(AUTH.LEDGER_ENV) or "/state/btc5m/auth.jsonl")
     root = os.path.dirname(root)
+    #: THE DURABLE STOP RECORD (switch ON only). Read once, before anything
+    #: could arm: an acknowledged stop survives this restart whether or
+    #: not the watchdog still publishes the request, and only the owner's
+    #: resume token for a NEW campaign id removes it.
+    if BSTOP.enabled():
+        SREQ.configure(SREQ.default_path(root), emit)
+        _pst = PMODE.read_state()
+        SREQ.boot(dt.datetime.now(UTC), lane_latched=(
+            False if (_pst.get("ok") and _pst.get("state")
+                      not in PMODE.LATCHED)
+            or _pst.get("reason") == "STATE_PATH_UNSET" else True))
     ledger = (os.getenv(LEDGER_ENV) or os.path.join(root, "btc5m_ledger.json"))
     # The executor's live-order bound follows the entry rule: 2 as before,
     # and in ACCUMULATE whatever `L5_BTC5M_MAX_RESTING_ENTRIES` allows, so
@@ -7965,6 +8230,9 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         # running, and it is narrowed per window rather than widened. What
         # AUTHORIZES the window is unchanged -- the owner's approval
         # enumerating it, and the per-order claim.
+        #: from here until the loop has dealt with this window a SIGTERM
+        #: only sets the stop flag (switch off: an unread boolean)
+        BSTOP.set_active(True)
         prev = os.environ.get(X.MARKET_ENV)
         os.environ[X.MARKET_ENV] = slug
         X.set_ab_arm(ab_arm_for_market(slug) if X.ab_alternate_on() else None)
@@ -8197,7 +8465,25 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     #: boot) and the lane idles disarmed in the loop below, serving the
     #: registry. Re-arming still needs a fresh boot through every gate.
     _prearm_refused = False
-    if (os.getenv(PMODE.ENVELOPE_ENV) or "").strip() and plan["markets"]:
+    #: A BOUNDARY STOP ALREADY IN FORCE AT BOOT (the stop file is still on
+    #: the volume): this boot runs NO arming ceremony, exactly like a
+    #: pre-arm refusal. Default off: `requested()` is None.
+    if BSTOP.requested() is not None:
+        emit("L5_BTC5M_NOT_ARMED", {
+            "reason": BSTOP.REASON, "stop": BSTOP.requested(),
+            "stop_request": SREQ.status(),
+            "latch_written": False,
+            "note": ("a boundary stop is in force; no arming ceremony in "
+                     "this boot. A stop file must be removed; an "
+                     "acknowledged watchdog stop needs the owner's resume "
+                     "token for a new campaign id. Then redeploy through "
+                     "every gate"),
+            "resident": resident_when_disarmed()})
+        if not resident_when_disarmed():
+            return 0
+        _prearm_refused = True
+    if (os.getenv(PMODE.ENVELOPE_ENV) or "").strip() and plan["markets"] \
+            and not _prearm_refused:
         #: PRE-ARM WATCHDOG GATE: see `prearm_watchdog_gate`. A refusal
         #: writes nothing and exits; it is not a halt and not a latch.
         _pre = prearm_watchdog_gate(
@@ -8324,8 +8610,23 @@ def main() -> int:            # pragma: no cover - the service entrypoint
               "utc": dt.datetime.now(UTC).isoformat()})
         ref.start()
         _lc_marker = os.path.join(root, LC.MARKER_NAME)
+        _bstop_done = False
         while True:
             now_ = dt.datetime.now(UTC)
+            #: WINDOW-BOUNDARY STOP, read BETWEEN windows and before any
+            #: gate could offer the next one. Default off: `requested()`
+            #: is None and this is two no-ops. Acted on once; afterwards
+            #: the state is MONITOR and `persistent_gate` refuses below.
+            BSTOP.set_active(False)
+            if not _bstop_done and BSTOP.requested() is not None:
+                _bs = boundary_stop_step(
+                    ex, emit, now=now_, halt=lambda: shared_halt(
+                        (os.getenv(HALT_URL_ENV) or "").strip()))
+                if _bs is not None and _bs.get("latched"):
+                    return latched_exit(ex, emit)
+                if _bs is None or _bs.get("exit"):
+                    return 0
+                _bstop_done = True
             #: HEALTH AND READINESS EVIDENCE BEFORE ANY BRANCH
             loop_health_tick(auth_book, now_.timestamp())
             OSTREAM.tick()            # disarmed and resident included
@@ -8599,6 +8900,13 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         ref.start()
         # NEVER MORE THAN THE OWNER APPROVED, whatever the list says.
         for slug in plan["markets"][:max(1, int(plan["max_windows"]))]:
+            #: WINDOW-BOUNDARY STOP (default off): no further window
+            BSTOP.set_active(False)
+            if BSTOP.requested() is not None:
+                emit("L5_BTC5M_CAMPAIGN_STOPPED",
+                     {"before": slug, "reason": BSTOP.REASON,
+                      "utc": dt.datetime.now(UTC).isoformat()})
+                break
             rep = one_window(slug, plan["max_windows"])
             # ALREADY RUN OR ALREADY OVER IS A SKIP, NOT A STOP. A restart
             # inside a campaign re-plans the whole approved list and so meets
@@ -8629,6 +8937,17 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                      {"after": slug, "reason": stop,
                       "utc": dt.datetime.now(UTC).isoformat()})
                 break
+    #: WINDOW-BOUNDARY STOP (default off): the bounded campaign is over;
+    #: disarm/report once and, for a SIGTERM or a non-resident lane, exit.
+    BSTOP.set_active(False)
+    if BSTOP.requested() is not None:
+        _bs = boundary_stop_step(
+            ex, emit, now=dt.datetime.now(UTC), halt=lambda: shared_halt(
+                (os.getenv(HALT_URL_ENV) or "").strip()))
+        if _bs is not None and _bs.get("latched"):
+            return latched_exit(ex, emit)
+        if _bs is None or _bs.get("exit"):
+            return 0
     # NEVER CHOOSES A WINDOW OF ITS OWN. It idles until the owner changes
     # the configuration; a restart finds each marker and does not re-trade.
     while True:

@@ -1110,7 +1110,11 @@ class TestIsolationOfTheModule:
             "l5_btc5m_attribution as ATTR",
             # `l5_btc5m_hard_expiry` is stdlib-only date arithmetic over
             # the lane's own env/documents; it can only REFUSE.
-            "l5_btc5m_hard_expiry as HX"]
+            "l5_btc5m_hard_expiry as HX",
+            # `l5_btc5m_boundary_stop` is stdlib-only (os, signal,
+            # threading, datetime): a one-way "stop after this window"
+            # flag. It holds no credential and can only REFUSE an opening.
+            "l5_btc5m_boundary_stop as BSTOP"]
 
     def test_it_calls_only_the_six_transport_methods(self):
         """Five since this module was written, plus `account` -- the cash
