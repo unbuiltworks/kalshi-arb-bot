@@ -1,4 +1,16 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 04:56Z
+# Owner approval queue (consolidated) — updated 2026-12-16 05:55Z
+
+## Current state (2026-12-16 05:55Z) — btc5m-wwfix2-20261216-0515z still ARMED on 40edb0d5, unchanged; fee-rounding commit prepared, NOT deployed; Sports locked
+
+- LIVE VENUE-SETTLED so far, after fees: 05:15Z +0.0310, 05:20Z -0.2400, 05:25Z -0.3938, 05:30Z +0.0536, 05:35Z -0.3200, 05:40Z +0.0128, 05:45Z +0.0286; total -0.8278 (campaign limit 2.00; no automatic stop). One transient order-read halt at 05:46:30Z cleared by itself; 05:50Z started with preflight PASSED.
+- 05:20Z taker refusal: at the 0.65 offer the cost check charged a 0.02 fee (formula rounded UP) -> pair 1.17 > 1.15. Venue rule (docs.polymarket.us/fees): nearest cent, half to even, order total never above that. All 7 taker fills on record are at or below it (6 equal, 1 charged 0.00); 1 of 7 equals round-up.
+- AWAITING APPROVAL (not deployed): dev/l5-btc5m-fee-rounding @ bdfb6d4f3b958f7b4e86e31904f36d87702af737 — switch L5_BTC5M_WW_OPEN_TAKER_FEE_ROUNDING=VENUE (default unset = unchanged) uses the venue rule in the opening-recovery cost check only. Cap 1.15, allowance 0.08, booking and all limits unchanged. Focused tests pass; full exact-SHA regression in progress.
+- Pre-window resting orders: NOT possible (venue). Public market status CLOSED from 99 s before the start to the start for 05:45Z (and 42 s for 05:40Z); OPEN at the first sample after.
+- 05:25Z / 05:35Z losses came AFTER the opening pair: the seed controller's post-pair step posts a new 0.5-a-side set priced off current bids (winwin_seed.propose_set), the dearer side filled, its partner did not, and the heavy side was then extended. Inside the limits (unmatched 0.364 of 0.40).
+- Audit: the cost-anchored complement ladder and FIFO lot ledger exist in the maker-hybrid controller (maker_hybrid.cycle_plan / pair_ledger, ww_inventory planner, c7 small paired adds) — all switched OFF on the live lane, which runs the seed controller. Missing: deep rung margins (0.17-0.32), accumulation beyond the unmatched quantity, and the approved opening recovery verified on that controller.
+- In progress offline: four-way recorded-market comparison (current / fast / ladder / combined) on 33 windows from 03:00Z-05:40Z.
+
+## (previous header) Owner approval queue (consolidated) — updated 2026-12-16 04:56Z
 
 ## Current state (2026-12-16 04:56Z) — btc5m-wwfix2-20261216-0515z ARMED for 05:15Z-07:15Z on 40edb0d5 (owner approval ~04:45Z); Sports locked
 
