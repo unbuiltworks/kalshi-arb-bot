@@ -116,13 +116,23 @@ def main() -> int:
     poll_s = float(os.getenv("L5_WATCHDOG_POLL_S", "20"))
     store = HG.FileStore(root)
     # BTC5m STOP-AFTER-WINDOW CHANNEL (default OFF: `_stopch` is None, the
-    # server is the GET-only one, the heartbeat is unchanged and nothing is
-    # emitted). See src/l5_btc5m_stop_channel.py.
+    # heartbeat is unchanged and nothing is emitted). The halt server is
+    # the GET-only one in EVERY configuration. See
+    # src/l5_btc5m_stop_channel.py.
     from src import l5_btc5m_stop_channel as SC
     _stopch = SC.from_env(store, emit=emit)
-    SRV.serve(store, port=port, wrap=(
-        (lambda h: SC.wrap_handler(h, _stopch))
-        if _stopch is not None and _stopch.post_enabled() else None))
+    SRV.serve(store, port=port)        # GET only, always
+    # THE POST IS NEVER ON THE PORT ABOVE. It exists only on a second,
+    # private listener, and only with the switch, a secret AND
+    # L5_WATCHDOG_BTC5M_STOP_PRIVATE_PORT (not $PORT). A listener that
+    # cannot start is reported and the watchdog carries on watching.
+    if _stopch is not None and _stopch.post_enabled():
+        try:
+            SC.serve_private(_stopch)
+        except OSError as exc:
+            emit("L5_WATCHDOG_BTC5M_STOP_POST", {
+                "accepted": False, "reason": "PRIVATE_LISTENER_NOT_STARTED:%s"
+                % type(exc).__name__})
     # THE OWNER-MANDATE DOCUMENTS. The watchdog publishes the replay floor
     # and the revocation list for the same reason it owns the latch: the
     # executor must not be able to change what governs it. The executor

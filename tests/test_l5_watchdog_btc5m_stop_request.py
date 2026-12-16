@@ -17,6 +17,7 @@ import urllib.request
 import pytest
 
 from src import l5_btc5m_stop_channel as SC
+from src import l5_btc5m_stop_channel as HW_SC
 from src import l5_btc5m_stop_protocol as SP
 from src import l5_halt_gate as HG
 from src import l5_halt_server as SRV
@@ -25,6 +26,10 @@ from src import l5_watchdog as W
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 12, 16, 19, 0, 0, tzinfo=UTC)
 SECRET = "test-secret-0123456789abcdef"
+#: the three variables the POST needs (the port is replaced by 0 in tests)
+POST_ENV = {"L5_WATCHDOG_BTC5M_STOP_POST": "ON",
+            "L5_WATCHDOG_BTC5M_STOP_SECRET": SECRET,
+            "L5_WATCHDOG_BTC5M_STOP_PRIVATE_PORT": "8081"}
 CAMPAIGN = "btc5m-campaign-test-A"
 
 
@@ -95,8 +100,15 @@ def test_only_the_exact_token_and_a_secret_enable_the_post(tmp_path, value):
     store = HG.FileStore(str(tmp_path))
     assert SC.from_env(store, {SC.POST_ENV: value,
                                SC.SECRET_ENV: SECRET}) is None
-    ch = SC.from_env(store, {SC.POST_ENV: "ON"})          # no secret
+    ch = SC.from_env(store, {SC.POST_ENV: "ON",           # no secret
+                             SC.PRIVATE_PORT_ENV: "8081"})
     assert ch is not None and ch.post_enabled() is False
+    ch = SC.from_env(store, {SC.POST_ENV: "ON",           # no private port
+                             SC.SECRET_ENV: SECRET})
+    assert ch is not None and ch.post_enabled() is False
+    assert ch.config_report()["post_private_port_reason"] == \
+        "PRIVATE_PORT_NOT_SET"
+    assert SC.serve_private(ch) is None
     ch = SC.from_env(store, {SC.POST_ENV: "ON", SC.SECRET_ENV: "short"})
     assert ch.post_enabled() is False
 
@@ -275,10 +287,10 @@ def served(tmp_path):
     store = HG.FileStore(str(tmp_path))
     log = []
     clock = {"now": NOW}
-    ch = SC.StopChannel(store, {SC.POST_ENV: "ON", SC.SECRET_ENV: SECRET},
+    ch = SC.StopChannel(store, dict(POST_ENV),
                         clock=lambda: clock["now"],
                         emit=lambda k, d: log.append((k, d)))
-    httpd = SRV.serve(store, port=0, wrap=lambda h: SC.wrap_handler(h, ch))
+    httpd = SC.serve_private(ch, port=0, bind="127.0.0.1")
     base = "http://127.0.0.1:%d" % httpd.server_address[1]
     try:
         yield store, ch, base, log, clock, tmp_path
@@ -298,12 +310,14 @@ def test_an_authenticated_post_is_stored_and_published(served):
     wd.sweep(now=NOW)
     assert record(store)[SP.FIELD] == r
     assert SECRET not in json.dumps(log) and r["hmac"] not in json.dumps(log)
-    # GET of the halt record still works on the wrapped server; the stored
-    # request is not a served key
-    assert HG.HaltGate(HG.HttpHaltStore(base)).submissions_permitted() is True
-    with pytest.raises(urllib.error.HTTPError) as e:
-        urllib.request.urlopen("%s/%s" % (base, SC.STORE_KEY), timeout=5)
-    assert e.value.code == 404
+    # the private listener serves NO GET: neither the halt record nor the
+    # stored request can be read from it
+    for key in (HG.HALT_KEY, SC.STORE_KEY, SC.NONCE_KEY, "health"):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen("%s/%s" % (base, key), timeout=5)
+        assert e.value.code in (404, 405, 501)
+    assert HG.HaltGate(HG.HttpHaltStore(base)).submissions_permitted() \
+        is False, "nothing on this port can say 'no halt'"
 
 
 def test_a_replayed_nonce_is_refused(served):
@@ -358,7 +372,7 @@ def test_a_watchdog_restart_re_serves_the_posted_request(served):
     store2 = HG.FileStore(str(tmp_path))
     assert SC.from_env(store2, {SC.POST_ENV: "ON",
                                 SC.SECRET_ENV: SECRET}) is not None
-    ch2 = SC.StopChannel(store2, {SC.POST_ENV: "ON", SC.SECRET_ENV: SECRET},
+    ch2 = SC.StopChannel(store2, dict(POST_ENV),
                          clock=lambda: NOW)
     assert ch2.extra() == {SP.FIELD: r}
     assert ch2.accept_post(json.dumps(r).encode())[0] == 409    # still spent
@@ -375,7 +389,7 @@ def test_a_volume_that_cannot_store_holds_the_request_in_memory(tmp_path):
                 raise OSError("disk")
             return super().put(key, body)
     store = Flaky(str(tmp_path))
-    ch = SC.StopChannel(store, {SC.POST_ENV: "ON", SC.SECRET_ENV: SECRET},
+    ch = SC.StopChannel(store, dict(POST_ENV),
                         clock=lambda: NOW)
     r = req()
     code, doc = ch.accept_post(json.dumps(r).encode())
@@ -386,7 +400,7 @@ def test_a_volume_that_cannot_store_holds_the_request_in_memory(tmp_path):
 def test_an_unreadable_nonce_store_accepts_nothing(tmp_path):
     store = HG.FileStore(str(tmp_path))
     store.put(SC.NONCE_KEY, b"{torn")
-    ch = SC.StopChannel(store, {SC.POST_ENV: "ON", SC.SECRET_ENV: SECRET},
+    ch = SC.StopChannel(store, dict(POST_ENV),
                         clock=lambda: NOW)
     code, doc = ch.accept_post(json.dumps(req()).encode())
     assert code == 503 and doc["accepted"] is False
@@ -401,8 +415,13 @@ def test_the_post_cannot_reach_the_latch(served):
     raw = store.get(HG.HALT_KEY)
     assert post(base, json.dumps(req()).encode())[0] == 200
     assert store.get(HG.HALT_KEY) == raw
-    assert HG.HaltGate(HG.HttpHaltStore(base)).refuse_reason() \
-        == "halt_asserted"
+    main = SRV.serve(store, port=0)
+    try:
+        assert HG.HaltGate(HG.HttpHaltStore(
+            "http://127.0.0.1:%d" % main.server_address[1])
+            ).refuse_reason() == "halt_asserted"
+    finally:
+        main.shutdown()
 
 
 # ------------------------------------------------------------- the image
@@ -439,9 +458,17 @@ def _boot_once(tmp_path, monkeypatch, capsys, extra_env):
 
     def serve(store, **kw):
         served["httpd"] = real_serve(store, **dict(kw, port=0))
-        served["wrap"] = kw.get("wrap")
+        served["kw"] = dict(kw)
         return served["httpd"]
     monkeypatch.setattr(HW.SRV, "serve", serve)
+    served["private"] = []
+    real_private = SC.serve_private
+
+    def serve_private(ch, **kw):
+        h = real_private(ch, port=0, bind="127.0.0.1")
+        served["private"].append(h)
+        return h
+    monkeypatch.setattr(HW_SC, "serve_private", serve_private)
     made = {}
     real_from_env = W.from_env
 
@@ -458,6 +485,11 @@ def _boot_once(tmp_path, monkeypatch, capsys, extra_env):
             HW.main()
     finally:
         served["httpd"].shutdown()
+        for h in served["private"]:
+            if h is not None:
+                h.shutdown()
+    assert set(served["kw"]) == {"port"}, "the halt server takes no hook"
+    assert not hasattr(served["httpd"].RequestHandlerClass, "do_POST")
     lines = [ln.split(" ", 1)[0] for ln in capsys.readouterr().out.splitlines()]
     return lines, served, made["wd"]
 
@@ -465,7 +497,7 @@ def _boot_once(tmp_path, monkeypatch, capsys, extra_env):
 def test_the_entrypoint_unconfigured_is_exactly_the_old_one(
         tmp_path, monkeypatch, capsys):
     lines, served, wd = _boot_once(tmp_path, monkeypatch, capsys, {})
-    assert served["wrap"] is None
+    assert served["private"] == []
     assert not hasattr(wd.asserter, "no_halt_extra")
     assert not any("STOP" in ln for ln in lines)
     assert "L5_WATCHDOG_BOOT" in lines and "L5_WATCHDOG_SWEEP" in lines
@@ -476,7 +508,7 @@ def test_the_entrypoint_wires_the_variable_and_keeps_the_server_get_only(
     r = req()
     lines, served, wd = _boot_once(tmp_path, monkeypatch, capsys,
                                    {SC.REQUEST_ENV: json.dumps(r)})
-    assert served["wrap"] is None, "the variable route adds no POST"
+    assert served["private"] == [], "the variable route adds no POST"
     assert wd.asserter.no_halt_extra() == {SP.FIELD: r}
     assert lines.count("L5_WATCHDOG_BTC5M_STOP_CHANNEL") == 1
 
@@ -485,8 +517,245 @@ def test_the_entrypoint_adds_the_post_only_when_switched_on(
         tmp_path, monkeypatch, capsys):
     _lines, served, _wd = _boot_once(
         tmp_path, monkeypatch, capsys,
-        {SC.POST_ENV: "ON", SC.SECRET_ENV: SECRET})
-    assert served["wrap"] is not None
-    _lines, served, _wd = _boot_once(tmp_path, monkeypatch, capsys,
-                                     {SC.POST_ENV: "ON"})
-    assert served["wrap"] is None, "no secret, no POST route"
+        dict(POST_ENV))
+    assert len(served["private"]) == 1 and served["private"][0] is not None
+    for missing in (SC.SECRET_ENV, SC.PRIVATE_PORT_ENV, SC.POST_ENV):
+        env = {k: v for k, v in POST_ENV.items() if k != missing}
+        _lines, served, _wd = _boot_once(tmp_path, monkeypatch, capsys, env)
+        assert served["private"] == [], "no %s, no POST route" % missing
+
+
+# ------------------------------------------- PRIVATE ACCESS ONLY (owner)
+def test_the_pinned_variable_names():
+    assert (SC.POST_ENV, SC.SECRET_ENV, SC.PRIVATE_PORT_ENV,
+            SC.REQUEST_ENV) == (
+        "L5_WATCHDOG_BTC5M_STOP_POST", "L5_WATCHDOG_BTC5M_STOP_SECRET",
+        "L5_WATCHDOG_BTC5M_STOP_PRIVATE_PORT",
+        "L5_WATCHDOG_BTC5M_STOP_REQUEST")
+    assert SC.POST_PATH == "l5/btc5m_stop_request"
+
+
+def test_the_halt_server_has_no_hook_and_no_write_verb_in_any_configuration(
+        tmp_path):
+    """The main port is the one a public domain would target. Nothing in
+    the halt server, and nothing the channel exports, can add a verb to
+    it."""
+    import inspect
+    assert list(inspect.signature(SRV.serve).parameters) == [
+        "store", "port", "background"]
+    assert not hasattr(SC, "wrap_handler")
+    src = open(SRV.__file__).read()
+    for verb in ("do_POST", "do_PUT", "do_DELETE", "do_PATCH"):
+        assert verb not in src.split('"""', 2)[2]
+    entry = open("scripts/l5_halt_watchdog.py").read()
+    assert "SRV.serve(store, port=port)" in entry and "wrap" not in entry
+    store = HG.FileStore(str(tmp_path))
+    HG.HaltAsserter(store, who="t").heartbeat_no_halt()
+    ch = SC.StopChannel(store, dict(POST_ENV), clock=lambda: NOW)
+    assert ch.post_enabled() is True
+    main = SRV.serve(store, port=0)
+    try:
+        base = "http://127.0.0.1:%d" % main.server_address[1]
+        r = urllib.request.Request(
+            "%s/%s" % (base, SC.POST_PATH), method="POST",
+            data=json.dumps(req()).encode())
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(r, timeout=5)
+        assert e.value.code in (405, 501)
+        assert store.get(SC.STORE_KEY) is None
+    finally:
+        main.shutdown()
+
+
+@pytest.mark.parametrize("env,reason", [
+    ({}, "PRIVATE_PORT_NOT_SET"),
+    ({"L5_WATCHDOG_BTC5M_STOP_PRIVATE_PORT": "abc"}, "PRIVATE_PORT_INVALID"),
+    ({"L5_WATCHDOG_BTC5M_STOP_PRIVATE_PORT": "80"}, "PRIVATE_PORT_INVALID"),
+    ({"L5_WATCHDOG_BTC5M_STOP_PRIVATE_PORT": "70000"},
+     "PRIVATE_PORT_INVALID"),
+    ({"L5_WATCHDOG_BTC5M_STOP_PRIVATE_PORT": "8080"},
+     "PRIVATE_PORT_IS_THE_MAIN_PORT"),
+    ({"L5_WATCHDOG_BTC5M_STOP_PRIVATE_PORT": "9000", "PORT": "9000"},
+     "PRIVATE_PORT_IS_THE_MAIN_PORT"),
+])
+def test_the_private_port_is_never_the_main_port(tmp_path, env, reason):
+    assert SC.private_port(env) == (None, reason)
+    ch = SC.StopChannel(HG.FileStore(str(tmp_path)), dict(
+        POST_ENV, **env) if env else {
+        k: v for k, v in POST_ENV.items() if k != SC.PRIVATE_PORT_ENV})
+    assert ch.post_enabled() is False and SC.serve_private(ch) is None
+    assert ch.accept_post(json.dumps(req()).encode())[0] == 404
+
+
+def raw_post(base, body, headers):
+    import http.client
+    host, port = base.split("//")[1].split(":")
+    c = http.client.HTTPConnection(host, int(port), timeout=5)
+    try:
+        c.putrequest("POST", "/" + SC.POST_PATH, skip_host=True)
+        for k, v in headers.items():
+            c.putheader(k, v)
+        c.putheader("Content-Length", str(len(body)))
+        c.endheaders()
+        c.send(body)
+        r = c.getresponse()
+        return r.status, json.loads(r.read() or b"{}")
+    finally:
+        c.close()
+
+
+@pytest.mark.parametrize("headers,why", [
+    ({"Host": "l5-halt-watchdog-production.up.railway.app"},
+     "HOST_NOT_PRIVATE"),
+    ({"Host": "example.com"}, "HOST_NOT_PRIVATE"),
+    ({"Host": ".railway.internal"}, "HOST_NOT_PRIVATE"),
+    ({"Host": "railway.internal.example.com"}, "HOST_NOT_PRIVATE"),
+    ({}, "HOST_MISSING"),
+    ({"Host": "l5-halt-watchdog.railway.internal:8081",
+      "X-Forwarded-For": "203.0.113.9"}, "FORWARDED_HEADER"),
+    ({"Host": "127.0.0.1", "X-Real-IP": "203.0.113.9"}, "FORWARDED_HEADER"),
+    ({"Host": "127.0.0.1", "X-Railway-Edge": "x"}, "FORWARDED_HEADER"),
+    ({"Host": "127.0.0.1", "X-Forwarded-Proto": "https"},
+     "FORWARDED_HEADER"),
+    ({"Host": "127.0.0.1", "Forwarded": "for=203.0.113.9"},
+     "FORWARDED_HEADER"),
+    ({"Host": "127.0.0.1", "Via": "1.1 edge"}, "FORWARDED_HEADER"),
+])
+def test_a_correctly_signed_request_that_is_not_private_is_refused(
+        served, headers, why):
+    """Every body here is VALIDLY signed, fresh and unused."""
+    store, _ch, base, log, _clock, _ = served
+    code, doc = raw_post(base, json.dumps(req()).encode(), headers)
+    assert code == 403 and doc == {
+        "accepted": False, "reason": "STOP_POST_NOT_PRIVATE:%s" % why}
+    assert store.get(SC.STORE_KEY) is None
+    assert store.get(SC.NONCE_KEY) is None, "the nonce was not even spent"
+    assert log[-1][1]["reason"] == "STOP_POST_NOT_PRIVATE:%s" % why
+
+
+@pytest.mark.parametrize("host", [
+    "l5-halt-watchdog.railway.internal:8081",
+    "L5-Halt-Watchdog.Railway.Internal", "127.0.0.1:8081", "localhost",
+    "[::1]:8081"])
+def test_a_private_host_on_a_private_peer_is_accepted(served, host):
+    store, _ch, base, _log, _clock, _ = served
+    r = req()
+    code, doc = raw_post(base, json.dumps(r).encode(), {"Host": host})
+    assert code == 200 and doc["accepted"] is True
+    assert json.loads(store.get(SC.STORE_KEY)) == r
+
+
+@pytest.mark.parametrize("peer,ok", [
+    ("127.0.0.1", True), ("::1", True), ("10.250.1.7", True),
+    ("192.168.3.4", True), ("172.16.0.9", True),
+    ("fd12:3456:789a:1::5", True), ("::ffff:10.0.0.5", True),
+    ("203.0.113.9", False), ("8.8.8.8", False), ("100.64.0.3", False),
+    ("2001:4860:4860::8888", False), ("::ffff:8.8.8.8", False),
+    ("0.0.0.0", False), ("169.254.1.1", False), ("fe80::1", False),
+    ("172.32.0.1", False), ("not-an-address", False), ("", False),
+])
+def test_the_peer_must_be_loopback_or_private(peer, ok):
+    got = SC.private_origin({"Host": "x.railway.internal"}, peer)
+    assert got[0] is ok
+    if not ok:
+        assert got[1] in ("PEER_NOT_PRIVATE", "ORIGIN_UNREADABLE")
+
+
+def test_the_private_domain_variable_is_an_exact_match_only():
+    h = {"Host": "wd.internal.example:8081"}
+    assert SC.private_origin(h, "10.0.0.1")[0] is False
+    assert SC.private_origin(h, "10.0.0.1", "wd.internal.example")[0] is True
+    assert SC.private_origin({"Host": "evil-wd.internal.example"},
+                             "10.0.0.1", "wd.internal.example")[0] is False
+
+
+# ------------------------- it cannot arm, clear a halt or change anything
+EVIL = [
+    {"action": "ARM"}, {"action": "CLEAR_HALT"}, {"action": "UNPAUSE"},
+    {"action": "RESUME_AFTER_STOP"}, {"action": "HALT"},
+    {"action": SP.ACTION_STOP, "halt": False},
+    {"action": SP.ACTION_STOP, "arm": True},
+    {"action": SP.ACTION_STOP, "L5_WATCHDOG_CANCEL": "YES"},
+    {"action": SP.ACTION_STOP, "max_usd": "1000"},
+]
+
+
+@pytest.mark.parametrize("latched", [False, True])
+def test_no_post_can_arm_clear_a_halt_or_write_anything_else(served, latched):
+    """Every body carries a VALID MAC. With and without a latched HALT."""
+    store, ch, base, _log, _clock, tmp_path = served
+    a = HG.HaltAsserter(store, who="t")
+    if latched:
+        a.assert_halt(reason="UNMANAGED", evidence={"orders": ["X"]})
+    else:
+        a.heartbeat_no_halt()
+    raw = store.get(HG.HALT_KEY)
+    for n, extra in enumerate(EVIL):
+        r = {"action": SP.ACTION_STOP, "campaign_id": CAMPAIGN,
+             "nonce": "nonce-%04d" % n, "issued_utc": NOW.isoformat(),
+             "reason": "x"}
+        r.update(extra)
+        r["hmac"] = SP.sign(r, SECRET)
+        code, doc = post(base, json.dumps(r).encode())
+        assert code == 400 and doc["accepted"] is False, extra
+        assert doc["reason"] in ("STOP_REQUEST_WRONG_ACTION",
+                                 "STOP_REQUEST_UNKNOWN_FIELD")
+    assert store.get(SC.STORE_KEY) is None and ch.extra() == {}
+    # a resume token is not a request, in the body or as the MAC
+    tok = SP.resume_token(SP.digest(req()), "camp-2", SECRET)
+    for body in (dict(req(), hmac=tok),
+                 {"action": SP.ACTION_RESUME, "campaign_id": "camp-2",
+                  "stop_digest": SP.digest(req()), "hmac": tok}):
+        assert post(base, json.dumps(body).encode())[0] in (400, 403)
+    # a genuine stop is accepted -- and the halt record is byte-identical
+    assert post(base, json.dumps(req()).encode())[0] == 200
+    assert store.get(HG.HALT_KEY) == raw
+    files = sorted(p.name for p in (tmp_path / "l5").iterdir())
+    assert files == sorted(["halt.json", "btc5m_stop_request.json",
+                            "btc5m_stop_nonces.json"])
+    # the accepted request rides ONLY a no-halt record, never a latch
+    wd = wd_for(store)
+    wd.asserter.no_halt_extra = ch.extra
+    if latched:
+        assert SP.FIELD not in record(store)
+        assert record(store)["halt"] is True
+    else:
+        wd.sweep(now=NOW)
+        rec = record(store)
+        assert rec["halt"] is False and sorted(rec) == sorted(
+            ["halt", "t", "who", SP.FIELD])
+
+
+def test_a_stored_request_survives_every_variable_being_changed(served):
+    """Stored stops survive configuration changes: secret rotated, switch
+    off, private port removed. It is still published; nothing withdraws it."""
+    store, _ch, base, _log, _clock, tmp_path = served
+    r = req()
+    assert post(base, json.dumps(r).encode())[0] == 200
+    for env in ({}, {SC.POST_ENV: "OFF"},
+                {SC.POST_ENV: "ON", SC.SECRET_ENV: "rotated-secret-00000001",
+                 SC.PRIVATE_PORT_ENV: "8081"},
+                {SC.SECRET_ENV: SECRET}):
+        ch = SC.from_env(HG.FileStore(str(tmp_path)), env)
+        assert ch is not None and ch.extra() == {SP.FIELD: r}
+
+
+def test_the_in_container_sender_posts_over_loopback_and_holds_no_secret(
+        served, monkeypatch, capsys):
+    store, _ch, base, _log, _clock, _ = served
+    port = int(base.rsplit(":", 1)[1])
+    monkeypatch.setenv(SC.PRIVATE_PORT_ENV, str(port))
+    monkeypatch.setenv("PORT", "8080")
+    monkeypatch.delenv(SC.SECRET_ENV, raising=False)
+    r = req()
+    assert SC.main([json.dumps(r)]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["http_status"] == 200 and out["answer"]["accepted"] is True
+    assert json.loads(store.get(SC.STORE_KEY)) == r
+    assert SC.main([json.dumps(r)]) == 1                 # replay: refused
+    assert json.loads(capsys.readouterr().out)["answer"]["reason"] == \
+        "STOP_REQUEST_REPLAYED"
+    monkeypatch.delenv(SC.PRIVATE_PORT_ENV)
+    assert SC.main([json.dumps(r)]) == 2
+    code = open(SC.__file__).read().split('"""', 2)[2]
+    assert "SP.sign(" not in code and "resume_token" not in code
