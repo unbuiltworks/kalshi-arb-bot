@@ -1,4 +1,17 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 12:55Z
+# Owner approval queue (consolidated) — updated 2026-12-16 15:05Z
+
+## Current state (2026-12-16 15:05Z) — btc5m-wwladder-20261216-1430z ARMED on f9dd0352 until 16:30Z, unchanged; lot-complement candidate c7559a12 built offline, NOT staged, NOT deployed; Sports locked
+
+- LIVE, six windows venue-settled (publisher L5_LIVE_SETTLED): 14:30Z -0.0708, 14:35Z +0.0156, 14:40Z +0.0456, 14:45Z +0.0656, 14:50Z +0.0423, 14:55Z +0.0068 = +0.1051. Publisher running figure moved by exactly this. Not rewards; nothing estimated.
+- Ladder live: two rungs rested together from 14:35Z, filled and were paired by complements; four of six windows ended fully matched. 14:30Z (expensive taker opening 0.80, complements never reached) is the only loss.
+- FINDING (14:30Z complements at 0.68-0.78 while market was 0.93-0.98): existing cap = 0.96 pair target minus the average cost of the WHOLE held side, matched opening contracts included, and sized to make the whole window Win-Win. Buying the 0.36 unmatched contracts at 0.93-0.97 would have lifted the worst case from -0.0708 to about -0.046..-0.060 (maker) while giving up the +0.2892 other-side payoff; roughly EV-neutral, floor-improving. Taker completion after opening is not authorized.
+- BUILT, default-off: dev/l5-btc5m-lot-complement @ c7559a1258779a7dfb8e33b33f5047bb115f9be9 = f9dd0352 + switch L5_BTC5M_WW_LOT_COMPLEMENT_CEILING (unset = unchanged; valid 0.90-0.99; only with the ladder on). Complement priced on the weighted cost of UNMATCHED lots only, fee inside the ceiling, never above our own-side bid, quantity capped at the unmatched quantity (matched inventory cannot be paired twice), must pass the same budget/limit check as every ladder order. Maker only.
+- Ceiling evaluation, 14:30Z case (unmatched 0.03): 0.96 -> bid 0.93; 0.98 -> 0.95; 0.99 -> 0.96. SIMULATED sessions: 0115z complement 0.45 -> 0.71 (0.96) / 0.74 (0.99), filled, rungs kept replenishing, worst case -0.0499 vs -0.0895 ladder-only; 0140z 0.67 -> 0.87 / 0.90, placed. Simulation is not live evidence.
+- Tests: 26 focused + 114 related pass. Full exact-SHA regression on c7559a12: 28,616 passed; failures = the 43-entry base list exactly, no new failure.
+- FEES (venue-stated, taker 0.5 contracts): 0.48 -> 0.01, 0.29 -> 0.01, 0.33 -> 0.01, 0.65 -> 0.01, 0.68 -> 0.01, 0.74 -> 0.01, 0.85 -> 0.00, 0.80 -> 0.00; raw formula 0.007-0.014. Consistent with round-down to the cent; nearest-cent also fits all but none decisively at this size. UNVERIFIED; conservative estimates retained. Maker fills charged 0.
+- AWAITING OWNER: any deployment of c7559a12 and the ceiling value (needs explicit approval for the exact SHA). No new campaign is authorized after 16:30Z.
+
+## (previous header) Owner approval queue (consolidated) — updated 2026-12-16 12:55Z
 
 ## Current state (2026-12-16 12:55Z) — all BTC5m trading DISARMED; cheap-side ladder built into the seed controller, package built offline, NOT staged, NOT deployed; Sports locked
 
