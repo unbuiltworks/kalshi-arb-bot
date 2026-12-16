@@ -616,6 +616,28 @@ WS_BOOK_FALLBACK_MAX_AGE_S = 30.0
 WS_BOOK_OPEN_STATES = ("MARKET_STATE_OPEN", "OPEN")
 
 
+#: PREFLIGHT FAST (exec latency, 2026-12-16; default OFF; exact spelling ON
+#: of L5_BTC5M_PREFLIGHT_FAST). Live 2026-12-16: preflight passed first time
+#: every window but completed only 3.8-13.2 s after the open. Two things
+#: change with it ON, and no check, threshold or failure meaning does:
+#:   (a) book read: after a FAILED REST book read, if the authenticated
+#:       socket book already qualifies as the existing substitute
+#:       (`_ws_book_substitute`: the failure was a 404, socket connected,
+#:       two-sided, last frame within WS_BOOK_FALLBACK_MAX_AGE_S, state
+#:       OPEN) it is accepted at once instead of after sleeping 1 s + 2 s
+#:       and two more reads. When it does not qualify, the retries run as
+#:       before.
+#:   (b) market resolve: the (host, resource) that answered last time is
+#:       asked first; the others remain as fallbacks. The exact-slug match
+#:       is unchanged.
+PREFLIGHT_FAST_ENV = "L5_BTC5M_PREFLIGHT_FAST"
+_RESOLVE_HINT: Dict[str, Any] = {}
+
+
+def preflight_fast_on() -> bool:
+    return (os.environ.get(PREFLIGHT_FAST_ENV) or "").strip() == "ON"
+
+
 def event_slug_for(market_slug: str) -> str:
     for p in EVENT_PREFIXES:
         if market_slug.startswith(p):
@@ -682,29 +704,35 @@ def resolve_market(http: Any, slug: str,
     # `except Exception` would let a signing failure on the api host
     # propagate and lose the gateway answer that was available all along.
     # KeyboardInterrupt and SystemExit are never swallowed.
-    for host in hosts:
+    cands = [(host, kind) for host in hosts for kind in ("market", "event")]
+    fast = preflight_fast_on()
+    if fast and _RESOLVE_HINT.get("last") in cands:
+        #: PREFLIGHT FAST (default off): the (host, resource) that answered
+        #: the previous resolve is asked first; every other one is still
+        #: tried, in the original order, if it does not answer now
+        cands.remove(_RESOLVE_HINT["last"])
+        cands.insert(0, _RESOLVE_HINT["last"])
+    for host, kind in cands:
         try:
-            r = http.request("GET", "/v1/market/slug/%s" % slug, None,
-                             host) or {}
-            mk = r.get("market") or r
-            if isinstance(mk, Mapping) and mk.get("slug") == slug:
-                return dict(mk)
-        except (KeyboardInterrupt, SystemExit):
-            raise
-        except BaseException:                                  # noqa: BLE001
-            pass                        # the event below is the real answer
-
-        try:
-            r = http.request("GET", "/v1/events/slug/%s"
-                             % event_slug_for(slug), None, host) or {}
-            ev = r.get("event") or r
-            for mk in (ev.get("markets") or []):
+            if kind == "market":
+                r = http.request("GET", "/v1/market/slug/%s" % slug, None,
+                                 host) or {}
+                mk = r.get("market") or r
+                found = [mk] if isinstance(mk, Mapping) else []
+            else:
+                r = http.request("GET", "/v1/events/slug/%s"
+                                 % event_slug_for(slug), None, host) or {}
+                ev = r.get("event") or r
+                found = ev.get("markets") or []
+            for mk in found:
                 if isinstance(mk, Mapping) and mk.get("slug") == slug:
+                    if fast:
+                        _RESOLVE_HINT["last"] = (host, kind)
                     return dict(mk)
         except (KeyboardInterrupt, SystemExit):
             raise
         except BaseException:                                  # noqa: BLE001
-            pass                            # try the next host, then fail
+            pass                            # try the next one, then fail
 
     raise LookupError(
         "market metadata not served for %s on %s: neither /v1/market/slug/ "
@@ -1304,6 +1332,13 @@ class PmusTransport:
                     last_exc = exc
                     book_attempts.append("attempt%d:%s" % (
                         attempt, type(exc).__name__))
+                    if (attempt < BOOK_READ_ATTEMPTS and preflight_fast_on()
+                            and self._ws_book_substitute(exc) is not None):
+                        #: PREFLIGHT FAST (default off): the socket already
+                        #: qualifies as the substitute; accepted below by
+                        #: the unchanged code, without the retry sleeps
+                        book_attempts.append("ws_fallback:early")
+                        break
                     if attempt < BOOK_READ_ATTEMPTS:
                         _time.sleep(BOOK_READ_BACKOFF_S * attempt)
             if last_exc is not None:
