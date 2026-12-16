@@ -998,3 +998,18 @@ EVENT_LOOP, PRIVATE_ORDER_STREAM, OWN_FILL_WAKE, SIMUL_OPEN, PREPARED_PREFLIGHT,
 Not verified against the real venue: private order stream, keep-alive, request load, cancel-confirm timing; late-window cancel/replace churn is about 2.2x more frequent with the event loop in offline runs.
 
 Separate, not merged, not approved: watchdog stop-request `dev/l5-halt-watchdog-stop-request` 5d646a629; size-aware `dev/l5-btc5m-size-aware` b6650b52e (one-contract openings need two limit changes: unmatched 0.40→0.80, window loss 0.50→0.80).
+
+## 2026-12-16 21:16Z — btc5m-wwpatient-20261216-1910z CLOSED (reference configuration)
+
+24 windows 19:10–21:10Z on c7559a12, venue-settled: **+$1.0242** (21 positive, 3 negative). Ledger day figure moved by exactly +1.0242. Watchdog after expiry: no submission after expiry, 0 open orders, not halted. Lane disarm settings applied 21:15Z.
+
+| | W1–6 | W7–12 | W13–18 | W19–24 | Total |
+|---|---|---|---|---|---|
+| opening matched | +0.1400 | +0.1250 | +0.3450 | +0.1200 | +0.7300 |
+| opening residual | 0 | 0 | 0 | 0 | 0 |
+| accumulation matched | +0.0565 | +0.0970 | +0.2018 | +0.1065 | +0.4618 |
+| accumulation residual | −0.0515 | −0.0601 | −0.0150 | −0.0110 | −0.1376 |
+| fees | −0.01 | −0.01 | 0 | −0.01 | −0.03 |
+| net settled | +0.1350 | +0.1519 | +0.5318 | +0.2055 | +1.0242 |
+
+Correction: openings earlier labelled maker/maker with pair cost above 1.00 and no fee (19:25, 20:00, 20:05, 20:40, 21:00) were taker-recovery orders. At 20:05Z the move trigger fired on a stale reference (logged 23 ticks, true 4–5) and bypassed the 30 s wait. Owner direction 21:05Z: this campaign is the reference configuration; first integrated validation uses lane-only boundary stop, accumulation admission in measurement mode; watchdog stop endpoint activation deferred; partial-fill queue preservation goes on the size-aware branch.
