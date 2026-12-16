@@ -759,10 +759,33 @@ _PS_BOUNDS = {"complement_fill": (ZERO, ONE), "max_gap_ticks": (ONE, D("50")), "
               "min_ev_usd": (D("-0.05"), D("0.05")), "base_usd": (ZERO, D("2")), "locked_frac": (ZERO, ONE)}
 
 
-def payoff_slots_config(env=None):
-    """None when unset (off); INVALID when unreadable (off, traced); else the validated parameters."""
+#: MEASUREMENT MODE: L5_BTC5M_WW_PAYOFF_SLOTS = "MEASURE" (defaults) or "MEASURE:{...json of the same keys...}".
+#: The live decision is EXACTLY the switch-off one (`payoff_slots_config` reads such a value as unset, so the
+#: live branch is never entered); the executor evaluates the rule beside it and writes what it WOULD have
+#: admitted / refused / restored into the step trace (cheap_ladder.payoff_slots_measure), only on a decision
+#: where the result differs, rate-limited. See Btc5mExecutor._payoff_slots_measure.
+PAYOFF_SLOTS_MEASURE = "MEASURE"
+
+
+def payoff_slots_measure_config(env=None):
+    """None unless the value is MEASURE / MEASURE:{json}; INVALID when its parameters are unreadable; else the
+    validated parameters (the same keys and bounds as the live switch)."""
     raw = ((os.environ if env is None else env).get(PAYOFF_SLOTS_ENV) or "").strip()
-    if not raw:
+    if raw == PAYOFF_SLOTS_MEASURE:
+        return dict(PAYOFF_SLOTS_DEFAULT)
+    if not raw.startswith(PAYOFF_SLOTS_MEASURE + ":"):
+        return None
+    body = raw[len(PAYOFF_SLOTS_MEASURE) + 1:].strip()
+    if not body.startswith("{"):
+        return INVALID
+    return payoff_slots_config({PAYOFF_SLOTS_ENV: body})
+
+
+def payoff_slots_config(env=None):
+    """None when unset (off) or in measurement mode (live decision = off); INVALID when unreadable (off,
+    traced); else the validated parameters."""
+    raw = ((os.environ if env is None else env).get(PAYOFF_SLOTS_ENV) or "").strip()
+    if not raw or raw == PAYOFF_SLOTS_MEASURE or raw.startswith(PAYOFF_SLOTS_MEASURE + ":"):
         return None
     out = dict(PAYOFF_SLOTS_DEFAULT)
     if raw == "ON":

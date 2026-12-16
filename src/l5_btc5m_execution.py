@@ -1697,6 +1697,15 @@ AC_LOSS_BUDGET_ENV = "L5_BTC5M_AC_LOSS_BUDGET_USD"
 #: FILL REASSESS (candidate 2026-12-16; exact "ON", default unset = nothing
 #: changes): see Btc5mExecutor._fill_reassess_ok.
 FILL_REASSESS_ENV = "L5_BTC5M_WW_FILL_REASSESS"
+#: "MEASURE": the decision stays the switch-off one; the step trace records
+#: when the rule would have re-entered (fill_reassess_measure).
+FILL_REASSESS_MEASURE = "MEASURE"
+#: PAYOFF SLOTS measurement: at most one record per this many seconds of the
+#: window while the difference is the same one; a NEW difference is recorded
+#: at once. An evaluation slower than the budget switches measurement off
+#: for the rest of the process (the trading path is never slowed twice).
+PAYOFF_SLOTS_MEASURE_EVERY_S = D("30")
+PAYOFF_SLOTS_MEASURE_BUDGET_S = 0.25
 #: ACCUMULATION SPLIT (log only; exact "ON", default unset = the settlement
 #: record has no such key): see src/l5_btc5m_accum_split.py.
 ACCUM_SPLIT_ENV = "L5_BTC5M_ACCUM_SPLIT_LOG"
@@ -9701,7 +9710,8 @@ class Btc5mExecutor:
         return bool(self._ledger_ok) and not self.halted_reason
 
     def _fill_reassess_ok(self, sc: Mapping[str, Any],
-                          report: Mapping[str, Any], market: str) -> bool:
+                          report: Mapping[str, Any], market: str,
+                          tr: Any = None) -> bool:
         """FILL REASSESS (FILL_REASSESS_ENV=ON only; unset -> False before
         anything is read). The same single re-entry as the same-cycle
         replace, for the one case that rule leaves to the next step: every
@@ -9714,7 +9724,34 @@ class Btc5mExecutor:
         the opening pair is established (the opening and its taker fallback
         keep their own timing), never on a re-entry, never with an
         unhealthy ledger or a halt."""
-        if (os.environ.get(FILL_REASSESS_ENV) or "").strip() != "ON":
+        _raw = (os.environ.get(FILL_REASSESS_ENV) or "").strip()
+        if _raw == FILL_REASSESS_MEASURE:
+            #: MEASUREMENT MODE: the decision is the switch-off one (False,
+            #: always); the trace says when the rule WOULD have re-entered
+            try:
+                if (isinstance(tr, dict)
+                        and not getattr(self, "_c6_reentered", False)
+                        and sc.get("ok")
+                        and len(report["fills"]) > sc.get("fills0", 0)
+                        and self._ledger_ok and not self.halted_reason):
+                    inv = self._ledger["inventory"].get(market) or {}
+                    if min((_dec((inv.get(s_) or {}).get("qty", "0")) or ZERO)
+                           for s_ in C.SIDES) > ZERO:
+                        tr["fill_reassess_measure"] = {
+                            "mode": FILL_REASSESS_MEASURE,
+                            "would_reassess": True,
+                            "fills_booked_by_cancel":
+                                len(report["fills"]) - sc.get("fills0", 0),
+                            "live": "NEXT_STEP"}
+            except Exception as exc:                           # noqa: BLE001
+                try:
+                    tr["fill_reassess_measure"] = {
+                        "mode": FILL_REASSESS_MEASURE,
+                        "error": type(exc).__name__}
+                except Exception:                              # noqa: BLE001
+                    pass
+            return False
+        if _raw != "ON":
             return False
         if getattr(self, "_c6_reentered", False):
             return False
@@ -10498,7 +10535,8 @@ class Btc5mExecutor:
             #: this pass confirmed terminal by its exact-id re-read with no
             #: fill, in this same cycle on a fully re-derived state
             if want and (self._same_cycle_ok(_sc, report)
-                         or self._fill_reassess_ok(_sc, report, market)):
+                         or self._fill_reassess_ok(_sc, report, market,
+                                                   tr)):
                 self._winwin_same_cycle(market, now, t_in_window_s,
                                         report, tr)
             return
@@ -11116,6 +11154,41 @@ class Btc5mExecutor:
                 out2, ptr = out, {"on": True, "why": "ERROR_UNCHANGED",
                                   "error": type(exc).__name__}
             return out2, dict(ltr, payoff_slots=ptr)
+        _psm = WW.payoff_slots_measure_config()
+        if _psm is not None:
+            #: MEASUREMENT MODE (value MEASURE only; otherwise this branch is
+            #: not entered): the live result is computed by the SAME calls
+            #: as with the switch unset, returned untouched, and the rule is
+            #: evaluated beside it for the trace only
+            if lot_ceiling is not None:
+                out, ltr = WW.cheap_ladder(
+                    want=want, qty=qty, cost=cost, own=own, book=_bk,
+                    t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
+                    open_lots=pl["open_lots"], fits=fits, cl=cl)
+                out, ctr = WW.lot_complement(
+                    want=out, qty=qty, own=own, book=_bk, cfg=cfg, fee=f,
+                    open_lots=pl["open_lots"], fits=fits, ceiling=lot_ceiling)
+                ltr = dict(ltr, lot_complement=ctr)
+            else:
+                out, ltr = WW.cheap_ladder(
+                    want=want, qty=qty, cost=cost, own=own, book=_bk,
+                    t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
+                    open_lots=pl["open_lots"], fits=fits, cl=cl)
+            try:
+                rec = self._payoff_slots_measure(
+                    market, _psm, want, out, qty, cost, pend, own, _bk,
+                    t_in_window_s, cfg, f, slots, pl, fits, lot_ceiling)
+                if rec is not None:
+                    ltr = dict(ltr, payoff_slots_measure=rec)
+            except BaseException as exc:                       # noqa: BLE001
+                if not isinstance(exc, Exception):
+                    raise
+                try:
+                    ltr = dict(ltr, payoff_slots_measure={
+                        "mode": "MEASURE", "error": type(exc).__name__})
+                except Exception:                              # noqa: BLE001
+                    pass
+            return out, ltr
         if lot_ceiling is not None:
             #: LOT-PRICED COMPLEMENT (WW.LOT_COMPLEMENT_ENV): same whole-set
             #: check, same ledger, applied to the ladder's result
@@ -11133,6 +11206,90 @@ class Btc5mExecutor:
                 getattr(self, "_step_book", None), Mapping) else None),
             t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
             open_lots=pl["open_lots"], fits=fits, cl=cl)
+
+    def _payoff_slots_measure(self, market: str, ps: Any, want: Any, out: Any,
+                              qty: Any, cost: Any, pend: Any, own: Any,
+                              book: Any, t_in_window_s: Any, cfg: Any, f: Any,
+                              slots: int, pl: Any, fits: Any,
+                              lot_ceiling: Any) -> Any:
+        """MEASUREMENT MODE record, or None (nothing to say this step).
+        Never changes `out`: it is given copies, and its result is only
+        compared. One record per decision where the rule's set differs from
+        the live one -- at once when the difference is a new one, else at
+        most every PAYOFF_SLOTS_MEASURE_EVERY_S of the window (the number
+        left out is in `suppressed`). Carries no order id."""
+        import time
+        from src import l5_btc5m_winwin_seed as WW
+        st = self.__dict__.setdefault("_psm_state", {})
+        if st.get("off"):
+            return None
+        if ps == WW.INVALID:
+            if st.get("invalid_said"):
+                return None
+            st["invalid_said"] = True
+            return {"mode": "MEASURE", "on": False,
+                    "why": "PARAMS_INVALID_OFF"}
+        t0 = time.perf_counter()
+        live = [dict(w) for w in out]
+        out2, ptr = WW.payoff_slots(
+            want=[dict(w) for w in want], out=[dict(w) for w in out],
+            qty=dict(qty), cost=dict(cost), pending=list(pend),
+            own=list(own or []), book=None if book is None else dict(book),
+            t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
+            open_lots=pl["open_lots"], pairs=pl["pairs"], fits=fits, ps=ps,
+            lot_ceiling=lot_ceiling)
+        took = time.perf_counter() - t0
+        if took > PAYOFF_SLOTS_MEASURE_BUDGET_S:
+            st["off"] = True
+            return {"mode": "MEASURE", "on": False, "why": "DISABLED_SLOW",
+                    "eval_s": round(took, 4)}
+
+        def _n(d: Any) -> str:
+            return format(D(str(d)).normalize(), "f")
+
+        def key(ws: Any) -> Any:
+            return sorted((w["side"], _n(w["price"]), _n(w["qty"]))
+                          for w in ws)
+        kl, kw = key(live), key(out2)
+        if kl == kw:
+            return None
+        sig = (market, tuple(kl), tuple(kw))
+        t = _dec(t_in_window_s)
+        last = st.get("last")
+        if (last is not None and last[0] == sig and t is not None
+                and last[1] is not None and ZERO <= t - last[1]
+                < PAYOFF_SLOTS_MEASURE_EVERY_S):
+            st["suppressed"] = st.get("suppressed", 0) + 1
+            return None
+        st["last"] = (sig, t)
+
+        def row(w: Any) -> Dict[str, Any]:
+            r = {"side": w["side"], "price": _n(w["price"]),
+                 "qty": _n(w["qty"]), "kind": w.get("kind")}
+            for k in ("payoff_slot", "payoff_cut", "class"):
+                if w.get(k) is not None:
+                    r[k] = w.get(k)
+            return r
+        rec = {
+            "mode": "MEASURE", "why": ptr.get("why"),
+            "live": [row(w) for w in live],
+            "would": [row(w) for w in out2],
+            #: in the rule's set and not in the live one / the reverse
+            "would_admit": [row(w) for w in out2
+                            if (w["side"], _n(w["price"]), _n(w["qty"]))
+                            not in kl],
+            "would_refuse": [row(w) for w in live
+                             if (w["side"], _n(w["price"]), _n(w["qty"]))
+                             not in kw],
+            "would_restore": [row(w) for w in out2 if w.get("payoff_slot")],
+            "selected": ptr.get("selected"), "dropped": ptr.get("dropped"),
+            "unmatched": ptr.get("unmatched"),
+            "payoff_now": ptr.get("payoff_now"),
+            "payoff_all_fill": ptr.get("payoff_all_fill"),
+            "time_factor": ptr.get("time_factor"),
+            "suppressed": st.pop("suppressed", 0),
+            "eval_s": round(took, 4)}
+        return rec
 
     def _winwin_set_precheck(self, market: str, now: Optional[dt.datetime],
                              legs: List[Dict[str, Any]], lims: Dict[str, Any],
