@@ -475,6 +475,21 @@ def loss_open_required(qty, cost, fills):
 
 
 #: CHEAP-SIDE LADDER (owner 2026-12-16; default unset = this function is never called and nothing changes).
+#: KEEP VALID RESTING (2026-12-16; default unset = nothing changes). "ON" = a price band of 2 ticks, or an
+#: integer "1".."5" = that many ticks; anything else = off. Two places read it, both only ever KEEP an order
+#: that is already resting: the executor's set step (Btc5mExecutor._keep_valid_resting) and the engine's rest
+#: scoring (dynamic_inventory.engine: an order the proposer would re-place unchanged is not withdrawn).
+KEEP_VALID_RESTING_ENV = "L5_BTC5M_KEEP_VALID_RESTING"
+
+
+def keep_valid_resting_ticks(env=None):
+    """None = off (unset or unreadable); else the price band in ticks."""
+    raw = ((os.environ if env is None else env).get(KEEP_VALID_RESTING_ENV) or "").strip()
+    if raw == "ON":
+        return 2
+    return int(raw) if raw in ("1", "2", "3", "4", "5") else None
+
+
 #: L5_BTC5M_WW_CHEAP_LADDER = "ON" (defaults) or a JSON object {"margins": [...], "rung_qty": "...",
 #: "min_rung_qty": "..."}. Once the opening pair is established (both sides hold one opening lot) and before the
 #: late phase, the side with the LOWER bid is quoted as several small resting maker bids instead of one order:

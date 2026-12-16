@@ -644,6 +644,7 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
     if own_d:
         rs = {}
         live = dcfg.get("rest_scoring") == "ON"
+        _kvr = live and WW.keep_valid_resting_ticks() is not None
         for s_, (rq, rp) in own_d.items():
             hv, d_ = rest_value(s_, rp, rq, book, t, f, dcfg, fast_move, prob_fn)
             rs[s_] = d_
@@ -656,6 +657,17 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
                 #: COMPLETION PAYOFF (default OFF): priced on the whole-inventory settlement payoff, so it is
                 #: not withdrawn on the directional edge of the single order
                 d_["decision"] = "HOLD_PAYOFF_COMPLETION"
+                continue
+            if keeping and hv is not None and hv < -dcfg["min_improve_usd"] and _kvr \
+                    and pk.get("src") == "BASE" and not pk.get("hysteresis") and rq <= pk["qty"] \
+                    and pk.get("kind") in ("COMPLEMENT", "COMPLETE") and WW._d(d_.get("toward")) == ZERO:
+                #: KEEP VALID RESTING (default off): the proposer admits a BASE action whatever its score, so
+                #: withdrawing this completion only has the SAME order (price, at least this quantity) placed
+                #: again on the next decision at the back of the queue, and withdrawn again after it. It stays.
+                #: Only a completion, and only with no move running toward it: the withdrawal of the side a
+                #: move runs toward (and of any opening / extending order) is unchanged.
+                d_["would_cancel"] = True
+                d_["decision"] = "HOLD_KEEP_VALID_RESTING"
                 continue
             if keeping and hv is not None and hv < -dcfg["min_improve_usd"]:
                 # HOLD is worth less than CANCEL (0) by more than the queue-reset margin: withdraw it

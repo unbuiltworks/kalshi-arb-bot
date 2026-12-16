@@ -1702,20 +1702,16 @@ FILL_REASSESS_ENV = "L5_BTC5M_WW_FILL_REASSESS"
 ACCUM_SPLIT_ENV = "L5_BTC5M_ACCUM_SPLIT_LOG"
 #: KEEP VALID RESTING (2026-12-16; default unset = nothing changes, nothing
 #: is read). "ON" = a band of 2 ticks, or an integer "1".."5" = that many
-#: ticks; anything else = off. See Btc5mExecutor._keep_valid_resting.
+#: ticks; anything else = off. See Btc5mExecutor._keep_valid_resting and
+#: WW.KEEP_VALID_RESTING_ENV.
 KEEP_VALID_RESTING_ENV = "L5_BTC5M_KEEP_VALID_RESTING"
 
 
 def keep_valid_resting_ticks(env: Optional[Mapping[str, str]] = None
                              ) -> Optional[int]:
     """None = off (unset or unreadable); else the price band in ticks."""
-    raw = ((os.environ if env is None else env).get(KEEP_VALID_RESTING_ENV)
-           or "").strip()
-    if raw == "ON":
-        return 2
-    if raw in ("1", "2", "3", "4", "5"):
-        return int(raw)
-    return None
+    from src import l5_btc5m_winwin_seed as WW
+    return WW.keep_valid_resting_ticks(env)
 
 
 AC_MIN_DWELL_ENV = "L5_BTC5M_AC_MIN_DWELL_S"
