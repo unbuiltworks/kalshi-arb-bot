@@ -1700,6 +1700,24 @@ FILL_REASSESS_ENV = "L5_BTC5M_WW_FILL_REASSESS"
 #: ACCUMULATION SPLIT (log only; exact "ON", default unset = the settlement
 #: record has no such key): see src/l5_btc5m_accum_split.py.
 ACCUM_SPLIT_ENV = "L5_BTC5M_ACCUM_SPLIT_LOG"
+#: KEEP VALID RESTING (2026-12-16; default unset = nothing changes, nothing
+#: is read). "ON" = a band of 2 ticks, or an integer "1".."5" = that many
+#: ticks; anything else = off. See Btc5mExecutor._keep_valid_resting.
+KEEP_VALID_RESTING_ENV = "L5_BTC5M_KEEP_VALID_RESTING"
+
+
+def keep_valid_resting_ticks(env: Optional[Mapping[str, str]] = None
+                             ) -> Optional[int]:
+    """None = off (unset or unreadable); else the price band in ticks."""
+    raw = ((os.environ if env is None else env).get(KEEP_VALID_RESTING_ENV)
+           or "").strip()
+    if raw == "ON":
+        return 2
+    if raw in ("1", "2", "3", "4", "5"):
+        return int(raw)
+    return None
+
+
 AC_MIN_DWELL_ENV = "L5_BTC5M_AC_MIN_DWELL_S"
 AC_EV_MARGIN_ENV = "L5_BTC5M_AC_EV_MARGIN_USD"
 
@@ -10065,6 +10083,84 @@ class Btc5mExecutor:
         from src import l5_btc5m_dynamic_inventory as DI
         return DI.set_ok(st_["qty"], st_["cost"], pending, st_["fills"],
                          dcfg, lims)["ok"]
+    def _keep_valid_resting(self, r: Mapping[str, Any], rem: Any,
+                            left: List[Dict[str, Any]],
+                            want: List[Dict[str, Any]], st_: Dict[str, Any],
+                            pend: List[Any], cfg: Dict[str, Any], dcfg: Any,
+                            lims: Dict[str, Any], f: Any, cap: Any,
+                            tr: Dict[str, Any], ticks: int) -> Any:
+        """KEEP VALID RESTING (KEEP_VALID_RESTING_ENV only). The wanted
+        order `w` this resting order stands in for, or None (= the unchanged
+        path: cancel by exact id, re-propose after confirmation).
+
+        Kept only when ALL hold, judged on THIS step's state and proposal:
+          * the proposer wants an order on the same side now (so its own
+            cutoffs / phase / state rules admit buying that side) for at
+            least the resting remainder -- never more quantity than is
+            wanted now, and never in place of a restored whole complement;
+          * the resting price is within `ticks` of the wanted price;
+          * a resting price ABOVE the wanted one is at or under every price
+            cap this step's proposal reports for that side (completion
+            payoff cap, lot-complement cap, the ladder's top level); with no
+            readable cap it is not kept;
+          * the wanted set with `w` replaced by the resting order passes the
+            same whole-set checks as the proposal: exposure cap, any-subset
+            hard limits, protected floor / retention, and the extend profit
+            guard for a rung.
+        It only ever keeps an order already resting: it places nothing,
+        raises no price and no quantity."""
+        from src import l5_btc5m_winwin_seed as WW
+        side, rp = r.get("side"), _dec(r.get("price"))
+        if rp is None or rem is None or rem <= ZERO:
+            return None
+        band = WW.TICK * ticks
+        cl = tr.get("cheap_ladder") if isinstance(
+            tr.get("cheap_ladder"), dict) else {}
+        for w in left:
+            if w["side"] != side or rem > w["qty"]:
+                continue
+            if w.get("payoff_slot") and w["qty"] - rem >= cfg["min_qty"]:
+                continue
+            d = rp - w["price"]
+            if abs(d) > band:
+                continue
+            if d > ZERO:
+                caps: List[Any] = []
+                cp = tr.get("completion_payoff")
+                if isinstance(cp, dict) and cp.get("side") == side:
+                    caps.append(_dec(cp.get("cap")))
+                lc = cl.get("lot_complement")
+                if isinstance(lc, dict) and lc.get("side") == side:
+                    caps.append(_dec(lc.get("cap")))
+                if w.get("kind") == "LADDER_RUNG":
+                    lv = cl.get("levels") if cl.get("side") == side else None
+                    caps.append(_dec(lv[0]) if lv else None)
+                if not caps or any(c is None or rp > c for c in caps):
+                    continue
+            mine_ = (side, rem, rp, rem * f)
+            rest_ = [(x["side"], x["qty"], x["price"], x["qty"] * f)
+                     for x in want if x is not w]
+            allo = list(pend) + rest_ + [mine_]
+            qty, cost = st_["qty"], st_["cost"]
+            if cap is not None and cost["UP"] + cost["DOWN"] + sum(
+                    (q * p + fe for _, q, p, fe in allo), ZERO) > cap:
+                continue
+            if not WW.subset_risk(qty, cost, allo, lims)["ok"]:
+                continue
+            if not self._winwin_reserve_ok(st_, allo, cfg, dcfg, lims):
+                continue
+            if (w.get("kind") == "LADDER_RUNG" and _CPM().guard_on()
+                    and not _CPM().guard_verdict(
+                        qty, cost, list(pend) + rest_, [mine_],
+                        _CPM().guard_retain()).get("ok")):
+                continue
+            tr.setdefault("kept_valid_resting", []).append({
+                "side": side, "resting_px": _s(rp), "resting_rem": _s(rem),
+                "wanted_px": _s(w["price"]), "wanted_qty": _s(w["qty"]),
+                "wanted_kind": w.get("kind"), "band_ticks": ticks})
+            return w
+        return None
+
     def _open_fastmove(self, market: str, now: Optional[dt.datetime],
                        tr: Dict[str, Any]) -> Any:
         """OPENING FAST-MOVE FILTER (L5_BTC5M_OPEN_FASTMOVE_FILTER=ON only;
@@ -10294,6 +10390,7 @@ class Btc5mExecutor:
         _mt = _LAT().reprice_min_ticks()
         _pwait = _MH().open_patient_wait_s()
         _sc = {"ok": bool(mine), "fills0": len(report["fills"])}
+        _kvr = keep_valid_resting_ticks()
         #: OPENING SIBLING RESYNC (L5_BTC5M_OPEN_SIBLING_RESYNC=ON only)
         _rsync = None
         if want and open_sibling_resync_on():
@@ -10347,6 +10444,20 @@ class Btc5mExecutor:
                         "side": r.get("side"), "resting_px": r.get("price"),
                         "wanted_px": str(hit["price"]),
                         "elapsed_s": _s(_pel), "wait_s": _pwait})
+            if (hit is None and _kvr is not None and left
+                    and not r.get("cancel_requested")):
+                #: KEEP VALID RESTING (default off): the proposal moved by a
+                #: tick or changed its form, but this resting order is still
+                #: one the current rules admit -- it keeps its queue place
+                try:
+                    hit = self._keep_valid_resting(
+                        r, rem, left, want, st_, _pend, cfg, dcfg, lims, f,
+                        cap, tr, _kvr)
+                except Exception as exc:                       # noqa: BLE001
+                    #: any doubt = the unchanged path (cancel by exact id)
+                    hit = None
+                    tr.setdefault("keep_valid_resting_error", []).append(
+                        type(exc).__name__)
             if _rsync is not None and coid == _rsync.get("withdraw"):
                 hit = None                   # withdrawn, re-proposed together
             if hit is not None:

@@ -414,6 +414,10 @@ def open_candidate_step_fields(rep: Any) -> Dict[str, Any]:
             #: PATIENT MAKER: the missing opening leg kept at its original
             #: price instead of an upward re-price this step
             out["open_patient_kept"] = _sle_plain(ww.get("patient_kept"))
+        for k in ("kept_valid_resting", "keep_valid_resting_error"):
+            #: KEEP VALID RESTING (L5_BTC5M_KEEP_VALID_RESTING; absent unset)
+            if isinstance(ww, Mapping) and ww.get(k):
+                out[k] = _sle_plain(ww.get(k))
         return out
     except Exception as exc:                            # noqa: BLE001
         return {"open_candidate": {"error": type(exc).__name__}}
