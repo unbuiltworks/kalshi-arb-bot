@@ -441,6 +441,39 @@ def reserve_breach(*, qty, cost, pending, fills, cfg):
     return thr is not None and min(reserved(qty, cost, pending).values()) < thr
 
 
+#: RETENTION AFTER A NON-PROFITABLE OPENING (default unset: unchanged). The retention rule protects a share of
+#: the locked profit only once a profitable pair exists (high water > 0); after an opening completed at or
+#: above $1 (high water <= 0) nothing was protected and a full two-sided add was judged on the hard limits
+#: alone. L5_BTC5M_WW_LOSS_OPEN_RETAIN_BUDGET_USD = B (0..0.40, cent grid): with both sides filled and high
+#: water <= 0, the any-subset reserved floor of every outstanding order must stay >= min(high water - B,
+#: current filled floor) -- the same form as the profitable case with the threshold high water - B. The budget
+#: is anchored on the high water, so it is spent once per window, never re-granted after an adverse fill; an
+#: order that cannot lower the floor in any fill subset (a profitable light-side COMPLETE) stays admissible.
+#: Hard limits unchanged. Unreadable value: treated as 0 (fail closed: no floor-lowering add).
+LOSS_OPEN_RETAIN_ENV = "L5_BTC5M_WW_LOSS_OPEN_RETAIN_BUDGET_USD"
+
+
+def loss_open_retain_budget(env=None):
+    """None when unset (rule off); else the budget, 0 when unreadable or out of [0, 0.40] / off the cent grid."""
+    raw = ((os.environ if env is None else env).get(LOSS_OPEN_RETAIN_ENV) or "").strip()
+    if not raw:
+        return None
+    v = _d(raw)
+    if v is None or not v.is_finite() or not ZERO <= v <= D("0.40") or v % D("0.01"):
+        return ZERO
+    return v
+
+
+def loss_open_required(qty, cost, fills):
+    """the protected floor of the rule above, or None when it does not apply (switch unset, no fill yet, one
+    side empty, or a profitable pair exists -- the existing retention rule then governs)."""
+    b = loss_open_retain_budget()
+    hw = high_water(fills)
+    if b is None or hw is None or hw > 0 or not all(qty[s] > 0 for s in SIDES):
+        return None
+    return min(hw - b, floor(qty, cost))
+
+
 def set_reserve_ok(*, qty, cost, pending, fills, cfg):
     """TWO-SIDED (post-pair accumulation) form of `reserve_breach`: the any-subset reserved floor of ALL
     outstanding orders (`pending` must include the proposed set) must stay >= min(threshold, current filled
@@ -451,7 +484,8 @@ def set_reserve_ok(*, qty, cost, pending, fills, cfg):
     and the reserved-floor arithmetic are unchanged; no rebate or reward is used."""
     hw = high_water(fills)
     if hw is None or hw <= 0 or not all(qty[s] > 0 for s in SIDES):
-        return True
+        req = loss_open_required(qty, cost, fills)
+        return req is None or min(reserved(qty, cost, pending).values()) >= req
     thr = threshold(cfg, hw)
     if thr is None:
         return True

@@ -191,7 +191,14 @@ def retention(qty, cost, orders, fills, dcfg, limits=None):
     hw = WW.high_water(fills)
     mode = dcfg["retention"]
     if hw is None or hw <= 0 or not all(qty[s] > 0 for s in SIDES):
-        return {"ok": True, "mode": mode, "why": "NOT_PROTECTED"}
+        req = WW.loss_open_required(qty, cost, fills)
+        if req is None:
+            return {"ok": True, "mode": mode, "why": "NOT_PROTECTED"}
+        #: RETENTION AFTER A NON-PROFITABLE OPENING (WW.LOSS_OPEN_RETAIN_ENV; default unset = the line above)
+        worst = min(WW.reserved(qty, cost, [(s, WW._d(q) or ZERO, WW._d(px) or ZERO, WW._d(fe) or ZERO)
+                                            for s, q, px, fe in orders]).values())
+        return {"ok": worst >= req, "mode": "LOSS_OPEN_BUDGET", "high_water": str(hw), "required": str(req),
+                "worst_reserved": str(worst), "budget": str(WW.loss_open_retain_budget())}
     thr = dcfg["retain_frac"] * hw
     base = min(thr, WW.floor(qty, cost))
     orders = [(s, WW._d(q) or ZERO, WW._d(px) or ZERO, WW._d(fe) or ZERO) for s, q, px, fe in orders]
