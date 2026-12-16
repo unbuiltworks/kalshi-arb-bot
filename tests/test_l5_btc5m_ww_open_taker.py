@@ -148,9 +148,13 @@ WANT = {
     ("0115z", "1.05", "20"): None, ("0115z", "1.10", "20"): None,
     ("0115z", "1.15", "20"): (10.0, UP, "0.58", "0.06"),
     ("0115z", "1.20", "20"): (10.0, UP, "0.58", "0.06"),
-    ("0140z", "1.05", "20"): None, ("0140z", "1.10", "20"): None,
-    ("0140z", "1.15", "20"): (25.0, DOWN, "0.82", "0.06"),
-    ("0140z", "1.20", "20"): (25.0, DOWN, "0.82", "0.06"),
+    #: 01:40Z: the light bid ran away in the step after the opening was
+    #: placed; the move is measured from the PLACEMENT book, so it crosses
+    #: on first sight instead of 20 s later at 0.82
+    ("0140z", "1.05", "20"): (10.0, DOWN, "0.72", "0.02"),
+    ("0140z", "1.10", "20"): (5.0, DOWN, "0.74", "0.03"),
+    ("0140z", "1.15", "20"): (5.0, DOWN, "0.74", "0.03"),
+    ("0140z", "1.20", "20"): (5.0, DOWN, "0.74", "0.03"),
     #: wait 0 = cross as soon as the opening is seen one-legged
     ("0115z", "1.10", "0"): None,
     ("0115z", "1.15", "0"): (10.0, UP, "0.58", "0.06"),

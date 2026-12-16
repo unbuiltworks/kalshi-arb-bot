@@ -8016,13 +8016,22 @@ class Btc5mExecutor:
         opening = {c_ for c_, r in rows
                    if r.get("reason") == WW.REASON and r.get("open_pair")}
         if not opening:
+            if mcfg.get("seed_open_recovery"):
+                #: the book of the step that places the opening: the
+                #: reference its legs are priced from (in memory only)
+                _pb = MH.side_bids(getattr(self, "_step_book", None))
+                self._ww_preopen_bids = (market, _pb) if _pb else None
             return out("NO_OPENING")
         if mcfg.get("seed_open_recovery"):
             #: "moving away" for the seed's opening (which rests ticks under
             #: the bid by design) is measured from each side's own best bid
-            #: when the opening was first seen resting, stamped once on its
+            #: in the step that PLACED the opening (else, e.g. after a
+            #: restart, when it was first seen resting), stamped once on its
             #: durable row -- never from our resting price
             _sb = MH.side_bids(getattr(self, "_step_book", None))
+            _pre = getattr(self, "_ww_preopen_bids", None)
+            if _pre and _pre[0] == market and _pre[1]:
+                _sb = _pre[1]
             if _sb is not None:
                 _dirty = False
                 for c_, r in rows:
