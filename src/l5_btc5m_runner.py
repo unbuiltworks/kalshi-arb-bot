@@ -1828,6 +1828,290 @@ def prearm_headroom_gate(*, url: str, now: dt.datetime,
     return dict(keep, verdict="ARM_OK", reason=None)
 
 
+#: PRE-ARM LIVE-WINDOW GATES (2026-12-15). Every refusal that can stop a
+#: live window and can be known before one, evaluated at boot by the SAME
+#: code the window runs -- `campaign_reconciliation`, `account_risk`,
+#: `Session.gates`, the readiness check, the executor's per-order cap --
+#: read only. Live 2026-12-15 23:15Z: a campaign armed cleanly and then sat out
+#: every window on CAMPAIGN_LEDGER_NOT_RECONCILED, a check that first ran
+#: at the window. Like the two gates above it writes no state: a refusal
+#: is not a halt and not a latch, and it sets no limit and no tolerance.
+#: It can only ADD a refusal to arming; every one of these checks still
+#: runs, unchanged, at the window. Only the exact value "0" turns it off.
+PREARM_LIVE_GATES_ENV = "L5_BTC5M_PREARM_LIVE_GATES"
+
+#: `account_risk` refusals that belong to ONE UTC day. When the first
+#: authorized window starts on a later UTC day than the boot, the day they
+#: were judged on is over before the window opens: reported, not gating.
+PREARM_DAY_SCOPED = frozenset({"ACCOUNT_DAILY_LOSS_HALT"})
+
+
+def prearm_live_gates_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    e = os.environ if env is None else env
+    return str(e.get(PREARM_LIVE_GATES_ENV, "") or "").strip() != "0"
+
+
+class _PrearmExecutorView:
+    """The executor, read-only, with NO earlier window pending: the
+    pending-settlement refusals are reported apart (they clear when the
+    venue settles), so the rest of `Session.gates` can be evaluated."""
+
+    def __init__(self, ex: Any) -> None:
+        self._ex = ex
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._ex, name)
+
+    def pending_settlement(self) -> List[str]:
+        return []
+
+
+def own_settled_as_of(ex: Any, at: dt.datetime) -> Any:
+    """`Session._own_unaccounted` for the UTC day of `at`: the same code
+    the window's gate runs. Raises ValueError when unreadable."""
+    class _At:
+        pass
+    shim = _At()
+    shim.ex, shim._now = ex, (lambda: at)
+    return Session._own_unaccounted(shim)                  # type: ignore
+
+
+def prearm_live_gates(*, ex: Any, url: str, now: dt.datetime,
+                      first_market: str,
+                      fetch: Optional[Callable[[str], Any]] = None,
+                      halt_fn: Optional[Callable[[], Mapping[str, Any]]]
+                      = None,
+                      env: Optional[Mapping[str, str]] = None
+                      ) -> Dict[str, Any]:
+    """{"verdict": "ARM_OK" | "REFUSE", "blockers": [...], "advisories":
+    [...], "campaign_recon": {...}, ...}. Never raises, writes no state,
+    places and reserves nothing.
+
+    TWO VIEWS OF THE CAMPAIGN LEDGER RECONCILIATION, both by
+    `campaign_reconciliation` itself (same tolerance, same accept-bound
+    rule) against the account record fetched here and this lane's own
+    settled ledger:
+
+      now              the lane's settled rows of TODAY, as a window
+                       starting this instant would judge them;
+      at_first_window  the rows of the UTC day of the campaign's FIRST
+                       authorized window, judged at that start (so a row
+                       still inside the restatement allowance now is due
+                       then). The check is UTC-day scoped: a row settled
+                       today is not compared by a window that starts
+                       tomorrow, and is listed as leaving the day.
+
+    THE VERDICT THAT GATES ARMING IS `at_first_window`. What the account
+    service will publish by then cannot be known, so its publication NOW
+    is what is judged: a row it has not yet restated refuses.
+
+    WHAT REFUSES ARMING
+      always           the lane's own settled result unreadable; the
+                       reconciliation above; every `account_risk` refusal
+                       (dry; a day-scoped one only when the first window
+                       is on the same UTC day); the loss-room checks of
+                       `Session.gates`.
+      only when this   the readiness blockers, the operator halt and the
+      lane can submit  executor's per-order cap refusals (envelope daily
+                       room, campaign loss halt) -- what a deliberately
+                       disarmed boot leaves off or unset. With the arm
+                       token absent or the shadow lock engaged they are
+                       reported and do not change what a disarmed boot
+                       does.
+      never            an earlier window still awaiting the venue's
+                       settlement: it clears without anyone acting, and
+                       costs at most the window it overlaps.
+    """
+    e = os.environ if env is None else env
+    blockers: List[str] = []
+    advisories: List[str] = []
+    out: Dict[str, Any] = {"first_market": first_market,
+                           "now_utc": now.isoformat()}
+    ws = window_start(first_market)
+    at = now if ws is None or ws < now else ws
+    cross_day = at.date() != now.date()
+    live_intent = bool(e.get(X.LIVE_ENV) == X.ARM_TOKEN
+                       and not AUTH.shadow_lock_engaged())
+    out.update(first_window_utc=None if ws is None else ws.isoformat(),
+               first_window_on_a_later_utc_day=cross_day,
+               lane_can_submit=live_intent)
+
+    def config(reason: str) -> None:
+        (blockers if live_intent else advisories).append(
+            reason if live_intent else
+            "%s (reported: this lane cannot submit)" % reason)
+
+    def done() -> Dict[str, Any]:
+        return dict(out, verdict="ARM_OK" if not blockers else "REFUSE",
+                    reason=blockers[0] if blockers else None,
+                    blockers=blockers, advisories=advisories,
+                    latch_written=False)
+
+    # ---- this lane's own settled ledger, for both days
+    try:
+        own_now = own_settled_as_of(ex, now)
+        own_first = own_settled_as_of(ex, at)
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        blockers.append("OWN_SETTLED_RESULT_UNREADABLE")
+        out["campaign_recon"] = {"verdict": "REFUSE",
+                                 "reason": "OWN_SETTLED_RESULT_UNREADABLE"}
+        return done()
+    # ---- the account-wide loss state: `account_risk` itself, dry
+    seen: Dict[str, Any] = {}
+
+    def _fetch(u: str) -> Any:
+        seen["doc"] = (fetch or _fetch_json)(u)
+        return seen["doc"]
+    try:
+        risk = account_risk(url=url, now=now, own_unaccounted=own_first,
+                            fetch=_fetch, dry=True)
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        risk = {"ok": False, "reason": "ACCOUNT_RISK_FAILED:%s"
+                % type(exc).__name__}
+    # ---- the campaign ledger reconciliation, both views
+    doc = seen.get("doc")
+    pub = doc.get("account_risk") if isinstance(doc, Mapping) else None
+    rc: Dict[str, Any] = {"gating_view": "at_first_window",
+                          "tolerance_usd": str(CAMPAIGN_RECON_TOLERANCE_USD)}
+    if not PROBE.campaign_configured(e):
+        rc.update(verdict="NOT_APPLICABLE",
+                  note="no campaign document set: the check does not run")
+    elif not isinstance(pub, Mapping):
+        rc.update(verdict="REFUSE", reason="ACCOUNT_RISK_NOT_READABLE")
+        blockers.append("CAMPAIGN_LEDGER_NOT_RECONCILED:"
+                        "ACCOUNT_RISK_NOT_READABLE")
+    else:
+        try:
+            v_now = campaign_reconciliation(own_now, pub, now, e)
+            v_at = campaign_reconciliation(own_first, pub, at, e)
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            v_now = v_at = {"ok": False,
+                            "why": "RECON_FAILED:%s" % type(exc).__name__}
+        by_now = getattr(own_now, "by_market", None) or {}
+        by_at = getattr(own_first, "by_market", None) or {}
+        leaving = sorted(m for m in by_now if m not in by_at)
+        rc.update(
+            verdict="ARM_OK" if (v_at or {}).get("ok") else "REFUSE",
+            reason=(v_at or {}).get("why"),
+            now=v_now, at_first_window=v_at,
+            rows_leaving_the_utc_day_before_the_first_window=leaving,
+            note=("the first authorized window starts on a later UTC day: "
+                  "today's rows are not compared by it and do not gate "
+                  "arming" if cross_day else
+                  "the first authorized window is on this UTC day: "
+                  "today's rows are judged as that window will judge "
+                  "them, against what the account service publishes now"))
+        if not (v_at or {}).get("ok"):
+            blockers.append("CAMPAIGN_LEDGER_NOT_RECONCILED")
+        elif not (v_now or {}).get("ok"):
+            advisories.append(
+                "CAMPAIGN_LEDGER_NOT_RECONCILED now (rows of a UTC day "
+                "that ends before the first window)")
+    out["campaign_recon"] = rc
+    # ---- the rest of the account gate
+    why = None if risk.get("ok") else str(risk.get("reason"))
+    out["account_risk"] = {
+        k: risk.get(k) for k in (
+            "ok", "reason", "loss_room_usd", "utc_day_realized_usd",
+            "lifetime_realized_usd", "venue_basis_state", "age_s", "why",
+            "utc_day") if k in risk}
+    if why == "CAMPAIGN_LEDGER_NOT_RECONCILED":
+        if "CAMPAIGN_LEDGER_NOT_RECONCILED" not in blockers:
+            blockers.append(why)
+    elif why is not None and cross_day and why in PREARM_DAY_SCOPED:
+        advisories.append("ACCOUNT_RISK:%s (of a UTC day that ends before "
+                          "the first window)" % why)
+    elif why is not None:
+        blockers.append("ACCOUNT_RISK:%s" % why)
+    # ---- `Session.gates` for the first window, on the verdict above:
+    #      the operator halt and the loss room against the approved ceiling
+    try:
+        sess = Session.__new__(Session)
+        sess.market, sess.ex = first_market, _PrearmExecutorView(ex)
+        sess.clock = lambda: at.timestamp()
+        sess.halt_fn = halt_fn or (lambda: {"ok": True})
+        sess.risk_fn = lambda _now, _own: risk
+        sess._own_unaccounted = lambda: own_first          # type: ignore
+        g = sess.gates()
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        g = {"ok": False, "reason": "GATES_FAILED:%s" % type(exc).__name__}
+    gr = None if g.get("ok") else str(g.get("reason"))
+    out["session_gates"] = {k: g.get(k) for k in (
+        "ok", "reason", "loss_room_usd", "exposure_ceiling_usd",
+        "binding_exposure_usd", "window_exposure_usd") if k in g}
+    if gr == "OPERATOR_HALT" or (gr or "").startswith("SHARED_HALT:"):
+        config(gr)
+    elif gr is not None and not gr.startswith("ACCOUNT_RISK:"):
+        blockers.append(gr)       # LOSS_ROOM_*, OPEN_EXPOSURE_..., failed
+    # ---- earlier windows awaiting settlement: reported, never gating
+    try:
+        pend = sorted(str(m) for m in ex.pending_settlement())
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        pend = None
+        advisories.append("CAMPAIGN_PENDING_SETTLEMENT_UNREADABLE")
+    out["pending_settlement"] = pend
+    if pend:
+        advisories.append(
+            "%d earlier window(s) await settlement: a window that starts "
+            "before they settle is sat out (CAMPAIGN_PREVIOUS_WINDOW_*)"
+            % len(pend))
+    # ---- every submission gate the window start evaluates (readiness)
+    try:
+        from src import l5_btc5m_readiness as READY
+        rd = READY.evaluate(market=first_market, now=at, executor=ex,
+                            require_armed_state=False)
+        rb = list(rd.get("blockers") or ())
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        rb = ["ERROR:%s" % type(exc).__name__]
+    out["readiness_blockers"] = rb
+    for b in rb:
+        config("READINESS:%s" % b)
+    # ---- the executor's own per-order cap for the first window: under a
+    #      standing envelope its daily-loss room, the campaign loss halt and
+    #      the unsettled worst cases (`_reservation_cap`, side-effect free;
+    #      the ONE computation `_place` uses)
+    try:
+        _ev: Dict[str, Any] = {}
+        cap_, ref_ = ex._reservation_cap(first_market, at, _ev)  # noqa: SLF001
+        out["reservation_cap"] = {
+            "cap_usd": None if cap_ is None else str(cap_),
+            "refusal": None if ref_ is None else str(ref_[0])}
+        if ref_ is not None:
+            if str(ref_[0]).endswith("UNSETTLED_WORST_CASE_EXHAUSTS_ROOM"):
+                #: clears when the earlier window settles
+                advisories.append("%s (an earlier window awaits "
+                                  "settlement)" % ref_[0])
+            else:
+                config(str(ref_[0]))
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        out["reservation_cap"] = {"cap_usd": None,
+                                  "refusal": "UNREADABLE:%s"
+                                  % type(exc).__name__}
+        config("RESERVATION_CAP_UNREADABLE:%s" % type(exc).__name__)
+    # ---- the owner's submission budgets: reported (see L5_BTC5M_PLAN)
+    try:
+        out["submission_budget"] = submission_budget()
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        out["submission_budget"] = {"readable": False}
+    return done()
+
+
 def clear_latch_if_owner_asked(ex: Any, now: dt.datetime
                                 ) -> Optional[Dict[str, Any]]:
     """Run the owner's latch reset, if a reset document is set. Else None.
@@ -2682,8 +2966,8 @@ def _reserve_cls_changed(verdict: Mapping[str, Any]) -> bool:
 
 def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                  fetch: Optional[Callable[[str], Any]] = None,
-                 own_pending: Optional[Callable[[], Any]] = None
-                 ) -> Dict[str, Any]:
+                 own_pending: Optional[Callable[[], Any]] = None,
+                 dry: bool = False) -> Dict[str, Any]:
     """The ACCOUNT-WIDE loss state, as the BTC15m service computes it, plus
     this strategy's settled results that service has not yet booked.
 
@@ -2692,6 +2976,13 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     operator halt, or the combined figure reaching either limit. Only this
     strategy's LOSSES are added (`own_unaccounted` is <= 0 by construction),
     so the combination can only bind earlier, never later.
+
+    `dry` (pre-arm only; False on every live path, which is then exactly
+    as before): the same checks, in the same order, with the three things
+    this function REMEMBERS left untouched -- the losses it publishes for
+    the other lanes, the last venue-authoritative sequence, and the reserve
+    allowlist re-check (which keeps a lag budget on disk and is evaluated
+    pre-arm by `prearm_headroom_gate` already). It relaxes nothing.
     """
     def no(reason: str, **kw: Any) -> Dict[str, Any]:
         return dict(kw, ok=False, reason=reason)
@@ -2810,7 +3101,8 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     _lane_losses = (None if _lt is None else
                     {"basis": CANON.BASIS_SETTLED,
                      "by_market": dict(_lt["by_market"])})
-    _PUBLISHED_LOSSES.update(losses=_lane_losses, at=now)
+    if not dry:
+        _PUBLISHED_LOSSES.update(losses=_lane_losses, at=now)
     #: THE VENUE-AUTHORITATIVE FIGURE (owner 2026-12-08), OFF unless
     #: L5_VENUE_AUTHORITATIVE is SHADOW (reported) or ENFORCE. ENFORCE
     #: replaces `life_all` -- and nothing else -- with the published
@@ -2822,7 +3114,7 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
         _va = VAUTH.from_risk(risk, now=now,
                               last_sequence=_VA_SEQ.get("seq"),
                               lane=str(X.STRATEGY))
-        if _va.get("sequence") is not None:
+        if _va.get("sequence") is not None and not dry:
             _VA_SEQ["seq"] = _va["sequence"]
     if _va_mode == VAUTH.ENFORCE:
         if _va.get("lifetime_usd") is None:
@@ -2921,7 +3213,7 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     #: the shared reader and be RECONCILED, or RESERVED with every reserve
     #: item the owner's pinned one. A failure refuses NEW EXPOSURE only; the
     #: room above is unchanged and cancels never come through here.
-    if RALLOW.on():
+    if RALLOW.on() and not dry:
         _sv = SNAP.evaluate(doc, now=now, max_age_s=RISK_MAX_AGE_S)
         if not _sv.get("ok"):
             return no(str(_sv.get("reason")), **out)
@@ -7928,6 +8220,52 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         else:
             emit("L5_BTC5M_PREARM_HEADROOM", {
                 "verdict": "DISABLED", "env": PREARM_HEADROOM_ENV})
+
+        #: PRE-ARM LIVE-WINDOW GATES: see `prearm_live_gates`. The campaign
+        #: ledger reconciliation and every other window-blocking check that
+        #: can be known now, by the code the window itself runs.
+        if _prearm_refused:
+            pass
+        elif prearm_live_gates_on():
+            try:
+                _lg = prearm_live_gates(
+                    ex=ex, url=(os.getenv(RISK_URL_ENV) or "").strip(),
+                    now=dt.datetime.now(UTC),
+                    first_market=plan["markets"][0])
+            except BaseException as _exc:                      # noqa: BLE001
+                if isinstance(_exc, (KeyboardInterrupt, SystemExit)):
+                    raise
+                #: a gate that cannot be evaluated is not a pass
+                _lg = {"verdict": "REFUSE", "latch_written": False,
+                       "reason": "PREARM_LIVE_GATES_FAILED:%s"
+                       % type(_exc).__name__,
+                       "campaign_recon": {"verdict": "REFUSE",
+                                          "reason": type(_exc).__name__}}
+            emit("L5_BTC5M_PREARM_CAMPAIGN_RECON", dict(
+                _lg.get("campaign_recon") or {},
+                first_market=_lg.get("first_market"),
+                first_window_utc=_lg.get("first_window_utc"),
+                utc=dt.datetime.now(UTC).isoformat()))
+            emit("L5_BTC5M_PREARM_LIVE_GATES", dict(
+                {k: v for k, v in _lg.items() if k != "campaign_recon"},
+                utc=dt.datetime.now(UTC).isoformat()))
+            if _lg["verdict"] != "ARM_OK":
+                emit("L5_BTC5M_NOT_ARMED", {
+                    "reason": "PREARM_LIVE_GATES_REFUSED:%s"
+                    % _lg.get("reason"),
+                    "blockers": _lg.get("blockers"),
+                    "latch_written": False,
+                    "note": ("refused before arming; no state written. A "
+                             "check that would stop the first authorized "
+                             "window already fails; clear it, then "
+                             "redeploy this lane manually"),
+                    "resident": resident_when_disarmed()})
+                if not resident_when_disarmed():
+                    return 0
+                _prearm_refused = True
+        else:
+            emit("L5_BTC5M_PREARM_LIVE_GATES", {
+                "verdict": "DISABLED", "env": PREARM_LIVE_GATES_ENV})
     if (os.getenv(PMODE.ENVELOPE_ENV) or "").strip() and plan["markets"] \
             and not _prearm_refused:
         _first = window_start(plan["markets"][0])
