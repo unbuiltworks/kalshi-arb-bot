@@ -1,4 +1,19 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 15:05Z
+# Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
+
+## Current state (2026-12-16 17:05Z) — btc5m-wwlot98-20261216-1700z ARMED on c7559a12 until 19:00Z (owner-approved, exact SHA); latency build offline on dev/l5-btc5m-exec-latency, NOT deployed; Sports locked
+
+- CLOSED: btc5m-wwladder-20261216-1430z (f9dd0352), 24 windows venue-settled = +0.1839 (17 positive, 7 negative). Per window: 1430 -0.0708, 1435 +0.0156, 1440 +0.0456, 1445 +0.0656, 1450 +0.0423, 1455 +0.0068, 1500 +0.0114, 1505 +0.0176, 1510 +0.0505, 1515 -0.0900, 1520 -0.0945, 1525 +0.1320, 1530 -0.0764, 1535 +0.0014, 1540 +0.0320, 1545 +0.0254, 1550 +0.0700, 1555 +0.0607, 1600 +0.0185, 1605 +0.0158, 1610 +0.0050, 1615 -0.0640, 1620 -0.0116, 1625 -0.0250. Publisher chain consistent; UTC-day figure -0.4961; 0 unresolved rows; exposure 0. Lane stopped at expiry, not latched; watchdog sweep 0 open orders.
+- OWNER APPROVAL (verbatim scope): deploy c7559a1258779a7dfb8e33b33f5047bb115f9be9 and arm btc5m-wwlot98-20261216-1700z 17:00-19:00Z with the 0.98 lot-based complement ceiling; all limits, opening-only taker permissions, laddering and replenishment preserved; Sports locked; no other changes.
+- DEPLOYED: lane source dev/l5-btc5m-lot-complement @ c7559a12, deployment SUCCESS 16:35:02Z, exact SHA verified. Only config change vs the previous campaign: L5_BTC5M_WW_LOT_COMPLEMENT_CEILING=0.98 (limits byte-identical per package builder).
+- PRE-ARM (all passed): disarmed boot; live_order_bound 2; PREARM_HEADROOM ARM_OK (daily room 4.5039); PREARM_WATCHDOG ARM_OK; no CAMPAIGN_LEDGER_NOT_RECONCILED; watchdog expiry set to 19:00Z at 16:41Z with the lane disarmed (watchdog back at 16:53:38Z; sweep: registries OK, 0 open orders, expiry 19:00Z).
+- ARMED 16:55Z; armed boot 16:58:49Z; steps show lot_complement ceiling 0.98 on. 17:00Z window trading (first maker order placed, no refusals, no halt).
+- Reconstruction of the four early losing windows under the 0.98 rule (HYPOTHETICAL, ~5 s sampled books): demonstrated trade-through fills only in 14:30Z (0.12 of 0.36 at 0.95) and 15:20Z (0.12 at 0.65); 15:15Z at touch only; 15:30Z never reachable. Four-window loss -0.33 -> about -0.28.
+- Bottleneck audit (subagent, 18 windows, not independently verified): pre-fee +0.315 = openings +0.035 (ten loss openings -0.325) + paired rungs +0.449 - unpaired residual 0.168. Top three buildable without limit change: opening cost (maker repricing before taker), remove dead steps (20% of pre-210 s steps were cancel-only or pre-send aborts), fix measurement gaps (step ledger omits taker fee). No rebate or reward verified.
+- Opening recovery study (18 openings, HYPOTHETICAL): actual -0.245; take now -0.460; 10 s -0.195; chase <=1.05 then take at 20 s -0.160; chase <=1.05 never take -0.110. Owner: keep recovery timing unchanged.
+- LATENCY BUILD (offline, all switches default OFF, NOT deployed): dev/l5-btc5m-exec-latency = c7559a12 + 6 commits (OPEN_STALE_FRESH_RETRY, LATENCY_DETAIL, PREFLIGHT_FAST, EVENT_LOOP tests, HTTP_KEEPALIVE, PREPARED_PREFLIGHT). Full regression: base 43 failures + 1 extra (test_l5_btc5m_cycle_profit_guard_parity::test_switch_off_matches_base_c557ccb5) under investigation; branch is NOT ready for a validation package until that is resolved.
+- OWED: six-window report vs previous campaign (~17:35Z); close-out after 19:00Z; one-contract-per-side configuration and capital figures (not implemented); latency validation package for approval.
+
+## (previous header) Owner approval queue (consolidated) — updated 2026-12-16 15:05Z
 
 ## Current state (2026-12-16 15:05Z) — btc5m-wwladder-20261216-1430z ARMED on f9dd0352 until 16:30Z, unchanged; lot-complement candidate c7559a12 built offline, NOT staged, NOT deployed; Sports locked
 
