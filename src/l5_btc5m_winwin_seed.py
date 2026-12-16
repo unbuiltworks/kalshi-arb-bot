@@ -474,6 +474,165 @@ def loss_open_required(qty, cost, fills):
     return min(hw - b, floor(qty, cost))
 
 
+#: CHEAP-SIDE LADDER (owner 2026-12-16; default unset = this function is never called and nothing changes).
+#: L5_BTC5M_WW_CHEAP_LADDER = "ON" (defaults) or a JSON object {"margins": [...], "rung_qty": "...",
+#: "min_rung_qty": "..."}. Once the opening pair is established (both sides hold one opening lot) and before the
+#: late phase, the side with the LOWER bid is quoted as several small resting maker bids instead of one order:
+#: rung k rests at min(own bid, 1 - fee - A - margin_k), where A is the ACTUAL acquisition cost of the other
+#: side that the rung would pair with -- the dearest still-unmatched lot of the FIFO pair ledger
+#: (maker_hybrid.pair_ledger; a matched contract is never used twice), or the other side's average cost when
+#: every contract is already matched. With A = 0.48 and the default margins the rungs are 0.35 / 0.30 / 0.25 /
+#: 0.20 (when the bid is under a level, the rungs step down from the bid by the level spacing). A resting rung
+#: at or below the top level keeps its price (patience: not chased down); a filled rung's place is taken by
+#: the next free level on the next step, and the highest levels win the available order places. The
+#: other (dearer) side is quoted only when the controller proposes a COMPLEMENT there (pairing unmatched
+#: cheap-side contracts); its two-sided / extend accumulation is not placed. Sizes: one common quantity per
+#: rung, the largest (<= rung_qty, 0.01 grid) for which EVERY outstanding order plus ALL rungs passes the
+#: caller's unchanged checks (`fits`: exposure cap, any-subset hard limits, retention incl. the loss-opening
+#: budget); if none fits the deepest rung is dropped and the rest re-sized. Never more orders than `slots`
+#: (the executor's hard live-order bound). Post-only bids at or below the own bid only; no taker, no new limit.
+CHEAP_LADDER_ENV = "L5_BTC5M_WW_CHEAP_LADDER"
+CHEAP_LADDER_FLIP_BAND = D("0.10")
+CHEAP_LADDER_DEFAULT = {"margins": [D("0.17"), D("0.22"), D("0.27"), D("0.32")], "rung_qty": D("0.12"),
+                        "min_rung_qty": D("0.05")}
+
+
+def cheap_ladder_config(env=None):
+    """None when unset (off); INVALID when unreadable (off, traced); else the validated parameters."""
+    raw = ((os.environ if env is None else env).get(CHEAP_LADDER_ENV) or "").strip()
+    if not raw:
+        return None
+    out = dict(CHEAP_LADDER_DEFAULT)
+    if raw == "ON":
+        return out
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        return INVALID
+    if not isinstance(doc, dict) or set(doc) - set(out):
+        return INVALID
+    if "margins" in doc:
+        ms = doc["margins"]
+        if not isinstance(ms, list) or not 1 <= len(ms) <= 5:
+            return INVALID
+        ms = [_d(m) for m in ms]
+        if any(m is None or not m.is_finite() or not ZERO < m <= D("0.60") or m % TICK for m in ms) \
+                or any(b <= a for a, b in zip(ms, ms[1:])):
+            return INVALID
+        out["margins"] = ms
+    for k in ("rung_qty", "min_rung_qty"):
+        if k in doc:
+            v = _d(doc[k])
+            if v is None or not v.is_finite() or not TICK <= v <= D("0.50") or v % TICK:
+                return INVALID
+            out[k] = v
+    if out["min_rung_qty"] > out["rung_qty"]:
+        return INVALID
+    return out
+
+
+def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, open_lots, fits, cl):
+    """(orders, trace). `want` = the controller's proposal for this step (returned unchanged whenever the
+    ladder does not apply); `own` = this mode's resting orders [(side, q_left, px)]; `open_lots` = the pair
+    ledger's still-unmatched lots {side: [(qty, unit cost)]}; `fits(orders)` = the caller's whole-set check."""
+    tr = {"on": True}
+    t = _d(t_in_window_s)
+    b = {s: bid_of(s, book) for s in SIDES}
+    if t is None or b[UP] is None:
+        tr["why"] = "BOOK_OR_TIME_UNREADABLE"
+        return want, tr
+    if phase_of(t, cfg) not in (EARLY, MIDDLE) or t >= cfg["last_add_s"]:
+        tr["why"] = "LATE_PHASE"
+        return want, tr
+    if min(qty[UP], qty[DOWN]) < cfg["add_qty"]:
+        tr["why"] = "OPENING_NOT_ESTABLISHED"
+        return want, tr
+    if b[UP] == b[DOWN]:
+        tr["why"] = "NO_CHEAP_SIDE"
+        return want, tr
+    own = [(sd, q_, p_) for sd, q_, p_ in (own or []) if p_ is not None and q_ > 0]
+
+    def plan(c):
+        o = DOWN if c == UP else UP
+        lots = [(q_, u_) for q_, u_ in ((open_lots or {}).get(o) or []) if q_ > 0]
+        un = sum((q_ for q_, _ in lots), ZERO)
+        if un >= cfg["min_qty"]:
+            a, src = max(u_ for _, u_ in lots), "DEAREST_UNMATCHED_LOT"
+        else:
+            a, src, un = cost[o] / qty[o], "AVERAGE_COST_ALL_MATCHED", ZERO
+        caps = [x for x in (_cent(ONE - fee - a - m) for m in cl["margins"]) if x >= TICK]
+        return o, a, src, un, caps
+
+    c = UP if b[UP] < b[DOWN] else DOWN
+    if abs(b[UP] - b[DOWN]) < CHEAP_LADDER_FLIP_BAND:
+        #: near even money the side does not flip from step to step: a side already holding resting rungs
+        #: (own bids at or below its top level) keeps the ladder
+        held = [s_ for s_ in SIDES if plan(s_)[4] and any(sd == s_ and p_ <= plan(s_)[4][0] for sd, _, p_ in own)]
+        if len(held) == 1:
+            c = held[0]
+    o, a, src, unmatched, caps = plan(c)
+    tr.update(side=c, bid=str(b[c]), anchor=str(a.quantize(D("0.0001"))), anchor_source=src,
+              unmatched_other_side=str(unmatched))
+    keep = [w for w in want if w["side"] == o and w.get("kind") == "COMPLEMENT"]
+    dropped = [w for w in want if w["side"] == o and w not in keep]
+    if dropped:
+        tr["dear_side_not_placed"] = [{"kind": w.get("kind"), "price": str(w["price"]), "qty": str(w["qty"])}
+                                      for w in dropped]
+    base = [w for w in want if w["side"] == c]
+    n = int(slots) - len(keep)
+    tr["levels"] = [str(x) for x in caps]
+    #: level targets: the top rung at min(own bid, level 1); each next rung at its own level or one level
+    #: spacing under the rung above, whichever is lower -- always progressively cheaper, never above the bid
+    targets = []
+    for i, hi in enumerate(caps):
+        gap = cl["margins"][i] - cl["margins"][i - 1] if i else None
+        px = min(b[c], hi) if not targets else min(hi, targets[-1][0] - gap)
+        if px < TICK:
+            break
+        targets.append((px, cl["margins"][i]))
+    _ms = cl["margins"]
+    space = min([y - x for x, y in zip(_ms, _ms[1:])] or [TICK])
+    #: PATIENCE: a resting rung at or below the top level is still an attractive price; it is kept where it
+    #: is (it is not chased down when the bid falls under it). New levels fill the free places at least one
+    #: spacing away from every kept rung; the highest `n` prices are the ladder, so when the market moves up
+    #: a new higher level replaces the deepest stale rung.
+    rungs = [(p_, "RESTING") for p_ in sorted({p_ for sd, _, p_ in own if sd == c and caps and p_ <= caps[0]},
+                                              reverse=True)]
+    for px, m in targets:
+        if all(abs(px - p_) >= space for p_, _ in rungs):
+            rungs.append((px, m))
+    rungs = sorted(rungs, key=lambda r_: r_[0], reverse=True)[:max(0, n)]
+    if not rungs:
+        tr["why"] = "NO_SLOT" if n <= 0 else "NO_LEVEL"
+        return (keep + base) if fits(keep + base) else keep, tr
+
+    def build(rs, q):
+        out, used = [], ZERO
+        for px, m in rs:
+            out.append({"side": c, "price": px, "qty": q, "post_only": True, "kind": "LADDER_RUNG",
+                        "state": "CHEAP_LADDER", "phase": phase_of(t, cfg), "margin": str(m),
+                        "class": "COMPLEMENT" if used + q <= unmatched else "NEW_EXPOSURE"})
+            used += q
+        return keep + out
+
+    lo_n, hi_n = int(cl["min_rung_qty"] / TICK), int(cl["rung_qty"] / TICK)
+    while rungs:
+        best, lo, hi = None, lo_n, hi_n
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if fits(build(rungs, mid * TICK)):
+                best, lo = mid, mid + 1
+            else:
+                hi = mid - 1
+        if best is not None:
+            tr.update(why="OK", rung_qty=str(best * TICK),
+                      rungs=[{"price": str(px), "margin": str(m)} for px, m in rungs])
+            return build(rungs, best * TICK), tr
+        rungs = rungs[:-1]
+    tr["why"] = "NO_RUNG_FITS"
+    return (keep + base) if fits(keep + base) else keep, tr
+
+
 def set_reserve_ok(*, qty, cost, pending, fills, cfg):
     """TWO-SIDED (post-pair accumulation) form of `reserve_breach`: the any-subset reserved floor of ALL
     outstanding orders (`pending` must include the proposed set) must stay >= min(threshold, current filled

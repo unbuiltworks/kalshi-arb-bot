@@ -9851,6 +9851,16 @@ class Btc5mExecutor:
                     t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
                     limits=lims, own=_mine_rest, **_lc_kw)
             tr.update(ptr)
+            _cl = None if _MH().on() else WW.cheap_ladder_config()
+            if _cl == WW.INVALID:
+                tr["cheap_ladder"] = {"on": False, "why": "PARAMS_INVALID_OFF"}
+            elif _cl is not None:
+                #: CHEAP-SIDE LADDER (L5_BTC5M_WW_CHEAP_LADDER, default unset):
+                #: replaces only the proposal; the reserve check below, the
+                #: slot bound and every per-leg check in `_place` still run
+                want, tr["cheap_ladder"] = self._winwin_cheap_ladder(
+                    market, want, st_, _pend, _mine_rest, mine,
+                    t_in_window_s, cfg, dcfg, lims, f, cap, _cl)
             #: protected floor, judged on the set the controller WANTS
             #: (every other outstanding order + the wanted set), not on the
             #: orders it is about to replace: a set that would breach is
@@ -10452,6 +10462,57 @@ class Btc5mExecutor:
                   headroom_usd=_s(headroom), cap_usd=_s(cap),
                   others_held_usd=None if others is None else _s(others))
         return cap, None, ev
+
+    def _winwin_cheap_ladder(self, market: str, want: List[Dict[str, Any]],
+                             st_: Dict[str, Any], pend: List[Any],
+                             own: List[Any], mine: List[Any],
+                             t_in_window_s: Any, cfg: Dict[str, Any],
+                             dcfg: Any, lims: Dict[str, Any], f: Any,
+                             cap: Any, cl: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+        """The step's proposal with the cheap side quoted as a ladder (see
+        WW.CHEAP_LADDER_ENV). Reuses the maker-hybrid FIFO pair ledger for
+        the unmatched lots; the whole outstanding set (every order that is
+        not this mode's + the proposal) is judged on the SAME exposure cap,
+        any-subset hard limits and retention as the controller's own
+        proposal; never more orders than the hard live-order bound."""
+        from src import l5_btc5m_winwin_seed as WW
+        qty, cost = st_["qty"], st_["cost"]
+        committed = cost["UP"] + cost["DOWN"] + sum(
+            (q * p + fe for _, q, p, fe in pend), ZERO)
+
+        def fits(orders: List[Dict[str, Any]]) -> bool:
+            add = [(w["side"], w["qty"], w["price"], w["qty"] * f)
+                   for w in orders]
+            if cap is not None and committed + sum(
+                    (q * p + fe for _, q, p, fe in add), ZERO) > cap:
+                return False
+            allo = list(pend) + add
+            if not WW.subset_risk(qty, cost, allo, lims)["ok"]:
+                return False
+            if _CPM().guard_on():
+                #: the existing extend profit guard `_place` applies, on
+                #: each rung against everything else that would rest
+                for i, w in enumerate(orders):
+                    if w.get("kind") != "LADDER_RUNG":
+                        continue
+                    if not _CPM().guard_verdict(
+                            qty, cost, list(pend) + add[:i] + add[i + 1:],
+                            [add[i]], _CPM().guard_retain()).get("ok"):
+                        return False
+            if dcfg is not None:
+                from src import l5_btc5m_dynamic_inventory as DI
+                return bool(DI.set_ok(qty, cost, allo, st_["fills"], dcfg,
+                                      lims)["ok"])
+            return bool(WW.set_reserve_ok(qty=qty, cost=cost, pending=allo,
+                                          fills=st_["fills"], cfg=cfg))
+        slots = self.max_live_orders - (len(self.live_orders()) - len(mine))
+        pl = _MH().pair_ledger(self._mh_lots(market))
+        return WW.cheap_ladder(
+            want=want, qty=qty, cost=cost, own=own,
+            book=(dict(self._step_book) if isinstance(
+                getattr(self, "_step_book", None), Mapping) else None),
+            t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
+            open_lots=pl["open_lots"], fits=fits, cl=cl)
 
     def _winwin_set_precheck(self, market: str, now: Optional[dt.datetime],
                              legs: List[Dict[str, Any]], lims: Dict[str, Any],
