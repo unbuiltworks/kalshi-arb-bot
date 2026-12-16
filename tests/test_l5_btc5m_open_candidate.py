@@ -1038,3 +1038,37 @@ class TestPatientHoldOfTheUpwardReprice:
         assert self.first_up_cancel(sim) == 240.0
         assert sim.ex.live_orders() == {} and base.ex.live_orders() == {}
         assert sim.side_live_max[0] <= 1 and sim.live_max[0] <= 2
+
+
+class TestComposesWithTheExistingSwitches:
+    """Pre-window preparation, concurrent opening submission and the event
+    loop with every candidate switch on: one opening pair, after the hold,
+    inside the live-order limit; the reaction path unchanged."""
+
+    ENV = dict(LOOP, **{
+        X.SIMUL_OPEN_ENV: "ON", RUN.NEXT_WINDOW_PREP_ENV: "ON",
+        RUN.PREPARED_PREFLIGHT_ENV: "ON",
+        DELAY: "10", SPREAD: "2", AGE: "1", FAST: "ON",
+        WAIT: "20", MOVE: "ON"})
+    ROWS = [(0.0, "0.4400", "0.5200"), (8.0, "0.4800", "0.5000"),
+            (17.4, "0.5100", "0.5300"), (32.0, "0.5500", "0.5700")]
+
+    @pytest.mark.parametrize("preopen", ["", "ON"])
+    def test_all_on(self, tmp_path, monkeypatch, preopen):
+        env = dict(self.ENV, **{RUN.PREOPEN_ENV: preopen})
+        sim = sim_run(tmp_path, monkeypatch, self.ROWS, env, exact=True,
+                      fill_at=(17.4, DOWN), cancel_lag=1)
+        assert sends(sim, before=10.0) == []
+        first = sends(sim)[:2]
+        assert {e[2] for e in first} == {UP, DOWN}
+        assert all(10.0 <= e[1] <= 12.1 and e[5] is True for e in first)
+        assert first[0][1] == first[1][1]            # one step, both legs
+        a = attr(sim)
+        assert set(a["opening_held"]) == {MH.HELD_MIN_DELAY}
+        assert a["spread_at_entry_ticks"] == 2
+        #: patient until the post-fill move (32 s), then one capped taker
+        assert len(W.takers(sim)) == 1
+        t_x, f = crossing_step(sim)
+        assert 32.0 <= t_x <= 34.1 and f["eval"]["by_move"] is True
+        assert pair_all_in(sim) <= D("1.15")
+        assert sim.side_live_max[0] <= 1 and sim.live_max[0] <= 2

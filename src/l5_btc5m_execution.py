@@ -4842,7 +4842,7 @@ class Btc5mExecutor:
                 "cancel_confirm_t": None, "completion_t": None,
                 "reprices": 0}
         t = _dec(t_in_window_s)
-        ts = None if t is None else _s(t.quantize(D("0.01")))
+        ts = None if t is None else _s(D(t).quantize(D("0.01")))
         ww = report.get("winwin")
         ww = ww if isinstance(ww, Mapping) else {}
         if a["opening_ready_t"] is None and ww.get("open_ready"):
