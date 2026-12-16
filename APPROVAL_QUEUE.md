@@ -901,3 +901,40 @@ Settled per lane ledger (venue redemption cross-check unreadable): 18:30 −0.15
 1. Close C103 early (disarm) — recommended while blocked.
 2. Guard mode LATE → BOTH (refuses post-opening cycles once the opening is profitable): branch `dev/l5-btc5m-cycle-leg-risk` @ d21f04d7 has replay (SIMULATED: −4.29/−4.03 as live vs −1.98/−1.74 over 91 windows), 18:30Z/18:40Z regression tests, and a default-OFF leg-fill log. Trade-off: gives up repeated accumulation.
 3. Prior-window reservation blocking the next opening (participation) — needs a decision on how paired, unsettled inventory counts against the $2.00 exposure limit.
+
+## 2026-12-16 18:40Z — 98¢ campaign ended early; patient-opening package ready (NOT approved)
+
+**Owner direction (18:2xZ):** end `btc5m-wwlot98-20261216-1700z` after the active market, reconcile, lock submissions, prepare a two-hour configuration-only patient-opening validation on c7559a12.
+
+**Close-out (venue-settled, all 19 windows 17:00Z–18:30Z):**
+
+| | value |
+|---|---|
+| settled total | **−$0.5561** (5 winning windows, 14 losing) |
+| matched inventory | +$0.2367 |
+| residual inventory | −$0.7928 |
+| commissions (inside the total, counted once) | $0.04 (four taker openings) |
+| rewards / rebates credited | none counted |
+| open orders after stop | 0 (watchdog sweeps 18:32Z onward) |
+| account exposure / unresolved rows | 0 / 0 |
+| lane | disarmed, shadow lock and submit pause set (boot 18:33:11Z) |
+
+Per window: 1700 −0.2500, 1705 −0.0745, 1710 −0.0500, 1715 −0.0450, 1720 +0.0516, 1725 +0.0277, 1730 +0.0775, 1735 −0.0141, 1740 −0.0456, 1745 +0.0988, 1750 −0.0900, 1755 −0.0975, 1800 +0.0463, 1805 −0.0078, 1810 −0.0114, 1815 −0.0387, 1820 −0.0530, 1825 −0.0356, 1830 −0.0448. The ledger's day figure moved by exactly −0.5561 over the campaign.
+
+**Stop sequencing note:** the disarm settings were applied at 18:26:05Z, but Railway replaced the process about seven minutes later, so the armed process opened the 18:30Z market and was stopped mid-window. Its resting complement did not fill; the 0.24 unmatched UP expired worthless (part of the −0.0448). Applying a variable does not control when the old process stops.
+
+**Patient-opening package (built, validated offline, awaiting owner approval):** `btc5m-wwpatient-20261216-1910z`, 19:10Z–21:10Z, fallback `…-1925z` 19:25Z–21:25Z, same SHA c7559a12. Behavioural differences vs the 98¢ campaign, exactly three:
+
+| setting | 98¢ campaign | patient |
+|---|---|---|
+| `L5_BTC5M_WW_OPEN_TAKER_WAIT_S` | 20 | 30 |
+| `L5_BTC5M_WW_OPEN_TAKER_MOVE_TICKS` | 3 | 20 (maximum supported) |
+| `L5_BTC5M_WW_COMPLETION_PAYOFF` | ON | ACCUMULATION |
+
+Everything else differs only by campaign identity and time window. Limits file and permissions file byte-identical (same single bounded taker: pair cap 1.15, allowance $0.08, one order). 98¢ complement rule retained.
+
+**Effective recovery deadline (code):** taker fallback is available until min(opening placement + 120 s, 285 s), i.e. about t=130 s. With the 30 s wait, a first fill later than about t=100 s gets no taker and the missing leg rests as maker. The deadline can be raised to 240 s by configuration; not included.
+
+**Hypothetical/simulated and historical evidence only:** earlier patient campaigns averaged pair cost 0.87–0.89 but left 13–27% of openings one-sided, and those one-sided windows lost. Not proven profitable.
+
+**Opening-study conclusions (hypothetical sims):** predetermined opening prices deprioritised; pre-window trading not supported by the venue (closed).
