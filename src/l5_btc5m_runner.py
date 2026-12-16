@@ -1154,7 +1154,7 @@ def ab_arm_for_market(market: str) -> str:
 
 #: PREPARED NEXT WINDOW (PREOPEN_ARMING only). While window N trades and its
 #: tail runs, a background thread builds window N+1's transport, waits for
-#: its open and runs ITS preflight (0.25 s cadence) -- transport-level reads
+#: its open and runs ITS preflight (bounded, backing off) -- transport-level reads
 #: only, on its own transport instance. Nothing is armed and nothing is sent
 #: there. The main loop still finishes N's close, reconcile-before-
 #: settlement, settle, reconcile_pending and sync_reservation BEFORE it
@@ -1164,36 +1164,101 @@ def ab_arm_for_market(market: str) -> str:
 #: fresh, before any send.
 PREPARED: Dict[str, Dict[str, Any]] = {}
 PREPARED_MAX_AGE_S = 10.0
+#: ONE OWNER AT A TIME. The background thread owns the prepared transport
+#: until the Session takes it (`take_prepared`); from that moment the thread
+#: must not touch it again. `taken` and `busy` on the record are read and
+#: written only under this lock, which is never held across a preflight or
+#: a sleep, so the main thread never waits on the network here.
+PREPARED_LOCK = threading.Lock()
+#: BOUNDED RETRY. A prepared preflight that keeps failing must not spend
+#: the process's shared read limiter every 0.25 s for 20 s: the first two
+#: retries keep the 0.25 s cadence (a book that is a moment late), then the
+#: wait doubles to PREPARE_BACKOFF_MAX_S, and one window gets at most
+#: PREPARE_MAX_ATTEMPTS preflights from this thread.
+PREPARE_BACKOFF_MAX_S = 2.0
+PREPARE_MAX_ATTEMPTS = 8
+
+
+def prepare_backoff_s(failures: int) -> float:
+    """The wait after the `failures`-th consecutive failed prepared
+    preflight: 0.25, 0.25, 0.5, 1, 2, 2, ..."""
+    return min(PREPARE_BACKOFF_MAX_S,
+               PREOPEN_BACKOFF_S * (2 ** max(0, int(failures) - 2)))
+
+
+def prepared_transport_factory(auth_book: Any = None,
+                               build: Optional[Callable[[str], Any]] = None
+                               ) -> Callable[[str], Any]:
+    """`make_transport` for the prepared next window: the same transport
+    `_run_one` would build, WITH the authenticated book the Session's own
+    transport gets, so the prepared preflight has the same socket stand-in
+    for a 404ing REST book. None leaves it unset, exactly as `_run_one`."""
+    def make(market: str) -> Any:
+        if build is not None:
+            t = build(market)
+        else:
+            from src import l5_pmus_transport as T
+            t = T.PmusTransport(market_slug=market, series=X.STRATEGY)
+        if auth_book is not None:
+            t.ws_book = auth_book
+        return t
+    return make
 
 
 def prepare_window(market: str, make_transport: Callable[[str], Any],
                    clock: Callable[[], float] = time.time,
                    sleep: Callable[[float], None] = time.sleep,
-                   until_s: float = PREOPEN_FAST_S) -> Dict[str, Any]:
+                   until_s: float = PREOPEN_FAST_S,
+                   max_attempts: int = PREPARE_MAX_ATTEMPTS) -> Dict[str, Any]:
     """Build `market`'s transport and preflight it at its open (blocking;
-    run on a thread). Never raises; records into PREPARED[market]."""
+    run on a thread). Never raises; records into PREPARED[market]. Stops
+    for good once the record is taken; at most `max_attempts` preflights,
+    backing off between failures."""
     rec: Dict[str, Any] = {"market": market, "transport": None, "pf": None,
-                           "t_pf": None, "attempts": 0}
-    PREPARED[market] = rec
+                           "t_pf": None, "attempts": 0, "taken": False,
+                           "busy": False}
+    with PREPARED_LOCK:
+        PREPARED[market] = rec
     try:
         ws = window_start(market)
         t = make_transport(market)
-        rec["transport"] = t
+        with PREPARED_LOCK:
+            if rec["taken"]:
+                return rec            # the Session built its own already
+            rec["transport"] = t
         if ws is None:
             return rec
         while clock() < ws.timestamp():
-            sleep(min(0.25, max(0.0, ws.timestamp() - clock())))
-        while clock() < ws.timestamp() + until_s:
-            rec["attempts"] += 1
-            try:
-                pf = t.preflight()
-            except Exception:                                  # noqa: BLE001
-                pf = dict(getattr(t, "preflight_report", None) or {},
-                          preflight="FAILED")
-            if (pf or {}).get("preflight") == "PASSED":
-                rec["pf"], rec["t_pf"] = pf, clock()
+            if rec["taken"]:
                 return rec
-            sleep(PREOPEN_BACKOFF_S)
+            sleep(min(0.25, max(0.0, ws.timestamp() - clock())))
+        failures = 0
+        while (clock() < ws.timestamp() + until_s
+               and rec["attempts"] < max_attempts):
+            with PREPARED_LOCK:
+                if rec["taken"]:
+                    return rec        # handed over: never touch it again
+                rec["busy"] = True
+                rec["attempts"] += 1
+            try:
+                try:
+                    pf = t.preflight()
+                except Exception:                              # noqa: BLE001
+                    pf = dict(getattr(t, "preflight_report", None) or {},
+                              preflight="FAILED")
+            finally:
+                with PREPARED_LOCK:
+                    rec["busy"] = False
+            with PREPARED_LOCK:
+                if rec["taken"]:
+                    return rec        # taken mid-flight: result discarded
+                if (pf or {}).get("preflight") == "PASSED":
+                    rec["pf"], rec["t_pf"] = pf, clock()
+                    return rec
+            failures += 1
+            sleep(prepare_backoff_s(failures))
+        if rec["pf"] is None and rec["attempts"] >= max_attempts:
+            rec["gave_up"] = "MAX_ATTEMPTS"
     except Exception as exc:                                   # noqa: BLE001
         rec["error"] = type(exc).__name__
     return rec
@@ -1223,7 +1288,18 @@ def take_prepared(market: str, clock: Callable[[], float] = time.time
                   ) -> Dict[str, Any]:
     """Pop the prepared record for `market` ({} if none). The preflight is
     returned only if it PASSED within PREPARED_MAX_AGE_S."""
-    rec = PREPARED.pop(market, None) or {}
+    with PREPARED_LOCK:
+        rec = PREPARED.pop(market, None) or {}
+        if rec:
+            #: the handoff. From here the background thread starts no new
+            #: preflight on this record's transport. If one is IN FLIGHT at
+            #: this instant the transport is not handed over at all -- the
+            #: Session builds its own, as it does with the switch off -- so
+            #: no transport ever has two users.
+            rec["taken"] = True
+            if rec.get("busy"):
+                rec = dict(rec, transport=None, pf=None, t_pf=None,
+                           in_flight=True)
     if rec.get("t_pf") is None or clock() - rec["t_pf"] > prepared_max_age_s(
             market, rec.get("t_pf")):
         rec = dict(rec, pf=None)
@@ -8412,8 +8488,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                             _nn["market"]) == "B")):
                     import threading as _th
                     _th.Thread(target=prepare_window, daemon=True,
-                               args=(_nn["market"], lambda m: T.PmusTransport(
-                                   market_slug=m, series=X.STRATEGY)),
+                               args=(_nn["market"],
+                                     prepared_transport_factory(auth_book)),
                                name="prepare-" + str(_nn["market"])).start()
             rep = one_window(nxt["market"], 1, settle_wait_s=0.0)
             #: SETTLE WHAT THE VENUE IS READY TO SETTLE, for every window
