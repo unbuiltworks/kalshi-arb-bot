@@ -34,6 +34,7 @@ NON_ENABLING = {"L5_BTC5M_CYCLE_PROFIT_GUARD": "on", "L5_BTC5M_CYCLE_PROFIT_GUAR
 DRIVER = r'''
 import json
 import os
+import threading
 from tests import test_l5_btc5m_maker_hybrid as H
 from tests import test_l5_btc5m_winwin_live_fix2 as F
 from tests import l5_btc5m_e2e_acceptance_harness as E
@@ -52,6 +53,30 @@ SCENARIOS = [
 ]
 
 
+def ordered_simul(mp):
+    """`X.simul_send` posts its sends on one thread each, so the ORDER in which they reach the venue is
+    genuinely unordered -- and the fake venue numbers its order ids by arrival, so under load the same run could
+    record the two opening legs (and the ids later cancelled) in either order. Parity compares decisions, not
+    thread scheduling: keep the real `simul_send` and its real threads, but let send i reach the venue only after
+    send i-1 has returned. Every compared field stays exact. Base c557ccb5 gets the same wrapper."""
+    real = X.simul_send
+
+    def simul(sends):
+        done = [threading.Event() for _ in sends]
+
+        def turn(i, f):
+            def go():
+                if i:
+                    done[i - 1].wait()
+                try:
+                    return f()
+                finally:
+                    done[i].set()
+            return go
+        return real([turn(i, f) for i, f in enumerate(sends)])
+    mp.setattr(X, "simul_send", simul)
+
+
 def run_all(tmp_path, monkeypatch, extra_env=None):
     out = {}
     for name, path, fb, params, completion in SCENARIOS:
@@ -61,6 +86,7 @@ def run_all(tmp_path, monkeypatch, extra_env=None):
             for k, v in (extra_env or {}).items():
                 mp.setenv(k, v)
             mp.setenv(X.PRESEND_REFRESH_ENV, "ON")
+            ordered_simul(mp)
             sim = H._msim(tmp_path / name, mp, path=getattr(H, path), fallback=fb, completion=completion,
                           params=None if params is None else json.dumps(params))
             sim.session.run()
@@ -72,6 +98,7 @@ def run_all(tmp_path, monkeypatch, extra_env=None):
             with monkeypatch.context() as mp:
                 for k in SWITCH_ENVS:
                     mp.delenv(k, raising=False)
+                ordered_simul(mp)
                 res = E.run(tmp_path / ("e2e_%%s_%%s" %% (name, arm)), mp, arm=arm,
                             extra_env=dict(extra_env or {}), **E.SCENARIOS[name]())
                 keep = {k: res[k] for k in ("orders", "places", "cancels", "steps", "payoff", "inventory",
