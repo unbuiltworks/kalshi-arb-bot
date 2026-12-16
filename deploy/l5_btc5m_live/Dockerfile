@@ -71,6 +71,7 @@ COPY src/l5_order_registry_server.py src/l5_order_registry_server.py
 COPY src/l5_persistent_mode.py src/l5_persistent_mode.py
 COPY src/l5_btc5m_execution.py src/l5_btc5m_execution.py
 COPY src/l5_btc5m_hard_expiry.py src/l5_btc5m_hard_expiry.py
+COPY src/l5_btc5m_boundary_stop.py src/l5_btc5m_boundary_stop.py
 COPY src/l5_account_snapshot.py src/l5_account_snapshot.py
 COPY src/l5_arm_reserve_allowlist.py src/l5_arm_reserve_allowlist.py
 COPY src/l5_btc5m_lifecycle.py src/l5_btc5m_lifecycle.py

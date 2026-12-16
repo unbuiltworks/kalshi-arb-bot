@@ -76,6 +76,7 @@ from src import l5_persistent_mode as PMODE
 from src import l5_shared_reservation as RESV
 from src import l5_btc5m_attribution as ATTR
 from src import l5_btc5m_hard_expiry as HX
+from src import l5_btc5m_boundary_stop as BSTOP
 
 D = Decimal
 ZERO = D("0")
@@ -4217,6 +4218,15 @@ class Btc5mExecutor:
         hx = HX.refusal(market, at)
         if hx:
             return hx
+        #: WINDOW-BOUNDARY STOP (L5_BTC5M_BOUNDARY_STOP=ON only; unset, the
+        #: first call returns None and nothing else is read). After a stop
+        #: is requested no market without exposure may be opened; a market
+        #: already held or working is not refused here and cancels never
+        #: pass through this gate. See src/l5_btc5m_boundary_stop.py.
+        if BSTOP.requested() is not None and BSTOP.market_opened(
+                (getattr(self, "_ledger", None) or {}).get("orders"),
+                market) is not True:
+            return BSTOP.REASON
         if live_halt_engaged():
             return HALT_ENV
         if shadow_only_engaged():
