@@ -66,6 +66,7 @@ COPY src/l5_shared_reservation.py src/l5_shared_reservation.py
 COPY src/l5_account_canonical.py src/l5_account_canonical.py
 COPY src/l5_venue_authoritative.py src/l5_venue_authoritative.py
 COPY src/l5_btc5m_attribution.py src/l5_btc5m_attribution.py
+COPY src/l5_btc5m_accum_split.py src/l5_btc5m_accum_split.py
 COPY src/l5_live_safety.py src/l5_live_safety.py
 COPY src/l5_order_registry_server.py src/l5_order_registry_server.py
 COPY src/l5_persistent_mode.py src/l5_persistent_mode.py
