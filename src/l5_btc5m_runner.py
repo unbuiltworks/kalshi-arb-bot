@@ -5812,6 +5812,22 @@ def stale_recompute_wait(sess, stop_at: float, prev: Any = None,
     return wake_wait(sess, stop_at, st["origin_prev"], g)
 
 
+def window_book_timing(sess) -> Dict[str, Any]:
+    """`AuthBook.window_report` timing values for the session's market.
+    In-memory read; never raises."""
+    try:
+        bk = vars(sess.t).get("ws_book")
+        rep = bk.window_report(sess.market)
+        return {"read": True, **{k: rep.get(k) for k in (
+            "first_book_offset_s", "state_first_seen_offset_s",
+            "first_trade_offset_s", "subscribed_before_open",
+            "pre_book_frames", "book_resubscribes")}}
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {"read": False, "reason": type(exc).__name__}
+
+
 def stale_recompute_log_fields(sess, wk: Any) -> Dict[str, Any]:
     """The STEP line's `stale_recompute` key: only on a recompute."""
     if getattr(sess, "_srr", None) is None or not is_stale_recompute(wk):
@@ -6970,6 +6986,9 @@ class Session:
                 #: socket each size NOTHING and are named individually,
                 #: so a wiring error is never reported as latency.
                 depth = self.book_depth()
+                if LAT.detail_on():
+                    #: LATENCY DETAIL (default off; log only)
+                    LAT.note_book(self.ex, depth, LAT.wall())
                 #: MAKER PRICES FROM THE VERIFIED AUTHENTICATED BOOK.
                 #: See `SAFE.verified_auth_quote`. When it verifies, the
                 #: step prices on it (and sizes on it), whatever the public
@@ -7252,6 +7271,11 @@ class Session:
             _wk = stale_recompute_wait(self, stop_at, _wk, g, _srr_rep)
         stale_recompute_end(self)
         wake_end(self)
+        if LAT.detail_on():
+            #: LATENCY DETAIL (default off; log only): when the socket first
+            #: held a two-sided book / each market state for this window
+            self._log("L5_BTC5M_WINDOW_BOOK_TIMING",
+                      window_book_timing(self))
 
     # ------------------------------------------------- event wakeup (opt-in)
 

@@ -4651,7 +4651,11 @@ class Btc5mExecutor:
                           "qty": delta, "price": price, "cost": cost})
             if _LAT().measure_on():
                 #: C6 LATENCY (default off): the venue's own fill time
-                _LAT().note_fill(self, got)
+                if _LAT().detail_on():
+                    _LAT().note_fill(self, got, coid, row["side"],
+                                     row["market"])
+                else:
+                    _LAT().note_fill(self, got)
                 if row.get("cancel_requested"):
                     _LAT().note_fill_in_flight(self, coid, delta)
         if terminal and _LAT().measure_on():
@@ -5310,7 +5314,15 @@ class Btc5mExecutor:
                 return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
                               detail=type(exc).__name__)
             if _lat_on:
-                _LAT().note_submit(self, market, _lat_t0, _LAT().wall(), ack)
+                if _LAT().detail_on():
+                    _tm = vars(self.transport).get("submit_timings")
+                    _LAT().note_submit(
+                        self, market, _lat_t0, _LAT().wall(), ack, coid,
+                        side, _tm.pop(coid, None)
+                        if isinstance(_tm, dict) else None)
+                else:
+                    _LAT().note_submit(self, market, _lat_t0, _LAT().wall(),
+                                       ack)
             vid = None
             if isinstance(ack, Mapping):
                 vid = _first(ack, ("order_id", "id", "orderId"))

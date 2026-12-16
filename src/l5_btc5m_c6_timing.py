@@ -152,6 +152,29 @@ def event_loop_config(step_s: float = 5.0) -> Dict[str, float]:
     return {"min_interval_s": mi, "heartbeat_s": hb, "step_s": step_s}
 
 
+#: LATENCY DETAIL (exec latency, 2026-12-16; default OFF; log only; needs
+#: L5_BTC5M_LATENCY_MEASURE=ON, which owns the STEP `latency` record). Adds
+#: to that record, in seconds, 3 decimals:
+#:   book_frame_to_decision_s   last authenticated socket frame before the
+#:                              pricing read -> decision (LOCAL)
+#:   book_read_to_decision_s    the pricing read -> decision (LOCAL)
+#:   submit_legs[]              per POSTed leg: side, decision_to_submit_s,
+#:                              preview_s (preview POST round trip),
+#:                              order_post_s (order POST round trip)
+#:   ack_to_fill_s              local ack -> the venue's fill time (MIXED),
+#:                              where the venue row carries one
+#:   first_fill_to_complement_submit_s      venue fill time -> the first
+#:                              submit on the other side (MIXED)
+#:   first_fill_learnt_to_complement_submit_s   the same from the moment the
+#:                              fill was booked here (LOCAL)
+#: No decision reads any of it.
+DETAIL_ENV = "L5_BTC5M_LATENCY_DETAIL"
+
+
+def detail_on() -> bool:
+    return measure_on() and _on(DETAIL_ENV)
+
+
 def wall() -> float:
     """Local wall clock (seconds). Patched in tests."""
     return time.time()
@@ -243,6 +266,25 @@ def begin_step(ex: Any, market: str) -> None:
         "event_to_cancel_request_s": [], "cancel_request_to_confirm_s": [],
         "fills_while_cancel_in_flight": [],
         "same_cycle_replace": 0}
+    if detail_on():
+        _state(ex)["step"].update({
+            "book_frame_to_decision_s": None,
+            "book_read_to_decision_s": None, "submit_legs": [],
+            "ack_to_fill_s": [],
+            "first_fill_to_complement_submit_s": [],
+            "first_fill_learnt_to_complement_submit_s": []})
+
+
+def note_book(ex: Any, depth: Any, t_read: float) -> None:
+    """DETAIL only: the authenticated snapshot the step is about to price
+    on was read at `t_read`; its last socket frame was `stream_age_s`
+    before that."""
+    try:
+        age = float((depth or {}).get("stream_age_s"))
+    except (TypeError, ValueError, AttributeError):
+        age = None
+    _state(ex)["book"] = {"read": t_read,
+                          "frame": None if age is None else t_read - age}
 
 
 def note_decision(ex: Any) -> None:
@@ -255,6 +297,13 @@ def note_decision(ex: Any) -> None:
     t = wall()
     rec["decisions"] += 1
     rec["decision_t"] = t
+    bk = st.get("book")
+    if "submit_legs" in rec and isinstance(bk, dict) and rec[
+            "book_read_to_decision_s"] is None:
+        rec["book_read_to_decision_s"] = round(t - bk["read"], 3)
+        if bk.get("frame") is not None:
+            rec["book_frame_to_decision_s"] = round(t - bk["frame"], 3)
+        st["book"] = None
     for ft in st["pending_fills"]:
         if ft is None:
             rec["fill_ts_missing"] += 1
@@ -263,9 +312,22 @@ def note_decision(ex: Any) -> None:
     st["pending_fills"] = []
 
 
-def note_fill(ex: Any, venue_row: Any) -> None:
+def note_fill(ex: Any, venue_row: Any, coid: Any = None, side: Any = None,
+              market: Any = None) -> None:
     """A fill was booked from this venue row (by the poll or a re-read)."""
-    _state(ex)["pending_fills"].append(_first_ts(venue_row, FILL_TS_KEYS))
+    st = _state(ex)
+    ft = _first_ts(venue_row, FILL_TS_KEYS)
+    st["pending_fills"].append(ft)
+    if coid is None or not detail_on():
+        return
+    ack = st.setdefault("ack_t", {}).get(str(coid))
+    rec = st["step"]
+    if rec is not None and "ack_to_fill_s" in rec and ft is not None \
+            and ack is not None:
+        rec["ack_to_fill_s"].append(round(ft - ack, 3))
+    st.setdefault("first_fill", {}).setdefault(
+        str(market), {"venue": ft, "learnt": wall(), "side": side,
+                      "done": False})
 
 
 def note_cancel_sent(ex: Any, coid: Any) -> None:
@@ -363,10 +425,35 @@ def run_hook(ex: Any, market: str, book: Any, now: Any,
 
 
 def note_submit(ex: Any, market: Any, t_sent: float, t_ack: float,
-                ack: Any) -> None:
+                ack: Any, coid: Any = None, side: Any = None,
+                timing: Any = None) -> None:
     st = _state(ex)
     rec = st["step"]
     cc = st["cancel_confirm"].pop(str(market), None)
+    if coid is not None and detail_on():
+        #: DETAIL (log only): per-leg split, ack time, complement timing
+        acks = st.setdefault("ack_t", {})
+        if len(acks) > 256:
+            acks.clear()
+        acks[str(coid)] = t_ack
+        ff = st.setdefault("first_fill", {}).get(str(market))
+        if rec is not None and "submit_legs" in rec:
+            tm = timing if isinstance(timing, Mapping) else {}
+            rec["submit_legs"].append({
+                "side": side,
+                "decision_to_submit_s": (
+                    None if rec["decision_t"] is None
+                    else round(t_sent - rec["decision_t"], 3)),
+                "preview_s": tm.get("preview_s"),
+                "order_post_s": tm.get("order_post_s")})
+            if ff is not None and not ff["done"] and side is not None \
+                    and ff.get("side") is not None and side != ff["side"]:
+                ff["done"] = True
+                if ff.get("venue") is not None:
+                    rec["first_fill_to_complement_submit_s"].append(
+                        round(t_sent - ff["venue"], 3))
+                rec["first_fill_learnt_to_complement_submit_s"].append(
+                    round(t_sent - ff["learnt"], 3))
     if rec is None:
         return
     rec["submit_rtt_s"].append(round(t_ack - t_sent, 3))

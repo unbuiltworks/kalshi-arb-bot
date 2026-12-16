@@ -1685,14 +1685,34 @@ class PmusTransport:
         body = OB.from_intent(intent, self.market_slug)
         self.submit_stage = "PREVIEW_REQUEST"
         self.preview_attempted = True
+        #: LATENCY DETAIL (L5_BTC5M_LATENCY_DETAIL=ON with LATENCY_MEASURE,
+        #: default off; log only): the two POSTs' round trips, per order
+        _ld = ((os.environ.get("L5_BTC5M_LATENCY_DETAIL") or "").strip()
+               == "ON" and (os.environ.get("L5_BTC5M_LATENCY_MEASURE")
+                            or "").strip() == "ON")
+        _t0 = time.time() if _ld else 0.0
         pv = self._request("POST", "/v1/order/preview",
                                OB.preview_envelope(body), Q1.API) or {}
+        _t1 = time.time() if _ld else 0.0
         self.preview_status = 200          # urlopen raises on any non-2xx
         self.submit_stage = "PREVIEW_ECHO_VALIDATION"
         self.last_preview = {"body": body, "response": pv,
                              "echo": PG.require_echo(body, pv)}
         self.submit_stage = "ORDER_POST"
         self.order_post_attempted = True
+        if _ld:
+            _t2 = time.time()
+            ack = self._request("POST", "/v1/orders", body, Q1.API) or {}
+            try:
+                tm = vars(self).setdefault("submit_timings", {})
+                if len(tm) > 64:
+                    tm.clear()
+                tm[intent.get("client_order_id")] = {
+                    "preview_s": round(_t1 - _t0, 3),
+                    "order_post_s": round(time.time() - _t2, 3)}
+            except Exception:                                  # noqa: BLE001
+                pass
+            return ack
         return self._request("POST", "/v1/orders", body, Q1.API) or {}
 
     def cancel(self, order_id: str,
