@@ -58,6 +58,13 @@ PATH_ENV = "L5_SHARED_RESERVATION"
 MAX_AGGREGATE_USD = D("10.00")
 
 
+def aggregate_ceiling() -> Decimal:
+    """MAX_AGGREGATE_USD, or the `exposure_usd` a configured stage states in the behaviour-probe campaign
+    document (l5_btc5m_stage_limits; default unset: MAX_AGGREGATE_USD exactly)."""
+    from src import l5_btc5m_stage_limits as _STAGE
+    return _STAGE.ceiling("exposure_usd", MAX_AGGREGATE_USD)
+
+
 def _dec(x: Any) -> Optional[Decimal]:
     if isinstance(x, Decimal):
         return x if x.is_finite() else None
@@ -196,10 +203,11 @@ def reserve(*, lane: Any, key: Any, usd: Any, now: Any,
         return no("RESERVATION_AMOUNT_UNREADABLE")
     if cap is None or cap <= ZERO:
         return no("RESERVATION_CAP_UNREADABLE")
-    if cap > MAX_AGGREGATE_USD:
+    _ceil = aggregate_ceiling()
+    if cap > _ceil:
         #: a caller may ask for less and never for more
         return no("RESERVATION_CAP_ABOVE_CEILING",
-                  asked=str(cap), ceiling=str(MAX_AGGREGATE_USD))
+                  asked=str(cap), ceiling=str(_ceil))
     p = file_path or path()
     if not p:
         return no("RESERVATION_PATH_UNSET", env=PATH_ENV)

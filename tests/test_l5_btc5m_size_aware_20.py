@@ -341,7 +341,10 @@ def test_package_generator_accepts_20_and_sets_no_limit():
     base = LP.build()
     for q in ("5", "10", "20"):
         pkg = LP.build(open_qty=q)
-        assert pkg[WW.OPEN_QTY_ENV] == q and LP.validate(pkg) == []
+        assert pkg[WW.OPEN_QTY_ENV] == q
+        #: STAGE LIMITS: a request above one contract WITHOUT a stage the documents state is not armable
+        #: (the campaign preflight's readiness row); the package itself is otherwise unchanged
+        assert LP.validate(pkg) == [("self_closing", None, "OPEN_QTY_ABOVE_ONE_WITHOUT_STAGE_LIMITS")]
         #: the request sets NO limit, NO strict flag and NO taker term: every other variable is the base's
         assert {k: v for k, v in pkg.items() if k != WW.OPEN_QTY_ENV}.keys() == base.keys()
         for k in ("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD", "L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD",

@@ -149,3 +149,90 @@ fills and price impact at 5-20 contracts are open questions for the bounded live
   (refused by the production limits). The executor path (reservations, cancel races, restart
   reconciliation, loss stops) has therefore NOT been run at 5 / 10 / 20: it cannot be without lifting the
   code ceilings in section 4.
+
+## 9. Stage limit tables and the configurable ceilings (2026-12-16, engineering only)
+
+Status: OFFLINE ENGINEERING. Nothing below is approved, armed or applied; no live limit changed. The owner's
+direction was to prepare the accelerated scaling packages through 20 contracts "including the necessary code
+ceiling changes and size-aware recovery economics"; this section records what the code now makes
+CONFIGURABLE and the exact tables the four generated packages carry. Each stage still needs the owner's
+approval in their own words for an exact SHA.
+
+### 9.1 The mechanism: `L5_BTC5M_STAGE_LIMITS` + `size_stage_limits` in every document
+
+`src/l5_btc5m_stage_limits.py`. A code ceiling moves ONLY when BOTH hold:
+
+1. the deployment carries `L5_BTC5M_STAGE_LIMITS` = the stage table (JSON, all values decimal STRINGS:
+   `stage, contracts, windows, unmatched_usd, window_loss_usd, side_usd, exposure_usd, campaign_loss_usd,
+   daily_loss_usd` and, together or not at all, `taker_allowance_usd, taker_allowance_per_contract_usd`);
+2. the owner document the ceiling guards carries the SAME table under `size_stage_limits` (the behaviour-probe
+   campaign document for the module / lane ceilings and the reservation; the campaign approval for its own
+   exposure / daily ceilings; the persistent envelope for its own; the loss-halt document for its own).
+
+Unset = every constant exactly as before (byte-identical). Malformed, incomplete, an unknown key, a number
+instead of a string, off the cent grid, inconsistent (window loss < unmatched, side < unmatched,
+exposure < side, campaign loss < window loss, daily < campaign loss + exposure, dollar allowance > per-contract
+allowance x contracts), or stated on only one side: fails CLOSED to today's constants. An opening quantity
+never implies a limit: the campaign preflight (`stage_rows`, part of `self_closing_rows`) refuses a variable
+set whose `L5_BTC5M_OPEN_QTY` is above 1 without a stage, differs from the stage's `contracts`, lacks
+`L5_BTC5M_OPEN_QTY_STRICT=ON`, or whose documents lack or differ from the stage.
+
+### 9.2 Ceilings made configurable (default = today's constant; override = the stated stage value)
+
+| Module / constant (file:line at 19736f389) | Old constant | Default now | Override key (stage table field) |
+|---|---|---|---|
+| `l5_btc5m_winwin_seed.TWO_SIDED_LIMITS` side_usd / exposure_usd (`bound_limits`, :1416) | 1.20 / 2.00 | unchanged | `side_usd`, `exposure_usd` (also `unmatched_usd`, `window_loss_usd` replace 0.40 / 0.50) |
+| `l5_btc5m_winwin_seed.SIZE_S1_LIMITS_MAX` clamp on `L5_BTC5M_SIZE_ALL_LIMITS` / `_S1_LIMITS` (:185, :205) | 0.80 / 0.80 | unchanged | `unmatched_usd`, `window_loss_usd` |
+| `l5_btc5m_execution.STRADDLE_MAX_SIDE_USD_CEILING` (:712 reader, :2536) | 4.50 | unchanged | `side_usd` |
+| `l5_btc5m_execution.STRADDLE_MAX_UNMATCHED_USD_CEILING` (:886, :2537) | 2.25 | unchanged | `unmatched_usd` |
+| `l5_btc5m_execution.STRADDLE_MAX_WINDOW_LOSS_USD_CEILING` (:2074, :2541) | 2.25 | unchanged | `window_loss_usd` |
+| `l5_btc5m_execution.CAMPAIGN_LOSS_MAX_USD` in `campaign_loss_verdict` / `consecutive_stop_params` (:938, :980, :1018) | 5.00 | unchanged | `campaign_loss_usd` (halt document must carry the table) |
+| `l5_btc5m_execution.WW_OPEN_TAKER_LOSS_MAX` (:2246, :2265) | 0.10 | unchanged | `taker_allowance_usd` (dollar cap; still binds) |
+| `l5_btc5m_taker_open.per_contract_loss` default when `L5_BTC5M_OPEN_TAKER_MAX_LOSS_PER_CONTRACT` unset (:271) | None | unchanged | `taker_allowance_per_contract_usd` |
+| `l5_shared_reservation.MAX_AGGREGATE_USD` (`reserve` cap check :199; executor `_reservation_cap` :10850, :10944) | 10.00 | unchanged | `exposure_usd` |
+| `l5_persistent_mode.MAX_AGGREGATE_USD` / `MAX_PER_MARKET_USD` / `MAX_DAILY_LOSS_USD` (:72-74, :191) | 10.00 / 5.00 / 5.00 | unchanged | `exposure_usd` / `exposure_usd` / `daily_loss_usd` (envelope carries the table) |
+| `l5_campaign_approval.SERIES_MAX_TOTAL_EXPOSURE_USD` (BTC5m 5), `MAX_TOTAL_EXPOSURE_USD` 20, `SERIES_MAX_DAILY_LOSS_USD` (BTC5m 11) (:385-388) | 5 / 20 / 11 | unchanged | `exposure_usd` / `daily_loss_usd` (approval carries the table) |
+| `l5_behaviour_probe.CAMPAIGN_MAX_WINDOW_LOSS_USD` (:254, :403) | 0.50 | unchanged | `window_loss_usd` |
+| `l5_behaviour_probe.CAMPAIGN_MAX_WINDOW_LOSS_USD_S1` (S1 / all-window fields, `_approved_window_loss`) (:286, :411, :419, :485) | 0.80 | unchanged | `window_loss_usd` |
+| `l5_behaviour_probe.MAX_CAMPAIGN_LOSS_USD` (:250, :426) | 2.00 | unchanged | `campaign_loss_usd` |
+| `scripts/l5_btc5m_arming_package.py` `CAMPAIGN_LOSS_CEILING_USD` / `CAMPAIGN_EXPOSURE_CEILING_USD` / `MAX_WINDOW_LOSS_CEILING_USD` / `DAILY_LOSS_CEILING_USD` / `MAX_UNMATCHED_CEILING_USD` / `SIDE_CAP_VARS` / ww allowance (:61-76, :432) | 2.00 / 2.00 / 0.50 / 5.00 / 0.40 / 1.20 / 0.10 | unchanged | `--stage {1,5,10,20}` selects `STAGES[...]`; flags must EQUAL the table |
+
+NOT changed: `l5_btc5m_maker_hybrid._DECS["fallback_max_loss_usd"]` (0, 0.10] for M's own params JSON (the seed
+recovery path does not pass through it); `max_imbalance_shares` bound 10 (already request-bounded above
+10); `L5_ACCOUNT_MAX_EXPOSURE_USD` (deployment value, no code ceiling).
+
+### 9.3 The stage tables (`l5_btc5m_stage_limits.STAGES`; reference opening B, dearer leg 0.80 / other 0.16)
+
+unmatched = window loss = q x 0.80; side = max(q x 0.80, 1.20); exposure = max(q x 0.96, 2.00); campaign loss
+= windows x q x 0.80 (the whole stage's worst one-sided case); daily = campaign loss + exposure; taker
+allowance = 0.08 per contract stated in dollars.
+
+| Stage | contracts x windows | unmatched = window loss | side | exposure | campaign loss | daily | taker allowance (per contract) |
+|---|---|---|---|---|---|---|---|
+| 1x6 | 1 x 6 | 0.80 | 1.20 | 2.00 | 4.80 | 6.80 | 0.08 (0.08) |
+| 5x6 | 5 x 6 | 4.00 | 4.00 | 4.80 | 24.00 | 28.80 | 0.40 (0.08) |
+| 10x6 | 10 x 6 | 8.00 | 8.00 | 9.60 | 48.00 | 57.60 | 0.80 (0.08) |
+| 20x2 | 20 x 2 | 16.00 | 16.00 | 19.20 | 32.00 | 51.20 | 1.60 (0.08) |
+
+Generated packages (synthetic campaign ids, placeholder deployment id, no account data, maker-only, no taker
+grant, `--release-sha` all zeros): `packages/<stage>/package.json` + `SUMMARY.md`. The generator asserts
+every document's limits EQUAL the table (`stage_failures`) and prints the approval summary (gross / side /
+unmatched / window / campaign / daily, worst-case one-sided and in-flight loss, taker allowance and the
+allowance a whole-leg recovery needs at pair 1.00 / 1.02 / 1.08, funding headroom).
+
+### 9.4 Size-aware recovery economics
+
+Fee rounding is per SIZE: `TO.recovery_fee(q, px)` = `leg_fee` rounded once on the whole quantity (never per
+contract and summed). `TO.allowance_for(cfg, matched)` reports the effective allowance: the DOLLAR cap
+(`max_open_loss_usd`) always binds; a per-contract allowance only lowers it (binding `PER_CONTRACT` or
+`DOLLAR`). With today's $0.08: a whole-leg recovery at pair 1.02 is admitted at 0.5 / 1 and refused
+(`LOSS_ABOVE_MAX`) at 5 / 10 / 20; at 10 and 20 the fee alone exceeds it. The stage's dollar allowance (0.08 x
+q) is admitted by `ww_open_taker_cfg` ONLY when the env and the campaign document both state the stage; a
+dearer recovery (pair 1.08) still refuses at every size. The allowance is never scaled by the opening
+quantity: it is the explicit figure in the stage table.
+
+### 9.5 Still not evidenced
+
+Book depth, queue position, partial fills and price impact at 5 / 10 / 20 contracts (section 7 stands). The
+executor path at 5 / 10 / 20 has now been exercised only through the package validators and the pure
+controller rules, not on the simulated venue under stage limits.

@@ -272,11 +272,46 @@ def per_contract_loss(env: Optional[Mapping[str, str]] = None) -> Any:
     env = os.environ if env is None else env
     raw = (env.get(PER_CONTRACT_LOSS_ENV) or "").strip()
     if not raw:
-        return None
+        #: STAGE LIMITS (l5_btc5m_stage_limits; default unset: None, unchanged): the per-contract allowance
+        #: the configured stage states in the campaign document is the per-contract bound. Explicit in the
+        #: approval package, never derived from a quantity.
+        from src import l5_btc5m_stage_limits as _STAGE
+        return _STAGE.ceiling("taker_allowance_per_contract_usd", None, env=env)
     v = _dec(raw)
     if v is None or v % D("0.005") or not ZERO < v <= PER_CONTRACT_LOSS_MAX:
         return INVALID
     return v
+
+
+def allowance_for(cfg: Mapping[str, Any], matched_after: D, per_contract: Any = None) -> Dict[str, Any]:
+    """SIZE-AWARE RECOVERY ALLOWANCE (pure): the effective loss allowance for an opening that will hold
+    `matched_after` matched contracts: the DOLLAR cap `max_open_loss_usd` (always binding), lowered to
+    per_contract x matched_after when a per-contract allowance is set. Reports which bound binds. Never
+    raises the dollar cap: a larger opening gets no larger dollar allowance from here."""
+    maxloss = D(str(cfg["max_open_loss_usd"]))
+    pcl = per_contract_loss() if per_contract is None else per_contract
+    out = {"dollar_cap_usd": str(maxloss), "effective_usd": str(maxloss), "binding": "DOLLAR",
+           "per_contract_usd": None}
+    if pcl in (None, INVALID) or matched_after <= 0:
+        return out
+    pc_total = pcl * matched_after
+    out["per_contract_usd"] = str(pcl)
+    if pc_total < maxloss:
+        out.update(effective_usd=str(pc_total), binding="PER_CONTRACT")
+    return out
+
+
+def recovery_fee(q: D, px: D, coef: D = D("0.11"), venue_rounding: bool = False) -> D:
+    """PER-SIZE FEE ROUNDING: the taker fee of recovering `q` contracts at `px`, rounded ONCE on the whole
+    quantity (never per contract and summed, which rounds up q times). Same formula as `leg_fee`."""
+    return leg_fee(px, q, coef, venue_rounding)
+
+
+def allowance_needed(q: D, heavy_px: D, light_px: D, coef: D = D("0.11")) -> D:
+    """The allowance a WHOLE-leg recovery of `q` at `light_px` needs when the heavy leg filled at
+    `heavy_px` (maker, no fee): q x (pair - 1) + fee, floored at 0 (LIMITS_BY_SIZE.md section 5)."""
+    loss = q * (heavy_px + light_px - ONE) + recovery_fee(q, light_px, coef)
+    return max(ZERO, loss)
 
 
 def plan_light(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, heavy_avg: D, held_cost_usd: D,

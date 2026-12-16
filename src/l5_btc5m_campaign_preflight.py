@@ -807,7 +807,29 @@ def self_closing_rows(variables: Optional[Mapping[str, Any]], *,
                              else last.isoformat(),
                              why=None if (not bad and last <= na)
                              else "WINDOW_AFTER_NOT_AFTER"))
+    rows += stage_rows(variables)
     return rows
+
+
+def stage_rows(variables: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """SIZE-AWARE READINESS (l5_btc5m_stage_limits): NO rows when the set
+    names no opening quantity, no stage and no document states one (every
+    set to date). Otherwise one BLOCKED row per inconsistency -- an opening
+    quantity above one contract without a stage, a quantity the stage does
+    not name, a document that lacks or differs from the configured stage --
+    and one passing row when all agree."""
+    from src import l5_btc5m_stage_limits as _STAGE
+    if not variables:
+        return []
+    bad = _STAGE.readiness_failures(variables)
+    if bad:
+        return [_row("stage_limits_" + str(key), False, why=why)
+                for _, key, why in bad]
+    if variables.get(_STAGE.ENV):
+        return [_row("stage_limits_consistent", True,
+                     stage=str((_STAGE.parse(variables.get(_STAGE.ENV))
+                                or {}).get("stage")))]
+    return []
 
 
 def self_closing(variables: Optional[Mapping[str, Any]], **kw: Any

@@ -709,7 +709,7 @@ def straddle_max_side_usd(default: Decimal = D("0")) -> Decimal:
     raw = _dec(os.environ.get(STRADDLE_MAX_SIDE_USD_ENV))
     if raw is None or raw <= ZERO:
         return default
-    return min(raw, STRADDLE_MAX_SIDE_USD_CEILING)
+    return min(raw, _STAGE().ceiling("side_usd", STRADDLE_MAX_SIDE_USD_CEILING))
 
 
 def inventory_ranking_enabled(default: bool = False) -> bool:
@@ -883,7 +883,7 @@ def straddle_max_unmatched_usd(default: Decimal = D("0")) -> Decimal:
     raw = _dec(os.environ.get(STRADDLE_MAX_UNMATCHED_USD_ENV))
     if raw is None or raw <= ZERO:
         return default
-    return min(raw, STRADDLE_MAX_UNMATCHED_USD_CEILING)
+    return min(raw, _STAGE().ceiling("unmatched_usd", STRADDLE_MAX_UNMATCHED_USD_CEILING))
 
 
 #: ONE-SIDED ACCUMULATION CONTROL. An explicit token, not a boolean: a
@@ -977,7 +977,8 @@ def consecutive_stop_params(doc: Any) -> Any:
             or not (2 <= k <= CONSEC_STOP_MAX_K):
         return "UNREADABLE"
     usd = _dec(u) if isinstance(u, str) else None
-    if usd is None or not (ZERO < usd <= CAMPAIGN_LOSS_MAX_USD):
+    if usd is None or not (ZERO < usd <= _STAGE().ceiling("campaign_loss_usd", CAMPAIGN_LOSS_MAX_USD,
+                                                           doc=doc)):
         return "UNREADABLE"
     return (k, usd)
 
@@ -1015,7 +1016,9 @@ def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
     if not isinstance(cid, str) or not cid.strip() or None in (
             start, issued, exp, cap, at) or not isinstance(venue, Mapping):
         return no("CAMPAIGN_LOSS_HALT_UNREADABLE")
-    if not (ZERO < cap <= CAMPAIGN_LOSS_MAX_USD):
+    #: STAGE LIMITS (default unset: CAMPAIGN_LOSS_MAX_USD exactly): the halt document may state the
+    #: configured stage's campaign loss ceiling itself (`size_stage_limits`)
+    if not (ZERO < cap <= _STAGE().ceiling("campaign_loss_usd", CAMPAIGN_LOSS_MAX_USD, doc=doc)):
         return no("CAMPAIGN_LOSS_HALT_LIMIT_OUT_OF_RANGE")
     if not (start <= issued <= exp) \
             or (exp - start).total_seconds() > CAMPAIGN_MAX_LIFE_S:
@@ -2071,7 +2074,7 @@ def straddle_max_window_loss_usd(default: Decimal = D("0")) -> Decimal:
     raw = _dec(os.environ.get(STRADDLE_MAX_WINDOW_LOSS_USD_ENV))
     if raw is None or not raw.is_finite() or raw <= 0:
         return default
-    return min(raw, STRADDLE_MAX_WINDOW_LOSS_USD_CEILING)
+    return min(raw, _STAGE().ceiling("window_loss_usd", STRADDLE_MAX_WINDOW_LOSS_USD_CEILING))
 
 
 def straddle_leg_max_age_s(default: float = 0.0) -> float:
@@ -2261,8 +2264,12 @@ def ww_open_taker_cfg(env: Optional[Mapping[str, str]] = None) -> Any:
     if (cap is None or cap % CENT
             or not D("0.80") <= cap <= WW_OPEN_TAKER_CAP_MAX):
         return MH.INVALID
+    #: STAGE LIMITS (default unset: WW_OPEN_TAKER_LOSS_MAX exactly): the dollar allowance ceiling is the
+    #: `taker_allowance_usd` the configured stage states in the campaign document. It is still a DOLLAR
+    #: cap and still binds; the per-contract figure is an additional bound (l5_btc5m_taker_open).
     if (loss is None or loss % D("0.005")       # half-cent grid (0.075)
-            or not ZERO < loss <= WW_OPEN_TAKER_LOSS_MAX):
+            or not ZERO < loss <= _STAGE().ceiling("taker_allowance_usd", WW_OPEN_TAKER_LOSS_MAX,
+                                                    env=env)):
         return MH.INVALID
     ints = {}
     for key, name, dflt, lo, hi in (
@@ -2294,6 +2301,11 @@ MH_CYCLE_TAKER_REASON = "TAKER_CYCLE_COMPLETE"
 
 def _MH() -> Any:
     from src import l5_btc5m_maker_hybrid as _m
+    return _m
+
+
+def _STAGE() -> Any:
+    from src import l5_btc5m_stage_limits as _m
     return _m
 
 
@@ -10847,7 +10859,7 @@ class Btc5mExecutor:
         evidence into `exposure`. Returns (cap, None) or (None, (why,
         detail)). The ONE computation shared by `_place` and the atomic
         Win-Win set pre-check, so the two can never disagree."""
-        _cap = RESV.MAX_AGGREGATE_USD
+        _cap = RESV.aggregate_ceiling()
         _env = PMODE.envelope(now=now)
         if _env.get("ok"):
             _scope = _env["scope"]
@@ -10941,7 +10953,7 @@ class Btc5mExecutor:
                 return None, g.get("reason"), ev
         if not pon:
             return base_cap, None, ev
-        gross = RESV.MAX_AGGREGATE_USD
+        gross = RESV.aggregate_ceiling()
         _env = PMODE.envelope(now=now)
         if _env.get("ok"):
             _g = _dec(_env["scope"].get("max_aggregate_usd"))

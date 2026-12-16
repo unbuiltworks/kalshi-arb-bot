@@ -669,4 +669,7 @@ class TestItRemainsAPureRead:
                    if "from src import" in ln}
         assert imports == {
             "from src import l5_campaign_approval as CA",
-            "from src import l5_live_authorization as LA"}
+            "from src import l5_live_authorization as LA",
+            #: pure read of the stage table (l5_btc5m_stage_limits imports
+            #: json / os / decimal only)
+            "from src import l5_btc5m_stage_limits as _STAGE"}

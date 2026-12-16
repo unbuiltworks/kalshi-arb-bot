@@ -270,7 +270,10 @@ CAMPAIGN_FIELDS = ("class", "acknowledgement", "entry_ev", "markets",
 #: loss ceilings, the side, unmatched, exposure and account caps all bind
 #: unchanged, and it arms nothing.
 CAMPAIGN_OPTIONAL_FIELDS = ("completion", "accumulation", "max_window_loss_usd_s1",
-                            "max_window_loss_usd_all")
+                            "max_window_loss_usd_all", "size_stage_limits")
+#: THE FIFTH OPTIONAL CAMPAIGN FIELD (`size_stage_limits`, l5_btc5m_stage_limits.DOC_FIELD): the owner's
+#: stage table. Present and EQUAL to L5_BTC5M_STAGE_LIMITS, the window / campaign loss ceilings of THIS
+#: document are the stage's values; absent, or differing, or with the env unset: today's constants exactly.
 #: THE FOURTH OPTIONAL CAMPAIGN FIELD: the per-window loss ceiling approved for EVERY window while the
 #: all-window limit profile is in force (SIZE A/B off, valid L5_BTC5M_SIZE_ALL_LIMITS). Same rule and the
 #: SAME code ceiling as the S1 field (CAMPAIGN_MAX_WINDOW_LOSS_USD_S1); it is its own field so a document
@@ -397,34 +400,40 @@ def read_campaign_document(market: Any, now: dt.datetime,
         #: issued before the campaign's first window has ended: a document
         #: cannot be written to cover windows after the fact
         return _no("PROBE_ISSUED_AFTER_ITS_FIRST_WINDOW")
+    from src import l5_btc5m_stage_limits as _STAGE
+    if _STAGE.DOC_FIELD in doc and _STAGE.parse(doc[_STAGE.DOC_FIELD]) is None:
+        return _no("PROBE_STAGE_LIMITS_UNREADABLE")
+    _wl_max = _STAGE.ceiling("window_loss_usd", CAMPAIGN_MAX_WINDOW_LOSS_USD, doc=doc, env=env)
+    _wl_max_s1 = _STAGE.ceiling("window_loss_usd", CAMPAIGN_MAX_WINDOW_LOSS_USD_S1, doc=doc, env=env)
+    _cl_max = _STAGE.ceiling("campaign_loss_usd", MAX_CAMPAIGN_LOSS_USD, doc=doc, env=env)
     cap = _dec(doc["max_window_loss_usd"])
     if cap is None or cap <= 0:
         return _no("PROBE_LOSS_CEILING_UNREADABLE")
-    if cap > CAMPAIGN_MAX_WINDOW_LOSS_USD:
+    if cap > _wl_max:
         return _no("PROBE_LOSS_CEILING_ABOVE_CODE_MAXIMUM",
-                   asked=str(cap), maximum=str(CAMPAIGN_MAX_WINDOW_LOSS_USD))
+                   asked=str(cap), maximum=str(_wl_max))
     cap_s1 = None
     if S1_WINDOW_LOSS_FIELD in doc:
         _r = doc[S1_WINDOW_LOSS_FIELD]
         cap_s1 = _dec(_r) if isinstance(_r, str) else None
         if cap_s1 is None or not cap_s1.is_finite() or cap_s1 < cap \
-                or cap_s1 > CAMPAIGN_MAX_WINDOW_LOSS_USD_S1:
+                or cap_s1 > _wl_max_s1:
             return _no("PROBE_S1_LOSS_CEILING_INVALID",
-                       maximum=str(CAMPAIGN_MAX_WINDOW_LOSS_USD_S1))
+                       maximum=str(_wl_max_s1))
     cap_all = None
     if ALL_WINDOW_LOSS_FIELD in doc:
         _r = doc[ALL_WINDOW_LOSS_FIELD]
         cap_all = _dec(_r) if isinstance(_r, str) else None
         if cap_all is None or not cap_all.is_finite() or cap_all < cap \
-                or cap_all > CAMPAIGN_MAX_WINDOW_LOSS_USD_S1 or cap_s1 is not None:
+                or cap_all > _wl_max_s1 or cap_s1 is not None:
             return _no("PROBE_ALL_LOSS_CEILING_INVALID",
-                       maximum=str(CAMPAIGN_MAX_WINDOW_LOSS_USD_S1))
+                       maximum=str(_wl_max_s1))
     total = _dec(doc["max_campaign_loss_usd"])
     if total is None or total <= 0:
         return _no("PROBE_CAMPAIGN_LOSS_CEILING_UNREADABLE")
-    if total > MAX_CAMPAIGN_LOSS_USD:
+    if total > _cl_max:
         return _no("PROBE_CAMPAIGN_LOSS_CEILING_ABOVE_CODE_MAXIMUM",
-                   asked=str(total), maximum=str(MAX_CAMPAIGN_LOSS_USD))
+                   asked=str(total), maximum=str(_cl_max))
     #: THE CUMULATIVE STOP MUST EXIST IN CODE, not only in this document.
     try:
         halt = json.loads((env.get(LOSS_HALT_ENV) or "").strip() or "null")
@@ -453,6 +462,7 @@ def read_campaign_document(market: Any, now: dt.datetime,
             "max_campaign_loss_usd": str(total),
             **({S1_WINDOW_LOSS_FIELD: cap_s1} if cap_s1 is not None else {}),
             **({ALL_WINDOW_LOSS_FIELD: cap_all} if cap_all is not None else {}),
+            **({_STAGE.DOC_FIELD: doc[_STAGE.DOC_FIELD]} if _STAGE.DOC_FIELD in doc else {}),
             **({"completion": completion} if "completion" in doc else {})}
 
 
@@ -481,8 +491,12 @@ def _approved_window_loss(grant: Mapping[str, Any]) -> Any:
         v = _dec(s1)
     except Exception:                                          # noqa: BLE001
         return base
-    if v is None or base is None or v < base \
-            or v > CAMPAIGN_MAX_WINDOW_LOSS_USD_S1:
+    try:
+        from src import l5_btc5m_stage_limits as _STAGE
+        _mx = _STAGE.ceiling("window_loss_usd", CAMPAIGN_MAX_WINDOW_LOSS_USD_S1, doc=grant)
+    except Exception:                                          # noqa: BLE001
+        _mx = CAMPAIGN_MAX_WINDOW_LOSS_USD_S1
+    if v is None or base is None or v < base or v > _mx:
         return base
     return v
 

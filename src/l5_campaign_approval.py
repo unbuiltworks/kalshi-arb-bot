@@ -381,10 +381,15 @@ class ApprovalGate:
             return no("approval_start_after_expiry")
 
         eff_w = min(want_w, max_windows_for(series))
-        eff_exp = min(want_exp, MAX_TOTAL_EXPOSURE_USD,
-                      SERIES_MAX_TOTAL_EXPOSURE_USD.get(
-                          series, MAX_TOTAL_EXPOSURE_USD))
-        eff_loss = min(want_loss, max_daily_loss_for(series))
+        #: STAGE LIMITS (l5_btc5m_stage_limits; default unset: the constants exactly): the approval may
+        #: state the configured stage's exposure / daily ceilings itself (`size_stage_limits`)
+        from src import l5_btc5m_stage_limits as _STAGE
+        eff_exp = min(want_exp,
+                      _STAGE.ceiling("exposure_usd", MAX_TOTAL_EXPOSURE_USD, doc=doc),
+                      _STAGE.ceiling("exposure_usd", SERIES_MAX_TOTAL_EXPOSURE_USD.get(
+                          series, MAX_TOTAL_EXPOSURE_USD), doc=doc))
+        eff_loss = min(want_loss,
+                       _STAGE.ceiling("daily_loss_usd", max_daily_loss_for(series), doc=doc))
         eff_expires = min(expires, issued + dt.timedelta(seconds=MAX_CAMPAIGN_S))
         if (eff_expires - now).total_seconds() <= 0:
             return no("approval_campaign_ceiling_expired")

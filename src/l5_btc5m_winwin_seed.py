@@ -185,6 +185,11 @@ SIZE_S1_LIMITS_ENV = "L5_BTC5M_SIZE_S1_LIMITS"
 SIZE_S1_LIMITS_MAX = {"unmatched_usd": D("0.80"), "window_loss_usd": D("0.80")}
 
 
+def _STAGE():
+    from src import l5_btc5m_stage_limits as _m
+    return _m
+
+
 def size_s1_limits(env=None, name=None):
     """{key: Decimal} for the S1 limits (or the limits JSON under env `name`), or None (fail closed)."""
     env = os.environ if env is None else env
@@ -202,7 +207,9 @@ def size_s1_limits(env=None, name=None):
             x = D(str(v))
             if not x.is_finite() or x <= ZERO:
                 return None
-            out[k] = min(x, SIZE_S1_LIMITS_MAX[k])
+            #: STAGE LIMITS (l5_btc5m_stage_limits; unset: SIZE_S1_LIMITS_MAX exactly): the clamp is the
+            #: ceiling the configured stage states in the owner documents
+            out[k] = min(x, _STAGE().ceiling(k, SIZE_S1_LIMITS_MAX[k], env=env))
         return out
     except (ValueError, InvalidOperation, TypeError):
         return None
@@ -1425,6 +1432,10 @@ def two_sided(cfg):
 def bound_limits(limits=None):
     """the module limits, only ever TIGHTENED by the executor's configured values (each when > 0)."""
     out = dict(TWO_SIDED_LIMITS)
+    for k in out:
+        #: STAGE LIMITS (default unset: TWO_SIDED_LIMITS byte-identical): the value the configured stage
+        #: states in the behaviour-probe campaign document replaces the module constant
+        out[k] = _STAGE().ceiling(k, out[k])
     for k in ("unmatched_usd", "window_loss_usd"):
         ov = size_limit_override(k)
         if ov is not None:
