@@ -1373,3 +1373,194 @@ def cycle_taker_plan(*, cfg: Mapping[str, Any], book: Any, qty: Mapping[str, D],
         return no("QTY_BELOW_MIN")
     #: the refusal reported is the BINDING one: the furthest check any qty reached
     return dict(doc, ok=False, why=deep["why"], why_at_max=first["why"], at_binding=deep, at_max=first)
+
+
+# ---------------------------------------------------------------- opening candidate (2026-12-16; every switch
+# default OFF; pure). Used by the executor for EVERY controller's opening (M on or off), not only M's.
+#
+#   L5_BTC5M_OPEN_MIN_DELAY_S       seconds, 0..30 (unset / 0 = off). No order that STARTS a window's inventory
+#                                   (flat, nothing of ours open in the market) is placed by a step that began
+#                                   before window start + this. A deliberate hold; open_by_s and every other
+#                                   cutoff are untouched (they are never shifted by it).
+#   L5_BTC5M_OPEN_MAX_SPREAD_TICKS  integer 1..20 (unset = off). Such an order is placed only by a step whose
+#                                   pricing book is fresh and whose spread (ask - bid, ticks; the DOWN book is the
+#                                   UP book's complement, so both sides share it) is <= this; else the opening
+#                                   is re-evaluated on the next step, until the controller's own opening cutoff.
+#   L5_BTC5M_OPEN_MAX_BOOK_AGE_S    seconds, 0.2..3.0; the freshness bound of the spread gate (only read with
+#                                   it). Unset: 3.0, the bound a crossing order's book already has to meet.
+#   L5_BTC5M_FB_FAST_CANCEL_CONFIRM exact "ON": in the opening taker recovery, a light-leg cancel that a later
+#                                   step's exact-id read CONFIRMS terminal is re-evaluated in that same step
+#                                   (one re-entry on re-derived state) instead of the next one.
+#   L5_BTC5M_OPEN_ATTRIBUTION       exact "ON": the STEP record's `open_attr` (log only) without any gate.
+#   L5_BTC5M_OPEN_PATIENT_WAIT_S    integer 0..90 (unset = today). PATIENT MAKER for the opening's missing leg.
+#                                   After the first opening fill: (a) the opening taker recovery's wait is THIS
+#                                   many seconds since that fill (it replaces fb_wait_s / _WW_OPEN_TAKER_WAIT_S
+#                                   for the trigger; nothing else of the recovery changes), and (b) until it has
+#                                   elapsed the missing leg's resting opening bid is never re-priced UPWARD: it
+#                                   keeps its original price and queue position -- unless the missing side's best
+#                                   bid already stands the recovery's move ticks above its value at the first fill
+#                                   (a genuine post-fill move releases the hold, as it releases the taker). A
+#                                   lower re-price, a withdrawal with no replacement, every cutoff and every
+#                                   unwind are untouched. First-fill time unknown: nothing is held.
+#   L5_BTC5M_OPEN_MOVE_FROM_FILL    exact "ON". The recovery's MOVE condition (unchanged tick count) measures the
+#                                   missing side's best bid against its best bid in the step that first observed
+#                                   the first fill (fresh book; stamped once per window on the opening's rows) -- the market's movement
+#                                   AFTER the fill -- instead of against our resting bid (M) / the best bid when the
+#                                   opening was placed (seed). No such reference (stale or unreadable book then, a
+#                                   restart since): NO early trigger; the wait alone decides. Never the old rule.
+#                                   With either of the two set, M's rapid recovery (cross at once on a fill) is off.
+# A value that is set but unreadable or out of range is OFF (behaviour unchanged) and named in `invalid`.
+OPEN_MIN_DELAY_ENV = "L5_BTC5M_OPEN_MIN_DELAY_S"
+OPEN_MAX_SPREAD_ENV = "L5_BTC5M_OPEN_MAX_SPREAD_TICKS"
+OPEN_MAX_BOOK_AGE_ENV = "L5_BTC5M_OPEN_MAX_BOOK_AGE_S"
+FB_FAST_CONFIRM_ENV = "L5_BTC5M_FB_FAST_CANCEL_CONFIRM"
+OPEN_ATTRIBUTION_ENV = "L5_BTC5M_OPEN_ATTRIBUTION"
+OPEN_PATIENT_WAIT_ENV = "L5_BTC5M_OPEN_PATIENT_WAIT_S"
+OPEN_MOVE_FROM_FILL_ENV = "L5_BTC5M_OPEN_MOVE_FROM_FILL"
+OPEN_PATIENT_WAIT_MAX_S = 90
+OPEN_MIN_DELAY_MAX_S = D("30")
+OPEN_MAX_SPREAD_RANGE = (1, 20)
+OPEN_BOOK_AGE_RANGE = (D("0.2"), D("3.0"))
+OPEN_BOOK_AGE_DEFAULT_S = D("3.0")
+HELD_MIN_DELAY, HELD_SPREAD, HELD_STALE = "OPEN_HELD:MIN_DELAY", "OPEN_HELD:SPREAD_WIDE", "OPEN_HELD:BOOK_STALE"
+HELD_BOOK, HELD_TIME = "OPEN_HELD:BOOK_UNREADABLE", "OPEN_HELD:TIME_UNREADABLE"
+
+
+def fb_fast_confirm_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(FB_FAST_CONFIRM_ENV) or "") == "ON"
+
+
+def open_attribution_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(OPEN_ATTRIBUTION_ENV) or "") == "ON"
+
+
+def open_patient_wait_s(env: Optional[Mapping[str, str]] = None) -> Optional[int]:
+    """The patient wait in whole seconds, or None (unset, unreadable or out of 0..90 = today's behaviour)."""
+    env = os.environ if env is None else env
+    raw = (env.get(OPEN_PATIENT_WAIT_ENV) or "").strip()
+    if not raw.isdigit() or int(raw) > OPEN_PATIENT_WAIT_MAX_S:
+        return None
+    return int(raw)
+
+
+def open_move_from_fill_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(OPEN_MOVE_FROM_FILL_ENV) or "") == "ON"
+
+
+def patient_trigger_inputs(cfg: Mapping[str, Any], resting_px: List[D], *, wait_s: Optional[int],
+                           move_from_fill: bool, fill_ref_bid: Optional[D]
+                           ) -> Tuple[Mapping[str, Any], List[D]]:
+    """The (cfg, reference prices) `fallback_trigger` is called with. Both switches off: its inputs, untouched.
+    wait_s: replaces fb_wait_s. move_from_fill: the only reference is the missing side's best bid at the first
+    fill; without one there is NO reference (so no move trigger) -- never the caller's old one."""
+    if wait_s is not None:
+        cfg = dict(cfg, fb_wait_s=int(wait_s))
+    if move_from_fill:
+        resting_px = [fill_ref_bid] if fill_ref_bid is not None else []
+    return cfg, resting_px
+
+
+def patient_keep(resting_px: Any, resting_rem: Any, want_px: Any, want_qty: Any, elapsed_s: Any,
+                 wait_s: Optional[int]) -> bool:
+    """Keep the missing opening leg at its ORIGINAL price instead of the wanted re-price? Only inside the patient
+    wait (elapsed known and < wait_s), only for a re-price UPWARD, and only when the resting remainder is within
+    the wanted quantity. Anything unreadable: False (today's behaviour)."""
+    rp, rq, wp, wq, el = _dec(resting_px), _dec(resting_rem), _dec(want_px), _dec(want_qty), _dec(elapsed_s)
+    if wait_s is None or None in (rp, rq, wp, wq, el):
+        return False
+    return 0 <= el < wait_s and wp > rp and 0 < rq <= wq
+
+
+def open_gate_config(env: Optional[Mapping[str, str]] = None) -> Optional[Dict[str, Any]]:
+    """None when neither gate is on (nothing else is read then); else {min_delay_s, max_spread_ticks,
+    max_book_age_s, invalid}. Strict: an unreadable or out-of-range value turns THAT switch off."""
+    env = os.environ if env is None else env
+    raw_d, raw_s = (env.get(OPEN_MIN_DELAY_ENV) or "").strip(), (env.get(OPEN_MAX_SPREAD_ENV) or "").strip()
+    if not raw_d and not raw_s:
+        return None
+    invalid: List[str] = []
+    delay = ZERO
+    if raw_d:
+        v = _dec(raw_d)
+        if v is None or not ZERO <= v <= OPEN_MIN_DELAY_MAX_S:
+            invalid.append(OPEN_MIN_DELAY_ENV)
+        else:
+            delay = v
+    spread = None
+    if raw_s:
+        if raw_s.isdigit() and OPEN_MAX_SPREAD_RANGE[0] <= int(raw_s) <= OPEN_MAX_SPREAD_RANGE[1]:
+            spread = int(raw_s)
+        else:
+            invalid.append(OPEN_MAX_SPREAD_ENV)
+    age = OPEN_BOOK_AGE_DEFAULT_S
+    raw_a = (env.get(OPEN_MAX_BOOK_AGE_ENV) or "").strip()
+    if raw_a and spread is not None:
+        v = _dec(raw_a)
+        if v is None or not OPEN_BOOK_AGE_RANGE[0] <= v <= OPEN_BOOK_AGE_RANGE[1]:
+            invalid.append(OPEN_MAX_BOOK_AGE_ENV)
+        else:
+            age = v
+    if delay == 0 and spread is None and not invalid:
+        return None
+    return {"min_delay_s": delay, "max_spread_ticks": spread, "max_book_age_s": age, "invalid": invalid}
+
+
+def spread_ticks(book: Any) -> Optional[int]:
+    """ask - bid in whole ticks (rounded UP, so a fraction never passes a gate); None on an unreadable book."""
+    qs = quotes(book)
+    if qs is None:
+        return None
+    return int(((qs[UP]["ask"] - qs[UP]["bid"]) / CENT).to_integral_value(rounding="ROUND_CEILING"))
+
+
+def open_gate(cfg: Optional[Mapping[str, Any]], t_in_window_s: Any, book: Any) -> Optional[Dict[str, Any]]:
+    """The step's opening-gate verdict: {"hold": None | "OPEN_HELD:<why>", t, spread_ticks, book_age_s, ...}.
+    None when no gate is on. Fail closed: with a gate on, what it needs and cannot read HOLDS."""
+    if cfg is None or (cfg["min_delay_s"] == 0 and cfg["max_spread_ticks"] is None):
+        return None
+    t = _dec(t_in_window_s)
+    sp = spread_ticks(book)
+    age = _dec(book.get("age_s")) if isinstance(book, Mapping) else None
+    doc: Dict[str, Any] = {"min_delay_s": str(cfg["min_delay_s"]), "max_spread_ticks": cfg["max_spread_ticks"],
+                           "t": None if t is None else str(t), "spread_ticks": sp,
+                           "book_age_s": None if age is None else str(age), "hold": None}
+    if cfg["max_spread_ticks"] is not None:
+        doc["max_book_age_s"] = str(cfg["max_book_age_s"])
+    if cfg["min_delay_s"] > 0:
+        if t is None:
+            return dict(doc, hold=HELD_TIME)
+        if t < cfg["min_delay_s"]:
+            return dict(doc, hold=HELD_MIN_DELAY)
+    if cfg["max_spread_ticks"] is not None:
+        if sp is None:
+            return dict(doc, hold=HELD_BOOK)
+        if age is None or age < 0 or age > cfg["max_book_age_s"]:
+            return dict(doc, hold=HELD_STALE)
+        if sp > cfg["max_spread_ticks"]:
+            return dict(doc, hold=HELD_SPREAD)
+    return doc
+
+
+def open_candidate_doc(env: Optional[Mapping[str, str]] = None) -> Optional[Dict[str, Any]]:
+    """The boot/config line's view of these switches; None when none of them is set (the line is unchanged)."""
+    env = os.environ if env is None else env
+    names = (OPEN_MIN_DELAY_ENV, OPEN_MAX_SPREAD_ENV, OPEN_MAX_BOOK_AGE_ENV, FB_FAST_CONFIRM_ENV,
+             OPEN_ATTRIBUTION_ENV, OPEN_PATIENT_WAIT_ENV, OPEN_MOVE_FROM_FILL_ENV)
+    if not any((env.get(k) or "").strip() for k in names):
+        return None
+    g = open_gate_config(env) or {"min_delay_s": ZERO, "max_spread_ticks": None,
+                                  "max_book_age_s": OPEN_BOOK_AGE_DEFAULT_S, "invalid": []}
+    inv = list(g["invalid"])
+    for k in (FB_FAST_CONFIRM_ENV, OPEN_ATTRIBUTION_ENV, OPEN_MOVE_FROM_FILL_ENV):
+        if (env.get(k) or "") not in ("", "ON"):
+            inv.append(k)
+    if (env.get(OPEN_PATIENT_WAIT_ENV) or "").strip() and open_patient_wait_s(env) is None:
+        inv.append(OPEN_PATIENT_WAIT_ENV)
+    return {"open_min_delay_s": str(g["min_delay_s"]), "open_max_spread_ticks": g["max_spread_ticks"],
+            "open_max_book_age_s": str(g["max_book_age_s"]) if g["max_spread_ticks"] is not None else None,
+            "fb_fast_cancel_confirm": fb_fast_confirm_on(env), "open_attribution": open_attribution_on(env),
+            "open_patient_wait_s": open_patient_wait_s(env), "open_move_from_fill": open_move_from_fill_on(env),
+            "invalid": inv}
