@@ -452,6 +452,28 @@ def action_ev(side, px, q, book, t, fee, dcfg, prob_fn=None):
     return pf * q * edge, {"p_hat": str(p), "edge_if_filled": str(edge), "p_fill": str(pf)}
 
 
+def fill_prob_distance(offset, t_left):
+    """COMPLETION PAYOFF (L5_BTC5M_WW_COMPLETION_PAYOFF set; TRACE ONLY): the same table as `fill_prob`, read
+    CONTINUOUSLY in the distance from the touch instead of in three flat steps -- piecewise-linear through the
+    table points of this time bucket (the model `WW.dynamic_completion_price` already uses), from the first
+    available point down to 0 at twice the 0.25 offset, and never above the step value at or inside the first
+    point. Strictly falling with distance beyond the first point."""
+    if t_left is None or t_left <= 0:
+        return ZERO
+    i = min(len(WW.PAIR_DROP[D("0.25")]) - 1, int(t_left // WW.PAIR_BUCKET_S))
+    pts = [(WW.PAIR_DROP[p][i], p) for p in (D("0.75"), D("0.5"), D("0.25")) if WW.PAIR_DROP[p][i] is not None]
+    if not pts:
+        return ZERO
+    off = max(ZERO, offset)
+    if off <= pts[0][0]:
+        return pts[0][1]
+    pts.append((max(pts[-1][0] * 2, pts[-1][0] + TICK), ZERO))
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if off <= x1:
+            return y0 if x1 <= x0 else y0 + (y1 - y0) * (off - x0) / (x1 - x0)
+    return ZERO
+
+
 def rest_value(side, px, q, book, t, fee, dcfg, fast_move=None, prob_fn=None):
     """value of HOLDING a resting maker bid on `side` at `px` (CANCEL is worth 0; the queue position it would
     lose is the hold value itself, since a fresh order starts at the back of the queue).
@@ -472,6 +494,14 @@ def rest_value(side, px, q, book, t, fee, dcfg, fast_move=None, prob_fn=None):
     toward = -ms if ms < 0 else ZERO
     edge = p - dcfg["adverse_haircut"] - dcfg["fill_adverse_ticks"] * TICK - dcfg["momentum"] * toward - px - fee
     pf = fill_prob(b - px, D("300") - t)
+    if WW.completion_payoff_on():
+        #: TRACE ONLY: the same table read continuously in the distance from the touch, next to the step value
+        #: the hold value (and so the CANCEL threshold of rest scoring) keeps using, exactly as deployed
+        hv = pf * q * edge
+        return hv, {"price": str(px), "qty": str(q), "move_side": str(ms), "toward": str(toward),
+                    "edge_if_filled": str(edge), "p_fill": str(pf),
+                    "p_fill_distance": str(fill_prob_distance(b - px, D("300") - t)),
+                    "ticks_from_touch": str((b - px) / TICK), "hold_value": str(hv)}
     hv = pf * q * edge
     return hv, {"price": str(px), "qty": str(q), "move_side": str(ms), "toward": str(toward),
                 "edge_if_filled": str(edge), "p_fill": str(pf), "hold_value": str(hv)}
@@ -501,7 +531,7 @@ def choose(cands, own, dcfg):
             r = own.get(s)
             if r is not None and r[1] != best["price"] and abs(r[1] - best["price"]) <= \
                     dcfg["hysteresis_ticks"] * TICK and best.get("ev_loss_keep") is not None \
-                    and best["ev_loss_keep"] < dcfg["min_improve_usd"]:
+                    and best["ev_loss_keep"] < dcfg["min_improve_usd"] and not best.get("payoff_completion"):
                 best = dict(best, price=r[1], qty=r[0], hysteresis="KEPT_RESTING")
                 why += ":KEPT"
             picks[s] = best
@@ -510,7 +540,7 @@ def choose(cands, own, dcfg):
 
 
 def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=None, own=None, cap_usd=None,
-           prob_fn=None, fast_move=None, p_up=None):
+           prob_fn=None, fast_move=None, p_up=None, own_age=None):
     """(orders, trace): the single action list of the C6 integrated engine (see the block comment above).
     REST SCORING (param rest_scoring ON, default OFF): every resting own order is re-scored on each decision
     as HOLD vs CANCEL vs REPRICE, not by a blanket volatility rule. See `rest_value`. The move signal is the
@@ -533,10 +563,13 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
     WW._be_on = lambda: False
     try:
         base, btr = WW.propose_set(qty=qty, cost=cost, pending=pending, fills=fills, book=book,
-                                   t_in_window_s=t, cfg=cfg, cap_usd=cap_usd, limits=limits, own=own_l)
+                                   t_in_window_s=t, cfg=cfg, cap_usd=cap_usd, limits=limits, own=own_l,
+                                   **({} if own_age is None else {"own_age": own_age}))
     finally:
         WW._be_on = _saved
     tr["base"] = {"why": btr.get("why"), "n": len(base)}
+    if "completion_payoff" in btr:
+        tr["completion_payoff"] = btr["completion_payoff"]
     flat = qty[UP] == 0 and qty[DOWN] == 0 and not fills
     pu, bm = WW._d(p_up), mid_estimator(UP, book)
     gap_hit = (dcfg.get("model_gap_gate") == "ON" and pu is not None and bm is not None
@@ -611,6 +644,11 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
             keeping = pk is not None and pk["price"] == rp
             if keeping and pk.get("src") in C7_SRCS:
                 d_["decision"] = "HOLD_C7_PAIR_ECONOMICS"      # not re-scored on a directional edge
+                continue
+            if keeping and pk.get("payoff_completion"):
+                #: COMPLETION PAYOFF (default OFF): priced on the whole-inventory settlement payoff, so it is
+                #: not withdrawn on the directional edge of the single order
+                d_["decision"] = "HOLD_PAYOFF_COMPLETION"
                 continue
             if keeping and hv is not None and hv < -dcfg["min_improve_usd"]:
                 # HOLD is worth less than CANCEL (0) by more than the queue-reset margin: withdraw it

@@ -1141,6 +1141,183 @@ def completion_continuous_on():
     return _envu(COMPLETION_CONT_ENV) == "ON"
 
 
+# COMPLETION PAYOFF (2026-12-16, default OFF; unset or anything but exactly "ON" = byte-for-byte unchanged).
+# The light-side completion cap above is a PAIR-COST rule on the heavy side's AVERAGE lot cost
+# (px <= T - fee - heavy_avg). It ignores what the light side already holds, so after the initial pair a small
+# heavy-side add is asked to carry the whole heavy average (0.5@0.41 + 0.12@0.13 -> avg 0.356 -> DOWN capped at
+# 0.57 while DOWN trades 0.88), and before the pair a one-legged opening can never be completed above
+# T - heavy_avg however bad the hold is. With the switch ON the cap is ALSO evaluated on the actual settlement
+# payoff of the whole filled inventory if the completion fills (g shares at px, fee included):
+#     worst_after(px) = qty[light] + g - (cost[UP] + cost[DOWN]) - g * (px + fee)      (payoff under EITHER
+#     outcome when g is the whole gap; the lower of the two otherwise)
+#   ACCUMULATION (profitable complement): worst_after >= max(matched_after * (1 - T),
+#     worst_now + max(MIN_IMPROVE, g * (1 - T)), MIN_IMPROVE): the whole matched inventory still costs <= the
+#     SAME pair target T(t) per paired share, and the minimum settlement payoff rises by at least the pair
+#     margin on the completed shares (so the completion itself is never bought above T - fee: near-$1
+#     completion stays locked). PROFIT PROTECTION: worst_after is also >= the highest floor the filled
+#     inventory has already locked (WW.high_water), so an add and its complement together never surrender
+#     accumulated locked profit; when the market is beyond that price the bid rests at it. Never locks a loss.
+#   RECOVERY (loss-reducing, only while the initial pair is NOT established, worst_now < 0, and a completion at
+#     the side's bid would itself lock a loss, i.e. the market has moved out of the range in which the unchanged
+#     rule can still complete at a profit or at break-even; until then the opening leg keeps its patience):
+#     worst_after >= max(-budget, worst_now + MIN_IMPROVE); budget = the EXISTING adaptive-completion loss budget
+#     (L5_BTC5M_AC_LOSS_BUDGET_USD, only with L5_BTC5M_ADAPTIVE_COMPLETION exactly ON; else 0 = no loss is ever
+#     locked). Nothing is ever bid above that cap: when the market gaps beyond it the bid RESTS at the cap.
+# The price is min(side bid, cap): post-only maker, never above the bid, never crosses. It only ever RAISES the
+# price the unchanged rules produce (a lower payoff cap is ignored), sizes are unchanged, and every existing
+# check (cap room, any-subset limits, reserve, retention, pre-send, reservation) still runs on the result.
+# CHURN: an own resting completion is kept while it is within PAYOFF_HYST_TICKS of the target (or above the bid
+# but inside the cap); it is re-priced up only when the target has moved >= PAYOFF_MOVE_TICKS AND it has rested
+# the existing adaptive-completion dwell (L5_BTC5M_AC_MIN_DWELL_S, default 20 s; unknown age = keep). A resting
+# price above the cap is always withdrawn. The executor's cancel-first replace is unchanged.
+# Values: exactly "ON" = both classes; exactly "ACCUMULATION" = the profitable class only (no loss is ever
+# locked); anything else = off.
+COMPLETION_PAYOFF_ENV = "L5_BTC5M_WW_COMPLETION_PAYOFF"
+PAYOFF_MIN_IMPROVE = D("0.002")
+PAYOFF_HYST_TICKS = 1
+PAYOFF_MOVE_TICKS = 2
+PAYOFF_BUDGET_MAX = D("0.50")
+
+
+def completion_payoff_mode():
+    """"ON" (accumulation + budget-bounded recovery), "ACCUMULATION" (never locks a loss) or None (off)."""
+    v = (os.environ.get(COMPLETION_PAYOFF_ENV) or "").strip()
+    return v if v in ("ON", "ACCUMULATION") else None
+
+
+def completion_payoff_on():
+    return completion_payoff_mode() is not None
+
+
+def _payoff_num(env, dflt):
+    raw = (os.environ.get(env) or "").strip()
+    v = _d(raw) if raw else D(dflt)
+    return v if v is not None and v >= 0 else None
+
+
+def completion_payoff_budget():
+    """the EXISTING adaptive-completion loss budget, read exactly as the executor reads it; 0 unless
+    L5_BTC5M_ADAPTIVE_COMPLETION is exactly ON and the budget reads as a number in [0, 0.50]."""
+    if completion_payoff_mode() != "ON" or (os.environ.get("L5_BTC5M_ADAPTIVE_COMPLETION") or "").strip() != "ON":
+        return ZERO
+    b = _payoff_num("L5_BTC5M_AC_LOSS_BUDGET_USD", "0.05")
+    return ZERO if b is None or b > PAYOFF_BUDGET_MAX else b
+
+
+def completion_payoff_dwell():
+    v = _payoff_num("L5_BTC5M_AC_MIN_DWELL_S", "20")
+    return D("20") if v is None else v
+
+
+def payoff_completion_cap(*, side, qty, cost, g, fee, T, budget, bid=None, rest_px=None, locked=None):
+    """(cap price or None, trace) of a light-side completion of `g` shares judged on the settlement payoff of
+    the whole FILLED inventory. `budget` 0 = accumulation only. Pure."""
+    o = DOWN if side == UP else UP
+    tot = cost[UP] + cost[DOWN]
+    pay = payoffs(qty, cost)
+    worst0 = min(pay.values())
+    tr = {"side": side, "qty": str(g), "payoff_now": {k: str(v) for k, v in pay.items()},
+          "worst_now": str(worst0), "budget_usd": str(budget)}
+    if g <= 0 or qty[o] - qty[side] < g:
+        tr["why"] = "GAP_NOT_FILLED_INVENTORY"
+        return None, tr
+    m = qty[side] + g
+    need = worst0 + PAYOFF_MIN_IMPROVE
+
+    def cap_for(level):
+        return _cent((m - tot - level) / g - fee)
+    level = max(m * (ONE - T), worst0 + max(PAYOFF_MIN_IMPROVE, g * (ONE - T)), PAYOFF_MIN_IMPROVE)
+    if locked is not None and locked > 0:
+        # PROFIT PROTECTION: the completion restores at least the highest floor the filled inventory has
+        # already locked (an add + its complement never surrender accumulated locked profit)
+        tr["locked_high_water"] = str(locked)
+        level = max(level, locked)
+    acc = cap_for(level)
+    tr["cap_accumulation"] = str(acc)
+    cap = acc
+    if budget > 0 and worst0 < 0:
+        rec = cap_for(max(-budget, need))
+        tr["cap_recovery"] = str(rec)
+        # engaged only once a completion AT THE TOUCH would itself lock a loss (the market has left the range
+        # in which the unchanged rule can still complete without one), or while a recovery bid already rests
+        at_touch = None if bid is None else m - tot - g * (bid + fee)
+        tr["recovery_engaged"] = bool((at_touch is not None and at_touch < 0)
+                                      or (rest_px is not None and acc < rest_px <= rec))
+        if tr["recovery_engaged"]:
+            cap = max(cap, rec)
+    cap = min(cap, _cent(ONE - fee) - TICK)
+    if cap < TICK:
+        tr["why"] = "CAP_BELOW_TICK"
+        return None, tr
+    tr["cap"] = str(cap)
+    tr["_acc"] = acc
+    tr["_after"] = lambda px: {side: m - tot - g * (px + fee), o: qty[o] - tot - g * (px + fee)}
+    return cap, tr
+
+
+def payoff_completion_quote(*, side, qty, cost, g, fee, T, budget, bid, base_px, rest_px, rest_age_s,
+                            base_cap=None, locked=None):
+    """(price or None, class or None, trace): the light-side completion quote under COMPLETION PAYOFF.
+    None = the unchanged rules' price stands."""
+    cap, tr = payoff_completion_cap(side=side, qty=qty, cost=cost, g=g, fee=fee, T=T, budget=budget, bid=bid,
+                                    rest_px=rest_px, locked=locked)
+    acc, after = tr.pop("_acc", None), tr.pop("_after", None)
+    if cap is None:
+        return None, None, tr
+    tgt = min(bid, cap)
+    tr["target"] = str(tgt)
+    if tgt < TICK or tgt <= (base_px if base_cap is None else max(base_px, base_cap)):
+        # the unchanged rule already admits this price (its own patience decides when to move to it)
+        tr["why"] = "NOT_ABOVE_EXISTING_RULE"
+        return None, None, tr
+    px, why = tgt, "PLACE"
+    if rest_px is not None:
+        if rest_px > cap:
+            why = "REST_ABOVE_CAP"
+        elif rest_px >= tgt - PAYOFF_HYST_TICKS * TICK:
+            px, why = rest_px, "KEEP_HYSTERESIS"
+        elif tgt - rest_px < PAYOFF_MOVE_TICKS * TICK or rest_age_s is None \
+                or D(str(rest_age_s)) < completion_payoff_dwell():
+            px, why = rest_px, "KEEP_DWELL"
+        else:
+            why = "REPRICE_TARGET_MOVED"
+    if px <= base_px:
+        tr["why"] = why if rest_px is not None and px == rest_px else "NOT_ABOVE_EXISTING_RULE"
+        return None, None, tr
+    cls = "ACCUMULATION" if px <= acc else "RECOVERY"
+    tr.update(why=why, price=str(px), **{"class": cls},
+              payoff_if_filled={k: str(v) for k, v in after(px).items()})
+    return px, cls, tr
+
+
+def _payoff_late(o, tr, *, qty, cost, pending, fills, book, t, cfg, cap_usd, own, own_age, ph):
+    """the late single order with the COMPLETION PAYOFF quote applied to the light-side completion (or `o`)."""
+    f = cfg["maker_fee_per_share"]
+    m0 = min(qty[UP], qty[DOWN])
+    est0 = m0 >= cfg["add_qty"] or (m0 > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"])
+    for s in SIDES:
+        h = DOWN if s == UP else UP
+        g = _q(qty[h] - qty[s] - sum(ql for sd, ql, _, _ in pending if sd == s))
+        if not qty[h] > qty[s] or g < cfg["min_qty"] or (o is not None and o["side"] != s):
+            continue
+        rest_px = next((_d(p_) for sd, _, p_ in (own or []) if sd == s and _d(p_) is not None), None)
+        px, cls, tr["completion_payoff"] = payoff_completion_quote(
+            side=s, qty=qty, cost=cost, g=g, fee=f, T=ONE - pair_margin(t, cfg),
+            budget=ZERO if est0 else completion_payoff_budget(), bid=bid_of(s, book),
+            base_px=ZERO if o is None else o["price"], rest_px=rest_px, rest_age_s=(own_age or {}).get(s),
+            locked=high_water(fills))
+        if px is None:
+            continue
+        committed = cost[UP] + cost[DOWN] + sum(q_ * p_ + fe for _, q_, p_, fe in pending)
+        if cap_usd is not None and committed + g * (px + f) > D(str(cap_usd)):
+            tr["completion_payoff"]["why"] = "CAP_ROOM"
+            continue
+        tr["why"] = "OK"
+        return {"side": s, "price": px, "qty": g, "post_only": True, "kind": "COMPLETE",
+                "state": (tr.get("snapshot") or {}).get("state"), "phase": ph, "payoff_completion": cls}
+    return o
+
+
 def dynamic_completion_price(*, side, book, heavy_avg, fee, cap, t, rest=None, risk=None):
     """EXPECTED-NET completion price of the missing leg (REPRICE=DYNAMIC). Candidates: every cent from 6 ticks
     below the bid up to min(bid, cap - fee - heavy_avg) (joining the bid is allowed whenever the pair at the bid
@@ -1200,7 +1377,7 @@ def dynamic_completion_price(*, side, book, heavy_avg, fee, cap, t, rest=None, r
 
 
 def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None, limits=None, own=None,
-                losscap=None, p_up=None, p_age_s=None):
+                losscap=None, p_up=None, p_age_s=None, own_age=None):
     """TWO-SIDED PAIR policy: (list of orders, at most one per side; trace). `pending` = every outstanding
     order NOT of this mode's set; `own` = this mode's resting set [(side, q_left, px)], re-proposed each step.
     PATIENCE: an own resting bid keeps its price while it is still at or below the side's bid, the pair target
@@ -1229,6 +1406,10 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         o, tr = propose(qty=qty, cost=cost, pending=pending, fills=fills, book=book, t_in_window_s=t,
                         cfg=cfg, cap_usd=cap_usd)
         tr["two_sided"] = "LATE_SINGLE"
+        if completion_payoff_on() and ph == LATE_COMPLETION:
+            # COMPLETION PAYOFF (default OFF) in the late-completion phase: the same quote, same checks below
+            o = _payoff_late(o, tr, qty=qty, cost=cost, pending=pending, fills=fills, book=book, t=t, cfg=cfg, cap_usd=cap_usd,
+                             own=own, own_age=own_age, ph=ph)
         if o is None:
             return [], tr
         rk = subset_risk(qty, cost, list(pending) + [(o["side"], o["qty"], o["price"], o["qty"] * f)], limits)
@@ -1367,6 +1548,20 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         if tot[s] + q - tot[o] > cfg["max_imbalance_shares"]:
             q = max(ZERO, cfg["max_imbalance_shares"] + tot[o] - tot[s])
         q0[s] = _q(q)
+    # (3a) COMPLETION PAYOFF (default OFF): see the block comment at COMPLETION_PAYOFF_ENV
+    _pc = {}
+    if completion_payoff_on():
+        for s in SIDES:
+            o = DOWN if s == UP else UP
+            if not (qty[o] > qty[s] and tot[o] > tot[s]) or q0[s] < cfg["min_qty"]:
+                continue
+            _px, _cls, tr["completion_payoff"] = payoff_completion_quote(
+                side=s, qty=qty, cost=cost, g=q0[s], fee=f, T=T, budget=ZERO if est0 else completion_payoff_budget(),
+                bid=b[s], base_px=px[s], base_cap=min(b[s], lim_px[s]), rest_px=rest.get(s),
+                rest_age_s=(own_age or {}).get(s), locked=high_water(fills))
+            if _px is not None:
+                px[s] = _px
+                _pc[s] = _cls
     # (3b) INITIAL PAIR FIRST: until the initial pair is established from FILLED inventory, i.e.
     # matched = min(qty) >= add_qty (one opening lot) or (matched > 0 and |qty[UP] - qty[DOWN]| < min_qty),
     # the heavy side (more filled + pending, own excluded) is never quoted -- no averaging down before the
@@ -1437,6 +1632,10 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         plan += [(ss, None) for ss in sets]
     else:
         plan = [(ss, k) for ss in sets for k in (ONE, D("0.5"), D("0.25"))]
+    if _pc and len(ok_side) == 2:
+        # COMPLETION PAYOFF: the full set first, then the payoff completion ALONE at the whole gap, before any
+        # scaled-down set (a ladder scale would shrink the completion while still extending the heavy side)
+        plan = plan[:1] + [((s,), ONE) for s in SIDES if s in _pc and s in ok_side] + plan[1:]
     for sset, k in plan:
         if k is None:
             got = _largest(sset)
@@ -1456,6 +1655,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
                         "COMPLEMENT" if tot[s] < tot[o] else "EXTEND" if tot[s] > tot[o] else "ACCUM_2S")
                 out.append({"side": s, "price": p, "qty": q, "post_only": True, "kind": kind, "state": st,
                             "phase": ph})
+                if s in _pc:
+                    out[-1]["payoff_completion"] = _pc[s]
             return out, tr
     tr["tries"] = tries
     if tot[UP] == 0 and tot[DOWN] == 0:

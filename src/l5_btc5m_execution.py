@@ -9149,6 +9149,23 @@ class Btc5mExecutor:
         It is called only with that flag ON."""
         self._c6_hook = fn
 
+    @staticmethod
+    def _winwin_own_age(mine: List[Any],
+                        now: Optional[dt.datetime]) -> Dict[str, float]:
+        """{side: seconds the youngest own resting order of that side has
+        rested}; a side whose age cannot be read is absent (= keep)."""
+        out: Dict[str, float] = {}
+        for _c, r in mine:
+            if r.get("cancel_requested"):
+                continue
+            made = _parse_utc(r.get("created_at"))
+            if now is None or made is None:
+                out.pop(r.get("side"), None)
+                continue
+            age = max(0.0, (now - made).total_seconds())
+            out[r.get("side")] = min(age, out.get(r.get("side"), age))
+        return out
+
     def _same_cycle_ok(self, sc: Mapping[str, Any],
                        report: Mapping[str, Any]) -> bool:
         """C6 SAME-CYCLE REPLACE (default off): may the replacement be
@@ -9675,6 +9692,10 @@ class Btc5mExecutor:
                 _ekw = ({"fast_move": fm,
                          "p_up": (getattr(self, "_step_p", None) or (None,))[0]}
                         if dcfg.get("engine") else {})
+                if dcfg.get("engine") and WW.completion_payoff_on():
+                    #: COMPLETION PAYOFF (default OFF): seconds each own
+                    #: resting order has rested, for the re-price dwell
+                    _ekw["own_age"] = self._winwin_own_age(mine, now)
                 want, ptr = (DI.engine if dcfg.get("engine") else DI.propose)(
                     qty=st_["qty"], cost=st_["cost"], pending=_pend,
                     fills=st_["fills"],
