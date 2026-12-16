@@ -207,9 +207,16 @@ class TestRestScoringOscillation:
         out, rs = self.eng(monkeypatch, "ON", move="0.04")          # UP rose: DOWN falls toward our bid
         assert out == [] and rs["decision"] == "CANCEL" and D(rs["toward"]) == D("0.04")
 
-    @pytest.mark.parametrize("kind", ["OPEN_2S", "ACCUM_2S", "EXTEND", "LADDER_RUNG"])
-    def test_engine_only_a_completion_is_spared(self, monkeypatch, kind):
+    @pytest.mark.parametrize("kind", ["ACCUM_2S", "EXTEND", "LADDER_RUNG", "SEED_DYN", "BE_COMPLETE"])
+    def test_engine_an_extending_or_accumulating_order_is_still_withdrawn(self, monkeypatch, kind):
         out, rs = self.eng(monkeypatch, "ON", kind=kind)
+        assert out == [] and rs["decision"] == "CANCEL"
+
+    @pytest.mark.parametrize("kind", ["COMPLEMENT", "COMPLETE", "OPEN_2S"])
+    def test_engine_a_completion_or_an_opening_leg_is_spared(self, monkeypatch, kind):
+        out, rs = self.eng(monkeypatch, "ON", kind=kind)
+        assert out == [(DOWN, D("0.45"), D("0.24"))] and rs["decision"] == "HOLD_KEEP_VALID_RESTING"
+        out, rs = self.eng(monkeypatch, "ON", kind=kind, move="0.04")
         assert out == [] and rs["decision"] == "CANCEL"
 
     def test_engine_more_resting_than_proposed_is_still_withdrawn(self, monkeypatch):
@@ -419,3 +426,28 @@ class TestOpeningLegIsNotRepricedUpward:
         bound inside its wait, is the one that holds the opening leg then)."""
         sim = self.run(tmp_path, monkeypatch, "ON", 3)
         assert ("CANCEL", "0.44") in self.up_maker(sim)
+
+
+class TestOpeningLegOscillation:
+    """Flat, the book moves once (UP 0.40 -> 0.21 bid, one tick wide) and then stands still. The re-priced UP
+    opening leg rests AT the bid, where the engine's rest scoring values it under zero: it is withdrawn, and
+    the proposer places the same leg at the same price on the next decision -- for the rest of the window."""
+    ROWS = [(0.0, "0.4000", "0.4100"), (10.0, "0.2100", "0.2200")]
+
+    def n(self, sim):
+        ev = [(e[0], e[3]) for e in sim.ev if e[2] == UP]
+        return ev.count(("SEND", "0.21")), ev.count(("CANCEL", "0.21"))
+
+    def test_the_base_re_places_the_same_opening_leg_all_window_more_often_with_the_event_loop(
+            self, tmp_path, monkeypatch):
+        off = run(tmp_path, monkeypatch, None, False, rows=self.ROWS, fills=[])
+        on = run(tmp_path, monkeypatch, None, True, rows=self.ROWS, fills=[])
+        assert self.n(off) == (20, 20) and self.n(on) == (50, 50)
+
+    @pytest.mark.parametrize("loop", [False, True])
+    def test_with_the_switch_it_is_placed_once_and_keeps_its_place(self, tmp_path, monkeypatch, loop):
+        sim = run(tmp_path, monkeypatch, "ON", loop, rows=self.ROWS, fills=[])
+        IP.invariants(sim, takers=0)
+        assert self.n(sim) == (1, 1)                      # the one cancel is the opening cutoff's
+        assert [e[1] for e in sim.ev if e[0] == "CANCEL" and e[3] == "0.21"] == [210.0]
+        assert sim.inv[UP]["qty"] == sim.inv[DOWN]["qty"] == 0

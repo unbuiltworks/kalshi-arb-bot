@@ -660,12 +660,14 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
                 continue
             if keeping and hv is not None and hv < -dcfg["min_improve_usd"] and _kvr \
                     and pk.get("src") == "BASE" and not pk.get("hysteresis") and rq <= pk["qty"] \
-                    and pk.get("kind") in ("COMPLEMENT", "COMPLETE") and WW._d(d_.get("toward")) == ZERO:
+                    and pk.get("kind") in ("COMPLEMENT", "COMPLETE", "OPEN_2S") \
+                    and WW._d(d_.get("toward")) == ZERO:
                 #: KEEP VALID RESTING (default off): the proposer admits a BASE action whatever its score, so
-                #: withdrawing this completion only has the SAME order (price, at least this quantity) placed
-                #: again on the next decision at the back of the queue, and withdrawn again after it. It stays.
-                #: Only a completion, and only with no move running toward it: the withdrawal of the side a
-                #: move runs toward (and of any opening / extending order) is unchanged.
+                #: withdrawing this order only has the SAME order (price, at least this quantity) placed again
+                #: on the next decision at the back of the queue, and withdrawn again after it. It stays.
+                #: Only a completion or an opening leg, and only with no move running toward it: the
+                #: withdrawal of the side a move runs toward (and of any extending / accumulating order) is
+                #: unchanged.
                 d_["would_cancel"] = True
                 d_["decision"] = "HOLD_KEEP_VALID_RESTING"
                 continue
