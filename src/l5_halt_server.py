@@ -71,8 +71,15 @@ def make_handler(store: Any):
     return Handler
 
 
-def serve(store: Any, *, port: int = 8080, background: bool = True):
-    httpd = ThreadingHTTPServer(("0.0.0.0", port), make_handler(store))
+def serve(store: Any, *, port: int = 8080, background: bool = True,
+          wrap: Any = None):
+    # `wrap` (default None: the GET-only handler above, unchanged) lets the
+    # entrypoint add the ONE default-off authenticated POST route of
+    # src/l5_btc5m_stop_channel.py. Nothing in THIS file defines a write verb.
+    handler = make_handler(store)
+    if wrap is not None:
+        handler = wrap(handler)
+    httpd = ThreadingHTTPServer(("0.0.0.0", port), handler)
     if not background:
         httpd.serve_forever()
         return httpd

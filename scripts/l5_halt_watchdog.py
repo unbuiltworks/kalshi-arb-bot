@@ -115,7 +115,14 @@ def main() -> int:
     port = int(os.getenv("PORT", "8080"))
     poll_s = float(os.getenv("L5_WATCHDOG_POLL_S", "20"))
     store = HG.FileStore(root)
-    SRV.serve(store, port=port)
+    # BTC5m STOP-AFTER-WINDOW CHANNEL (default OFF: `_stopch` is None, the
+    # server is the GET-only one, the heartbeat is unchanged and nothing is
+    # emitted). See src/l5_btc5m_stop_channel.py.
+    from src import l5_btc5m_stop_channel as SC
+    _stopch = SC.from_env(store, emit=emit)
+    SRV.serve(store, port=port, wrap=(
+        (lambda h: SC.wrap_handler(h, _stopch))
+        if _stopch is not None and _stopch.post_enabled() else None))
     # THE OWNER-MANDATE DOCUMENTS. The watchdog publishes the replay floor
     # and the revocation list for the same reason it owns the latch: the
     # executor must not be able to change what governs it. The executor
@@ -126,6 +133,11 @@ def main() -> int:
     _pub = MS.WatchdogPublisher(root, root)
     _first_publish = True
     wd = W.from_env(store=store)
+    if _stopch is not None:
+        # carried ONLY by the positive "no halt" record of a clean sweep;
+        # `assert_halt` never consults the hook and a latch is never touched
+        wd.asserter.no_halt_extra = _stopch.extra
+        emit("L5_WATCHDOG_BTC5M_STOP_CHANNEL", _stopch.config_report())
     emit("L5_WATCHDOG_BOOT", {
         "state_dir": root, "port": port, "poll_s": poll_s,
         "mandate_documents_served": list(SRV.SERVED_KEYS),

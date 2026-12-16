@@ -137,6 +137,26 @@ class HaltAsserter:
                 "refusing to overwrite a latched HALT: clearing is an owner "
                 "action, not an automated one")
         rec = {"halt": False, "t": _utc().isoformat(), "who": self.who}
+        # OPTIONAL ADDITIVE KEYS (default: the attribute does not exist and
+        # the record is exactly the three keys above). A hook may ADD keys
+        # to the "no halt" record -- it can never replace `halt`, `t` or
+        # `who`, a hook that raises or returns something unserialisable
+        # adds nothing, and `assert_halt` never consults it. Readers use
+        # `rec.get(...)` and ignore keys they do not know.
+        extra = getattr(self, "no_halt_extra", None)
+        if extra is not None:
+            try:
+                add = extra()
+                if isinstance(add, Mapping) and add:
+                    cand = dict(rec)
+                    for k, v in add.items():
+                        if str(k) not in cand:
+                            cand[str(k)] = v
+                    json.dumps(cand, sort_keys=True)
+                    rec = cand
+            except BaseException as exc:                       # noqa: BLE001
+                if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                    raise
         self.store.put(HALT_KEY, json.dumps(rec, sort_keys=True).encode())
         return rec
 

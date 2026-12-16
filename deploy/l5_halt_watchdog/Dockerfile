@@ -59,6 +59,12 @@ COPY src/__init__.py          src/__init__.py
 COPY src/pmus_auth.py         src/pmus_auth.py
 COPY src/l5_halt_gate.py      src/l5_halt_gate.py
 COPY src/l5_halt_server.py    src/l5_halt_server.py
+# BTC5m stop-after-window request: the carrier (default off) and the request
+# format shared with the lane. Stdlib only; neither can assert or clear a
+# halt, cancel or submit. The SIGNER (scripts/l5_btc5m_stop_sign.py) is
+# deliberately NOT copied.
+COPY src/l5_btc5m_stop_protocol.py src/l5_btc5m_stop_protocol.py
+COPY src/l5_btc5m_stop_channel.py src/l5_btc5m_stop_channel.py
 COPY src/l5_mandate_signature.py src/l5_mandate_signature.py
 # The owner's emergency-HALT marker verifier. Stdlib only, so this is
 # the whole import closure. The SIGNER (scripts/l5_emergency_halt_sign.py)
