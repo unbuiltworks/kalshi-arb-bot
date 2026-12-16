@@ -1,4 +1,15 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 04:40Z
+# Owner approval queue (consolidated) — updated 2026-12-16 04:56Z
+
+## Current state (2026-12-16 04:56Z) — btc5m-wwfix2-20261216-0515z ARMED for 05:15Z-07:15Z on 40edb0d5 (owner approval ~04:45Z); Sports locked
+
+- Owner approved 40edb0d540fdd219738e96e6f4d8ca8abf921ee9 conditional on a clean exact-SHA regression; same execution parameters and limits as the 04:00Z campaign.
+- Regression on 40edb0d5 (full): 43 failures = the base list, 0 new (28,525 passed).
+- Expired unsettled inventory in aggregate risk: the change touches only the unrelated-residual check; exposure and pending worst-case functions are unchanged and a seeded expired window raises both by its cost / unmatched cost while the recovery check passes.
+- Sequence: lane confirmed disarmed (04:45Z window NOT_ARMED), watchdog healthy, 0 open orders -> staged disarmed + commit switched (boot 04:49:51Z: watchdog ARM_OK, headroom ARM_OK 5.2301, stale stored state demoted and re-armed for the new campaign in the same boot, transport off) -> watchdog expiry 07:15Z confirmed in sweep 04:53Z -> armed 04:53Z (boot 04:54:38Z ARM_OK).
+- Ledger reconciliation before arming: publisher day figure 0.2301 = 0.3311 - 0.1010 (lane total of the stopped campaign); RESERVED, no alerts, zero CAMPAIGN_LEDGER_NOT_RECONCILED lines today.
+- Monitoring owed: consecutive-window execution, opening recovery, accumulation profitability, residual exposure. No strategy changes during the campaign.
+
+## (previous header) Owner approval queue (consolidated) — updated 2026-12-16 04:40Z
 
 ## Current state (2026-12-16 04:40Z) — all BTC5m trading DISARMED; residual-check fix 40edb0d5 awaiting owner approval; Sports locked
 
