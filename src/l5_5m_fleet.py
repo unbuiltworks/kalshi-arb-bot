@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import os
 import signal
+import time
 import subprocess
 import sys
 from typing import Dict, List
@@ -211,6 +212,19 @@ def _distinct(children: List[str], root: str) -> None:
                          "OSError(98)" % ",".join(sorted(ports)))
 
 
+def fleet_drain_s() -> float:
+    """Seconds pid 1 waits for its children after forwarding SIGTERM/SIGINT.
+
+    Default 400: below the 420 s Railway drain so this process exits on its
+    own before SIGKILL. Env L5_5M_FLEET_DRAIN_S overrides (0..3600).
+    """
+    try:
+        v = float(str(os.environ.get("L5_5M_FLEET_DRAIN_S") or "400").strip())
+    except ValueError:
+        return 400.0
+    return min(max(v, 0.0), 3600.0) if v == v else 400.0
+
+
 def main(argv: List[str] | None = None) -> int:
     children = fleet()
     root = os.environ.get(STATE_ROOT_ENV, "").strip() or DEFAULT_ROOT
@@ -234,16 +248,38 @@ def main(argv: List[str] | None = None) -> int:
             "series": REG.BY_STRATEGY[s].prefix,
             "coid_prefix": REG.BY_STRATEGY[s].coid_prefix}, flush=True)
 
+    stopping: Dict[str, float] = {}
+
     def _stop(signum, _frame):
+        # Forward the signal and KEEP RUNNING. This process is pid 1 of the
+        # container: if it exits, the container is torn down and every child
+        # is killed at once, so no child could ever finish its window-boundary
+        # stop. Observed live 2026-12-16 22:22Z: the old container was gone
+        # ~1 s after "Stopping Container" with no child drain line. The main
+        # loop below waits for the children (bounded by the drain budget)
+        # and only then exits 128+signum.
         for s, p in procs.items():
             if p.poll() is None:
                 p.send_signal(signum)
-        raise SystemExit(128 + int(signum))
+        stopping.setdefault("signum", float(signum))
+        stopping.setdefault("t0", time.monotonic())
 
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, _stop)
 
     while True:
+        if stopping:
+            alive = [s for s, p in procs.items() if p.poll() is None]
+            waited = time.monotonic() - stopping["t0"]
+            if not alive or waited > fleet_drain_s():
+                print("L5_5M_FLEET_STOP %s" % {
+                    "signum": int(stopping["signum"]), "waited_s": round(waited, 1),
+                    "children_alive": alive, "drain_budget_s": fleet_drain_s(),
+                    "action": "EXIT" if not alive else "EXIT_WITH_CHILDREN_ALIVE"},
+                    flush=True)
+                for s in alive:
+                    procs[s].kill()
+                return 128 + int(stopping["signum"])
         for s, p in procs.items():
             code = p.poll()
             if code is not None:
