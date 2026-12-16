@@ -1,4 +1,16 @@
-# Owner approval queue (consolidated) — updated 2026-12-16 03:45Z
+# Owner approval queue (consolidated) — updated 2026-12-16 04:40Z
+
+## Current state (2026-12-16 04:40Z) — all BTC5m trading DISARMED; residual-check fix 40edb0d5 awaiting owner approval; Sports locked
+
+- btc5m-wwfix-20261216-0400z (34d2c759) stopped on owner instruction: disarmed 04:24:19Z before the 04:25Z window, 0 open orders (watchdog sweep 04:30Z), every traded window venue-settled.
+- LIVE VENUE-SETTLED, 5 windows, after fees: 04:00Z -0.0800, 04:05Z +0.0078, 04:10Z -0.1900, 04:15Z +0.0550, 04:20Z +0.1062; total -0.1010. One taker order (04:00Z, fee 0.01, inside the window result). Publisher UTC-day figure 0.3311 -> 0.2301, equal to the lane total; reconciliation RESERVED, no alerts.
+- Balanced opening acquired in 4 of 5 windows: 04:00Z by taker recovery (pair all-in 1.06), 04:05Z by maker recovery (pair 1.07), 04:15Z maker 0.89, 04:20Z maker 0.85. 04:10Z stayed one-legged.
+- Defect (04:10Z): opening taker recovery refused UNRELATED_RESIDUAL:UNMATCHED_ELSEWHERE while the lane's own 04:05Z window was only awaiting settlement; by the time it cleared the light side was above the cap.
+- Fix on dev/l5-btc5m-completion-payoff @ 40edb0d540fdd219738e96e6f4d8ca8abf921ee9 (NOT deployed): the seed opening recovery skips a pending market of this lane's own ledger whose window ended before the current one began. Open orders elsewhere, unexpired or unreadable markets, and all other taker paths keep the strict check; unsettled inventory still counts in every dollar limit. 12 consecutive-window tests added; 187 focused tests pass; full regression in progress.
+- 04:00Z complements: UP ran 0.81 -> 0.91 in 14 s and 0.97 by 51 s; the post-only UP complements (0.79, 0.73) sat below a rising bid and were never reached, while the DOWN adds (0.08, 0.06) filled on the falling side. Cost of the unmatched adds 0.05 of the -0.08. No code change proposed.
+- Next package built offline (nothing staged): btc5m-wwfix2-20261216-0515z, 05:15Z-07:15Z, same approved terms (cap 1.15, allowance 0.08, 20 s or 3 ticks, one taker order, completion payoff ON); READY, no blockers; dollar limits byte-identical; differs from tonight's set only in campaign identity and expiry documents. Needs owner approval for 40edb0d5.
+
+## (previous header) Owner approval queue (consolidated) — updated 2026-12-16 03:45Z
 
 ## Current state (2026-12-16 03:45Z) — btc5m-wwfix-20261216-0400z ARMED for 04:00Z-06:00Z on 34d2c759 (owner approval ~03:28Z); Sports locked
 
