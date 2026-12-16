@@ -55,6 +55,15 @@ def test_recovery_flags_emit_switch_and_grant_and_validate():
         assert _env(p)[k] == _env(base)[k]
 
 
+def test_half_cent_allowance_accepted():
+    p = _pkg(ww_open_taker_pair_cap="1.15", ww_open_taker_max_loss_usd="0.075")
+    assert p["L5_BTC5M_WW_OPEN_TAKER_MAX_LOSS_USD"] == "0.075"
+    assert PKG.validate(p, **VKW) == []
+    cfg = PKG.X.ww_open_taker_cfg(p)
+    assert str(cfg["open_recovery_max_loss_usd"]) == "0.075"
+    assert str(cfg["fallback_max_loss_usd"]) == "0.075"
+
+
 def test_completion_payoff_alone_stays_maker_only():
     p = _pkg(ww_completion_payoff="ACCUMULATION")
     assert _env(p)["taker_allowed"] is False
@@ -66,7 +75,7 @@ def test_completion_payoff_alone_stays_maker_only():
     dict(ww_open_taker_max_loss_usd="0.08"),
     dict(ww_open_taker_pair_cap="1.21", ww_open_taker_max_loss_usd="0.08"),
     dict(ww_open_taker_pair_cap="1.15", ww_open_taker_max_loss_usd="0.11"),
-    dict(ww_open_taker_pair_cap="1.15", ww_open_taker_max_loss_usd="0.075"),
+    dict(ww_open_taker_pair_cap="1.15", ww_open_taker_max_loss_usd="0.073"),
     dict(ww_open_taker_wait_s="20"),
     dict(ww_open_taker_pair_cap="1.15", ww_open_taker_max_loss_usd="0.08",
          maker_hybrid=True),

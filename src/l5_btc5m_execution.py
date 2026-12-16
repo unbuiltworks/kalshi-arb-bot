@@ -2221,7 +2221,7 @@ TAKER_OPEN_COMPLETE_REASON = "TAKER_OPEN_COMPLETE"
 #:       average (incl. fees) + light limit + the leg's worst taker fee per
 #:       share (coef max(venue, 0.11), rounded UP per order) <= this. A
 #:       value above 1.00 is a bounded opening cost, not a profit rule.
-#:   L5_BTC5M_WW_OPEN_TAKER_MAX_LOSS_USD  (0, 0.10], cent grid: the opening
+#:   L5_BTC5M_WW_OPEN_TAKER_MAX_LOSS_USD  (0, 0.10], half-cent grid: the opening
 #:       priced on actual fills may lose no more than this, and never more
 #:       than the window's remaining loss / unmatched room (unchanged).
 #: Optional: _WAIT_S (default 20, 0..240: seconds after the heavy side's
@@ -2254,7 +2254,7 @@ def ww_open_taker_cfg(env: Optional[Mapping[str, str]] = None) -> Any:
     if (cap is None or cap % CENT
             or not D("0.80") <= cap <= WW_OPEN_TAKER_CAP_MAX):
         return MH.INVALID
-    if (loss is None or loss % CENT
+    if (loss is None or loss % D("0.005")       # half-cent grid (0.075)
             or not ZERO < loss <= WW_OPEN_TAKER_LOSS_MAX):
         return MH.INVALID
     ints = {}
