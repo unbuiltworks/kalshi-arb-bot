@@ -1693,6 +1693,12 @@ def open_offset_arm(market: Any) -> Dict[str, Any]:
 
 ADAPTIVE_COMPLETION_ENV = "L5_BTC5M_ADAPTIVE_COMPLETION"
 AC_LOSS_BUDGET_ENV = "L5_BTC5M_AC_LOSS_BUDGET_USD"
+#: FILL REASSESS (candidate 2026-12-16; exact "ON", default unset = nothing
+#: changes): see Btc5mExecutor._fill_reassess_ok.
+FILL_REASSESS_ENV = "L5_BTC5M_WW_FILL_REASSESS"
+#: ACCUMULATION SPLIT (log only; exact "ON", default unset = the settlement
+#: record has no such key): see src/l5_btc5m_accum_split.py.
+ACCUM_SPLIT_ENV = "L5_BTC5M_ACCUM_SPLIT_LOG"
 AC_MIN_DWELL_ENV = "L5_BTC5M_AC_MIN_DWELL_S"
 AC_EV_MARGIN_ENV = "L5_BTC5M_AC_EV_MARGIN_USD"
 
@@ -9670,6 +9676,33 @@ class Btc5mExecutor:
             return False
         return bool(self._ledger_ok) and not self.halted_reason
 
+    def _fill_reassess_ok(self, sc: Mapping[str, Any],
+                          report: Mapping[str, Any], market: str) -> bool:
+        """FILL REASSESS (FILL_REASSESS_ENV=ON only; unset -> False before
+        anything is read). The same single re-entry as the same-cycle
+        replace, for the one case that rule leaves to the next step: every
+        cancel of the pass was confirmed terminal by its exact-id re-read
+        AND such a re-read booked a fill. The fill is then already in the
+        durable ledger, so the set is re-proposed at once on that state
+        (complement the new lot / re-rank the two places) through
+        `_winwin_same_cycle`: halt refresh, ledger save, reservation sync,
+        then the whole normal step with every check and `_place`. Only once
+        the opening pair is established (the opening and its taker fallback
+        keep their own timing), never on a re-entry, never with an
+        unhealthy ledger or a halt."""
+        if (os.environ.get(FILL_REASSESS_ENV) or "").strip() != "ON":
+            return False
+        if getattr(self, "_c6_reentered", False):
+            return False
+        if not sc.get("ok") or len(report["fills"]) <= sc.get("fills0", 0):
+            return False
+        if not self._ledger_ok or self.halted_reason:
+            return False
+        inv = self._ledger["inventory"].get(market) or {}
+        q = [(_dec((inv.get(s_) or {}).get("qty", "0")) or ZERO)
+             for s_ in C.SIDES]
+        return min(q) > ZERO
+
     def _winwin_same_cycle(self, market: str, now: Optional[dt.datetime],
                            t_in_window_s: Any,
                            report: Dict[str, Any],
@@ -10266,7 +10299,15 @@ class Btc5mExecutor:
             rem = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty")) or ZERO)
             hit = next((w for w in left if w["side"] == r.get("side")
                         and w["price"] == _dec(r.get("price"))
-                        and rem <= w["qty"]), None)
+                        and rem <= w["qty"]
+                        #: PAYOFF-RANKED SLOTS (key absent unless that
+                        #: switch is on): a restored whole complement is
+                        #: not stood in for by a smaller resting rung at
+                        #: the same price; the rung is withdrawn by exact
+                        #: id and the complement placed after confirmation
+                        and not (w.get("payoff_slot")
+                                 and w["qty"] - rem >= cfg["min_qty"])),
+                       None)
             if hit is None and _mt and not r.get("cancel_requested"):
                 #: C6 REPRICE GUARD (default off): a raise of fewer than n
                 #: ticks keeps the cheaper, already-checked resting order
@@ -10339,7 +10380,8 @@ class Btc5mExecutor:
             #: or, with L5_BTC5M_SAME_CYCLE_REPLACE=ON and every cancel of
             #: this pass confirmed terminal by its exact-id re-read with no
             #: fill, in this same cycle on a fully re-derived state
-            if want and self._same_cycle_ok(_sc, report):
+            if want and (self._same_cycle_ok(_sc, report)
+                         or self._fill_reassess_ok(_sc, report, market)):
                 self._winwin_same_cycle(market, now, t_in_window_s,
                                         report, tr)
             return
@@ -10852,6 +10894,35 @@ class Btc5mExecutor:
                   others_held_usd=None if others is None else _s(others))
         return cap, None, ev
 
+    def _accum_split(self, market: str, up_won: Any) -> Any:
+        """ACCUMULATION SPLIT for the settlement record (ACCUM_SPLIT_ENV=ON
+        only; unset -> None and the record has no such key). Reporting
+        only, from the durable order rows; a failure is reported, never
+        raised."""
+        if (os.environ.get(ACCUM_SPLIT_ENV) or "").strip() != "ON":
+            return None
+        try:
+            from src import l5_btc5m_accum_split as AS
+            from src import l5_btc5m_winwin_seed as WW
+            cfg = WW.config()
+            oq = (WW.SIZE_STATE.get("open_qty")
+                  or (cfg["add_qty"] if isinstance(cfg, dict) else None))
+            coef = taker_fee_coef_floor() or D("0.11")
+            lots = []
+            for c_, r in sorted(self._ledger["orders"].items()):
+                if r.get("market") != market or r.get("side") not in C.SIDES:
+                    continue
+                q = _dec(r.get("filled_qty")) or ZERO
+                if q <= 0:
+                    continue
+                lots.append({"id": c_, "side": r["side"], "qty": q,
+                             "cost": _dec(r.get("filled_cost")) or ZERO,
+                             "fee": booked_order_fee(r, q, coef),
+                             "t": str(r.get("created_at") or "")})
+            return AS.split(lots, up_won, oq)
+        except Exception as exc:                               # noqa: BLE001
+            return {"ok": False, "reason": type(exc).__name__}
+
     def _winwin_cheap_ladder(self, market: str, want: List[Dict[str, Any]],
                              st_: Dict[str, Any], pend: List[Any],
                              own: List[Any], mine: List[Any],
@@ -10899,6 +10970,35 @@ class Btc5mExecutor:
         pl = _MH().pair_ledger(self._mh_lots(market))
         _bk = (dict(self._step_book) if isinstance(
             getattr(self, "_step_book", None), Mapping) else None)
+        _ps = WW.payoff_slots_config()
+        if _ps is not None:
+            #: PAYOFF-RANKED SLOTS (WW.PAYOFF_SLOTS_ENV, default unset: this
+            #: branch is not entered). The ladder's result, then the one
+            #: payoff evaluation on the same ledger and whole-set check.
+            out, ltr = WW.cheap_ladder(
+                want=want, qty=qty, cost=cost, own=own, book=_bk,
+                t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
+                open_lots=pl["open_lots"], fits=fits, cl=cl)
+            if lot_ceiling is not None:
+                out, ctr = WW.lot_complement(
+                    want=out, qty=qty, own=own, book=_bk, cfg=cfg, fee=f,
+                    open_lots=pl["open_lots"], fits=fits, ceiling=lot_ceiling)
+                ltr = dict(ltr, lot_complement=ctr)
+            if _ps == WW.INVALID:
+                return out, dict(ltr, payoff_slots={
+                    "on": False, "why": "PARAMS_INVALID_OFF"})
+            try:
+                out2, ptr = WW.payoff_slots(
+                    want=want, out=out, qty=qty, cost=cost, pending=pend,
+                    own=own, book=_bk, t_in_window_s=t_in_window_s, cfg=cfg,
+                    fee=f, slots=slots, open_lots=pl["open_lots"],
+                    pairs=pl["pairs"], fits=fits, ps=_ps,
+                    lot_ceiling=lot_ceiling)
+            except Exception as exc:                           # noqa: BLE001
+                #: fail to the ladder's own result, never to something new
+                out2, ptr = out, {"on": True, "why": "ERROR_UNCHANGED",
+                                  "error": type(exc).__name__}
+            return out2, dict(ltr, payoff_slots=ptr)
         if lot_ceiling is not None:
             #: LOT-PRICED COMPLEMENT (WW.LOT_COMPLEMENT_ENV): same whole-set
             #: check, same ledger, applied to the ladder's result
@@ -11184,8 +11284,10 @@ class Btc5mExecutor:
                 for k, v in attribution.items()}
         except Exception as exc:                               # noqa: BLE001
             attribution = {"ok": False, "reason": type(exc).__name__}
+        _acc = self._accum_split(market, up_won)
         return {"market": market, "up_won": up_won, "matched_qty": matched,
                 "attribution": attribution,
+                **({} if _acc is None else {"accum_split": _acc}),
                 "pair_cost": pair, "residual_side": residual_side,
                 "residual_qty": residual, "cost_total": cost,
                 "redemption_total": redemption,

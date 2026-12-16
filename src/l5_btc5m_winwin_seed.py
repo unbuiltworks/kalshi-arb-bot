@@ -707,6 +707,213 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
     return (keep + base) if fits(keep + base) else keep, tr
 
 
+#: PAYOFF-RANKED SLOTS (candidate 2026-12-16; default unset = this function is never called and nothing
+#: changes). L5_BTC5M_WW_PAYOFF_SLOTS = "ON" (defaults) or a JSON object of the keys of PAYOFF_SLOTS_DEFAULT;
+#: only with the cheap-side ladder on. ONE evaluation admits and ranks the orders that take the (unchanged)
+#: live-order places: for every candidate -- the ladder's result plus a COMPLEMENT / COMPLETE of the
+#: controller's own proposal that the ladder replaced by rungs (lot-priced when that switch is set) -- the
+#: value of its fill on top of the WHOLE inventory (pair ledger's unmatched lots, both settlement outcomes,
+#: all-in cost incl. fee):
+#:   * the part that pairs with a still-unmatched lot of the other side: locked = q_c * (1 - p - fee - unit
+#:     cost of those lots). Certain once filled; no future fill is assumed.
+#:   * the rest is NEW EXPOSURE and is valued twice, never as if its complement were guaranteed:
+#:       - complement assumed: q_n * (1 - (p + fee) - (c + fee)), c = min(ceiling - fee - (p + fee), the
+#:         other side's bid projected to the moment this bid fills);
+#:       - no complement at all: expected -q_n * (fee + adverse_ticks), worst case -q_n * (p + fee);
+#:     weighted by an explicit, conservative complement probability
+#:       pi = complement_fill * max(0, 1 - gap / max_gap_ticks) * min(1, time left to last_add / time_ref_s)
+#:            * max(0, 1 - backlog_gap / max_gap_ticks)
+#:     gap = ticks the other side's bid must fall for that complement to rest at the touch; backlog_gap = the
+#:     same for the unmatched lots ALREADY held on this side (inventory that cannot be complemented now is not
+#:     added to). These numbers are stated assumptions, not fitted to anything.
+#: New exposure is admitted only when its weighted value >= min_ev_usd (an order is cut to its pairing part,
+#: or dropped); it MAY lower the worst case -- the bound on the no-complement loss is the caller's unchanged
+#: whole-set check (`fits`: exposure cap, any-subset limits, retention / loss-opening budget, ladder guard),
+#: plus, only when base_usd / locked_frac are given, at-risk cost of unmatched inventory per side <=
+#: base_usd + locked_frac * locked matched profit. Places are taken in this order: orders that only pair
+#: held unmatched inventory at no loss (nearest the touch first, then the larger locked value), then the
+#: rest by value. A complement is thus ranked ahead of a new rung, never a veto of it. The rule
+#: only drops, shrinks, reorders, or restores the controller's own complement; every set it returns passes
+#: `fits`, and when the ladder's own result does not pass it that result is returned untouched.
+PAYOFF_SLOTS_ENV = "L5_BTC5M_WW_PAYOFF_SLOTS"
+PAYOFF_SLOTS_DEFAULT = {"complement_fill": D("0.6"), "max_gap_ticks": D("8"), "time_ref_s": D("90"),
+                        "adverse_ticks": D("1"), "ceiling": D("0.98"), "min_ev_usd": ZERO,
+                        "base_usd": None, "locked_frac": None}
+_PS_BOUNDS = {"complement_fill": (ZERO, ONE), "max_gap_ticks": (ONE, D("50")), "time_ref_s": (ONE, D("300")),
+              "adverse_ticks": (ZERO, D("20")), "ceiling": (D("0.90"), D("0.99")),
+              "min_ev_usd": (D("-0.05"), D("0.05")), "base_usd": (ZERO, D("2")), "locked_frac": (ZERO, ONE)}
+
+
+def payoff_slots_config(env=None):
+    """None when unset (off); INVALID when unreadable (off, traced); else the validated parameters."""
+    raw = ((os.environ if env is None else env).get(PAYOFF_SLOTS_ENV) or "").strip()
+    if not raw:
+        return None
+    out = dict(PAYOFF_SLOTS_DEFAULT)
+    if raw == "ON":
+        return out
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        return INVALID
+    if not isinstance(doc, dict) or set(doc) - set(out):
+        return INVALID
+    for k, v in doc.items():
+        if v is None and k in ("base_usd", "locked_frac"):
+            out[k] = None
+            continue
+        v = None if isinstance(v, bool) else _d(v)
+        lo, hi = _PS_BOUNDS[k]
+        if v is None or not lo <= v <= hi:
+            return INVALID
+        out[k] = v
+    return out
+
+
+def payoff_slots(*, want, out, qty, cost, pending, own, book, t_in_window_s, cfg, fee, slots, open_lots,
+                 pairs, fits, ps, lot_ceiling=None):
+    """(orders, trace). `want` = the controller's proposal before the ladder; `out` = the ladder's result
+    (returned unchanged whenever the rule does not apply or changes nothing); `pending` = outstanding orders
+    that are not this mode's; `pairs` = the pair ledger's matched pairs; `fits` = the caller's whole-set check."""
+    tr = {"on": True}
+    t = _d(t_in_window_s)
+    b = {s: bid_of(s, book) for s in SIDES}
+    if t is None or b[UP] is None:
+        tr["why"] = "BOOK_OR_TIME_UNREADABLE"
+        return out, tr
+    if min(qty[UP], qty[DOWN]) < cfg["add_qty"]:
+        tr["why"] = "OPENING_NOT_ESTABLISHED"
+        return out, tr
+    if not out and not want:
+        tr["why"] = "NOTHING_PROPOSED"
+        return out, tr
+    if out and not fits(out):
+        tr["why"] = "BASELINE_NOT_FIT_UNCHANGED"
+        return out, tr
+    ceiling = lot_ceiling if lot_ceiling is not None else ps["ceiling"]
+    un = {s: [(q_, u_) for q_, u_ in ((open_lots or {}).get(s) or []) if q_ > 0] for s in SIDES}
+    uq = {s: sum((q_ for q_, _ in un[s]), ZERO) for s in SIDES}
+    ucost = {s: sum((q_ * u_ for q_, u_ in un[s]), ZERO) for s in SIDES}
+    unit = {s: (ucost[s] / uq[s] if uq[s] > 0 else None) for s in SIDES}
+    locked = sum(((ONE - p_["cost_per_pair"]) * p_["qty"] for p_ in (pairs or [])), ZERO)
+    tf = min(ONE, max(ZERO, (cfg["last_add_s"] - t) / ps["time_ref_s"]))
+    mg = ps["max_gap_ticks"]
+    back = {}
+    for s in SIDES:
+        o = DOWN if s == UP else UP
+        g = ZERO
+        if uq[s] >= cfg["min_qty"]:
+            g = max(ZERO, b[o] - _cent(ceiling - fee - unit[s])) / TICK
+        back[s] = g
+    budget = None
+    if ps["base_usd"] is not None or ps["locked_frac"] is not None:
+        budget = (ps["base_usd"] or ZERO) + (ps["locked_frac"] or ZERO) * max(ZERO, locked)
+    f4 = lambda x: str(x.quantize(D("0.0001")))        # noqa: E731
+    tr.update(ceiling=str(ceiling), time_factor=f4(tf), locked_matched_usd=f4(locked),
+              unmatched={s: {"qty": str(uq[s]), "cost": f4(ucost[s]), "backlog_gap_ticks": str(back[s])}
+                         for s in SIDES},
+              budget_usd=None if budget is None else f4(budget),
+              payoff_now={s: f4(v) for s, v in payoffs(qty, cost).items()})
+    rest = {(sd, p_) for sd, q_, p_ in (own or []) if p_ is not None and q_ > 0}
+    cands = [dict(w) for w in out]
+    for w in want:
+        #: the controller's own complement that the ladder replaced by rungs on its side
+        if w.get("kind") not in LOT_COMPLEMENT_KINDS or any(
+                x["side"] == w["side"] and x.get("kind") in LOT_COMPLEMENT_KINDS for x in out):
+            continue
+        o = DOWN if w["side"] == UP else UP
+        if uq[o] < cfg["min_qty"]:
+            continue
+        c = dict(w)
+        if lot_ceiling is not None:
+            c = lot_complement(want=[c], qty=qty, own=own, book=book, cfg=cfg, fee=fee, open_lots=open_lots,
+                               fits=lambda _o: True, ceiling=lot_ceiling)[0][0]
+        c = dict(c, qty=min(c["qty"], _q(uq[o])), post_only=True, payoff_slot="CONTROLLER_COMPLEMENT")
+        #: restored only as a pair at or under 1 all-in (never a complement that locks a loss)
+        if c["qty"] >= cfg["min_qty"] and TICK <= c["price"] <= b[c["side"]] \
+                and c["price"] + fee + unit[o] <= ONE:
+            cands.append(c)
+
+    def value(c, rem):
+        s = c["side"]
+        o = DOWN if s == UP else UP
+        q, p = c["qty"], c["price"]
+        qc = min(q, _q(rem[o]))
+        qn = q - qc
+        lock = qc * (ONE - p - fee - unit[o]) if qc > 0 else ZERO
+        ev = {"side": s, "price": str(p), "qty": str(q), "pairs_qty": str(qc), "new_qty": str(qn),
+              "locked_usd": f4(lock)}
+        new = ZERO
+        if qn > 0:
+            proj = min(D("0.99"), b[o] + max(ZERO, b[s] - p))
+            cap = _cent(ceiling - fee - (p + fee))
+            cpx = min(cap, proj)
+            gap = max(ZERO, proj - cap) / TICK
+            pi = ZERO if cpx < TICK else (ps["complement_fill"] * max(ZERO, ONE - gap / mg) * tf
+                                          * max(ZERO, ONE - back[s] / mg))
+            with_c = qn * (ONE - (p + fee) - (cpx + fee)) if cpx >= TICK else ZERO
+            none_e = -qn * (fee + ps["adverse_ticks"] * TICK)
+            worst = -qn * (p + fee)
+            new = pi * with_c + (ONE - pi) * none_e
+            ev.update(complement_px=str(cpx), gap_ticks=str(gap), complement_prob=f4(pi),
+                      value_complement_assumed_usd=f4(with_c), value_no_complement_expected_usd=f4(none_e),
+                      value_no_complement_worst_usd=f4(worst), new_exposure_value_usd=f4(new))
+        ev["value_usd"] = f4(lock + new)
+        return qc, qn, lock, new, ev
+
+    sel, evs, dropped = [], [], []
+    rem = dict(uq)
+    risk = dict(ucost)                  # at-risk all-in cost of unmatched inventory per side, held + selected
+    left = list(cands)
+    while left and len(sel) < int(slots):
+        scored = []
+        for c in left:
+            qc, qn, lock, new, ev = value(c, rem)
+            why = None
+            if qn > 0:
+                slack = qn * TICK / 2 if (c["side"], c["price"]) in rest else ZERO      # no flicker at the line
+                if new < ps["min_ev_usd"] - slack:
+                    why = "NEW_EXPOSURE_VALUE"
+                elif budget is not None and risk[c["side"]] + qn * (c["price"] + fee) > budget:
+                    why = "PROFIT_BUDGET"
+            if why is not None:
+                #: cut to the part that pairs with held unmatched inventory, or drop
+                if qc >= cfg["min_qty"]:
+                    c = dict(c, qty=qc, payoff_cut=why)
+                    qc, qn, lock, new, ev = value(c, rem)
+                else:
+                    dropped.append(dict(ev, why=why))
+                    continue
+            pure = qn == 0 and lock >= 0
+            scored.append((1 if pure else 0, c["price"] if pure else ZERO, lock + new, c, qc, qn, ev))
+        if not scored:
+            break
+        scored.sort(key=lambda x: x[:3], reverse=True)
+        _, _, _, c, qc, qn, ev = scored[0]
+        left = [x for x in left if not (x["side"] == c["side"] and x["price"] == c["price"])]
+        if not fits(sel + [c]):
+            dropped.append(dict(ev, why="DOES_NOT_FIT"))
+            continue
+        s = c["side"]
+        rem[DOWN if s == UP else UP] -= qc
+        risk[s] += qn * (c["price"] + fee)
+        if c.get("kind") == "LADDER_RUNG":
+            c = dict(c, **{"class": "COMPLEMENT" if qn == 0 else "NEW_EXPOSURE"})
+        sel.append(c)
+        evs.append(ev)
+    key = lambda ws: sorted((w["side"], w["price"], w["qty"]) for w in ws)      # noqa: E731
+    af = all_fill(qty, cost, list(pending) + [(w["side"], w["qty"], w["price"], w["qty"] * fee) for w in sel])
+    tr.update(selected=evs, dropped=dropped, payoff_all_fill={s: f4(v) for s, v in af.items()})
+    if key(sel) == key(out):
+        tr["why"] = "UNCHANGED"
+        return out, tr
+    if sel and not fits(sel):          # cannot happen (checked as built); never return an unchecked set
+        tr["why"] = "RESULT_NOT_FIT_UNCHANGED"
+        return out, tr
+    tr["why"] = "OK"
+    return sel, tr
+
+
 def set_reserve_ok(*, qty, cost, pending, fills, cfg):
     """TWO-SIDED (post-pair accumulation) form of `reserve_breach`: the any-subset reserved floor of ALL
     outstanding orders (`pending` must include the proposed set) must stay >= min(threshold, current filled
