@@ -844,6 +844,12 @@ def payoff_slots(*, want, out, qty, cost, pending, own, book, t_in_window_s, cfg
             c = lot_complement(want=[c], qty=qty, own=own, book=book, cfg=cfg, fee=fee, open_lots=open_lots,
                                fits=lambda _o: True, ceiling=lot_ceiling)[0][0]
         c = dict(c, qty=min(c["qty"], _q(uq[o])), post_only=True, payoff_slot="CONTROLLER_COMPLEMENT")
+        #: not restored when an order of the ladder's result, at the same or a higher price, already pairs at
+        #: least that much held unmatched inventory: the smaller complement would only take that order's
+        #: place (one order per price), i.e. withdraw a resting order for one that pairs no more
+        if any(x["side"] == c["side"] and x["price"] >= c["price"] and min(x["qty"], _q(uq[o])) >= c["qty"]
+               for x in out):
+            continue
         #: restored only as a pair at or under 1 all-in (never a complement that locks a loss)
         if c["qty"] >= cfg["min_qty"] and TICK <= c["price"] <= b[c["side"]] \
                 and c["price"] + fee + unit[o] <= ONE:
