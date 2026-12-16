@@ -6777,17 +6777,33 @@ class Btc5mExecutor:
         return [(c_, r) for c_, r in sorted(self._ledger["orders"].items())
                 if r.get("market") == market]
 
-    def _taker_open_residual(self, market: str) -> Optional[str]:
+    def _taker_open_residual(self, market: str,
+                             own_expired_ok: bool = False) -> Optional[str]:
         """Unrelated residual exposure: an open order of ours in another
-        market, or an unsettled other market holding unmatched shares."""
+        market, or an unsettled other market holding unmatched shares.
+
+        `own_expired_ok` (the SEED opening recovery only): a market of this
+        lane's own ledger whose 5-minute window ENDED before `market`'s
+        began and that only awaits venue settlement is not "unrelated
+        active exposure" -- nothing can be traded there any more. It keeps
+        counting in every dollar limit (its reservation is released only
+        at settlement; campaign/daily loss book it at settlement). An open
+        order elsewhere, a market that has not expired, and a slug whose
+        window cannot be read still refuse."""
         for r in self._ledger["orders"].values():
             if r.get("market") != market and r.get("state") in OPEN:
                 return "OPEN_ORDER_ELSEWHERE"
+        cur = HX.slug_window_start(market) if own_expired_ok else None
         for m in self.pending_settlement():
             if str(m) == str(market):
                 continue
             inv = self.inventory(m)
             if abs(inv[C.UP]["qty"] - inv[C.DOWN]["qty"]) >= MIN_QTY:
+                if cur is not None:
+                    st = HX.slug_window_start(m)
+                    if (st is not None and st + dt.timedelta(
+                            seconds=300) <= cur):
+                        continue
                 return "UNMATCHED_ELSEWHERE"
         return None
 
@@ -8096,7 +8112,8 @@ class Btc5mExecutor:
         if attempts >= 1 + mcfg["fallback_retries"]:
             return out("HANDED_OVER:RETRIES_EXHAUSTED")
         try:
-            res_why = self._taker_open_residual(market)
+            res_why = self._taker_open_residual(
+                market, own_expired_ok=bool(mcfg.get("seed_open_recovery")))
         except Exception as exc:                               # noqa: BLE001
             res_why = "UNREADABLE:%s" % type(exc).__name__
         if res_why:
