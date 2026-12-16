@@ -938,3 +938,16 @@ Everything else differs only by campaign identity and time window. Limits file a
 **Hypothetical/simulated and historical evidence only:** earlier patient campaigns averaged pair cost 0.87–0.89 but left 13–27% of openings one-sided, and those one-sided windows lost. Not proven profitable.
 
 **Opening-study conclusions (hypothetical sims):** predetermined opening prices deprioritised; pre-window trading not supported by the venue (closed).
+
+## 2026-12-16 18:56Z — patient-opening campaign ARMED (owner-approved)
+
+Owner approved in their own words: apply the patient-opening configuration on c7559a1258779a7dfb8e33b33f5047bb115f9be9 and arm `btc5m-wwpatient-20261216-1910z` for 19:10Z–21:10Z (30 s maker recovery wait, 20-tick move trigger, accumulation-only payoff completion, matching watchdog expiry; everything else unchanged).
+
+Sequence executed:
+- 18:46:26Z lane variables staged disarmed; boot 18:47:23Z on c7559a12, preflight PASSED, only disarm/before-start blockers.
+- 18:52:16Z watchdog hard expiry set to 21:10Z (lane disarmed, clear of a boundary); 18:53:56Z sweep: expiry 21:10Z, 0 open orders, registries OK, not halted.
+- 18:54Z arm settings applied; 18:55:21Z `armed:true`, pre-arm watchdog ARM_OK, pre-arm headroom ARM_OK ($3.9478, daily limit binding). Remaining blocker is only "window before authorized start" until 19:10Z.
+
+Reporting: every six windows — opening acquisition cost, maker/maker and maker/taker completion, unmatched inventory, accumulation result, venue-settled net.
+
+Owner also asked for a window-boundary stop that does not depend on Railway restart timing: offline build started on `dev/l5-btc5m-boundary-stop` (default-off; nothing deployed).
