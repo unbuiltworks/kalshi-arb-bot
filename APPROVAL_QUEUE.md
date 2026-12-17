@@ -1,5 +1,18 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-17 03:25Z) — btc5m-p1x6-20261217-0315z ARMED on dd6c287d (owner-approved, 03:15–03:45Z, running); five-contract package awaiting owner decision; Sports locked
+
+- 0315z arming: the watchdog hard expiry is 03:45Z and passed its pre-arm check (ARM_OK). Headroom check ARM_OK at $4.56. Preflight PASSED at 03:15:04Z with no readiness blockers and transport armed.
+- **Five contracts per side, six windows.** dd6c287d cannot carry the owner's conditions. Without a stage table the generator caps campaign loss at 2.00, exposure at 2.00 and recovery at 0.10; with one, its stage-5 table is fixed at 24 / 28.80. Proposed release **2033a4a5f4119d417f86ac87ca0fcc3bfd7c3a7e** (`dev/l5-btc5m-p5-accum`) is dd6c287d with only the stage-5 limits table changed:
+  - unmatched = window loss 3.00
+  - side 4.00
+  - gross exposure 7.50
+  - recovery 0.40 (0.08 per contract)
+  - campaign loss 3.00
+  - lane daily 10.50
+  Account-wide limits are unchanged (worst-case exposure 3.00, daily halt 5). The stop rule is unchanged (3 consecutive windows each losing more than 0.15).
+- Earliest start is 04:30Z (fallback 04:45Z), after the 1x campaign stops and 2033a4a is deployed disarmed and verified. This needs owner approval for both the deploy and the arming of that exact SHA. Branch `dev/l5-btc5m-p5-min` (4c353b5) is superseded.
+
 ## Current state (2026-12-17 02:35Z) — btc5m-p1x6-20261217-0145z COMPLETE (+$0.0046 venue-settled); lane DISARMED on dd6c287d; next 1x6 package (03:15Z) awaiting owner approval; 5x6 package built offline only; Sports locked
 
 **Release.** dd6c287d307ed6904c562c4bc07312bbd9fde2c6 (branch `dev/l5-btc5m-patient-1x`). It is 8575551e0 plus one Dockerfile COPY line for `src/l5_btc5m_stage_limits.py`; the 8575551e0 disarmed boot failed closed with ImportError. Deployment-specific tests pass 809/809. In the full regression on 8575551e0, the only new failures not explained by the Dockerfile line, two load flakes or environment artifacts were none.
