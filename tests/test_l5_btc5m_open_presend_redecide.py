@@ -150,20 +150,34 @@ class Script:
     books in order, then the current decision book. After the two pre-send
     reads of a decision, the next scripted decision book becomes current."""
 
-    def __init__(self, decisions, presend):
+    def __init__(self, decisions, presend, redecide=None, rd_shares=None):
         self.decisions, self.presend = list(decisions), list(presend)
         self.cur = self.decisions.pop(0)
         self.events = []
         self.venue_calls = []
         self._since = 0
+        #: the FULL re-decide read (socket snapshot): by default the last
+        #: fresh pre-send book; `redecide` scripts it explicitly, and
+        #: `rd_shares` = {snapshot key: value} overrides its socket fields
+        #: (sizes, stream age, ...)
+        self.redecide = list(redecide or ())
+        self.rd_shares = rd_shares
+        self._last_presend = None
+        self._rd = None
 
     def path(self, t):
-        return {"bid": self.cur[0], "ask": self.cur[1], "age_s": 0.1}
+        q = self._rd if self._rd is not None else self.cur
+        return {"bid": q[0], "ask": q[1], "age_s": 0.1}
 
     def wire(self, sim, mp):
         real = RUN.SAFE.verified_auth_quote
 
         def vq(depth, public=None, **kw):
+            if public is not None and self._rd is not None:
+                r = real(depth, public=public, **kw)
+                self.events.append(("redecide_read", sim.clock(),
+                                    r.get("bid"), r.get("ask")))
+                return r
             if public is not None:
                 r = real(depth, public=public, **kw)
                 self._since = 0
@@ -172,6 +186,7 @@ class Script:
                 return r
             r = dict(real(depth, **kw))
             q = self.presend.pop(0) if self.presend else self.cur
+            self._last_presend = q
             if r.get("ok"):
                 r["bid"], r["ask"] = q
             self.events.append(("presend", sim.clock(), r.get("bid"),
@@ -181,6 +196,28 @@ class Script:
                 self.cur = self.decisions.pop(0)
             return r
         mp.setattr(RUN.SAFE, "verified_auth_quote", vq)
+        real_rb = RUN.open_redecide_book
+
+        def rb(sess):
+            self._rd = (self.redecide.pop(0) if self.redecide
+                        else self._last_presend)
+            real_bd = sess.book_depth
+            ov = dict(self.rd_shares or {})
+            if ov:
+                def bd():
+                    d = dict(real_bd())
+                    d.update(ov)
+                    return d
+                sess.book_depth = bd
+            try:
+                got = real_rb(sess)
+                self.events.append(("redecide_book", sim.clock(), got))
+                return got
+            finally:
+                self._rd = None
+                if ov:
+                    del sess.book_depth
+        mp.setattr(RUN, "open_redecide_book", rb)
         sub = sim.venue.submit
 
         def submit(intent):
@@ -232,8 +269,9 @@ def summary(sim):
     return out
 
 
-def run(tmp_path, mp, *, flag, decisions, presend, **kw):
-    sc = Script(decisions, presend)
+def run(tmp_path, mp, *, flag, decisions, presend, redecide=None,
+        rd_shares=None, **kw):
+    sc = Script(decisions, presend, redecide=redecide, rd_shares=rd_shares)
     sim = _sim(tmp_path, mp, sc.path, flag=flag, **kw)
     sc.wire(sim, mp)
     srr = {}
@@ -364,7 +402,9 @@ def test_flag_on_without_recompute_state_is_never_taken(tmp_path,
     ab = aborted(sim)
     assert len(ab) == 2
     rd = [s_["open_redecide"] for s_ in sim.steps() if "open_redecide" in s_]
-    assert rd and rd[0]["why"] == "BUDGET:NO_RECOMPUTE_STATE"
+    #: the full fresh book is read (and refused) before the budget is
+    #: taken; with no recompute state there is neither
+    assert rd and rd[0]["why"] == "FRESH_BOOK:NO_RECOMPUTE_STATE"
     t_dec = next(e for e in sc.events if e[0] == "decision")[1]
     assert first_submit(sc)[1] - t_dec >= RUN.STEP_S
 
@@ -417,12 +457,20 @@ class FakeEx:
         self._inv = inv or {UP: {"qty": D("0")}, DN: {"qty": D("0")}}
         self._live = live or {}
         self.open_redecide_take = take
+        self.open_redecide_book = lambda: {
+            "ok": True, "book": {"bid": D("0.45"), "ask": D("0.51"),
+                                 "age_s": D("0.05"), "bid_shares": "9",
+                                 "ask_shares": "9"},
+            "sized": {"ok": True, "reason": None}}
+        self.params = X.C.Params()
         self._ledger = {"orders": rows or {
             "a": {"state": X.CANCELLED, "venue_order_id": None,
                   "filled_qty": "0"},
             "b": {"state": X.CANCELLED, "venue_order_id": None,
                   "filled_qty": "0"}}}
         self.taken = 0
+
+    _open_redecide_full_book = X.Btc5mExecutor._open_redecide_full_book
 
     def inventory(self, market):
         return self._inv
