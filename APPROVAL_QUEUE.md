@@ -1088,3 +1088,9 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - Changes: stage-aware exposure cap (5.00 → stage 7.50), accumulation clips × opening size, worst-case-loss (not gross) vs account loss room and $3 campaign room, no half-filled two-sided opening.
 - Tests: new e2e 32 passed; affected modules 1,766 passed (2 baseline failures); full suite 45 failures = 43 baseline + 2 failing identically on 2033a4a.
 - Approvals needed: (1) disarmed deploy of fb7f535a to l5-btc5m-live; (2) raise lane `L5_ACCOUNT_MAX_EXPOSURE_USD` 2.00 → 7.50 (minimum 6.40). Daily halt $5, campaign $3, lifetime headroom unchanged. Then (3) separate arming approval for a regenerated 5x6 package.
+
+## 2026-12-17 09:30Z — fb7f535a deployed DISARMED; account cap 7.50; 5x6 arming package PENDING
+
+- Owner-approved: l5-btc5m-live now runs fb7f535a (pinned), disarmed (MONITOR, can_submit false); `L5_ACCOUNT_MAX_EXPOSURE_USD` 2.00 → 7.50 (boot shows account_cap_usd 7.50). Prior container stopped clean outside a window. Watchdog 0 open orders.
+- Pre-checks: all prior settlements reconciled; lifetime headroom ≈ 4.47 (≥ 3); equity ≈ $292 (≥ 7.50); deployment/safety tests on exact SHA 1,159 passed.
+- PENDING: arming btc5m-p5x6-20261217-1000z (10:00Z–10:30Z, fallback 10:15Z–10:45Z). Package READY, blockers []. Diff vs the 1x campaign is size only: OPEN_QTY 5, stage-5 table, side 4, unmatched/window 3, imbalance 5, recovery allowance 0.40 (= 0.08 × 5), campaign loss 3.
