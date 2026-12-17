@@ -700,6 +700,11 @@ def _tight(existing: Optional[Decimal], mine: Optional[Decimal]
     return min(e, mine)
 
 
+def _STAGE():
+    from src import l5_btc5m_stage_limits as _m
+    return _m
+
+
 # -------------------------------------------------------------- step
 
 def accumulate(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
@@ -848,6 +853,13 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
 
     # ---- hard constraints: min(this module, existing Params), never looser
     clip = _tight(params.clip_usd, cfg.clip_usd)
+    #: SIZE-SCALED STAGE (l5_btc5m_stage_limits.scaled_stage; default 1 =
+    #: byte-identical): the clip is proportional to the opening quantity.
+    #: Every cap below (side, unmatched, window loss, exposure, loss room,
+    #: gross ceiling) still binds on the scaled clip.
+    clip_scale = _STAGE().accumulation_clip_scale()
+    if clip_scale != 1:
+        clip = clip * clip_scale
     side_cap = _tight(C._dec(params.straddle_max_side_usd), cfg.side_usd)  # noqa: SLF001
     unm_cap = _tight(C._dec(params.straddle_max_unmatched_usd),  # noqa: SLF001
                      cfg.unmatched_usd)
@@ -1100,6 +1112,8 @@ def _step(orders, *, book, t, inventory, resting, params, p_up, p_age_s,
             "imbalance": qty_all[C.UP] - qty_all[C.DOWN],
             "resting_qty": {k: _s(v) for k, v in pend_qty.items()},
             "worst_now": worst_loss(ZERO),
+            **({"clip_usd": clip, "clip_scale": clip_scale}
+               if clip_scale != 1 else {}),
             "candidates": [{k: _s(v) for k, v in c.items()
                             if not k.startswith("_")} for c in cands]}
     if guard != GuardConfig():

@@ -356,15 +356,40 @@ def _lot(frac, cfg, env=None):
     return max(q, cfg["min_qty"], D("0.01"))
 
 
+def scaled_factor(cfg, env=None):
+    """SIZE-SCALED STAGE (l5_btc5m_stage_limits.scaled_stage; default None = off): the opening actually
+    established, in contracts (open_threshold; the stage's contracts once the opening is admitted), the
+    factor the accumulation lot and the replenishment clip are scaled by relative to a one-contract
+    opening. None when the stage is not in force, so a one-contract stage and every unset configuration
+    keep today's sizes exactly."""
+    if _STAGE().scaled_stage(env) is None or not size_aware(env):
+        return None
+    k = open_threshold(cfg, env)
+    return k if k > ZERO else None
+
+
 def accum_lot(cfg, env=None):
-    """The accumulation / replenishment lot per side: add_qty unless SIZE_LOTS_ENV is on."""
+    """The accumulation / replenishment lot per side: add_qty unless SIZE_LOTS_ENV is on. Under the SIZE-SCALED
+    stage (SIZE_LOTS_ENV unset), add_qty x the established opening in contracts (proportional to opening size;
+    add_qty exactly at one contract). Every whole-set limit check still clips or refuses it."""
     sl = size_lots(env)
+    if sl is None:
+        k = scaled_factor(cfg, env)
+        if k is not None and k != 1:
+            return max((cfg["add_qty"] * k).quantize(D("0.01"), rounding="ROUND_DOWN"), cfg["min_qty"],
+                       D("0.01"))
     return cfg["add_qty"] if sl in (None, INVALID) else _lot(sl["accum_frac"], cfg, env)
 
 
 def replenish_clip(lo, hi, cfg, env=None):
     """The dynamic-inventory replenishment clip range: as configured unless SIZE_LOTS_ENV is on, then scaled
-    by open_threshold / add_qty (1 at a 0.5 opening), cent grid."""
+    by open_threshold / add_qty (1 at a 0.5 opening), cent grid. Under the SIZE-SCALED stage (SIZE_LOTS_ENV
+    unset) scaled by the established opening in contracts (1 at a one-contract opening)."""
+    if size_lots(env) is None:
+        k = scaled_factor(cfg, env)
+        if k is not None and k != 1:
+            c = lambda x: max(D("0.01"), (x * k).quantize(D("0.01"), rounding="ROUND_DOWN"))   # noqa: E731
+            return c(lo), c(hi)
     if size_lots(env) in (None, INVALID) or cfg["add_qty"] <= ZERO:
         return lo, hi
     k = open_threshold(cfg, env) / cfg["add_qty"]

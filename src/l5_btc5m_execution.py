@@ -3579,6 +3579,8 @@ class Btc5mExecutor:
         self.ledger_path = str(ledger_path)
         self.params = params if params is not None else C.Params()
         self._step_ceiling: Optional[Decimal] = None
+        #: the account loss room of the current step (SIZE-SCALED stage only)
+        self._step_loss_room: Optional[Decimal] = None
         self._now_fn = now_fn or (lambda: dt.datetime.now(dt.timezone.utc))
         self.max_live_orders = int(max_live_orders)
         self._ledger: Dict[str, Any] = {
@@ -5389,10 +5391,11 @@ class Btc5mExecutor:
                 return refuse("WINDOW_ORDER_CAP", sent=_sent, cap=_wcap,
                               note="orders that reduce unmatched inventory "
                                    "are not refused by this ceiling")
-        if exp["total_exposure_usd"] + notional > self.params.max_exposure_usd:
+        _own_cap = self.own_exposure_cap()
+        if exp["total_exposure_usd"] + notional > _own_cap:
             return refuse("BTC5M_EXPOSURE_CAP",
                           exposure_usd=exp["total_exposure_usd"],
-                          cap_usd=self.params.max_exposure_usd)
+                          cap_usd=_own_cap)
         _rc = getattr(self, "_step_ceiling", None)
         if _rc is not None and exp["total_exposure_usd"] + notional > _rc \
                 and not (exp.get("unmatched_side")
@@ -5591,6 +5594,13 @@ class Btc5mExecutor:
         if _why is not None:
             return refuse(_why[0], client_order_id=coid,
                           **({} if _why[1] is None else {"detail": _why[1]}))
+        if self.size_scaled():
+            #: SIZE-SCALED STAGE (default off): worst-case settlement loss
+            #: against the account loss room and the campaign loss room
+            _slf = self._scaled_loss_fault(market, [(side, qty, price)], now,
+                                           report["exposure"])
+            if _slf is not None:
+                return refuse(_slf[0], client_order_id=coid, detail=_slf[1])
         if _CPM().any_on():
             #: COMPLETION PRIORITY / EXTEND PROFIT GUARD / PRE-CHECK (each
             #: default OFF; src/l5_btc5m_completion_priority.py). Side-effect
@@ -5826,7 +5836,7 @@ class Btc5mExecutor:
         LOWERS the budget the controller plans with; every hard check in
         `_place` (strategy cap, account-wide cap, the authorization claim)
         is unchanged and still applies to each order."""
-        eff = self.params.max_exposure_usd
+        eff = self.own_exposure_cap()
         for c in (account_cap(), _dec(ceiling_usd)):
             if c is not None:
                 eff = min(eff, c)
@@ -6378,6 +6388,7 @@ class Btc5mExecutor:
         # 2. the pure decision, on the ledger's inventory and resting orders
         try:
             self._step_ceiling = _dec(exposure_ceiling_usd)
+            self._step_loss_room = _dec(loss_room_usd)
             _params = self.effective_params(exposure_ceiling_usd)
             #: LOCK-AND-GROW A/B: the arm is decided by the window alone
             #: and is the ONLY parameter that differs between arms.
@@ -7478,9 +7489,15 @@ class Btc5mExecutor:
                                 list(st2["pending"]) + list(legs), lims)
             if not rk["ok"]:
                 return False, {"breach": rk["breach"], "worst": rk["worst"]}
-            cap_, why_ = self._reservation_cap(market, now, {})
+            ex_: Dict[str, Any] = {}
+            cap_, why_ = self._reservation_cap(market, now, ex_)
             if why_ is not None:
                 return False, "SHARED_RESERVATION:%s" % why_[0]
+            if self.size_scaled():
+                f_ = self._scaled_loss_fault(
+                    market, [(l_[0], l_[1], l_[2]) for l_ in legs], now, ex_)
+                if f_ is not None:
+                    return False, f_[0]
             agg = RESV.aggregate()
             if not agg.get("ok"):
                 return False, "SHARED_RESERVATION_UNREADABLE"
@@ -8736,9 +8753,15 @@ class Btc5mExecutor:
                                 keepp + list(legs), lims)
             if not rk["ok"]:
                 return False, {"breach": rk["breach"], "worst": rk["worst"]}
-            cap_, why_ = self._reservation_cap(market, now, {})
+            ex_: Dict[str, Any] = {}
+            cap_, why_ = self._reservation_cap(market, now, ex_)
             if why_ is not None:
                 return False, "SHARED_RESERVATION:%s" % why_[0]
+            if self.size_scaled():
+                f_ = self._scaled_loss_fault(
+                    market, [(l_[0], l_[1], l_[2]) for l_ in legs], now, ex_)
+                if f_ is not None:
+                    return False, f_[0]
             agg = RESV.aggregate()
             if not agg.get("ok"):
                 return False, "SHARED_RESERVATION_UNREADABLE"
@@ -9061,9 +9084,15 @@ class Btc5mExecutor:
                                 keepp + list(legs), lims)
             if not rk["ok"]:
                 return False, {"breach": rk["breach"], "worst": rk["worst"]}
-            cap_, why_ = self._reservation_cap(market, now, {})
+            ex_: Dict[str, Any] = {}
+            cap_, why_ = self._reservation_cap(market, now, ex_)
             if why_ is not None:
                 return False, "SHARED_RESERVATION:%s" % why_[0]
+            if self.size_scaled():
+                f_ = self._scaled_loss_fault(
+                    market, [(l_[0], l_[1], l_[2]) for l_ in legs], now, ex_)
+                if f_ is not None:
+                    return False, f_[0]
             agg = RESV.aggregate()
             if not agg.get("ok"):
                 return False, "SHARED_RESERVATION_UNREADABLE"
@@ -9721,7 +9750,7 @@ class Btc5mExecutor:
                     _own.remove(p_[:3])
                     continue
                 _pend.append(p_)
-            cap = _dec(getattr(self.params, "max_exposure_usd", None))
+            cap = _dec(self._ww_cap_usd())
             prop, ptr = WW.propose(
                 qty=st_["qty"], cost=st_["cost"], pending=_pend,
                 fills=st_["fills"],
@@ -10239,8 +10268,7 @@ class Btc5mExecutor:
                     getattr(self.params, "straddle_max_window_loss_usd", ZERO))),
                 ("side_usd", straddle_max_side_usd(
                     getattr(self.params, "straddle_max_side_usd", ZERO))),
-                ("exposure_usd", _dec(getattr(self.params, "max_exposure_usd",
-                                              None)))):
+                ("exposure_usd", _dec(self.own_exposure_cap()))):
             if v is not None and v > ZERO:
                 out[k] = v
         return out
@@ -10459,7 +10487,7 @@ class Btc5mExecutor:
                     _own.remove(p_[:3])
                     continue
                 _pend.append(p_)
-            cap = _dec(getattr(self.params, "max_exposure_usd", None))
+            cap = _dec(self._ww_cap_usd())
             _mine_rest = [(r.get("side"), (_dec(r.get("qty")) or ZERO)
                            - (_dec(r.get("filled_qty")) or ZERO),
                            _dec(r.get("price")))
@@ -11102,6 +11130,118 @@ class Btc5mExecutor:
             self._mh_init_recover(market, now, t_in_window_s, report, tr,
                                   _pair, _acc, _rb, legs, placed)
 
+    def own_exposure_cap(self) -> Decimal:
+        """The controller's own gross exposure ceiling: `Params.max_exposure_usd`
+        unless the SIZE-SCALED stage is in force (l5_btc5m_stage_limits.
+        scaled_stage), then the stage's exposure_usd -- never above it, and an
+        explicitly tighter (non-default) Params value stays tighter."""
+        base = self.params.max_exposure_usd
+        if not self.size_scaled():
+            return base
+        st = _STAGE().controller_exposure_usd(base)
+        default = C.Params.__dataclass_fields__["max_exposure_usd"].default
+        return st if base == default else min(base, st)
+
+    def _ww_cap_usd(self) -> Decimal:
+        """The gross cap the Win-Win seed proposer sizes a set against: the
+        controller's own ceiling (today: `Params.max_exposure_usd`). Under the
+        SIZE-SCALED stage also this lane's account share and the step's
+        approved ceiling, so a two-sided set is never proposed that `_place`
+        would admit one leg of and refuse the other (a one-sided opening)."""
+        own = self.own_exposure_cap()
+        if not self.size_scaled():
+            return own
+        for c in (lane_cap(), getattr(self, "_step_ceiling", None)):
+            if c is not None:
+                own = min(own, c)
+        return own
+
+    @staticmethod
+    def size_scaled() -> bool:
+        """True only while the SIZE-SCALED stage is in force (default False)."""
+        try:
+            return _STAGE().scaled_stage() is not None
+        except Exception:                                      # noqa: BLE001
+            return False
+
+    def market_worst_loss(self, market: str, now: Optional[dt.datetime],
+                          legs: Any = ()) -> Optional[Decimal]:
+        """WORST-CASE SETTLEMENT LOSS of `market`: filled inventory (cost
+        incl. booked fees), EVERY possibly-working order (UNCERTAIN and
+        cancel-pending included) and `legs` [(side, qty, price)], for the
+        worst outcome and the worst fill of every outstanding order. A
+        resting order never contributes payout: on the outcome its side
+        wins it is assumed not to fill (filling would only lower the loss),
+        on the outcome it loses it is assumed filled at its whole cost. So
+        loss_o = filled cost - filled shares of o + cost of every outstanding
+        order NOT on side o; worst = max_o. Always <= the gross outlay.
+        None when anything is unreadable."""
+        try:
+            inv = C._read_inventory(self.inventory(market))   # noqa: SLF001
+            rest = C._read_resting(self._resting(market, now))  # noqa: SLF001
+            if inv is None or rest is None:
+                return None
+            outs = [(o["side"], o["qty"], o["price"]) for o in rest]
+            for sd, q, px in legs or ():
+                q, px = _dec(q), _dec(px)
+                if sd not in C.SIDES or q is None or px is None or q < 0 \
+                        or px < 0:
+                    return None
+                outs.append((sd, q, px))
+            filled = inv[C.UP][1] + inv[C.DOWN][1]
+            worst = None
+            for o in C.SIDES:
+                v = filled - inv[o][0] + sum(
+                    (q * px for sd, q, px in outs if sd != o), ZERO)
+                worst = v if worst is None or v > worst else worst
+            return worst
+        except Exception:                                      # noqa: BLE001
+            return None
+
+    def _scaled_loss_fault(self, market: str, legs: Any,
+                           now: Optional[dt.datetime],
+                           exposure: Dict[str, Any]) -> Optional[Tuple[str, Any]]:
+        """SIZE-SCALED STAGE ONLY: why `legs` may not be added, or None.
+
+        (1) ACCOUNT LOSS ROOM: this market's worst-case settlement loss after
+        the legs must fit the step's account loss room (daily halt, lifetime
+        drawdown, equity room), unless the legs do not raise the worst case
+        (a completion). Unreadable room or state refuses.
+        (2) CAMPAIGN LOSS ROOM (under an envelope; recorded by
+        `_reservation_cap`): worst-case loss after the legs PLUS every
+        other shared hold at gross must fit the campaign room less the
+        unsettled worst cases. The gross caps (account, envelope aggregate,
+        reservation, stage exposure) are unchanged and bind separately."""
+        after = self.market_worst_loss(market, now, legs)
+        before = self.market_worst_loss(market, now)
+        if after is None or before is None:
+            return "BTC5M_WORST_LOSS_UNREADABLE", None
+        exposure["worst_case_settlement_loss_usd"] = _s(after)
+        room = getattr(self, "_step_loss_room", None)
+        if room is None:
+            return "BTC5M_LOSS_ROOM_UNREADABLE", None
+        if after > room and after > before:
+            return "BTC5M_ROOM_WORST_LOSS", {
+                "worst_case_loss_usd": _s(after), "loss_room_usd": _s(room)}
+        budget = _dec(exposure.get("scaled_campaign_loss_budget_usd"))
+        if budget is None:
+            if PMODE.envelope(now=now).get("ok"):
+                return "CAMPAIGN_LOSS_BUDGET_UNREADABLE", None
+            return None
+        snap = RESV.snapshot()
+        if not snap.get("ok"):
+            return "SHARED_RESERVATION:%s" % snap.get("reason"), None
+        mine = {k for k, r in self._ledger["orders"].items()
+                if r.get("market") == market}
+        others = sum(((h.get("usd") or ZERO)
+                      for k, h in snap["holds"].items()
+                      if not (k in mine and h.get("lane") == STRATEGY)), ZERO)
+        if after + others > budget:
+            return "CAMPAIGN_LOSS_HALT:WORST_CASE_EXCEEDS_ROOM", {
+                "worst_case_loss_usd": _s(after),
+                "other_holds_usd": _s(others), "budget_usd": _s(budget)}
+        return None
+
     def _reservation_cap(self, market: str, now: Optional[dt.datetime],
                          exposure: Dict[str, Any]) -> Tuple[Any, Any]:
         """The cap the shared reservation enforces for a submission in
@@ -11135,7 +11275,8 @@ class Btc5mExecutor:
                 return None, ("CAMPAIGN_LOSS_HALT:%s" % _cl.get("reason"),
                               {k: v for k, v in _cl.items()
                                if k not in ("ok", "markets")})
-            _cap = min(_cap, D(_cl["room_usd"]))
+            if not self.size_scaled():
+                _cap = min(_cap, D(_cl["room_usd"]))
             #: WINDOWS STILL AWAITING SETTLEMENT COUNT AT THEIR WORST CASE.
             #: The campaign halt above is judged on SETTLED results, so
             #: with an earlier window unsettled it would lend the same
@@ -11144,6 +11285,19 @@ class Btc5mExecutor:
             #: off the room first. It can only lower the cap.
             _pw = self.pending_worst_case_usd(exclude=market)
             exposure["pending_worst_case_usd"] = _s(_pw)
+            if self.size_scaled():
+                #: SIZE-SCALED STAGE (default off): the campaign loss room
+                #: bounds this market's worst-case SETTLEMENT loss plus every
+                #: other shared hold at gross (`_scaled_loss_fault`), not this
+                #: market's gross outlay. Exhausted room still refuses here.
+                _budget = D(_cl["room_usd"]) - _pw
+                exposure["scaled_campaign_loss_budget_usd"] = _s(_budget)
+                if _budget <= ZERO:
+                    return None, (
+                        "CAMPAIGN_LOSS_HALT:UNSETTLED_WORST_CASE_EXHAUSTS_ROOM",
+                        {"room_usd": _cl["room_usd"],
+                         "pending_worst_case_usd": _s(_pw)})
+                return _cap, None
             _cap = min(_cap, D(_cl["room_usd"]) - _pw)
             if _cap <= ZERO:
                 return None, (
@@ -11510,13 +11664,32 @@ class Btc5mExecutor:
                                      fills=st2["fills"], cfg=cfg):
                 return {"ok": False, "why": "RESERVE"}
         notional = sum((w["price"] * w["qty"] for w in legs), ZERO)
+        if self.size_scaled():
+            #: SIZE-SCALED STAGE: the whole set must fit this lane's account
+            #: share (checked per order in `_place`) and the worst-case
+            #: settlement loss bounds, BEFORE any leg is placed
+            _lc = lane_cap()
+            if _lc is None:
+                return {"ok": False, "why": "ACCOUNT_LANES_UNREADABLE"}
+            _oe = self._own_exposure()
+            if _oe["resting"] + _oe["filled"] + notional > _lc:
+                return {"ok": False, "why": "ACCOUNT_EXPOSURE_CAP",
+                        "own_usd": _s(_oe["resting"] + _oe["filled"]),
+                        "adding": _s(notional), "cap_usd": _s(_lc)}
         #: the SAME cap `_place` hands the reservation (envelope, daily
         #: loss, campaign loss halt, unsettled worst case), and an
         #: unreadable shared budget is not an empty one: fail closed.
-        cap, why = self._reservation_cap(market, now, {})
+        _rx: Dict[str, Any] = {}
+        cap, why = self._reservation_cap(market, now, _rx)
         if why is not None:
             return {"ok": False, "why": "SHARED_RESERVATION",
                     "reason": why[0]}
+        if self.size_scaled():
+            _f = self._scaled_loss_fault(
+                market, [(w["side"], w["qty"], w["price"]) for w in legs],
+                now, _rx)
+            if _f is not None:
+                return {"ok": False, "why": _f[0], "detail": _f[1]}
         if _CPM().priority_on() or _CPM().guard_on():
             #: completion priority (default OFF): the SAME cap `_place`
             #: would compute for this whole set

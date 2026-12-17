@@ -6868,8 +6868,17 @@ class Session:
         #: is held to that figure in `_place` (BTC5M_ROOM_CEILING). If
         #: what is ALREADY committed in this window exceeds the room, the
         #: window is refused, which cancels its resting orders.
-        binding = min(cap, room)
-        if binding <= 0:
+        #: SIZE-SCALED STAGE (l5_btc5m_stage_limits.scaled_stage; default
+        #: off = unchanged). Gross committed capital and worst-case
+        #: settlement loss are different quantities: a matched five-contract
+        #: opening commits ~$4.80 gross but can lose only its unmatched part.
+        #: With the stage in force the gross ceiling stays the approved one
+        #: (`cap`) and the ROOM bounds the window's worst-case SETTLEMENT
+        #: loss (every outstanding order at its worst fill), checked here
+        #: and per order in `_place` (BTC5M_ROOM_WORST_LOSS).
+        scaled = bool(getattr(self.ex, "size_scaled", lambda: False)())
+        binding = cap if scaled else min(cap, room)
+        if room <= 0 or binding <= 0:
             return {"ok": False, "reason": "LOSS_ROOM_EXHAUSTED",
                     "exposure_ceiling_usd": str(cap),
                     "loss_room_usd": str(room), "risk": dict(r)}
@@ -6877,6 +6886,15 @@ class Session:
         #: every order is still held to `binding` by the executor, which
         #: refuses when its own ledger cannot be read.
         committed = self._window_exposure()
+        if scaled:
+            worst = self.ex.market_worst_loss(self.market, self._now())
+            #: unreadable: skipped here like the gross check below; every
+            #: order still refuses in `_place` (BTC5M_WORST_LOSS_UNREADABLE)
+            if worst is not None and worst > room:
+                return {"ok": False, "reason": "OPEN_EXPOSURE_EXCEEDS_LOSS_ROOM",
+                        "exposure_ceiling_usd": str(cap),
+                        "window_worst_case_loss_usd": str(worst),
+                        "loss_room_usd": str(room), "risk": dict(r)}
         if committed is not None and committed > binding:
             return {"ok": False, "reason": "OPEN_EXPOSURE_EXCEEDS_LOSS_ROOM",
                     "exposure_ceiling_usd": str(cap),
@@ -6923,7 +6941,8 @@ class Session:
         exposure for this window. None when the approval cannot be read."""
         scope = self.approved_scope()
         approved = _dec(scope.get("max_total_exposure_usd"))
-        own = _dec(self.ex.params.max_exposure_usd)
+        _oc = getattr(self.ex, "own_exposure_cap", None)
+        own = _dec(_oc() if callable(_oc) else self.ex.params.max_exposure_usd)
         if own is None:
             return None
         if approved is None:
