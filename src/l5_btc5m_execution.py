@@ -8898,6 +8898,23 @@ class Btc5mExecutor:
             #: RAPID RECOVERY: evaluated on the confirmed opening fill itself
             trig = True
             tdoc = dict(tdoc, by_rapid=True)
+        _er = MH.early_recovery_cfg() if _pw is None else None
+        if not trig and MH.early_trigger(_er, elapsed, tdoc.get("moved_ticks")):
+            #: EARLY RECOVERY (default off): opens the trigger only; every
+            #: cost, risk, reservation and cancel check below is unchanged
+            trig = True
+            tdoc = dict(tdoc, by_early=True, early_delay_s=_er["delay_s"],
+                        early_move_ticks=_er["move_ticks"])
+        if _er is not None:
+            #: EXECUTION PATH (log only): first fill (window s, as
+            #: reconciled), this step, decision wall time; cancel stamps
+            #: below; send in `attempt`; ack / venue fill by reconciliation
+            tr["er_path"] = {
+                "fill_t_s": _s(min(_ft)) if _ft else None,
+                "step_t_s": _s(t), "elapsed_s": None if elapsed is None
+                else _s(elapsed),
+                "decision_unix": round(dt.datetime.now(
+                    dt.timezone.utc).timestamp(), 3)}
         ev: Dict[str, Any] = dict(tdoc, heavy=h, light=lt,
                                   gap=_s(q[h] - q[lt]),
                                   heavy_avg=_s(inv[h]["cost"] / q[h]),
@@ -9028,6 +9045,9 @@ class Btc5mExecutor:
             #: WITHDRAW FIRST, by exact id; cross only on confirmed terminal
             n_fill = len(report["fills"])
             cs = {}
+            if "er_path" in tr:
+                tr["er_path"]["cancel_req_unix"] = round(dt.datetime.now(
+                    dt.timezone.utc).timestamp(), 3)
             for c_, _r in wd_rest:
                 res = self._cancel(c_, now, report["fills"])
                 if res.get("refused"):
@@ -9051,6 +9071,9 @@ class Btc5mExecutor:
                         if r2.get("ok") and r2.get("terminal"):
                             cs[c_] = "CONFIRMED_TERMINAL"
             tr["light_cancel"] = cs
+            if "er_path" in tr:
+                tr["er_path"]["cancel_done_unix"] = round(dt.datetime.now(
+                    dt.timezone.utc).timestamp(), 3)
             self._refresh_halt()
             self._save_or_halt()
             if any(v != "CONFIRMED_TERMINAL" for v in cs.values()):
@@ -9089,6 +9112,9 @@ class Btc5mExecutor:
                 if (mcfg.get("open_states") and not trig2
                         and _pw is None and not _mff
                         and not mcfg.get("seed_open_recovery")):
+                    trig2 = True
+                if not trig2 and MH.early_trigger(_er, elapsed,
+                                                  _td2.get("moved_ticks")):
                     trig2 = True
                 tr["trigger_after_withdraw"] = bool(trig2)
                 if not trig2:

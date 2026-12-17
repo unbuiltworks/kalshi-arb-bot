@@ -1481,6 +1481,62 @@ def open_move_from_fill_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(OPEN_MOVE_FROM_FILL_ENV) or "") == "ON"
 
 
+#   L5_BTC5M_EARLY_RECOVERY         exact "ON" (default off). EARLY RECOVERY of a stranded opening: once one
+#                                   opening leg has filled and the other has not, the opening taker recovery's
+#                                   trigger (fb_wait_s / fb_move_ticks) is also met while the time since that
+#                                   first fill is in [delay, delay + EARLY_RECOVERY_WINDOW_S) AND the light side has
+#                                   moved ADVERSELY by >= move ticks (the trigger's own `moved_ticks`: light best
+#                                   bid above the light reference, the fb_move_ticks basis), i.e. evidence the
+#                                   maker leg is being lost -- time alone never fires it. It ONLY opens the
+#                                   trigger: the cross still needs the unchanged plan (fresh book, haircut depth,
+#                                   venue fee rounding, pair cap / all-in ceiling, per-contract and cumulative
+#                                   loss allowance, window risk, shared reservation) and the exact-id withdrawal
+#                                   of the resting light leg confirmed terminal first. No limit changes. Off when
+#                                   L5_BTC5M_OPEN_PATIENT_WAIT_S is set (that switch promises "never earlier").
+#   L5_BTC5M_EARLY_RECOVERY_DELAY_S integer 0..10 (unset = 0 = immediate: the step that first sees the fill).
+#                                   Unreadable / out of range: the early recovery is OFF.
+#   L5_BTC5M_EARLY_RECOVERY_MOVE_TICKS integer 1..20 (unset = EARLY_RECOVERY_MOVE_DEFAULT = 6). Unreadable /
+#                                   out of range: OFF.
+EARLY_RECOVERY_ENV = "L5_BTC5M_EARLY_RECOVERY"
+EARLY_RECOVERY_DELAY_ENV = "L5_BTC5M_EARLY_RECOVERY_DELAY_S"
+EARLY_RECOVERY_DELAY_MAX_S = 10
+EARLY_RECOVERY_MOVE_ENV = "L5_BTC5M_EARLY_RECOVERY_MOVE_TICKS"
+#: above the ~4-tick seed offset a normal first fill implies (the light bid rises by about the heavy side's
+#: offset when the heavy maker fills at the touch); below the 8 ticks seen at 19:20Z fill+0.03 s
+EARLY_RECOVERY_MOVE_DEFAULT = 6
+#: how long after `delay` the early trigger stays open; afterwards only the patient trigger
+EARLY_RECOVERY_WINDOW_S = 10
+
+
+def early_recovery_cfg(env: Optional[Mapping[str, str]] = None) -> Optional[Dict[str, int]]:
+    """None = off (today). Else {delay_s, window_s}."""
+    env = os.environ if env is None else env
+    if (env.get(EARLY_RECOVERY_ENV) or "") != "ON":
+        return None
+    raw = (env.get(EARLY_RECOVERY_DELAY_ENV) or "").strip()
+    d = 0 if not raw else _ascii_int(raw)
+    if d is None or not 0 <= d <= EARLY_RECOVERY_DELAY_MAX_S:
+        return None
+    raw = (env.get(EARLY_RECOVERY_MOVE_ENV) or "").strip()
+    m = EARLY_RECOVERY_MOVE_DEFAULT if not raw else _ascii_int(raw)
+    if m is None or not 1 <= m <= 20:
+        return None
+    return {"delay_s": d, "window_s": EARLY_RECOVERY_WINDOW_S, "move_ticks": m}
+
+
+def early_trigger(ecfg: Optional[Mapping[str, int]], elapsed_s: Any, moved_ticks: Any) -> bool:
+    """Is the early trigger open at `elapsed_s` since the first opening fill, with the light side moved
+    `moved_ticks` against us (`fallback_trigger`'s doc)? Unknown elapsed or move: False. A slightly negative
+    elapsed (step clock vs fill stamp, e.g. -0.02 s at 15:15Z) counts as 0."""
+    el = _dec(elapsed_s)
+    if ecfg is None or el is None or not isinstance(moved_ticks, int) or isinstance(moved_ticks, bool):
+        return False
+    if moved_ticks < ecfg["move_ticks"]:
+        return False
+    el = max(el, D(0))
+    return D(ecfg["delay_s"]) <= el < D(ecfg["delay_s"] + ecfg["window_s"])
+
+
 def patient_trigger_inputs(cfg: Mapping[str, Any], resting_px: List[D], *, wait_s: Optional[int],
                            move_from_fill: bool, fill_ref_bid: Optional[D]
                            ) -> Tuple[Mapping[str, Any], List[D]]:
