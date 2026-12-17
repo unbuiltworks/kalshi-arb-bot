@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-17 20:57Z)
+
+- Release `f49685c3dce427d6f1b9215c1e17235129447041` (dev/l5-btc5m-early-recovery): early recovery (default off). Deployed to the BTC5m lane DISARMED at 20:26Z.
+- Pre-arm checks: early wake (4 ticks, then 6) PASS; fast cancel (exact id, terminal confirmation, partial fill, no duplicates) PASS; full regression shows no new failures versus 6deaf440 (identical pre-existing failure set).
+- Accumulation after a losing completion is blocked by `L5_BTC5M_WW_LOSS_OPEN_RETAIN_BUDGET_USD=0.05`. The code only accepts 0 to 0.40; 1.00 is treated as 0. At 0.40: one-sided adds only, worst case -0.73 per window (was -0.38). No simulated path reached positive under both outcomes.
+- PENDING OWNER: approve budget 0.40 and arm campaign btc5m-p5s-20261217-2115z (fallback 2130z). 20:45Z and 21:00Z slots missed (no late start).
+- Publisher limits 102 / 6.50 applied, reconciliation RESERVED, lifetime room 3.3134, daily room 3.1388.
+
 ## Update (2026-12-17 19:46Z) — btc5m-p5i-20261217-1900z COMPLETE (−$0.9511 venue-settled, windows +0.2752/+0.1874/+0.4695/+0.3168/−2.2000/0); lane DISARMED on 6deaf440; watchdog 0 open orders; Sports locked
 
 - Integrated release 6deaf440 (five default-off corrections ON) deployed by owner approval; 18:00/18:15/18:30/18:45Z slots missed (publisher equity-transfer rebuild after the limit restart; approval timing); 19:00Z fallback ran on time, preflight PASSED.
