@@ -7511,7 +7511,7 @@ class Btc5mExecutor:
             if not agg.get("ok"):
                 return False, "SHARED_RESERVATION_UNREADABLE"
             add = sum((l_[1] * l_[2] for l_ in legs), ZERO)
-            if agg["usd"] + add > cap_:
+            if agg["usd"] + add > self._recovery_gross_cap(cap_, now):
                 return False, "SHARED_RESERVATION_ROOM"
             return True, None
 
@@ -8775,7 +8775,7 @@ class Btc5mExecutor:
             if not agg.get("ok"):
                 return False, "SHARED_RESERVATION_UNREADABLE"
             add = sum((l_[1] * l_[2] for l_ in legs), ZERO)
-            if agg["usd"] + add > cap_:
+            if agg["usd"] + add > self._recovery_gross_cap(cap_, now):
                 return False, "SHARED_RESERVATION_ROOM"
             return True, None
 
@@ -9106,7 +9106,7 @@ class Btc5mExecutor:
             if not agg.get("ok"):
                 return False, "SHARED_RESERVATION_UNREADABLE"
             add = sum((l_[1] * l_[2] for l_ in legs), ZERO)
-            if agg["usd"] + add > cap_:
+            if agg["usd"] + add > self._recovery_gross_cap(cap_, now):
                 return False, "SHARED_RESERVATION_ROOM"
             return True, None
 
@@ -11169,6 +11169,40 @@ class Btc5mExecutor:
     def size_scaled() -> bool:
         """True only while the SIZE-SCALED stage is in force (default False)."""
         return size_scaled_stage()
+
+    def _recovery_gross_cap(self, cap: Any,
+                            now: Optional[dt.datetime]) -> Any:
+        """The GROSS cap the taker-recovery `risk_ok` checks compare the
+        shared reservation aggregate (gross outlay) against.
+
+        Unscaled (1x, today): `cap` exactly as `_reservation_cap` returned it
+        (byte-identical behaviour).
+
+        SIZE-SCALED STAGE: `_reservation_cap`'s cap can be lowered by LOSS
+        rooms (the envelope's daily-loss room), which in that stage are
+        enforced on WORST-CASE SETTLEMENT LOSS by `_scaled_loss_fault`
+        (already run by the caller); comparing gross outlay to a loss room
+        refused a recovery whose worst case fit (live 2026-12-17 10:25:52).
+        Gross is instead bounded by the INDEPENDENT gross caps: the
+        stage-aware aggregate ceiling (stage 5: exposure 7.50), the
+        envelope's max_aggregate_usd and the account cap when set. Never
+        above any of them; unreadable -> the original cap."""
+        if not self.size_scaled():
+            return cap
+        try:
+            g = RESV.aggregate_ceiling()
+            env = PMODE.envelope(now=now)
+            if env.get("ok"):
+                ea = _dec(env["scope"].get("max_aggregate_usd"))
+                if ea is None:
+                    return cap
+                g = min(g, ea)
+            ac = account_cap()
+            if ac is not None:
+                g = min(g, ac)
+            return g
+        except Exception:                                      # noqa: BLE001
+            return cap
 
     def market_worst_loss(self, market: str, now: Optional[dt.datetime],
                           legs: Any = ()) -> Optional[Decimal]:
