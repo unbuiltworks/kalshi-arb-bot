@@ -186,11 +186,21 @@ def _total(holds: Dict[str, Any]) -> Optional[Decimal]:
 
 def reserve(*, lane: Any, key: Any, usd: Any, now: Any,
             cap_usd: Any = MAX_AGGREGATE_USD,
-            file_path: Optional[str] = None) -> Dict[str, Any]:
+            file_path: Optional[str] = None,
+            loss_usd: Any = None, loss_cap_usd: Any = None,
+            loss_own_keys: Iterable[Any] = ()) -> Dict[str, Any]:
     """Hold `usd` of the shared budget for `key`, or say why not.
 
     Read, decide and write happen inside ONE lock hold: two lanes cannot
     both be told there is room that only one can have.
+
+    WORST-CASE LOSS, ATOMICALLY (optional; None: exactly as before). With
+    `loss_usd` given, the caller's worst-case settlement loss for its own
+    market (after this order, fees included) PLUS every OTHER hold at
+    gross -- every hold except this lane's `loss_own_keys`, which that loss
+    already covers -- must fit `loss_cap_usd`, judged on the holds read
+    under the same lock as the gross check. An unreadable loss or cap
+    refuses.
     """
     def no(reason: str, **kw: Any) -> Dict[str, Any]:
         return dict(kw, ok=False, reason=reason)
@@ -233,6 +243,27 @@ def reserve(*, lane: Any, key: Any, usd: Any, now: Any,
             return no("RESERVATION_WOULD_EXCEED_CAP",
                       aggregate_usd=str(held), adding=str(amount),
                       cap_usd=str(cap))
+        if loss_usd is not None:
+            lu, lc = _dec(loss_usd), _dec(loss_cap_usd)
+            if lu is None:
+                #: (a NEGATIVE worst case is a locked gain, and readable)
+                return no("RESERVATION_LOSS_UNREADABLE")
+            if lc is None:
+                return no("RESERVATION_LOSS_CAP_UNREADABLE")
+            own = {str(k) for k in (loss_own_keys or ())}
+            others = ZERO
+            for k, h in holds.items():
+                if k in own and str((h or {}).get("lane")) == lane_s:
+                    continue
+                u = _dec((h or {}).get("usd"))
+                if u is None:
+                    return no("RESERVATION_FILE_UNREADABLE")
+                others += u
+            if lu + others > lc:
+                return no("RESERVATION_WOULD_EXCEED_LOSS_ROOM",
+                          worst_case_loss_usd=str(lu),
+                          other_holds_usd=str(others),
+                          loss_cap_usd=str(lc))
         holds[key_s] = {"lane": lane_s, "usd": str(amount), "at_utc": at}
         if not lk.write(doc):
             return no("RESERVATION_NOT_WRITTEN")

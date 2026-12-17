@@ -7265,6 +7265,12 @@ class Session:
                     #: `step_book`), for the opening's depth walk
                     from src import l5_btc5m_taker_open as _TOP
                     book = _TOP.with_ladder(book, depth)
+                if X.resv_gross_loss_split_on():
+                    #: GROSS/LOSS SPLIT (default off): how the executor
+                    #: re-reads the book after withdrawing light-side
+                    #: orders, before a replacement is priced (built exactly
+                    #: as this step's book; unset, it refuses to cross)
+                    self.ex.book_reread_fn = self._reread_step_book
                 rep = self.ex.step(
                     market=self.market,
                     book=step_book(book, sized),
@@ -7636,6 +7642,27 @@ class Session:
                 else (net_ours == 0 and not rows),
                 "note": ("the venue nets the two outcome tokens; a matched "
                          "pair reads as zero there")}
+
+    def _reread_step_book(self, market: str) -> Dict[str, Any]:
+        """GROSS/LOSS SPLIT only: a FRESH step book, built as the step's own
+        (public quote, verified authenticated quote and sizes, the ladder
+        under the taker opening). Any failure yields an unusable book,
+        which the executor refuses."""
+        if market != self.market:
+            return {"bid": None, "ask": None, "age_s": None,
+                    "reason": "BOOK_FOR_ANOTHER_MARKET"}
+        public = read_book(self.book_fn, market)
+        depth = self.book_depth()
+        aq = SAFE.verified_auth_quote(
+            depth, public=public,
+            prev_book_updates=getattr(self, "_auth_prev_updates", None))
+        if aq.get("ok"):
+            self._auth_prev_updates = aq.get("book_updates")
+        book, sized = auth_priced_book(public, depth, aq)
+        if (os.environ.get("L5_BTC5M_TAKER_OPEN") or "") == "YES":
+            from src import l5_btc5m_taker_open as _TOP
+            book = _TOP.with_ladder(book, depth)
+        return step_book(book, sized)
 
     def book_depth(self) -> Dict[str, Any]:
         """SIZE at the top of the authenticated book, for the record only.

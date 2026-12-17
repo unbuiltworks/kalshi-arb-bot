@@ -3195,6 +3195,24 @@ def open_keep_partial_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(OPEN_KEEP_PARTIAL_ENV) or "").strip() == "ON"
 
 
+#: RESERVATION GROSS/LOSS SPLIT (default OFF; ON only when exactly "ON";
+#: effective only in the SIZE-SCALED stage). (a) `_place` bounds the shared
+#: reservation (gross outlay) by the GROSS caps only (`_recovery_gross_cap`:
+#: stage ceiling, envelope max_aggregate_usd, account cap); loss is bounded
+#: by the existing worst-case checks (`_scaled_loss_fault`, envelope
+#: `may_submit`). (b) A recovery cross that REPLACES light-side resting
+#: orders withdrawn by exact id counts max(their hold, the replacement)
+#: rather than the sum while they may still fill, and nothing is posted
+#: until they are confirmed terminal and the reservation is re-synced to
+#: the ledger; the cross is then checked on the real aggregate.
+RESV_GROSS_LOSS_SPLIT_ENV = "L5_BTC5M_RESV_GROSS_LOSS_SPLIT"
+
+
+def resv_gross_loss_split_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(RESV_GROSS_LOSS_SPLIT_ENV) or "") == "ON"
+
+
 def open_keep_partial(mine: Any, want: Any, qty: Any, pend: Any, state: Any,
                       intended: Any, risk_fn: Any
                       ) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
@@ -5603,6 +5621,9 @@ class Btc5mExecutor:
         if _why is not None:
             return refuse(_why[0], client_order_id=coid,
                           **({} if _why[1] is None else {"detail": _why[1]}))
+        #: what the reservation holds and any atomic loss terms (split off:
+        #: the notional, no loss terms -- the call is exactly as before)
+        _resv_usd, _resv_kw = notional, {}
         if self.size_scaled():
             #: SIZE-SCALED STAGE (default off): worst-case settlement loss
             #: against the account loss room and the campaign loss room
@@ -5610,6 +5631,22 @@ class Btc5mExecutor:
                                            report["exposure"])
             if _slf is not None:
                 return refuse(_slf[0], client_order_id=coid, detail=_slf[1])
+            if resv_gross_loss_split_on():
+                #: GROSS/LOSS SPLIT (default off): the reservation holds
+                #: gross outlay INCLUDING the order's worst fee against the
+                #: gross caps, and -- under the SAME lock -- this market's
+                #: worst-case settlement loss (fee included) plus every
+                #: other hold at gross against the loss room
+                _gc = self._recovery_gross_cap(_cap, now)
+                report["exposure"]["reservation_gross_cap_usd"] = _s(_gc)
+                _cap = _gc
+                _sl = self._resv_split_terms(
+                    market, side, qty, price, intent.get("post_only"), now,
+                    report["exposure"])
+                if _sl[0] is not None:
+                    return refuse(_sl[0], client_order_id=coid,
+                                  detail=_sl[1])
+                _resv_usd, _resv_kw = _sl[1]["usd"], _sl[1]["kw"]
         if _CPM().any_on():
             #: COMPLETION PRIORITY / EXTEND PROFIT GUARD / PRE-CHECK (each
             #: default OFF; src/l5_btc5m_completion_priority.py). Side-effect
@@ -5627,12 +5664,12 @@ class Btc5mExecutor:
                                   client_order_id=coid,
                                   detail={"precheck": True})
                 if coid not in _snap["holds"] \
-                        and _snap["usd"] + notional > _cap:
+                        and _snap["usd"] + _resv_usd > _cap:
                     return refuse("SHARED_RESERVATION:RESERVATION_WOULD_EXCEED_CAP",
                                   client_order_id=coid,
                                   detail={"precheck": True,
                                           "aggregate_usd": _s(_snap["usd"]),
-                                          "adding": _s(notional),
+                                          "adding": _s(_resv_usd),
                                           "cap_usd": _s(_cap)})
         #: THE CLAIM COMES AFTER EVERY SIDE-EFFECT-FREE GUARD (exec
         #: hygiene, 2026-12-10). Observed live: once the campaign loss halt
@@ -5657,8 +5694,8 @@ class Btc5mExecutor:
         except Exception as exc:                               # noqa: BLE001
             return refuse("AUTHORIZATION_UNAVAILABLE", client_order_id=coid,
                           detail=type(exc).__name__)
-        resv = RESV.reserve(lane=STRATEGY, key=coid, usd=notional,
-                            now=now, cap_usd=_cap)
+        resv = RESV.reserve(lane=STRATEGY, key=coid, usd=_resv_usd,
+                            now=now, cap_usd=_cap, **_resv_kw)
         report["exposure"]["reservation"] = {
             k: v for k, v in resv.items() if k != "ok"}
         if not resv.get("ok"):
@@ -6213,6 +6250,12 @@ class Btc5mExecutor:
             filled = _dec(r.get("filled_qty")) or ZERO
             if filled > 0 and r.get("market") not in settled:
                 cost = _dec(r.get("filled_cost"))
+                if cost is not None and cost > ZERO \
+                        and resv_gross_loss_split_on() and self.size_scaled():
+                    #: GROSS/LOSS SPLIT: the filled part keeps its fee too
+                    cost += booked_order_fee(
+                        r, filled, max(taker_fee_coef_floor() or D("0.11"),
+                                       D("0.11")))
                 #: an unreadable cost keeps the WHOLE hold, never a guess
                 keep[c] = cost if cost is not None and cost > ZERO else None
         return RESV.settle_to(lane=STRATEGY, keep=keep)
@@ -8791,7 +8834,15 @@ class Btc5mExecutor:
             if not agg.get("ok"):
                 return False, "SHARED_RESERVATION_UNREADABLE"
             add = sum((l_[1] * l_[2] for l_ in legs), ZERO)
-            if agg["usd"] + add > self._recovery_gross_cap(cap_, now):
+            _lf = self._resv_legs_fee(legs)
+            if _lf is None:
+                return False, "RESERVATION_FEE_UNREADABLE"
+            if _lf:
+                add += _lf
+            tot_ = self._resv_replacing_total(agg["usd"], add, skip)
+            if tot_ is None:
+                return False, "SHARED_RESERVATION_UNREADABLE"
+            if tot_ > self._recovery_gross_cap(cap_, now):
                 return False, "SHARED_RESERVATION_ROOM"
             return True, None
 
@@ -8882,6 +8933,43 @@ class Btc5mExecutor:
             if len(report["fills"]) != n_fill:
                 #: a fill raced the withdrawal: the gap is re-sized below
                 tr["raced_fill"] = True
+            if resv_gross_loss_split_on() and self.size_scaled():
+                #: GROSS/LOSS SPLIT: reconcile the withdrawn orders' final
+                #: fills, re-sync, RE-READ the book and rerun every check
+                #: on it (residual, fee coefficient, trigger; then pricing,
+                #: risk and reservation in `price`, and all of `_place`)
+                why_, nb_ = self._resv_after_withdraw(
+                    market, [c_ for c_, _r in wd_rest], report, tr)
+                if why_ is not None:
+                    tr["after_withdraw_refusal"] = why_
+                    return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP",
+                               hold=True)
+                bk = nb_
+                coef = TO.fee_coef(bk, taker_fee_coef_floor(),
+                                   mcfg["fee_coef_floor"])
+                self._fee_check_coef = coef
+                tr["fee_coef_after_withdraw"] = str(coef)
+                try:
+                    res_why = self._taker_open_residual(
+                        market,
+                        own_expired_ok=bool(mcfg.get("seed_open_recovery")))
+                except Exception as exc:                       # noqa: BLE001
+                    res_why = "UNREADABLE:%s" % type(exc).__name__
+                if res_why:
+                    return out("REFUSED_AFTER_CANCEL:UNRELATED_RESIDUAL:%s"
+                               % res_why)
+                trig2, _td2 = MH.fallback_trigger(
+                    cfg=_tcfg, book=bk, light=lt, elapsed_s=elapsed,
+                    resting_px=_rpx)
+                if (mcfg.get("open_states") and not trig2
+                        and _pw is None and not _mff
+                        and not mcfg.get("seed_open_recovery")):
+                    trig2 = True
+                tr["trigger_after_withdraw"] = bool(trig2)
+                if not trig2:
+                    return out("HANDED_OVER_AFTER_CANCEL:TRIGGER_LAPSED")
+            elif not self._resv_sync_after_withdraw(tr):
+                return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
             plan = price()
             tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
             if not plan.get("ok"):
@@ -9142,7 +9230,15 @@ class Btc5mExecutor:
             if not agg.get("ok"):
                 return False, "SHARED_RESERVATION_UNREADABLE"
             add = sum((l_[1] * l_[2] for l_ in legs), ZERO)
-            if agg["usd"] + add > self._recovery_gross_cap(cap_, now):
+            _lf = self._resv_legs_fee(legs)
+            if _lf is None:
+                return False, "RESERVATION_FEE_UNREADABLE"
+            if _lf:
+                add += _lf
+            tot_ = self._resv_replacing_total(agg["usd"], add, skip)
+            if tot_ is None:
+                return False, "SHARED_RESERVATION_UNREADABLE"
+            if tot_ > self._recovery_gross_cap(cap_, now):
                 return False, "SHARED_RESERVATION_ROOM"
             return True, None
 
@@ -9209,7 +9305,31 @@ class Btc5mExecutor:
                 return out("CANCEL_PENDING", hold=True)
             if len(report["fills"]) != n_fill:
                 tr["raced_fill"] = True
+            _wd_ids = sorted(skip)
             skip.clear()
+            if resv_gross_loss_split_on() and self.size_scaled():
+                #: GROSS/LOSS SPLIT: reconcile, re-sync, re-read the book
+                #: and rerun the checks on it (see the fallback)
+                why_, nb_ = self._resv_after_withdraw(
+                    market, _wd_ids, report, tr)
+                if why_ is not None:
+                    tr["after_withdraw_refusal"] = why_
+                    return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP",
+                               hold=True)
+                bk = nb_
+                coef = TO.fee_coef(bk, taker_fee_coef_floor(),
+                                   mcfg["fee_coef_floor"])
+                self._fee_check_coef = coef
+                tr["fee_coef_after_withdraw"] = str(coef)
+                try:
+                    res_why = self._taker_open_residual(market)
+                except Exception as exc:                       # noqa: BLE001
+                    res_why = "UNREADABLE:%s" % type(exc).__name__
+                if res_why:
+                    return out("CT_REFUSED_AFTER_CANCEL:UNRELATED_RESIDUAL:%s"
+                               % res_why)
+            elif not self._resv_sync_after_withdraw(tr):
+                return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
             plan = price()
             tr["plan"] = strip(plan)
             if not plan.get("ok"):
@@ -11246,6 +11366,197 @@ class Btc5mExecutor:
                                             venue_fee)
         return {"spent_usd": spent, "working_light_qty": work}
 
+    def _resv_replacing_total(self, agg_usd: Any, add: Any,
+                              withdrawn: Any) -> Optional[Decimal]:
+        """Reservation aggregate after a recovery cross of `add` that
+        REPLACES the light-side orders `withdrawn` (exact ids, cancelled and
+        confirmed terminal before any POST).
+
+        Off (or unscaled): agg + add, exactly as before. On: the holds of
+        withdrawn orders that MAY STILL FILL count as max(their hold, add),
+        never less than either -- they are not netted away. Orders already
+        terminal are not special-cased (their holds are whatever the last
+        sync left). None when the reservation cannot be read."""
+        if not (resv_gross_loss_split_on() and self.size_scaled()):
+            return agg_usd + add
+        #: only a LIVE (or NEW) order the venue acknowledged, with NOTHING
+        #: filled, is being replaced whole: an UNCERTAIN order keeps its
+        #: full hold beside the replacement, and so does a partly filled
+        #: one (its filled part is inventory, not replaceable)
+        ids = [c for c in (withdrawn or ())
+               if (self._ledger["orders"].get(c) or {}).get("state")
+               in (NEW, LIVE)
+               and (self._ledger["orders"].get(c) or {}).get(
+                   "venue_order_id")
+               and (_dec((self._ledger["orders"].get(c) or {}).get(
+                   "filled_qty")) or ZERO) == ZERO]
+        if not ids:
+            return agg_usd + add
+        snap = RESV.snapshot()
+        if not snap.get("ok"):
+            return None
+        w = ZERO
+        for c in ids:
+            h = snap["holds"].get(c)
+            if h is None or h.get("lane") != STRATEGY:
+                continue
+            u = _dec(h.get("usd"))
+            if u is None:
+                return None
+            w += u
+        return agg_usd - w + max(w, add)
+
+    @staticmethod
+    def _resv_fee(qty: Any, price: Any, post_only: Any) -> Decimal:
+        """GROSS/LOSS SPLIT: the worst fee an order can be charged, held
+        with it. A crossing order (post_only not True): coefficient
+        max(owner floor, 0.11) x q x p x (1 - p), rounded UP to the cent
+        once per order (the venue's rounding). Post-only: zero (booked so
+        by `booked_order_fee`). Unreadable inputs: None."""
+        q, p = _dec(qty), _dec(price)
+        if q is None or p is None or q < 0 or not ZERO <= p <= D("1"):
+            return None                                       # type: ignore
+        if post_only is True:
+            return ZERO
+        c = max(taker_fee_coef_floor() or D("0.11"), D("0.11"))
+        return (c * q * p * (D("1") - p)).quantize(
+            CENT, rounding="ROUND_CEILING")
+
+    def _resv_legs_fee(self, legs: Any) -> Optional[Decimal]:
+        """Sum of `_resv_fee` over crossing legs [(side, qty, price, ...)]
+        when the split is in force; ZERO otherwise (the add is unchanged)."""
+        if not (resv_gross_loss_split_on() and self.size_scaled()):
+            return ZERO
+        f = ZERO
+        for l_ in legs or ():
+            x = self._resv_fee(l_[1], l_[2], False)
+            if x is None:
+                return None
+            f += x
+        return f
+
+    def _resv_split_terms(self, market: str, side: Any, qty: Any,
+                          price: Any, post_only: Any,
+                          now: Optional[dt.datetime],
+                          exposure: Dict[str, Any]
+                          ) -> Tuple[Optional[str], Any]:
+        """GROSS/LOSS SPLIT (size-scaled stage): what `_place` reserves and
+        the loss terms checked UNDER THE RESERVATION LOCK.
+
+        (why, detail) on refusal, else (None, {"usd", "kw"}). usd = notional
+        + worst fee. When the order raises this market's worst-case
+        settlement loss, kw carries loss_usd (that worst case + this
+        order's fee), loss_cap_usd = min(account step loss room, envelope
+        daily-loss room, campaign loss budget -- each when present) and
+        this market's own keys, so `RESV.reserve` compares worst-case loss
+        plus every other hold to the loss room atomically, exactly as the
+        pre-split cap did for gross. Anything unreadable refuses."""
+        fee = self._resv_fee(qty, price, post_only)
+        q, p = _dec(qty), _dec(price)
+        if fee is None or q is None or p is None:
+            return "RESERVATION_FEE_UNREADABLE", None
+        exposure["reservation_fee_usd"] = _s(fee)
+        usd = q * p + fee
+        after = self.market_worst_loss(market, now, [(side, q, p)])
+        before = self.market_worst_loss(market, now)
+        if after is None or before is None:
+            return "BTC5M_WORST_LOSS_UNREADABLE", None
+        after += fee
+        if after <= before:
+            #: a leg that does not raise the worst case (a completion) is
+            #: bounded by the gross caps alone, as `_scaled_loss_fault`
+            return None, {"usd": usd, "kw": {}}
+        rooms = []
+        for v in (getattr(self, "_step_loss_room", None),
+                  exposure.get("daily_loss_room_usd"),
+                  exposure.get("scaled_campaign_loss_budget_usd")):
+            if v is not None:
+                d_ = _dec(v)
+                if d_ is None:
+                    return "BTC5M_LOSS_ROOM_UNREADABLE", None
+                rooms.append(d_)
+        if not rooms:
+            return "BTC5M_LOSS_ROOM_UNREADABLE", None
+        lc = min(rooms)
+        mine = [k for k, r in self._ledger["orders"].items()
+                if r.get("market") == market]
+        exposure["reservation_loss_terms"] = {
+            "worst_case_loss_usd": _s(after), "loss_cap_usd": _s(lc)}
+        return None, {"usd": usd, "kw": {"loss_usd": after,
+                                         "loss_cap_usd": lc,
+                                         "loss_own_keys": mine}}
+
+    def _resv_after_withdraw(self, market: str, ids: Any,
+                             report: Dict[str, Any], tr: Dict[str, Any]
+                             ) -> Tuple[Optional[str], Any]:
+        """GROSS/LOSS SPLIT: after the light-side orders `ids` were
+        CONFIRMED terminal, and before the replacement is priced.
+
+        (1) RECONCILE: each withdrawn order is read once more by exact id
+        so a fill that raced the cancel is booked; it must read ok,
+        terminal and with a readable filled quantity, else nothing crosses.
+        (2) RE-SYNC the shared reservation to the ledger. (3) RE-READ the
+        book through `book_reread_fn` (wired by the runner); it must be
+        fresh and two-sided. Returns (why, None) or (None, fresh book), and
+        the step book becomes the fresh one so every later check (pricing,
+        fees, `_place`) runs on it."""
+        rec: Dict[str, Any] = {}
+        tr["withdrawn_reconciled"] = rec
+        for c_ in ids:
+            r2 = self._read(c_, report["fills"])
+            row = self._ledger["orders"].get(c_) or {}
+            fq = _dec(row.get("filled_qty"))
+            rec[c_] = None if fq is None else _s(fq)
+            if not (r2.get("ok") and r2.get("terminal")) \
+                    or row.get("state") not in TERMINAL or fq is None:
+                return "WITHDRAWN_NOT_RECONCILED", None
+        self._refresh_halt()
+        self._save_or_halt()
+        if not self._resv_sync_after_withdraw(tr):
+            return "RESERVATION_SYNC_FAILED", None
+        fn = getattr(self, "book_reread_fn", None)
+        if fn is None:
+            return "BOOK_REREAD_UNAVAILABLE", None
+        try:
+            bk = fn(market)
+        except Exception as exc:                               # noqa: BLE001
+            return "BOOK_REREAD_FAILED:%s" % type(exc).__name__, None
+        if not isinstance(bk, Mapping):
+            return "BOOK_REREAD_FAILED:NOT_A_BOOK", None
+        bk = dict(bk)
+        try:
+            age = float(bk.get("age_s"))
+        except (TypeError, ValueError):
+            age = None
+        _b, _a = _dec(bk.get("bid")), _dec(bk.get("ask"))
+        tr["book_after_withdraw"] = {k: (None if bk.get(k) is None
+                                         else str(bk.get(k)))
+                                     for k in ("bid", "ask", "bid_shares",
+                                               "ask_shares", "age_s")}
+        if age is None or age < 0 or age > TAKER_BOOK_MAX_AGE_S:
+            return "BOOK_STALE_AFTER_WITHDRAW", None
+        if (_b is None or _a is None or not ZERO < _b < _a < D("1")
+                or _dec(bk.get("ask_shares")) is None
+                or _dec(bk.get("bid_shares")) is None):
+            return "BOOK_UNREADABLE_AFTER_WITHDRAW", None
+        self._step_book = bk
+        return None, bk
+
+    def _resv_sync_after_withdraw(self, tr: Dict[str, Any]) -> bool:
+        """GROSS/LOSS SPLIT only: after light-side orders are CONFIRMED
+        terminal, bring the shared reservation to the ledger before the
+        cross is re-priced, so it is checked on real holds. True (no-op)
+        when off; False (nothing crosses this step) on a failed sync."""
+        if not (resv_gross_loss_split_on() and self.size_scaled()):
+            return True
+        try:
+            r = self.sync_reservation()
+        except Exception as exc:                               # noqa: BLE001
+            r = {"ok": False, "reason": type(exc).__name__}
+        ok = bool(isinstance(r, Mapping) and r.get("ok"))
+        tr["resv_sync_after_withdraw"] = ok
+        return ok
+
     def _recovery_gross_cap(self, cap: Any,
                             now: Optional[dt.datetime]) -> Any:
         """The GROSS cap the taker-recovery `risk_ok` checks compare the
@@ -11377,6 +11688,10 @@ class Btc5mExecutor:
             _lost = -_day if _day < ZERO else ZERO
             _room = _scope["max_daily_loss_usd"] - _lost
             _cap = min(_scope["max_aggregate_usd"], _room)
+            if resv_gross_loss_split_on() and size_scaled_stage():
+                #: GROSS/LOSS SPLIT only: the daily-loss room, enforced on
+                #: worst-case loss under the reservation lock by `_place`
+                exposure["daily_loss_room_usd"] = _s(_room)
             if _cap <= ZERO:
                 return None, ("WORST_CASE_DAILY_LOSS_EXHAUSTED",
                               {"realized_today_usd": _s(_day),
