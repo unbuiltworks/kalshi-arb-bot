@@ -181,13 +181,21 @@ def test_scaled_gross_cap_is_independent_gross(monkeypatch):
 
 
 def test_1025z_gross_525_within_scaled_gross_cap(monkeypatch):
-    #: held DOWN 5 @0.37 (1.85) + UP 5 @0.68 (3.40) = 5.25 gross: refused against the $3 loss room before,
-    #: inside the 7.50 gross cap now
+    """CORRECTED (owner, 2026-12-17): the incident's reservation aggregate at 10:25:52 was 5.848, not 1.85 --
+    DOWN 5 @0.37 filled (1.85) PLUS the UP makers still resting (5 @0.54 = 2.70, 2.20 @0.59 = 1.298; the
+    $3.998 existing maker reservation). With the cross UP 5 @0.68 (3.40) that is 9.248 > the 7.50 gross cap:
+    d42b1a57's scaled gross cap ALONE STILL REFUSES the full cross at risk_ok (and `_place` still folds the
+    daily-loss room into its cap). 5.25 fits 7.50 only once the makers are withdrawn, confirmed terminal and
+    the reservation re-synced -- L5_BTC5M_RESV_GROSS_LOSS_SPLIT (tests/test_l5_btc5m_resv_1025z_e2e.py)."""
     monkeypatch.setattr(X.RESV, "aggregate_ceiling", lambda: D("7.50"))
     monkeypatch.setattr(X.PMODE, "envelope", lambda now=None: {"ok": True, "scope": {"max_aggregate_usd": D("7.50")}})
     monkeypatch.delenv(X.ACCOUNT_CAP_ENV, raising=False)
-    gross = D("1.85") + D("3.40")
-    assert gross > D("3") and gross <= _Ex(True)._recovery_gross_cap(D("3"), None)
+    gc = _Ex(True)._recovery_gross_cap(D("3"), None)
+    assert gc == D("7.50")
+    agg = D("1.85") + D("5") * D("0.54") + D("2.20") * D("0.59")
+    assert agg == D("5.848")
+    assert agg + D("5") * D("0.68") == D("9.248") > gc                  # the incident: refused by d42b alone
+    assert D("1.85") + D("3.40") == D("5.25") <= gc                     # only after withdrawal + re-sync
 
 
 def test_recovery_spent_from_ledger_never_resets():

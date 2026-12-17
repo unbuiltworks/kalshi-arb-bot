@@ -32,9 +32,9 @@ class _Ex:
             DN: {"market": "m", "side": "DOWN", "state": X.FILLED if hasattr(X, "FILLED") else "FILLED",
                  "qty": "5", "filled_qty": "5", "filled_cost": "1.85", "price": "0.37"},
             UP1: {"market": "m", "side": "UP", "state": X.LIVE, "qty": "5", "filled_qty": "0",
-                  "filled_cost": "0", "price": "0.54"},
+                  "filled_cost": "0", "price": "0.54", "venue_order_id": "v-up1"},
             UP2: {"market": "m", "side": "UP", "state": X.LIVE, "qty": "2.20", "filled_qty": "0",
-                  "filled_cost": "0", "price": "0.59"}}}
+                  "filled_cost": "0", "price": "0.59", "venue_order_id": "v-up2"}}}
 
     def size_scaled(self):
         return self._scaled
@@ -140,3 +140,105 @@ def test_flag_parse():
     assert X.resv_gross_loss_split_on({FLAG: "ON"})
     for v in ("", "on", "1", "ON ", "TRUE"):
         assert not X.resv_gross_loss_split_on({FLAG: v})
+
+
+# ---------------------------------------------------------------- corrections (owner 2026-12-17)
+
+def test_uncertain_or_partly_filled_withdrawn_order_keeps_full_hold(env):
+    env.setenv(FLAG, "ON")
+    ex = _Ex()
+    ex._ledger["orders"][UP1]["state"] = X.UNCERTAIN
+    #: UP1 uncertain: its 2.70 stays beside the replacement; only UP2 (1.298) is max-netted
+    assert total(ex) == D("5.848") - D("1.298") + max(D("1.298"), ADD)
+    ex._ledger["orders"][UP1]["state"] = X.LIVE
+    ex._ledger["orders"][UP1]["filled_qty"] = "1"
+    assert total(ex) == D("5.848") - D("1.298") + max(D("1.298"), ADD)
+    ex._ledger["orders"][UP1]["filled_qty"] = "0"
+    ex._ledger["orders"][UP1]["venue_order_id"] = None          # never acknowledged
+    assert total(ex) == D("5.848") - D("1.298") + max(D("1.298"), ADD)
+
+
+def test_replacement_fee_rounds_up_once_and_post_only_is_zero(monkeypatch):
+    monkeypatch.delenv(X.TAKER_FEE_COEF_FLOOR_ENV, raising=False)
+    #: 0.11 x 5 x 0.68 x 0.32 = 0.11968 -> 0.12
+    assert X.Btc5mExecutor._resv_fee(D("5"), D("0.68"), False) == D("0.12")
+    assert X.Btc5mExecutor._resv_fee(D("5"), D("0.68"), None) == D("0.12")
+    assert X.Btc5mExecutor._resv_fee(D("5"), D("0.68"), True) == D("0")
+    monkeypatch.setenv(X.TAKER_FEE_COEF_FLOOR_ENV, "0.20")
+    assert X.Btc5mExecutor._resv_fee(D("5"), D("0.68"), False) == D("0.22")   # 0.2176 -> 0.22
+
+
+def test_atomic_loss_check_under_the_lock(tmp_path, monkeypatch):
+    """The loss room is judged on holds read under the reservation lock: a sibling hold written after
+    the caller's own (unlocked) look still refuses."""
+    monkeypatch.setenv(RESV.PATH_ENV, str(tmp_path / "r.json"))
+    monkeypatch.setattr(RESV, "aggregate_ceiling", lambda: D("10"))
+    assert RESV.reserve(lane="other", key="sib", usd="1.20", now="t", cap_usd=D("10"))["ok"]
+    assert RESV.reserve(lane=X.STRATEGY, key="own-old", usd="1.85", now="t", cap_usd=D("10"))["ok"]
+    kw = dict(lane=X.STRATEGY, now="t", cap_usd=D("7.50"), loss_cap_usd=D("3.00"),
+              loss_own_keys=["own-old"])
+    #: own market worst 1.97 + sibling 1.20 = 3.17 > 3.00: refused although gross 1.85+1.20+3.52 <= 7.50
+    r = RESV.reserve(key="new", usd="3.52", loss_usd="1.97", **kw)
+    assert not r["ok"] and r["reason"] == "RESERVATION_WOULD_EXCEED_LOSS_ROOM"
+    assert r["other_holds_usd"] == "1.20"
+    assert RESV.reserve(key="new", usd="3.52", loss_usd="1.80", **kw)["ok"]
+    assert RESV.reserve(key="neg", usd="0.10", loss_usd="-0.25", **dict(kw, loss_own_keys=["own-old", "new"]))["ok"]
+    #: another lane's hold under an own key name is still counted (lane must match)
+    assert RESV.release(lane="other", key="sib")["ok"]
+    assert RESV.reserve(lane="other", key="own-old2", usd="1.30", now="t", cap_usd=D("10"))["ok"]
+    r = RESV.reserve(key="new2", usd="0.5", loss_usd="1.80", **dict(kw, loss_own_keys=["own-old", "own-old2", "new"]))
+    assert not r["ok"] and r["reason"] == "RESERVATION_WOULD_EXCEED_LOSS_ROOM"
+    #: unreadable loss terms fail closed; no loss terms: exactly the old call
+    assert RESV.reserve(key="z", usd="0.1", loss_usd="x", **kw)["reason"] == "RESERVATION_LOSS_UNREADABLE"
+    assert RESV.reserve(key="z", usd="0.1", loss_usd="0.1", **dict(kw, loss_cap_usd=None))["reason"] \
+        == "RESERVATION_LOSS_CAP_UNREADABLE"
+    assert RESV.reserve(lane=X.STRATEGY, key="z", usd="0.1", now="t", cap_usd=D("10"))["ok"]
+
+
+def test_split_terms_fold_daily_loss_room_and_fee(monkeypatch):
+    class E:
+        _resv_split_terms = X.Btc5mExecutor._resv_split_terms
+        _resv_fee = staticmethod(X.Btc5mExecutor._resv_fee)
+        _step_loss_room = D("4")
+        _ledger = {"orders": {DN: {"market": "m"}, "x": {"market": "other"}}}
+
+        def market_worst_loss(self, m, now, legs=()):
+            return D("1.85")                                   # the cross does not change the UP-wins case
+    monkeypatch.delenv(X.TAKER_FEE_COEF_FLOOR_ENV, raising=False)
+    exp = {"daily_loss_room_usd": "3.00", "scaled_campaign_loss_budget_usd": "3.50"}
+    why, t = E()._resv_split_terms("m", "UP", D("5"), D("0.68"), False, None, exp)
+    assert why is None and t["usd"] == D("3.52")
+    #: worst 1.85 + fee 0.12 > 1.85 before: loss terms carried, cap = min(4, 3.00, 3.50)
+    assert t["kw"]["loss_usd"] == D("1.97") and t["kw"]["loss_cap_usd"] == D("3.00")
+    assert t["kw"]["loss_own_keys"] == [DN]
+    why, t = E()._resv_split_terms("m", "UP", D("5"), D("0.68"), True, None, exp)
+    assert why is None and t["usd"] == D("3.40") and t["kw"] == {}      # maker, non-raising
+    why, _t = E()._resv_split_terms("m", "UP", D("5"), D("0.68"), False, None, {"daily_loss_room_usd": "x"})
+    assert why == "BTC5M_LOSS_ROOM_UNREADABLE"
+
+
+def test_reservation_cap_records_daily_room_only_when_split_on(monkeypatch):
+    class E:
+        _reservation_cap = X.Btc5mExecutor._reservation_cap
+
+        def day_settled_pnl(self, now):
+            return D("-0.50")
+
+        def settled_history(self):
+            return []
+
+        def pending_worst_case_usd(self, exclude=None):
+            return D("0")
+    monkeypatch.setattr(X.RESV, "aggregate_ceiling", lambda: D("10"))
+    monkeypatch.setattr(X.PMODE, "envelope", lambda now=None: {"ok": True, "scope": {
+        "max_aggregate_usd": D("7.50"), "max_daily_loss_usd": D("3.50")}})
+    monkeypatch.setattr(X, "campaign_loss_verdict", lambda d, h, n: {"ok": True, "room_usd": "5"})
+    monkeypatch.setattr(X, "size_scaled_stage", lambda: True)
+    monkeypatch.delenv(FLAG, raising=False)
+    ex = {}
+    cap, why = E()._reservation_cap("m", None, ex)
+    assert why is None and cap == D("3.00") and "daily_loss_room_usd" not in ex
+    monkeypatch.setenv(FLAG, "ON")
+    ex = {}
+    cap, why = E()._reservation_cap("m", None, ex)
+    assert cap == D("3.00") and ex["daily_loss_room_usd"] == "3.00"
