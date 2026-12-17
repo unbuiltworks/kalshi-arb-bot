@@ -197,7 +197,7 @@ def test_partial_fills_are_completed_and_bounded(tmp_path, monkeypatch):
 def test_without_the_scaled_controller_the_five_contract_opening_is_refused(tmp_path, monkeypatch):
     """The blocker this change removes: gross committed capital (~$4.50 for a five-contract opening) held
     against the $3 campaign LOSS room (and Params' $5 gross ceiling)."""
-    monkeypatch.setattr(X.Btc5mExecutor, "size_scaled", staticmethod(lambda: False))
+    monkeypatch.setattr(X, "size_scaled_stage", lambda: False)
     sim = Sim(tmp_path, monkeypatch, oscillating)
     sim.session.run()
     assert sim.venue.sent == []

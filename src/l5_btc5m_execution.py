@@ -2339,6 +2339,15 @@ def _STAGE() -> Any:
     return _m
 
 
+def size_scaled_stage() -> bool:
+    """True only while the SIZE-SCALED stage is in force
+    (l5_btc5m_stage_limits.scaled_stage); False (today) otherwise or on error."""
+    try:
+        return _STAGE().scaled_stage() is not None
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
 def _CPM() -> Any:
     #: COMPLETION PRIORITY / EXTEND PROFIT GUARD / RESERVATION PRE-CHECK
     #: (src/l5_btc5m_completion_priority.py; every switch default OFF)
@@ -11159,10 +11168,7 @@ class Btc5mExecutor:
     @staticmethod
     def size_scaled() -> bool:
         """True only while the SIZE-SCALED stage is in force (default False)."""
-        try:
-            return _STAGE().scaled_stage() is not None
-        except Exception:                                      # noqa: BLE001
-            return False
+        return size_scaled_stage()
 
     def market_worst_loss(self, market: str, now: Optional[dt.datetime],
                           legs: Any = ()) -> Optional[Decimal]:
@@ -11275,7 +11281,7 @@ class Btc5mExecutor:
                 return None, ("CAMPAIGN_LOSS_HALT:%s" % _cl.get("reason"),
                               {k: v for k, v in _cl.items()
                                if k not in ("ok", "markets")})
-            if not self.size_scaled():
+            if not size_scaled_stage():
                 _cap = min(_cap, D(_cl["room_usd"]))
             #: WINDOWS STILL AWAITING SETTLEMENT COUNT AT THEIR WORST CASE.
             #: The campaign halt above is judged on SETTLED results, so
@@ -11285,7 +11291,7 @@ class Btc5mExecutor:
             #: off the room first. It can only lower the cap.
             _pw = self.pending_worst_case_usd(exclude=market)
             exposure["pending_worst_case_usd"] = _s(_pw)
-            if self.size_scaled():
+            if size_scaled_stage():
                 #: SIZE-SCALED STAGE (default off): the campaign loss room
                 #: bounds this market's worst-case SETTLEMENT loss plus every
                 #: other shared hold at gross (`_scaled_loss_fault`), not this
