@@ -91,8 +91,22 @@ def stage_table(contracts: Any, windows: int) -> Dict[str, str]:
 
 
 #: the proposed stages (each its own owner approval): 1 x 6 windows, 5 x 6, 10 x 6, 20 x 2
+def _capped(table: Dict[str, str], campaign_loss_usd: str) -> Dict[str, str]:
+    """`table` with the campaign loss lowered to an owner-set cap (never raised) and the daily loss kept
+    at campaign loss + exposure."""
+    cap = D(campaign_loss_usd)
+    if cap < D(table["window_loss_usd"]) or cap > D(table["campaign_loss_usd"]):
+        raise ValueError("campaign cap outside [window loss, stage campaign loss]")
+    out = dict(table)
+    out["campaign_loss_usd"] = _s(cap)
+    out["daily_loss_usd"] = _s(cap + D(table["exposure_usd"]))
+    return out
+
+
+#: stage 1 keeps the owner's $2 campaign loss limit (owner, 2026-12-17): the automatic campaign loss stop
+#: ends the stage before 6 worst-case windows could add up to 4.80
 STAGES: Dict[str, Dict[str, str]] = {
-    "1": stage_table("1", 6), "5": stage_table("5", 6),
+    "1": _capped(stage_table("1", 6), "2.00"), "5": stage_table("5", 6),
     "10": stage_table("10", 6), "20": stage_table("20", 2)}
 
 

@@ -65,7 +65,7 @@ def stage_env(q, windows=6, doc_field=True):
 def test_stage_table_matches_limits_by_size_section_9():
     assert S.STAGES["1"] == {"stage": "1x6", "contracts": "1", "windows": "6", "unmatched_usd": "0.80",
                              "window_loss_usd": "0.80", "side_usd": "1.20", "exposure_usd": "2",
-                             "campaign_loss_usd": "4.80", "daily_loss_usd": "6.80",
+                             "campaign_loss_usd": "2", "daily_loss_usd": "4",
                              "taker_allowance_usd": "0.08", "taker_allowance_per_contract_usd": "0.08"}
     assert S.STAGES["5"]["unmatched_usd"] == "4" and S.STAGES["5"]["exposure_usd"] == "4.80"
     assert S.STAGES["5"]["campaign_loss_usd"] == "24" and S.STAGES["5"]["daily_loss_usd"] == "28.80"

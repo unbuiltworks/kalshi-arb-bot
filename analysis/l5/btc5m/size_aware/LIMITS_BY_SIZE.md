@@ -209,7 +209,7 @@ allowance = 0.08 per contract stated in dollars.
 
 | Stage | contracts x windows | unmatched = window loss | side | exposure | campaign loss | daily | taker allowance (per contract) |
 |---|---|---|---|---|---|---|---|
-| 1x6 | 1 x 6 | 0.80 | 1.20 | 2.00 | 4.80 | 6.80 | 0.08 (0.08) |
+| 1x6 | 1 x 6 | 0.80 | 1.20 | 2.00 | 2.00 (owner cap, 2026-12-17; uncapped 4.80) | 4.00 | 0.08 (0.08) |
 | 5x6 | 5 x 6 | 4.00 | 4.00 | 4.80 | 24.00 | 28.80 | 0.40 (0.08) |
 | 10x6 | 10 x 6 | 8.00 | 8.00 | 9.60 | 48.00 | 57.60 | 0.80 (0.08) |
 | 20x2 | 20 x 2 | 16.00 | 16.00 | 19.20 | 32.00 | 51.20 | 1.60 (0.08) |

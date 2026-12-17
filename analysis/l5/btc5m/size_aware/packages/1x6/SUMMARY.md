@@ -10,8 +10,8 @@ Limits (the SAME table is in L5_BTC5M_STAGE_LIMITS and in every document's size_
   per side (L5_BTC5M_STRADDLE_MAX_SIDE_USD, module side_usd):       1.20 USD
   unmatched (lane + SIZE_ALL_LIMITS):                              0.80 USD
   window loss (document, lane, SIZE_ALL_LIMITS):                   0.80 USD
-  campaign loss (document + loss halt):                            4.80 USD
-  daily loss (envelope + approval) = campaign loss + exposure:     6.80 USD
+  campaign loss (document + loss halt):                            2 USD
+  daily loss (envelope + approval) = campaign loss + exposure:     4 USD
 Worst cases (reference opening B: dearer leg 0.80, other 0.16; LIMITS_BY_SIZE.md):
   one-sided loss per window (dearer leg fills alone, settles 0):  0.80 USD
   one-sided loss, whole stage (every window):                     4.80 USD
@@ -23,7 +23,7 @@ Taker recovery allowance: 0.08 USD per window (= 0.08 USD per contract x 1), a D
   whole-leg recovery at pair 1.00: fee 0.02, allowance needed 0.02 -> within
   whole-leg recovery at pair 1.02: fee 0.02, allowance needed 0.04 -> within
   whole-leg recovery at pair 1.08: fee 0.03, allowance needed 0.11 -> REFUSED (LOSS_ABOVE_MAX)
-Funding / headroom needed (one window's gross exposure + whole campaign loss + allowance): 5.84 USD
+Funding / headroom needed (one window's gross exposure + whole campaign loss + allowance): 3.04 USD
   L5_ACCOUNT_MAX_EXPOSURE_USD and the shared reservation must cover 2 USD across all lanes
   free cash must also cover every earlier unsettled window still open (x (1 + overlap))
 Opening: L5_BTC5M_OPEN_QTY=1 with L5_BTC5M_OPEN_QTY_STRICT=ON (exactly the stage or nothing); max_imbalance_shares must be >= 1 in L5_BTC5M_WINWIN_SEED_PARAMS
