@@ -267,6 +267,59 @@ OPEN_QTY_MIN, OPEN_QTY_MAX = D("0.01"), D("20")
 OPEN_QTY_CLIP_MAX = D("10")
 OPEN_QTY_NOT_CONFIGURED = "OPEN_QTY_LIMITS_NOT_CONFIGURED"
 
+#: ADAPTIVE OPENING SIZE (default unset: byte-identical). L5_BTC5M_ADAPTIVE_OPEN_SIZE = "ON" (exact) applies only
+#: to a STRICT size-aware opening. The full requested opening is always tried first, unchanged. Only when it is
+#: refused SOLELY by quantity-dependent whole-set risk bounds (ADAPTIVE_QTY_BOUNDS: UNMATCHED / WINDOW_LOSS /
+#: PER_SIDE; never EXPOSURE, CAP_ROOM, RESERVE, MAX_IMBALANCE_SHARES, a missing two-sided quote or any upstream
+#: price / economic / stale / approval check, which return before sizing) is the largest smaller quantity on
+#: the existing 0.01 grid evaluated, at the SAME proposer prices, through the SAME _check (cap room, subset
+#: risk, reserve). That quantity becomes the established opening target. EXPANSION toward the request: once
+#: that opening is established, fully paired (filled UP == DOWN, nothing pending) and never stranded since, the
+#: two-sided remainder (request - held, never above the request) is quoted at the same maker prices and passes
+#: the same checks (full, else largest admissible). Any unpaired filled leg after establishment latches the
+#: expansion OFF for the window. Not a progressive strategy: nothing changes when the full opening is eligible.
+ADAPTIVE_OPEN_ENV = "L5_BTC5M_ADAPTIVE_OPEN_SIZE"
+ADAPTIVE_QTY_BOUNDS = frozenset({"UNMATCHED", "WINDOW_LOSS", "PER_SIDE"})
+ADAPTIVE_STATE = {"q": None, "stranded": False}
+
+
+def adaptive_open_on(env=None) -> bool:
+    return ((os.environ if env is None else env).get(ADAPTIVE_OPEN_ENV) or "").strip() == "ON"
+
+
+def adaptive_reset():
+    ADAPTIVE_STATE.update(q=None, stranded=False)
+
+
+#: Venue quantity grid of the executor (src/l5_btc5m_execution.py MIN_QTY 0.01 and `_order_fault`
+#: QTY_BELOW_MIN / QTY_OFF_GRID: the executor never rounds, it refuses). Adaptive quantities are floored to
+#: this grid and refused below the venue minimum (book `min_trade_qty` when present, cfg min_qty, 0.01).
+VENUE_QTY_STEP = D("0.01")
+
+
+def venue_min_qty(cfg, book=None):
+    v = None
+    try:
+        raw = (book or {}).get("min_trade_qty") if isinstance(book, dict) else None
+        v = D(str(raw)) if raw is not None else None
+    except (ValueError, InvalidOperation, TypeError):
+        v = None
+    cand = [cfg["min_qty"], VENUE_QTY_STEP] + ([v] if v is not None and v.is_finite() and v > 0 else [])
+    m = max(cand)
+    # a minimum off the grid is rounded UP to the grid (never admits a smaller order)
+    return (m / VENUE_QTY_STEP).to_integral_value(rounding="ROUND_CEILING") * VENUE_QTY_STEP
+
+
+def scaling_target(cfg, env=None):
+    """The quantity accumulation lots / replenishment / ladder rungs scale from. open_threshold, except that
+    an ADAPTIVE smaller opening keeps the REQUESTED opening (e.g. 5) as the inventory scaling target: lots do
+    not shrink with the smaller opening. Every whole-set limit check still clips or refuses."""
+    if adaptive_open_on(env) and ADAPTIVE_STATE["q"] is not None:
+        q = open_qty(env)
+        if q not in (None, INVALID):
+            return q
+    return open_threshold(cfg, env)
+
 
 def open_qty(env=None):
     """None when unset or SIZE A/B is on; INVALID when unreadable; else the per-side opening quantity."""
@@ -352,7 +405,7 @@ def size_lots(env=None):
 
 
 def _lot(frac, cfg, env=None):
-    q = (frac * open_threshold(cfg, env)).quantize(D("0.01"), rounding="ROUND_DOWN")
+    q = (frac * scaling_target(cfg, env)).quantize(D("0.01"), rounding="ROUND_DOWN")
     return max(q, cfg["min_qty"], D("0.01"))
 
 
@@ -364,7 +417,7 @@ def scaled_factor(cfg, env=None):
     keep today's sizes exactly."""
     if _STAGE().scaled_stage(env) is None or not size_aware(env):
         return None
-    k = open_threshold(cfg, env)
+    k = scaling_target(cfg, env)
     return k if k > ZERO else None
 
 
@@ -392,7 +445,7 @@ def replenish_clip(lo, hi, cfg, env=None):
             return c(lo), c(hi)
     if size_lots(env) in (None, INVALID) or cfg["add_qty"] <= ZERO:
         return lo, hi
-    k = open_threshold(cfg, env) / cfg["add_qty"]
+    k = scaling_target(cfg, env) / cfg["add_qty"]
     c = lambda x: max(D("0.01"), (x * k).quantize(D("0.01"), rounding="ROUND_DOWN"))   # noqa: E731
     return c(lo), c(hi)
 
@@ -2283,6 +2336,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         if _flat and not fills:
             SIZE_STATE["open_target"] = None
             _sa = open_threshold(cfg)
+            if adaptive_open_on():
+                adaptive_reset()
         tr["size_aware"] = {"intended_open_qty": str(open_qty()), "open_threshold": str(_sa),
                             "established": _est_sa, "accum_lot": str(accum_lot(cfg))}
     elif open_qty() == INVALID and _flat:
@@ -2301,6 +2356,23 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         if tot[s] + q - tot[o] > cfg["max_imbalance_shares"]:
             q = max(ZERO, cfg["max_imbalance_shares"] + tot[o] - tot[s])
         q0[s] = _q(q)
+    # ADAPTIVE OPENING SIZE expansion (ADAPTIVE_OPEN_ENV; default off: _xp False, nothing changes)
+    _xp = False
+    if _sa is not None and not _flat and adaptive_open_on() and ADAPTIVE_STATE["q"] is not None:
+        _ax = tr["size_aware"].setdefault("adaptive", {"opened_qty": str(ADAPTIVE_STATE["q"])})
+        if _est_sa and qty[UP] != qty[DOWN]:
+            ADAPTIVE_STATE["stranded"] = True
+        _rq0 = _q(open_qty())
+        if ADAPTIVE_STATE["stranded"]:
+            _ax["expand"] = "STOPPED_AFTER_STRAND"
+        elif _est_sa and qty[UP] == qty[DOWN] == tot[UP] == tot[DOWN] and tot[UP] < _rq0 and not pending:
+            _rem = {s: _q(_rq0 - tot[s]) for s in SIDES}
+            if min(_rem.values()) < venue_min_qty(cfg, book):
+                _ax["expand"] = "REMAINDER_BELOW_VENUE_MIN"
+            else:
+                q0 = _rem
+                _xp = True
+                _ax["expand"] = {s: str(q0[s]) for s in SIDES}
     # (3a) COMPLETION PAYOFF (default OFF): see the block comment at COMPLETION_PAYOFF_ENV
     _pc = {}
     if completion_payoff_on():
@@ -2351,9 +2423,11 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     committed = cost[UP] + cost[DOWN] + sum(q * p + fe for _, q, p, fe in pending)
     tries = []
 
+    _mnq = venue_min_qty(cfg, book) if adaptive_open_on() else cfg["min_qty"]
+
     def _check(sset, k, log=True):
         orders = [(s, _q(q0[s] * k), px[s]) for s in sset]
-        if any(q < cfg["min_qty"] for _, q, _ in orders):
+        if any(q < _mnq for _, q, _ in orders):
             return None, None
         notional = sum(q * (p + f) for _, q, p in orders)
         if cap_usd is not None and committed + notional > D(str(cap_usd)):
@@ -2376,6 +2450,10 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         # largest admissible scale on the 0.01-share grid (bisection; the result is always re-verified)
         n = int(max(q0[s] for s in sset) / D("0.01"))
         lo, hi, best = 1, n - 1, None
+        if _mnq != cfg["min_qty"]:
+            # venue minimum above the config minimum (adaptive only): start the search at it so the
+            # bisection stays monotone (below it every scale is refused)
+            lo = max(1, int((_mnq / D("0.01")).to_integral_value(rounding="ROUND_CEILING")))
         while lo <= hi:
             mid = (lo + hi) // 2
             k = D(mid) / D(n)
@@ -2403,6 +2481,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         plan = [(ss, k) for ss in sets for k in (ONE, D("0.5"), D("0.25"))]
     if _strict:
         plan = [(tuple(SIDES), ONE)]
+    if _xp:
+        plan = [(tuple(SIDES), ONE), (tuple(SIDES), None)] if len(ok_side) == 2 else []
     if _pc and len(ok_side) == 2:
         # COMPLETION PAYOFF: the full set first, then the payoff completion ALONE at the whole gap, before any
         # scaled-down set (a ladder scale would shrink the completion while still extending the heavy side)
@@ -2430,6 +2510,26 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
                 if s in _pc:
                     out[-1]["payoff_completion"] = _pc[s]
             return out, tr
+    if _strict and adaptive_open_on() and len(ok_side) == 2 and tries:
+        _bd = {b_ for t_ in tries for b_ in (t_.get("breach") or [t_.get("why")])}
+        if all(t_.get("why") == "SUBSET_RISK" for t_ in tries) and _bd and _bd <= ADAPTIVE_QTY_BOUNDS:
+            got = _largest(tuple(SIDES))
+            if got is not None and (min(q for _, q, _ in got[1]) < venue_min_qty(cfg, book)
+                                    or any(q % VENUE_QTY_STEP for _, q, _ in got[1])):
+                tr.setdefault("size_aware", {})["adaptive"] = {"refused": "BELOW_VENUE_MIN_OR_OFF_GRID"}
+                got = None
+            if got is not None:
+                orders, rk = got[1], got[2]
+                ADAPTIVE_STATE.update(q=max(q for _, q, _ in orders), stranded=False)
+                _note_open(tries, orders)
+                _note_open_target(_sa, _flat, _est_sa, tot, qty, tries, orders, tr)
+                tr["size_aware"]["adaptive"] = {"requested": str(_q(open_qty())), "full_refused": sorted(_bd),
+                                                "opened_qty": str(ADAPTIVE_STATE["q"])}
+                tr["subset_risk"] = rk
+                tr["tries"] = tries
+                tr["why"] = "OK"
+                return [{"side": s, "price": p, "qty": q, "post_only": True, "kind": "OPEN_2S", "state": st,
+                         "phase": ph} for s, q, p in orders], tr
     tr["tries"] = tries
     if tot[UP] == 0 and tot[DOWN] == 0:
         _note_open(tries, [])
