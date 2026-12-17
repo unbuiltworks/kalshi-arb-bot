@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-17 22:21Z)
+
+- Campaign btc5m-p5s-20261217-2215z (release f49685c3, retention budget 0.40) armed and passed preflight at 22:15Z, but every step was refused with ACCOUNT_RISK:VENUE_AUTHORITATIVE:CEILING_ABOVE_AUTHORIZED. Cause: `AUTHORIZED_CEILING_USD = 100` is hard-coded in src/l5_venue_authoritative.py:48, while the publisher lifetime ceiling is now 102. No orders were sent. Lane disarmed at 22:18Z; watchdog shows 0 open orders.
+- 22:00Z start was refused as a late start (CAMPAIGN_ALREADY_STARTED). No orders.
+- PENDING OWNER: approve a code change raising the constant to 102 (new SHA, regression and pre-arm checks again), or restore the publisher ceiling to 100 (about $1.31 room, below the $3 campaign limit). New start times are needed.
+- Sports daily reward check: no REWARD_CHECK lines in the last 24h. The Sports heartbeat also shows account_limit blocked by the same CEILING_ABOVE_AUTHORIZED; Sports stays locked anyway.
+
 ## Update (2026-12-17 20:57Z)
 
 - Release `f49685c3dce427d6f1b9215c1e17235129447041` (dev/l5-btc5m-early-recovery): early recovery (default off). Deployed to the BTC5m lane DISARMED at 20:26Z.
