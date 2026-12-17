@@ -44,6 +44,7 @@ from src import l5_btc5m_execution as X                # noqa: E402
 from src import l5_btc5m_hard_expiry as HX             # noqa: E402
 from src import l5_campaign_approval as CA             # noqa: E402
 from src import l5_persistent_mode as PMODE            # noqa: E402
+from src import l5_btc5m_stage_limits as STAGE         # noqa: E402
 
 UTC = dt.timezone.utc
 SERIES = "cpc-btc-updown-5m-"
@@ -74,6 +75,40 @@ DAILY_LOSS_CEILING_USD = str(min(PMODE.MAX_DAILY_LOSS_USD,
 #: hard ceilings for the per-window unmatched cap (never above the window
 #: loss cap; the lane clamps to its own ceiling as well)
 MAX_UNMATCHED_CEILING_USD = "0.40"
+#: the per-side cost ceiling the PAIR mode's subset-risk check reads
+SIDE_CAP_USD = "1.20"
+
+#: SIZE-AWARE STAGE (default None: every ceiling above exactly as it is).
+#: `set_stage("5")` selects a LIMITS_BY_SIZE.md section-9 stage table
+#: (src/l5_btc5m_stage_limits.STAGES): every ceiling of this script becomes
+#: the stage's stated value, the package carries L5_BTC5M_STAGE_LIMITS and
+#: every document carries the same table under `size_stage_limits`, and the
+#: package is refused unless every document's limits EQUAL the table.
+STAGE_TABLE = None
+
+
+def set_stage(stage) -> None:
+    """Select a stage (a key of STAGE.STAGES, or None for today's ceilings)."""
+    global STAGE_TABLE
+    if stage is None:
+        STAGE_TABLE = None
+        return
+    if str(stage) not in STAGE.STAGES:
+        raise SystemExit("--stage is one of %s" % "/".join(STAGE.STAGES))
+    STAGE_TABLE = dict(STAGE.STAGES[str(stage)])
+
+
+def _ceil(name: str, default: str) -> str:
+    """A ceiling: today's constant, or the selected stage's stated value."""
+    if STAGE_TABLE is None:
+        return default
+    return {"campaign_loss": STAGE_TABLE["campaign_loss_usd"],
+            "exposure": STAGE_TABLE["exposure_usd"],
+            "window_loss": STAGE_TABLE["window_loss_usd"],
+            "daily_loss": STAGE_TABLE["daily_loss_usd"],
+            "unmatched": STAGE_TABLE["unmatched_usd"],
+            "side": STAGE_TABLE["side_usd"],
+            "taker_allowance": STAGE_TABLE["taker_allowance_usd"]}[name]
 #: consecutive-loss stop (X.CONSEC_STOP_*): K and the per-window loss
 STOP_K_RANGE = (2, 6)
 TAKER_ALLOWED = True
@@ -137,15 +172,15 @@ def loss_limits(loss_usd, window_loss_usd=None):
         raise SystemExit("--campaign-loss-usd unreadable")
     if v <= 0:
         raise SystemExit("--campaign-loss-usd must be positive")
-    if v > D(CAMPAIGN_LOSS_CEILING_USD):
+    if v > D(_ceil("campaign_loss", CAMPAIGN_LOSS_CEILING_USD)):
         raise SystemExit("--campaign-loss-usd above the approved ceiling "
                          "%s; a higher limit needs owner approval"
-                         % CAMPAIGN_LOSS_CEILING_USD)
+                         % _ceil("campaign_loss", CAMPAIGN_LOSS_CEILING_USD))
     w = min(v, D(DEFAULT_WINDOW_LOSS_USD))
     if window_loss_usd is not None and str(window_loss_usd).strip():
         #: an explicit per-window cap: never above min(campaign, the hard
         #: window ceiling); it is the owner's figure, never a default
-        w = min(v, D(MAX_WINDOW_LOSS_CEILING_USD))
+        w = min(v, D(_ceil("window_loss", MAX_WINDOW_LOSS_CEILING_USD)))
         try:
             wv = D(str(window_loss_usd).strip())
         except Exception:                                  # noqa: BLE001
@@ -181,7 +216,8 @@ def exposure_limit(exposure_usd=None) -> str:
     """Envelope aggregate/per-market and approval exposure. Legacy default
     0.60; never above CAMPAIGN_EXPOSURE_CEILING_USD."""
     return str(_usd("--exposure-usd", exposure_usd,
-                    CAMPAIGN_EXPOSURE_CEILING_USD, CAMPAIGN_EXPOSURE_USD))
+                    _ceil("exposure", CAMPAIGN_EXPOSURE_CEILING_USD),
+                    CAMPAIGN_EXPOSURE_USD))
 
 
 def daily_limit(daily_usd, loss: str, exposure: str) -> str:
@@ -194,7 +230,8 @@ def daily_limit(daily_usd, loss: str, exposure: str) -> str:
     allowance while still holding its whole exposure."""
     if daily_usd is None or str(daily_usd).strip() == "":
         return loss
-    v = _usd("--daily-loss-usd", daily_usd, DAILY_LOSS_CEILING_USD)
+    v = _usd("--daily-loss-usd", daily_usd,
+             _ceil("daily_loss", DAILY_LOSS_CEILING_USD))
     need = D(loss) + D(exposure) - D("0")
     if v < need:
         raise SystemExit("--daily-loss-usd %s below campaign loss %s + "
@@ -222,7 +259,8 @@ def stop_fields(stop_k=None, stop_usd=None, wloss=None) -> dict:
                          "--stop-loss-per-window-usd go together")
     k = _pos_int("--stop-consecutive-losses", stop_k, *STOP_K_RANGE)
     u = _usd("--stop-loss-per-window-usd", stop_usd,
-             wloss if wloss is not None else MAX_WINDOW_LOSS_CEILING_USD)
+             wloss if wloss is not None
+             else _ceil("window_loss", MAX_WINDOW_LOSS_CEILING_USD))
     return {X.CONSEC_STOP_K_FIELD: k, X.CONSEC_STOP_USD_FIELD: str(u)}
 
 
@@ -293,10 +331,63 @@ def ww_open_taker_vars(pair_cap=None, max_loss_usd=None, wait_s=None,
         out[X.WW_OPEN_TAKER_WAIT_ENV] = str(int(wait_s))
     if move_ticks is not None:
         out[X.WW_OPEN_TAKER_MOVE_ENV] = str(int(move_ticks))
-    if X.ww_open_taker_cfg(out) in (None, "INVALID"):
-        raise SystemExit("seed opening taker recovery params out of range: "
-                         "pair_cap 0.80..1.20, max_loss_usd (0, 0.10]")
+    if STAGE_TABLE is not None and D(str(max_loss_usd)) != D(
+            STAGE_TABLE["taker_allowance_usd"]):
+        #: NEVER SCALED SILENTLY: under a stage the allowance is the one the
+        #: stage table states, in dollars, and nothing else
+        raise SystemExit("--ww-open-taker-max-loss-usd must equal the "
+                         "stage's taker_allowance_usd %s"
+                         % STAGE_TABLE["taker_allowance_usd"])
+    with _stage_env():
+        if X.ww_open_taker_cfg(_with_stage(out)) in (None, "INVALID"):
+            raise SystemExit("seed opening taker recovery params out of "
+                             "range: pair_cap 0.80..1.20, max_loss_usd (0, "
+                             "%s]" % _ceil("taker_allowance",
+                                           str(X.WW_OPEN_TAKER_LOSS_MAX)))
     return out
+
+
+def _with_stage(env: dict) -> dict:
+    """`env` plus the stage variable and a campaign document stating it,
+    so the lane's own parsers judge the package under the stage."""
+    if STAGE_TABLE is None:
+        return env
+    out = dict(env)
+    out[STAGE.ENV] = json.dumps(STAGE_TABLE, sort_keys=True)
+    out.setdefault(STAGE.CAMPAIGN_DOC_ENV, json.dumps(
+        {STAGE.DOC_FIELD: STAGE_TABLE}))
+    return out
+
+
+class _stage_env:
+    """While validating, the parsers that read the process environment
+    (envelope, approval, loss halt, reservation) see the stage variable and
+    the probe document the package carries; restored on exit. Offline: no
+    other variable is read or written."""
+
+    def __init__(self, pkg=None):
+        self.pkg = pkg
+        self.saved = {}
+
+    def __enter__(self):
+        if STAGE_TABLE is None:
+            return self
+        vals = {STAGE.ENV: json.dumps(STAGE_TABLE, sort_keys=True)}
+        if self.pkg is not None:
+            vals[STAGE.CAMPAIGN_DOC_ENV] = \
+                self.pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"]
+        for k, v in vals.items():
+            self.saved[k] = os.environ.get(k)
+            os.environ[k] = v
+        return self
+
+    def __exit__(self, *exc):
+        for k, v in self.saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        return False
 
 
 def maker_hybrid_vars(on=False, ladder_mode=None, fallback=False,
@@ -417,6 +508,10 @@ def winwin_phased_vars(enabled, *, profit_abc=False, profit_accum=False,
         if int(mode) != 2:
             raise SystemExit("--two-sided-open needs --winwin-phased 2")
         params["two_sided_open"] = True
+    if STAGE_TABLE is not None:
+        #: the stage's contracts must be admissible as imbalance: EXPLICIT
+        #: configuration, printed, never implied by the opening quantity
+        params["max_imbalance_shares"] = STAGE_TABLE["contracts"]
     return {"L5_BTC5M_WINWIN_SEED": "ON",
             "L5_BTC5M_WINWIN_SEED_PARAMS": json.dumps(params,
                                                        sort_keys=True)}
@@ -429,7 +524,11 @@ EXECUTOR_ARM_VARS = {"L5_BTC5M_LIVE": "ARMED_BY_OWNER"}
 
 #: the per-side cost ceiling the PAIR mode's subset-risk check reads
 #: (L5_BTC5M_STRADDLE_MAX_SIDE_USD; only tightens, capped in the executor)
-SIDE_CAP_VARS = {"L5_BTC5M_STRADDLE_MAX_SIDE_USD": "1.20"}
+SIDE_CAP_VARS = {"L5_BTC5M_STRADDLE_MAX_SIDE_USD": SIDE_CAP_USD}
+
+
+def side_cap_vars() -> dict:
+    return {"L5_BTC5M_STRADDLE_MAX_SIDE_USD": _ceil("side", SIDE_CAP_USD)}
 
 #: the controller switch (every step is DISABLED without it)
 CONTROLLER_VARS = {"L5_BTC5M_CONTROLLER": "ON"}
@@ -457,7 +556,7 @@ def arm_set(pkg: dict, also: dict) -> dict:
     out.update({k: v for k, v in also.items() if k not in ("note",
                                                            "PMUS_Q1_ARM")})
     out.update(EXECUTOR_ARM_VARS)
-    out.update(SIDE_CAP_VARS)
+    out.update(side_cap_vars())
     out.update(CONTROLLER_VARS)
     out.update(LOCK_RELEASE_VARS)
     out.update(PMUS_ARM_REFERENCE)
@@ -481,6 +580,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           stop_k=None, stop_usd=None, hard_expiry=None,
           adaptive_completion=None, ac_budget_usd=None,
           release_sha=None, window_loss_usd_s1=None,
+          window_loss_usd_all=None, open_qty=None,
           taker_open_pair_cap=None, taker_open_max_loss_usd=None,
           taker_open_h2: bool = False, maker_hybrid: bool = False,
           mh_ladder_mode=None, mh_fallback: bool = False,
@@ -530,7 +630,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
     unm = None
     if unmatched_usd is not None:
         unm = _usd("--unmatched-usd", unmatched_usd,
-                   min(D(MAX_UNMATCHED_CEILING_USD), D(wloss)))
+                   min(D(_ceil("unmatched", MAX_UNMATCHED_CEILING_USD)),
+                       D(wloss)))
     budgets = {}
     for env, raw in (("L5_BTC5M_MAX_ORDERS_PER_WINDOW", orders_per_window),
                      ("L5_LIVE_AUTH_MAX_SUBMISSIONS", max_submissions),
@@ -611,6 +712,24 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         if D(s1) < D(wloss):
             raise SystemExit("--window-loss-usd-s1 below --window-loss-usd")
         probe[PROBE.S1_WINDOW_LOSS_FIELD] = s1
+    wall = None
+    if window_loss_usd_all is not None:
+        #: SIZE-AWARE, every window (not with SIZE A/B): the SAME ceiling as
+        #: the S1 field; the lane's all-window limits are set EQUAL to it.
+        if s1 is not None:
+            raise SystemExit("--window-loss-usd-all excludes --window-loss-usd-s1")
+        wall = str(_usd("--window-loss-usd-all", window_loss_usd_all,
+                        _ceil("window_loss",
+                              str(PROBE.CAMPAIGN_MAX_WINDOW_LOSS_USD_S1))))
+        if D(wall) < D(wloss):
+            raise SystemExit("--window-loss-usd-all below --window-loss-usd")
+        probe[PROBE.ALL_WINDOW_LOSS_FIELD] = wall
+    if open_qty is not None:
+        from src import l5_btc5m_winwin_seed as _WWS
+        if s1 is not None or _WWS.open_qty(
+                {_WWS.OPEN_QTY_ENV: str(open_qty)}) in (None, _WWS.INVALID):
+            raise SystemExit("--open-qty unreadable (0.01..20, cent grid) "
+                             "or combined with --window-loss-usd-s1")
     if accumulation:
         probe["accumulation"] = (PROBE.ACCUMULATION_SCHEDULE_ALL
                                  if accumulation_all else
@@ -622,11 +741,53 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
     extra = ({"L5_BTC5M_ACCUMULATION_DOC_SHA256":
               PROBE.campaign_document_sha256(c(probe))}
              if accumulation else {})
+    if STAGE_TABLE is not None:
+        #: SIZE-AWARE STAGE: every owner document carries the stage table
+        #: itself, the environment carries the same table, the opening is
+        #: strict (exactly the stage's contracts or nothing), and every
+        #: stated limit EQUALS the table (asserted by `stage_failures`).
+        st = dict(STAGE_TABLE)
+        for d in (envelope, approval, probe, halt):
+            d[STAGE.DOC_FIELD] = st
+        if open_qty is None or D(str(open_qty)) != D(st["contracts"]):
+            raise SystemExit("--open-qty must equal the stage's contracts "
+                             "%s (the quantity never implies a limit; the "
+                             "stage names the quantity it is for)"
+                             % st["contracts"])
+        if s1 is not None:
+            raise SystemExit("a stage excludes --window-loss-usd-s1")
+        if wall is None or D(wall) != D(st["window_loss_usd"]) \
+                or D(wloss) != D(st["window_loss_usd"]):
+            raise SystemExit("--window-loss-usd and --window-loss-usd-all "
+                             "must equal the stage's window_loss_usd %s"
+                             % st["window_loss_usd"])
+        if unm is None or unm != D(st["unmatched_usd"]):
+            raise SystemExit("--unmatched-usd must equal the stage's "
+                             "unmatched_usd %s" % st["unmatched_usd"])
+        if D(loss) != D(st["campaign_loss_usd"]) \
+                or D(expo) != D(st["exposure_usd"]) \
+                or D(daily) != D(st["daily_loss_usd"]):
+            raise SystemExit("--campaign-loss-usd / --exposure-usd / "
+                             "--daily-loss-usd must equal the stage's %s / "
+                             "%s / %s" % (st["campaign_loss_usd"],
+                                          st["exposure_usd"],
+                                          st["daily_loss_usd"]))
+        if n != int(st["windows"]):
+            raise SystemExit("--windows must equal the stage's %s"
+                             % st["windows"])
+        extra[STAGE.ENV] = json.dumps(st, sort_keys=True)
+        extra["L5_BTC5M_OPEN_QTY_STRICT"] = "ON"
     if s1 is not None:
         extra["L5_BTC5M_SIZE_ALTERNATE"] = "ON"
         extra["L5_BTC5M_SIZE_AB_QTYS"] = "0.5,1.0"
         extra["L5_BTC5M_SIZE_S1_LIMITS"] = c({"unmatched_usd": s1,
                                               "window_loss_usd": s1})
+    #: explicit and independent: a quantity sets no limit, a limit no quantity
+    if wall is not None:
+        extra["L5_BTC5M_SIZE_ALL_LIMITS"] = c({"unmatched_usd": wall,
+                                               "window_loss_usd": wall})
+    if open_qty is not None:
+        extra["L5_BTC5M_OPEN_QTY"] = str(open_qty)
     return {
         **extra,
         "L5_PERSISTENT_ENVELOPE": c(envelope),
@@ -775,8 +936,108 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     starts = [t0 + i * WINDOW for i in range(n)]
     env = {PROBE.CAMPAIGN_DOC_ENV: pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"],
            PROBE.LOSS_HALT_ENV: pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"]}
+    if pkg.get(STAGE.ENV):
+        env[STAGE.ENV] = pkg[STAGE.ENV]
     halt = json.loads(pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
     env_doc = json.loads(pkg["L5_PERSISTENT_ENVELOPE"])
+    with _stage_env(pkg):
+        bad += _validate_documents(pkg, starts=starts, env=env, halt=halt,
+                                   deployment=deployment, accumulation=accumulation,
+                                   selective_taker=selective_taker, maker_only=maker_only,
+                                   taker_open=taker_open, expo=expo, daily=daily, n=n,
+                                   wloss=wloss, loss=loss, stop=stop)
+    bad += window_count_failures(pkg, n)
+    if not stop and (X.CONSEC_STOP_K_FIELD in halt
+                     or X.CONSEC_STOP_USD_FIELD in halt):
+        bad.append(("loss_halt_stop", None, "UNEXPECTED_STOP_FIELDS"))
+    #: the envelope worst case and the code ceilings, re-checked on output
+    if D(env_doc["max_daily_loss_usd"]) > D(_ceil("daily_loss", DAILY_LOSS_CEILING_USD)) \
+            or D(env_doc["max_aggregate_usd"]) \
+            > D(_ceil("exposure", CAMPAIGN_EXPOSURE_CEILING_USD)) \
+            or D(str(halt["max_loss_usd"])) > D(_ceil("campaign_loss", CAMPAIGN_LOSS_CEILING_USD)):
+        bad.append(("ceilings", None, "ABOVE_CODE_CEILING"))
+    if daily_loss_usd is not None and D(env_doc["max_daily_loss_usd"]) < \
+            D(str(halt["max_loss_usd"])) + D(env_doc["max_aggregate_usd"]):
+        bad.append(("envelope_worst_case", None, "DAILY_BELOW_LOSS_PLUS_EXPOSURE"))
+    unm = pkg.get("L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD")
+    if unm is not None and (D(unm) > D(wloss)
+                            or D(unm) > D(_ceil("unmatched", str(X.STRADDLE_MAX_UNMATCHED_USD_CEILING)))):
+        bad.append(("unmatched", unm, "ABOVE_WINDOW_LOSS_OR_CEILING"))
+    # lane ceiling == document ceiling; halt max <= document campaign cap
+    pdoc = json.loads(pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"])
+    lane = pkg.get("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD")
+    if lane is None or D(lane) != D(str(pdoc["max_window_loss_usd"])) \
+            or D(lane) > D(_ceil("window_loss", str(X.STRADDLE_MAX_WINDOW_LOSS_USD_CEILING))):
+        bad.append(("lane_window_loss", lane, "NOT_EQUAL_TO_DOCUMENT"))
+    _s1_max = D(_ceil("window_loss", str(PROBE.CAMPAIGN_MAX_WINDOW_LOSS_USD_S1)))
+    if PROBE.S1_WINDOW_LOSS_FIELD in pdoc:
+        _s1 = D(str(pdoc[PROBE.S1_WINDOW_LOSS_FIELD]))
+        _lim = json.loads(pkg.get("L5_BTC5M_SIZE_S1_LIMITS") or "null")
+        if _s1 > _s1_max \
+                or _s1 < D(str(pdoc["max_window_loss_usd"])):
+            bad.append(("s1_window_loss", str(_s1), "OUT_OF_RANGE"))
+        elif not isinstance(_lim, dict) \
+                or D(str(_lim.get("window_loss_usd"))) != _s1 \
+                or D(str(_lim.get("unmatched_usd"))) > _s1 \
+                or pkg.get("L5_BTC5M_SIZE_ALTERNATE") != "ON":
+            bad.append(("s1_window_loss", str(_s1), "LANE_S1_LIMITS_DIFFER"))
+    elif pkg.get("L5_BTC5M_SIZE_S1_LIMITS") is not None:
+        bad.append(("s1_window_loss", None, "S1_LIMITS_WITHOUT_DOCUMENT_FIELD"))
+    if PROBE.ALL_WINDOW_LOSS_FIELD in pdoc:
+        _wa = D(str(pdoc[PROBE.ALL_WINDOW_LOSS_FIELD]))
+        _lim = json.loads(pkg.get("L5_BTC5M_SIZE_ALL_LIMITS") or "null")
+        if _wa > _s1_max \
+                or _wa < D(str(pdoc["max_window_loss_usd"])):
+            bad.append(("all_window_loss", str(_wa), "OUT_OF_RANGE"))
+        elif not isinstance(_lim, dict) \
+                or D(str(_lim.get("window_loss_usd"))) != _wa \
+                or D(str(_lim.get("unmatched_usd"))) > _wa \
+                or pkg.get("L5_BTC5M_SIZE_ALTERNATE") == "ON":
+            bad.append(("all_window_loss", str(_wa), "LANE_ALL_LIMITS_DIFFER"))
+    elif pkg.get("L5_BTC5M_SIZE_ALL_LIMITS") is not None:
+        bad.append(("all_window_loss", None,
+                    "ALL_LIMITS_WITHOUT_DOCUMENT_FIELD"))
+    if D(str(halt["max_loss_usd"])) > D(str(pdoc["max_campaign_loss_usd"])):
+        bad.append(("loss_halt", None, "LOOSER_THAN_DOCUMENT"))
+    if pkg.get("L5_BTC5M_ACCUM_SELECTION") not in (
+            None, "FLOOR_NO_UNDERDOG_HEAVY"):
+        bad.append(("accum_selection", None, "INVALID"))
+    if pkg.get("L5_BTC5M_HYBRID_EXEC") not in (None, "A", "C"):
+        bad.append(("hybrid_exec", None, "INVALID"))
+    if pkg.get("L5_BTC5M_ADAPTIVE_COMPLETION") is not None:
+        _acb = D(str(pkg.get("L5_BTC5M_AC_LOSS_BUDGET_USD")))
+        if pkg["L5_BTC5M_ADAPTIVE_COMPLETION"] not in ("ALTERNATE", "ON"):
+            bad.append(("adaptive_completion", None, "INVALID"))
+        if not (D("0") <= _acb <= D(_ceil("window_loss", MAX_WINDOW_LOSS_CEILING_USD))):
+            bad.append(("ac_budget", None, "OUTSIDE_WINDOW_LOSS"))
+    na = X._parse_utc(pkg["L5_BTC5M_NOT_AFTER"])
+    if na != starts[-1] + WINDOW:
+        bad.append(("not_after", None, "NOT_THE_LAST_WINDOW_END"))
+    #: one campaign, one end: every document's deadline, the owner's hard
+    #: expiry and the last window end must agree
+    bad += HX.package_failures(pkg)
+    # the durable arming transition, against a throwaway state file
+    with tempfile.TemporaryDirectory() as d, _stage_env(pkg):
+        r = PMODE.enter_armed(
+            raw_campaign=pkg["L5_CAMPAIGN_APPROVAL_BTC5M"],
+            first_window_utc=t0, not_after_utc=pkg["L5_BTC5M_NOT_AFTER"],
+            now=issued, raw_envelope=pkg["L5_PERSISTENT_ENVELOPE"],
+            deployment=deployment, path=os.path.join(d, "state.json"))
+        if not r.get("ok"):
+            bad.append(("enter_armed", _z(issued), r.get("reason")))
+    for row in PRE.self_closing_rows(pkg):
+        if not PRE._is_pass(row):
+            bad.append(("self_closing", row.get("name"), row.get("why")))
+    bad += stage_failures(pkg)
+    return bad + _validate_rest(pkg, env_doc=env_doc, pdoc=pdoc, starts=starts, n=n,
+                                accumulation=accumulation, selective_taker=selective_taker,
+                                maker_only=maker_only, taker_open=taker_open,
+                                recorder_url=recorder_url, _completion_new=_completion_new)
+
+
+def _validate_documents(pkg, *, starts, env, halt, deployment, accumulation, selective_taker,
+                        maker_only, taker_open, expo, daily, n, wloss, loss, stop) -> list:
+    bad = []
 
     class _Store:
         def get(self, key):
@@ -827,73 +1088,12 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
                        or D(h["stop_loss_per_window_usd"])
                        != D(stop[X.CONSEC_STOP_USD_FIELD])):
             bad.append(("loss_halt_stop", _z(t), "STOP_NOT_READ"))
-    bad += window_count_failures(pkg, n)
-    if not stop and (X.CONSEC_STOP_K_FIELD in halt
-                     or X.CONSEC_STOP_USD_FIELD in halt):
-        bad.append(("loss_halt_stop", None, "UNEXPECTED_STOP_FIELDS"))
-    #: the envelope worst case and the code ceilings, re-checked on output
-    if D(env_doc["max_daily_loss_usd"]) > D(DAILY_LOSS_CEILING_USD) \
-            or D(env_doc["max_aggregate_usd"]) \
-            > D(CAMPAIGN_EXPOSURE_CEILING_USD) \
-            or D(str(halt["max_loss_usd"])) > D(CAMPAIGN_LOSS_CEILING_USD):
-        bad.append(("ceilings", None, "ABOVE_CODE_CEILING"))
-    if daily_loss_usd is not None and D(env_doc["max_daily_loss_usd"]) < \
-            D(str(halt["max_loss_usd"])) + D(env_doc["max_aggregate_usd"]):
-        bad.append(("envelope_worst_case", None, "DAILY_BELOW_LOSS_PLUS_EXPOSURE"))
-    unm = pkg.get("L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD")
-    if unm is not None and (D(unm) > D(wloss)
-                            or D(unm) > X.STRADDLE_MAX_UNMATCHED_USD_CEILING):
-        bad.append(("unmatched", unm, "ABOVE_WINDOW_LOSS_OR_CEILING"))
-    # lane ceiling == document ceiling; halt max <= document campaign cap
-    pdoc = json.loads(pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"])
-    lane = pkg.get("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD")
-    if lane is None or D(lane) != D(str(pdoc["max_window_loss_usd"])) \
-            or D(lane) > D(X.STRADDLE_MAX_WINDOW_LOSS_USD_CEILING):
-        bad.append(("lane_window_loss", lane, "NOT_EQUAL_TO_DOCUMENT"))
-    if PROBE.S1_WINDOW_LOSS_FIELD in pdoc:
-        _s1 = D(str(pdoc[PROBE.S1_WINDOW_LOSS_FIELD]))
-        _lim = json.loads(pkg.get("L5_BTC5M_SIZE_S1_LIMITS") or "null")
-        if _s1 > PROBE.CAMPAIGN_MAX_WINDOW_LOSS_USD_S1 \
-                or _s1 < D(str(pdoc["max_window_loss_usd"])):
-            bad.append(("s1_window_loss", str(_s1), "OUT_OF_RANGE"))
-        elif not isinstance(_lim, dict) \
-                or D(str(_lim.get("window_loss_usd"))) != _s1 \
-                or D(str(_lim.get("unmatched_usd"))) > _s1 \
-                or pkg.get("L5_BTC5M_SIZE_ALTERNATE") != "ON":
-            bad.append(("s1_window_loss", str(_s1), "LANE_S1_LIMITS_DIFFER"))
-    elif pkg.get("L5_BTC5M_SIZE_S1_LIMITS") is not None:
-        bad.append(("s1_window_loss", None, "S1_LIMITS_WITHOUT_DOCUMENT_FIELD"))
-    if D(str(halt["max_loss_usd"])) > D(str(pdoc["max_campaign_loss_usd"])):
-        bad.append(("loss_halt", None, "LOOSER_THAN_DOCUMENT"))
-    if pkg.get("L5_BTC5M_ACCUM_SELECTION") not in (
-            None, "FLOOR_NO_UNDERDOG_HEAVY"):
-        bad.append(("accum_selection", None, "INVALID"))
-    if pkg.get("L5_BTC5M_HYBRID_EXEC") not in (None, "A", "C"):
-        bad.append(("hybrid_exec", None, "INVALID"))
-    if pkg.get("L5_BTC5M_ADAPTIVE_COMPLETION") is not None:
-        _acb = D(str(pkg.get("L5_BTC5M_AC_LOSS_BUDGET_USD")))
-        if pkg["L5_BTC5M_ADAPTIVE_COMPLETION"] not in ("ALTERNATE", "ON"):
-            bad.append(("adaptive_completion", None, "INVALID"))
-        if not (D("0") <= _acb <= D(MAX_WINDOW_LOSS_CEILING_USD)):
-            bad.append(("ac_budget", None, "OUTSIDE_WINDOW_LOSS"))
-    na = X._parse_utc(pkg["L5_BTC5M_NOT_AFTER"])
-    if na != starts[-1] + WINDOW:
-        bad.append(("not_after", None, "NOT_THE_LAST_WINDOW_END"))
-    #: one campaign, one end: every document's deadline, the owner's hard
-    #: expiry and the last window end must agree
-    bad += HX.package_failures(pkg)
-    # the durable arming transition, against a throwaway state file
-    with tempfile.TemporaryDirectory() as d:
-        r = PMODE.enter_armed(
-            raw_campaign=pkg["L5_CAMPAIGN_APPROVAL_BTC5M"],
-            first_window_utc=t0, not_after_utc=pkg["L5_BTC5M_NOT_AFTER"],
-            now=issued, raw_envelope=pkg["L5_PERSISTENT_ENVELOPE"],
-            deployment=deployment, path=os.path.join(d, "state.json"))
-        if not r.get("ok"):
-            bad.append(("enter_armed", _z(issued), r.get("reason")))
-    for row in PRE.self_closing_rows(pkg):
-        if not PRE._is_pass(row):
-            bad.append(("self_closing", row.get("name"), row.get("why")))
+    return bad
+
+
+def _validate_rest(pkg, *, env_doc, pdoc, starts, n, accumulation, selective_taker, maker_only,
+                   taker_open, recorder_url, _completion_new) -> list:
+    bad = []
     if env_doc["taker_allowed"] is not _taker_allowed(accumulation,
                                                       selective_taker,
                                                       maker_only, taker_open):
@@ -957,6 +1157,138 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
             and pkg.get("L5_BTC5M_DYNAMIC_ACCUM") != "ON"):
         bad.append(("dynamic_accum_valuation", None, "INVALID"))
     return bad
+
+
+def stage_failures(pkg: dict) -> list:
+    """THE HARD STAGE ASSERTION. With a stage selected, every limit in every
+    generated document and lane variable must EQUAL the requested stage
+    table, each document must carry the table, and the readiness rows
+    (campaign preflight `stage_rows`) must pass. Without a stage: no
+    document may carry one and no stage variable may be printed."""
+    bad = []
+    docs = {k: json.loads(pkg[k]) for k in STAGE.AUTHORIZING_DOCS}
+    if STAGE_TABLE is None:
+        if pkg.get(STAGE.ENV) is not None:
+            bad.append(("stage", STAGE.ENV, "PRINTED_WITHOUT_STAGE"))
+        for k, d in docs.items():
+            if STAGE.DOC_FIELD in d:
+                bad.append(("stage", k, "DOCUMENT_CARRIES_STAGE_WITHOUT_STAGE"))
+        return bad
+    st = STAGE_TABLE
+    if STAGE.parse(pkg.get(STAGE.ENV)) is None \
+            or STAGE.parse(pkg.get(STAGE.ENV)) != STAGE.parse(st):
+        bad.append(("stage", STAGE.ENV, "NOT_THE_STAGE_TABLE"))
+    for k, d in docs.items():
+        if STAGE.parse(d.get(STAGE.DOC_FIELD)) != STAGE.parse(st):
+            bad.append(("stage", k, "DOCUMENT_LACKS_OR_DIFFERS"))
+    env_doc, appr, pdoc, halt = (docs[k] for k in STAGE.AUTHORIZING_DOCS)
+    want = {
+        "envelope.max_aggregate_usd": (env_doc["max_aggregate_usd"], st["exposure_usd"]),
+        "envelope.max_per_market_usd": (env_doc["max_per_market_usd"], st["exposure_usd"]),
+        "envelope.max_daily_loss_usd": (env_doc["max_daily_loss_usd"], st["daily_loss_usd"]),
+        "approval.max_total_exposure_usd": (appr["max_total_exposure_usd"], st["exposure_usd"]),
+        "approval.max_daily_loss_usd": (appr["max_daily_loss_usd"], st["daily_loss_usd"]),
+        "approval.max_windows": (appr["max_windows"], st["windows"]),
+        "probe.max_window_loss_usd": (pdoc["max_window_loss_usd"], st["window_loss_usd"]),
+        "probe.max_window_loss_usd_all": (pdoc.get(PROBE.ALL_WINDOW_LOSS_FIELD), st["window_loss_usd"]),
+        "probe.max_campaign_loss_usd": (pdoc["max_campaign_loss_usd"], st["campaign_loss_usd"]),
+        "probe.markets": (len(pdoc["markets"]), st["windows"]),
+        "halt.max_loss_usd": (halt["max_loss_usd"], st["campaign_loss_usd"]),
+        "L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD": (pkg.get("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD"),
+                                                  st["window_loss_usd"]),
+        "L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD": (pkg.get("L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD"),
+                                                st["unmatched_usd"]),
+        "L5_BTC5M_OPEN_QTY": (pkg.get("L5_BTC5M_OPEN_QTY"), st["contracts"]),
+        "L5_LIVE_AUTH_MAX_WINDOWS": (pkg.get("L5_LIVE_AUTH_MAX_WINDOWS"), st["windows"]),
+    }
+    _all = json.loads(pkg.get("L5_BTC5M_SIZE_ALL_LIMITS") or "{}")
+    want["L5_BTC5M_SIZE_ALL_LIMITS.unmatched_usd"] = (_all.get("unmatched_usd"), st["unmatched_usd"])
+    want["L5_BTC5M_SIZE_ALL_LIMITS.window_loss_usd"] = (_all.get("window_loss_usd"), st["window_loss_usd"])
+    for k, (got, exp) in want.items():
+        try:
+            ok = D(str(got)) == D(str(exp))
+        except Exception:                                      # noqa: BLE001
+            ok = False
+        if not ok:
+            bad.append(("stage", k, "%s != stage %s" % (got, exp)))
+    if pkg.get("L5_BTC5M_OPEN_QTY_STRICT") != "ON":
+        bad.append(("stage", "L5_BTC5M_OPEN_QTY_STRICT", "NOT_ON"))
+    if pkg.get(X.WW_OPEN_TAKER_ENV) == "ON" and D(str(pkg.get(X.WW_OPEN_TAKER_LOSS_ENV))) \
+            != D(st["taker_allowance_usd"]):
+        bad.append(("stage", X.WW_OPEN_TAKER_LOSS_ENV, "NOT_THE_STAGE_ALLOWANCE"))
+    if pkg.get("L5_BTC5M_WINWIN_SEED") == "ON":
+        from src import l5_btc5m_winwin_seed as _WWS
+        _c = _WWS.config({_WWS.PARAMS_ENV: pkg.get(_WWS.PARAMS_ENV) or "",
+                          _WWS.OPEN_QTY_ENV: pkg.get(_WWS.OPEN_QTY_ENV) or ""})
+        if not isinstance(_c, dict) or D(str(_c.get("max_imbalance_shares"))) < D(st["contracts"]):
+            bad.append(("stage", "L5_BTC5M_WINWIN_SEED_PARAMS", "MAX_IMBALANCE_BELOW_STAGE_CONTRACTS"))
+    arm = arm_set(pkg, {})
+    if D(arm["L5_BTC5M_STRADDLE_MAX_SIDE_USD"]) != D(st["side_usd"]):
+        bad.append(("stage", "L5_BTC5M_STRADDLE_MAX_SIDE_USD", "NOT_THE_STAGE_SIDE"))
+    bad += [("stage_readiness", key, why) for _, key, why in STAGE.readiness_failures(arm)]
+    return bad
+
+
+def approval_summary(pkg: dict) -> list:
+    """Human-readable lines the owner approves against (arithmetic of the
+    stage table and the lane's own fee function; no forecast, no venue
+    evidence). Empty without a stage."""
+    if STAGE_TABLE is None:
+        return []
+    from src import l5_btc5m_taker_open as TO
+    st = STAGE_TABLE
+    q = D(st["contracts"])
+    wc = STAGE.worst_cases(st)
+    env_doc = json.loads(pkg["L5_PERSISTENT_ENVELOPE"])
+    lines = [
+        "SIZE-AWARE STAGE %s: %s contracts per side x %s windows (each window one BTC5m market)"
+        % (st["stage"], st["contracts"], st["windows"]),
+        "NOT APPROVED, NOT ARMED: engineering package for owner review; every value below needs the "
+        "owner's approval in their own words for an exact SHA.",
+        "Limits (the SAME table is in L5_BTC5M_STAGE_LIMITS and in every document's size_stage_limits):",
+        "  gross exposure (envelope aggregate = per market = approval total): %s USD" % st["exposure_usd"],
+        "  per side (L5_BTC5M_STRADDLE_MAX_SIDE_USD, module side_usd):       %s USD" % st["side_usd"],
+        "  unmatched (lane + SIZE_ALL_LIMITS):                              %s USD" % st["unmatched_usd"],
+        "  window loss (document, lane, SIZE_ALL_LIMITS):                   %s USD" % st["window_loss_usd"],
+        "  campaign loss (document + loss halt):                            %s USD" % st["campaign_loss_usd"],
+        "  daily loss (envelope + approval) = campaign loss + exposure:     %s USD" % st["daily_loss_usd"],
+        "Worst cases (reference opening B: dearer leg 0.80, other 0.16; LIMITS_BY_SIZE.md):",
+        "  one-sided loss per window (dearer leg fills alone, settles 0):  %s USD"
+        % wc["worst_one_sided_loss_per_window_usd"],
+        "  one-sided loss, whole stage (every window):                     %s USD"
+        % wc["worst_one_sided_loss_whole_stage_usd"],
+        "  in-flight cancel race, one side (2c re-price, both fill):       %s USD"
+        % wc["in_flight_cancel_race_one_sided_usd"],
+        "  in-flight cancel race, gross:                                   %s USD"
+        % wc["in_flight_cancel_race_gross_usd"],
+        "  (a cancel race above the stated unmatched / window loss limit is REFUSED by the whole-set "
+        "risk check; the stated limits bind)",
+        "Taker recovery allowance: %s USD per window (= %s USD per contract x %s), a DOLLAR cap that "
+        "binds; per-contract bound %s USD (L5_BTC5M_OPEN_TAKER_MAX_LOSS_PER_CONTRACT or the stage)"
+        % (st["taker_allowance_usd"], st["taker_allowance_per_contract_usd"], st["contracts"],
+           st["taker_allowance_per_contract_usd"]),
+        "  recovery grant in THIS package: %s" % (
+            "ON (L5_BTC5M_WW_OPEN_TAKER_RECOVERY, allowance %s)" % pkg.get(X.WW_OPEN_TAKER_LOSS_ENV)
+            if pkg.get(X.WW_OPEN_TAKER_ENV) == "ON" else
+            "NOT GRANTED (envelope taker_allowed=%s; maker completion only)" % env_doc["taker_allowed"]),
+    ]
+    for pair in ("1.00", "1.02", "1.08"):
+        need = TO.allowance_needed(q, STAGE.REF_P_HI, D(pair) - STAGE.REF_P_HI)
+        fee = TO.recovery_fee(q, D(pair) - STAGE.REF_P_HI)
+        lines.append("  whole-leg recovery at pair %s: fee %s, allowance needed %s -> %s"
+                     % (pair, fee, need,
+                        "within" if need <= D(st["taker_allowance_usd"]) else "REFUSED (LOSS_ABOVE_MAX)"))
+    lines += [
+        "Funding / headroom needed (one window's gross exposure + whole campaign loss + allowance): %s USD"
+        % wc["funding_headroom_needed_usd"],
+        "  L5_ACCOUNT_MAX_EXPOSURE_USD and the shared reservation must cover %s USD across all lanes"
+        % st["exposure_usd"],
+        "  free cash must also cover every earlier unsettled window still open (x (1 + overlap))",
+        "Opening: L5_BTC5M_OPEN_QTY=%s with L5_BTC5M_OPEN_QTY_STRICT=ON (exactly the stage or nothing); "
+        "max_imbalance_shares must be >= %s in L5_BTC5M_WINWIN_SEED_PARAMS" % (st["contracts"], st["contracts"]),
+        "NOT EVIDENCED: book depth, queue position, partial fills and price impact at this size.",
+    ]
+    return lines
 
 
 def daily_headroom_failures(pkg: dict, day_realized_usd,
@@ -1035,6 +1367,12 @@ def main(argv=None) -> int:
     ap.add_argument("--recorder-url", default=None,
                     help="recorder /freshness URL; emits "
                          "L5_BTC5M_RECORDER_GATE=ON with it")
+    ap.add_argument("--window-loss-usd-all", default=None,
+                    help="SIZE-AWARE: every-window loss ceiling (<= 0.80); "
+                         "sets L5_BTC5M_SIZE_ALL_LIMITS. Not with -s1")
+    ap.add_argument("--open-qty", default=None,
+                    help="SIZE-AWARE: opening qty per side in every window "
+                         "(L5_BTC5M_OPEN_QTY). Sets NO limit")
     ap.add_argument("--window-loss-usd-s1", default=None,
                     help="SIZE A/B: S1-window loss ceiling (<= 0.80); also "
                          "sets L5_BTC5M_SIZE_ALTERNATE and _S1_LIMITS")
@@ -1151,10 +1489,20 @@ def main(argv=None) -> int:
     ap.add_argument("--ww-completion-payoff", default=None,
                     choices=["ON", "ACCUMULATION"],
                     help="L5_BTC5M_WW_COMPLETION_PAYOFF (maker-only)")
+    ap.add_argument("--stage", default=None, choices=list(STAGE.STAGES),
+                    help="SIZE-AWARE STAGE (engineering; not approved): "
+                         "every ceiling of this script becomes the "
+                         "LIMITS_BY_SIZE.md section-9 table for this many "
+                         "contracts per side; the package carries "
+                         "L5_BTC5M_STAGE_LIMITS and every document the same "
+                         "table; the limit flags must EQUAL the table")
+    ap.add_argument("--out-dir", default=None,
+                    help="also write package.json and SUMMARY.md here")
     ap.add_argument("--two-sided-open", action="store_true",
                     help="with --winwin-phased 2: add two_sided_open=true "
                          "to L5_BTC5M_WINWIN_SEED_PARAMS (default off)")
     a = ap.parse_args(argv)
+    set_stage(a.stage)
     if a.two_sided_open and a.winwin_phased != "2":
         raise SystemExit("--two-sided-open needs --winwin-phased 2")
     _ww_vars = winwin_phased_vars(a.winwin_phased is not None,
@@ -1185,6 +1533,10 @@ def main(argv=None) -> int:
                              "windows" % (N_WINDOWS, ACCUM_WINDOWS))
         if not a.accum_selection:
             a.windows = ACCUM_WINDOWS
+    elif STAGE_TABLE is not None:
+        if a.windows != int(STAGE_TABLE["windows"]):
+            raise SystemExit("--windows must equal the stage's %s"
+                             % STAGE_TABLE["windows"])
     elif a.windows != N_WINDOWS:
         raise SystemExit("this package is fixed at %d windows" % N_WINDOWS)
     t0 = _parse_t(a.t0)
@@ -1215,6 +1567,8 @@ def main(argv=None) -> int:
                 ac_budget_usd=a.ac_budget_usd,
                 release_sha=a.release_sha,
                 window_loss_usd_s1=a.window_loss_usd_s1,
+                window_loss_usd_all=a.window_loss_usd_all,
+                open_qty=a.open_qty,
                 taker_open_pair_cap=a.taker_open_pair_cap,
                 taker_open_max_loss_usd=a.taker_open_max_loss_usd,
                 taker_open_h2=a.taker_open_h2,
@@ -1242,8 +1596,10 @@ def main(argv=None) -> int:
     if a.live_max_windows not in (None, "unset"):
         bad += window_count_failures(pkg, a.windows,
                                      live_env_max_windows=a.live_max_windows)
-    print(json.dumps({
+    out_doc = {
         "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
+        **({"stage": STAGE_TABLE, "approval_summary": approval_summary(pkg)}
+           if STAGE_TABLE is not None else {}),
         "hard_expiry_utc": pkg[HX.HARD_EXPIRY_ENV],
         "hard_expiry_source": ("OWNER (--hard-expiry)" if a.hard_expiry
                                else "DERIVED FROM T0 -- NOT OWNER-CONFIRMED; "
@@ -1270,7 +1626,22 @@ def main(argv=None) -> int:
             **_pl_vars}),
         "closeout_set": closeout_set(),
         "validation": {"ok": not bad, "failures": bad},
-    }, indent=2))
+    }
+    print(json.dumps(out_doc, indent=2))
+    if a.out_dir:
+        os.makedirs(a.out_dir, exist_ok=True)
+        with open(os.path.join(a.out_dir, "package.json"), "w") as fh:
+            json.dump(out_doc, fh, indent=2)
+            fh.write("\n")
+        if STAGE_TABLE is not None:
+            with open(os.path.join(a.out_dir, "SUMMARY.md"), "w") as fh:
+                fh.write("# BTC5m size-aware stage %s: approval summary\n\n"
+                         % STAGE_TABLE["stage"])
+                fh.write("Generated offline by scripts/l5_btc5m_arming_package.py "
+                         "--stage %s. Synthetic campaign id; no account data; "
+                         "nothing approved or armed.\n\n```\n" % a.stage)
+                fh.write("\n".join(approval_summary(pkg)) + "\n```\n\n")
+                fh.write("Validation: %s\n" % ("OK" if not bad else bad))
     return 0 if not bad else 2
 
 

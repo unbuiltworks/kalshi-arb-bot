@@ -257,10 +257,67 @@ def plan_pair(*, book: Any, cfg: Mapping[str, Any], room_usd: D, coef: D, slip_t
     return best if best is not None else last
 
 
+#: SIZE-AWARE RECOVERY ECONOMICS (default unset: nothing changes). L5_BTC5M_OPEN_TAKER_MAX_LOSS_PER_CONTRACT =
+#: x, (0, 0.20] on the half-cent grid: the opening priced on actual fills may lose no more than x PER MATCHED
+#: CONTRACT (projected loss / matched_after), at any opening size. It is an additional bound and can only
+#: refuse: the dollar allowance (max_open_loss_usd), the pair cap / all-in ceiling, the window room, the
+#: any-subset risk check and the one-order limit are untouched and still bind. It never raises anything; a
+#: larger opening does not get a larger dollar allowance from it. Unreadable = INVALID = ignored (dollar
+#: allowance alone, i.e. unchanged).
+PER_CONTRACT_LOSS_ENV = "L5_BTC5M_OPEN_TAKER_MAX_LOSS_PER_CONTRACT"
+PER_CONTRACT_LOSS_MAX = D("0.20")
+
+
+def per_contract_loss(env: Optional[Mapping[str, str]] = None) -> Any:
+    env = os.environ if env is None else env
+    raw = (env.get(PER_CONTRACT_LOSS_ENV) or "").strip()
+    if not raw:
+        #: STAGE LIMITS (l5_btc5m_stage_limits; default unset: None, unchanged): the per-contract allowance
+        #: the configured stage states in the campaign document is the per-contract bound. Explicit in the
+        #: approval package, never derived from a quantity.
+        from src import l5_btc5m_stage_limits as _STAGE
+        return _STAGE.ceiling("taker_allowance_per_contract_usd", None, env=env)
+    v = _dec(raw)
+    if v is None or v % D("0.005") or not ZERO < v <= PER_CONTRACT_LOSS_MAX:
+        return INVALID
+    return v
+
+
+def allowance_for(cfg: Mapping[str, Any], matched_after: D, per_contract: Any = None) -> Dict[str, Any]:
+    """SIZE-AWARE RECOVERY ALLOWANCE (pure): the effective loss allowance for an opening that will hold
+    `matched_after` matched contracts: the DOLLAR cap `max_open_loss_usd` (always binding), lowered to
+    per_contract x matched_after when a per-contract allowance is set. Reports which bound binds. Never
+    raises the dollar cap: a larger opening gets no larger dollar allowance from here."""
+    maxloss = D(str(cfg["max_open_loss_usd"]))
+    pcl = per_contract_loss() if per_contract is None else per_contract
+    out = {"dollar_cap_usd": str(maxloss), "effective_usd": str(maxloss), "binding": "DOLLAR",
+           "per_contract_usd": None}
+    if pcl in (None, INVALID) or matched_after <= 0:
+        return out
+    pc_total = pcl * matched_after
+    out["per_contract_usd"] = str(pcl)
+    if pc_total < maxloss:
+        out.update(effective_usd=str(pc_total), binding="PER_CONTRACT")
+    return out
+
+
+def recovery_fee(q: D, px: D, coef: D = D("0.11"), venue_rounding: bool = False) -> D:
+    """PER-SIZE FEE ROUNDING: the taker fee of recovering `q` contracts at `px`, rounded ONCE on the whole
+    quantity (never per contract and summed, which rounds up q times). Same formula as `leg_fee`."""
+    return leg_fee(px, q, coef, venue_rounding)
+
+
+def allowance_needed(q: D, heavy_px: D, light_px: D, coef: D = D("0.11")) -> D:
+    """The allowance a WHOLE-leg recovery of `q` at `light_px` needs when the heavy leg filled at
+    `heavy_px` (maker, no fee): q x (pair - 1) + fee, floored at 0 (LIMITS_BY_SIZE.md section 5)."""
+    loss = q * (heavy_px + light_px - ONE) + recovery_fee(q, light_px, coef)
+    return max(ZERO, loss)
+
+
 def plan_light(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, heavy_avg: D, held_cost_usd: D,
                matched_after: D, room_usd: D, coef: D, slip_ticks: int, haircut: D,
                risk_ok: Callable[[List[Tuple[str, D, D, D]]], Tuple[bool, Any]],
-               venue_rounding: bool = False) -> Dict[str, Any]:
+               venue_rounding: bool = False, per_contract: Any = None) -> Dict[str, Any]:
     """A capped taker top-up of the light side for exactly `gap` shares, or a refusal.
 
     Its limit may not exceed pair_cap - heavy_avg (the heavy side's ACTUAL average fill price), and the whole
@@ -295,6 +352,16 @@ def plan_light(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, heavy_a
         doc.update(pair_all_in=str(pair_all_in.quantize(D("0.0001"))), pair_ceiling_all_in=str(pc))
         if pair_all_in > D(str(pc)):
             return dict(doc, ok=False, why="PAIR_ABOVE_CEILING_ALL_IN")
+    pcl = per_contract_loss() if per_contract is None else per_contract
+    if pcl not in (None, INVALID) and matched_after > 0:
+        #: SIZE-AWARE economics (PER_CONTRACT_LOSS_ENV; unset: this block is skipped). An ADDITIONAL bound:
+        #: the dollar allowance and the room below still bind exactly as configured.
+        per = loss / matched_after
+        doc.update(loss_per_contract=str(per.quantize(D("0.0001"))), max_loss_per_contract=str(pcl),
+                   dollar_allowance_per_contract=str((maxloss / matched_after).quantize(D("0.0001"))),
+                   binding_allowance=("PER_CONTRACT" if pcl * matched_after < maxloss else "DOLLAR"))
+        if per > pcl:
+            return dict(doc, ok=False, why="LOSS_ABOVE_PER_CONTRACT")
     if loss > maxloss:
         return dict(doc, ok=False, why="LOSS_ABOVE_MAX")
     if loss > room_usd:

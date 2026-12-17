@@ -370,7 +370,7 @@ def _q4(v: Any) -> Optional[str]:
 
 WW_SET_LOG_KEYS = ("set_legs", "set_precheck", "rollback", "completion_reprice",
                    "kept_prices", "why", "placed_kinds", "losscap",
-                   "losscap_config")
+                   "losscap_config", "size_aware")
 
 
 def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
@@ -420,6 +420,11 @@ def open_candidate_step_fields(rep: Any) -> Dict[str, Any]:
             #: KEEP VALID RESTING (L5_BTC5M_KEEP_VALID_RESTING; absent unset)
             if isinstance(ww, Mapping) and ww.get(k):
                 out[k] = _sle_plain(ww.get(k))
+        if isinstance(ww, Mapping) and isinstance(
+                ww.get("open_keep_partial"), Mapping):
+            #: OPENING PARTIAL-FILL QUEUE PRESERVATION
+            #: (L5_BTC5M_OPEN_KEEP_PARTIAL=ON only): the step's verdict
+            out["open_keep_partial"] = _sle_plain(ww.get("open_keep_partial"))
         return out
     except Exception as exc:                            # noqa: BLE001
         return {"open_candidate": {"error": type(exc).__name__}}
@@ -439,7 +444,7 @@ def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
                ("why", "sizing", "admission", "seed_set", "placed_kinds",
                 "engine", "base", "choice", "candidates", "be_candidate",
                 "rest_scoring", "would_cancel", "open_model_gap", "c7",
-                "completion_payoff", "cheap_ladder")
+                "completion_payoff", "cheap_ladder", "size_aware")
                if k in tr}
         return {"winwin_dyn": out}
     except Exception as exc:                            # noqa: BLE001

@@ -144,7 +144,7 @@ from src import l5_btc5m_be_completion as BE  # noqa: E402
 SIZE_ENV = "L5_BTC5M_SIZE_ALTERNATE"
 SIZE_QTYS_ENV = "L5_BTC5M_SIZE_AB_QTYS"
 SIZE_DEFAULT_QTYS = (D("0.5"), D("1.0"))
-SIZE_STATE = {"arm": None, "open_qty": None, "last_open": None}
+SIZE_STATE = {"arm": None, "open_qty": None, "last_open": None, "open_target": None}
 
 
 def size_alternate_on(env=None) -> bool:
@@ -185,10 +185,15 @@ SIZE_S1_LIMITS_ENV = "L5_BTC5M_SIZE_S1_LIMITS"
 SIZE_S1_LIMITS_MAX = {"unmatched_usd": D("0.80"), "window_loss_usd": D("0.80")}
 
 
-def size_s1_limits(env=None):
-    """{key: Decimal} for the S1 limits, or None (fail closed)."""
+def _STAGE():
+    from src import l5_btc5m_stage_limits as _m
+    return _m
+
+
+def size_s1_limits(env=None, name=None):
+    """{key: Decimal} for the S1 limits (or the limits JSON under env `name`), or None (fail closed)."""
     env = os.environ if env is None else env
-    raw = (env.get(SIZE_S1_LIMITS_ENV) or "").strip()
+    raw = (env.get(name or SIZE_S1_LIMITS_ENV) or "").strip()
     if not raw:
         return None
     try:
@@ -202,26 +207,186 @@ def size_s1_limits(env=None):
             x = D(str(v))
             if not x.is_finite() or x <= ZERO:
                 return None
-            out[k] = min(x, SIZE_S1_LIMITS_MAX[k])
+            #: STAGE LIMITS (l5_btc5m_stage_limits; unset: SIZE_S1_LIMITS_MAX exactly): the clamp is the
+            #: ceiling the configured stage states in the owner documents
+            out[k] = min(x, _STAGE().ceiling(k, SIZE_S1_LIMITS_MAX[k], env=env))
         return out
     except (ValueError, InvalidOperation, TypeError):
         return None
 
 
 def size_limit_override(key, env=None):
-    """The S1 value of limit `key` for the current window, or None (no override)."""
-    if SIZE_STATE.get("arm") != "S1" or not size_alternate_on(env):
+    """The S1 value of limit `key` for the current window, or None (no override). With SIZE A/B off, the
+    ALL-WINDOW profile (SIZE_ALL_LIMITS_ENV, same keys, same ceilings) applies in every window."""
+    prof = size_limit_profile(env)
+    if prof is None:
         return None
-    lim = size_s1_limits(env)
+    lim = size_s1_limits(env, SIZE_ALL_LIMITS_ENV if prof == "ALL" else None)
     return None if lim is None else lim.get(key)
+
+
+#: ALL-WINDOW LIMIT PROFILE (default unset: nothing changes). L5_BTC5M_SIZE_ALL_LIMITS, the SAME JSON, keys
+#: and code ceilings as the S1 profile (SIZE_S1_LIMITS_MAX: 0.80 / 0.80), read ONLY while SIZE A/B is off
+#: (L5_BTC5M_SIZE_ALTERNATE != ON; with A/B on the historical S0/S1 rule stands exactly). It is explicit
+#: limit configuration: no opening quantity sets, implies or widens it, and no ceiling moves.
+SIZE_ALL_LIMITS_ENV = "L5_BTC5M_SIZE_ALL_LIMITS"
+
+
+def size_limit_profile(env=None):
+    """'S1' (A/B on, S1 window), 'ALL' (A/B off, valid all-window limits) or None (no override in force)."""
+    if size_alternate_on(env):
+        return "S1" if SIZE_STATE.get("arm") == "S1" else None
+    return "ALL" if size_s1_limits(env, SIZE_ALL_LIMITS_ENV) is not None else None
+
+
+#: SIZE-AWARE OPENING (default unset: byte-identical). L5_BTC5M_OPEN_QTY = q (0.01..20, cent grid): the flat
+#: two-sided opening quotes q per side in EVERY window (no odd/even dependence). Read only while SIZE A/B is
+#: off; with L5_BTC5M_SIZE_ALTERNATE=ON the historical S0/S1 sizing stands exactly and this is ignored.
+#: Unreadable / out of range = INVALID: a flat window opens NOTHING (OPEN_QTY_INVALID); held inventory is
+#: managed as if unset. The quantity is a REQUEST: every limit (unmatched, window loss, per side, exposure,
+#: reservation cap, max_imbalance_shares, the reserve) is separate configuration and binds unchanged; a size
+#: that does not fit is clipped by the existing 1 / 0.5 / 0.25 ladder or refused, with the binding limit in
+#: the trace. No limit, taker permission or loss budget is derived from it.
+#: With it set, "opening established" is min(qty) >= open_threshold = min(q, the opening quantity the limits
+#: actually admitted while flat); equal partial fills below it are NOT an established opening -- the opening
+#: continues for the remainder (OPEN_REMAINDER) and nothing that waits for the opening (heavy-side quotes,
+#: cheap ladder, lot complement) starts early. If the limits admit no remainder the held balanced quantity
+#: becomes the opening (it is as large as the limits allow).
+#: SIZES ABOVE 10 AND THE STRICT RULE. The accepted range is 0.01..20. A request above OPEN_QTY_CLIP_MAX (10),
+#: or any request with L5_BTC5M_OPEN_QTY_STRICT=ON (exact; default unset: unchanged clip-or-refuse), is
+#: ALL-OR-NOTHING while flat: the two-sided opening is placed only at exactly the requested quantity on both
+#: sides, under the limits as they are explicitly configured; otherwise NOTHING is opened and the trace says
+#: OPEN_QTY_LIMITS_NOT_CONFIGURED with the limit that bound. It is never clipped to a smaller opening, and no
+#: limit, ceiling, taker permission, allowance or loss budget is raised, scaled or derived from the request.
+#: Only while a valid request above 10 is set, the params validator accepts max_imbalance_shares up to that
+#: request (code bound 10 otherwise, unchanged); the value itself is still the operator's explicit
+#: configuration and its default (2) does not move.
+OPEN_QTY_ENV = "L5_BTC5M_OPEN_QTY"
+OPEN_QTY_STRICT_ENV = "L5_BTC5M_OPEN_QTY_STRICT"
+OPEN_QTY_MIN, OPEN_QTY_MAX = D("0.01"), D("20")
+OPEN_QTY_CLIP_MAX = D("10")
+OPEN_QTY_NOT_CONFIGURED = "OPEN_QTY_LIMITS_NOT_CONFIGURED"
+
+
+def open_qty(env=None):
+    """None when unset or SIZE A/B is on; INVALID when unreadable; else the per-side opening quantity."""
+    env = os.environ if env is None else env
+    raw = (env.get(OPEN_QTY_ENV) or "").strip()
+    if not raw or size_alternate_on(env):
+        return None
+    try:
+        v = D(raw)
+    except (ValueError, InvalidOperation, TypeError):
+        return INVALID
+    if not v.is_finite() or not OPEN_QTY_MIN <= v <= OPEN_QTY_MAX or v % D("0.01"):
+        return INVALID
+    return v
+
+
+def size_aware(env=None) -> bool:
+    return open_qty(env) not in (None, INVALID)
+
+
+def open_qty_strict(env=None) -> bool:
+    """All-or-nothing flat opening: a valid request above 10, or any valid request with the strict switch."""
+    q = open_qty(env)
+    if q in (None, INVALID):
+        return False
+    env = os.environ if env is None else env
+    return q > OPEN_QTY_CLIP_MAX or (env.get(OPEN_QTY_STRICT_ENV) or "").strip() == "ON"
+
+
+def open_threshold(cfg, env=None):
+    """The matched quantity at which the opening is established. Unset: add_qty (unchanged)."""
+    q = open_qty(env)
+    if q in (None, INVALID):
+        return cfg["add_qty"]
+    t = SIZE_STATE.get("open_target")
+    return q if t is None or t <= ZERO else min(q, t)
+
+
+def opening_established(qty, cfg, env=None) -> bool:
+    """Unset: min(qty) >= add_qty, or any balanced non-zero inventory (unchanged). Size-aware: the matched
+    quantity has reached open_threshold; balanced partial fills below it are not established."""
+    m = min(qty[UP], qty[DOWN])
+    if m >= open_threshold(cfg, env):
+        return True
+    if size_aware(env):
+        return False
+    return m > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"]
+
+
+#: INVENTORY-AWARE LOTS (default unset: unchanged 0.5 accumulation lot, ladder rungs as configured).
+#: L5_BTC5M_SIZE_AWARE_LOTS = "ON" or JSON {"accum_frac", "rung_frac", "min_rung_frac"} (each 0.01..2):
+#: the two-sided accumulation / replenishment lot and the cheap-ladder rung (and its minimum) are these
+#: fractions of open_threshold (the opening quantity actually established), on the cent grid, at least
+#: min_qty. Defaults 1 / 0.24 / 0.10 reproduce today's 0.5 / 0.12 / 0.05 at a 0.5 opening. Light-side
+#: complements stay the exact gap / unmatched quantity (already inventory-derived). Quantities only: every
+#: order still passes the same whole-set limit checks, which clip or refuse.
+SIZE_LOTS_ENV = "L5_BTC5M_SIZE_AWARE_LOTS"
+SIZE_LOTS_DEFAULT = {"accum_frac": D("1"), "rung_frac": D("0.24"), "min_rung_frac": D("0.10")}
+
+
+def size_lots(env=None):
+    """None when unset (off); INVALID when unreadable (off); else the validated fractions."""
+    raw = ((os.environ if env is None else env).get(SIZE_LOTS_ENV) or "").strip()
+    if not raw:
+        return None
+    out = dict(SIZE_LOTS_DEFAULT)
+    if raw == "ON":
+        return out
+    try:
+        doc = json.loads(raw)
+        if not isinstance(doc, dict) or set(doc) - set(out):
+            return INVALID
+        for k, v in doc.items():
+            if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+                return INVALID
+            x = D(str(v))
+            if not x.is_finite() or not D("0.01") <= x <= D("2"):
+                return INVALID
+            out[k] = x
+    except (ValueError, InvalidOperation, TypeError):
+        return INVALID
+    return INVALID if out["min_rung_frac"] > out["rung_frac"] else out
+
+
+def _lot(frac, cfg, env=None):
+    q = (frac * open_threshold(cfg, env)).quantize(D("0.01"), rounding="ROUND_DOWN")
+    return max(q, cfg["min_qty"], D("0.01"))
+
+
+def accum_lot(cfg, env=None):
+    """The accumulation / replenishment lot per side: add_qty unless SIZE_LOTS_ENV is on."""
+    sl = size_lots(env)
+    return cfg["add_qty"] if sl in (None, INVALID) else _lot(sl["accum_frac"], cfg, env)
+
+
+def replenish_clip(lo, hi, cfg, env=None):
+    """The dynamic-inventory replenishment clip range: as configured unless SIZE_LOTS_ENV is on, then scaled
+    by open_threshold / add_qty (1 at a 0.5 opening), cent grid."""
+    if size_lots(env) in (None, INVALID) or cfg["add_qty"] <= ZERO:
+        return lo, hi
+    k = open_threshold(cfg, env) / cfg["add_qty"]
+    c = lambda x: max(D("0.01"), (x * k).quantize(D("0.01"), rounding="ROUND_DOWN"))   # noqa: E731
+    return c(lo), c(hi)
+
+
+def ladder_rung_qtys(cl, cfg, env=None):
+    """(rung_qty, min_rung_qty) of the cheap ladder: as configured unless SIZE_LOTS_ENV is on."""
+    sl = size_lots(env)
+    if sl in (None, INVALID):
+        return cl["rung_qty"], cl["min_rung_qty"]
+    hi = _lot(sl["rung_frac"], cfg, env)
+    return hi, min(hi, _lot(sl["min_rung_frac"], cfg, env))
 
 
 def set_size_arm(arm, env=None):
     if arm not in ("S0", "S1"):
-        SIZE_STATE.update(arm=None, open_qty=None, last_open=None)
+        SIZE_STATE.update(arm=None, open_qty=None, last_open=None, open_target=None)
         return
     q = size_ab_qtys(env)
-    SIZE_STATE.update(arm=arm, open_qty=q[0] if arm == "S0" else q[1], last_open=None)
+    SIZE_STATE.update(arm=arm, open_qty=q[0] if arm == "S0" else q[1], last_open=None, open_target=None)
 
 
 def _note_open(tries, orders):
@@ -236,6 +401,28 @@ def _note_open(tries, orders):
         "clips": [{"scale": t.get("scale"), "set": t.get("set"),
                    "bound": t.get("breach") or [t.get("why")]}
                   for t in tries if t.get("why") != "LARGEST_ADMISSIBLE"]}
+
+
+def _note_open_target(sa, flat, est, tot, qty, tries, orders, tr):
+    """SIZE-AWARE only (sa None = no-op): remember the opening quantity the limits admitted while flat (the
+    established threshold is relative to it), and when a balanced partial opening has NO admissible
+    remainder, accept the held quantity as the opening. Records why a size was clipped or refused."""
+    if sa is None:
+        return
+    clips = [{"scale": t.get("scale"), "set": t.get("set"), "bound": t.get("breach") or [t.get("why")]}
+             for t in tries if t.get("why") != "LARGEST_ADMISSIBLE"]
+    if clips and not est:
+        tr["size_aware"]["clips"] = clips
+    if flat:
+        got = [q for _, q, _ in orders]
+        SIZE_STATE["open_target"] = max(got) if len(got) == 2 else None
+        tr["size_aware"]["admitted_open_qty"] = None if len(got) != 2 else str(max(got))
+    elif not est and tot[UP] == tot[DOWN] and qty[UP] == qty[DOWN] and qty[UP] > 0:
+        if not orders:
+            SIZE_STATE["open_target"] = qty[UP]
+            tr["size_aware"]["open_remainder"] = "NOT_ADMISSIBLE_OPENING_ACCEPTED_AT_HELD_QTY"
+        else:
+            tr["size_aware"]["open_remainder"] = {s: str(q) for s, q, _ in orders}
 
 
 def on(env=None) -> bool:
@@ -266,6 +453,10 @@ def config(env=None):
                 continue
             x = D(str(v))
             lo, hi = BOUNDS[k]
+            if k == "max_imbalance_shares":
+                _oq = open_qty(env)
+                if _oq not in (None, INVALID) and _oq > hi:
+                    hi = _oq                                # only with a valid request above 10 (see OPEN_QTY_ENV)
             if not x.is_finite() or not lo <= x <= hi:
                 return INVALID
             out[k] = x
@@ -575,7 +766,7 @@ def lot_complement_ceiling(env=None):
 def lot_complement(*, want, qty, own, book, cfg, fee, open_lots, fits, ceiling):
     """(orders, trace); `want` is returned unchanged whenever the rule does not apply."""
     tr = {"on": True, "ceiling": str(ceiling)}
-    if min(qty[UP], qty[DOWN]) < cfg["add_qty"]:
+    if min(qty[UP], qty[DOWN]) < open_threshold(cfg):
         tr["why"] = "OPENING_NOT_ESTABLISHED"
         return want, tr
     un = {s: [(q_, u_) for q_, u_ in ((open_lots or {}).get(s) or []) if q_ > 0] for s in SIDES}
@@ -633,7 +824,7 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
     if phase_of(t, cfg) not in (EARLY, MIDDLE) or t >= cfg["last_add_s"]:
         tr["why"] = "LATE_PHASE"
         return want, tr
-    if min(qty[UP], qty[DOWN]) < cfg["add_qty"]:
+    if min(qty[UP], qty[DOWN]) < open_threshold(cfg):
         tr["why"] = "OPENING_NOT_ESTABLISHED"
         return want, tr
     if b[UP] == b[DOWN]:
@@ -704,7 +895,8 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
             used += q
         return keep + out
 
-    lo_n, hi_n = int(cl["min_rung_qty"] / TICK), int(cl["rung_qty"] / TICK)
+    _rq, _mrq = ladder_rung_qtys(cl, cfg)
+    lo_n, hi_n = int(_mrq / TICK), int(_rq / TICK)
     while rungs:
         best, lo, hi = None, lo_n, hi_n
         while lo <= hi:
@@ -1491,6 +1683,10 @@ def two_sided(cfg):
 def bound_limits(limits=None):
     """the module limits, only ever TIGHTENED by the executor's configured values (each when > 0)."""
     out = dict(TWO_SIDED_LIMITS)
+    for k in out:
+        #: STAGE LIMITS (default unset: TWO_SIDED_LIMITS byte-identical): the value the configured stage
+        #: states in the behaviour-probe campaign document replaces the module constant
+        out[k] = _STAGE().ceiling(k, out[k])
     for k in ("unmatched_usd", "window_loss_usd"):
         ov = size_limit_override(k)
         if ov is not None:
@@ -1570,7 +1766,7 @@ def _be_late(*, qty, cost, pending, book, f, cap_usd, limits, cfg):
     """([order] or [], trace), or (None, None) when the inventory is not one-sided, i.e. balanced or the
     initial pair already established (the caller then falls through to the unchanged late path)."""
     m0 = min(qty[UP], qty[DOWN])
-    if qty[UP] == qty[DOWN] or m0 >= cfg["add_qty"] or (m0 > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"]):
+    if qty[UP] == qty[DOWN] or opening_established(qty, cfg):
         return None, None
     h = UP if qty[UP] > qty[DOWN] else DOWN
     s = DOWN if h == UP else UP
@@ -1812,7 +2008,7 @@ def _payoff_late(o, tr, *, qty, cost, pending, fills, book, t, cfg, cap_usd, own
     """the late single order with the COMPLETION PAYOFF quote applied to the light-side completion (or `o`)."""
     f = cfg["maker_fee_per_share"]
     m0 = min(qty[UP], qty[DOWN])
-    est0 = m0 >= cfg["add_qty"] or (m0 > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"])
+    est0 = opening_established(qty, cfg)
     for s in SIDES:
         h = DOWN if s == UP else UP
         g = _q(qty[h] - qty[s] - sum(ql for sd, ql, _, _ in pending if sd == s))
@@ -1970,7 +2166,7 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     # executor cancels it by exact id and confirms before the new price is placed). Never above the bid (so
     # never crosses), never above lim_px (pair target / profitable completion), sizes unchanged.
     m0 = min(qty[UP], qty[DOWN])
-    est0 = m0 >= cfg["add_qty"] or (m0 > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"])
+    est0 = opening_established(qty, cfg)
     _rp = completion_reprice_mode()
     _cc = completion_continuous_on() and _rp == "OFF"
     if _cc:
@@ -2055,14 +2251,28 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     tr["kept_prices"] = {s: str(px[s]) for s in kept}
     tot0 = {s: tot[s] - sum(q for sd, q, _ in own if sd == s) for s in SIDES}
     tot = tot0
+    # SIZE-AWARE OPENING (OPEN_QTY_ENV; default unset: _sa None, nothing below changes)
+    _sa, _est_sa = (open_threshold(cfg) if size_aware() else None), opening_established(qty, cfg)
+    _flat = tot[UP] == 0 and tot[DOWN] == 0
+    if _sa is not None:
+        if _flat and not fills:
+            SIZE_STATE["open_target"] = None
+            _sa = open_threshold(cfg)
+        tr["size_aware"] = {"intended_open_qty": str(open_qty()), "open_threshold": str(_sa),
+                            "established": _est_sa, "accum_lot": str(accum_lot(cfg))}
+    elif open_qty() == INVALID and _flat:
+        tr["why"] = "OPEN_QTY_INVALID"
+        return [], tr
     # (3) sizes: add_qty per side when balanced; the light side quotes exactly the gap; imbalance cap per fill
     gap = abs(tot[UP] - tot[DOWN])
     q0 = {}
     for s in SIDES:
         o = DOWN if s == UP else UP
-        q = gap if tot[s] < tot[o] else cfg["add_qty"]      # the light side completes the gap exactly
+        q = gap if tot[s] < tot[o] else accum_lot(cfg)      # the light side completes the gap exactly
         if tot[UP] == 0 and tot[DOWN] == 0 and SIZE_STATE.get("open_qty") is not None:
             q = SIZE_STATE["open_qty"]                      # SIZE A/B: flat opening pair only
+        if _sa is not None and tot[UP] == tot[DOWN] and not _est_sa:
+            q = _sa - tot[s]                                # SIZE-AWARE: the opening (or its remainder)
         if tot[s] + q - tot[o] > cfg["max_imbalance_shares"]:
             q = max(ZERO, cfg["max_imbalance_shares"] + tot[o] - tot[s])
         q0[s] = _q(q)
@@ -2086,7 +2296,7 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     # pair is locked; only the light side completes the gap. Balanced totals (flat open, equal partials)
     # have no heavy side and still quote both. Once established: unchanged full accumulation.
     m = min(qty[UP], qty[DOWN])
-    est = m >= cfg["add_qty"] or (m > 0 and abs(qty[UP] - qty[DOWN]) < cfg["min_qty"])
+    est = opening_established(qty, cfg)
     tr["initial_pair"] = "ESTABLISHED" if est else "PENDING"
     held = [] if est else [s for s in SIDES if tot[s] > tot[DOWN if s == UP else UP]]
     if held:
@@ -2094,6 +2304,22 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     ok_side = [s for s in SIDES if px[s] >= TICK and px[s] + f < ONE and q0[s] >= cfg["min_qty"]
                and s not in held]
     tr["quotes"] = {s: {"price": str(px[s]), "qty": str(q0[s])} for s in SIDES}
+    # SIZE-AWARE STRICT (request above 10, or OPEN_QTY_STRICT_ENV): the flat opening is exactly the request on
+    # both sides or nothing -- never a clipped or one-sided opening
+    _strict = _sa is not None and _flat and open_qty_strict()
+    if _strict:
+        tr["size_aware"]["strict"] = True
+        _rq = _q(open_qty())
+        _short = [s for s in SIDES if q0[s] != _rq]
+        if _short or len(ok_side) != 2:
+            tr["size_aware"]["refused"] = {
+                "bound": ["MAX_IMBALANCE_SHARES"] if _short else ["NO_TWO_SIDED_QUOTE"],
+                "requested": str(_rq), "quotes": {s: str(q0[s]) for s in SIDES}}
+            SIZE_STATE["open_target"] = None
+            tr["size_aware"]["admitted_open_qty"] = None
+            tr["why"] = OPEN_QTY_NOT_CONFIGURED if _short else "OPEN_QTY_STRICT_NO_TWO_SIDED_QUOTE"
+            tr["tries"] = []
+            return [], tr
     light = [s for s in SIDES if tot[s] < tot[DOWN if s == UP else UP]]
     singles = sorted(ok_side, key=lambda s: (0 if s in light else 1, px[s]))
     sets = ([tuple(SIDES)] if len(ok_side) == 2 else []) + [(s,) for s in singles]
@@ -2150,6 +2376,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         plan += [(ss, None) for ss in sets]
     else:
         plan = [(ss, k) for ss in sets for k in (ONE, D("0.5"), D("0.25"))]
+    if _strict:
+        plan = [(tuple(SIDES), ONE)]
     if _pc and len(ok_side) == 2:
         # COMPLETION PAYOFF: the full set first, then the payoff completion ALONE at the whole gap, before any
         # scaled-down set (a ladder scale would shrink the completion while still extending the heavy side)
@@ -2163,6 +2391,7 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         if orders is not None:
             if tot[UP] == 0 and tot[DOWN] == 0:
                 _note_open(tries, orders)
+            _note_open_target(_sa, _flat, _est_sa, tot, qty, tries, orders, tr)
             tr["subset_risk"] = rk
             tr["tries"] = tries
             tr["why"] = "OK"
@@ -2179,5 +2408,10 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     tr["tries"] = tries
     if tot[UP] == 0 and tot[DOWN] == 0:
         _note_open(tries, [])
-    tr["why"] = "NO_ADMISSIBLE_SET"
+    _note_open_target(_sa, _flat, _est_sa, tot, qty, tries, [], tr)
+    tr["why"] = OPEN_QTY_NOT_CONFIGURED if _strict else "NO_ADMISSIBLE_SET"
+    if _strict:
+        tr["size_aware"]["refused"] = {"bound": sorted({b_ for t_ in tries
+                                                        for b_ in (t_.get("breach") or [t_.get("why")])}),
+                                       "requested": str(_q(open_qty()))}
     return [], tr

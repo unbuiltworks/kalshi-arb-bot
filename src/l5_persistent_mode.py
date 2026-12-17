@@ -187,15 +187,19 @@ def parse_envelope(raw: Any, *, deployment: Any, now: Any) -> Dict[str, Any]:
         return no("ENVELOPE_LIMITS_UNREADABLE")
     if agg <= ZERO or per <= ZERO or loss <= ZERO:
         return no("ENVELOPE_LIMITS_NOT_POSITIVE")
-    #: CLAMPED DOWN, NEVER UP.
-    if agg > MAX_AGGREGATE_USD or per > MAX_PER_MARKET_USD \
-            or loss > MAX_DAILY_LOSS_USD:
+    #: CLAMPED DOWN, NEVER UP. STAGE LIMITS (l5_btc5m_stage_limits; default unset: the constants
+    #: exactly): the envelope may state the configured stage's exposure / daily ceilings itself.
+    from src import l5_btc5m_stage_limits as _STAGE
+    _c_agg = _STAGE.ceiling("exposure_usd", MAX_AGGREGATE_USD, doc=doc)
+    _c_per = _STAGE.ceiling("exposure_usd", MAX_PER_MARKET_USD, doc=doc)
+    _c_loss = _STAGE.ceiling("daily_loss_usd", MAX_DAILY_LOSS_USD, doc=doc)
+    if agg > _c_agg or per > _c_per or loss > _c_loss:
         return no("ENVELOPE_EXCEEDS_CODE_CEILING",
                   asked={"aggregate": str(agg), "per_market": str(per),
                          "daily_loss": str(loss)},
-                  ceiling={"aggregate": str(MAX_AGGREGATE_USD),
-                           "per_market": str(MAX_PER_MARKET_USD),
-                           "daily_loss": str(MAX_DAILY_LOSS_USD)})
+                  ceiling={"aggregate": str(_c_agg),
+                           "per_market": str(_c_per),
+                           "daily_loss": str(_c_loss)})
     if per > agg:
         #: a per-market ceiling above the aggregate is a contradiction,
         #: not a generous setting.
