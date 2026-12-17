@@ -372,6 +372,112 @@ def plan_light(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, heavy_a
     return dict(doc, ok=True, why=None, legs=[(light, gap, lim, fee)])
 
 
+#: PARTIAL OPENING RECOVERY (size-scaled stage only; owner, issue #251, 2026-12-17 12:50Z). Exact "OFF"
+#: disables it inside the scaled stage; outside the scaled stage it is never used (plan_light unchanged).
+PARTIAL_RECOVERY_ENV = "L5_BTC5M_PARTIAL_RECOVERY"
+
+
+def partial_recovery_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    """Whether partial recovery may be used by a caller that is ALREADY in the size-scaled stage."""
+    env = os.environ if env is None else env
+    return (env.get(PARTIAL_RECOVERY_ENV) or "").strip().upper() != "OFF"
+
+
+def recovery_charge(q: D, heavy_avg: D, lim: D, coef: D, venue_rounding: bool = False) -> D:
+    """The recovery allowance `q` light contracts at limit `lim` consume against a heavy leg averaging
+    `heavy_avg`: q x (heavy_avg + lim - 1) + fee(q, lim) rounded ONCE on q (never below the exact fee),
+    floored at 0 (a cheaper-than-$1 pair never gives allowance back)."""
+    fee = max(recovery_fee(q, lim, coef, venue_rounding), coef * q * lim * (ONE - lim))
+    return max(ZERO, q * (heavy_avg + lim - ONE) + fee)
+
+
+def plan_light_partial(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, heavy_avg: D,
+                       room_usd: D, coef: D, slip_ticks: int, haircut: D, min_qty: D,
+                       risk_ok: Callable[[List[Tuple[str, D, D, D]]], Tuple[bool, Any]],
+                       spent_usd: D = ZERO, working_light_qty: D = ZERO,
+                       venue_rounding: bool = False, per_contract: Any = None) -> Dict[str, Any]:
+    """PARTIAL light-side recovery: the LARGEST q (0.01 grid, min_qty <= q <= gap - working_light_qty) that
+    passes every check, or the refusal at the smallest quantity tried.
+
+    Priced on the MARGINAL pair (the held heavy leg is sunk and is not charged again):
+      * haircut depth walk for q; the dearest level used must be <= pair_cap - heavy_avg (LIGHT_ABOVE_CAP);
+      * limit = top + slip ticks, never above that cap or 0.99; fee = worst fee in [vwap, limit] for q, rounded
+        ONCE on q (venue rounding when asked);
+      * pair_ceiling_all_in (when set): heavy_avg + limit + fee/q;
+      * per contract (when set): heavy_avg + limit - 1 + fee/q <= per-contract allowance;
+      * CUMULATIVE allowance: spent_usd (every earlier recovery order of this opening, filled or still
+        possibly working, charged at its limit) + this charge <= max_open_loss_usd and <= room_usd;
+      * risk_ok(legs) (any-subset window risk, worst-case settlement loss, gross caps).
+    `working_light_qty` (light orders that may still fill, UNCERTAIN ones included, counted as filled) comes
+    off the gap, so the light side is never over-completed."""
+    cap, maxloss = cfg["pair_cap"], D(str(cfg["max_open_loss_usd"]))
+    rem = (gap - max(ZERO, working_light_qty)).quantize(CENT, rounding=ROUND_FLOOR)
+    base = {"side": light, "gap": str(gap), "working_light_qty": str(working_light_qty),
+            "remaining_gap": str(rem), "spent_usd": str(spent_usd), "partial": True}
+    if rem < min_qty:
+        return dict(base, ok=False, why="NO_REMAINING_GAP")
+    lv = offers(light, book)
+    if lv is None:
+        return dict(base, ok=False, why="BOOK_UNREADABLE")
+    pcl = per_contract_loss() if per_contract is None else per_contract
+    pc = cfg.get("pair_ceiling_all_in")
+    cap_px = floor_cent(cap - heavy_avg)
+
+    def at(q: D) -> Dict[str, Any]:
+        w = walk(lv, q, haircut)
+        if w is None:
+            return dict(base, qty=str(q), ok=False, why="INSUFFICIENT_HAIRCUT_DEPTH")
+        doc = dict(base, qty=str(q), ask=str(w["top"]), vwap=str(w["vwap"]), heavy_avg=str(heavy_avg),
+                   cap_px=str(cap_px), pair_cap=str(cap))
+        if w["top"] > cap_px:
+            return dict(doc, ok=False, why="LIGHT_ABOVE_CAP")
+        lim = min(w["top"] + CENT * slip_ticks, cap_px, D("0.99"))
+        fee = worst_fee(w["vwap"], lim, q, coef, venue_rounding)
+        #: the gates never charge less than the EXACT (unrounded) worst fee: rounding a small quantity's fee
+        #: down to the cent must not turn a size that fails per contract into one that passes
+        _pm = min(max(D("0.50"), w["vwap"]), lim)
+        exact = max(coef * q * p_ * (ONE - p_) for p_ in (_pm, w["vwap"], lim))
+        fee_g = max(fee, exact)
+        marg = q * (heavy_avg + lim - ONE) + fee_g
+        charge = max(ZERO, marg)
+        cum = spent_usd + charge
+        doc.update(limit=str(lim), fee=str(fee), fee_exact=str(exact), marginal_loss_usd=str(marg), charge_usd=str(charge),
+                   cumulative_usd=str(cum), max_open_loss_usd=str(maxloss), room_usd=str(room_usd))
+        if venue_rounding:
+            doc["fee_rounding"] = "VENUE"
+        if pc is not None:
+            pair_all_in = heavy_avg + lim + fee_g / q
+            doc.update(pair_all_in=str(pair_all_in.quantize(D("0.0001"))), pair_ceiling_all_in=str(pc))
+            if pair_all_in > D(str(pc)):
+                return dict(doc, ok=False, why="PAIR_ABOVE_CEILING_ALL_IN")
+        if pcl not in (None, INVALID):
+            per = marg / q
+            doc.update(loss_per_contract=str(per.quantize(D("0.0001"))), max_loss_per_contract=str(pcl))
+            if per > pcl:
+                return dict(doc, ok=False, why="LOSS_ABOVE_PER_CONTRACT")
+        if cum > maxloss:
+            return dict(doc, ok=False, why="LOSS_ABOVE_MAX")
+        if cum > room_usd:
+            return dict(doc, ok=False, why="LOSS_ABOVE_ROOM")
+        rk, rdetail = risk_ok([(light, q, lim, fee)])
+        if not rk:
+            return dict(doc, ok=False, why="WINDOW_RISK", risk=rdetail)
+        return dict(doc, ok=True, why=None, legs=[(light, q, lim, fee)])
+
+    #: linear descent from the whole remaining gap: the walk's price is a step function of q, so the checks are
+    #: not strictly monotone and a bisection could skip a passing quantity
+    n, lo = int(rem / CENT), int(min_qty / CENT)
+    last = None
+    for k in range(n, lo - 1, -1):
+        r = at(D(k) * CENT)
+        if r["ok"]:
+            if k < n:
+                r["partial_of_gap"] = True
+            return r
+        last = r
+    return last if last is not None else dict(base, ok=False, why="QTY_BELOW_MIN")
+
+
 #: the coefficient floor the opening's checks charge (owner study 2026-12-14: the lane's submit evidence logs
 #: feeCoefficient 0.11 on every line; the schedule module still says 0.095 for other paths and is not changed)
 COEF_FLOOR = D("0.11")
