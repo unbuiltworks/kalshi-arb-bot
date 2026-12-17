@@ -738,6 +738,10 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
             "issued_utc": _z(issued), "expires_utc": _z(end),
             "max_loss_usd": loss, "venue_results": {}, **stop}
     c = lambda d: json.dumps(d, separators=(",", ":"))  # noqa: E731
+    if STAGE_TABLE is not None:
+        probe[STAGE.DOC_FIELD] = dict(STAGE_TABLE)
+    #: hashed AFTER the stage table is placed in the probe document, so the
+    #: lane's accumulation arm sees the same document it is pinned to
     extra = ({"L5_BTC5M_ACCUMULATION_DOC_SHA256":
               PROBE.campaign_document_sha256(c(probe))}
              if accumulation else {})
@@ -1528,10 +1532,16 @@ def main(argv=None) -> int:
                              "no --selective-taker / --accum-selection")
         a.accumulation = True
     if a.accumulation:
-        if a.windows not in (N_WINDOWS, ACCUM_WINDOWS):
+        #: a size-aware stage states its own window count; the accumulation
+        #: schedule then covers exactly the stage's windows (the lane's arm
+        #: reads any schedule length)
+        stage_n = (int(STAGE_TABLE["windows"]) if STAGE_TABLE is not None
+                   else None)
+        if a.windows not in (N_WINDOWS, ACCUM_WINDOWS) \
+                and a.windows != stage_n:
             raise SystemExit("the accumulation package is %d or %d "
                              "windows" % (N_WINDOWS, ACCUM_WINDOWS))
-        if not a.accum_selection:
+        if not a.accum_selection and a.windows != stage_n:
             a.windows = ACCUM_WINDOWS
     elif STAGE_TABLE is not None:
         if a.windows != int(STAGE_TABLE["windows"]):

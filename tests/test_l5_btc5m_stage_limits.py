@@ -502,3 +502,18 @@ def test_package_without_a_stage_is_unchanged():
     assert (AP.CAMPAIGN_LOSS_CEILING_USD, AP.CAMPAIGN_EXPOSURE_CEILING_USD, AP.MAX_WINDOW_LOSS_CEILING_USD,
             AP.MAX_UNMATCHED_CEILING_USD, AP.SIDE_CAP_USD, AP.DAILY_LOSS_CEILING_USD) \
         == ("2.00", "2.00", "0.50", "0.40", "1.20", "5.00")
+
+
+def test_stage_1_accumulation_package_six_windows_validates_and_arms_every_window():
+    """Patient one-contract package: accumulation over exactly the stage's 6 windows; the accumulation
+    document hash covers the stage table, so the lane's arm is ACCUMULATION in every window."""
+    st, pkg = build_stage("1", accumulation=True, accumulation_all=True, dynamic_accum=True)
+    assert validate_stage("1", pkg, accumulation=True) == []
+    assert AP.stage_failures(pkg) == []
+    doc = json.loads(pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"])
+    assert len(doc["markets"]) == 6 and doc[S.DOC_FIELD] == st
+    from src import l5_behaviour_probe as P
+    env = {P.ACCUMULATION_ENV: P.ACCUMULATION_MODE_ALL, P.CAMPAIGN_DOC_ENV: pkg[P.CAMPAIGN_DOC_ENV],
+           P.ACCUMULATION_DOC_SHA256_ENV: pkg[P.ACCUMULATION_DOC_SHA256_ENV]}
+    assert [P.accumulation_arm(m, {"ok": True, "market": m}, env=env)["arm"] for m in doc["markets"]] \
+        == ["ACCUMULATION"] * 6
