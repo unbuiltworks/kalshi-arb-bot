@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-17 23:00Z)
+
+- Lane release `ad9ff1a97b683ca44746e0b290ddda3b5e9c6617`: ceiling 102 and the venue-authoritative check now also runs at pre-arm. Deployed DISARMED. Full regression: 29852 passed; the 32 failed and 14 errors are the parent commit's existing set (no new failures).
+- Publisher release `7e3989975ef5ab8539c257360911755c77d5769c` (branch dev/l5-publisher-ceiling-102): ceiling 102 in venue_authoritative and lane_allocation. Deployed 22:50Z; transfer rebuild in progress. Related tests: identical results to 5a1d52f3.
+- Disarmed end-to-end walk on the real executor: passes; packages now set L5_VENUE_AUTHORITATIVE=ENFORCE. Caveat: lifetime room is $3.31, so one unrecovered 5-lot (about -2.50) ends the campaign.
+- PENDING OWNER: approve arming campaign btc5m-p5t-20261217-2330z (fallbacks 23:45Z, 00:00Z, 00:15Z).
+
 ## Update (2026-12-17 22:21Z)
 
 - Campaign btc5m-p5s-20261217-2215z (release f49685c3, retention budget 0.40) armed and passed preflight at 22:15Z, but every step was refused with ACCOUNT_RISK:VENUE_AUTHORITATIVE:CEILING_ABOVE_AUTHORIZED. Cause: `AUTHORIZED_CEILING_USD = 100` is hard-coded in src/l5_venue_authoritative.py:48, while the publisher lifetime ceiling is now 102. No orders were sent. Lane disarmed at 22:18Z; watchdog shows 0 open orders.
