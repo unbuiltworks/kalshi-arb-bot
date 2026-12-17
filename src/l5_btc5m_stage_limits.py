@@ -105,8 +105,29 @@ def _capped(table: Dict[str, str], campaign_loss_usd: str) -> Dict[str, str]:
 
 #: stage 1 keeps the owner's $2 campaign loss limit (owner, 2026-12-17): the automatic campaign loss stop
 #: ends the stage before 6 worst-case windows could add up to 4.80
+def _sized(table: Dict[str, str], unmatched_usd: str, side_usd: str, exposure_usd: str,
+           campaign_loss_usd: str) -> Dict[str, str]:
+    """`table` with owner-set limits (LIMITS ONLY; no behaviour change): unmatched = window loss
+    `unmatched_usd`, side cap `side_usd`, gross exposure `exposure_usd`, campaign loss `campaign_loss_usd`,
+    daily kept at campaign loss + exposure. Contracts, windows and the per-contract taker allowance unchanged.
+    The validator's invariants are enforced here too: window loss >= unmatched, exposure >= side >= unmatched,
+    window loss <= campaign loss."""
+    u, sd, e, c = D(unmatched_usd), D(side_usd), D(exposure_usd), D(campaign_loss_usd)
+    if not (ZERO < u <= sd <= e and u <= c):
+        raise ValueError("limits violate unmatched <= side <= exposure, window loss <= campaign loss")
+    out = dict(table)
+    out.update(unmatched_usd=_s(u), window_loss_usd=_s(u), side_usd=_s(sd), exposure_usd=_s(e),
+               campaign_loss_usd=_s(c), daily_loss_usd=_s(c + e))
+    return out
+
+
+#: stage 5 sized to five contracts plus accumulation (owner, 2026-12-17: preserve existing limits where
+#: feasible; no $24 / $28.80): unmatched = window loss 3.00 (= the unchanged account-wide worst-case
+#: exposure ceiling; a five-contract leg up to 0.60), side 4.00 and gross exposure 7.50 (5 x the largest
+#: one-contract accumulated outlay, 1.41, rounded up), campaign loss 3.00 (one worst-case window). The
+#: account-wide limits (exposure 3.00, daily halt 5) are unchanged and bind independently.
 STAGES: Dict[str, Dict[str, str]] = {
-    "1": _capped(stage_table("1", 6), "2.00"), "5": stage_table("5", 6),
+    "1": _capped(stage_table("1", 6), "2.00"), "5": _sized(stage_table("5", 6), "3.00", "4.00", "7.50", "3.00"),
     "10": stage_table("10", 6), "20": stage_table("20", 2)}
 
 

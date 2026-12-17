@@ -67,8 +67,8 @@ def test_stage_table_matches_limits_by_size_section_9():
                              "window_loss_usd": "0.80", "side_usd": "1.20", "exposure_usd": "2",
                              "campaign_loss_usd": "2", "daily_loss_usd": "4",
                              "taker_allowance_usd": "0.08", "taker_allowance_per_contract_usd": "0.08"}
-    assert S.STAGES["5"]["unmatched_usd"] == "4" and S.STAGES["5"]["exposure_usd"] == "4.80"
-    assert S.STAGES["5"]["campaign_loss_usd"] == "24" and S.STAGES["5"]["daily_loss_usd"] == "28.80"
+    assert S.STAGES["5"]["unmatched_usd"] == "3" and S.STAGES["5"]["exposure_usd"] == "7.50"
+    assert S.STAGES["5"]["campaign_loss_usd"] == "3" and S.STAGES["5"]["daily_loss_usd"] == "10.50"
     assert S.STAGES["10"]["side_usd"] == "8" and S.STAGES["10"]["exposure_usd"] == "9.60"
     assert S.STAGES["10"]["campaign_loss_usd"] == "48" and S.STAGES["10"]["taker_allowance_usd"] == "0.80"
     assert S.STAGES["20"] == {"stage": "20x2", "contracts": "20", "windows": "2", "unmatched_usd": "16",
@@ -88,9 +88,9 @@ def test_stage_table_matches_limits_by_size_section_9():
     json.dumps(dict(S.STAGES["5"], contracts="25")),
     json.dumps(dict(S.STAGES["5"], contracts="5.005")),
     json.dumps(dict(S.STAGES["5"], windows="0")),
-    json.dumps(dict(S.STAGES["5"], window_loss_usd="3.99")),          # window loss < unmatched
+    json.dumps(dict(S.STAGES["5"], window_loss_usd="2.99")),          # window loss < unmatched
     json.dumps(dict(S.STAGES["5"], exposure_usd="3.99")),             # exposure < side
-    json.dumps(dict(S.STAGES["5"], daily_loss_usd="28.79")),          # daily < campaign + exposure
+    json.dumps(dict(S.STAGES["5"], daily_loss_usd="10.49")),          # daily < campaign + exposure
     json.dumps({k: v for k, v in S.STAGES["5"].items() if k != "taker_allowance_per_contract_usd"}),
     json.dumps(dict(S.STAGES["5"], taker_allowance_usd="0.41")),      # above per-contract x contracts
     json.dumps(dict(S.STAGES["5"], taker_allowance_usd="0.401")),
@@ -436,7 +436,7 @@ def test_stage_flags_must_equal_the_table():
     with pytest.raises(SystemExit):
         build_stage("5", loss_usd="23")
     with pytest.raises(SystemExit):
-        build_stage("5", window_loss_usd_all="3.99", window_loss_usd="3.99")
+        build_stage("5", window_loss_usd_all="3.99", window_loss_usd="2.99")
     with pytest.raises(SystemExit):
         build_stage("5", n=12)
     with pytest.raises(SystemExit):
