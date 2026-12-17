@@ -3,12 +3,17 @@
 ## Update (2026-12-17 15:45Z) — btc5m-p5x6-20261217-1500z COMPLETE (−$1.7084 venue-settled); lane DISARMED on d42b1a57 (ENVELOPE_EXPIRED, MONITOR, can_submit false); watchdog 0 open orders, no post-expiry submits; Sports locked
 
 - Deployed d42b1a577aa76121cfc588191d8996a5353b5cf6 (partial recovery) disarmed, then armed for 15:00–15:30Z per owner approval.
-- Windows: 1500z $0 (9 presend touch-moved + strict-5 refusals); 1505z $0; 1510z +0.4416 (paired 5/5 maker, ladder 0.12 fills); 1515z −2.1500 (UP 5@0.43 filled, DOWN maker never filled, recovery ineligible as pair cost far above 1); 1520z $0; 1525z $0 (campaign loss halt).
+- Windows: 1500z $0 (9 presend touch-moved + strict-5 refusals); 1505z $0; 1510z +0.4416 (paired 5/5 maker, ladder 0.12 fills); 1515z −2.1500 (UP 5@0.43 filled, DOWN maker never filled; partial recovery WAS eligible at 15:16:45 (0.018/contract) but the 30 s/20-tick trigger was unmet and the deadline was mis-anchored at t=120 because seed rows lacked placement time; ineligible from 15:16:51; later ACCOUNT_RISK RESERVE_ALLOWLIST block); 1520z $0; 1525z $0 (campaign loss halt).
 - Offline corrections (all default-off, none deployed):
   - opening re-decide 3cd38b3f (dev/l5-btc5m-presend-fresh-open) — 26 tests verified;
   - adaptive opening size fe9cc46b (dev/l5-btc5m-adaptive-open-size) — 26 tests verified;
   - reservation gross/loss 509ddd5b (dev/l5-btc5m-resv-gross-loss) — NOT releasable (owner); rework in progress;
-  - ladder rung scaling 0.60/0.25 (dev/l5-btc5m-ladder-rung-scale) — in progress.
+  - reservation v2 02b58d9ac (atomic loss under lock, fees, reconcile, re-read; coverage gaps closed);
+  - adaptive opening a722c1c76 (venue 0.01 min/grid, five-contract scaling target, lifecycle e2e);
+  - ladder rung scaling 6c22a9afc (dev/l5-btc5m-ladder-rung-scale);
+  - opening re-decide v2 2841d1569 and recovery-deadline fix 614629c20 — pushed, agent tests finishing;
+  - integration branch dev/l5-btc5m-integration-5fix in progress (combined e2e, per-correction, full regression).
+- Studies (offline, modelled only): progressive opening v2 0795d37f (undecided); early recovery 2803ac98 (no detectable benefit; kept out).
 - Next approval item (not yet ready): one integration candidate of the four corrections with full regression and a bounded five-contract package, for an exact SHA.
 
 ## Update (2026-12-17 12:50Z) — btc5m-p5x6-20261217-1000z COMPLETE (−$0.5020 venue-settled); lane DISARMED on fb7f535a (MONITOR, can_submit false, verified 12:41Z); watchdog 0 open orders; Sports locked
