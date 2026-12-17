@@ -7241,6 +7241,12 @@ class Session:
                     #: `step_book`), for the opening's depth walk
                     from src import l5_btc5m_taker_open as _TOP
                     book = _TOP.with_ladder(book, depth)
+                if X._MH().fb_refresh_after_cancel_on():
+                    #: STALE-BOOK CORRECTION (default off: attribute never
+                    #: set): the executor's opening recovery may read the
+                    #: book again, composed exactly as above, after a
+                    #: confirmed light-leg cancel
+                    self.ex._fb_book_refresh_fn = self._fb_refresh_book
                 rep = self.ex.step(
                     market=self.market,
                     book=step_book(book, sized),
@@ -7612,6 +7618,25 @@ class Session:
                 else (net_ours == 0 and not rows),
                 "note": ("the venue nets the two outcome tokens; a matched "
                          "pair reads as zero there")}
+
+    def _fb_refresh_book(self) -> Dict[str, Any]:
+        """L5_BTC5M_FB_REFRESH_AFTER_CANCEL=ON only: one fresh step book,
+        composed exactly as the decision's (public record read, verified
+        authenticated quote, authenticated prices and sizes, venue keys).
+        An unverified quote yields bid/ask None, which the executor
+        refuses. Reads only; never sends anything."""
+        public = read_book(self.book_fn, self.market)
+        depth = self.book_depth()
+        aq = SAFE.verified_auth_quote(
+            depth, public=public,
+            prev_book_updates=getattr(self, "_auth_prev_updates", None))
+        if aq.get("ok"):
+            self._auth_prev_updates = aq.get("book_updates")
+        book, sized = auth_priced_book(public, depth, aq)
+        if (os.environ.get("L5_BTC5M_TAKER_OPEN") or "") == "YES":
+            from src import l5_btc5m_taker_open as _TOP
+            book = _TOP.with_ladder(book, depth)
+        return step_book(book, sized)
 
     def book_depth(self) -> Dict[str, Any]:
         """SIZE at the top of the authenticated book, for the record only.

@@ -8308,6 +8308,103 @@ class Btc5mExecutor:
         ctx["legs"].remove(key)
         return None
 
+    def _fb_elapsed_s(self, now: Optional[dt.datetime]) -> Optional[float]:
+        """Seconds since this step's `now`, on the executor's own clock."""
+        try:
+            n2 = self._now()
+            if now is None or n2 is None:
+                return None
+            e = (n2 - now).total_seconds()
+        except Exception:                                      # noqa: BLE001
+            return None
+        return e if e >= 0 else None
+
+    def _fb_refresh_gate(self, market: str, now: Optional[dt.datetime],
+                         t: Any, deadline: Any,
+                         residual: Callable[[], Optional[str]],
+                         tr: Dict[str, Any]) -> Optional[str]:
+        """L5_BTC5M_FB_REFRESH_AFTER_CANCEL=ON only. Re-read the book from
+        the step's own source (`_fb_book_refresh_fn`, wired by the runner),
+        re-check the recovery deadline at the CURRENT in-window time and the
+        unrelated-residual rule. None = proceed (the fresh book is left in
+        tr["refresh"]["book_obj"]); else the refusal reason. Never sends,
+        cancels or writes anything."""
+        doc: Dict[str, Any] = {}
+        tr["refresh"] = doc
+        el = self._fb_elapsed_s(now)
+        if el is None or _dec(t) is None:
+            doc["why"] = "TIME_UNREADABLE"
+            return doc["why"]
+        t_now = _dec(t) + D(str(round(el, 3)))
+        doc.update(elapsed_in_step_s=round(el, 3), t_now=_s(t_now),
+                   deadline_s=_s(deadline))
+        if deadline is None or t_now > deadline:
+            doc["why"] = "PAST_DEADLINE"
+            return doc["why"]
+        res_why = residual()
+        if res_why:
+            doc["why"] = "UNRELATED_RESIDUAL:%s" % res_why
+            return doc["why"]
+        fn = getattr(self, "_fb_book_refresh_fn", None)
+        if fn is None:
+            doc["why"] = "NO_BOOK_SOURCE"
+            return doc["why"]
+        try:
+            bk = fn()
+        except Exception as exc:                               # noqa: BLE001
+            doc["why"] = "BOOK_READ_FAILED:%s" % type(exc).__name__
+            return doc["why"]
+        if not isinstance(bk, Mapping):
+            doc["why"] = "BOOK_UNREADABLE"
+            return doc["why"]
+        bk = dict(bk)
+        doc["book"] = {k: (None if bk.get(k) is None else str(bk.get(k)))
+                       for k in ("bid", "ask", "bid_shares", "ask_shares",
+                                 "age_s", "price_source")}
+        _re = self._fb_elapsed_s(now)
+        doc["read_at_elapsed_s"] = round(el if _re is None else _re, 3)
+        try:
+            age = float(bk.get("age_s"))
+        except (TypeError, ValueError):
+            age = None
+        if age is None or age < 0 or age > TAKER_BOOK_MAX_AGE_S:
+            doc["why"] = "BOOK_STALE"
+            return doc["why"]
+        _b, _a = _dec(bk.get("bid")), _dec(bk.get("ask"))
+        if (_b is None or _a is None or not ZERO < _b < _a < D("1")
+                or _dec(bk.get("ask_shares")) is None
+                or _dec(bk.get("bid_shares")) is None):
+            doc["why"] = "BOOK_UNREADABLE"
+            return doc["why"]
+        bk["_fb_read_elapsed_s"] = doc["read_at_elapsed_s"]
+        doc["book_obj"] = bk
+        return None
+
+    def _fb_age_at_send(self, bk: Mapping[str, Any],
+                        now: Optional[dt.datetime],
+                        tr: Dict[str, Any]) -> Optional[str]:
+        """L5_BTC5M_FB_REFRESH_AFTER_CANCEL=ON only: the priced book's age
+        at this instant = its age when read + time since it was read (the
+        step's own book counts as read at step start, which UNDER-states
+        its age by the runner's time between read and step). None = ok."""
+        doc = tr.setdefault("refresh", {})
+        el = self._fb_elapsed_s(now)
+        try:
+            a0 = float(bk.get("age_s"))
+            r0 = float(bk.get("_fb_read_elapsed_s") or 0.0)
+        except (TypeError, ValueError):
+            a0 = None
+        if el is None or a0 is None:
+            doc["why"] = "BOOK_AGE_AT_SEND_UNREADABLE"
+            return doc["why"]
+        age = a0 + max(0.0, el - r0)
+        doc["age_at_send_s"] = round(age, 3)
+        doc["send_at_elapsed_s"] = round(el, 3)
+        if age < 0 or age > TAKER_BOOK_MAX_AGE_S:
+            doc["why"] = "BOOK_STALE_AT_SEND"
+            return doc["why"]
+        return None
+
     def _mh_fallback_step(self, market: str, now: Optional[dt.datetime],
                           t_in_window_s: Any, report: Dict[str, Any],
                           loss_room_usd: Any = None) -> Dict[str, Any]:
@@ -8475,17 +8572,35 @@ class Btc5mExecutor:
                 return out("HANDED_OVER:PAST_DEADLINE")
         elif t > D(mcfg["fallback_deadline_s"]):
             return out("HANDED_OVER:PAST_DEADLINE")
+        #: STALE-BOOK CORRECTION (L5_BTC5M_FB_REFRESH_AFTER_CANCEL=ON;
+        #: default off: one env read, nothing else)
+        _rf = MH.fb_refresh_after_cancel_on()
+        if _rf:
+            _rf_dl = (_dl if mcfg.get("open_states")
+                      else D(mcfg["fallback_deadline_s"]))
         if attempts >= 1 + mcfg["fallback_retries"]:
             return out("HANDED_OVER:RETRIES_EXHAUSTED")
-        try:
-            res_why = self._taker_open_residual(
-                market, own_expired_ok=bool(mcfg.get("seed_open_recovery")))
-        except Exception as exc:                               # noqa: BLE001
-            res_why = "UNREADABLE:%s" % type(exc).__name__
+        def _residual() -> Optional[str]:
+            try:
+                return self._taker_open_residual(
+                    market,
+                    own_expired_ok=bool(mcfg.get("seed_open_recovery")))
+            except Exception as exc:                           # noqa: BLE001
+                return "UNREADABLE:%s" % type(exc).__name__
+        res_why = _residual()
         if res_why:
             return out("REFUSED:UNRELATED_RESIDUAL:%s" % res_why)
         bk = getattr(self, "_step_book", None)
         bk = dict(bk) if isinstance(bk, Mapping) else None
+        if _rf and getattr(self, "_fb_reentered", False):
+            #: fast-confirm re-entry: the light cancel was just confirmed
+            #: in this step, after the step's book was read -> read again
+            _rw = self._fb_refresh_gate(
+                market, now, t, _rf_dl, _residual, tr)
+            if _rw is not None:
+                return out("REFRESH_REFUSED:%s" % _rw)
+            bk = dict(tr["refresh"]["book_obj"])
+            del tr["refresh"]["book_obj"]
         try:
             age = float((bk or {}).get("age_s"))
         except (TypeError, ValueError):
@@ -8660,11 +8775,35 @@ class Btc5mExecutor:
             if len(report["fills"]) != n_fill:
                 #: a fill raced the withdrawal: the gap is re-sized below
                 tr["raced_fill"] = True
+            if _rf:
+                #: STALE-BOOK CORRECTION: the cancel took time; the book the
+                #: step started with is not the book we would cross. Read
+                #: it again, re-check time and residual, re-price on it.
+                _rw = self._fb_refresh_gate(
+                    market, now, t, _rf_dl, _residual, tr)
+                if _rw is not None:
+                    return out("REFRESH_REFUSED:%s" % _rw)
+                bk = dict(tr["refresh"]["book_obj"])
+                del tr["refresh"]["book_obj"]
+                coef = TO.fee_coef(bk, taker_fee_coef_floor(),
+                                   mcfg["fee_coef_floor"])
+                self._fee_check_coef = coef
+                tr["refresh"]["fee_coef"] = str(coef)
             plan = price()
             tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
+            if _rf:
+                tr["refresh"]["plan"] = dict(tr["plan"])
             if not plan.get("ok"):
+                if _rf:
+                    return out("REFRESH_REFUSED:%s" % plan.get("why"))
                 return out("HANDED_OVER_AFTER_CANCEL:%s" % plan.get("why"))
         (s_, q_, lim, _fee), = plan["legs"]
+        if _rf:
+            #: FRESHNESS AT SEND: the priced book's age now, immediately
+            #: before `_place` (its own pre-send checks follow)
+            _ws = self._fb_age_at_send(bk, now, tr)
+            if _ws is not None:
+                return out("REFRESH_REFUSED:%s" % _ws)
         self._mh_fb_ctx = {"market": market,
                            "max_px": {s_: _dec(plan.get("cap_px")) or ZERO},
                            "legs": [(s_, lim, q_)]}

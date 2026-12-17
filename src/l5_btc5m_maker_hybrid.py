@@ -1460,6 +1460,24 @@ def fb_fast_confirm_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(FB_FAST_CONFIRM_ENV) or "") == "ON"
 
 
+#: L5_BTC5M_FB_REFRESH_AFTER_CANCEL exact "ON" (default off: nothing below runs, the recovery is byte-identical).
+#: STALE-BOOK RECOVERY CORRECTION (window 2026-12-16 23:30Z). Once the opening recovery's light-leg cancel is
+#: CONFIRMED terminal, and before any taker leg is sent in that step (also in the fast-confirm re-entry), the
+#: book is READ AGAIN from the step's own source (public record + verified authenticated quote, composed
+#: exactly as the step's book is), the gap is re-derived from durable fills, the recovery's deadline and the
+#: unrelated-residual rule are re-checked at the CURRENT in-window time, the leg is re-priced on the fresh book
+#: through the unchanged `plan_light` (pair cap, loss allowance, cap price, window room, risk_ok / shared
+#: reservation), and the book's age is re-checked against TAKER_BOOK_MAX_AGE_S immediately before `_place`.
+#: Any failure: NO submission, outcome REFRESH_REFUSED:<why>, no attempt consumed (as today's pre-send
+#: refusals). No retry, no limit, cap, allowance or attempt count changes.
+FB_REFRESH_AFTER_CANCEL_ENV = "L5_BTC5M_FB_REFRESH_AFTER_CANCEL"
+
+
+def fb_refresh_after_cancel_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(FB_REFRESH_AFTER_CANCEL_ENV) or "") == "ON"
+
+
 def open_attribution_on(env: Optional[Mapping[str, str]] = None) -> bool:
     env = os.environ if env is None else env
     return (env.get(OPEN_ATTRIBUTION_ENV) or "") == "ON"
