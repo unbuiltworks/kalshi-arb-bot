@@ -1,5 +1,16 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-17 15:45Z) — btc5m-p5x6-20261217-1500z COMPLETE (−$1.7084 venue-settled); lane DISARMED on d42b1a57 (ENVELOPE_EXPIRED, MONITOR, can_submit false); watchdog 0 open orders, no post-expiry submits; Sports locked
+
+- Deployed d42b1a577aa76121cfc588191d8996a5353b5cf6 (partial recovery) disarmed, then armed for 15:00–15:30Z per owner approval.
+- Windows: 1500z $0 (9 presend touch-moved + strict-5 refusals); 1505z $0; 1510z +0.4416 (paired 5/5 maker, ladder 0.12 fills); 1515z −2.1500 (UP 5@0.43 filled, DOWN maker never filled, recovery ineligible as pair cost far above 1); 1520z $0; 1525z $0 (campaign loss halt).
+- Offline corrections (all default-off, none deployed):
+  - opening re-decide 3cd38b3f (dev/l5-btc5m-presend-fresh-open) — 26 tests verified;
+  - adaptive opening size fe9cc46b (dev/l5-btc5m-adaptive-open-size) — 26 tests verified;
+  - reservation gross/loss 509ddd5b (dev/l5-btc5m-resv-gross-loss) — NOT releasable (owner); rework in progress;
+  - ladder rung scaling 0.60/0.25 (dev/l5-btc5m-ladder-rung-scale) — in progress.
+- Next approval item (not yet ready): one integration candidate of the four corrections with full regression and a bounded five-contract package, for an exact SHA.
+
 ## Update (2026-12-17 12:50Z) — btc5m-p5x6-20261217-1000z COMPLETE (−$0.5020 venue-settled); lane DISARMED on fb7f535a (MONITOR, can_submit false, verified 12:41Z); watchdog 0 open orders; Sports locked
 
 - Windows (settled): 1000z +0.5552, 1005z 0, 1010z +0.3572, 1015z +0.4356, 1020z 0, 1025z −1.85 (5 DOWN stranded @0.37). No fees.
