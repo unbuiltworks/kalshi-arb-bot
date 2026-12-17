@@ -1,0 +1,148 @@
+== Tier A Friday 24w VENUE settlement: windows with fills+settlement=24 (decisive=24)
+  HOLD (live inventory, modeled settlement) total +0.0312
+ -- subset all (n=24)
+  sell=taker rep=taker d=0.03 r=0.00 L=1       win= 24 active= 18 dTot=-0.1803 dMean/win=-0.00751 worst=-0.0636 best=+0.0270 med=-0.0024 sold=3.29 reb=2.67 d/contract_sold=-0.0548 pos/neg=3/15 floorD_min=-0.0636
+  sell=taker rep=taker d=0.03 r=0.03 L=1       win= 24 active= 18 dTot=-0.1635 dMean/win=-0.00681 worst=-0.0636 best=+0.0270 med=-0.0012 sold=3.29 reb=2.59 d/contract_sold=-0.0497 pos/neg=5/13 floorD_min=-0.0636
+  sell=taker rep=taker d=0.03 r=0.05 L=1       win= 24 active= 18 dTot=-0.0712 dMean/win=-0.00297 worst=-0.0668 best=+0.0387 med=+0.0000 sold=3.29 reb=2.59 d/contract_sold=-0.0216 pos/neg=8/10 floorD_min=-0.0668
+  sell=taker rep=taker d=0.05 r=0.00 L=1       win= 24 active= 18 dTot=-0.1648 dMean/win=-0.00687 worst=-0.0636 best=+0.0282 med=+0.0000 sold=3.65 reb=3.03 d/contract_sold=-0.0452 pos/neg=6/12 floorD_min=-0.0636
+  sell=taker rep=taker d=0.05 r=0.03 L=1       win= 24 active= 18 dTot=-0.1325 dMean/win=-0.00552 worst=-0.0636 best=+0.0361 med=+0.0000 sold=3.65 reb=2.95 d/contract_sold=-0.0363 pos/neg=6/12 floorD_min=-0.0636
+  sell=taker rep=taker d=0.05 r=0.05 L=1       win= 24 active= 18 dTot=-0.1030 dMean/win=-0.00429 worst=-0.0660 best=+0.0372 med=+0.0000 sold=3.65 reb=2.95 d/contract_sold=-0.0282 pos/neg=7/11 floorD_min=-0.0660
+  sell=taker rep=taker d=0.10 r=0.00 L=1       win= 24 active= 18 dTot=-0.2813 dMean/win=-0.01172 worst=-0.1924 best=+0.0641 med=-0.0011 sold=3.91 reb=2.83 d/contract_sold=-0.0719 pos/neg=4/14 floorD_min=-0.1924
+  sell=taker rep=taker d=0.10 r=0.03 L=1       win= 24 active= 18 dTot=-0.2652 dMean/win=-0.01105 worst=-0.1984 best=+0.0641 med=+0.0000 sold=3.91 reb=2.75 d/contract_sold=-0.0678 pos/neg=6/12 floorD_min=-0.1984
+  sell=taker rep=taker d=0.10 r=0.05 L=1       win= 24 active= 18 dTot=-0.2402 dMean/win=-0.01001 worst=-0.2524 best=+0.0641 med=+0.0000 sold=3.91 reb=2.75 d/contract_sold=-0.0614 pos/neg=7/10 floorD_min=-0.2524
+  sell=taker rep=taker d=0.20 r=0.00 L=1       win= 24 active= 18 dTot=-0.3470 dMean/win=-0.01446 worst=-0.0713 best=+0.0000 med=-0.0042 sold=3.43 reb=2.70 d/contract_sold=-0.1012 pos/neg=0/16 floorD_min=-0.0713
+  sell=taker rep=taker d=0.20 r=0.03 L=1       win= 24 active= 18 dTot=-0.2912 dMean/win=-0.01213 worst=-0.0739 best=+0.0224 med=-0.0036 sold=3.43 reb=2.34 d/contract_sold=-0.0849 pos/neg=3/15 floorD_min=-0.0739
+  sell=taker rep=taker d=0.20 r=0.05 L=1       win= 24 active= 18 dTot=-0.2219 dMean/win=-0.00925 worst=-0.0739 best=+0.0576 med=-0.0024 sold=3.43 reb=2.04 d/contract_sold=-0.0647 pos/neg=5/13 floorD_min=-0.0739
+  sell=maker rep=maker d=0.03 r=0.00 L=1       win= 24 active= 16 dTot=-0.1935 dMean/win=-0.00806 worst=-0.0586 best=+0.0480 med=+0.0000 sold=2.72 reb=1.61 d/contract_sold=-0.0711 pos/neg=5/11 floorD_min=-0.0720
+  sell=maker rep=maker d=0.03 r=0.03 L=1       win= 24 active= 16 dTot=-0.0544 dMean/win=-0.00227 worst=-0.0576 best=+0.1152 med=+0.0000 sold=2.72 reb=1.61 d/contract_sold=-0.0200 pos/neg=6/10 floorD_min=-0.0576
+  sell=maker rep=maker d=0.03 r=0.05 L=1       win= 24 active= 16 dTot=-0.0624 dMean/win=-0.00260 worst=-0.0576 best=+0.1152 med=+0.0000 sold=2.72 reb=1.61 d/contract_sold=-0.0229 pos/neg=6/10 floorD_min=-0.0576
+  sell=maker rep=maker d=0.05 r=0.00 L=1       win= 24 active= 16 dTot=-0.1956 dMean/win=-0.00815 worst=-0.0612 best=+0.0480 med=+0.0000 sold=3.06 reb=1.95 d/contract_sold=-0.0639 pos/neg=5/11 floorD_min=-0.0720
+  sell=maker rep=maker d=0.05 r=0.03 L=1       win= 24 active= 16 dTot=-0.0987 dMean/win=-0.00411 worst=-0.0576 best=+0.1152 med=+0.0000 sold=3.06 reb=1.86 d/contract_sold=-0.0323 pos/neg=4/12 floorD_min=-0.0576
+  sell=maker rep=maker d=0.05 r=0.05 L=1       win= 24 active= 16 dTot=-0.1092 dMean/win=-0.00455 worst=-0.0576 best=+0.1152 med=+0.0000 sold=3.06 reb=1.86 d/contract_sold=-0.0357 pos/neg=4/12 floorD_min=-0.0576
+  sell=maker rep=maker d=0.10 r=0.00 L=1       win= 24 active= 16 dTot=-0.4675 dMean/win=-0.01948 worst=-0.1716 best=+0.0480 med=-0.0032 sold=3.38 reb=1.85 d/contract_sold=-0.1383 pos/neg=3/13 floorD_min=-0.1716
+  sell=maker rep=maker d=0.10 r=0.03 L=1       win= 24 active= 16 dTot=-0.3445 dMean/win=-0.01435 worst=-0.1716 best=+0.1152 med=-0.0032 sold=3.38 reb=1.76 d/contract_sold=-0.1019 pos/neg=3/13 floorD_min=-0.1716
+  sell=maker rep=maker d=0.10 r=0.05 L=1       win= 24 active= 16 dTot=-0.2561 dMean/win=-0.01067 worst=-0.1756 best=+0.1152 med=+0.0000 sold=3.38 reb=1.76 d/contract_sold=-0.0758 pos/neg=4/12 floorD_min=-0.1756
+  sell=maker rep=maker d=0.20 r=0.00 L=1       win= 24 active= 14 dTot=-0.2152 dMean/win=-0.00897 worst=-0.0729 best=+0.1176 med=+0.0000 sold=2.71 reb=1.10 d/contract_sold=-0.0794 pos/neg=3/11 floorD_min=-0.0729
+  sell=maker rep=maker d=0.20 r=0.03 L=1       win= 24 active= 14 dTot=-0.2543 dMean/win=-0.01060 worst=-0.0729 best=+0.1176 med=+0.0000 sold=2.71 reb=1.10 d/contract_sold=-0.0938 pos/neg=3/11 floorD_min=-0.0729
+  sell=maker rep=maker d=0.20 r=0.05 L=1       win= 24 active= 14 dTot=-0.2411 dMean/win=-0.01005 worst=-0.0729 best=+0.1176 med=+0.0000 sold=2.71 reb=1.10 d/contract_sold=-0.0890 pos/neg=3/11 floorD_min=-0.0729
+  sell=maker rep=taker d=0.03 r=0.00 L=1       win= 24 active= 16 dTot=-0.2801 dMean/win=-0.01167 worst=-0.0622 best=+0.0180 med=+0.0000 sold=2.72 reb=2.00 d/contract_sold=-0.1030 pos/neg=5/11 floorD_min=-0.0576
+  sell=maker rep=taker d=0.03 r=0.03 L=1       win= 24 active= 16 dTot=-0.2514 dMean/win=-0.01047 worst=-0.0680 best=+0.0322 med=+0.0000 sold=2.72 reb=1.69 d/contract_sold=-0.0924 pos/neg=4/12 floorD_min=-0.0576
+  sell=maker rep=taker d=0.03 r=0.05 L=1       win= 24 active= 16 dTot=-0.1622 dMean/win=-0.00676 worst=-0.0576 best=+0.0322 med=+0.0000 sold=2.72 reb=1.57 d/contract_sold=-0.0596 pos/neg=5/11 floorD_min=-0.0576
+  sell=maker rep=taker d=0.05 r=0.00 L=1       win= 24 active= 16 dTot=-0.3014 dMean/win=-0.01256 worst=-0.0648 best=+0.0340 med=+0.0000 sold=3.06 reb=2.26 d/contract_sold=-0.0985 pos/neg=5/11 floorD_min=-0.0576
+  sell=maker rep=taker d=0.05 r=0.03 L=1       win= 24 active= 16 dTot=-0.2508 dMean/win=-0.01045 worst=-0.0680 best=+0.0421 med=+0.0000 sold=3.06 reb=2.03 d/contract_sold=-0.0820 pos/neg=4/12 floorD_min=-0.0576
+  sell=maker rep=taker d=0.05 r=0.05 L=1       win= 24 active= 16 dTot=-0.1654 dMean/win=-0.00689 worst=-0.0576 best=+0.0343 med=+0.0000 sold=3.06 reb=1.91 d/contract_sold=-0.0541 pos/neg=5/11 floorD_min=-0.0576
+  sell=maker rep=taker d=0.10 r=0.00 L=1       win= 24 active= 16 dTot=-0.5924 dMean/win=-0.02468 worst=-0.1796 best=+0.0340 med=-0.0036 sold=3.38 reb=2.08 d/contract_sold=-0.1753 pos/neg=2/14 floorD_min=-0.1796
+  sell=maker rep=taker d=0.10 r=0.03 L=1       win= 24 active= 16 dTot=-0.4915 dMean/win=-0.02048 worst=-0.1796 best=+0.0421 med=-0.0032 sold=3.38 reb=1.93 d/contract_sold=-0.1454 pos/neg=3/13 floorD_min=-0.1796
+  sell=maker rep=taker d=0.10 r=0.05 L=1       win= 24 active= 16 dTot=-0.3072 dMean/win=-0.01280 worst=-0.1836 best=+0.0378 med=+0.0000 sold=3.38 reb=1.81 d/contract_sold=-0.0909 pos/neg=5/11 floorD_min=-0.1836
+  sell=maker rep=taker d=0.20 r=0.00 L=1       win= 24 active= 14 dTot=-0.3476 dMean/win=-0.01448 worst=-0.0770 best=+0.0052 med=+0.0000 sold=2.71 reb=1.45 d/contract_sold=-0.1283 pos/neg=1/12 floorD_min=-0.0612
+  sell=maker rep=taker d=0.20 r=0.03 L=1       win= 24 active= 14 dTot=-0.2872 dMean/win=-0.01197 worst=-0.0612 best=+0.0202 med=+0.0000 sold=2.71 reb=1.33 d/contract_sold=-0.1060 pos/neg=2/11 floorD_min=-0.0612
+  sell=maker rep=taker d=0.20 r=0.05 L=1       win= 24 active= 14 dTot=-0.2751 dMean/win=-0.01146 worst=-0.0612 best=+0.0202 med=+0.0000 sold=2.71 reb=1.33 d/contract_sold=-0.1015 pos/neg=3/10 floorD_min=-0.0612
+ -- sensitivity (taker/taker d=0.05 r=0.03): latency, fee, haircut, cutoff
+  L=0 coef=0.11 hair=0.5 tsell<240             win= 24 active= 18 dTot=-0.0284 dMean/win=-0.00118 worst=-0.0632 best=+0.0612 med=+0.0000 sold=3.06 reb=2.38 d/contract_sold=-0.0093 pos/neg=11/7 floorD_min=-0.0632
+  L=2 coef=0.11 hair=0.5 tsell<240             win= 24 active= 17 dTot=-0.0605 dMean/win=-0.00252 worst=-0.0975 best=+0.0916 med=+0.0000 sold=3.57 reb=2.85 d/contract_sold=-0.0170 pos/neg=7/9 floorD_min=-0.0975
+  L=3 coef=0.11 hair=0.5 tsell<240             win= 24 active= 17 dTot=-0.2922 dMean/win=-0.01218 worst=-0.1597 best=+0.0432 med=+0.0000 sold=4.04 reb=2.87 d/contract_sold=-0.0723 pos/neg=7/9 floorD_min=-0.1597
+  L=1 coef=0.07 hair=0.5 tsell<240             win= 24 active= 18 dTot=-0.1127 dMean/win=-0.00470 worst=-0.0624 best=+0.0405 med=+0.0000 sold=3.65 reb=2.95 d/contract_sold=-0.0309 pos/neg=7/10 floorD_min=-0.0624
+  L=1 coef=0.15 hair=0.5 tsell<240             win= 24 active= 18 dTot=-0.1646 dMean/win=-0.00686 worst=-0.0648 best=+0.0317 med=-0.0024 sold=3.65 reb=2.95 d/contract_sold=-0.0451 pos/neg=5/13 floorD_min=-0.0648
+  L=1 coef=0.11 hair=0.2 tsell<240             win= 24 active= 18 dTot=-0.1351 dMean/win=-0.00563 worst=-0.0636 best=+0.0361 med=+0.0000 sold=3.62 reb=2.92 d/contract_sold=-0.0373 pos/neg=6/12 floorD_min=-0.0636
+  L=1 coef=0.11 hair=1.0 tsell<240             win= 24 active= 18 dTot=-0.1273 dMean/win=-0.00530 worst=-0.0636 best=+0.0361 med=+0.0000 sold=3.65 reb=2.96 d/contract_sold=-0.0349 pos/neg=6/12 floorD_min=-0.0636
+  L=1 coef=0.11 hair=0.5 tsell<180             win= 24 active= 15 dTot=-0.0942 dMean/win=-0.00392 worst=-0.0636 best=+0.0361 med=+0.0000 sold=3.00 reb=2.68 d/contract_sold=-0.0314 pos/neg=6/9 floorD_min=-0.0636
+  L=1 coef=0.11 hair=0.5 tsell<120             win= 24 active= 15 dTot=-0.0483 dMean/win=-0.00201 worst=-0.0636 best=+0.0361 med=+0.0000 sold=2.73 reb=2.41 d/contract_sold=-0.0177 pos/neg=6/9 floorD_min=-0.0636
+  bootstrap 95% CI of total delta (taker/taker d=.05 r=.03): [-0.3667, +0.0693]
+== Tier B Dec4-5 STEP series PROXY settlement: windows with fills+settlement=36 (decisive=22)
+  HOLD (live inventory, modeled settlement) total -0.0369
+ -- subset all (n=36)
+  sell=taker rep=taker d=0.03 r=0.00 L=1       win= 36 active= 32 dTot=-0.1504 dMean/win=-0.00418 worst=-0.0656 best=+0.1216 med=-0.0040 sold=6.60 reb=5.53 d/contract_sold=-0.0228 pos/neg=12/20 floorD_min=-0.0656
+  sell=taker rep=taker d=0.03 r=0.03 L=1       win= 36 active= 32 dTot=-0.1172 dMean/win=-0.00326 worst=-0.0750 best=+0.1216 med=+0.0000 sold=6.60 reb=5.33 d/contract_sold=-0.0178 pos/neg=15/17 floorD_min=-0.0750
+  sell=taker rep=taker d=0.03 r=0.05 L=1       win= 36 active= 32 dTot=-0.0447 dMean/win=-0.00124 worst=-0.0750 best=+0.1216 med=+0.0000 sold=6.60 reb=5.07 d/contract_sold=-0.0068 pos/neg=17/15 floorD_min=-0.0750
+  sell=taker rep=taker d=0.05 r=0.00 L=1       win= 36 active= 32 dTot=-0.1563 dMean/win=-0.00434 worst=-0.0656 best=+0.1216 med=-0.0011 sold=7.03 reb=6.01 d/contract_sold=-0.0222 pos/neg=13/19 floorD_min=-0.0656
+  sell=taker rep=taker d=0.05 r=0.03 L=1       win= 36 active= 32 dTot=-0.0376 dMean/win=-0.00104 worst=-0.0656 best=+0.1216 med=+0.0000 sold=7.03 reb=5.99 d/contract_sold=-0.0053 pos/neg=16/16 floorD_min=-0.0656
+  sell=taker rep=taker d=0.05 r=0.05 L=1       win= 36 active= 32 dTot=+0.0578 dMean/win=+0.00160 worst=-0.0656 best=+0.1216 med=+0.0026 sold=7.03 reb=5.80 d/contract_sold=+0.0082 pos/neg=18/14 floorD_min=-0.0656
+  sell=taker rep=taker d=0.10 r=0.00 L=1       win= 36 active= 32 dTot=-0.2417 dMean/win=-0.00672 worst=-0.1595 best=+0.1216 med=-0.0017 sold=7.39 reb=5.83 d/contract_sold=-0.0327 pos/neg=11/20 floorD_min=-0.1595
+  sell=taker rep=taker d=0.10 r=0.03 L=1       win= 36 active= 32 dTot=-0.2174 dMean/win=-0.00604 worst=-0.1595 best=+0.1216 med=+0.0000 sold=7.39 reb=5.65 d/contract_sold=-0.0294 pos/neg=17/15 floorD_min=-0.1595
+  sell=taker rep=taker d=0.10 r=0.05 L=1       win= 36 active= 32 dTot=-0.1860 dMean/win=-0.00517 worst=-0.1595 best=+0.1216 med=+0.0000 sold=7.39 reb=5.46 d/contract_sold=-0.0252 pos/neg=16/16 floorD_min=-0.1595
+  sell=taker rep=taker d=0.20 r=0.00 L=1       win= 36 active= 32 dTot=-0.0431 dMean/win=-0.00120 worst=-0.0744 best=+0.1332 med=+0.0000 sold=6.24 reb=5.41 d/contract_sold=-0.0069 pos/neg=14/17 floorD_min=-0.0744
+  sell=taker rep=taker d=0.20 r=0.03 L=1       win= 36 active= 32 dTot=+0.0125 dMean/win=+0.00035 worst=-0.0744 best=+0.1332 med=+0.0000 sold=6.24 reb=5.41 d/contract_sold=+0.0020 pos/neg=15/17 floorD_min=-0.0744
+  sell=taker rep=taker d=0.20 r=0.05 L=1       win= 36 active= 32 dTot=+0.1199 dMean/win=+0.00333 worst=-0.0713 best=+0.1332 med=+0.0000 sold=6.24 reb=5.04 d/contract_sold=+0.0192 pos/neg=16/16 floorD_min=-0.0713
+  sell=maker rep=maker d=0.03 r=0.00 L=1       win= 36 active= 31 dTot=-0.5471 dMean/win=-0.01520 worst=-0.0777 best=+0.0548 med=-0.0016 sold=5.76 reb=3.80 d/contract_sold=-0.0950 pos/neg=11/20 floorD_min=-0.0777
+  sell=maker rep=maker d=0.03 r=0.03 L=1       win= 36 active= 31 dTot=-0.2502 dMean/win=-0.00695 worst=-0.0793 best=+0.0758 med=+0.0000 sold=5.76 reb=3.80 d/contract_sold=-0.0434 pos/neg=14/16 floorD_min=-0.0793
+  sell=maker rep=maker d=0.03 r=0.05 L=1       win= 36 active= 31 dTot=-0.3390 dMean/win=-0.00942 worst=-0.0631 best=+0.0758 med=+0.0000 sold=5.76 reb=3.49 d/contract_sold=-0.0589 pos/neg=14/17 floorD_min=-0.0631
+  sell=maker rep=maker d=0.05 r=0.00 L=1       win= 36 active= 31 dTot=-0.5035 dMean/win=-0.01399 worst=-0.0740 best=+0.0548 med=-0.0028 sold=6.19 reb=4.21 d/contract_sold=-0.0813 pos/neg=10/21 floorD_min=-0.0740
+  sell=maker rep=maker d=0.05 r=0.03 L=1       win= 36 active= 31 dTot=-0.1921 dMean/win=-0.00534 worst=-0.0762 best=+0.1001 med=+0.0000 sold=6.19 reb=4.21 d/contract_sold=-0.0310 pos/neg=13/18 floorD_min=-0.0762
+  sell=maker rep=maker d=0.05 r=0.05 L=1       win= 36 active= 31 dTot=-0.2851 dMean/win=-0.00792 worst=-0.0762 best=+0.1001 med=+0.0000 sold=6.19 reb=3.90 d/contract_sold=-0.0461 pos/neg=13/18 floorD_min=-0.0762
+  sell=maker rep=maker d=0.10 r=0.00 L=1       win= 36 active= 30 dTot=-0.9889 dMean/win=-0.02747 worst=-0.1806 best=+0.0824 med=-0.0176 sold=6.25 reb=3.40 d/contract_sold=-0.1582 pos/neg=6/24 floorD_min=-0.1806
+  sell=maker rep=maker d=0.10 r=0.03 L=1       win= 36 active= 30 dTot=-0.5906 dMean/win=-0.01641 worst=-0.1323 best=+0.1001 med=-0.0094 sold=6.25 reb=3.40 d/contract_sold=-0.0945 pos/neg=9/21 floorD_min=-0.1323
+  sell=maker rep=maker d=0.10 r=0.05 L=1       win= 36 active= 30 dTot=-0.5933 dMean/win=-0.01648 worst=-0.1323 best=+0.1001 med=-0.0094 sold=6.25 reb=3.30 d/contract_sold=-0.0949 pos/neg=9/21 floorD_min=-0.1323
+  sell=maker rep=maker d=0.20 r=0.00 L=1       win= 36 active= 29 dTot=-0.3458 dMean/win=-0.00961 worst=-0.0794 best=+0.0890 med=-0.0016 sold=5.65 reb=3.12 d/contract_sold=-0.0612 pos/neg=10/19 floorD_min=-0.0729
+  sell=maker rep=maker d=0.20 r=0.03 L=1       win= 36 active= 29 dTot=-0.3503 dMean/win=-0.00973 worst=-0.0794 best=+0.0890 med=-0.0016 sold=5.65 reb=2.78 d/contract_sold=-0.0620 pos/neg=10/19 floorD_min=-0.0780
+  sell=maker rep=maker d=0.20 r=0.05 L=1       win= 36 active= 29 dTot=-0.3144 dMean/win=-0.00873 worst=-0.0794 best=+0.0950 med=-0.0016 sold=5.65 reb=2.64 d/contract_sold=-0.0556 pos/neg=10/19 floorD_min=-0.0780
+  sell=maker rep=taker d=0.03 r=0.00 L=1       win= 36 active= 31 dTot=-0.5063 dMean/win=-0.01407 worst=-0.0622 best=+0.0351 med=-0.0068 sold=5.76 reb=4.83 d/contract_sold=-0.0879 pos/neg=8/23 floorD_min=-0.0576
+  sell=maker rep=taker d=0.03 r=0.03 L=1       win= 36 active= 31 dTot=-0.2187 dMean/win=-0.00607 worst=-0.0833 best=+0.0820 med=+0.0000 sold=5.76 reb=4.37 d/contract_sold=-0.0380 pos/neg=14/17 floorD_min=-0.0833
+  sell=maker rep=taker d=0.03 r=0.05 L=1       win= 36 active= 31 dTot=-0.3196 dMean/win=-0.00888 worst=-0.0683 best=+0.0637 med=+0.0000 sold=5.76 reb=3.94 d/contract_sold=-0.0555 pos/neg=13/18 floorD_min=-0.0683
+  sell=maker rep=taker d=0.05 r=0.00 L=1       win= 36 active= 31 dTot=-0.4489 dMean/win=-0.01247 worst=-0.0648 best=+0.0351 med=-0.0040 sold=6.19 reb=5.35 d/contract_sold=-0.0725 pos/neg=11/20 floorD_min=-0.0576
+  sell=maker rep=taker d=0.05 r=0.03 L=1       win= 36 active= 31 dTot=-0.1986 dMean/win=-0.00552 worst=-0.0817 best=+0.0820 med=+0.0000 sold=6.19 reb=4.92 d/contract_sold=-0.0321 pos/neg=13/18 floorD_min=-0.0817
+  sell=maker rep=taker d=0.05 r=0.05 L=1       win= 36 active= 31 dTot=-0.3067 dMean/win=-0.00852 worst=-0.0817 best=+0.0592 med=-0.0016 sold=6.19 reb=4.50 d/contract_sold=-0.0495 pos/neg=12/19 floorD_min=-0.0817
+  sell=maker rep=taker d=0.10 r=0.00 L=1       win= 36 active= 30 dTot=-0.7699 dMean/win=-0.02139 worst=-0.1971 best=+0.0618 med=-0.0040 sold=6.25 reb=4.43 d/contract_sold=-0.1232 pos/neg=9/21 floorD_min=-0.1971
+  sell=maker rep=taker d=0.10 r=0.03 L=1       win= 36 active= 30 dTot=-0.3604 dMean/win=-0.01001 worst=-0.1278 best=+0.0820 med=+0.0000 sold=6.25 reb=4.20 d/contract_sold=-0.0577 pos/neg=13/17 floorD_min=-0.1278
+  sell=maker rep=taker d=0.10 r=0.05 L=1       win= 36 active= 30 dTot=-0.4290 dMean/win=-0.01192 worst=-0.1278 best=+0.0735 med=+0.0000 sold=6.25 reb=3.90 d/contract_sold=-0.0686 pos/neg=12/18 floorD_min=-0.1278
+  sell=maker rep=taker d=0.20 r=0.00 L=1       win= 36 active= 29 dTot=-0.1908 dMean/win=-0.00530 worst=-0.0930 best=+0.0930 med=-0.0008 sold=5.65 reb=4.25 d/contract_sold=-0.0338 pos/neg=9/19 floorD_min=-0.0830
+  sell=maker rep=taker d=0.20 r=0.03 L=1       win= 36 active= 29 dTot=-0.1568 dMean/win=-0.00436 worst=-0.0930 best=+0.0890 med=+0.0000 sold=5.65 reb=4.05 d/contract_sold=-0.0278 pos/neg=10/18 floorD_min=-0.0830
+  sell=maker rep=taker d=0.20 r=0.05 L=1       win= 36 active= 29 dTot=-0.1452 dMean/win=-0.00403 worst=-0.0930 best=+0.0890 med=+0.0000 sold=5.65 reb=3.81 d/contract_sold=-0.0257 pos/neg=10/18 floorD_min=-0.0830
+ -- sensitivity (taker/taker d=0.05 r=0.03): latency, fee, haircut, cutoff
+  L=0 coef=0.11 hair=0.5 tsell<240             win= 36 active= 32 dTot=-0.2952 dMean/win=-0.00820 worst=-0.1089 best=+0.0612 med=+0.0018 sold=6.18 reb=4.72 d/contract_sold=-0.0478 pos/neg=20/12 floorD_min=-0.1089
+  L=2 coef=0.11 hair=0.5 tsell<240             win= 36 active= 32 dTot=+0.1657 dMean/win=+0.00460 worst=-0.0624 best=+0.0916 med=+0.0000 sold=6.96 reb=5.93 d/contract_sold=+0.0238 pos/neg=17/14 floorD_min=-0.0975
+  L=3 coef=0.11 hair=0.5 tsell<240             win= 36 active= 32 dTot=+0.0366 dMean/win=+0.00102 worst=-0.1386 best=+0.1258 med=+0.0000 sold=7.56 reb=5.82 d/contract_sold=+0.0048 pos/neg=15/15 floorD_min=-0.1597
+  L=1 coef=0.07 hair=0.5 tsell<240             win= 36 active= 32 dTot=+0.0024 dMean/win=+0.00007 worst=-0.0624 best=+0.1257 med=+0.0000 sold=7.03 reb=5.92 d/contract_sold=+0.0003 pos/neg=16/16 floorD_min=-0.0624
+  L=1 coef=0.15 hair=0.5 tsell<240             win= 36 active= 32 dTot=-0.1305 dMean/win=-0.00363 worst=-0.0688 best=+0.1175 med=+0.0000 sold=7.03 reb=5.99 d/contract_sold=-0.0186 pos/neg=14/17 floorD_min=-0.0688
+  L=1 coef=0.11 hair=0.2 tsell<240             win= 36 active= 32 dTot=-0.0356 dMean/win=-0.00099 worst=-0.0656 best=+0.1245 med=+0.0000 sold=7.01 reb=5.95 d/contract_sold=-0.0051 pos/neg=16/16 floorD_min=-0.0656
+  L=1 coef=0.11 hair=1.0 tsell<240             win= 36 active= 32 dTot=-0.0385 dMean/win=-0.00107 worst=-0.0656 best=+0.1168 med=+0.0000 sold=7.03 reb=6.01 d/contract_sold=-0.0055 pos/neg=16/16 floorD_min=-0.0656
+  L=1 coef=0.11 hair=0.5 tsell<180             win= 36 active= 30 dTot=-0.1284 dMean/win=-0.00357 worst=-0.0636 best=+0.0496 med=+0.0000 sold=5.57 reb=4.82 d/contract_sold=-0.0231 pos/neg=13/16 floorD_min=-0.0636
+  L=1 coef=0.11 hair=0.5 tsell<120             win= 36 active= 28 dTot=-0.1005 dMean/win=-0.00279 worst=-0.0636 best=+0.0361 med=+0.0000 sold=4.55 reb=3.99 d/contract_sold=-0.0221 pos/neg=12/15 floorD_min=-0.0636
+  bootstrap 95% CI of total delta (taker/taker d=.05 r=.03): [-0.4355, +0.3994]
+ -- subset decisive (n=22)
+  sell=taker rep=taker d=0.03 r=0.00 L=1       win= 22 active= 18 dTot=-0.2392 dMean/win=-0.01087 worst=-0.0636 best=+0.0533 med=-0.0048 sold=3.57 reb=2.79 d/contract_sold=-0.0670 pos/neg=5/13 floorD_min=-0.0636
+  sell=taker rep=taker d=0.03 r=0.03 L=1       win= 22 active= 18 dTot=-0.3123 dMean/win=-0.01419 worst=-0.0750 best=+0.0374 med=-0.0072 sold=3.57 reb=2.60 d/contract_sold=-0.0875 pos/neg=5/13 floorD_min=-0.0750
+  sell=taker rep=taker d=0.03 r=0.05 L=1       win= 22 active= 18 dTot=-0.2975 dMean/win=-0.01353 worst=-0.0750 best=+0.0374 med=-0.0014 sold=3.57 reb=2.33 d/contract_sold=-0.0833 pos/neg=6/12 floorD_min=-0.0750
+  sell=taker rep=taker d=0.05 r=0.00 L=1       win= 22 active= 18 dTot=-0.1983 dMean/win=-0.00901 worst=-0.0636 best=+0.0374 med=-0.0048 sold=3.68 reb=3.02 d/contract_sold=-0.0539 pos/neg=6/12 floorD_min=-0.0636
+  sell=taker rep=taker d=0.05 r=0.03 L=1       win= 22 active= 18 dTot=-0.1899 dMean/win=-0.00863 worst=-0.0636 best=+0.0374 med=-0.0004 sold=3.68 reb=2.93 d/contract_sold=-0.0516 pos/neg=6/12 floorD_min=-0.0636
+  sell=taker rep=taker d=0.05 r=0.05 L=1       win= 22 active= 18 dTot=-0.1338 dMean/win=-0.00608 worst=-0.0636 best=+0.0731 med=+0.0000 sold=3.68 reb=2.75 d/contract_sold=-0.0364 pos/neg=8/10 floorD_min=-0.0636
+  sell=taker rep=taker d=0.10 r=0.00 L=1       win= 22 active= 18 dTot=-0.1996 dMean/win=-0.00907 worst=-0.1595 best=+0.0658 med=-0.0048 sold=4.10 reb=3.04 d/contract_sold=-0.0487 pos/neg=5/12 floorD_min=-0.1595
+  sell=taker rep=taker d=0.10 r=0.03 L=1       win= 22 active= 18 dTot=-0.2051 dMean/win=-0.00932 worst=-0.1595 best=+0.0631 med=+0.0000 sold=4.10 reb=2.87 d/contract_sold=-0.0500 pos/neg=7/11 floorD_min=-0.1595
+  sell=taker rep=taker d=0.10 r=0.05 L=1       win= 22 active= 18 dTot=-0.1943 dMean/win=-0.00883 worst=-0.1595 best=+0.0731 med=+0.0000 sold=4.10 reb=2.69 d/contract_sold=-0.0474 pos/neg=7/11 floorD_min=-0.1595
+  sell=taker rep=taker d=0.20 r=0.00 L=1       win= 22 active= 18 dTot=-0.0363 dMean/win=-0.00165 worst=-0.0659 best=+0.0748 med=+0.0000 sold=3.93 reb=3.41 d/contract_sold=-0.0092 pos/neg=7/11 floorD_min=-0.0659
+  sell=taker rep=taker d=0.20 r=0.03 L=1       win= 22 active= 18 dTot=+0.0010 dMean/win=+0.00005 worst=-0.0659 best=+0.0748 med=-0.0008 sold=3.93 reb=3.41 d/contract_sold=+0.0003 pos/neg=6/12 floorD_min=-0.0659
+  sell=taker rep=taker d=0.20 r=0.05 L=1       win= 22 active= 18 dTot=-0.0244 dMean/win=-0.00111 worst=-0.0659 best=+0.0958 med=-0.0008 sold=3.93 reb=3.04 d/contract_sold=-0.0062 pos/neg=6/12 floorD_min=-0.0659
+  sell=maker rep=maker d=0.03 r=0.00 L=1       win= 22 active= 18 dTot=-0.3226 dMean/win=-0.01466 worst=-0.0600 best=+0.0548 med=-0.0043 sold=2.99 reb=1.72 d/contract_sold=-0.1079 pos/neg=5/13 floorD_min=-0.0600
+  sell=maker rep=maker d=0.03 r=0.03 L=1       win= 22 active= 18 dTot=-0.1890 dMean/win=-0.00859 worst=-0.0600 best=+0.0758 med=+0.0000 sold=2.99 reb=1.72 d/contract_sold=-0.0632 pos/neg=6/11 floorD_min=-0.0600
+  sell=maker rep=maker d=0.03 r=0.05 L=1       win= 22 active= 18 dTot=-0.3155 dMean/win=-0.01434 worst=-0.0631 best=+0.0758 med=-0.0160 sold=2.99 reb=1.41 d/contract_sold=-0.1055 pos/neg=6/12 floorD_min=-0.0631
+  sell=maker rep=maker d=0.05 r=0.00 L=1       win= 22 active= 18 dTot=-0.2374 dMean/win=-0.01079 worst=-0.0600 best=+0.0548 med=-0.0016 sold=3.10 reb=1.89 d/contract_sold=-0.0766 pos/neg=5/13 floorD_min=-0.0600
+  sell=maker rep=maker d=0.05 r=0.03 L=1       win= 22 active= 18 dTot=-0.0801 dMean/win=-0.00364 worst=-0.0600 best=+0.1001 med=+0.0000 sold=3.10 reb=1.89 d/contract_sold=-0.0258 pos/neg=7/11 floorD_min=-0.0600
+  sell=maker rep=maker d=0.05 r=0.05 L=1       win= 22 active= 18 dTot=-0.1760 dMean/win=-0.00800 worst=-0.0616 best=+0.1001 med=+0.0000 sold=3.10 reb=1.58 d/contract_sold=-0.0568 pos/neg=7/11 floorD_min=-0.0616
+  sell=maker rep=maker d=0.10 r=0.00 L=1       win= 22 active= 17 dTot=-0.4650 dMean/win=-0.02114 worst=-0.1806 best=+0.0824 med=-0.0160 sold=3.36 reb=1.59 d/contract_sold=-0.1384 pos/neg=3/14 floorD_min=-0.1806
+  sell=maker rep=maker d=0.10 r=0.03 L=1       win= 22 active= 17 dTot=-0.2510 dMean/win=-0.01141 worst=-0.1323 best=+0.1001 med=-0.0010 sold=3.36 reb=1.59 d/contract_sold=-0.0747 pos/neg=5/12 floorD_min=-0.1323
+  sell=maker rep=maker d=0.10 r=0.05 L=1       win= 22 active= 17 dTot=-0.2719 dMean/win=-0.01236 worst=-0.1323 best=+0.1001 med=-0.0160 sold=3.36 reb=1.49 d/contract_sold=-0.0809 pos/neg=5/12 floorD_min=-0.1323
+  sell=maker rep=maker d=0.20 r=0.00 L=1       win= 22 active= 17 dTot=-0.3467 dMean/win=-0.01576 worst=-0.0794 best=+0.0824 med=-0.0016 sold=3.43 reb=1.34 d/contract_sold=-0.1011 pos/neg=4/13 floorD_min=-0.0729
+  sell=maker rep=maker d=0.20 r=0.03 L=1       win= 22 active= 17 dTot=-0.2522 dMean/win=-0.01146 worst=-0.0794 best=+0.0779 med=-0.0016 sold=3.43 reb=1.26 d/contract_sold=-0.0735 pos/neg=5/12 floorD_min=-0.0729
+  sell=maker rep=maker d=0.20 r=0.05 L=1       win= 22 active= 17 dTot=-0.2141 dMean/win=-0.00973 worst=-0.0794 best=+0.0950 med=-0.0016 sold=3.43 reb=1.26 d/contract_sold=-0.0624 pos/neg=5/12 floorD_min=-0.0729
+  sell=maker rep=taker d=0.03 r=0.00 L=1       win= 22 active= 18 dTot=-0.3035 dMean/win=-0.01380 worst=-0.0576 best=+0.0351 med=-0.0090 sold=2.99 reb=2.33 d/contract_sold=-0.1015 pos/neg=3/15 floorD_min=-0.0576
+  sell=maker rep=taker d=0.03 r=0.03 L=1       win= 22 active= 18 dTot=-0.2112 dMean/win=-0.00960 worst=-0.0576 best=+0.0637 med=-0.0090 sold=2.99 reb=2.21 d/contract_sold=-0.0707 pos/neg=5/13 floorD_min=-0.0576
+  sell=maker rep=taker d=0.03 r=0.05 L=1       win= 22 active= 18 dTot=-0.3252 dMean/win=-0.01478 worst=-0.0683 best=+0.0637 med=-0.0132 sold=2.99 reb=1.90 d/contract_sold=-0.1088 pos/neg=4/14 floorD_min=-0.0683
+  sell=maker rep=taker d=0.05 r=0.00 L=1       win= 22 active= 18 dTot=-0.2244 dMean/win=-0.01020 worst=-0.0576 best=+0.0351 med=-0.0040 sold=3.10 reb=2.53 d/contract_sold=-0.0724 pos/neg=5/13 floorD_min=-0.0576
+  sell=maker rep=taker d=0.05 r=0.03 L=1       win= 22 active= 18 dTot=-0.1467 dMean/win=-0.00667 worst=-0.0576 best=+0.0504 med=-0.0036 sold=3.10 reb=2.44 d/contract_sold=-0.0473 pos/neg=6/12 floorD_min=-0.0576
+  sell=maker rep=taker d=0.05 r=0.05 L=1       win= 22 active= 18 dTot=-0.2329 dMean/win=-0.01059 worst=-0.0701 best=+0.0504 med=-0.0036 sold=3.10 reb=2.14 d/contract_sold=-0.0751 pos/neg=5/13 floorD_min=-0.0701
+  sell=maker rep=taker d=0.10 r=0.00 L=1       win= 22 active= 17 dTot=-0.2477 dMean/win=-0.01126 worst=-0.1971 best=+0.0618 med=-0.0008 sold=3.36 reb=2.39 d/contract_sold=-0.0737 pos/neg=5/12 floorD_min=-0.1971
+  sell=maker rep=taker d=0.10 r=0.03 L=1       win= 22 active= 17 dTot=-0.0873 dMean/win=-0.00397 worst=-0.1278 best=+0.0582 med=+0.0000 sold=3.36 reb=2.31 d/contract_sold=-0.0260 pos/neg=7/10 floorD_min=-0.1278
+  sell=maker rep=taker d=0.10 r=0.05 L=1       win= 22 active= 17 dTot=-0.1504 dMean/win=-0.00684 worst=-0.1278 best=+0.0735 med=+0.0000 sold=3.36 reb=2.13 d/contract_sold=-0.0448 pos/neg=6/11 floorD_min=-0.1278
+  sell=maker rep=taker d=0.20 r=0.00 L=1       win= 22 active= 17 dTot=-0.2237 dMean/win=-0.01017 worst=-0.0930 best=+0.0618 med=+0.0000 sold=3.43 reb=2.52 d/contract_sold=-0.0652 pos/neg=5/11 floorD_min=-0.0830
+  sell=maker rep=taker d=0.20 r=0.03 L=1       win= 22 active= 17 dTot=-0.1301 dMean/win=-0.00591 worst=-0.0930 best=+0.0646 med=+0.0000 sold=3.43 reb=2.44 d/contract_sold=-0.0379 pos/neg=6/10 floorD_min=-0.0830
+  sell=maker rep=taker d=0.20 r=0.05 L=1       win= 22 active= 17 dTot=-0.1208 dMean/win=-0.00549 worst=-0.0930 best=+0.0735 med=+0.0000 sold=3.43 reb=2.35 d/contract_sold=-0.0352 pos/neg=5/11 floorD_min=-0.0830
+ -- sensitivity (taker/taker d=0.05 r=0.03): latency, fee, haircut, cutoff
+  L=0 coef=0.11 hair=0.5 tsell<240             win= 22 active= 18 dTot=-0.2340 dMean/win=-0.01064 worst=-0.0885 best=+0.0539 med=+0.0000 sold=3.09 reb=2.04 d/contract_sold=-0.0757 pos/neg=9/9 floorD_min=-0.0885
+  L=2 coef=0.11 hair=0.5 tsell<240             win= 22 active= 18 dTot=-0.0170 dMean/win=-0.00077 worst=-0.0624 best=+0.0824 med=+0.0000 sold=3.76 reb=3.11 d/contract_sold=-0.0045 pos/neg=8/9 floorD_min=-0.0624
+  L=3 coef=0.11 hair=0.5 tsell<240             win= 22 active= 18 dTot=-0.0421 dMean/win=-0.00191 worst=-0.0676 best=+0.1258 med=+0.0000 sold=3.89 reb=3.05 d/contract_sold=-0.0108 pos/neg=6/11 floorD_min=-0.0676
+  L=1 coef=0.07 hair=0.5 tsell<240             win= 22 active= 18 dTot=-0.1825 dMean/win=-0.00829 worst=-0.0624 best=+0.0409 med=-0.0012 sold=3.68 reb=2.93 d/contract_sold=-0.0496 pos/neg=6/12 floorD_min=-0.0624
+  L=1 coef=0.15 hair=0.5 tsell<240             win= 22 active= 18 dTot=-0.2528 dMean/win=-0.01149 worst=-0.0648 best=+0.0322 med=+0.0000 sold=3.68 reb=2.93 d/contract_sold=-0.0687 pos/neg=6/11 floorD_min=-0.0648
+  L=1 coef=0.11 hair=0.2 tsell<240             win= 22 active= 18 dTot=-0.1908 dMean/win=-0.00867 worst=-0.0636 best=+0.0374 med=-0.0004 sold=3.66 reb=2.90 d/contract_sold=-0.0522 pos/neg=6/12 floorD_min=-0.0636
+  L=1 coef=0.11 hair=1.0 tsell<240             win= 22 active= 18 dTot=-0.1860 dMean/win=-0.00845 worst=-0.0636 best=+0.0374 med=-0.0004 sold=3.68 reb=2.94 d/contract_sold=-0.0505 pos/neg=6/12 floorD_min=-0.0636
+  L=1 coef=0.11 hair=0.5 tsell<180             win= 22 active= 17 dTot=-0.2178 dMean/win=-0.00990 worst=-0.0636 best=+0.0274 med=-0.0004 sold=2.78 reb=2.03 d/contract_sold=-0.0783 pos/neg=4/12 floorD_min=-0.0636
+  L=1 coef=0.11 hair=0.5 tsell<120             win= 22 active= 16 dTot=-0.1684 dMean/win=-0.00765 worst=-0.0636 best=+0.0274 med=+0.0000 sold=2.31 reb=1.75 d/contract_sold=-0.0729 pos/neg=5/10 floorD_min=-0.0636
+  bootstrap 95% CI of total delta (taker/taker d=.05 r=.03): [-0.4189, +0.0280]
