@@ -80,6 +80,7 @@ COPY src/l5_btc5m_stop_protocol.py src/l5_btc5m_stop_protocol.py
 COPY src/l5_btc5m_stop_request.py src/l5_btc5m_stop_request.py
 # venue reconciliation for STOPPED_CLEAN: two read-only GETs, stdlib only
 COPY src/l5_btc5m_stop_reconcile.py src/l5_btc5m_stop_reconcile.py
+COPY src/l5_btc5m_stage_limits.py src/l5_btc5m_stage_limits.py
 COPY src/l5_account_snapshot.py src/l5_account_snapshot.py
 COPY src/l5_arm_reserve_allowlist.py src/l5_arm_reserve_allowlist.py
 COPY src/l5_btc5m_lifecycle.py src/l5_btc5m_lifecycle.py
