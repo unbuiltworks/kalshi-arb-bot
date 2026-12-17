@@ -7529,12 +7529,28 @@ class Btc5mExecutor:
             if not st0.get("ok"):
                 return self._taker_open_h2(market, now, report, cfg, tr, out,
                                            "HANDED_OVER:STATE")
-            plan = TO.plan_light(
-                book=bk, cfg=cfg, light=lt, gap=gap,
-                heavy_avg=cst[h] / q[h],
-                held_cost_usd=st0["cost"][C.UP] + st0["cost"][C.DOWN],
-                matched_after=q[h], room_usd=room, coef=coef,
-                slip_ticks=slip, haircut=TAKER_DEPTH_HAIRCUT, risk_ok=risk_ok)
+            if self.size_scaled() and TO.partial_recovery_on():
+                #: PARTIAL RECOVERY (size-scaled stage only; see
+                #: `TO.plan_light_partial`)
+                _sp = self._recovery_spent(
+                    market, lt, cst[h] / q[h], coef, False, (TO.REASON,))
+                plan = ({"ok": False, "why": "RECOVERY_SPENT_UNREADABLE"}
+                        if _sp["spent_usd"] is None else
+                        TO.plan_light_partial(
+                            book=bk, cfg=cfg, light=lt, gap=gap,
+                            heavy_avg=cst[h] / q[h], room_usd=room,
+                            coef=coef, slip_ticks=slip,
+                            haircut=TAKER_DEPTH_HAIRCUT, min_qty=MIN_QTY,
+                            risk_ok=risk_ok, spent_usd=_sp["spent_usd"],
+                            working_light_qty=_sp["working_light_qty"]))
+            else:
+                plan = TO.plan_light(
+                    book=bk, cfg=cfg, light=lt, gap=gap,
+                    heavy_avg=cst[h] / q[h],
+                    held_cost_usd=st0["cost"][C.UP] + st0["cost"][C.DOWN],
+                    matched_after=q[h], room_usd=room, coef=coef,
+                    slip_ticks=slip, haircut=TAKER_DEPTH_HAIRCUT,
+                    risk_ok=risk_ok)
             kind = "LIGHT"
         tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
         if not plan.get("ok"):
@@ -8788,6 +8804,26 @@ class Btc5mExecutor:
             gap = (qq[h] - qq[lt]).quantize(CENT, rounding=ROUND_DOWN)
             if gap < MIN_QTY:
                 return {"ok": False, "why": "NO_GAP"}
+            _vr = bool(mcfg.get("seed_open_recovery") and os.environ.get(
+                WW_OPEN_TAKER_FEE_ROUNDING_ENV) == "VENUE")
+            if self.size_scaled() and TO.partial_recovery_on():
+                #: PARTIAL RECOVERY (size-scaled stage only): the largest
+                #: quantity whose MARGINAL pair passes, against the opening's
+                #: cumulative recovery allowance (never reset)
+                _ha = inv_[h]["cost"] / qq[h]
+                _sp = self._recovery_spent(
+                    market, lt, _ha, coef, _vr,
+                    (TAKER_OPEN_COMPLETE_REASON,), skip)
+                if _sp["spent_usd"] is None:
+                    return {"ok": False, "why": "RECOVERY_SPENT_UNREADABLE"}
+                return TO.plan_light_partial(
+                    book=bk, cfg=fcfg, light=lt, gap=gap, heavy_avg=_ha,
+                    room_usd=room, coef=coef,
+                    slip_ticks=taker_slippage_ticks(),
+                    haircut=TAKER_DEPTH_HAIRCUT, min_qty=MIN_QTY,
+                    risk_ok=risk_ok, spent_usd=_sp["spent_usd"],
+                    working_light_qty=_sp["working_light_qty"],
+                    venue_rounding=_vr)
             return TO.plan_light(
                 book=bk, cfg=fcfg, light=lt, gap=gap,
                 heavy_avg=inv_[h]["cost"] / qq[h],
@@ -8795,9 +8831,7 @@ class Btc5mExecutor:
                 matched_after=qq[h], room_usd=room, coef=coef,
                 slip_ticks=taker_slippage_ticks(),
                 haircut=TAKER_DEPTH_HAIRCUT, risk_ok=risk_ok,
-                **({"venue_rounding": True}
-                   if mcfg.get("seed_open_recovery") and os.environ.get(
-                       WW_OPEN_TAKER_FEE_ROUNDING_ENV) == "VENUE" else {}))
+                **({"venue_rounding": True} if _vr else {}))
 
         plan = price()
         tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
@@ -11169,6 +11203,46 @@ class Btc5mExecutor:
     def size_scaled() -> bool:
         """True only while the SIZE-SCALED stage is in force (default False)."""
         return size_scaled_stage()
+
+    def _recovery_spent(self, market: str, light: str, heavy_avg: Decimal,
+                        coef: Decimal, venue_rounding: bool,
+                        reasons: Any, skip: Any = ()) -> Dict[str, Any]:
+        """PARTIAL RECOVERY BOOKKEEPING (size-scaled stage), derived from the
+        durable ledger so it never resets across partial fills, retries or a
+        restart: {spent_usd, working_light_qty}.
+
+        spent_usd: every earlier recovery order (`reasons`) on the light side
+        of `market`, charged at ITS limit -- the whole quantity while it may
+        still fill (NEW / LIVE / UNCERTAIN: worst case, as filled), the
+        filled quantity once terminal -- via `TO.recovery_charge`.
+        working_light_qty: every light-side order of ours that may still
+        fill (UNCERTAIN included), except `skip` (withdrawn by exact id and
+        confirmed terminal before anything crosses). An unreadable row
+        charges the whole allowance (fails closed)."""
+        TO = _TO()
+        spent, work = ZERO, ZERO
+        for c_, r in self._taker_open_rows(market):
+            if r.get("side") != light:
+                continue
+            q_ = _dec(r.get("qty"))
+            f_ = _dec(r.get("filled_qty")) or ZERO
+            px = _dec(r.get("price"))
+            live = r.get("state") in OPEN
+            if live and c_ not in skip and q_ is not None:
+                work += max(ZERO, q_ - f_)
+            if r.get("reason") not in reasons:
+                continue
+            if r.get("reason") == TO.REASON and (
+                    r.get("taker_open") or {}).get("kind") not in (None,
+                                                                 "LIGHT"):
+                continue                     # the taker PAIR opening itself
+            if q_ is None or px is None:
+                return {"spent_usd": None, "working_light_qty": work}
+            qe = q_ if live else f_
+            if qe > 0:
+                spent += TO.recovery_charge(qe, heavy_avg, px, coef,
+                                            venue_rounding)
+        return {"spent_usd": spent, "working_light_qty": work}
 
     def _recovery_gross_cap(self, cap: Any,
                             now: Optional[dt.datetime]) -> Any:
