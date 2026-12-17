@@ -1969,6 +1969,19 @@ def prearm_headroom_gate(*, url: str, now: dt.datetime,
             return no("ACCOUNT_SNAPSHOT:NO_HEADROOM:LIFETIME", **keep)
     except (InvalidOperation, ValueError):
         return no("ACCOUNT_SNAPSHOT:FIGURES_UNREADABLE", **keep)
+    #: PRE-ARM VENUE-AUTHORITATIVE CHECK (2026-12-17): when this lane runs
+    #: the venue-authoritative account check (SHADOW or ENFORCE), the very
+    #: check every in-window step applies is applied here first, on the same
+    #: document, so a configuration it would refuse (e.g. a published
+    #: ceiling above AUTHORIZED_CEILING_USD) cannot pass arming. Read only.
+    if VAUTH.lane_mode(env) != VAUTH.OFF:
+        _risk = doc.get("account_risk") if isinstance(doc, Mapping) else None
+        _va = VAUTH.from_risk(_risk, now=now, lane=str(X.STRATEGY))
+        keep["venue_authoritative"] = {k: _va.get(k) for k in (
+            "ok", "reason", "sequence", "ceiling_usd", "lane_headroom_usd",
+            "headroom_usd")}
+        if not _va.get("ok"):
+            return no("PREARM_%s" % _va.get("reason"), **keep)
     return dict(keep, verdict="ARM_OK", reason=None)
 
 
