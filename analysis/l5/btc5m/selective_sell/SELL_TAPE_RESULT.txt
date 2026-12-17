@@ -1,0 +1,26 @@
+taker fee coef 0.095 (1 contract, cent-ceiling)
+  COMPLETE                   n=  91 mean +0.0581  total +5.29  worst -0.64
+  COMPLETE_ELSE_SELL         n=  91 mean -0.0610  total -5.55  worst -0.51
+  COMPLETE_paired            n=  79 mean +0.0709  total +5.60  worst +0.04
+  COMPLETE_stranded          n=  12 mean -0.0258  total -0.31  worst -0.64
+  HOLD                       n=  91 mean -0.0031  total -0.28  worst -0.67
+  SELL_STRANDED              n=  91 mean -0.0885  total -8.05  worst -0.38
+  SELL_UP_0.05               n=  91 mean +0.0416  total +3.79  worst -0.66
+  SELL_UP_0.05_rebought      count 77 of 91
+  SELL_UP_0.10               n=  91 mean +0.0718  total +6.53  worst -0.65
+  SELL_UP_0.10_rebought      count 70 of 91
+  SELL_UP_0.20               n=  91 mean +0.0884  total +8.04  worst -0.64
+  SELL_UP_0.20_rebought      count 48 of 91
+taker fee coef 0.11 (1 contract, cent-ceiling)
+  COMPLETE                   n=  91 mean +0.0581  total +5.29  worst -0.64
+  COMPLETE_ELSE_SELL         n=  91 mean -0.0621  total -5.65  worst -0.52
+  COMPLETE_paired            n=  79 mean +0.0709  total +5.60  worst +0.04
+  COMPLETE_stranded          n=  12 mean -0.0258  total -0.31  worst -0.64
+  HOLD                       n=  91 mean -0.0031  total -0.28  worst -0.67
+  SELL_STRANDED              n=  91 mean -0.0898  total -8.17  worst -0.38
+  SELL_UP_0.05               n=  91 mean +0.0405  total +3.69  worst -0.67
+  SELL_UP_0.05_rebought      count 77 of 91
+  SELL_UP_0.10               n=  91 mean +0.0712  total +6.48  worst -0.65
+  SELL_UP_0.10_rebought      count 70 of 91
+  SELL_UP_0.20               n=  91 mean +0.0875  total +7.96  worst -0.64
+  SELL_UP_0.20_rebought      count 48 of 91
