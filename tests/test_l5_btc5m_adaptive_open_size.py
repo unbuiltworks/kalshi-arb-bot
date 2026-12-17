@@ -176,3 +176,97 @@ def test_limits_never_exceeded(monkeypatch, bid):
     rk = WW.subset_risk(Z, Z, allo, LIM)
     assert rk["ok"] and D(rk["worst"]["exposure"]) <= LIM["exposure_usd"]
     assert all(x["qty"] <= D("5") for x in o)
+
+
+# ------------------------------------------------------------------ venue precision / minimum
+def test_venue_min_qty_reads_book_and_rounds_up_to_grid():
+    c = cfg()
+    assert WW.venue_min_qty(c, {}) == D("0.01")
+    assert WW.venue_min_qty(c, {"min_trade_qty": "0.01"}) == D("0.01")
+    assert WW.venue_min_qty(c, {"min_trade_qty": "4.5"}) == D("4.50")
+    assert WW.venue_min_qty(c, {"min_trade_qty": "0.015"}) == D("0.02")
+    assert WW.venue_min_qty(c, {"min_trade_qty": "junk"}) == D("0.01")
+
+
+def _step_book(bid, extra):
+    b = D(bid)
+    return WW.propose_set(qty=dict(Z), cost=dict(Z), pending=[], fills=[],
+                          book={"bid": str(b), "ask": str(b + D("0.02")), **extra}, t_in_window_s=10, cfg=cfg(),
+                          cap_usd=LIM["exposure_usd"], limits=LIM, own=[])
+
+
+def test_adaptive_q_below_venue_minimum_is_refused(monkeypatch):
+    monkeypatch.setenv(WW.ADAPTIVE_OPEN_ENV, "ON")
+    o, tr = _step_book("0.73", {"min_trade_qty": "4.50"})     # chosen 4.34 < venue minimum 4.50
+    assert o == [] and WW.ADAPTIVE_STATE["q"] is None
+    WW.set_size_arm(None)
+    WW.adaptive_reset()
+    o, tr = _step_book("0.73", {"min_trade_qty": "4.34"})
+    assert qtys(o) == {UP: D("4.34"), DOWN: D("4.34")}
+
+
+@pytest.mark.parametrize("bid,q,bounds", TABLE)
+def test_adaptive_q_is_on_the_executor_grid(monkeypatch, bid, q, bounds):
+    from src import l5_btc5m_execution as X
+    monkeypatch.setenv(WW.ADAPTIVE_OPEN_ENV, "ON")
+    o, _ = step(bid)
+    for x in o:
+        assert X.Btc5mExecutor._order_fault({"intent": "BUY", "side": x["side"], "price": str(x["price"]),
+                                             "qty": str(x["qty"]), "post_only": True}) is None
+
+
+def test_expansion_remainder_below_venue_minimum_is_not_quoted(monkeypatch):
+    q, px = _open_then_fill(monkeypatch, "0.73")
+    cost = {s: q * px[s] for s in (UP, DOWN)}
+    b = D("0.73")
+    o, tr = WW.propose_set(qty={UP: q, DOWN: q}, cost=cost, pending=[], fills=[],
+                           book={"bid": str(b), "ask": str(b + D("0.02")), "min_trade_qty": "1"},
+                           t_in_window_s=10, cfg=cfg(), cap_usd=LIM["exposure_usd"], limits=LIM, own=[])
+    assert tr["size_aware"]["adaptive"]["expand"] == "REMAINDER_BELOW_VENUE_MIN"     # 5 - 4.34 = 0.66 < 1
+
+
+# ------------------------------------------------------------------ five stays the scaling target
+def test_lots_scale_from_the_requested_five_not_the_smaller_opening(monkeypatch):
+    c = cfg()
+    lots_on = {WW.SIZE_LOTS_ENV: "ON"}
+    for k, v in lots_on.items():
+        monkeypatch.setenv(k, v)
+    # reference: a full five-contract opening established
+    WW.SIZE_STATE["open_target"] = D("5")
+    ref = (WW.accum_lot(c), WW.replenish_clip(D("0.1"), D("0.5"), c), WW.ladder_rung_qtys(
+        {"rung_qty": D("0.12"), "min_rung_qty": D("0.05")}, c))
+    # flag off, smaller opening (4.34): lots shrink (unchanged legacy behaviour)
+    WW.SIZE_STATE["open_target"] = D("4.34")
+    assert WW.accum_lot(c) == D("4.34")
+    # adaptive on with a 4.34 adaptive opening: lots stay at the five-contract target
+    monkeypatch.setenv(WW.ADAPTIVE_OPEN_ENV, "ON")
+    WW.ADAPTIVE_STATE["q"] = D("4.34")
+    got = (WW.accum_lot(c), WW.replenish_clip(D("0.1"), D("0.5"), c), WW.ladder_rung_qtys(
+        {"rung_qty": D("0.12"), "min_rung_qty": D("0.05")}, c))
+    assert got == ref
+    # the opening threshold itself is still the opening actually established
+    assert WW.open_threshold(c) == D("4.34")
+    WW.SIZE_STATE["open_target"] = None
+
+
+def test_scaled_stage_factor_is_five_after_an_adaptive_opening(monkeypatch):
+    c = cfg()
+    monkeypatch.setenv(WW.ADAPTIVE_OPEN_ENV, "ON")
+    WW.SIZE_STATE["open_target"] = D("4.34")
+    WW.ADAPTIVE_STATE["q"] = D("4.34")
+    if WW.scaled_factor(c) is not None:          # only when the scaled stage is in force
+        assert WW.scaled_factor(c) == D("5")
+    assert WW.scaling_target(c) == D("5")
+    WW.ADAPTIVE_STATE["q"] = None
+    assert WW.scaling_target(c) == D("4.34")
+    WW.SIZE_STATE["open_target"] = None
+
+
+def test_accumulation_after_adaptive_opening_still_bound_by_limits(monkeypatch):
+    q, px = _open_then_fill(monkeypatch, "0.73")
+    full = {UP: D("5"), DOWN: D("5")}
+    cost = {s: D("5") * px[s] for s in (UP, DOWN)}
+    o, tr = step("0.73", qty=full, cost=cost)
+    f = cfg()["maker_fee_per_share"]
+    allo = [(x["side"], x["qty"], x["price"], x["qty"] * f) for x in o]
+    assert WW.subset_risk(full, cost, allo, LIM)["ok"]
