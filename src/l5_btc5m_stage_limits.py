@@ -39,7 +39,16 @@ LIMIT_KEYS = ("unmatched_usd", "window_loss_usd", "side_usd", "exposure_usd",
 #: derived from. The dollar cap is what binds in code; the per-contract figure is an additional bound.
 ALLOWANCE_KEYS = ("taker_allowance_usd", "taker_allowance_per_contract_usd")
 META_KEYS = ("stage", "contracts", "windows")
-ALL_KEYS = META_KEYS + LIMIT_KEYS + ALLOWANCE_KEYS
+#: SIZE-SCALED CONTROLLER (optional; absent = today's behaviour for that stage). Only the exact value
+#: SCALING_OPEN_QTY is accepted. A stage carrying it, configured AND stated in the owner documents, with
+#: L5_BTC5M_OPEN_QTY equal to its contracts, (a) gives the controller the stage's gross exposure ceiling in
+#: place of Params.max_exposure_usd (never above the stage value), (b) scales the dynamic-accumulation clip
+#: by the stage's contracts, and (c) holds the account loss room against the worst-case SETTLEMENT loss of
+#: the window rather than its gross committed capital (see `scaled_stage`). Stages without it: unchanged.
+SCALING_KEY = "scaling"
+SCALING_OPEN_QTY = "OPEN_QTY"
+OPTIONAL_KEYS = (SCALING_KEY,)
+ALL_KEYS = META_KEYS + LIMIT_KEYS + ALLOWANCE_KEYS + OPTIONAL_KEYS
 #: the opening quantity range the controller admits (l5_btc5m_winwin_seed.open_qty)
 CONTRACTS_RANGE = (D("0.01"), D("20"))
 
@@ -126,8 +135,18 @@ def _sized(table: Dict[str, str], unmatched_usd: str, side_usd: str, exposure_us
 #: exposure ceiling; a five-contract leg up to 0.60), side 4.00 and gross exposure 7.50 (5 x the largest
 #: one-contract accumulated outlay, 1.41, rounded up), campaign loss 3.00 (one worst-case window). The
 #: account-wide limits (exposure 3.00, daily halt 5) are unchanged and bind independently.
+def _scaled(table: Dict[str, str]) -> Dict[str, str]:
+    """`table` with the size-scaled controller (SCALING_KEY) enabled; limits unchanged."""
+    out = dict(table)
+    out[SCALING_KEY] = SCALING_OPEN_QTY
+    return out
+
+
+#: stage 5 also carries the size-scaled controller (owner option 2, 2026-12-17: five contracts with
+#: meaningful accumulation); stages 1, 10 and 20 do not, and behave exactly as before
 STAGES: Dict[str, Dict[str, str]] = {
-    "1": _capped(stage_table("1", 6), "2.00"), "5": _sized(stage_table("5", 6), "3.00", "4.00", "7.50", "3.00"),
+    "1": _capped(stage_table("1", 6), "2.00"),
+    "5": _scaled(_sized(stage_table("5", 6), "3.00", "4.00", "7.50", "3.00")),
     "10": stage_table("10", 6), "20": stage_table("20", 2)}
 
 
@@ -163,6 +182,10 @@ def parse(raw: Any) -> Optional[Dict[str, Any]]:
     if not isinstance(w, str) or not w.isdigit() or int(w) < 1 or int(w) > 288:
         return None
     out["windows"] = int(w)
+    if SCALING_KEY in doc:
+        if doc.get(SCALING_KEY) != SCALING_OPEN_QTY:
+            return None
+        out[SCALING_KEY] = SCALING_OPEN_QTY
     for k in LIMIT_KEYS + tuple(k for k in ALLOWANCE_KEYS if k in doc):
         v = _dec(doc.get(k)) if isinstance(doc.get(k), str) else None
         if v is None or v <= ZERO or v != v.quantize(D("0.0001")):
@@ -230,6 +253,52 @@ def ceiling(key: str, default: D, doc: Any = None, env: Optional[Mapping[str, st
     if not stated_in(target, env):
         return default
     return cfg[key]
+
+
+def _open_qty(env: Mapping[str, str]) -> Optional[D]:
+    """L5_BTC5M_OPEN_QTY as the lane reads it (None when unset, unreadable or SIZE A/B is on)."""
+    if (env.get("L5_BTC5M_SIZE_ALTERNATE") or "").strip() == "ON":
+        return None
+    raw = (env.get("L5_BTC5M_OPEN_QTY") or "").strip()
+    v = _dec(raw) if raw else None
+    if v is None or not CONTRACTS_RANGE[0] <= v <= CONTRACTS_RANGE[1] or v % CENT:
+        return None
+    return v
+
+
+def scaled_stage(env: Optional[Mapping[str, str]] = None) -> Optional[Dict[str, Any]]:
+    """The configured stage when the SIZE-SCALED CONTROLLER is in force, else None (today's behaviour).
+
+    In force only when ALL hold: the stage table parses and carries SCALING_KEY = SCALING_OPEN_QTY; the
+    behaviour-probe campaign document states the SAME table; and L5_BTC5M_OPEN_QTY equals the stage's
+    contracts. Anything else (unset, malformed, a stage without the key, a differing quantity) is None."""
+    env = os.environ if env is None else env
+    cfg = configured(env)
+    if cfg is None or cfg.get(SCALING_KEY) != SCALING_OPEN_QTY:
+        return None
+    if not stated_in(campaign_document(env), env):
+        return None
+    q = _open_qty(env)
+    if q is None or q != cfg["contracts"]:
+        return None
+    return cfg
+
+
+def controller_exposure_usd(default: D, env: Optional[Mapping[str, str]] = None) -> D:
+    """The controller's own gross exposure ceiling: `default` (Params.max_exposure_usd) unless the size-scaled
+    stage is in force, then the stage's exposure_usd (the caller keeps an explicitly tighter value)."""
+    cfg = scaled_stage(env)
+    if cfg is None:
+        return default
+    return cfg["exposure_usd"]
+
+
+def accumulation_clip_scale(env: Optional[Mapping[str, str]] = None) -> D:
+    """The factor the dynamic-accumulation clip is multiplied by: 1 unless the size-scaled stage is in
+    force, then the stage's contracts (= L5_BTC5M_OPEN_QTY). Every inventory, imbalance, payoff, loss-room
+    and reservation check still applies to the scaled clip."""
+    cfg = scaled_stage(env)
+    return D("1") if cfg is None else cfg["contracts"]
 
 
 def readiness_failures(variables: Optional[Mapping[str, Any]],

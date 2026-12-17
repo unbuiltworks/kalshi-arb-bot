@@ -1292,6 +1292,14 @@ def approval_summary(pkg: dict) -> list:
         "max_imbalance_shares must be >= %s in L5_BTC5M_WINWIN_SEED_PARAMS" % (st["contracts"], st["contracts"]),
         "NOT EVIDENCED: book depth, queue position, partial fills and price impact at this size.",
     ]
+    if st.get(STAGE.SCALING_KEY) == STAGE.SCALING_OPEN_QTY:
+        lines += [
+            "Size-scaled controller (stage field %s=%s): controller gross ceiling = stage exposure %s USD "
+            "(was Params 5.00); dynamic-accumulation clip x %s; the account loss room and the campaign loss "
+            "room bound the window's WORST-CASE SETTLEMENT LOSS (every outstanding order, uncertain included, "
+            "at its worst fill), not its gross outlay. Every gross cap still binds."
+            % (STAGE.SCALING_KEY, STAGE.SCALING_OPEN_QTY, st["exposure_usd"], st["contracts"]),
+        ]
     return lines
 
 

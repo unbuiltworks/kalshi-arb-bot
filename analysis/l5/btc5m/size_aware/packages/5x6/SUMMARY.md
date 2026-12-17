@@ -28,6 +28,7 @@ Funding / headroom needed (one window's gross exposure + whole campaign loss + a
   free cash must also cover every earlier unsettled window still open (x (1 + overlap))
 Opening: L5_BTC5M_OPEN_QTY=5 with L5_BTC5M_OPEN_QTY_STRICT=ON (exactly the stage or nothing); max_imbalance_shares must be >= 5 in L5_BTC5M_WINWIN_SEED_PARAMS
 NOT EVIDENCED: book depth, queue position, partial fills and price impact at this size.
+Size-scaled controller (stage field scaling=OPEN_QTY): controller gross ceiling = stage exposure 7.50 USD (was Params 5.00); dynamic-accumulation clip x 5; the account loss room and the campaign loss room bound the window's WORST-CASE SETTLEMENT LOSS (every outstanding order, uncertain included, at its worst fill), not its gross outlay. Every gross cap still binds.
 ```
 
 Validation: OK
