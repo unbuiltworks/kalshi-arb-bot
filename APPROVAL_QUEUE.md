@@ -1081,3 +1081,10 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - Both one-contract campaigns combined: −$0.0773 settled. All 5 two-sided windows positive (+$0.5027); both losses are stranded openings (−0.32, −0.26). Diagnosis of stranded openings from actual fills: in progress.
 - **Sell appreciated inventory then replenish (MODELED, not realized):** refuted on venue-settled Friday tape — all 36 cells worse than hold (−0.02 to −0.175/contract), worst-case floor lower in every cell. Evidence: `dev/l5-btc5m-sell-study` 4d1d28654 (`SELL_REPLENISH.md`). Not to be integrated; decisive test would need deeper books, trade feed and ~300 settled windows.
 - **Five contracts with accumulation (option 2):** engineering on `dev/l5-btc5m-p5-accum2` (in progress). 2033a4a5 deployment HELD (superseded). Approval package pending: no deploy, arming or limit change requested yet.
+
+## 2026-12-17 05:45Z — PENDING OWNER APPROVAL: five contracts with accumulation (option 2)
+
+- Candidate `fb7f535a5330b36ad88c1c59b3c577fabf699fce` (`dev/l5-btc5m-p5-accum2`), offline only. Opt-in stage-5 scaling (stage table field + matching campaign document + OPEN_QTY=5); stages 1/10/20 unchanged; stage-1 golden matches 2033a4a.
+- Changes: stage-aware exposure cap (5.00 → stage 7.50), accumulation clips × opening size, worst-case-loss (not gross) vs account loss room and $3 campaign room, no half-filled two-sided opening.
+- Tests: new e2e 32 passed; affected modules 1,766 passed (2 baseline failures); full suite 45 failures = 43 baseline + 2 failing identically on 2033a4a.
+- Approvals needed: (1) disarmed deploy of fb7f535a to l5-btc5m-live; (2) raise lane `L5_ACCOUNT_MAX_EXPOSURE_USD` 2.00 → 7.50 (minimum 6.40). Daily halt $5, campaign $3, lifetime headroom unchanged. Then (3) separate arming approval for a regenerated 5x6 package.
