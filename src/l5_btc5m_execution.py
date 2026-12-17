@@ -3057,6 +3057,46 @@ def presend_refresh_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(PRESEND_REFRESH_ENV) or "").strip() == "ON"
 
 
+#: OPENING PRE-SEND RE-DECIDE (2026-12-17; DEFAULT OFF, exactly "ON" of
+#: L5_BTC5M_OPEN_PRESEND_REDECIDE enables it; meaningful only with
+#: L5_BTC5M_PRESEND_BOOK_REFRESH=ON and a deferred opening set).
+#:
+#: WHY. Live btc5m-p5x6-20261217-1500z 15:00Z: nine consecutive flat
+#: OPEN_2S sets were aborted PRESEND_BOOK_STALE. Each abort waited for the
+#: next step / stale recompute (backoff 0.25 * 2^n), re-read a NEW decision
+#: book and lost the same race against the moving touch, because the
+#: decision book and the pre-send read are seconds apart.
+#:
+#: WHAT IT DOES. In the deferred-set abort, when EVERY fault is a moved book
+#: (TOUCH_MOVED / WOULD_CROSS / SIBLING_STALE, at least one of the first
+#: two), the market is flat (no inventory, no working order of ours in this
+#: market) and the ledger is healthy: the abort happens exactly as before
+#: (rows CANCELLED unsent, reservations released, claims spent), then ONE
+#: re-decision is made at once on the verified fresh quote that judged the
+#: set stale. The unchanged proposer prices the set on that book and every
+#: leg goes through `_place` again (approval, OPEN budget, strict sizing,
+#: exposure / account caps, reservation, subset risk, pair prevalidate) and
+#: through the unchanged pre-send check on a NEW read before any POST. No
+#: tolerance, price rule, size or cap is changed.
+#:
+#: BOUNDS. One per executor step; never nested; each one is taken from the
+#: runner's existing per-window stale-recompute cap through
+#: `open_redecide_take` (unwired -> never taken). Refusals are traced by
+#: name in `winwin.open_redecide`.
+OPEN_PRESEND_REDECIDE_ENV = "L5_BTC5M_OPEN_PRESEND_REDECIDE"
+OPEN_REDECIDE_WHYS = frozenset((
+    "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS", "PRESEND_SIBLING_STALE"))
+OPEN_REDECIDE_PRIMARY_WHYS = frozenset((
+    "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS"))
+
+
+def open_presend_redecide_on(env: Optional[Mapping[str, str]] = None
+                             ) -> bool:
+    """Exactly "ON" (no other spelling, no whitespace)."""
+    env = os.environ if env is None else env
+    return env.get(OPEN_PRESEND_REDECIDE_ENV) == "ON"
+
+
 def _own_side_bid_ask(side: Any, bid: Any, ask: Any
                       ) -> Tuple[Optional[Decimal], Optional[Decimal]]:
     """(own-side best bid, own-side best ask) from the UP-terms book."""
@@ -5789,6 +5829,8 @@ class Btc5mExecutor:
         _pre_on = (presend_refresh_on() and intent.get("post_only") is True
                    and intent.get("action") == "BUY")
 
+        _pf_seen: Dict[str, Any] = {}
+
         def _presend_fault() -> Optional[Dict[str, Any]]:
             if not _pre_on:
                 return None
@@ -5799,6 +5841,8 @@ class Btc5mExecutor:
             except Exception as exc:                           # noqa: BLE001
                 fresh = {"ok": False,
                          "reason": "PRESEND_READ_RAISED:%s" % type(exc).__name__}
+            #: the read that judged this leg (OPENING PRE-SEND RE-DECIDE)
+            _pf_seen["fresh"] = fresh
             _tol = presend_touch_tol()
             if _tol == (0, 0):
                 return presend_book_fault(side, price, _dbook, fresh)
@@ -5821,6 +5865,7 @@ class Btc5mExecutor:
 
         _finish.presend_fault = _presend_fault             # type: ignore
         _finish.presend_abort = _presend_abort             # type: ignore
+        _finish.presend_fresh = lambda: _pf_seen.get("fresh")  # type: ignore
         if defer is not None:
             defer.append((_send, _finish))
             return None
@@ -10917,6 +10962,7 @@ class Btc5mExecutor:
         #: ATOMIC_SET off). Pricing and sizing are the set above, unchanged.
         _simul: Optional[List[Any]] = None
         _simul_w: List[Any] = []
+        _redecide: Optional[Dict[str, Any]] = None
         #: OPEN PAIR PRE-VALIDATE (flag; only inside a flat pair-or-skip
         #: opening): the same deferral, then all-or-nothing before any POST
         _pv = (_ops and open_pair_prevalidate_on() and len(left) > 1
@@ -11050,6 +11096,9 @@ class Btc5mExecutor:
                     for _snd, fin in _simul]
             if any(x is not None for x in _pfs):
                 tr["presend_aborted_set"] = [x for x in _pfs]
+                _rd_fresh = [getattr(fin, "presend_fresh", lambda: None)()
+                             for _snd, fin in _simul]
+                _rd_n0 = len(report.get("presend_aborted") or ())
                 for (w_, (_snd, fin), x) in zip(_simul_w, _simul, _pfs):
                     getattr(fin, "presend_abort")(
                         x if x is not None else
@@ -11059,6 +11108,12 @@ class Btc5mExecutor:
                                  "why": PRESEND_ABORT_REASON})
                 _simul = []
                 tr["why"] = PRESEND_ABORT_REASON
+                if open_presend_redecide_on():
+                    _redecide = self._open_redecide_check(
+                        market, report, _pfs, _rd_fresh, _rd_n0)
+                    tr["open_redecide"] = dict(_redecide)
+                    if _redecide.get("why") is not None:
+                        _redecide = None
         if _simul:
             #: SIMULTANEOUS OPEN: every leg above is already claimed and
             #: reserved; the POSTs go out together, then each result is
@@ -11174,6 +11229,127 @@ class Btc5mExecutor:
                     _pair.append(c_)
             self._mh_init_recover(market, now, t_in_window_s, report, tr,
                                   _pair, _acc, _rb, legs, placed)
+        if _redecide is not None:
+            #: OPENING PRE-SEND RE-DECIDE (flag only): after the unchanged
+            #: abort above, one re-decision on the fresh verified quote
+            self._open_redecide(market, now, t_in_window_s, report, tr, cfg,
+                                _redecide)
+
+    def _open_redecide_check(self, market: str, report: Dict[str, Any],
+                             faults: List[Any], fresh_reads: List[Any],
+                             n0: int) -> Dict[str, Any]:
+        """{"why": None, "book": fresh UP-terms quote} when ONE opening
+        re-decide may follow the deferred-set abort now, else {"why": ...}.
+        Every doubt is a no; the window budget is taken last."""
+        if getattr(self, "_open_redecide_inner", False):
+            return {"why": "NESTED"}
+        if "open_redecide" in report:
+            return {"why": "STEP_CAP"}
+        whys = {(x.get("why") if isinstance(x, Mapping) else None)
+                if x is not None else "PRESEND_SIBLING_STALE"
+                for x in faults}
+        if not whys <= OPEN_REDECIDE_WHYS or not (
+                whys & OPEN_REDECIDE_PRIMARY_WHYS):
+            return {"why": "NOT_A_STALE_BOOK_REFUSAL",
+                    "faults": sorted(str(w_) for w_ in whys)}
+        book = None
+        for q in reversed(fresh_reads):
+            if not isinstance(q, Mapping) or q.get("ok") is not True:
+                continue
+            b, a = _dec(q.get("bid")), _dec(q.get("ask"))
+            if b is not None and a is not None and ZERO < b < a < D("1"):
+                book = {"bid": b, "ask": a,
+                        "stream_age_s": q.get("stream_age_s")}
+                break
+        if book is None:
+            return {"why": "NO_FRESH_BOOK"}
+        if not self._ledger_ok or self.halted_reason:
+            return {"why": "LEDGER_HALTED"}
+        try:
+            inv = self.inventory(market)
+            if any((_dec((inv.get(s_) or {}).get("qty", "0")) or ZERO) != 0
+                   for s_ in C.SIDES):
+                return {"why": "NOT_FLAT_INVENTORY"}
+            if any(r.get("market") == market
+                   for r in self.live_orders().values()):
+                return {"why": "NOT_FLAT_ORDERS"}
+            ab = list(report.get("presend_aborted") or ())[n0:]
+            for a_ in ab:
+                r = self._ledger["orders"].get(a_.get("client_order_id"))
+                if (not isinstance(r, Mapping) or r.get("state") != CANCELLED
+                        or r.get("venue_order_id")
+                        or (_dec(r.get("filled_qty")) or ZERO) != 0):
+                    return {"why": "ABORT_NOT_CONFIRMED"}
+        except Exception as exc:                               # noqa: BLE001
+            return {"why": "LEDGER_UNREADABLE:%s" % type(exc).__name__}
+        take = getattr(self, "open_redecide_take", None)
+        if not callable(take):
+            return {"why": "BUDGET_NOT_WIRED"}
+        try:
+            why = take()
+        except Exception as exc:                               # noqa: BLE001
+            return {"why": "BUDGET_RAISED:%s" % type(exc).__name__}
+        if why is not None:
+            return {"why": "BUDGET:%s" % why}
+        return {"why": None, "book": book, "n0": n0,
+                "aborted": [a_.get("client_order_id") for a_ in ab]}
+
+    def _open_redecide(self, market: str, now: Optional[dt.datetime],
+                       t_in_window_s: Any, report: Dict[str, Any],
+                       tr: Dict[str, Any], cfg: Any,
+                       rd: Mapping[str, Any]) -> None:
+        """The one re-decision: the step's pricing book becomes the fresh
+        verified quote; the whole unchanged set step runs on it."""
+        from src import l5_btc5m_winwin_seed as WW
+        report["open_redecide"] = True
+        fb = rd["book"]
+        old = getattr(self, "_step_book", None)
+        nb: Dict[str, Any] = dict(old) if isinstance(old, Mapping) else {}
+        nb.update(bid=fb["bid"], ask=fb["ask"], auth_bid=fb["bid"],
+                  auth_ask=fb["ask"], age_s=_dec(fb.get("stream_age_s")),
+                  price_source="AUTH_WS_PRESEND_REDECIDE")
+        self._step_book = nb
+        #: the opening gates judge the book the set is now priced on
+        _ogc = _MH().open_gate_config()
+        if _ogc is not None:
+            self._open_gate = _MH().open_gate(_ogc, t_in_window_s, nb)
+        rec = tr["open_redecide"] = {
+            "why": None, "taken": True,
+            "decision_book": ({"bid": _s(_dec(old.get("bid"))),
+                               "ask": _s(_dec(old.get("ask")))}
+                              if isinstance(old, Mapping) else None),
+            "redecide_book": {"bid": _s(fb["bid"]), "ask": _s(fb["ask"])}}
+        mine = [(c_, r) for c_, r in sorted(self._ledger["orders"].items())
+                if r.get("market") == market and r.get("reason") == WW.REASON
+                and r.get("state") in OPEN]
+        others = [r for r in self._ledger["orders"].values()
+                  if r.get("market") == market and r.get("reason") != WW.REASON
+                  and r.get("state") in OPEN]
+        st_ = self._profit_lock_state(market)
+        tr2: Dict[str, Any] = {"two_sided": True}
+        n_ab = len(report.get("presend_aborted") or ())
+        self._open_redecide_inner = True
+        try:
+            self._winwin_set_step(market, now, t_in_window_s, report, tr2,
+                                  mine, others, st_, cfg)
+        finally:
+            self._open_redecide_inner = False
+        rec["trace"] = tr2
+        rec["placed"] = bool(tr2.get("placed"))
+        tr["placed_kinds"] = list(tr2.get("placed_kinds") or ())
+        tr["placed"] = bool(tr2.get("placed"))
+        if tr2.get("why") is not None:
+            tr["why"] = tr2.get("why")
+        if (tr["placed"]
+                and len(report.get("presend_aborted") or ()) == n_ab):
+            #: the set was re-priced and sent: the first attempt's aborts
+            #: are kept as evidence under their own key, so no recompute is
+            #: started for refusals that were already re-decided
+            pa = list(report.get("presend_aborted") or ())
+            report["presend_aborted_redecided"] = pa[rd["n0"]:]
+            report["presend_aborted"] = pa[:rd["n0"]]
+            if not report["presend_aborted"]:
+                del report["presend_aborted"]
 
     def own_exposure_cap(self) -> Decimal:
         """The controller's own gross exposure ceiling: `Params.max_exposure_usd`
