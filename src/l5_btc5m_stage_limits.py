@@ -105,8 +105,24 @@ def _capped(table: Dict[str, str], campaign_loss_usd: str) -> Dict[str, str]:
 
 #: stage 1 keeps the owner's $2 campaign loss limit (owner, 2026-12-17): the automatic campaign loss stop
 #: ends the stage before 6 worst-case windows could add up to 4.80
+def _minimal(table: Dict[str, str], unmatched_usd: str, campaign_loss_usd: str) -> Dict[str, str]:
+    """`table` with the per-window risk lowered to an owner-set minimum (never raised): unmatched, window
+    loss and side cap set to `unmatched_usd`, the campaign loss to `campaign_loss_usd`, daily kept at
+    campaign loss + exposure. Exposure (one full pair at the reference ceiling) and the per-contract taker
+    allowance are unchanged."""
+    u, c = D(unmatched_usd), D(campaign_loss_usd)
+    if not ZERO < u <= D(table["unmatched_usd"]) or not u <= c <= D(table["campaign_loss_usd"]):
+        raise ValueError("minimum outside the stage table")
+    out = dict(table)
+    out.update(unmatched_usd=_s(u), window_loss_usd=_s(u), side_usd=_s(u), campaign_loss_usd=_s(c),
+               daily_loss_usd=_s(c + D(table["exposure_usd"])))
+    return out
+
+
+#: stage 5 at the smallest practical limits (owner, 2026-12-17: "smallest practical risk limits"): one
+#: five-contract opening leg up to 0.50 a contract; the campaign stops after one worst-case window
 STAGES: Dict[str, Dict[str, str]] = {
-    "1": _capped(stage_table("1", 6), "2.00"), "5": stage_table("5", 6),
+    "1": _capped(stage_table("1", 6), "2.00"), "5": _minimal(stage_table("5", 6), "2.50", "2.50"),
     "10": stage_table("10", 6), "20": stage_table("20", 2)}
 
 
