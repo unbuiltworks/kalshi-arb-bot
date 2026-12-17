@@ -1,5 +1,33 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Current state (2026-12-17 02:35Z) — btc5m-p1x6-20261217-0145z COMPLETE (+$0.0046 venue-settled); lane DISARMED on dd6c287d; next 1x6 package (03:15Z) awaiting owner approval; 5x6 package built offline only; Sports locked
+
+**Release.** dd6c287d307ed6904c562c4bc07312bbd9fde2c6 (branch `dev/l5-btc5m-patient-1x`). It is 8575551e0 plus one Dockerfile COPY line for `src/l5_btc5m_stage_limits.py`; the 8575551e0 disarmed boot failed closed with ImportError. Deployment-specific tests pass 809/809. In the full regression on 8575551e0, the only new failures not explained by the Dockerfile line, two load flakes or environment artifacts were none.
+
+**Campaign btc5m-p1x6-20261217-0145z** (owner-approved; one contract per side; six windows 01:45–02:15Z). Every fill was a maker fill, fees were $0 and the taker allowance was never used.
+
+| Window | Matched | Residual | Venue-settled |
+|---|---|---|---|
+| 0145z | 0 | 1.00 UP | −0.3200 |
+| 0150z | 1.41 (+0.1610) | 0.22 DOWN (−0.0875) | +0.0735 |
+| 0155z | no orders | – | 0.0000 |
+| 0200z | sat out | – | 0.0000 |
+| 0205z | 1.56 (+0.1511) | 0 | +0.1511 |
+| 0210z | 1.00 (+0.1000) | 0 | +0.1000 |
+
+Total **+$0.0046** (matched +0.4121, residual −0.4075). Boundary stop STOPPED_CLEAN at 02:15:02Z with venue reconciliation agreeing; the new container runs in MONITOR with can_submit false; watchdog hard expiry passed with 0 open orders. No rewards or rebates counted. Six windows are not evidence of profitability.
+
+**Post-campaign findings.**
+- 0145z stranded opening: the UP maker filled at 0.32 and the DOWN maker at 0.59 never filled. The recovery check at 17.7 s (ask 0.78) was refused LOSS_ABOVE_PER_CONTRACT, a projected loss of 0.12 against 0.08. DOWN then rose above the pair-cap price of 0.83 (LIGHT_ABOVE_CAP), and adaptive completion was refused COMPLETION_LOSS_BUDGET. The binding allowance was DOLLAR. At one contract the per-contract allowance (0.08 x 1) equals the $0.08 dollar cap, so it was not more restrictive. At five contracts a $0.08 dollar cap would be $0.016 per contract; the 5x6 package therefore uses the stage table's $0.40 (0.08 per contract).
+- 0155z: zero orders. All 15 opening candidates were on the DOWN side, priced 0.60–0.86, and every one was dropped by the Win-Win filter (no_positive_conservative_ev). This is patient behaviour, not a size restriction.
+- 0200z: at 02:00:05Z the read of 0150z's settlement failed with a venue HTTPError, giving CAMPAIGN_PREVIOUS_WINDOW_READ_FAILED. The window was then sat out for its whole length under the 2026-11-21 owner rule (CAMPAIGN_WINDOW_SAT_OUT). 0150z settled at 02:00:44Z. This was fail-closed by design.
+- Size-aware restrictions: across 01:44–02:15Z there were 0 refusals for MAX_IMBALANCE_SHARES, IMBALANCE_CAP, IMBALANCE_INCREASE_SUPPRESSED, OPEN_QTY_STRICT_NO_TWO_SIDED_QUOTE, STRICT_OPENING_NOT_ON or stage limits. The only limit refusals were the four LOSS_ABOVE_PER_CONTRACT recovery refusals (0145z, 0210z). Each binds identically on the dollar cap at one contract, and 0210z completed as a maker anyway. Note that the package sets max_imbalance_shares 1, where the patient reference used the default of 2; it never bound.
+
+**Awaiting owner approval (exact SHA dd6c287d).**
+1. Arm **btc5m-p1x6-20261217-0315z**: 03:15–03:45Z, with 03:30–04:00Z as the fallback. The configuration and limits are identical to 0145z; the package differs only in campaign id, nonce, times and document hashes. Offline readiness: READY, no blockers.
+2. **btc5m-p5x6** (five contracts): built offline only, NOT deployed or armed. It uses the stage-5 table: campaign loss $24, window/unmatched/side $4, exposure $4.80, daily $28.80, taker allowance $0.40 ($0.08 per contract), max_imbalance_shares 5. It cannot trade as-is: the publisher's account-wide max_total_exposure_usd is 3.00, daily_realized_loss_halt is $5, and portfolio drawdown room is about $4.56. Any five-contract campaign needs separate owner decisions on those account limits, and on whether the 0.15 consecutive-stop threshold should scale.
+3. Stale-book correction b9968f582 (`dev/l5-btc5m-integrated-rc`): still awaiting review.
+
 ## Current state (2026-12-16 17:05Z) — btc5m-wwlot98-20261216-1700z ARMED on c7559a12 until 19:00Z (owner-approved, exact SHA); latency build offline on dev/l5-btc5m-exec-latency, NOT deployed; Sports locked
 
 - CLOSED: btc5m-wwladder-20261216-1430z (f9dd0352), 24 windows venue-settled = +0.1839 (17 positive, 7 negative). Per window: 1430 -0.0708, 1435 +0.0156, 1440 +0.0456, 1445 +0.0656, 1450 +0.0423, 1455 +0.0068, 1500 +0.0114, 1505 +0.0176, 1510 +0.0505, 1515 -0.0900, 1520 -0.0945, 1525 +0.1320, 1530 -0.0764, 1535 +0.0014, 1540 +0.0320, 1545 +0.0254, 1550 +0.0700, 1555 +0.0607, 1600 +0.0185, 1605 +0.0158, 1610 +0.0050, 1615 -0.0640, 1620 -0.0116, 1625 -0.0250. Publisher chain consistent; UTC-day figure -0.4961; 0 unresolved rows; exposure 0. Lane stopped at expiry, not latched; watchdog sweep 0 open orders.
