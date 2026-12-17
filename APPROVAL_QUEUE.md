@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-17 19:46Z) — btc5m-p5i-20261217-1900z COMPLETE (−$0.9511 venue-settled, windows +0.2752/+0.1874/+0.4695/+0.3168/−2.2000/0); lane DISARMED on 6deaf440; watchdog 0 open orders; Sports locked
+
+- Integrated release 6deaf440 (five default-off corrections ON) deployed by owner approval; 18:00/18:15/18:30/18:45Z slots missed (publisher equity-transfer rebuild after the limit restart; approval timing); 19:00Z fallback ran on time, preflight PASSED.
+- 19:20z stranded opening (UP filled, DOWN maker lost; DOWN ask .60→.96, recovery refused LIGHT_ABOVE_CAP / PAIR_ABOVE_CEILING_ALL_IN). 19:25z: openings refused by BTC5M_ROOM_WORST_LOSS.
+- Headroom after campaign: lifetime 1.3134 (binding), daily 2.6388, drawdown 6.5682, equity baseline 5.3034. Reconciliation RESERVED, no alerts.
+- Offline: portfolio-recovery study (dev/l5-btc5m-portfolio-recovery-study 4722fe953, not pushed): above-ceiling accumulation does not salvage stranded windows; only first-tick equal completion inside existing limits does (modeled −6.20 → −0.80).
+- In progress offline: default-off early-recovery correction on 6deaf440, adverse-move trigger (timer-only would fire on all 7 successful maker openings, 5–23 s leg gaps).
+
+Pending owner decisions: (1) early-recovery correction release after validation; (2) lifetime ceiling vs. $1.31 headroom (a $3 campaign needs ≥ ~$1.69 more; change restarts publisher, ~17 min transfer rebuild); (3) next campaign slot.
+
 ## Update (2026-12-17 15:45Z) — btc5m-p5x6-20261217-1500z COMPLETE (−$1.7084 venue-settled); lane DISARMED on d42b1a57 (ENVELOPE_EXPIRED, MONITOR, can_submit false); watchdog 0 open orders, no post-expiry submits; Sports locked
 
 - Deployed d42b1a577aa76121cfc588191d8996a5353b5cf6 (partial recovery) disarmed, then armed for 15:00–15:30Z per owner approval.
