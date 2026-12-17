@@ -478,9 +478,15 @@ def exec_corrections_step_fields(rep: Any) -> Dict[str, Any]:
             return out
         if rep.get("presend_aborted"):
             out["presend_aborted"] = _sle_plain(rep.get("presend_aborted"))
+        if rep.get("presend_aborted_redecided"):
+            #: OPENING PRE-SEND RE-DECIDE (flag only): the first attempt's
+            #: refusals, re-decided and sent in the same step
+            out["presend_aborted_redecided"] = _sle_plain(
+                rep.get("presend_aborted_redecided"))
         tr = rep.get("winwin")
         if isinstance(tr, Mapping):
-            for k in ("open_sibling_resync", "presend_aborted_set"):
+            for k in ("open_sibling_resync", "presend_aborted_set",
+                      "open_redecide"):
                 if k in tr:
                     out[k] = _sle_plain(tr.get(k))
         return out
@@ -5822,6 +5828,68 @@ def stale_recompute_begin(sess) -> None:
     return None
 
 
+def open_redecide_take(sess, stop_at: float) -> Optional[str]:
+    """OPENING PRE-SEND RE-DECIDE budget: None takes one from the window's
+    existing stale-recompute cap (no cap is raised); else why not."""
+    st = getattr(sess, "_srr", None)
+    if st is None:
+        return "NO_RECOMPUTE_STATE"
+    why = None
+    if st["n"] >= st["cfg"]["max_per_window"]:
+        why = "WINDOW_CAP"
+    elif stop_at - sess.clock() < STEP_S:
+        why = "LAST_INTERVAL"
+    if why is not None:
+        k = "OPEN_REDECIDE_" + why
+        st["held"][k] = st["held"].get(k, 0) + 1
+        return why
+    st["n"] += 1
+    st["open_redecides"] = st.get("open_redecides", 0) + 1
+    return None
+
+
+def open_redecide_book(sess) -> Dict[str, Any]:
+    """OPENING PRE-SEND RE-DECIDE: the FULL step book the one re-decision is
+    made on, built exactly as a stale recompute's decision book is.
+
+    Authenticated socket re-read NOW (`book_depth`): prices, sizes, stream
+    age, update sequence and liveness evidence are all new, verified by the
+    unchanged `SAFE.verified_auth_quote` (same max stream age, same
+    sequence-regression check against this session's last verified read)
+    and sized by the unchanged `auth_priced_book` / `depth_for_pricing`
+    (same freshness and divergence tolerances). The public record is the
+    one the window's stale-recompute state already holds -- exactly the
+    record a stale recompute decides on (`stale_recompute_public_book`); it
+    carries the venue constraints and is never a price source here.
+
+    Returns {"ok": True, "book": step book, "sized": {...}} or
+    {"ok": False, "why": ...}. Never raises."""
+    try:
+        st = getattr(sess, "_srr", None)
+        if st is None:
+            return {"ok": False, "why": "NO_RECOMPUTE_STATE"}
+        if not isinstance(st.get("public"), Mapping):
+            return {"ok": False, "why": "NO_PUBLIC_RECORD"}
+        public = dict(st["public"])
+        depth = sess.book_depth()
+        aq = SAFE.verified_auth_quote(
+            depth, public=public,
+            prev_book_updates=getattr(sess, "_auth_prev_updates", None))
+        if not aq.get("ok"):
+            return {"ok": False, "why": "AUTH_QUOTE:%s" % aq.get("reason")}
+        sess._auth_prev_updates = aq.get("book_updates")
+        book, sized = auth_priced_book(public, depth, aq)
+        if (os.environ.get("L5_BTC5M_TAKER_OPEN") or "") == "YES":
+            from src import l5_btc5m_taker_open as _TOP
+            book = _TOP.with_ladder(book, depth)
+        return {"ok": True, "book": step_book(book, sized),
+                "sized": {"ok": sized.get("ok"),
+                          "reason": sized.get("reason")},
+                "book_updates": aq.get("book_updates")}
+    except Exception as exc:                                   # noqa: BLE001
+        return {"ok": False, "why": "READ_RAISED:%s" % type(exc).__name__}
+
+
 def is_stale_recompute(wk: Any) -> bool:
     return isinstance(wk, Mapping) and wk.get("kind") == STALE_RECOMPUTE_KIND
 
@@ -6044,7 +6112,9 @@ def stale_recompute_end(sess) -> None:
         "steps_with_stale_refusals": st["triggers"],
         "stale_refusals": st["stale_refusals"],
         "refusals_coalesced": st["coalesced"],
-        "held": dict(st["held"]), "backoff_s": list(st["backoff_s"])})
+        "held": dict(st["held"]), "backoff_s": list(st["backoff_s"]),
+        **({"open_redecides": st["open_redecides"]}
+           if "open_redecides" in st else {})})
     sess._srr = None
 
 
@@ -7149,6 +7219,13 @@ class Session:
             self.ex.presend_quote = lambda: SAFE.verified_auth_quote(
                 self.book_depth(),
                 prev_book_updates=getattr(self, "_auth_prev_updates", None))
+            #: OPENING PRE-SEND RE-DECIDE (default off): each re-decide is
+            #: taken from the existing per-window stale-recompute cap
+            if X.open_presend_redecide_on():
+                self.ex.open_redecide_take = \
+                    lambda: open_redecide_take(self, stop_at)
+                self.ex.open_redecide_book = \
+                    lambda: open_redecide_book(self)
         while self.clock() < stop_at:
             #: WINDOW-BOUNDARY STOP (default off: `requested()` is None and
             #: nothing else is evaluated). A stop requested while this

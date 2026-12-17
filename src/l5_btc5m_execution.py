@@ -3057,6 +3057,52 @@ def presend_refresh_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(PRESEND_REFRESH_ENV) or "").strip() == "ON"
 
 
+#: OPENING PRE-SEND RE-DECIDE (2026-12-17; DEFAULT OFF, exactly "ON" of
+#: L5_BTC5M_OPEN_PRESEND_REDECIDE enables it; meaningful only with
+#: L5_BTC5M_PRESEND_BOOK_REFRESH=ON and a deferred opening set).
+#:
+#: WHY. Live btc5m-p5x6-20261217-1500z 15:00Z: nine consecutive flat
+#: OPEN_2S sets were aborted PRESEND_BOOK_STALE. Each abort waited for the
+#: next step / stale recompute (backoff 0.25 * 2^n), re-read a NEW decision
+#: book and lost the same race against the moving touch, because the
+#: decision book and the pre-send read are seconds apart.
+#:
+#: WHAT IT DOES. In the deferred-set abort, when EVERY fault is a moved book
+#: (TOUCH_MOVED / WOULD_CROSS / SIBLING_STALE, at least one of the first
+#: two), the market is flat (no inventory, no working order of ours in this
+#: market) and the ledger is healthy: the abort happens exactly as before
+#: (rows CANCELLED unsent, reservations released, claims spent), then ONE
+#: re-decision is made at once on a FULL fresh book: the authenticated
+#: socket is re-read through the runner's unchanged decision-book pipeline
+#: (`open_redecide_book`: verified quote, depth sizing, step book), the
+#: whole step book is replaced (prices, sizes, age, freshness evidence; the
+#: public record is the stale-recompute's, as a recompute uses), it must
+#: pass `C.decide`'s usability / staleness test, and the aborted set's
+#: holds are given back by the ledger-derived `sync_reservation` first.
+#: The unchanged proposer prices AND sizes the set on that book and every
+#: leg goes through `_place` again (approval, OPEN budget, strict sizing,
+#: exposure / account caps, reservation, subset risk, pair prevalidate) and
+#: through the unchanged pre-send check on a NEW read before any POST. No
+#: tolerance, price rule, size or cap is changed.
+#:
+#: BOUNDS. One per executor step; never nested; each one is taken from the
+#: runner's existing per-window stale-recompute cap through
+#: `open_redecide_take` (unwired -> never taken). Refusals are traced by
+#: name in `winwin.open_redecide`.
+OPEN_PRESEND_REDECIDE_ENV = "L5_BTC5M_OPEN_PRESEND_REDECIDE"
+OPEN_REDECIDE_WHYS = frozenset((
+    "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS", "PRESEND_SIBLING_STALE"))
+OPEN_REDECIDE_PRIMARY_WHYS = frozenset((
+    "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS"))
+
+
+def open_presend_redecide_on(env: Optional[Mapping[str, str]] = None
+                             ) -> bool:
+    """Exactly "ON" (no other spelling, no whitespace)."""
+    env = os.environ if env is None else env
+    return env.get(OPEN_PRESEND_REDECIDE_ENV) == "ON"
+
+
 def _own_side_bid_ask(side: Any, bid: Any, ask: Any
                       ) -> Tuple[Optional[Decimal], Optional[Decimal]]:
     """(own-side best bid, own-side best ask) from the UP-terms book."""
@@ -5826,6 +5872,8 @@ class Btc5mExecutor:
         _pre_on = (presend_refresh_on() and intent.get("post_only") is True
                    and intent.get("action") == "BUY")
 
+        _pf_seen: Dict[str, Any] = {}
+
         def _presend_fault() -> Optional[Dict[str, Any]]:
             if not _pre_on:
                 return None
@@ -5836,6 +5884,8 @@ class Btc5mExecutor:
             except Exception as exc:                           # noqa: BLE001
                 fresh = {"ok": False,
                          "reason": "PRESEND_READ_RAISED:%s" % type(exc).__name__}
+            #: the read that judged this leg (OPENING PRE-SEND RE-DECIDE)
+            _pf_seen["fresh"] = fresh
             _tol = presend_touch_tol()
             if _tol == (0, 0):
                 return presend_book_fault(side, price, _dbook, fresh)
@@ -5858,6 +5908,7 @@ class Btc5mExecutor:
 
         _finish.presend_fault = _presend_fault             # type: ignore
         _finish.presend_abort = _presend_abort             # type: ignore
+        _finish.presend_fresh = lambda: _pf_seen.get("fresh")  # type: ignore
         if defer is not None:
             defer.append((_send, _finish))
             return None
@@ -11037,6 +11088,7 @@ class Btc5mExecutor:
         #: ATOMIC_SET off). Pricing and sizing are the set above, unchanged.
         _simul: Optional[List[Any]] = None
         _simul_w: List[Any] = []
+        _redecide: Optional[Dict[str, Any]] = None
         #: OPEN PAIR PRE-VALIDATE (flag; only inside a flat pair-or-skip
         #: opening): the same deferral, then all-or-nothing before any POST
         _pv = (_ops and open_pair_prevalidate_on() and len(left) > 1
@@ -11170,6 +11222,9 @@ class Btc5mExecutor:
                     for _snd, fin in _simul]
             if any(x is not None for x in _pfs):
                 tr["presend_aborted_set"] = [x for x in _pfs]
+                _rd_fresh = [getattr(fin, "presend_fresh", lambda: None)()
+                             for _snd, fin in _simul]
+                _rd_n0 = len(report.get("presend_aborted") or ())
                 for (w_, (_snd, fin), x) in zip(_simul_w, _simul, _pfs):
                     getattr(fin, "presend_abort")(
                         x if x is not None else
@@ -11179,6 +11234,12 @@ class Btc5mExecutor:
                                  "why": PRESEND_ABORT_REASON})
                 _simul = []
                 tr["why"] = PRESEND_ABORT_REASON
+                if open_presend_redecide_on():
+                    _redecide = self._open_redecide_check(
+                        market, report, _pfs, _rd_fresh, _rd_n0)
+                    tr["open_redecide"] = dict(_redecide)
+                    if _redecide.get("why") is not None:
+                        _redecide = None
         if _simul:
             #: SIMULTANEOUS OPEN: every leg above is already claimed and
             #: reserved; the POSTs go out together, then each result is
@@ -11294,6 +11355,217 @@ class Btc5mExecutor:
                     _pair.append(c_)
             self._mh_init_recover(market, now, t_in_window_s, report, tr,
                                   _pair, _acc, _rb, legs, placed)
+        if _redecide is not None:
+            #: OPENING PRE-SEND RE-DECIDE (flag only): after the unchanged
+            #: abort above, one re-decision on the fresh verified quote
+            self._open_redecide(market, now, t_in_window_s, report, tr, cfg,
+                                _redecide)
+
+    def _open_redecide_check(self, market: str, report: Dict[str, Any],
+                             faults: List[Any], fresh_reads: List[Any],
+                             n0: int) -> Dict[str, Any]:
+        """{"why": None, "book": fresh UP-terms quote} when ONE opening
+        re-decide may follow the deferred-set abort now, else {"why": ...}.
+        Every doubt is a no; the window budget is taken last."""
+        if getattr(self, "_open_redecide_inner", False):
+            return {"why": "NESTED"}
+        if "open_redecide" in report:
+            return {"why": "STEP_CAP"}
+        whys = {(x.get("why") if isinstance(x, Mapping) else None)
+                if x is not None else "PRESEND_SIBLING_STALE"
+                for x in faults}
+        if not whys <= OPEN_REDECIDE_WHYS or not (
+                whys & OPEN_REDECIDE_PRIMARY_WHYS):
+            return {"why": "NOT_A_STALE_BOOK_REFUSAL",
+                    "faults": sorted(str(w_) for w_ in whys)}
+        book = None
+        for q in reversed(fresh_reads):
+            if not isinstance(q, Mapping) or q.get("ok") is not True:
+                continue
+            b, a = _dec(q.get("bid")), _dec(q.get("ask"))
+            if b is not None and a is not None and ZERO < b < a < D("1"):
+                book = {"bid": b, "ask": a,
+                        "stream_age_s": q.get("stream_age_s")}
+                break
+        if book is None:
+            return {"why": "NO_FRESH_BOOK"}
+        if not self._ledger_ok or self.halted_reason:
+            return {"why": "LEDGER_HALTED"}
+        try:
+            inv = self.inventory(market)
+            if any((_dec((inv.get(s_) or {}).get("qty", "0")) or ZERO) != 0
+                   for s_ in C.SIDES):
+                return {"why": "NOT_FLAT_INVENTORY"}
+            if any(r.get("market") == market
+                   for r in self.live_orders().values()):
+                return {"why": "NOT_FLAT_ORDERS"}
+            ab = list(report.get("presend_aborted") or ())[n0:]
+            for a_ in ab:
+                r = self._ledger["orders"].get(a_.get("client_order_id"))
+                if (not isinstance(r, Mapping) or r.get("state") != CANCELLED
+                        or r.get("venue_order_id")
+                        or (_dec(r.get("filled_qty")) or ZERO) != 0):
+                    return {"why": "ABORT_NOT_CONFIRMED"}
+        except Exception as exc:                               # noqa: BLE001
+            return {"why": "LEDGER_UNREADABLE:%s" % type(exc).__name__}
+        #: THE FULL FRESH BOOK (prices, depth / sizes, stream age, sequence,
+        #: liveness evidence), re-read now through the runner's unchanged
+        #: decision-book pipeline; refused here, before any budget is taken
+        full = self._open_redecide_full_book()
+        if full.get("why") is not None:
+            return {"why": full["why"]}
+        take = getattr(self, "open_redecide_take", None)
+        if not callable(take):
+            return {"why": "BUDGET_NOT_WIRED"}
+        try:
+            why = take()
+        except Exception as exc:                               # noqa: BLE001
+            return {"why": "BUDGET_RAISED:%s" % type(exc).__name__}
+        if why is not None:
+            return {"why": "BUDGET:%s" % why}
+        return {"why": None, "book": book, "n0": n0,
+                "full": full,
+                "aborted": [a_.get("client_order_id") for a_ in ab]}
+
+    def _open_redecide_full_book(self) -> Dict[str, Any]:
+        """{"why": None, "book": full step book, ...} from the runner-wired
+        `open_redecide_book`, or {"why": ...}. The book must pass the same
+        usability and staleness test `C.decide` applies to a decision book
+        (readable bid / ask / age, age <= Params.stale_book_s,
+        0 < bid < ask < 1). Every doubt is a no."""
+        rb = getattr(self, "open_redecide_book", None)
+        if not callable(rb):
+            return {"why": "FRESH_BOOK_NOT_WIRED"}
+        try:
+            got = rb()
+        except Exception as exc:                               # noqa: BLE001
+            return {"why": "FRESH_BOOK_RAISED:%s" % type(exc).__name__}
+        if not isinstance(got, Mapping) or got.get("ok") is not True:
+            return {"why": "FRESH_BOOK:%s" % (
+                got.get("why") if isinstance(got, Mapping) else "UNREADABLE")}
+        nb = got.get("book")
+        if not isinstance(nb, Mapping):
+            return {"why": "FRESH_BOOK:UNREADABLE"}
+        b, a = _dec(nb.get("bid")), _dec(nb.get("ask"))
+        age = _dec(nb.get("age_s"))
+        if b is None or a is None or age is None or age < ZERO:
+            return {"why": "FRESH_BOOK:UNUSABLE"}
+        try:
+            lim = _dec(str(self.params.stale_book_s))
+        except Exception:                                      # noqa: BLE001
+            lim = None
+        if lim is None or age > lim:
+            return {"why": "FRESH_BOOK:STALE"}
+        if not (ZERO < b < a < D("1")):
+            return {"why": "FRESH_BOOK:UNUSABLE"}
+        return {"why": None, "book": dict(nb),
+                "sized": dict(got.get("sized") or {})}
+
+    def _open_redecide(self, market: str, now: Optional[dt.datetime],
+                       t_in_window_s: Any, report: Dict[str, Any],
+                       tr: Dict[str, Any], cfg: Any,
+                       rd: Mapping[str, Any]) -> None:
+        """The one re-decision: the step's pricing book becomes the fresh
+        verified quote; the whole unchanged set step runs on it."""
+        from src import l5_btc5m_winwin_seed as WW
+        report["open_redecide"] = True
+        fb = rd["book"]
+        old = getattr(self, "_step_book", None)
+        #: the WHOLE step book is replaced by the full fresh read: prices,
+        #: depth / sizes, age, venue constraints and freshness evidence all
+        #: come from it; nothing of the decision book is carried over
+        nb: Dict[str, Any] = dict(rd["full"]["book"])
+        nb["price_source"] = "AUTH_WS_PRESEND_REDECIDE"
+        self._step_book = nb
+        #: the opening gates judge the book the set is now priced on
+        _ogc = _MH().open_gate_config()
+        if _ogc is not None:
+            self._open_gate = _MH().open_gate(_ogc, t_in_window_s, nb)
+
+        def _bk(b_: Any) -> Any:
+            if not isinstance(b_, Mapping):
+                return None
+            return {k: _s(_dec(b_.get(k))) for k in (
+                "bid", "ask", "bid_shares", "ask_shares", "age_s")
+                if b_.get(k) is not None}
+        rec = tr["open_redecide"] = {
+            "why": None, "taken": True,
+            "decision_book": _bk(old),
+            "judging_book": {"bid": _s(fb["bid"]), "ask": _s(fb["ask"])},
+            "redecide_book": {"bid": _s(_dec(nb.get("bid"))),
+                              "ask": _s(_dec(nb.get("ask")))},
+            "redecide_depth": _bk(nb),
+            "redecide_sized": dict(rd["full"].get("sized") or {})}
+        if _ogc is not None:
+            rec["open_gate"] = (dict(self._open_gate)
+                                if isinstance(self._open_gate, Mapping)
+                                else self._open_gate)
+        _nref = len(report.get("refused") or ())
+        #: GIVE BACK THE ABORTED SET'S HOLDS FIRST, exactly as every step
+        #: does before it asks for room (and as the C6 re-entry does): the
+        #: aborted rows are durable CANCELLED, unsent, nothing filled, so
+        #: the ledger-derived sync frees them; every other hold (open or
+        #: uncertain orders, unsettled fills) is kept whole. Without this the
+        #: re-decided set was refused SHARED_RESERVATION at five contracts
+        #: (4.50 aborted + 4.50 new > 7.50) by its own aborted set. A sync
+        #: that fails releases nothing and the re-decision is not made.
+        if (not self._save_or_halt() or self.halted_reason
+                or self._ledger.get("halt_kind") == HALT_WRITE):
+            rec.update(why="LEDGER_HALTED", taken=False)
+            self._step_book = old
+            return
+        try:
+            _sync = self.sync_reservation()
+        except Exception as exc:                               # noqa: BLE001
+            _sync = {"ok": False, "reason": type(exc).__name__}
+        rec["reservation_sync"] = (
+            {k: v for k, v in _sync.items()}
+            if isinstance(_sync, Mapping) else {"ok": False})
+        if not isinstance(_sync, Mapping) or _sync.get("ok") is not True:
+            rec.update(why="RESERVATION_SYNC_FAILED", taken=False)
+            self._step_book = old
+            return
+        mine = [(c_, r) for c_, r in sorted(self._ledger["orders"].items())
+                if r.get("market") == market and r.get("reason") == WW.REASON
+                and r.get("state") in OPEN]
+        others = [r for r in self._ledger["orders"].values()
+                  if r.get("market") == market and r.get("reason") != WW.REASON
+                  and r.get("state") in OPEN]
+        st_ = self._profit_lock_state(market)
+        tr2: Dict[str, Any] = {"two_sided": True}
+        n_ab = len(report.get("presend_aborted") or ())
+        self._open_redecide_inner = True
+        try:
+            self._winwin_set_step(market, now, t_in_window_s, report, tr2,
+                                  mine, others, st_, cfg)
+        finally:
+            self._open_redecide_inner = False
+        rec["trace"] = tr2
+        rec["placed"] = bool(tr2.get("placed"))
+        #: evidence that the whole unchanged decision ran again on the
+        #: fresh book: the proposer's verdict and sizing, the fast-move
+        #: filter, and every per-leg refusal `_place` made in it
+        rec["rerun"] = {
+            "proposer_why": tr2.get("why"),
+            "size_aware": tr2.get("size_aware"),
+            "open_fastmove": tr2.get("open_fastmove"),
+            "subset_risk_ok": (tr2.get("subset_risk") or {}).get("ok")
+            if isinstance(tr2.get("subset_risk"), Mapping) else None,
+            "place_refused": list((report.get("refused") or ())[_nref:])}
+        tr["placed_kinds"] = list(tr2.get("placed_kinds") or ())
+        tr["placed"] = bool(tr2.get("placed"))
+        if tr2.get("why") is not None:
+            tr["why"] = tr2.get("why")
+        if (tr["placed"]
+                and len(report.get("presend_aborted") or ()) == n_ab):
+            #: the set was re-priced and sent: the first attempt's aborts
+            #: are kept as evidence under their own key, so no recompute is
+            #: started for refusals that were already re-decided
+            pa = list(report.get("presend_aborted") or ())
+            report["presend_aborted_redecided"] = pa[rd["n0"]:]
+            report["presend_aborted"] = pa[:rd["n0"]]
+            if not report["presend_aborted"]:
+                del report["presend_aborted"]
 
     def own_exposure_cap(self) -> Decimal:
         """The controller's own gross exposure ceiling: `Params.max_exposure_usd`
