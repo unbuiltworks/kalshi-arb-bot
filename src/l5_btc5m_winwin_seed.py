@@ -397,9 +397,28 @@ def replenish_clip(lo, hi, cfg, env=None):
     return c(lo), c(hi)
 
 
+#: L5_BTC5M_LADDER_RUNG_SCALE = "ON" (exactly; DEFAULT OFF): under the SIZE-SCALED stage with SIZE_LOTS_ENV
+#: unset, the cheap ladder's rung_qty / min_rung_qty are scaled by the established opening in contracts, as
+#: accum_lot and replenish_clip already are (0.12 / 0.05 -> 0.60 / 0.25 at five contracts). Unset, any other
+#: value, a one-contract opening or no scaled stage: the configured rungs exactly. Every limit check (exposure,
+#: imbalance, unmatched, window loss, retention, reservation) still clips or refuses the scaled rungs.
+LADDER_RUNG_SCALE_ENV = "L5_BTC5M_LADDER_RUNG_SCALE"
+
+
+def ladder_rung_scale(env=None) -> bool:
+    return ((os.environ if env is None else env).get(LADDER_RUNG_SCALE_ENV) or "").strip() == "ON"
+
+
 def ladder_rung_qtys(cl, cfg, env=None):
-    """(rung_qty, min_rung_qty) of the cheap ladder: as configured unless SIZE_LOTS_ENV is on."""
+    """(rung_qty, min_rung_qty) of the cheap ladder: as configured unless SIZE_LOTS_ENV is on, or (default off)
+    LADDER_RUNG_SCALE_ENV is ON under the SIZE-SCALED stage, then x the established opening in contracts."""
     sl = size_lots(env)
+    if sl is None and ladder_rung_scale(env):
+        k = scaled_factor(cfg, env)
+        if k is not None and k != 1:
+            c = lambda x: max(D("0.01"), (x * k).quantize(D("0.01"), rounding="ROUND_DOWN"))   # noqa: E731
+            hi = c(cl["rung_qty"])
+            return hi, min(hi, c(cl["min_rung_qty"]))
     if sl in (None, INVALID):
         return cl["rung_qty"], cl["min_rung_qty"]
     hi = _lot(sl["rung_frac"], cfg, env)
