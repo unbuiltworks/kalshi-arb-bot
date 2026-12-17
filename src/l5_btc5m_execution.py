@@ -3195,6 +3195,24 @@ def open_keep_partial_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return (env.get(OPEN_KEEP_PARTIAL_ENV) or "").strip() == "ON"
 
 
+#: RESERVATION GROSS/LOSS SPLIT (default OFF; ON only when exactly "ON";
+#: effective only in the SIZE-SCALED stage). (a) `_place` bounds the shared
+#: reservation (gross outlay) by the GROSS caps only (`_recovery_gross_cap`:
+#: stage ceiling, envelope max_aggregate_usd, account cap); loss is bounded
+#: by the existing worst-case checks (`_scaled_loss_fault`, envelope
+#: `may_submit`). (b) A recovery cross that REPLACES light-side resting
+#: orders withdrawn by exact id counts max(their hold, the replacement)
+#: rather than the sum while they may still fill, and nothing is posted
+#: until they are confirmed terminal and the reservation is re-synced to
+#: the ledger; the cross is then checked on the real aggregate.
+RESV_GROSS_LOSS_SPLIT_ENV = "L5_BTC5M_RESV_GROSS_LOSS_SPLIT"
+
+
+def resv_gross_loss_split_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(RESV_GROSS_LOSS_SPLIT_ENV) or "") == "ON"
+
+
 def open_keep_partial(mine: Any, want: Any, qty: Any, pend: Any, state: Any,
                       intended: Any, risk_fn: Any
                       ) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
@@ -5610,6 +5628,13 @@ class Btc5mExecutor:
                                            report["exposure"])
             if _slf is not None:
                 return refuse(_slf[0], client_order_id=coid, detail=_slf[1])
+            if resv_gross_loss_split_on():
+                #: GROSS/LOSS SPLIT (default off): the reservation holds
+                #: gross outlay against the gross caps; loss was bounded
+                #: just above on worst-case settlement loss
+                _gc = self._recovery_gross_cap(_cap, now)
+                report["exposure"]["reservation_gross_cap_usd"] = _s(_gc)
+                _cap = _gc
         if _CPM().any_on():
             #: COMPLETION PRIORITY / EXTEND PROFIT GUARD / PRE-CHECK (each
             #: default OFF; src/l5_btc5m_completion_priority.py). Side-effect
@@ -8791,7 +8816,10 @@ class Btc5mExecutor:
             if not agg.get("ok"):
                 return False, "SHARED_RESERVATION_UNREADABLE"
             add = sum((l_[1] * l_[2] for l_ in legs), ZERO)
-            if agg["usd"] + add > self._recovery_gross_cap(cap_, now):
+            tot_ = self._resv_replacing_total(agg["usd"], add, skip)
+            if tot_ is None:
+                return False, "SHARED_RESERVATION_UNREADABLE"
+            if tot_ > self._recovery_gross_cap(cap_, now):
                 return False, "SHARED_RESERVATION_ROOM"
             return True, None
 
@@ -8882,6 +8910,8 @@ class Btc5mExecutor:
             if len(report["fills"]) != n_fill:
                 #: a fill raced the withdrawal: the gap is re-sized below
                 tr["raced_fill"] = True
+            if not self._resv_sync_after_withdraw(tr):
+                return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
             plan = price()
             tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
             if not plan.get("ok"):
@@ -9142,7 +9172,10 @@ class Btc5mExecutor:
             if not agg.get("ok"):
                 return False, "SHARED_RESERVATION_UNREADABLE"
             add = sum((l_[1] * l_[2] for l_ in legs), ZERO)
-            if agg["usd"] + add > self._recovery_gross_cap(cap_, now):
+            tot_ = self._resv_replacing_total(agg["usd"], add, skip)
+            if tot_ is None:
+                return False, "SHARED_RESERVATION_UNREADABLE"
+            if tot_ > self._recovery_gross_cap(cap_, now):
                 return False, "SHARED_RESERVATION_ROOM"
             return True, None
 
@@ -9210,6 +9243,8 @@ class Btc5mExecutor:
             if len(report["fills"]) != n_fill:
                 tr["raced_fill"] = True
             skip.clear()
+            if not self._resv_sync_after_withdraw(tr):
+                return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
             plan = price()
             tr["plan"] = strip(plan)
             if not plan.get("ok"):
@@ -11245,6 +11280,52 @@ class Btc5mExecutor:
                 spent += TO.recovery_charge(qe, heavy_avg, px, coef,
                                             venue_fee)
         return {"spent_usd": spent, "working_light_qty": work}
+
+    def _resv_replacing_total(self, agg_usd: Any, add: Any,
+                              withdrawn: Any) -> Optional[Decimal]:
+        """Reservation aggregate after a recovery cross of `add` that
+        REPLACES the light-side orders `withdrawn` (exact ids, cancelled and
+        confirmed terminal before any POST).
+
+        Off (or unscaled): agg + add, exactly as before. On: the holds of
+        withdrawn orders that MAY STILL FILL count as max(their hold, add),
+        never less than either -- they are not netted away. Orders already
+        terminal are not special-cased (their holds are whatever the last
+        sync left). None when the reservation cannot be read."""
+        if not (resv_gross_loss_split_on() and self.size_scaled()):
+            return agg_usd + add
+        ids = [c for c in (withdrawn or ())
+               if (self._ledger["orders"].get(c) or {}).get("state") in OPEN]
+        if not ids:
+            return agg_usd + add
+        snap = RESV.snapshot()
+        if not snap.get("ok"):
+            return None
+        w = ZERO
+        for c in ids:
+            h = snap["holds"].get(c)
+            if h is None or h.get("lane") != STRATEGY:
+                continue
+            u = _dec(h.get("usd"))
+            if u is None:
+                return None
+            w += u
+        return agg_usd - w + max(w, add)
+
+    def _resv_sync_after_withdraw(self, tr: Dict[str, Any]) -> bool:
+        """GROSS/LOSS SPLIT only: after light-side orders are CONFIRMED
+        terminal, bring the shared reservation to the ledger before the
+        cross is re-priced, so it is checked on real holds. True (no-op)
+        when off; False (nothing crosses this step) on a failed sync."""
+        if not (resv_gross_loss_split_on() and self.size_scaled()):
+            return True
+        try:
+            r = self.sync_reservation()
+        except Exception as exc:                               # noqa: BLE001
+            r = {"ok": False, "reason": type(exc).__name__}
+        ok = bool(isinstance(r, Mapping) and r.get("ok"))
+        tr["resv_sync_after_withdraw"] = ok
+        return ok
 
     def _recovery_gross_cap(self, cap: Any,
                             now: Optional[dt.datetime]) -> Any:
