@@ -3203,6 +3203,59 @@ def presend_book_fault(side: Any, price: Any, decision_book: Any,
 OPEN_SIBLING_RESYNC_ENV = "L5_BTC5M_OPEN_SIBLING_RESYNC"
 
 
+#: RECOVERY DEADLINE FROM THE OPENING'S DURABLE PLACEMENT (default OFF;
+#: exactly "ON"). Root cause it corrects: the opening recovery's deadline
+#: (`min(t0 + fallback_deadline_s, ladder_until_s)`) took t0 from the
+#: telemetry stamp `mh_placed_t`, which only `_mh_tag` writes and only M's
+#: report path (`_mh_report`, M on) calls. The SEED controller's opening
+#: rows (M off, L5_BTC5M_WW_OPEN_TAKER_RECOVERY) are never stamped, so t0
+#: fell back to ZERO and the deadline became the bare 120 s (live 15:15Z:
+#: opening placed ~97.7 s, heavy fill ~104.6 s, logged deadline_s "120").
+#: ON: t0 is the earliest opening row's `created_at` -- the time written to
+#: the fsync'd ledger row immediately before the venue POST, reloaded with
+#: it on restart -- relative to the slug's window start. A missing,
+#: unparseable, out-of-window, uncertain or unacknowledged opening row
+#: FAILS CLOSED (no cross, named reason); never 0, never "now". The
+#: absolute cutoff (ladder_until_s) still binds; no trigger, retry or limit
+#: changes.
+RECOVERY_DEADLINE_ENV = "L5_BTC5M_RECOVERY_DEADLINE_FROM_PLACEMENT"
+
+
+def recovery_deadline_from_placement_on(
+        env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(RECOVERY_DEADLINE_ENV) or "") == "ON"
+
+
+def opening_placed_t0(market: Any, rows: Any, opening: Any):
+    """(t0, None) or (None, reason): the window-relative placement time of
+    the earliest opening order, from its durable ledger row. Pure."""
+    ws = HX.slug_window_start(market)
+    if ws is None:
+        return None, "WINDOW_START_UNREADABLE"
+    ts = []
+    for c_, r in rows:
+        if c_ not in opening:
+            continue
+        st = r.get("state")
+        if st == UNCERTAIN:
+            return None, "OPENING_ORDER_UNCERTAIN"
+        if not r.get("venue_order_id"):
+            if st == CANCELLED and (_dec(r.get("filled_qty")) or ZERO) <= 0:
+                continue        # a refused/never-live submission
+            return None, "OPENING_ORDER_UNACKNOWLEDGED"
+        made = _parse_utc(r.get("created_at"))
+        if made is None:
+            return None, "PLACEMENT_TIME_MISSING"
+        x = D(str((made - ws).total_seconds()))
+        if x < 0 or x > 300:
+            return None, "PLACEMENT_TIME_OUT_OF_WINDOW"
+        ts.append(x)
+    if not ts:
+        return None, "PLACEMENT_TIME_MISSING"
+    return min(ts).quantize(D("0.1")), None
+
+
 def open_sibling_resync_on(env: Optional[Mapping[str, str]] = None) -> bool:
     env = os.environ if env is None else env
     return (env.get(OPEN_SIBLING_RESYNC_ENV) or "").strip() == "ON"
@@ -5204,7 +5257,15 @@ class Btc5mExecutor:
         if not isinstance(mcfg, dict):
             return False
         rows = self._taker_open_rows(market)
-        if mcfg.get("open_states"):
+        if mcfg.get("open_states") and recovery_deadline_from_placement_on():
+            _t0, _why = opening_placed_t0(market, rows, {
+                c_ for c_, r in rows
+                if r.get("reason") == WW.REASON and r.get("open_pair")})
+            if _t0 is None:
+                return False
+            dl = min(_t0 + D(mcfg["fallback_deadline_s"]),
+                     D(mcfg["ladder_until_s"]))
+        elif mcfg.get("open_states"):
             _pt = [_dec(r.get("mh_placed_t")) for _c, r in rows
                    if r.get("reason") == WW.REASON and r.get("open_pair")
                    and r.get("mh_placed_t") is not None]
@@ -8752,7 +8813,20 @@ class Btc5mExecutor:
         t = _dec(t_in_window_s)
         if t is None or t < 0:
             return out("REFUSED:WINDOW_TIME_UNREADABLE")
-        if mcfg.get("open_states"):
+        if mcfg.get("open_states") and recovery_deadline_from_placement_on():
+            #: the opening's DURABLE placement time (fail closed if absent)
+            _t0, _why = opening_placed_t0(market, rows, opening)
+            tr["deadline_source"] = "LEDGER_CREATED_AT"
+            if _t0 is None:
+                tr["deadline_s"] = None
+                return out("HANDED_OVER:DEADLINE_UNKNOWN:%s" % _why)
+            tr["placed_t_s"] = _s(_t0)
+            _dl = min(_t0 + D(mcfg["fallback_deadline_s"]),
+                      D(mcfg["ladder_until_s"]))
+            tr["deadline_s"] = _s(_dl)
+            if t > _dl:
+                return out("HANDED_OVER:PAST_DEADLINE")
+        elif mcfg.get("open_states"):
             #: deadline from the opening's own placement, never past the
             #: window's add cutoff
             _pt = [_dec(r.get("mh_placed_t")) for c_, r in rows
