@@ -1074,3 +1074,10 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - Parity (simulated venue, 40 scenarios incl. recorded 0050z/0115z/0140z): identical send/cancel/inventory/payoff vs c7559a12 with patient switches (+BOUNDARY_STOP, OPEN_ATTRIBUTION, ACCUM_SPLIT_LOG). OPEN_KEEP_PARTIAL=ON changes only partially filled openings (keeps resting opening rows).
 - Limits vs patient: contracts 0.5→1 (strict); unmatched 0.40→0.80; window loss 0.50→0.80; daily 5.00→4.00; campaign 2.00, exposure 2.00, side 1.20, taker allowance 0.08 / pair cap 1.15, consecutive stop 3 / 0.15 unchanged; 6 windows.
 - Draft package for 01:45Z: readiness READY, no blockers. Full regression running (first attempt invalidated by a full scratch disk). Earliest start with sequential checks: 02:00Z. Not approved.
+
+## 2026-12-17 04:45Z — p1x6-0315z result, selling verdict, five-contract status
+
+- **btc5m-p1x6-20261217-0315z on dd6c287d (venue-settled): −$0.0819.** 0315z −0.2600 (stranded UP opening @0.26), 0320z +0.0549 (fee 0.02), 0325z 0, 0330z 0, 0335z +0.1232, 0340z 0 (opening refused, no two-sided quote). Clean boundary stop 03:45:24Z outside a window; lane disarmed (MONITOR, can_submit false); watchdog open_orders 0, nothing submitted after 03:45Z expiry.
+- Both one-contract campaigns combined: −$0.0773 settled. All 5 two-sided windows positive (+$0.5027); both losses are stranded openings (−0.32, −0.26). Diagnosis of stranded openings from actual fills: in progress.
+- **Sell appreciated inventory then replenish (MODELED, not realized):** refuted on venue-settled Friday tape — all 36 cells worse than hold (−0.02 to −0.175/contract), worst-case floor lower in every cell. Evidence: `dev/l5-btc5m-sell-study` 4d1d28654 (`SELL_REPLENISH.md`). Not to be integrated; decisive test would need deeper books, trade feed and ~300 settled windows.
+- **Five contracts with accumulation (option 2):** engineering on `dev/l5-btc5m-p5-accum2` (in progress). 2033a4a5 deployment HELD (superseded). Approval package pending: no deploy, arming or limit change requested yet.
