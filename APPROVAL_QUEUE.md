@@ -1,5 +1,17 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-17 12:50Z) — btc5m-p5x6-20261217-1000z COMPLETE (−$0.5020 venue-settled); lane DISARMED on fb7f535a (MONITOR, can_submit false, verified 12:41Z); watchdog 0 open orders; Sports locked
+
+- Windows (settled): 1000z +0.5552, 1005z 0, 1010z +0.3572, 1015z +0.4356, 1020z 0, 1025z −1.85 (5 DOWN stranded @0.37). No fees.
+- 10:25Z root cause: at 10:25:52 full taker completion (UP @0.68, $0.074/ct incl. fee) was within the $0.40 allowance and the 1.15 ceiling but refused WINDOW_RISK/SHARED_RESERVATION_ROOM — the legacy gross `agg+add > cap` check in the three recovery `risk_ok` functions still runs after `_scaled_loss_fault`. Every later tick failed the per-contract price gate (ask 0.71–0.84, then one-sided 0.99).
+- Recovery is all-or-nothing (`plan_light` prices exactly the gap); its dollar loss counts the sunk held leg, so a partial buy can never pass when full fails. The per-contract marginal gate is size-independent, so partial recovery only helps where room/depth/gross binds (10:25:52 only, across the three regression strands 0145z, 0315z, 1025z).
+- Accumulation stayed small because cheap-ladder rung_qty (0.12) is not scaled by the opening size.
+- Sell == buy-opposite on PMUS (same order); economics identical; sell unwind plan is default-off and not integrated.
+
+### Pending owner decision (offline only, no deploy/arm)
+1. Build on a new branch from fb7f535a: (a) skip the gross comparison in scaled-stage recovery `risk_ok` after the worst-case check passes; (b) partial-quantity recovery priced on marginal pair cost, replanned each tick; (c) regression tests for 0145z/0315z/1025z plus unchanged profitable-window golden.
+2. Opening increments (1 → 5 per side, stop after a strand): measure in disarmed shadow; not provable offline.
+
 ## Update (2026-12-17 03:25Z) — btc5m-p1x6-20261217-0315z ARMED on dd6c287d (owner-approved, 03:15–03:45Z, running); five-contract package awaiting owner decision; Sports locked
 
 - 0315z arming: the watchdog hard expiry is 03:45Z and passed its pre-arm check (ARM_OK). Headroom check ARM_OK at $4.56. Preflight PASSED at 03:15:04Z with no readiness blockers and transport armed.
