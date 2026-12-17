@@ -8804,8 +8804,10 @@ class Btc5mExecutor:
             gap = (qq[h] - qq[lt]).quantize(CENT, rounding=ROUND_DOWN)
             if gap < MIN_QTY:
                 return {"ok": False, "why": "NO_GAP"}
-            _vr = bool(mcfg.get("seed_open_recovery") and os.environ.get(
-                WW_OPEN_TAKER_FEE_ROUNDING_ENV) == "VENUE")
+            _vrkw = ({"venue_rounding": True}
+                     if mcfg.get("seed_open_recovery") and os.environ.get(
+                         WW_OPEN_TAKER_FEE_ROUNDING_ENV) == "VENUE" else {})
+            _vr = bool(_vrkw)
             if self.size_scaled() and TO.partial_recovery_on():
                 #: PARTIAL RECOVERY (size-scaled stage only): the largest
                 #: quantity whose MARGINAL pair passes, against the opening's
@@ -8823,7 +8825,7 @@ class Btc5mExecutor:
                     haircut=TAKER_DEPTH_HAIRCUT, min_qty=MIN_QTY,
                     risk_ok=risk_ok, spent_usd=_sp["spent_usd"],
                     working_light_qty=_sp["working_light_qty"],
-                    venue_rounding=_vr)
+                    **_vrkw)
             return TO.plan_light(
                 book=bk, cfg=fcfg, light=lt, gap=gap,
                 heavy_avg=inv_[h]["cost"] / qq[h],
@@ -8831,7 +8833,7 @@ class Btc5mExecutor:
                 matched_after=qq[h], room_usd=room, coef=coef,
                 slip_ticks=taker_slippage_ticks(),
                 haircut=TAKER_DEPTH_HAIRCUT, risk_ok=risk_ok,
-                **({"venue_rounding": True} if _vr else {}))
+                **_vrkw)
 
         plan = price()
         tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
@@ -11205,7 +11207,7 @@ class Btc5mExecutor:
         return size_scaled_stage()
 
     def _recovery_spent(self, market: str, light: str, heavy_avg: Decimal,
-                        coef: Decimal, venue_rounding: bool,
+                        coef: Decimal, venue_fee: bool,
                         reasons: Any, skip: Any = ()) -> Dict[str, Any]:
         """PARTIAL RECOVERY BOOKKEEPING (size-scaled stage), derived from the
         durable ledger so it never resets across partial fills, retries or a
@@ -11241,7 +11243,7 @@ class Btc5mExecutor:
             qe = q_ if live else f_
             if qe > 0:
                 spent += TO.recovery_charge(qe, heavy_avg, px, coef,
-                                            venue_rounding)
+                                            venue_fee)
         return {"spent_usd": spent, "working_light_qty": work}
 
     def _recovery_gross_cap(self, cap: Any,
