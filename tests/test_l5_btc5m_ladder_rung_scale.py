@@ -138,10 +138,17 @@ def dip_rev(t):
 PATHS = {"oscillating": E.oscillating, "deep": deep, "saw": saw, "dip_rev": dip_rev, "one_way": E.one_way}
 
 
-def run(tmp_path, mp, path, scale, settle_px="1"):
+def run(tmp_path, mp, path, scale, settle_px="1", adaptive=False):
     """One session; records every cheap-ladder evaluation: (t, why, rung_qty, n rungs, |UP-DOWN| before
-    the step, opening established) and which existing check refused a larger rung size."""
+    the step, opening established) and which existing check refused a larger rung size. These lifecycles
+    assume the FULL five-contract opening: ADAPTIVE_OPEN_ENV is cleared unless `adaptive` (then ON)."""
     env = {WW.CHEAP_LADDER_ENV: "ON"}
+    if adaptive:
+        env[WW.ADAPTIVE_OPEN_ENV] = "ON"
+    else:
+        mp.delenv(WW.ADAPTIVE_OPEN_ENV, raising=False)
+    if hasattr(WW, "adaptive_reset"):
+        WW.adaptive_reset()
     if scale:
         env[WW.LADDER_RUNG_SCALE_ENV] = "ON"
     else:
@@ -274,3 +281,33 @@ def test_complements_keep_pace_imbalance_trajectory(tmp_path, monkeypatch):
         assert max(traj) <= D("2.40")          # at most 4 x 0.60 rungs ahead of the pairing side
     print("\n[imbalance] max post-opening |UP-DOWN| and end residual:", {k: tuple(map(str, v))
                                                                        for k, v in worst.items()})
+
+
+# ------------------------------------------------------------------ with ADAPTIVE opening size also ON
+def test_adaptive_on_deep_rungs_scaled_from_five_and_bounded(tmp_path, monkeypatch):
+    """Adaptive ON, a path where the opening establishes: the rung logic runs at 0.60 / 0.25 and every
+    limit still binds."""
+    seen, real = [], WW.ladder_rung_qtys
+    monkeypatch.setattr(WW, "ladder_rung_qtys", lambda cl, cfg, env=None: seen.append(real(cl, cfg, env))
+                        or seen[-1])
+    sim, rep, rec = run(tmp_path, monkeypatch, "deep", True, adaptive=True)
+    s = summary(sim, rep, rec)
+    assert seen and set(seen) == {(D("0.60"), D("0.25"))}                 # configured upper bound
+    assert [p for p in s["rungs"] if p["qty"] == D("0.60")]
+    assert all(p["qty"] <= D("0.60") for p in s["rungs"])               # clipped below by the limits
+    assert_limits(s)
+    assert rep["settlement"]["settled"] is True
+
+
+def test_adaptive_on_saw_opening_never_established_in_time(tmp_path, monkeypatch):
+    """Why the saw lifecycle has no rungs with adaptive ON (a scenario difference, not a ladder defect):
+    the full five is refused at t 0 only by the quantity bounds, so adaptive opens 4.28 at 0.70/0.20; the
+    DOWN leg pairs only near the late phase, so every ladder evaluation before the cutoff is
+    OPENING_NOT_ESTABLISHED. Rungs, when evaluated, would scale from five (scaling_target)."""
+    sim, rep, rec = run(tmp_path, monkeypatch, "saw", True, adaptive=True)
+    pl = E.placed(sim)
+    assert {(p["kind"], p["qty"]) for p in pl if p["t"] == 0} == {("OPEN_2S", D("4.28"))}
+    assert rec and {r["why"] for r in rec} <= {"OPENING_NOT_ESTABLISHED", "LATE_PHASE"}
+    assert not [p for p in pl if p["kind"] == "LADDER_RUNG"]
+    assert WW.scaling_target(WW.config()) == D("5")
+    assert_limits(summary(sim, rep, rec))

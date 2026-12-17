@@ -49,6 +49,7 @@ def test_submitted_quantity_equals_the_chosen_adaptive_quantity(tmp_path, monkey
 
 
 def test_flag_off_same_path_sends_nothing(tmp_path, monkeypatch):
+    monkeypatch.delenv(WW.ADAPTIVE_OPEN_ENV, raising=False)              # the test's premise: flag OFF
     sim = _run(tmp_path, monkeypatch, {WW.OPEN_QTY_STRICT_ENV: "ON"})
     assert sim.venue.sent == []
 

@@ -139,10 +139,16 @@ def test_other_taker_paths_keep_the_strict_check():
     import inspect
     src = inspect.getsource(X)
     #: only the fallback step (seed recovery) passes the flag, and only
-    #: from its own seed_open_recovery term
-    assert src.count("own_expired_ok=") == 1
-    assert 'own_expired_ok=bool(mcfg.get("seed_open_recovery"))' in src
-    assert src.count("self._taker_open_residual(market)") == 3
+    #: from its own seed_open_recovery term: once before the cross and,
+    #: with the reservation split (L5_BTC5M_RESV_GROSS_LOSS_SPLIT, 3a1ff5b4),
+    #: once more in the same step's re-check after the withdraw
+    n = src.count("own_expired_ok=")
+    assert n == 2
+    assert src.count(
+        'own_expired_ok=bool(mcfg.get("seed_open_recovery"))') == n
+    #: strict (no own_expired_ok) calls: 3 on d42b1a57 + 1 in the reservation
+    #: split change (3a1ff5b4; it fails on that branch alone without this)
+    assert src.count("self._taker_open_residual(market)") == 4
 
 
 # ------------------------------------------------- consecutive-window replays
