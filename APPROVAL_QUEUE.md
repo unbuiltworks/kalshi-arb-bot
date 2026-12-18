@@ -1301,3 +1301,8 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - 24 windows; campaign loss halt $0.70 (unchanged); stage 0.5x24 (per-window/side/exposure/unmatched limits unchanged).
 - Admission preflight PASS (headroom 1.0522), offline readiness READY for both.
 - Opening-lock reconciliation (venue avgPx): 12 windows opening locks +0.440, settled +0.2918; post-opening activity −0.148.
+
+## 2026-12-18 R10b 24-window campaign — ARMED (fallback)
+- Primary 2105z invalidated (never applied; worker restart left no safe buffer). Fallback btc5m-r10b-20261218-2120z applied.
+- Watchdog expiry 23:20Z (sweep healthy, 0 open orders). Lane deployment SUCCESS 20:50:41Z; PREARM_WATCHDOG ARM_OK, PREARM_HEADROOM ARM_OK (1.0522), L5_BTC5M_ARM armed:true 20:50:40Z.
+- Campaign 21:20–23:20Z, 24 windows, $0.70 campaign loss halt; all strategy/limits unchanged. Disarm scheduled 23:21Z.
