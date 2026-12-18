@@ -3227,6 +3227,23 @@ def recovery_deadline_from_placement_on(
     return (env.get(RECOVERY_DEADLINE_ENV) or "") == "ON"
 
 
+#: RACED-FILL RECOVERY (default off; exact spelling ON only). A fill found
+#: while cancelling (`raced`) makes THAT decision's placements stale, and
+#: they stay refused. The opening-recovery fallback step does not use the
+#: stale decision: it re-derives inventory, resting orders and the book from
+#: the ledger the cancel just booked the fill into, and every cost, cap,
+#: reservation and cancel check in it is unchanged. Without this switch the
+#: step is skipped and recovery waits for the next step (23:30Z, 17 Dec:
+#: fill booked at t=8.0 s, first recovery evaluation t=19.5 s).
+RACED_FILL_RECOVERY_ENV = "L5_BTC5M_RACED_FILL_RECOVERY"
+
+
+def raced_fill_recovery_on(
+        env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(RACED_FILL_RECOVERY_ENV) or "") == "ON"
+
+
 def opening_placed_t0(market: Any, rows: Any, opening: Any):
     """(t0, None) or (None, reason): the window-relative placement time of
     the earliest opening order, from its durable ledger row. Pure."""
@@ -6988,10 +7005,13 @@ class Btc5mExecutor:
                         "outcome": "REFUSED:ERROR:%s" % type(exc).__name__}
         if (not _mh_on and os.environ.get(WW_OPEN_TAKER_ENV) == "ON"
                 and (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON"
-                and not raced and decision["action"] != C.DISABLED
+                and (not raced or raced_fill_recovery_on())
+                and decision["action"] != C.DISABLED
                 and getattr(self, "_campaign_terminal", None) is None):
             #: SEED-controller opening recovery (default OFF): M's existing
             #: fallback step on the seed's own two-sided opening
+            if raced:
+                report["raced_fill_recovery"] = True
             try:
                 _to_hold = bool(self._mh_fallback_step(
                     market, now, t_in_window_s, report,
