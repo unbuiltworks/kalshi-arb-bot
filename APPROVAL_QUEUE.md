@@ -1218,3 +1218,11 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - 8138231e deployed disarmed 05:04Z; campaign btc5m-p5x-20261218-0530z armed 05:11Z (headroom/watchdog ARM_OK, expiry 06:00Z). Expansion reserve confirmed active live (reserve RETAIN_BUDGET, expansion room 2.00/side). Settled so far: 0530 −0.75 (dead opening leg), 0535 +0.004 (Win-Win 2.2/2.2).
 - Finding: every loss tonight started with a failed or late opening leg; every two-sided window was profitable. Opening completion is the primary engineering priority (owner, 05:4xZ).
 - Offline candidates (local, not pushed, not approved): seed immediate recovery ba39000aa/da063ee5b — FAILED validation (worst window −0.13), parked. Ladder repair floor 1807759de — kept disabled (weak evidence). Own-fill wake during pending cancel 7ddc9a37d (L5_BTC5M_OWN_FILL_WAKE_CANCEL_EVENT) — full regression running. Opening-method comparison and market-making repo review in progress.
+
+## 2026-12-18 07:45Z — p5x campaign closed (hourly check-in)
+
+- Campaign btc5m-p5x-20261218-0530z (release 8138231e) expired 06:00Z; lane self-disarmed (RESIDENT_DISARMED, ENVELOPE_EXPIRED, can_submit false). Explicit disarm variable delta still to be applied in the main session.
+- Per-window settlement: 0530 −0.75, 0535 +0.004, 0540 +0.107, 0545 +0.072, 0550 −0.37, 0555 Win-Win floor +0.09 (venue credit pending). Venue-settled total −0.937; with 0555 ≈ −0.85. Not profitable.
+- No 1→3 progressive expansion order observed; extra inventory came from 0.6-ct ladder rungs (rung cap) and completions.
+- Candidates (local, not pushed, not approved): opening touch cap 1e9606dee; own-fill-wake-through-cancel 7ddc9a37d (full regression: no new failures vs 8138231e); pivot trigger 5cc1c808c (default-off; earlier opening recovery within existing taker limits — needs owner approval as taker use).
+- Pending owner decision: integrated package of the above on 8138231e for a bounded probe.
