@@ -4975,6 +4975,52 @@ def own_fill_wake_on() -> bool:
     return (os.getenv(OWN_FILL_WAKE_ENV) or "").strip() == "ON"
 
 
+#: L5_BTC5M_OWN_FILL_WAKE_CANCEL_EVENT (DEFAULT OFF, exact spelling ON, and
+#: only with L5_BTC5M_OWN_FILL_WAKE=ON). Measured 2026-12-18 04:40Z: a
+#: CANCEL_TO_REPRICE was requested at t=20.2 s, the other opening leg filled
+#: at t=27.8 s, and nothing reconciled until t=31.7 s (fill->decision
+#: 4.6 s; the cancel's "confirm" of 10.3 s was only the next step's poll):
+#: every own-fill hint is DROPPED while any cancel of ours is pending.
+#: With this flag, and only when the private stream has delivered an order
+#: update naming EVERY order whose cancel is pending, received after the
+#: last reconciliation step began (so after that step's cancel request
+#: could have been sent), the CANCEL_PENDING refusal no longer applies.
+#: The early step it allows is the ordinary reconciliation step -- the
+#: same code that already runs at the deadline with a cancel pending: its
+#: poll reads the venue, books any fill and the cancel's terminal state;
+#: the event itself books nothing. Every other refusal (UNCERTAIN order,
+#: no venue id, foreign event, halted/unreadable ledger, last interval,
+#: step cap, MIN_GAP, interval used, repayment) and every request budget
+#: is unchanged. No order operation is added or made concurrent.
+OWN_FILL_CANCEL_EVENT_ENV = "L5_BTC5M_OWN_FILL_WAKE_CANCEL_EVENT"
+
+
+def own_fill_cancel_event_on() -> bool:
+    """Exact spelling ON, with L5_BTC5M_OWN_FILL_WAKE=ON. Else nothing."""
+    return (own_fill_wake_on() and
+            (os.getenv(OWN_FILL_CANCEL_EVENT_ENV) or "").strip() == "ON")
+
+
+def own_fill_cancel_event_ready(sess, st: Mapping[str, Any],
+                                rows: List[Mapping[str, Any]]) -> bool:
+    """Flag on, and an order update received since the last reconciliation
+    step began names every order of ours whose cancel is pending. In-process;
+    no request. Any doubt (no venue id, unreadable events): False."""
+    if not own_fill_cancel_event_on():
+        return False
+    pend = [r for r in rows if r.get("cancel_requested")]
+    vids = {r.get("venue_order_id") for r in pend}
+    if not pend or None in vids or "" in vids:
+        return False
+    try:
+        events = list(vars(sess).get("_wake_order_events") or ())
+        mark = int(st.get("events_marked") or 0)
+        named = {ev[0] for ev in events[mark:]}
+    except (TypeError, ValueError, IndexError):
+        return False
+    return vids <= named
+
+
 def own_fill_repay_on() -> bool:
     """Exact spelling ON, and only with own-fill wake itself ON."""
     return (own_fill_wake_on()
@@ -5207,7 +5253,8 @@ def own_fill_refusal(sess, st: Dict[str, Any], now: float
            for r in rows):
         return "ORDER_STATE_UNKNOWN", False
     if any(r.get("cancel_requested") for r in rows):
-        return "CANCEL_PENDING", False
+        if not own_fill_cancel_event_ready(sess, st, rows):
+            return "CANCEL_PENDING", False
     if not st["deadline_is_step"]:
         return "LAST_INTERVAL", False
     if fl["steps"] >= fl["cfg"]["max_early_steps"]:
