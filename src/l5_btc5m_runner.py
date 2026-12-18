@@ -3155,12 +3155,18 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
         _ch = _dec(_cv.get("lifetime_headroom_usd"))
         if _ch is None:
             return no("CONSERVATIVE_LIFETIME:FIGURE_UNREADABLE", **out)
-        #: this lane's own settled losses the account ledger (and so the
-        #: snapshot built from it) does not yet hold are deducted, as the
-        #: legacy lifetime figure adds them (`life_add` <= 0; can only lower)
+        #: NO EXTRA DEDUCTION (R10b). This lane's own settled losses the
+        #: account ledger lacks (`life_add`) cannot be told apart, from the
+        #: fields the snapshot publishes, from those its unresolved reserve
+        #: already holds at their worst case (the snapshot exposes no
+        #: per-market reserve rows), so deducting them here could count the
+        #: same loss twice. They stay deducted from the venue figure above
+        #: (the room is the min of both), they are reported, and the
+        #: invariant campaign loss cap <= conservative headroom is enforced
+        #: before arming (scripts/l5_btc5m_admission_preflight.py).
         if life_add < 0:
-            out["conservative_lifetime_own_losses_deducted_usd"] = str(life_add)
-            _ch = _ch + life_add
+            out["conservative_lifetime_own_losses_not_in_ledger_usd"] = \
+                str(life_add)
         out["conservative_lifetime_headroom_usd"] = str(_ch)
         if _ch <= 0:
             return no("CONSERVATIVE_LIFETIME:NO_HEADROOM", **out)

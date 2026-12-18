@@ -63,18 +63,28 @@ def test_conservative_larger_venue_binds(monkeypatch):
     assert got["ok"] and D(got["loss_room_usd"]) == D("0.70")
 
 
-def test_own_losses_not_in_ledger_deducted_only_when_on(monkeypatch):
+def test_own_losses_not_in_ledger_are_not_double_counted(monkeypatch):
+    """R10b: the snapshot's unresolved reserve may already hold an own loss
+    the ledger lacks (no per-market rows to tell): no extra deduction; the
+    loss still lowers the venue figure, and is reported."""
     doc = _doc(realized="-101.0", ceiling="102")
     on = _risk(monkeypatch, doc, own=D("-0.30"))
     assert on["ok"], on
-    assert D(on["conservative_lifetime_own_losses_deducted_usd"]) == D("-0.30")
-    assert D(on["loss_room_usd"]) == D("0.70")
+    assert "conservative_lifetime_own_losses_deducted_usd" not in on
+    assert D(on["conservative_lifetime_own_losses_not_in_ledger_usd"]) \
+        == D("-0.30")
+    assert D(on["conservative_lifetime_headroom_usd"]) == D("1.0")
+    assert D(on["loss_room_usd"]) == D("1.0")
     off = _risk(monkeypatch, doc, flag=None, own=D("-0.30"))
-    assert "conservative_lifetime_own_losses_deducted_usd" not in off
-    # deducting to zero refuses
-    gone = _risk(monkeypatch, _doc(realized="-101.7", ceiling="102"),
+    assert "conservative_lifetime_own_losses_not_in_ledger_usd" not in off
+    # the venue figure still carries the own loss: venue room 82-81.3-0.3
+    tight = _risk(monkeypatch, _doc(venue_ceiling="82", realized="-50",
+                                    ceiling="102"), own=D("-0.30"))
+    assert tight["ok"] and D(tight["loss_room_usd"]) == D("0.40")
+    # exhausted conservative headroom still refuses (fail closed)
+    gone = _risk(monkeypatch, _doc(realized="-102.0", ceiling="102"),
                  own=D("-0.30"))
-    assert gone["ok"] is False and "NO_HEADROOM" in gone["reason"]
+    assert gone["ok"] is False and "CONSERVATIVE_LIFETIME" in gone["reason"]
 
 
 def _ex(room, inv, rest):
