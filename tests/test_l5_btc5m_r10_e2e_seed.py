@@ -15,7 +15,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from src import l5_btc5m_admission_check as A
+from tests import l5_btc5m_admission_check as A
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LANE = A.load_lane(os.path.join(HERE, "fixtures", "l5_btc5m_base70_1600_lane_vars.json"))

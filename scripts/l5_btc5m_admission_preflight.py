@@ -2,7 +2,7 @@
 """BTC5m ADMISSION PREFLIGHT (offline; reads nothing live, arms nothing, changes nothing).
 
 Drives the production runner / executor / Win-Win seed with a lane variable set against a simulated venue and
-a fake account record (src/l5_btc5m_admission_check) and exits NONZERO unless the strategy can, through every
+a fake account record (tests/l5_btc5m_admission_check) and exits NONZERO unless the strategy can, through every
 admission gate up to the venue POST: (a) place both opening orders, (b) recover a stranded opening (taker
 recovery within the allowance), (c) accumulate the falling side, (d) buy the complement, (e) pivot/rebalance
 on a reversal, (f) keep accumulating after rebalancing -- with no shared-reservation refusal of its own
@@ -22,7 +22,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from src import l5_btc5m_admission_check as A  # noqa: E402
+from tests import l5_btc5m_admission_check as A  # noqa: E402
 
 
 def main(argv=None) -> int:

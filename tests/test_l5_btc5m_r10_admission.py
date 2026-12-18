@@ -2,7 +2,7 @@
 
 16:00Z 2026-12-18: base70 (OPEN_QTY 1, campaign cap 0.70) armed and every opening was refused
 OPEN_PAIR_OR_SKIP:SET_PRECHECK:SHARED_RESERVATION (gross 0.90 vs cap 0.70). These tests drive the production
-Session + executor + Win-Win seed (src/l5_btc5m_admission_check) with the lane variable set (fixture copy,
+Session + executor + Win-Win seed (tests/l5_btc5m_admission_check) with the lane variable set (fixture copy,
 nonces neutralized) on a simulated venue and a fake account (conservative headroom 0.7604, venue 20.7)."""
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from src import l5_btc5m_admission_check as A
+from tests import l5_btc5m_admission_check as A
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE = os.path.join(HERE, "fixtures", "l5_btc5m_base70_1600_lane_vars.json")
