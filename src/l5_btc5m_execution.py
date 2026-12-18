@@ -8961,6 +8961,12 @@ class Btc5mExecutor:
             trig = True
             tdoc = dict(tdoc, by_early=True, early_delay_s=_er["delay_s"],
                         early_move_ticks=_er["move_ticks"])
+        _pv = MH.pivot_trigger_on() and _pw is None
+        if not trig and MH.pivot_trigger(_pv, tdoc.get("moved_ticks")):
+            #: WIN-WIN PIVOT (default off): opens the trigger only; every
+            #: cost, risk, reservation and cancel check below is unchanged
+            trig = True
+            tdoc = dict(tdoc, by_pivot=True)
         if _er is not None:
             #: EXECUTION PATH (log only): first fill (window s, as
             #: reconciled), this step, decision wall time; cancel stamps
@@ -9171,6 +9177,8 @@ class Btc5mExecutor:
                     trig2 = True
                 if not trig2 and MH.early_trigger(_er, elapsed,
                                                   _td2.get("moved_ticks")):
+                    trig2 = True
+                if not trig2 and MH.pivot_trigger(_pv, _td2.get("moved_ticks")):
                     trig2 = True
                 tr["trigger_after_withdraw"] = bool(trig2)
                 if not trig2:

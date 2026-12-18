@@ -1537,6 +1537,31 @@ def early_trigger(ecfg: Optional[Mapping[str, int]], elapsed_s: Any, moved_ticks
     return D(ecfg["delay_s"]) <= el < D(ecfg["delay_s"] + ecfg["window_s"])
 
 
+#   L5_BTC5M_PIVOT_TRIGGER          exact "ON" (default off). WIN-WIN PIVOT of a one-legged opening: the opening
+#                                   taker recovery's trigger also opens as soon as the missing leg's resting
+#                                   maker bid is no longer at the touch (light best bid >= 1 tick above it, the
+#                                   same `moved_ticks` `fallback_trigger` reports), instead of only after
+#                                   fb_wait_s / fb_move_ticks. Evidence 2026-12-18 05:30Z: DOWN 1@0.75 filled at
+#                                   t 7.7 s with UP ask 0.26 (plan ok: all-in 1.031, loss 0.031/ct) but the
+#                                   trigger waited (moved 5 < 20, early 6); by t 19 s the plan exceeded 0.08/ct and
+#                                   the window settled -0.75. Opens the trigger ONLY: every cost check (loss per
+#                                   contract, pair all-in ceiling, open-loss allowance), reservation, risk and
+#                                   exact-id cancel check is unchanged, so no taker limit is widened. Not read
+#                                   while the patient maker (OPEN_PATIENT_WAIT_S) is set: patience wins.
+PIVOT_TRIGGER_ENV = "L5_BTC5M_PIVOT_TRIGGER"
+
+
+def pivot_trigger_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    return ((os.environ if env is None else env).get(PIVOT_TRIGGER_ENV) or "") == "ON"
+
+
+def pivot_trigger(on: bool, moved_ticks: Any) -> bool:
+    """Open the recovery trigger because the missing maker leg has lost the touch? Unknown move: False."""
+    if not on or not isinstance(moved_ticks, int) or isinstance(moved_ticks, bool):
+        return False
+    return moved_ticks >= 1
+
+
 def patient_trigger_inputs(cfg: Mapping[str, Any], resting_px: List[D], *, wait_s: Optional[int],
                            move_from_fill: bool, fill_ref_bid: Optional[D]
                            ) -> Tuple[Mapping[str, Any], List[D]]:
