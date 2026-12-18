@@ -1244,3 +1244,8 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Strategy and sizing: Dec 16 19:10 baseline (c7559a12): 1 contract; side/unmatched/window limits 1.20/0.40/0.50; retain budget 0.05; taker max loss 0.08/ct. The R9 strategy flags are off: EXPAND_FILL, PROGRESSIVE_*, ADAPTIVE_OPEN_SIZE, KEEP_VALID_RESTING, TOUCH_TICKS, LADDER_RUNG_SCALE, EARLY_RECOVERY.
 - Kept fixes made after the baseline: own-fill wake (+ through a pending cancel), private order stream, fast cancel confirm, raced-fill recovery, recovery deadline from placement, boundary stop, keep partial, presend redecide, reservation gross-loss split, venue-authoritative ENFORCE, attribution logs.
 - Offline readiness: READY, no blockers. A fresh preflight is required at arming.
+
+## 2026-12-18 15:05Z — 16:00 baseline arm withdrawn; two decisions
+- Armed 14:48Z (preflight ARM_OK), then disarmed 14:50Z and redeployed. Clean boundary stop at 15:00Z; zero orders were placed. Reason: the arming check binds on the conservative ledger figure (lifetime headroom 0.7604), but the in-window check uses the venue-authoritative figure (headroom 20.71). A campaign with a $2.00 loss cap could therefore pass the 0.7604 figure.
+- Proposed: identical package with campaign loss halt 0.70 (btc5m-base70-20261218-1600z). Offline READY. This is a tightening only.
+- 14:10 diagnosis: after the final DOWN fill the window held 1.3 UP / 2.2 DOWN (worst −0.186). The UP complement rested at 0.79 against a 0.88–0.98 book. The loss-reducing joins at 0.87–0.88 would have left both outcomes at about −0.07/−0.08, but they were refused by COMPLETION_LOSS_BUDGET (0.05). That budget counts the absolute locked loss, not the improvement over the current worst case. Crossing was disabled.
