@@ -86,6 +86,50 @@ def improves_worst_case(inv, could, side, px, qty, fee=ZERO) -> bool:
     return C.worst_case_loss_usd(inv2, could) < C.worst_case_loss_usd(inv, could)
 
 
+LOT = D("0.01")
+
+
+def rebalance_qty(inv, could, side, px, qty_max, fee=ZERO,
+                  depth=None) -> Optional[Decimal]:
+    """WHOLE-POSITION REBALANCE: the quantity (LOT granularity, <= qty_max,
+    <= `depth` when given) of `side` at `px` (+fee/ct) that maximises the
+    window's worst settlement outcome over every subset of `could`, or None
+    when no quantity strictly improves it. The other outcome may not be
+    pushed below the new worst case by the purchase itself (no overshoot).
+    The worst loss is a max of convex functions of q, hence convex: its
+    lot-step differences are non-decreasing, so the minimising lot is found
+    by binary search on the sign of the difference."""
+    from src import l5_btc5m_controller as C
+    hi = qty_max if depth is None else min(qty_max, depth)
+    hi = hi.quantize(LOT, rounding=ROUND_DOWN) if hi is not None else ZERO
+    if hi < LOT:
+        return None
+    other = "DOWN" if side == "UP" else "UP"
+
+    def f(k):
+        q_ = LOT * k
+        inv2 = dict(inv)
+        inv2[side] = (inv[side][0] + q_, inv[side][1] + (px + fee) * q_)
+        return C.worst_case_loss_usd(inv2, could)
+
+    #: no overshoot: the other outcome may not fall below this side's
+    n = int(min(hi, inv[other][0] - inv[side][0]) / LOT) \
+        if inv[other][0] > inv[side][0] else 0
+    if n < 1:
+        return None
+    lo, up = 1, n
+    while lo < up:
+        mid = (lo + up) // 2
+        if f(mid + 1) - f(mid) >= 0:
+            up = mid
+        else:
+            lo = mid + 1
+    best = (f(lo), LOT * lo)
+    if not best[0] < f(0):
+        best = None
+    return None if best is None else best[1]
+
+
 def _d(x: Any) -> Optional[Decimal]:
     try:
         return None if x is None or isinstance(x, bool) else D(str(x))
@@ -237,26 +281,46 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
 
     wpr = whole_position_rebalance_on()
     tr["whole_position_rebalance"] = wpr
+    could_wc = could
+    if wpr:
+        #: light-side orders asked to cancel (earlier or in this step) can
+        #: still fill: they count in every worst-case test of the rebalance
+        could_wc = could + [(r["side"], r["price"], r["qty"]) for r in rest
+                            if r["side"] == lt and (r.get("cancel_pending")
+                                                    or r["id"] in cancelled)]
+    _qcache: Dict[Any, Any] = {}
+
+    def qty_at(px):
+        """U, or (rebalance on) the worst-case-maximising quantity at px."""
+        if not wpr:
+            return U
+        if px not in _qcache:
+            _qcache[px] = rebalance_qty(inv, could_wc, lt, px, U)
+        return _qcache[px] if _qcache[px] is not None else U
+
+    def improving(px):
+        return wpr and len(could_wc) <= 11 and \
+            rebalance_qty(inv, could_wc, lt, px, U) is not None
 
     def admissible(px):
+        Q = qty_at(px)
         inv2 = dict(inv)
-        inv2[lt] = (inv[lt][0] + U, inv[lt][1] + px * U)
+        inv2[lt] = (inv[lt][0] + Q, inv[lt][1] + px * Q)
         pay = payoffs(inv2)
         why = None
-        if min(pay.values()) < -budget and not (
-                wpr and improves_worst_case(inv, could, lt, px, U)):
+        if min(pay.values()) < -budget and not improving(px):
             why = "COMPLETION_LOSS_BUDGET"
-        elif len(could) > 11:
+        elif len(could_wc) > 11:
             why = "TOO_MANY_ORDERS"
         else:
-            wc = C.worst_case_loss_usd(inv, could + [(lt, px, U)])
+            wc = C.worst_case_loss_usd(inv, could_wc + [(lt, px, Q)])
             if wl_cap > ZERO and wc > wl_cap:
                 why = "WINDOW_LOSS_CEILING"
             elif room is not None and wc > room:
                 why = "CAMPAIGN_LOSS_ROOM"
             elif cap is not None:
-                exp = inv["UP"][1] + inv["DOWN"][1] + px * U + sum(
-                    (c[1] * c[2] for c in could), ZERO)
+                exp = inv["UP"][1] + inv["DOWN"][1] + px * Q + sum(
+                    (c[1] * c[2] for c in could_wc), ZERO)
                 if exp > cap:
                     why = "EXPOSURE_CAP"
         return why, pay
@@ -267,12 +331,14 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
         if not (TICK <= px < sask) or px > sbid or U <= 0:
             continue
         why, pay = admissible(px)
-        val, fp = scored(px, U)
+        val, fp = scored(px, qty_at(px))
         cand_tr.append({"price": str(px), "rung": fp["rung"],
                         "p_fill": str(_q2(fp["p"])), "ev": str(_q2(val)),
                         "payoff_if_filled": {k: str(_q2(v))
                                              for k, v in pay.items()},
                         "refused": why})
+        if wpr:
+            cand_tr[-1]["qty"] = str(qty_at(px))
         if why is None and (best is None or val > best[0]):
             best = (val, px)
     tr["candidates"] = cand_tr
@@ -294,13 +360,19 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                 be_px = _bp
                 best = (scored(_bp, U)[0], _bp)
                 want = True
-    if wpr and be_px is None and best is not None \
-            and improves_worst_case(inv, could, lt, best[1], U):
-        #: worst-case-improving complement: work it at the touch (JOIN when
-        #: admissible) regardless of the EV/dwell preference for holding
-        be_px = best[1]
-        want = True
-        tr["rebalance"] = {"price": str(be_px), "qty": str(U)}
+    if wpr and be_px is None:
+        #: worst-case-improving complement: work it at the touch (the
+        #: first admissible improving rung, touch first) regardless of the
+        #: EV/dwell preference for holding, sized to maximise the worst case
+        for c in cand_tr:
+            _px = D(c["price"])
+            if c["refused"] is None and improving(_px):
+                be_px = _px
+                best = (scored(_px, qty_at(_px))[0], _px)
+                want = True
+                tr["rebalance"] = {"price": str(be_px),
+                                   "qty": str(qty_at(_px))}
+                break
     tr["ev_reprice"] = None if best is None else str(_q2(best[0]))
 
     if ours:
@@ -356,11 +428,12 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
         tr.update(action="CANCEL_TO_REPRICE", why="CANCEL_FIRST",
                   target=str(best[1]))
     else:
-        o = C._place(lt, best[1], U, AC_REASON)                 # noqa: SLF001
+        _Q = qty_at(best[1])
+        o = C._place(lt, best[1], _Q, AC_REASON)                # noqa: SLF001
         o["strategy"] = AC_STRATEGY
         orders.append(o)
         tr.update(action="REPRICE", why="EV_BETTER", price=str(best[1]),
-                  qty=str(U))
+                  qty=str(_Q))
         if out.get("action") == C.HOLD_OR_SKIP:
             out["action"] = C.OPEN_FAVORITE
     out["orders"] = orders

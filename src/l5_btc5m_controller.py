@@ -1318,9 +1318,11 @@ def _wpr_keeps_touch(inv, rest, side, px) -> bool:
         return False
     try:
         u = abs(inv[UP][0] - inv[DOWN][0])
+        #: every order that can still fill counts: the other side's, and
+        #: this side's asked-to-cancel (cancel_pending) ones
         could = [(r["side"], r["price"], r["qty"]) for r in (rest or [])
-                 if r["side"] != side]
-        return AC.improves_worst_case(inv, could, side, px, u)
+                 if r["side"] != side or r.get("cancel_pending")]
+        return AC.rebalance_qty(inv, could, side, px, u) is not None
     except Exception:                                          # noqa: BLE001
         return False
 
