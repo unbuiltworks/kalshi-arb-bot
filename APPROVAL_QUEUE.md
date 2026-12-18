@@ -1294,3 +1294,10 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - All 6 windows Win-Win; each settled at its locked floor: +0.0150, +0.0278, +0.0176, +0.0863, +0.0275, +0.0411 = +0.2153.
 - Account realized trading P&L delta: −101.0031 → −100.7878 = +0.2153 (matches). Fees 0.02 (two taker opening completions). No venue rejections.
 - Lifetime headroom now 1.0522. Lane disarmed; no further campaign authorized.
+
+## PENDING APPROVAL — R10b 24-window validation (prepared offline, not deployed, not armed)
+- Release f0c6fab21a36102d0e6dd7a4104ac903e3831828 (unchanged). Configuration identical to R10b 1950z except ids/times/window count.
+- Primary btc5m-r10b-20261218-2105z 21:05–23:05Z, watchdog expiry 23:05Z. Fallback btc5m-r10b-20261218-2120z 21:20–23:20Z, watchdog expiry 23:20Z.
+- 24 windows; campaign loss halt $0.70 (unchanged); stage 0.5x24 (per-window/side/exposure/unmatched limits unchanged).
+- Admission preflight PASS (headroom 1.0522), offline readiness READY for both.
+- Opening-lock reconciliation (venue avgPx): 12 windows opening locks +0.440, settled +0.2918; post-opening activity −0.148.
