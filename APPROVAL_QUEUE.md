@@ -1281,3 +1281,9 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Package btc5m-r10b-20261218-1900z (19:00–19:30Z, watchdog 19:30Z); fallback btc5m-r10b-20261218-1910z (19:10–19:40Z, watchdog 19:40Z).
 - Release f0c6fab21 already deployed and disarmed. Settings identical to the 1745 package apart from IDs and times. Admission preflight PASS (headroom 0.8369); readiness READY.
 - Action needed: approve setting the watchdog and arming.
+
+## 2026-12-18 19:45Z — R10b 1950 campaign armed (owner-approved fallback)
+- 1910: missed. The arm variables were saved but Railway only redeployed at 19:11:38. The lane refused with CAMPAIGN_ALREADY_STARTED, the disarm values were restored, and no orders were placed.
+- 1940 primary: missed because of tool latency. Its package was never applied to the lane.
+- 1950 fallback: new deployment started 19:40:14 and the lane logged ARMED at 19:41:13 (prearm watchdog and headroom checks ARM_OK, headroom 0.8369). Watchdog expiry 20:20Z, 0 open orders, configuration identical to 1745.
+- Disarm scheduled at 20:21Z. No pending approval items.
