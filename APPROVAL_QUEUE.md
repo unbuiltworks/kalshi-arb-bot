@@ -1154,3 +1154,20 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - Owner-approved: l5-btc5m-live now runs fb7f535a (pinned), disarmed (MONITOR, can_submit false); `L5_ACCOUNT_MAX_EXPOSURE_USD` 2.00 → 7.50 (boot shows account_cap_usd 7.50). Prior container stopped clean outside a window. Watchdog 0 open orders.
 - Pre-checks: all prior settlements reconciled; lifetime headroom ≈ 4.47 (≥ 3); equity ≈ $292 (≥ 7.50); deployment/safety tests on exact SHA 1,159 passed.
 - PENDING: arming btc5m-p5x6-20261217-1000z (10:00Z–10:30Z, fallback 10:15Z–10:45Z). Package READY, blockers []. Diff vs the 1x campaign is size only: OPEN_QTY 5, stage-5 table, side 4, unmatched/window 3, imbalance 5, recovery allowance 0.40 (= 0.08 × 5), campaign loss 3.
+
+## 2026-12-18 00:45Z — campaign btc5m-p5t-20261217-2330z result and raced-fill fix
+
+**Campaign (release ad9ff1a9), expired 00:00Z, disarmed; watchdog 0 open orders, 0 post-expiry submits.**
+- 23:30Z: UP 5 @0.40 filled at t≈8 s during a reprice cancel; DOWN never filled. Settled −$2.00 (lane settlement record; maker fees $0).
+- 23:35Z–23:55Z: no orders. Every opening refused `BTC5M_ROOM_WORST_LOSS` (lifetime room ≈ $1.31 after the loss).
+
+**Root causes (23:30Z)**
+1. Recovery skipped in the raced step. The fill was booked at t=8.36 s, but `not raced` also skipped the opening-recovery fallback. The first evaluation came at t=19.46 s (DOWN 0.87 > 0.75 cap). The authenticated ladder shows a DOWN 5-lot at 0.60–0.64 from +0.1 s to +4 s, a pair all-in of about 1.03–1.07, within every cap.
+2. The private order stream ran in SHADOW. A pre-existing service variable `L5_BTC5M_PRIVATE_ORDER_STREAM_SHADOW=ON` wins over `PRIVATE_ORDER_STREAM=ON`. The stream was healthy and received the FILLED update, but by design no event reached the session. Not binding here: a public print hint found the fill 0.4 s later.
+
+**Fix:** `c5da49f5bc3a959efb1bae0358432c43b9cd547d` (branch dev/l5-btc5m-early-recovery), `L5_BTC5M_RACED_FILL_RECOVERY=ON`, default off. Five tests pass; full regression shows no new failures. Estimated (SIMULATED from the recorded book) 23:30Z outcome with the fix: a pair at about 1.046, roughly −$0.23 instead of −$2.00.
+
+**Needs owner approval:**
+- (a) the release c5da49f5 with the switch ON;
+- (b) clearing the PRIVATE_ORDER_STREAM_SHADOW service variable so stream hints reach the session;
+- (c) any campaign. Remaining lifetime room is about $1.31, so a 5-lot two-sided opening is refused until room is restored or the size is reduced. Both are limit or strategy decisions.
