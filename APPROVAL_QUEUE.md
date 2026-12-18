@@ -1276,3 +1276,8 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Venue account ledger: realized trading P&L moved -101.0796 -> -101.0031 = **+0.0765 settled and credited** (snapshot 18:15:36Z, status RESERVED). Matches the lane's sum across 6 windows: +0.0261, -0.0248, +0.0226, +0.0189, -0.0165, +0.0502. 47 fills, fees 0.03 (3 taker opening completions). Conservative lifetime headroom now 0.8369.
 - Diagnosis: the result of every window tracks the worst case locked when the opening completes (+0.045, -0.020, +0.045, +0.035, -0.010, +0.045). Both losses come from a one-sided opening fill during a fast move, completed by taker at pair cost 1.00-1.02. The later 3-6c lot + 94-98c complement pairs were roughly neutral (-0.0048 in 1750, about 0 in 1805). Whole-position rebalancing activated and improved the worst case each time (1805: -0.0525 -> -0.0165).
 - No correction adopted (only two instances). Next validation proposed on R10b unchanged; awaiting owner time and approval.
+
+## 2026-12-18 18:45Z — PENDING OWNER APPROVAL: next R10b validation
+- Package btc5m-r10b-20261218-1900z (19:00–19:30Z, watchdog 19:30Z); fallback btc5m-r10b-20261218-1910z (19:10–19:40Z, watchdog 19:40Z).
+- Release f0c6fab21 already deployed and disarmed. Settings identical to the 1745 package apart from IDs and times. Admission preflight PASS (headroom 0.8369); readiness READY.
+- Action needed: approve setting the watchdog and arming.
