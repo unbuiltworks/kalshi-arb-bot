@@ -2068,9 +2068,51 @@ def completion_payoff_dwell():
     return D("20") if v is None else v
 
 
-def payoff_completion_cap(*, side, qty, cost, g, fee, T, budget, bid=None, rest_px=None, locked=None):
+#: WIN-WIN COMPLEMENT FIRST (candidate 2026-12-18, window 0230; default unset = nothing below changes).
+#: L5_BTC5M_WW_WINWIN_COMPLEMENT = exactly "ON", and only where COMPLETION PAYOFF already runs. When the FILLED
+#: inventory holds both sides, one settlement outcome is below zero, and the light side's ASK (plus fee) is at
+#: or below p* -- the price at which buying the light side up to the heavy side's quantity (the completion's own
+#: gap `g`) leaves BOTH outcomes >= max(0, locked high water) -- the light-side completion's cap is raised to
+#: that p* (so the existing maker quote joins the light side's bid, never crosses, no taker), it re-prices
+#: without the dwell, and the heavy side is not quoted in that step (the complement is evaluated before any
+#: add to the overweight side). Nothing else: when both outcomes are already >= 0, when the light side holds
+#: no filled inventory (the opening and its recovery), or when ask + fee > p*, it does not engage. Every
+#: existing check (any-subset limits, retention / reserve, exposure cap, executor) still decides.
+WINWIN_COMPLEMENT_ENV = "L5_BTC5M_WW_WINWIN_COMPLEMENT"
+
+
+def winwin_complement_on():
+    return (os.environ.get(WINWIN_COMPLEMENT_ENV) or "").strip() == "ON"
+
+
+def ask_of_side(side, book):
+    if bid_of(UP, book) is None:
+        return None
+    return _d(book["ask"]) if side == UP else ONE - _d(book["bid"])
+
+
+def winwin_complement_cap(*, side, qty, cost, g, fee, ask, locked=None):
+    """(p* cent cap or None, trace): the WIN-WIN COMPLEMENT FIRST cap, None when it does not engage. Pure."""
+    o = DOWN if side == UP else UP
+    tot = cost[UP] + cost[DOWN]
+    worst0 = min(payoffs(qty, cost).values())
+    if ask is None or g <= 0 or qty[side] <= 0 or not qty[o] > qty[side] or worst0 >= 0:
+        return None, None
+    level = max(ZERO, locked if locked is not None else ZERO)
+    pstar = (min(qty[side] + g, qty[o]) - tot - level) / g - fee
+    cap = _cent(pstar)
+    tr = {"pstar": str(pstar.quantize(D("0.0001"))), "cap": str(cap), "ask": str(ask), "level": str(level)}
+    if ask > cap:
+        tr["why"] = "ASK_ABOVE_PSTAR"
+        return None, tr
+    tr["why"] = "ENGAGED"
+    return cap, tr
+
+
+def payoff_completion_cap(*, side, qty, cost, g, fee, T, budget, bid=None, rest_px=None, locked=None, ask=None):
     """(cap price or None, trace) of a light-side completion of `g` shares judged on the settlement payoff of
-    the whole FILLED inventory. `budget` 0 = accumulation only. Pure."""
+    the whole FILLED inventory. `budget` 0 = accumulation only. `ask` is read only under WINWIN_COMPLEMENT_ENV.
+    Pure."""
     o = DOWN if side == UP else UP
     tot = cost[UP] + cost[DOWN]
     pay = payoffs(qty, cost)
@@ -2104,6 +2146,13 @@ def payoff_completion_cap(*, side, qty, cost, g, fee, T, budget, bid=None, rest_
                                       or (rest_px is not None and acc < rest_px <= rec))
         if tr["recovery_engaged"]:
             cap = max(cap, rec)
+    if winwin_complement_on():
+        _wc, _wt = winwin_complement_cap(side=side, qty=qty, cost=cost, g=g, fee=fee, ask=ask, locked=locked)
+        if _wc is not None:
+            tr["winwin_complement"] = _wt
+        if _wc is not None and _wc > cap:
+            cap = _wc
+            tr["_ww"] = True
     cap = min(cap, _cent(ONE - fee) - TICK)
     if cap < TICK:
         tr["why"] = "CAP_BELOW_TICK"
@@ -2115,12 +2164,12 @@ def payoff_completion_cap(*, side, qty, cost, g, fee, T, budget, bid=None, rest_
 
 
 def payoff_completion_quote(*, side, qty, cost, g, fee, T, budget, bid, base_px, rest_px, rest_age_s,
-                            base_cap=None, locked=None):
+                            base_cap=None, locked=None, ask=None):
     """(price or None, class or None, trace): the light-side completion quote under COMPLETION PAYOFF.
     None = the unchanged rules' price stands."""
     cap, tr = payoff_completion_cap(side=side, qty=qty, cost=cost, g=g, fee=fee, T=T, budget=budget, bid=bid,
-                                    rest_px=rest_px, locked=locked)
-    acc, after = tr.pop("_acc", None), tr.pop("_after", None)
+                                    rest_px=rest_px, locked=locked, ask=ask)
+    acc, after, ww = tr.pop("_acc", None), tr.pop("_after", None), tr.pop("_ww", False)
     if cap is None:
         return None, None, tr
     tgt = min(bid, cap)
@@ -2135,15 +2184,15 @@ def payoff_completion_quote(*, side, qty, cost, g, fee, T, budget, bid, base_px,
             why = "REST_ABOVE_CAP"
         elif rest_px >= tgt - PAYOFF_HYST_TICKS * TICK:
             px, why = rest_px, "KEEP_HYSTERESIS"
-        elif tgt - rest_px < PAYOFF_MOVE_TICKS * TICK or rest_age_s is None \
-                or D(str(rest_age_s)) < completion_payoff_dwell():
+        elif not ww and (tgt - rest_px < PAYOFF_MOVE_TICKS * TICK or rest_age_s is None
+                         or D(str(rest_age_s)) < completion_payoff_dwell()):
             px, why = rest_px, "KEEP_DWELL"
         else:
             why = "REPRICE_TARGET_MOVED"
     if px <= base_px:
         tr["why"] = why if rest_px is not None and px == rest_px else "NOT_ABOVE_EXISTING_RULE"
         return None, None, tr
-    cls = "ACCUMULATION" if px <= acc else "RECOVERY"
+    cls = "ACCUMULATION" if px <= acc else ("WINWIN" if ww else "RECOVERY")
     tr.update(why=why, price=str(px), **{"class": cls},
               payoff_if_filled={k: str(v) for k, v in after(px).items()})
     return px, cls, tr
@@ -2164,7 +2213,7 @@ def _payoff_late(o, tr, *, qty, cost, pending, fills, book, t, cfg, cap_usd, own
             side=s, qty=qty, cost=cost, g=g, fee=f, T=ONE - pair_margin(t, cfg),
             budget=ZERO if est0 else completion_payoff_budget(), bid=bid_of(s, book),
             base_px=ZERO if o is None else o["price"], rest_px=rest_px, rest_age_s=(own_age or {}).get(s),
-            locked=high_water(fills))
+            locked=high_water(fills), **({"ask": ask_of_side(s, book)} if winwin_complement_on() else {}))
         if px is None:
             continue
         committed = cost[UP] + cost[DOWN] + sum(q_ * p_ + fe for _, q_, p_, fe in pending)
@@ -2460,7 +2509,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
             _px, _cls, tr["completion_payoff"] = payoff_completion_quote(
                 side=s, qty=qty, cost=cost, g=q0[s], fee=f, T=T, budget=ZERO if est0 else completion_payoff_budget(),
                 bid=b[s], base_px=px[s], base_cap=min(b[s], lim_px[s]), rest_px=rest.get(s),
-                rest_age_s=(own_age or {}).get(s), locked=high_water(fills))
+                rest_age_s=(own_age or {}).get(s), locked=high_water(fills),
+                **({"ask": ask_of_side(s, book)} if winwin_complement_on() else {}))
             if _px is not None:
                 px[s] = _px
                 _pc[s] = _cls
@@ -2473,8 +2523,13 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     est = opening_established(qty, cfg)
     tr["initial_pair"] = "ESTABLISHED" if est else "PENDING"
     held = [] if est else [s for s in SIDES if tot[s] > tot[DOWN if s == UP else UP]]
+    _ip_held = list(held)
+    if "WINWIN" in _pc.values():
+        #: WIN-WIN COMPLEMENT FIRST (WINWIN_COMPLEMENT_ENV only): no add to the overweight side this step
+        held = sorted(set(held) | {DOWN if s == UP else UP for s, c in _pc.items() if c == "WINWIN"})
     if held:
-        tr["refused"] = {s: "INITIAL_PAIR_FIRST" for s in held}
+        tr["refused"] = {s: ("WINWIN_COMPLEMENT_FIRST" if est or s not in _ip_held else "INITIAL_PAIR_FIRST")
+                         for s in held}
     ok_side = [s for s in SIDES if px[s] >= TICK and px[s] + f < ONE and q0[s] >= cfg["min_qty"]
                and s not in held]
     tr["quotes"] = {s: {"price": str(px[s]), "qty": str(q0[s])} for s in SIDES}
