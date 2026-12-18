@@ -327,6 +327,28 @@ def progressive_stages(env=None):
     return st
 
 
+#: EXPANSION RESERVE (default unset: byte-identical). L5_BTC5M_PROGRESSIVE_EXPAND_RESERVE = "RETAIN_BUDGET"
+#: (exact) changes ONE check for ONE kind of order: the two-sided adaptive / progressive EXPANSION set quoted
+#: while the held opening is fully paired. Its any-subset reserved floor must stay >= min(high water - B,
+#: current filled floor), B = L5_BTC5M_WW_LOSS_OPEN_RETAIN_BUDGET_USD (the owner-approved retention budget, at
+#: most 0.40), instead of retain_frac * high water. Observed live 2026-12-18: a 1/1 opening locking $0.10 left
+#: a 50% retention budget of $0.05, so every expansion toward the next stage was cut to ~0.08 per side.
+#: Without a readable budget the existing rule applies (fail closed). Cap room, subset risk (window loss,
+#: unmatched, per side), exposure, account and every executor check are unchanged.
+EXPAND_RESERVE_ENV = "L5_BTC5M_PROGRESSIVE_EXPAND_RESERVE"
+
+
+def expand_reserve_required(qty, cost, fills, env=None):
+    """None = existing rule; else the protected floor for an expansion set."""
+    if ((os.environ if env is None else env).get(EXPAND_RESERVE_ENV) or "").strip() != "RETAIN_BUDGET":
+        return None
+    b = loss_open_retain_budget(env)
+    hw = high_water(fills)
+    if b is None or hw is None or not all(qty[s] > 0 for s in SIDES):
+        return None
+    return min(hw - b, floor(qty, cost))
+
+
 def progressive_next(held, env=None):
     """The next expansion target above the held paired quantity: the next stage, else the request."""
     st = progressive_stages(env)
@@ -2450,6 +2472,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
                 q0 = _rem
                 _xp = True
                 _ax["expand"] = {s: str(q0[s]) for s in SIDES}
+                if expand_reserve_required(qty, cost, fills) is not None:
+                    _ax["reserve"] = "RETAIN_BUDGET"
     # (3a) COMPLETION PAYOFF (default OFF): see the block comment at COMPLETION_PAYOFF_ENV
     _pc = {}
     if completion_payoff_on():
@@ -2517,7 +2541,9 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
             if log:
                 tries.append({"set": list(sset), "scale": str(k), "why": "SUBSET_RISK", "breach": rk["breach"]})
             return None, None
-        if not set_reserve_ok(qty=qty, cost=cost, pending=allo, fills=fills, cfg=cfg):
+        _xr = expand_reserve_required(qty, cost, fills) if _xp and len(sset) == 2 else None
+        if (not set_reserve_ok(qty=qty, cost=cost, pending=allo, fills=fills, cfg=cfg) if _xr is None
+                else min(reserved(qty, cost, allo).values()) < _xr):
             if log:
                 tries.append({"set": list(sset), "scale": str(k), "why": "RESERVE"})
             return None, None
