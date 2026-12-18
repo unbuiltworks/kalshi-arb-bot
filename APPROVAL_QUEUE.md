@@ -1259,3 +1259,8 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - base70 (16:00) made no trades. The two-leg 1-contract opening needs a reservation of about 0.90, which exceeds the 0.70 campaign cap (SET_PRECHECK:SHARED_RESERVATION). Disarmed 16:09Z, process NOT_ARMED. Watchdog 16:31Z passed: 0 open orders, nothing submitted after expiry.
 - Correction to an earlier report: the effective unmatched and window limits were 0.80 (stage 1x6 approval docs), not 0.40/0.50.
 - R10b (dev/l5-btc5m-release-r10b, 6436b1a3c, pushed): Win-Win seed-path rebalance, conservative lifetime fix, admission harness and preflight. Admission passes in all six capabilities only with OPEN_QTY 0.5 plus the size-scaled stage; the owner approved preparing that configuration. Live-profile rerun, package and regressions are in progress. Deployment and arming still need owner approval.
+
+## 2026-12-18 17:12Z — R10b ready for owner approval
+- Release f0c6fab21a36102d0e6dd7a4104ac903e3831828 (dev/l5-btc5m-release-r10b). Full regression: 31 failed / 29988 passed / 14 errors. Failure set identical by name to R9 (pre-existing).
+- Package btc5m-r10b-20261218-1900z (19:00–19:30Z, six windows): OPEN_QTY 0.5, size-scaled stage, WHOLE_POSITION_REBALANCE=ON, RUNTIME_CONSERVATIVE_LIFETIME=ON. No loss limit raised. Taker allowance is 0.04 per opening (0.08/ct × 0.5).
+- Checks passed: admission preflight with all six capabilities (live straddle profile, headroom 0.7604) and offline readiness READY.
