@@ -1203,3 +1203,10 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - 03:02:45Z update: 0255 venue-settled (UP won) +0.156. Campaign venue-settled total over 6 windows: +$0.3300 (4 positive, 2 small negative). Lane disarmed; no open exposure.
 - All six openings were 1 contract per side. Progressive expansion to 3 was never placed; cause under investigation.
 - The opening's missing leg was taken by recovery 9–35 s after the first fill.
+
+## BTC5m live-validation baseline (owner, 2026-12-18)
+
+- Baseline release: `e71d0ec86052a7de0343569b223ce3dff990f3f9` (branch `dev/l5-btc5m-early-recovery`), package configuration P5G (progressive 1,3; room shrink; raced-fill recovery; stream HINTS; limits campaign 3 / window 3 / unmatched 3 / side 4 / exposure 7.50 / daily 10.50).
+- Reference result: campaign btc5m-p5g-20261218-0230z, six windows venue-settled +$0.3300, fees $0.05.
+- Next six-window package: the builder reproduces P5G byte-for-byte except campaign ids and times (dry run checked). Approval-freshness rule requires building it shortly before the approved slot. Needs a slot and separate arming approval.
+- Expansion finding: expansion (2.00/side) was proposed 62 times; the 50%-of-locked-profit reserve rule cut it to ~0.08. Not account room. Default-off candidate `8138231e` on `dev/l5-btc5m-expand-reserve` uses the approved $0.40 retention budget for expansion orders only (about 1.7-1.9 per side, not 3). Not for live without separate approval.
