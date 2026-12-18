@@ -1200,5 +1200,6 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 ## 2026-12-18 03:04Z — campaign btc5m-p5g-20261218-0230z result (e71d0ec8)
 - Armed 02:10Z after pre-arm checks: headroom ARM_OK (lifetime 1.3134), reconciliation RESERVED (allowlisted −0.16 only), watchdog ARM_OK, expiry 03:00Z. Disarmed at 03:01Z; lane is RESIDENT_DISARMED, watchdog shows nothing submitted after expiry and 0 open orders.
 - Venue-settled: 0230 −0.146, 0235 +0.1343, 0240 +0.1898, 0245 −0.118, 0250 +0.1139 = +0.1740. 0255 is Win-Win at +0.156 on both outcomes but awaits venue settlement.
+- 03:02:45Z update: 0255 venue-settled (UP won) +0.156. Campaign venue-settled total over 6 windows: +$0.3300 (4 positive, 2 small negative). Lane disarmed; no open exposure.
 - All six openings were 1 contract per side. Progressive expansion to 3 was never placed; cause under investigation.
 - The opening's missing leg was taken by recovery 9–35 s after the first fill.
