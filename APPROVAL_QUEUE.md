@@ -1271,3 +1271,8 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Effective config: open_qty 0.5, exposure 2, side 1.20, unmatched/window 0.80, taker completion off. Limits unchanged. Sports locked.
 - Regression parity with R9 (identical failure set). Readiness READY; admission preflight PASS.
 - Disarm at expiry 18:16Z with redeploy; settlement reconciliation to follow. No pending approval items.
+
+## 2026-12-18 18:40Z — R10b 1745 campaign reconciled (functional baseline)
+- Venue account ledger: realized trading P&L moved -101.0796 -> -101.0031 = **+0.0765 settled and credited** (snapshot 18:15:36Z, status RESERVED). Matches the lane's sum across 6 windows: +0.0261, -0.0248, +0.0226, +0.0189, -0.0165, +0.0502. 47 fills, fees 0.03 (3 taker opening completions). Conservative lifetime headroom now 0.8369.
+- Diagnosis: the result of every window tracks the worst case locked when the opening completes (+0.045, -0.020, +0.045, +0.035, -0.010, +0.045). Both losses come from a one-sided opening fill during a fast move, completed by taker at pair cost 1.00-1.02. The later 3-6c lot + 94-98c complement pairs were roughly neutral (-0.0048 in 1750, about 0 in 1805). Whole-position rebalancing activated and improved the worst case each time (1805: -0.0525 -> -0.0165).
+- No correction adopted (only two instances). Next validation proposed on R10b unchanged; awaiting owner time and approval.
