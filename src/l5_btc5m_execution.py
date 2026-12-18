@@ -1152,12 +1152,12 @@ STEP_LOG_COMPLETION_ENV = "L5_BTC5M_STEP_LOG_COMPLETION"
 SUBMIT_EVIDENCE_LOG_ENV = "L5_BTC5M_SUBMIT_EVIDENCE_LOG"
 
 
-OPENING_ONLY_ENV = "L5_BTC5M_OPENING_ONLY"
+WINWIN_PROTECT_ENV = "L5_BTC5M_WINWIN_PROTECT"
 
 
-def opening_only_on() -> bool:
-    """L5_BTC5M_OPENING_ONLY=ON: no inventory beyond the opening pair."""
-    return (os.environ.get(OPENING_ONLY_ENV) or "").strip() == "ON"
+def winwin_protect_on() -> bool:
+    """L5_BTC5M_WINWIN_PROTECT=ON: no adds once worst-case payoff >= 0."""
+    return (os.environ.get(WINWIN_PROTECT_ENV) or "").strip() == "ON"
 
 
 def submit_evidence_log_on() -> bool:
@@ -5397,27 +5397,23 @@ class Btc5mExecutor:
             return None
         return str(g["hold"])
 
-    def _opening_only_fault(self, market: str, order: Mapping[str, Any],
-                            now: Optional[dt.datetime]) -> Optional[str]:
-        """None when `order` keeps its side within the opening quantity."""
-        from src import l5_btc5m_winwin_seed as _WWS
-        q = _WWS.open_qty()
-        if q in (None, _WWS.INVALID):
-            return "OPENING_ONLY_NO_OPEN_QTY"
-        side = order.get("side")
-        want = _dec(order.get("qty")) or ZERO
-        held = _dec(((self._ledger["inventory"].get(market) or {})
-                     .get(side) or {}).get("qty", "0")) or ZERO
-        #: a cancel in flight can still fill: counted
-        working = sum((o["qty"] for o in self._resting(market, now)
-                       if o.get("side") == side), ZERO)
-        if held + working + want > q:
-            return ("OPENING_ONLY_OPENING_COMPLETE"
-                    if all((_dec(((self._ledger["inventory"].get(market)
-                                   or {}).get(s_) or {}).get("qty", "0"))
-                            or ZERO) >= q for s_ in C.SIDES)
-                    else "OPENING_ONLY_SIDE_AT_OPEN_QTY")
-        return None
+    def _winwin_protect_fault(self, market: str,
+                              now: Optional[dt.datetime]) -> Optional[str]:
+        """Why no inventory may be added because the window is PROTECTED,
+        or None. Protected = both sides held and the ledger's own
+        worst-case settlement loss (`market_worst_loss`: filled cost incl.
+        fees, every possibly-working order at full cost) is <= 0, i.e. the
+        payoff is >= 0 under BOTH outcomes. A stranded leg, a losing
+        opening or any negative outcome is not protected: R10b recovery,
+        accumulation, complements, pivot and rebalancing run unchanged."""
+        inv = self._ledger["inventory"].get(market) or {}
+        if not all((_dec((inv.get(s_) or {}).get("qty", "0")) or ZERO) > 0
+                   for s_ in C.SIDES):
+            return None
+        worst = self.market_worst_loss(market, now)
+        if worst is None:
+            return "WINWIN_PROTECT_PAYOFF_UNREADABLE"
+        return "WINWIN_PROTECTED" if worst <= 0 else None
 
     def _place(self, market: str, order: Mapping[str, Any],
                now: Optional[dt.datetime], report: Dict[str, Any],
@@ -5459,17 +5455,14 @@ class Btc5mExecutor:
                 except Exception:                              # noqa: BLE001
                     pass
 
-        #: OPENING-ONLY (L5_BTC5M_OPENING_ONLY=ON; default off, R10b
-        #: unchanged). A refuse-only backstop for EVERY inventory-adding
-        #: path: no order may take a side's held + working + this qty above
-        #: the per-side opening quantity. Recovery of an INCOMPLETE opening
-        #: (maker re-place, partial-fill top-up, opt-in taker recovery) only
-        #: ever fills a side up to that quantity, so it passes untouched;
-        #: once both legs hold the opening qty nothing further is sent.
-        if opening_only_on():
-            _oof = self._opening_only_fault(market, order, now)
-            if _oof:
-                return refuse(_oof)
+        #: WIN-WIN PROTECTION (L5_BTC5M_WINWIN_PROTECT=ON; default off,
+        #: R10b unchanged). Refuse-only: once both settlement outcomes are
+        #: >= 0 on the ledger's worst case, no further inventory is added
+        #: this window. Otherwise every R10b path proceeds unchanged.
+        if winwin_protect_on():
+            _wp = self._winwin_protect_fault(market, now)
+            if _wp:
+                return refuse(_wp)
         #: OPENING CANDIDATE GATES (default off: one attribute read). The
         #: backstop for every path that could start a window's inventory;
         #: it only refuses.
