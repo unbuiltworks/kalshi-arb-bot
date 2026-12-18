@@ -44,3 +44,13 @@ def test_0535_unchanged_already_crossed_by_move():
 def test_flag_exact_and_unknown_move():
     assert not MH.pivot_trigger_on({MH.PIVOT_TRIGGER_ENV: "on"})
     assert not MH.pivot_trigger(True, None) and not MH.pivot_trigger(True, True)
+
+
+def test_pivot_threshold_respects_opening_touch_cap():
+    from src import l5_btc5m_maker_hybrid as MH
+    env = {"L5_BTC5M_WW_OPEN_TOUCH_TICKS": "2"}
+    assert MH.pivot_min_ticks(env) == 3
+    assert not MH.pivot_trigger(True, 2, env)   # resting 2 below bid by design: not a lost touch
+    assert MH.pivot_trigger(True, 3, env)
+    assert MH.pivot_min_ticks({}) == 1
+    assert MH.pivot_min_ticks({"L5_BTC5M_WW_OPEN_TOUCH_TICKS": "9"}) == 1

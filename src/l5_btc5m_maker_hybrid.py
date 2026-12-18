@@ -1555,11 +1555,23 @@ def pivot_trigger_on(env: Optional[Mapping[str, str]] = None) -> bool:
     return ((os.environ if env is None else env).get(PIVOT_TRIGGER_ENV) or "") == "ON"
 
 
-def pivot_trigger(on: bool, moved_ticks: Any) -> bool:
+def pivot_min_ticks(env: Optional[Mapping[str, str]] = None) -> int:
+    """Ticks behind the touch that count as "lost the touch". With the opening touch cap
+    (L5_BTC5M_WW_OPEN_TOUCH_TICKS = N, 1..5) the legs rest up to N ticks below their bid by design,
+    so the pivot needs N + 1; otherwise 1. Read here (not imported) to keep this module standalone."""
+    v = ((os.environ if env is None else env).get("L5_BTC5M_WW_OPEN_TOUCH_TICKS") or "").strip()
+    try:
+        n = int(v)
+    except ValueError:
+        return 1
+    return n + 1 if 1 <= n <= 5 else 1
+
+
+def pivot_trigger(on: bool, moved_ticks: Any, env: Optional[Mapping[str, str]] = None) -> bool:
     """Open the recovery trigger because the missing maker leg has lost the touch? Unknown move: False."""
     if not on or not isinstance(moved_ticks, int) or isinstance(moved_ticks, bool):
         return False
-    return moved_ticks >= 1
+    return moved_ticks >= pivot_min_ticks(env)
 
 
 def patient_trigger_inputs(cfg: Mapping[str, Any], resting_px: List[D], *, wait_s: Optional[int],
