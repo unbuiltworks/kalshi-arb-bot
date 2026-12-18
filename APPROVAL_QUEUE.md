@@ -1235,3 +1235,12 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - Full regression: 29928 passed; 31 failed + 14 errors, identical set to the 8138231e baseline (pre-existing).
 - Package config delta vs p5x: WW_OPEN_TOUCH_TICKS=2, OWN_FILL_WAKE_CANCEL_EVENT=ON, EXPAND_FILL=ON, KEEP_VALID_RESTING=2. No limit, capital or taker change.
 - Owner decisions open: (1) deploy+arm r9 for one six-window campaign; (2) release locked Win-Win reservations before venue settlement (delayed 0540/0550 openings ~35–45 s); (3) floor-improving completions beyond 0.08/ct (modeled upper bound only).
+
+## 2026-12-18 14:40Z — R9 result and baseline-reproduction package (pending owner approval)
+
+R9 (5bd29ab38, 14:00–14:30Z), venue-settled: +0.1285 over five windows. The 14:25 window is locked Win-Win (+0.01), credit pending. Five of six windows were Win-Win. Zero stranded openings, maker share 83%, fees 0.03. One loss (14:10, −0.186): the opening was completed by taker at a pair cost above 1.00. The lifetime headroom blocked nothing. Lane disarmed 14:31; watchdog passed, open orders 0.
+
+Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5bd29ab38 is already deployed and needs no redeploy.
+- Strategy and sizing: Dec 16 19:10 baseline (c7559a12): 1 contract; side/unmatched/window limits 1.20/0.40/0.50; retain budget 0.05; taker max loss 0.08/ct. The R9 strategy flags are off: EXPAND_FILL, PROGRESSIVE_*, ADAPTIVE_OPEN_SIZE, KEEP_VALID_RESTING, TOUCH_TICKS, LADDER_RUNG_SCALE, EARLY_RECOVERY.
+- Kept fixes made after the baseline: own-fill wake (+ through a pending cancel), private order stream, fast cancel confirm, raced-fill recovery, recovery deadline from placement, boundary stop, keep partial, presend redecide, reservation gross-loss split, venue-authoritative ENFORCE, attribution logs.
+- Offline readiness: READY, no blockers. A fresh preflight is required at arming.
