@@ -1171,3 +1171,9 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - (a) the release c5da49f5 with the switch ON;
 - (b) clearing the PRIVATE_ORDER_STREAM_SHADOW service variable so stream hints reach the session;
 - (c) any campaign. Remaining lifetime room is about $1.31, so a 5-lot two-sided opening is refused until room is restored or the size is reduced. Both are limit or strategy decisions.
+
+## 2026-12-18 01:15Z — progressive opening release e71d0ec8 (awaiting owner)
+- c5da49f5 deployed DISARMED (00:39Z) with raced-fill recovery ON and stream SHADOW cleared. Stream: mode HINTS, effect HINTS_ACTIVE, connected, verdict PASS. Session attachment can only be observed in an armed window.
+- e71d0ec86052a7de0343569b223ce3dff990f3f9 (branch dev/l5-btc5m-early-recovery) adds two default-off switches: L5_BTC5M_PROGRESSIVE_OPEN=1,3 (open 1 contract, expand to 3, then 5 once paired) and L5_BTC5M_OPEN_ROOM_SHRINK=ON (one retry at the largest pair inside the reported loss room; the authoritative precheck still runs). Full regression shows no new failures (31 failed / 14 errors, all pre-existing).
+- SIMULATED comparison for 17 Dec (12 full-size windows): stranded opening losses -8.20 full vs about -1.64 progressive. Up to -2.75 of opening-pair edge is lost if no expansion fills. Each stranded 3-lot expansion costs about -0.90. Net range is +3.81 to +6.56 before expansion strands. Not realized P&L.
+- Campaign package btc5m-p5g (6 windows): limits identical to the previous stage-5 package; only the four switches differ. Readiness: READY, no blockers. Needs: approval of the e71d0ec8 disarmed deploy, then separate approval to arm.
