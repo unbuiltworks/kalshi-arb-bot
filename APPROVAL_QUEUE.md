@@ -1287,3 +1287,10 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - 1940 primary: missed because of tool latency. Its package was never applied to the lane.
 - 1950 fallback: new deployment started 19:40:14 and the lane logged ARMED at 19:41:13 (prearm watchdog and headroom checks ARM_OK, headroom 0.8369). Watchdog expiry 20:20Z, 0 open orders, configuration identical to 1745.
 - Disarm scheduled at 20:21Z. No pending approval items.
+
+## 2026-12-18 R10b 1950z campaign — complete, disarmed, reconciled
+- Release f0c6fab21a36102d0e6dd7a4104ac903e3831828, campaign btc5m-r10b-20261218-1950z (19:50–20:20Z).
+- Disarm applied 20:21Z; new deployment SUCCESS 20:22:21Z; gate ENVELOPE_EXPIRED; watchdog 0 open orders.
+- All 6 windows Win-Win; each settled at its locked floor: +0.0150, +0.0278, +0.0176, +0.0863, +0.0275, +0.0411 = +0.2153.
+- Account realized trading P&L delta: −101.0031 → −100.7878 = +0.2153 (matches). Fees 0.02 (two taker opening completions). No venue rejections.
+- Lifetime headroom now 1.0522. Lane disarmed; no further campaign authorized.
