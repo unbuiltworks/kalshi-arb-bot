@@ -1264,3 +1264,10 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Release f0c6fab21a36102d0e6dd7a4104ac903e3831828 (dev/l5-btc5m-release-r10b). Full regression: 31 failed / 29988 passed / 14 errors. Failure set identical by name to R9 (pre-existing).
 - Package btc5m-r10b-20261218-1900z (19:00–19:30Z, six windows): OPEN_QTY 0.5, size-scaled stage, WHOLE_POSITION_REBALANCE=ON, RUNTIME_CONSERVATIVE_LIFETIME=ON. No loss limit raised. Taker allowance is 0.04 per opening (0.08/ct × 0.5).
 - Checks passed: admission preflight with all six capabilities (live straddle profile, headroom 0.7604) and offline readiness READY.
+
+## 2026-12-18 17:45Z — R10b campaign live (owner-approved)
+- Owner approved release f0c6fab21a36102d0e6dd7a4104ac903e3831828, package btc5m-r10b-20261218-1745z (17:45–18:15Z), fallback 1800 unused.
+- Deployed disarmed 17:21Z; watchdog expiry 18:15Z (0 open orders); armed 17:27:16Z: PREARM_WATCHDOG ARM_OK, PREARM_HEADROOM ARM_OK (conservative headroom 0.7604 >= 0.70).
+- Effective config: open_qty 0.5, exposure 2, side 1.20, unmatched/window 0.80, taker completion off. Limits unchanged. Sports locked.
+- Regression parity with R9 (identical failure set). Readiness READY; admission preflight PASS.
+- Disarm at expiry 18:16Z with redeploy; settlement reconciliation to follow. No pending approval items.
