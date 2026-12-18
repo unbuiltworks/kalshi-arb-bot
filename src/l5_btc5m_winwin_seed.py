@@ -349,6 +349,22 @@ def expand_reserve_required(qty, cost, fills, env=None):
     return min(hw - b, floor(qty, cost))
 
 
+#: EXPANSION FILL (default unset: byte-identical). L5_BTC5M_EXPAND_FILL = "ON" (exact) changes two things, only
+#: while the adaptive / progressive EXPANSION set is the proposal:
+#:   * the cheap ladder keeps the expansion set's DEAR-side order (maker, post-only) instead of dropping it, at
+#:     the largest size <= its quoted size for which the caller's unchanged whole-set check passes, and the
+#:     cheap side's rungs may each grow to (cheap-side expansion qty / number of rungs) when that is above the
+#:     configured rung size -- rungs in total never above the expansion room, every set still `fits`;
+#:   * the STOPPED_AFTER_STRAND latch clears once the held inventory is balanced again (filled UP == DOWN,
+#:     nothing pending) and the whole-inventory payoff floor is restored (min(Q) - C >= 0, Win-Win).
+#: No cap, reserve, subset-risk, exposure, per-order or live-order-count check is changed; no taker path.
+EXPAND_FILL_ENV = "L5_BTC5M_EXPAND_FILL"
+
+
+def expand_fill_on(env=None) -> bool:
+    return ((os.environ if env is None else env).get(EXPAND_FILL_ENV) or "").strip() == "ON"
+
+
 def progressive_next(held, env=None):
     """The next expansion target above the held paired quantity: the next stage, else the request."""
     st = progressive_stages(env)
@@ -1021,7 +1037,25 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
     tr.update(side=c, bid=str(b[c]), anchor=str(a.quantize(D("0.0001"))), anchor_source=src,
               unmatched_other_side=str(unmatched))
     keep = [w for w in want if w["side"] == o and w.get("kind") == "COMPLEMENT"]
-    dropped = [w for w in want if w["side"] == o and w not in keep]
+    _xc = None
+    if expand_fill_on() and any(w.get("expand") for w in want):
+        #: EXPANSION FILL: keep the expansion set's dear-side order at the largest size that fits
+        _xd = [w for w in want if w["side"] == o and w.get("expand") and w not in keep]
+        _xc = sum((w["qty"] for w in want if w["side"] == c and w.get("expand")), ZERO)
+        for w in _xd:
+            best_, lo_, hi_ = None, int(cfg["min_qty"] / TICK), int(w["qty"] / TICK)
+            while lo_ <= hi_:
+                mid_ = (lo_ + hi_) // 2
+                if fits(keep + [dict(w, qty=mid_ * TICK, post_only=True)]):
+                    best_, lo_ = mid_, mid_ + 1
+                else:
+                    hi_ = mid_ - 1
+            if best_ is not None:
+                keep = keep + [dict(w, qty=best_ * TICK, post_only=True)]
+        tr["expand_fill"] = {"dear_kept": [{"price": str(w["price"]), "qty": str(w["qty"])}
+                                           for w in keep if w.get("expand")], "cheap_room": str(_xc)}
+    dropped = [w for w in want if w["side"] == o and w not in keep and not (
+        _xc is not None and w.get("expand") and any(k.get("expand") for k in keep))]
     if dropped:
         tr["dear_side_not_placed"] = [{"kind": w.get("kind"), "price": str(w["price"]), "qty": str(w["qty"])}
                                       for w in dropped]
@@ -1066,6 +1100,8 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
     lo_n, hi_n = int(_mrq / TICK), int(_rq / TICK)
     while rungs:
         best, lo, hi = None, lo_n, hi_n
+        if _xc is not None:
+            hi = max(hi_n, int(_xc / TICK) // len(rungs))
         while lo <= hi:
             mid = (lo + hi) // 2
             if fits(build(rungs, mid * TICK)):
@@ -2509,6 +2545,11 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         if _est_sa and qty[UP] != qty[DOWN]:
             ADAPTIVE_STATE["stranded"] = True
         _rq0 = _q(progressive_next(tot[UP]) if _pg else open_qty())
+        if (ADAPTIVE_STATE["stranded"] and expand_fill_on() and qty[UP] == qty[DOWN] == tot[UP] == tot[DOWN]
+                and not pending and floor(qty, cost) >= ZERO):
+            #: EXPANSION FILL: balanced again with the Win-Win floor restored -- the latch clears
+            ADAPTIVE_STATE["stranded"] = False
+            _ax["strand_cleared"] = "FLOOR_RESTORED"
         if ADAPTIVE_STATE["stranded"]:
             _ax["expand"] = "STOPPED_AFTER_STRAND"
         elif _est_sa and qty[UP] == qty[DOWN] == tot[UP] == tot[DOWN] and tot[UP] < _rq0 and not pending:
@@ -2661,6 +2702,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
                         "COMPLEMENT" if tot[s] < tot[o] else "EXTEND" if tot[s] > tot[o] else "ACCUM_2S")
                 out.append({"side": s, "price": p, "qty": q, "post_only": True, "kind": kind, "state": st,
                             "phase": ph})
+                if _xp and expand_fill_on():
+                    out[-1]["expand"] = True
                 if s in _pc:
                     out[-1]["payoff_completion"] = _pc[s]
             return out, tr
