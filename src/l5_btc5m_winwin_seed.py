@@ -291,6 +291,54 @@ def adaptive_reset():
     ADAPTIVE_STATE.update(q=None, stranded=False)
 
 
+#: PROGRESSIVE OPENING (default unset: byte-identical). L5_BTC5M_PROGRESSIVE_OPEN = "1,3" (strictly increasing
+#: per-side quantities, each on the 0.01 grid, at least 0.01 and below the request L5_BTC5M_OPEN_QTY, at most 4
+#: stages). Applies only with L5_BTC5M_ADAPTIVE_OPEN_SIZE=ON and a STRICT size-aware opening; otherwise it is
+#: INVALID and the flat opening is refused (fail closed). The flat opening is the FIRST stage on both sides at
+#: the proposer's unchanged maker prices, through the unchanged checks; it is recorded as the adaptive opening,
+#: so the request stays the scaling target of lots and rungs. The existing adaptive EXPANSION then quotes, once
+#: the held inventory is fully paired with nothing pending and never stranded, the two-sided remainder up to the
+#: NEXT stage (then the request) instead of straight to the request. Any unpaired leg after establishment
+#: latches expansion off for the window (existing STOPPED_AFTER_STRAND); completion and recovery are unchanged.
+PROGRESSIVE_OPEN_ENV = "L5_BTC5M_PROGRESSIVE_OPEN"
+PROGRESSIVE_MAX_STAGES = 4
+
+
+def progressive_stages(env=None):
+    """None when unset; INVALID when unreadable or its preconditions are missing; else the stage tuple."""
+    env = os.environ if env is None else env
+    raw = (env.get(PROGRESSIVE_OPEN_ENV) or "").strip()
+    if not raw:
+        return None
+    rq = open_qty(env)
+    if rq in (None, INVALID) or not adaptive_open_on(env) or not open_qty_strict(env):
+        return INVALID
+    try:
+        st = tuple(D(x.strip()) for x in raw.split(","))
+    except (ValueError, InvalidOperation, TypeError):
+        return INVALID
+    if not 1 <= len(st) <= PROGRESSIVE_MAX_STAGES:
+        return INVALID
+    prev = ZERO
+    for x in st:
+        if not x.is_finite() or x < VENUE_QTY_STEP or x % VENUE_QTY_STEP or x <= prev or x >= rq:
+            return INVALID
+        prev = x
+    return st
+
+
+def progressive_next(held, env=None):
+    """The next expansion target above the held paired quantity: the next stage, else the request."""
+    st = progressive_stages(env)
+    rq = open_qty(env)
+    if st in (None, INVALID):
+        return rq
+    for x in st:
+        if x > held:
+            return x
+    return rq
+
+
 #: Venue quantity grid of the executor (src/l5_btc5m_execution.py MIN_QTY 0.01 and `_order_fault`
 #: QTY_BELOW_MIN / QTY_OFF_GRID: the executor never rounds, it refuses). Adaptive quantities are floored to
 #: this grid and refused below the venue minimum (book `min_trade_qty` when present, cfg min_qty, 0.01).
@@ -2362,6 +2410,14 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     elif open_qty() == INVALID and _flat:
         tr["why"] = "OPEN_QTY_INVALID"
         return [], tr
+    _pg = progressive_stages() if _sa is not None else None
+    if _pg == INVALID:
+        if _flat:
+            tr["why"] = "PROGRESSIVE_OPEN_INVALID"
+            return [], tr
+        _pg = None
+    if _pg:
+        tr["size_aware"]["progressive"] = {"stages": [str(x) for x in _pg]}
     # (3) sizes: add_qty per side when balanced; the light side quotes exactly the gap; imbalance cap per fill
     gap = abs(tot[UP] - tot[DOWN])
     q0 = {}
@@ -2372,6 +2428,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
             q = SIZE_STATE["open_qty"]                      # SIZE A/B: flat opening pair only
         if _sa is not None and tot[UP] == tot[DOWN] and not _est_sa:
             q = _sa - tot[s]                                # SIZE-AWARE: the opening (or its remainder)
+            if _pg and _flat:
+                q = _pg[0]                                  # PROGRESSIVE: the first stage
         if tot[s] + q - tot[o] > cfg["max_imbalance_shares"]:
             q = max(ZERO, cfg["max_imbalance_shares"] + tot[o] - tot[s])
         q0[s] = _q(q)
@@ -2381,7 +2439,7 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         _ax = tr["size_aware"].setdefault("adaptive", {"opened_qty": str(ADAPTIVE_STATE["q"])})
         if _est_sa and qty[UP] != qty[DOWN]:
             ADAPTIVE_STATE["stranded"] = True
-        _rq0 = _q(open_qty())
+        _rq0 = _q(progressive_next(tot[UP]) if _pg else open_qty())
         if ADAPTIVE_STATE["stranded"]:
             _ax["expand"] = "STOPPED_AFTER_STRAND"
         elif _est_sa and qty[UP] == qty[DOWN] == tot[UP] == tot[DOWN] and tot[UP] < _rq0 and not pending:
@@ -2425,7 +2483,7 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     _strict = _sa is not None and _flat and open_qty_strict()
     if _strict:
         tr["size_aware"]["strict"] = True
-        _rq = _q(open_qty())
+        _rq = _q(_pg[0] if _pg else open_qty())
         _short = [s for s in SIDES if q0[s] != _rq]
         if _short or len(ok_side) != 2:
             tr["size_aware"]["refused"] = {
@@ -2516,6 +2574,10 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
             if tot[UP] == 0 and tot[DOWN] == 0:
                 _note_open(tries, orders)
             _note_open_target(_sa, _flat, _est_sa, tot, qty, tries, orders, tr)
+            if _pg and _flat and len(orders) == 2:
+                #: PROGRESSIVE: the first stage is the adaptive opening (expansion follows when paired)
+                ADAPTIVE_STATE.update(q=max(q for _, q, _ in orders), stranded=False)
+                tr["size_aware"]["progressive"]["opened_qty"] = str(ADAPTIVE_STATE["q"])
             tr["subset_risk"] = rk
             tr["tries"] = tries
             tr["why"] = "OK"

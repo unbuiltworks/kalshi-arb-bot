@@ -3237,6 +3237,42 @@ def recovery_deadline_from_placement_on(
 #: fill booked at t=8.0 s, first recovery evaluation t=19.5 s).
 RACED_FILL_RECOVERY_ENV = "L5_BTC5M_RACED_FILL_RECOVERY"
 
+#: OPENING ROOM SHRINK (default off; exact ON). See `open_room_shrink_legs`.
+OPEN_ROOM_SHRINK_ENV = "L5_BTC5M_OPEN_ROOM_SHRINK"
+OPEN_ROOM_SHRINK_MARGIN = D("0.98")
+
+
+def open_room_shrink_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(OPEN_ROOM_SHRINK_ENV) or "") == "ON"
+
+
+def open_room_shrink_legs(legs: Any, detail: Any) -> Optional[List[Dict[str, Any]]]:
+    """A FLAT two-sided opening refused only by worst-case loss room: the
+    same legs at one smaller EQUAL quantity, scaled by room / worst case
+    (with a 2% margin), floored to the 0.01 grid. None when unreadable, not
+    two equal legs, or below 0.01. Pure: the caller re-runs every check."""
+    try:
+        legs = list(legs or ())
+        if len(legs) != 2 or len({w["side"] for w in legs}) != 2:
+            return None
+        q = {_dec(w["qty"]) for w in legs}
+        if len(q) != 1 or None in q:
+            return None
+        q0 = q.pop()
+        worst = _dec((detail or {}).get("worst_case_loss_usd"))
+        room = _dec((detail or {}).get("loss_room_usd"))
+        if worst is None or room is None or worst <= 0 or room <= 0 \
+                or q0 <= 0:
+            return None
+        nq = (q0 * room * OPEN_ROOM_SHRINK_MARGIN / worst
+              / MIN_QTY).to_integral_value(rounding="ROUND_FLOOR") * MIN_QTY
+        if nq < MIN_QTY or nq >= q0:
+            return None
+        return [dict(w, qty=nq, room_shrink=True) for w in legs]
+    except Exception:                                          # noqa: BLE001
+        return None
+
 
 def raced_fill_recovery_on(
         env: Optional[Mapping[str, str]] = None) -> bool:
@@ -11148,6 +11184,28 @@ class Btc5mExecutor:
             else:
                 _pre = self._winwin_set_precheck(market, now, left, lims, f,
                                                  cfg, dcfg)
+                if (not _pre["ok"] and _pre.get("why") == "BTC5M_ROOM_WORST_LOSS"
+                        and open_room_shrink_on()):
+                    #: ROOM SHRINK (default off): refused SOLELY by the
+                    #: account worst-case loss room. The largest smaller
+                    #: EQUAL quantity on the 0.01 grid whose worst case fits
+                    #: is tried ONCE through the SAME whole-set precheck
+                    #: (slots, subset risk, reserve, account share, shared
+                    #: reservation, loss room, campaign room, profit lock).
+                    _sh = open_room_shrink_legs(left, _pre.get("detail"))
+                    tr["open_room_shrink"] = {"from": _s(max(
+                        _dec(w["qty"]) for w in left)), "to": None if _sh is None
+                        else _s(_sh[0]["qty"]), "detail": _pre.get("detail")}
+                    if _sh is not None:
+                        _pre2 = self._winwin_set_precheck(
+                            market, now, _sh, lims, f, cfg, dcfg)
+                        tr["open_room_shrink"]["precheck"] = _pre2.get("why")
+                        if _pre2["ok"]:
+                            left, _pre = _sh, _pre2
+                            WW.SIZE_STATE["open_target"] = _sh[0]["qty"]
+                            if WW.adaptive_open_on():
+                                WW.ADAPTIVE_STATE.update(
+                                    q=_sh[0]["qty"], stranded=False)
                 if not _pre["ok"]:
                     _why = "SET_PRECHECK:%s" % _pre["why"]
             if _why is not None:

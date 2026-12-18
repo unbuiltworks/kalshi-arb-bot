@@ -370,7 +370,7 @@ def _q4(v: Any) -> Optional[str]:
 
 WW_SET_LOG_KEYS = ("set_legs", "set_precheck", "rollback", "completion_reprice",
                    "kept_prices", "why", "placed_kinds", "losscap",
-                   "losscap_config", "size_aware")
+                   "losscap_config", "size_aware", "open_room_shrink")
 
 
 def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
@@ -386,7 +386,8 @@ def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
         tr = rep.get("winwin") if isinstance(rep, Mapping) else None
         if not isinstance(tr, Mapping) or not any(
                 k in tr for k in ("set_legs", "set_precheck", "rollback",
-                                  "completion_reprice", "losscap_config")):
+                                  "completion_reprice", "losscap_config",
+                                  "open_room_shrink")):
             return {}
         out = {k: _sle_plain(tr.get(k)) for k in WW_SET_LOG_KEYS if k in tr}
         out["rollback_pending"] = [
@@ -396,6 +397,41 @@ def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
         return {"winwin_set": out}
     except Exception as exc:                            # noqa: BLE001
         return {"winwin_set": {"error": type(exc).__name__}}
+
+
+def execution_resolution_doc(env: Optional[Mapping[str, str]] = None
+                             ) -> Dict[str, Any]:
+    """What the code RESOLVES for the execution corrections, from the same
+    functions the step calls (not the raw variables). Reporting only; absent
+    unless L5_BTC5M_RACED_FILL_RECOVERY, L5_BTC5M_OPEN_ROOM_SHRINK or
+    L5_BTC5M_PROGRESSIVE_OPEN is set, so other configurations log as before."""
+    from src import l5_btc5m_winwin_seed as _WS
+    from src import l5_btc5m_order_stream as _OS
+    from src import l5_btc5m_maker_hybrid as _MHM
+    e = os.environ if env is None else env
+    if not any((e.get(k) or "").strip() for k in (
+            X.RACED_FILL_RECOVERY_ENV, X.OPEN_ROOM_SHRINK_ENV,
+            _WS.PROGRESSIVE_OPEN_ENV)):
+        return {}
+    try:
+        pg = _WS.progressive_stages(e)
+        er = _MHM.early_recovery_cfg(e)
+        return {"execution_resolved": {
+            "raced_fill_recovery": X.raced_fill_recovery_on(e),
+            "open_room_shrink": X.open_room_shrink_on(e),
+            "progressive_open": (None if pg is None else "INVALID"
+                                 if pg == _WS.INVALID else [str(x) for x in pg]),
+            "adaptive_open_size": _WS.adaptive_open_on(e),
+            "open_qty": str(_WS.open_qty(e)),
+            "open_qty_strict": _WS.open_qty_strict(e),
+            "private_order_stream_mode": _OS.mode(e).get("mode"),
+            "early_recovery": (None if er is None else {
+                k: str(v) for k, v in dict(er).items()}),
+            "loss_open_retain_budget_usd": (
+                None if _WS.loss_open_retain_budget(e) is None
+                else str(_WS.loss_open_retain_budget(e)))}}
+    except Exception as exc:                                   # noqa: BLE001
+        return {"execution_resolved": {"error": type(exc).__name__}}
 
 
 def open_candidate_step_fields(rep: Any) -> Dict[str, Any]:
@@ -8551,6 +8587,9 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             #: OPENING CANDIDATE switches (key absent when none is set)
             **({"open_candidate": X._MH().open_candidate_doc()}
                if X._MH().open_candidate_doc() is not None else {}),
+            #: EXECUTION CORRECTIONS as RESOLVED by the code (key absent
+            #: unless one of the three newest switches is set)
+            **execution_resolution_doc(),
             "labels": ("what the executor WOULD resolve this window, "
                        "emitted before the arming gate so it is on the "
                        "record even when the lane exits at boot. "
