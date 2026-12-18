@@ -1185,3 +1185,14 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - One-way collapses (1515, 23:30): the falling-side ladder adds raise one outcome and lower the other. No complement is affordable, so the other outcome settles negative in both modes.
 - Totals: FULL −9.82, PROG −3.87. The replay does not match live on 1900, 1905 and 1515, so it is diagnostic only.
 - No new code change. The package for e71d0ec8 is unchanged.
+
+## 2026-12-18 01:47Z — e71d0ec8 deployed DISARMED; campaign awaiting arming approval
+- Deployment 1ed69b81 (01:44Z). Stream mode HINTS. execution_resolved shows raced_fill_recovery true, progressive and room-shrink unset (the campaign package sets them), and limits unchanged. Lane is RESIDENT_DISARMED with can_submit false. Watchdog: 0 open orders.
+- Packages built, READY with no blockers: btc5m-p5g-20261218-0200z and btc5m-p5g-20261218-0230z. Arming needs separate owner approval.
+- Accumulation-economics investigation (offline, not in any package): a per-decision diagnostic computes p* = (qH−C)/(qH−qL), the complement quantity needed and whether it is fundable.
+  - 23:30: each falling-side add raises p* (0.60 → 0.74), but the complement ask rises faster (0.75 → 0.87) and the needed quantity grows from 2.6 to 9.4. Win-Win was never reachable within limits.
+  - Candidate "keep Win-Win fundable" sizing:
+    - full-size 1515: −1.07 → −0.47; 23:30: −1.26 → −0.65; 1910 reversal unchanged;
+    - progressive 1910 reversal: +0.47 → −0.00 (worse);
+    - it does not see one-leg fills of two-sided expansion orders.
+  - Not ready for promotion: the replay does not match live.
