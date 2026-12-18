@@ -946,9 +946,64 @@ def lot_complement_ceiling(env=None):
     return v
 
 
-def lot_complement(*, want, qty, own, book, cfg, fee, open_lots, fits, ceiling):
-    """(orders, trace); `want` is returned unchanged whenever the rule does not apply."""
+#: WHOLE-POSITION REBALANCE on the seed path (default OFF; exactly
+#: L5_BTC5M_WHOLE_POSITION_REBALANCE=ON, the same switch as the controller /
+#: adaptive-completion correction). While the window's worst settlement
+#: outcome -- filled cost incl. fees plus EVERY outstanding order (cancel-
+#: pending included) at its worst fill -- is still a LOSS (Win-Win not yet
+#: reached), a maker buy of the underweight side AT ITS BEST BID is not pulled
+#: under the touch by the per-lot cap (ceiling - fee - unit cost) when it
+#: strictly improves that worst outcome; its quantity is the one (0.01 lots,
+#: at most the unmatched quantity) that maximises the worst outcome. Once the
+#: worst outcome is >= 0 nothing changes (normal profitable accumulation).
+#: The caller's whole-set check (`fits`: exposure cap, any-subset limits,
+#: retention, extend guard) and every executor gate still decide.
+WPR_ENV = "L5_BTC5M_WHOLE_POSITION_REBALANCE"
+
+
+def whole_position_rebalance_on(env=None):
+    return ((env if env is not None else os.environ).get(WPR_ENV) or "").strip() == "ON"
+
+
+def wpr_worst(qty, cost, pending):
+    """The window's worst settlement outcome (USD; < 0 is a loss): every outstanding order at its worst."""
+    return min(reserved(qty, cost, pending).values())
+
+
+def wpr_complement_qty(*, qty, cost, pending, side, px, fee, qty_max, min_qty):
+    """(qty or None, trace): the 0.01-lot quantity <= qty_max of `side` at `px` (+`fee`/ct) maximising the
+    worst outcome, only when that worst outcome is currently a loss and strictly improves. Pure."""
+    w0 = wpr_worst(qty, cost, pending)
+    tr = {"worst_before": str(w0.quantize(D("0.0001")))}
+    if w0 >= ZERO:
+        tr["why"] = "FLOOR_LOCKED"
+        return None, tr
+    best, n = None, int(_q(qty_max) / TICK) if qty_max is not None and qty_max > 0 else 0
+    for k in range(1, n + 1):
+        q_ = TICK * k
+        #: judged AS FILLED (an outstanding order is reserved at its worst, never credited)
+        w = wpr_worst(dict(qty, **{side: qty[side] + q_}), dict(cost, **{side: cost[side] + q_ * (px + fee)}),
+                      pending)
+        if best is None or w > best[0]:
+            best = (w, q_)
+    if best is None or not best[0] > w0 or best[1] < min_qty:
+        tr["why"] = "NOT_IMPROVING"
+        return None, tr
+    tr.update(why="OK", worst_after=str(best[0].quantize(D("0.0001"))), qty=str(best[1]))
+    return best[1], tr
+
+
+def lot_complement(*, want, qty, own, book, cfg, fee, open_lots, fits, ceiling, cost=None, pending=None,
+                   wpr=False, slots_free=None):
+    """(orders, trace); `want` is returned unchanged whenever the rule does not apply. `cost`, `pending`
+    (every outstanding order [(side, q_left, px, fee)]), `wpr` and `slots_free` are passed only with the
+    whole-position rebalance switch on; without them the behaviour is exactly the earlier one."""
     tr = {"on": True, "ceiling": str(ceiling)}
+    if wpr and cost is not None and pending is not None:
+        got = _wpr_lot_complement(want=want, qty=qty, cost=cost, pending=pending, book=book, cfg=cfg, fee=fee,
+                                  open_lots=open_lots, fits=fits, ceiling=ceiling, slots_free=slots_free)
+        if got is not None:
+            return got
     if min(qty[UP], qty[DOWN]) < open_threshold(cfg):
         tr["why"] = "OPENING_NOT_ESTABLISHED"
         return want, tr
@@ -991,6 +1046,52 @@ def lot_complement(*, want, qty, own, book, cfg, fee, open_lots, fits, ceiling):
         tr["why"] = "DOES_NOT_FIT"
         return want, tr
     tr.update(why="OK", price=str(px), qty=str(q), pair_cost=str((unit + px + fee).quantize(D("0.0001"))))
+    return out, tr
+
+
+def _wpr_lot_complement(*, want, qty, cost, pending, book, cfg, fee, open_lots, fits, ceiling, slots_free):
+    """WHOLE-POSITION REBALANCE override of `lot_complement` (see WPR_ENV): (orders, trace) when it applies,
+    else None (the earlier rule then runs unchanged)."""
+    if min(qty[UP], qty[DOWN]) < open_threshold(cfg):
+        return None
+    un = {s: [(q_, u_) for q_, u_ in ((open_lots or {}).get(s) or []) if q_ > 0] for s in SIDES}
+    heavy = [s for s in SIDES if sum((q_ for q_, _ in un[s]), ZERO) >= cfg["min_qty"]]
+    if len(heavy) != 1:
+        return None
+    h = heavy[0]
+    o = DOWN if h == UP else UP
+    bid = bid_of(o, book)
+    if bid is None:
+        return None
+    uq = sum((q_ for q_, _ in un[h]), ZERO)
+    unit = sum((q_ * u_ for q_, u_ in un[h]), ZERO) / uq
+    cap = _cent(ceiling - fee - unit)
+    if cap >= bid:
+        return None                       # the per-lot cap does not bind: the earlier rule prices it
+    idx = [i for i, w in enumerate(want) if w["side"] == o and w.get("kind") in LOT_COMPLEMENT_KINDS]
+    if len(idx) > 1:
+        return None
+    #: the order this replaces (if any) is still outstanding (cancel-pending) and counts at its worst
+    q_w, wtr = wpr_complement_qty(qty=qty, cost=cost, pending=pending, side=o, px=bid, fee=fee,
+                                  qty_max=uq, min_qty=cfg["min_qty"])
+    tr = {"on": True, "ceiling": str(ceiling), "whole_position_rebalance": dict(
+        wtr, side=o, bid=str(bid), per_lot_cap=str(cap), unmatched_qty=str(uq))}
+    if q_w is None:
+        return None
+    if idx:
+        w = want[idx[0]]
+        nw = dict(w, price=bid, qty=q_w, post_only=True, lot_priced=True, wpr=True)
+        out = [nw if i == idx[0] else x for i, x in enumerate(want)]
+    else:
+        if slots_free is None or slots_free < 1:
+            tr["whole_position_rebalance"]["why"] = "NO_SLOT"
+            return want, tr
+        out = list(want) + [{"side": o, "price": bid, "qty": q_w, "post_only": True, "kind": "COMPLEMENT",
+                             "state": "WHOLE_POSITION_REBALANCE", "lot_priced": True, "wpr": True}]
+    if not fits(out):
+        tr["whole_position_rebalance"]["why"] = "DOES_NOT_FIT"
+        return None
+    tr.update(why="OK_WHOLE_POSITION_REBALANCE", price=str(bid), qty=str(q_w))
     return out, tr
 
 

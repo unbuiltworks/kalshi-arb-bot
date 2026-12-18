@@ -12424,9 +12424,17 @@ class Btc5mExecutor:
                 want=want, qty=qty, cost=cost, own=own, book=_bk,
                 t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
                 open_lots=pl["open_lots"], fits=fits, cl=cl)
+            #: WHOLE-POSITION REBALANCE (default off): EVERY outstanding
+            #: order of this market (this mode's included, cancel-pending
+            #: included) counts in the worst case
+            _wk = ({"cost": cost, "pending": list(st_["pending"]),
+                    "wpr": True,
+                    "slots_free": slots - len(out)}
+                   if WW.whole_position_rebalance_on() else {})
             out, ctr = WW.lot_complement(
                 want=out, qty=qty, own=own, book=_bk, cfg=cfg, fee=f,
-                open_lots=pl["open_lots"], fits=fits, ceiling=lot_ceiling)
+                open_lots=pl["open_lots"], fits=fits, ceiling=lot_ceiling,
+                **_wk)
             return out, dict(ltr, lot_complement=ctr)
         return WW.cheap_ladder(
             want=want, qty=qty, cost=cost, own=own,
