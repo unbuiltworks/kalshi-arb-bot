@@ -1177,3 +1177,11 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - e71d0ec86052a7de0343569b223ce3dff990f3f9 (branch dev/l5-btc5m-early-recovery) adds two default-off switches: L5_BTC5M_PROGRESSIVE_OPEN=1,3 (open 1 contract, expand to 3, then 5 once paired) and L5_BTC5M_OPEN_ROOM_SHRINK=ON (one retry at the largest pair inside the reported loss room; the authoritative precheck still runs). Full regression shows no new failures (31 failed / 14 errors, all pre-existing).
 - SIMULATED comparison for 17 Dec (12 full-size windows): stranded opening losses -8.20 full vs about -1.64 progressive. Up to -2.75 of opening-pair edge is lost if no expansion fills. Each stranded 3-lot expansion costs about -0.90. Net range is +3.81 to +6.56 before expansion strands. Not realized P&L.
 - Campaign package btc5m-p5g (6 windows): limits identical to the previous stage-5 package; only the four switches differ. Readiness: READY, no blockers. Needs: approval of the e71d0ec8 disarmed deploy, then separate approval to arm.
+
+## 2026-12-18 01:20Z — Win-Win lifecycle replay of e71d0ec8 (SIMULATED, no parity)
+- The live proposer was stepped over the recorded 17 Dec public quotes (~2 s) for 1900–1920, 1515, 1025 and 23:30 after the modelled recovery. Fills are assumed.
+- Lot sizes are not reduced by the progressive opening: rungs of 2.50 and 5.00 appear in both modes.
+- Reversal case 1910: progressive ends UP +3.82 / DOWN +0.47, against full-size UP +5.04 / DOWN +0.06.
+- One-way collapses (1515, 23:30): the falling-side ladder adds raise one outcome and lower the other. No complement is affordable, so the other outcome settles negative in both modes.
+- Totals: FULL −9.82, PROG −3.87. The replay does not match live on 1900, 1905 and 1515, so it is diagnostic only.
+- No new code change. The package for e71d0ec8 is unchanged.
