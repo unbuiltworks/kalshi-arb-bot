@@ -1306,3 +1306,8 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Primary 2105z invalidated (never applied; worker restart left no safe buffer). Fallback btc5m-r10b-20261218-2120z applied.
 - Watchdog expiry 23:20Z (sweep healthy, 0 open orders). Lane deployment SUCCESS 20:50:41Z; PREARM_WATCHDOG ARM_OK, PREARM_HEADROOM ARM_OK (1.0522), L5_BTC5M_ARM armed:true 20:50:40Z.
 - Campaign 21:20–23:20Z, 24 windows, $0.70 campaign loss halt; all strategy/limits unchanged. Disarm scheduled 23:21Z.
+
+## 21:45Z status — R10b 2120z campaign running (unchanged)
+- Settled: 2120 +0.0355, 2125 +0.0474, 2130 −0.1700 (stranded opening), 2135 +0.0936 → +0.0065. Gross loss 0.17 / 0.70.
+- 2130: DOWN 0.5 @0.34 filled t=37.8; UP completion affordable (loss 0.0247/ct, $0.012) but WAIT_TRIGGER; t=49 UP 0.78 → LOSS_ABOVE_PER_CONTRACT (0.1389/ct > 0.08). Offline trigger study running.
+- Offline: Candidate E (Win-Win protect switch, default off) implementation + regression in progress; no approval item yet.
