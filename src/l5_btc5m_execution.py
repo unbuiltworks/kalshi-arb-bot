@@ -1152,6 +1152,14 @@ STEP_LOG_COMPLETION_ENV = "L5_BTC5M_STEP_LOG_COMPLETION"
 SUBMIT_EVIDENCE_LOG_ENV = "L5_BTC5M_SUBMIT_EVIDENCE_LOG"
 
 
+OPENING_ONLY_ENV = "L5_BTC5M_OPENING_ONLY"
+
+
+def opening_only_on() -> bool:
+    """L5_BTC5M_OPENING_ONLY=ON: no inventory beyond the opening pair."""
+    return (os.environ.get(OPENING_ONLY_ENV) or "").strip() == "ON"
+
+
 def submit_evidence_log_on() -> bool:
     return str(os.environ.get(SUBMIT_EVIDENCE_LOG_ENV) or "").strip().upper() in ("YES", "ON", "1", "TRUE")
 
@@ -5389,6 +5397,28 @@ class Btc5mExecutor:
             return None
         return str(g["hold"])
 
+    def _opening_only_fault(self, market: str, order: Mapping[str, Any],
+                            now: Optional[dt.datetime]) -> Optional[str]:
+        """None when `order` keeps its side within the opening quantity."""
+        from src import l5_btc5m_winwin_seed as _WWS
+        q = _WWS.open_qty()
+        if q in (None, _WWS.INVALID):
+            return "OPENING_ONLY_NO_OPEN_QTY"
+        side = order.get("side")
+        want = _dec(order.get("qty")) or ZERO
+        held = _dec(((self._ledger["inventory"].get(market) or {})
+                     .get(side) or {}).get("qty", "0")) or ZERO
+        #: a cancel in flight can still fill: counted
+        working = sum((o["qty"] for o in self._resting(market, now)
+                       if o.get("side") == side), ZERO)
+        if held + working + want > q:
+            return ("OPENING_ONLY_OPENING_COMPLETE"
+                    if all((_dec(((self._ledger["inventory"].get(market)
+                                   or {}).get(s_) or {}).get("qty", "0"))
+                            or ZERO) >= q for s_ in C.SIDES)
+                    else "OPENING_ONLY_SIDE_AT_OPEN_QTY")
+        return None
+
     def _place(self, market: str, order: Mapping[str, Any],
                now: Optional[dt.datetime], report: Dict[str, Any],
                defer: Optional[List[Any]] = None) -> None:
@@ -5429,6 +5459,17 @@ class Btc5mExecutor:
                 except Exception:                              # noqa: BLE001
                     pass
 
+        #: OPENING-ONLY (L5_BTC5M_OPENING_ONLY=ON; default off, R10b
+        #: unchanged). A refuse-only backstop for EVERY inventory-adding
+        #: path: no order may take a side's held + working + this qty above
+        #: the per-side opening quantity. Recovery of an INCOMPLETE opening
+        #: (maker re-place, partial-fill top-up, opt-in taker recovery) only
+        #: ever fills a side up to that quantity, so it passes untouched;
+        #: once both legs hold the opening qty nothing further is sent.
+        if opening_only_on():
+            _oof = self._opening_only_fault(market, order, now)
+            if _oof:
+                return refuse(_oof)
         #: OPENING CANDIDATE GATES (default off: one attribute read). The
         #: backstop for every path that could start a window's inventory;
         #: it only refuses.
