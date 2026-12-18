@@ -2018,6 +2018,37 @@ def open_sync_on():
     return _envu(OPEN_SYNC_ENV) == "ON"
 
 
+# OPENING TOUCH CAP (2026-12-18, default unset: byte-identical). L5_BTC5M_WW_OPEN_TOUCH_TICKS = N (integer
+# 1..5). Applies ONLY to the flat opening (no filled inventory, no fills, nothing pending): each opening leg is
+# priced at most N ticks below its own bid (the pair-target shade is capped at N), instead of shading both bids
+# down to the early pair target (0.90), which at the observed bid sums of 0.98..0.99 put every opening leg
+# 4..5 ticks below its touch (a leg that fills only when the other side has moved away). The capped pair
+# (prices + fees) must stay <= L5_BTC5M_WW_OPEN_TOUCH_PAIR_MAX (0.90..0.96, default 0.96 = the spring
+# completion discipline); otherwise this step opens nothing (OPEN_TOUCH_PAIR_ABOVE_MAX) and is re-evaluated
+# next step. A resting opening leg that has drifted more than N ticks below its bid is repriced. Once any leg
+# fills the cap is inactive, so completion / recovery / pivot paths are untouched. Subset risk, caps and
+# every limit still apply unchanged. Invalid values = unset.
+OPEN_TOUCH_TICKS_ENV = "L5_BTC5M_WW_OPEN_TOUCH_TICKS"
+OPEN_TOUCH_PAIR_MAX_ENV = "L5_BTC5M_WW_OPEN_TOUCH_PAIR_MAX"
+OPEN_TOUCH_PAIR_MAX = D("0.96")
+
+
+def open_touch_ticks():
+    v = (os.environ.get(OPEN_TOUCH_TICKS_ENV) or "").strip()
+    try:
+        n = int(v)
+    except ValueError:
+        return None
+    return n if 1 <= n <= 5 else None
+
+
+def open_touch_pair_max():
+    v = _d(os.environ.get(OPEN_TOUCH_PAIR_MAX_ENV))
+    if v is None or v != _cent(v) or not D("0.90") <= v <= OPEN_TOUCH_PAIR_MAX:
+        return OPEN_TOUCH_PAIR_MAX
+    return v
+
+
 def completion_continuous_on():
     return _envu(COMPLETION_CONT_ENV) == "ON"
 
@@ -2309,6 +2340,20 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     e = b[UP] + b[DOWN] + 2 * f - T
     shade = ZERO if e <= 0 else (e / 2 / TICK).to_integral_value(rounding="ROUND_CEILING") * TICK
     px = {s: _cent(b[s] - shade) for s in SIDES}
+    _ot = open_touch_ticks()
+    if _ot is not None and not (qty[UP] == 0 and qty[DOWN] == 0 and not fills and not pending):
+        _ot = None
+    if _ot is not None:
+        # OPENING TOUCH CAP (OPEN_TOUCH_TICKS_ENV; default unset: nothing here runs)
+        shade = min(shade, _ot * TICK)
+        px = {s: _cent(b[s] - shade) for s in SIDES}
+        _opm = open_touch_pair_max()
+        tr["open_touch"] = {"ticks": _ot, "pair_max": str(_opm), "bid_sum": str(b[UP] + b[DOWN]),
+                            "prices": {s: str(px[s]) for s in SIDES}}
+        if px[UP] + px[DOWN] + 2 * f > _opm:
+            tr["why"] = "OPEN_TOUCH_PAIR_ABOVE_MAX"
+            return [], tr
+        T = _opm
     # (2) profitable completion only: the light side never pays more than T - fee - heavy average lot cost;
     # the heavy side only adds below its own average all-in lot cost (averaging down, one tick at least)
     own = [(sd, _d(q) or ZERO, _d(p)) for sd, q, p in (own or [])]
@@ -2325,6 +2370,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     # (2b) patience: keep an own resting price that is still admissible; price the other side against it
     rest = {sd: p for sd, _, p in own if p is not None}
     kept = [s for s in SIDES if s in rest and rest[s] <= lim_px[s]]
+    if _ot is not None:
+        kept = [s for s in kept if b[s] - rest[s] <= _ot * TICK]
     # (2a) COMPLETION REPRICE (2026-12-13, C3 one-sided windows): once one leg has FILLED and the initial pair
     # is not yet established, the light side is a completion: it is quoted at the best admissible maker price
     # min(own bid, T - fee - heavy average all-in cost) -- no pair-target shading against the heavy side's
