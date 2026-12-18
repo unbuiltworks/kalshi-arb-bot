@@ -98,6 +98,10 @@ def test_floor_locked_keeps_existing_behaviour():
 
 
 def test_whole_set_check_still_decides():
+    #: a smaller improving quantity that fits is used (exposure cap binding at 0.5)
+    out, tr = rule(fits=lambda o: all(x["qty"] <= D("0.5") for x in o if x.get("wpr")))
+    assert out[0]["price"] == D("0.88") and out[0]["qty"] == D("0.50")
+    assert tr["whole_position_rebalance"]["fit_reduced_qty"] == "0.50"
     out, tr = rule(fits=lambda o: not any(x.get("wpr") for x in o))
     assert out[0]["price"] == D("0.80") and tr["why"] == "OK"
     out, tr = rule(fits=lambda o: False)

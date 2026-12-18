@@ -1078,19 +1078,33 @@ def _wpr_lot_complement(*, want, qty, cost, pending, book, cfg, fee, open_lots, 
         wtr, side=o, bid=str(bid), per_lot_cap=str(cap), unmatched_qty=str(uq))}
     if q_w is None:
         return None
-    if idx:
-        w = want[idx[0]]
-        nw = dict(w, price=bid, qty=q_w, post_only=True, lot_priced=True, wpr=True)
-        out = [nw if i == idx[0] else x for i, x in enumerate(want)]
-    else:
-        if slots_free is None or slots_free < 1:
-            tr["whole_position_rebalance"]["why"] = "NO_SLOT"
-            return want, tr
-        out = list(want) + [{"side": o, "price": bid, "qty": q_w, "post_only": True, "kind": "COMPLEMENT",
-                             "state": "WHOLE_POSITION_REBALANCE", "lot_priced": True, "wpr": True}]
+    if not idx and (slots_free is None or slots_free < 1):
+        tr["whole_position_rebalance"]["why"] = "NO_SLOT"
+        return want, tr
+
+    def build(q_):
+        if idx:
+            nw = dict(want[idx[0]], price=bid, qty=q_, post_only=True, lot_priced=True, wpr=True)
+            return [nw if i == idx[0] else x for i, x in enumerate(want)]
+        return list(want) + [{"side": o, "price": bid, "qty": q_, "post_only": True, "kind": "COMPLEMENT",
+                              "state": "WHOLE_POSITION_REBALANCE", "lot_priced": True, "wpr": True}]
+    out = build(q_w)
     if not fits(out):
-        tr["whole_position_rebalance"]["why"] = "DOES_NOT_FIT"
-        return None
+        #: the worst outcome is concave in the quantity and improves from 0 up to the optimum, so every
+        #: smaller quantity still improves it: the largest one the whole-set check admits (0.01 lots)
+        lo, hi, got = int(cfg["min_qty"] / TICK), int(q_w / TICK) - 1, None
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if fits(build(TICK * mid)):
+                got, lo = mid, mid + 1
+            else:
+                hi = mid - 1
+        if got is None:
+            tr["whole_position_rebalance"]["why"] = "DOES_NOT_FIT"
+            return None
+        q_w = TICK * got
+        out = build(q_w)
+        tr["whole_position_rebalance"]["fit_reduced_qty"] = str(q_w)
     tr.update(why="OK_WHOLE_POSITION_REBALANCE", price=str(bid), qty=str(q_w))
     return out, tr
 

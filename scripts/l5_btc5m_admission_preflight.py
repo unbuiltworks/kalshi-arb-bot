@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""BTC5m ADMISSION PREFLIGHT (offline; reads nothing live, arms nothing, changes nothing).
+
+Drives the production runner / executor / Win-Win seed with a lane variable set against a simulated venue and
+a fake account record (src/l5_btc5m_admission_check) and exits NONZERO unless the strategy can, through every
+admission gate up to the venue POST: (a) place both opening orders, (b) recover a stranded opening (taker
+recovery within the allowance), (c) accumulate the falling side, (d) buy the complement, (e) pivot/rebalance
+on a reversal, (f) keep accumulating after rebalancing -- with no shared-reservation refusal of its own
+orders -- and the campaign loss cap is <= the conservative lifetime headroom given.
+
+  python scripts/l5_btc5m_admission_preflight.py LANE_VARS.json --conservative-headroom 0.7604 \\
+      [--venue-headroom 20.7] [--propose-open-qty 0.5 [--scaled] [--write-proposed OUT.json]] [--json]
+
+Exit codes: 0 admitted, 1 not admitted, 2 usage / unreadable input / a limit would be raised.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+from src import l5_btc5m_admission_check as A  # noqa: E402
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="BTC5m admission preflight (offline)")
+    ap.add_argument("lane_vars")
+    ap.add_argument("--conservative-headroom", required=True)
+    ap.add_argument("--venue-headroom", default="20.7")
+    ap.add_argument("--propose-open-qty")
+    ap.add_argument("--scaled", action="store_true")
+    ap.add_argument("--write-proposed")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    try:
+        lane = A.load_lane(a.lane_vars)
+        A.D(str(a.conservative_headroom))
+    except Exception as exc:                                   # noqa: BLE001
+        print("UNREADABLE: %s" % exc, file=sys.stderr)
+        return 2
+    env = lane
+    if a.propose_open_qty:
+        env = A.proposed(lane, a.propose_open_qty, scaled=a.scaled)
+        raised = A.limits_not_raised(lane, env)
+        if raised:
+            print("REFUSED: the proposal would raise %s" % raised, file=sys.stderr)
+            return 2
+        if a.write_proposed:
+            with open(a.write_proposed, "w") as fh:
+                json.dump(env, fh, indent=1, sort_keys=True)
+    rep = A.simulate_admission(env, conservative_headroom=a.conservative_headroom,
+                               venue_headroom=a.venue_headroom)
+    if a.json:
+        print(json.dumps(rep, default=str, indent=1))
+    else:
+        print("open_qty=%s campaign_cap=%s conservative_headroom=%s" % (
+            rep["open_qty"], rep["campaign_cap_usd"], rep["conservative_headroom_usd"]))
+        for c, v in rep["capabilities"].items():
+            print("  %-34s %s" % (c, v))
+        for n, v in rep["reservation_refusals"].items():
+            print("  reservation refusals in %-16s %s" % (n, v))
+        print("ADMISSION_PREFLIGHT=%s%s" % ("PASS" if rep["ok"] else "FAIL",
+                                            "" if rep["ok"] else " " + ",".join(rep["failures"])))
+    return 0 if rep["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

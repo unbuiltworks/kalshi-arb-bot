@@ -1,0 +1,566 @@
+"""BTC5m R10 ADMISSION CHECK (offline; mechanism only, never venue or economic evidence).
+
+WHY (2026-12-18 16:00Z). Campaign btc5m-base70-20261218-1600z armed with L5_BTC5M_OPEN_QTY=1 and a $0.70
+campaign loss cap. Every opening was refused OPEN_PAIR_OR_SKIP:SET_PRECHECK:SHARED_RESERVATION
+(RESERVATION_WOULD_EXCEED_CAP: the two-leg opening holds its GROSS outlay, ~$0.90, against a reservation cap
+of min(envelope aggregate, daily room, campaign room - unsettled worst cases) = $0.70). The campaign could
+arm but could not execute its strategy.
+
+`simulate_admission(env, scenarios)` drives the PRODUCTION runner Session + executor + Win-Win seed step with a
+lane variable set, against a simulated venue (scripted books; a resting maker bid fills when that side's ask
+reaches it) and a fake account record (venue lifetime room, conservative snapshot headroom), through every
+admission gate up to the venue POST: preflight/readiness, session gates, `account_risk` (real code, with
+L5_BTC5M_RUNTIME_CONSERVATIVE_LIFETIME as configured), the envelope, `_reservation_cap`, the
+OPEN_PAIR_OR_SKIP whole-set pre-check (SET_PRECHECK:SHARED_RESERVATION), the completion-priority reservation
+pre-check, `_scaled_loss_fault` (size-scaled stage) and `RESV.reserve`. An order counts as admitted only when
+it reached the (fake) transport.
+
+Capabilities, each judged on the orders that reached the transport, classified by the inventory held when
+the step began:
+  a OPEN          both opening legs (flat window, one order per side)
+  b RECOVERY      one side filled, the other not: an order on the empty side (maker reprice or taker
+                  recovery within the configured allowance)
+  c ACCUMULATE    an add on the falling side (a side already held, at a price under its average cost)
+  d COMPLEMENT    an add on the underweight side once both sides are held
+  e PIVOT         a complement after the heavy side flipped at least once (reversal)
+  f REACCUMULATE  an add after a rebalance (|UP - DOWN| back under one opening lot) once a complement filled
+
+Imports the offline test doubles under tests/ (simulated venue, arming package); never used by a service.
+"""
+from __future__ import annotations
+
+import contextlib
+import copy
+import datetime as dt
+import json
+import os
+import tempfile
+from decimal import Decimal as D
+from typing import Any, Callable, Dict, List, Mapping, Optional
+
+UP, DOWN = "UP", "DOWN"
+CAPS = ("a_open", "b_stranded_recovery", "c_falling_accumulation", "d_complement", "e_pivot_rebalance",
+        "f_reaccumulate_after_rebalance")
+RELEASE_SHA = "5bd29ab381bf1e9782262c11fdb1db8ba5339698"
+
+#: lane keys never copied: identities, dates and authorizing documents (the harness supplies its own,
+#: consistent ones, with the lane's loss halt figures), and live-only plumbing the simulation cannot serve
+DOC_KEYS = ("L5_CAMPAIGN_APPROVAL_BTC5M", "L5_PERSISTENT_ENVELOPE", "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN",
+            "L5_BTC5M_CAMPAIGN_LOSS_HALT", "L5_ARM_RESERVE_ALLOWLIST", "L5_ARM_RESERVE_ALLOWLIST_SHA256",
+            "L5_BTC5M_ACCUMULATION_DOC_SHA256", "L5_DEPLOYMENT_ID", "L5_EXPERIMENT_ID", "L5_BTC5M_HARD_EXPIRY_UTC",
+            "L5_BTC5M_NOT_AFTER", "L5_LIVE_AUTH_NOT_AFTER", "L5_LIVE_AUTH_MAX_WINDOWS", "PMUS_Q1_ARM",
+            "L5_BTC5M_LIVE", "L5_BTC5M_CAMPAIGN_RECON_ACCEPT_BOUND", "L5_BTC5M_AB_T0",
+            #: venue-published figure and the private order socket: not served by the simulated venue
+            "L5_VENUE_AUTHORITATIVE", "L5_BTC5M_PRIVATE_ORDER_STREAM")
+
+
+IDENTITY_KEYS = ("deployment", "campaign_id", "markets", "window_starts", "series", "experiment",
+                 "experiment_id", "deployment_id", "max_windows")
+
+
+def _lin(points):
+    def f(t):
+        for (t0, m0), (t1, m1) in zip(points, points[1:]):
+            if t0 <= t <= t1:
+                return m0 + (m1 - m0) * (t - t0) / (t1 - t0)
+        return points[-1][1] if t > points[-1][0] else points[0][1]
+
+    def book(t):
+        m = D(str(round(max(0.03, min(0.97, f(t))), 2)))
+        return {"bid": m - D("0.01"), "ask": m + D("0.01"), "age_s": 0.1}
+    return book
+
+
+#: UP mid (DOWN is the complement) over the 300 s window
+#: where each capability must be admitted (every listed scenario); "a_open" in every scenario run
+REQUIRED_IN = {"b_stranded_recovery": ("stranded_mild",),
+               "c_falling_accumulation": ("oscillating_fast", "reversals"),
+               "d_complement": ("oscillating_fast", "reversals"),
+               "e_pivot_rebalance": ("oscillating_fast", "reversals"),
+               "f_reaccumulate_after_rebalance": ("oscillating_fast", "reversals")}
+
+
+def _sine(center, amp, period_s):
+    import math
+
+    def book(t):
+        m = D(str(round(center + amp * math.sin(2 * math.pi * t / period_s), 2)))
+        return {"bid": m - D("0.01"), "ask": m + D("0.01"), "age_s": 0.1}
+    return book
+
+
+SCENARIOS: Dict[str, Any] = {
+    #: both sides trade through resting bids repeatedly (the fix2 harness path: 0.65 +- 0.10, period 157 s)
+    "oscillating": _sine(0.65, 0.10, 157.08),
+    #: faster, wider swings around even money
+    "oscillating_fast": _sine(0.50, 0.15, 80.0),
+    #: UP drops right after the opening (UP leg fills) and DOWN runs away (DOWN leg stranded)
+    "stranded": [(0, 0.50), (8, 0.50), (20, 0.34), (300, 0.30)],
+    #: a milder stranding: the DOWN leg stays within the taker-recovery allowance
+    "stranded_mild": [(0, 0.50), (8, 0.50), (14, 0.45), (300, 0.45)],
+    #: no reversal: UP falls steadily
+    "falling": [(0, 0.70), (250, 0.21), (300, 0.21)],
+    #: repeated reversals
+    "reversals": [(0, 0.50), (50, 0.30), (110, 0.70), (170, 0.30), (230, 0.70), (300, 0.55)],
+}
+
+
+def load_lane(path: str) -> Dict[str, str]:
+    with open(path) as fh:
+        d = json.load(fh)
+    if not isinstance(d, dict):
+        raise ValueError("lane vars must be a JSON object")
+    return {str(k): ("" if v is None else str(v)) for k, v in d.items()}
+
+
+def proposed(lane: Mapping[str, str], open_qty: str, *, wpr: bool = True, rcl: bool = True,
+             scaled: bool = False) -> Dict[str, str]:
+    """The lane set with L5_BTC5M_OPEN_QTY=`open_qty` and both R10 switches; NO loss limit changed.
+
+    The stage table's `contracts` follows the opening quantity and its DOLLAR taker allowance becomes
+    contracts x the unchanged per-contract allowance (0.5 x 0.08 = 0.04: lower, never higher); every LIMIT
+    (unmatched, window, side, exposure, campaign, daily) is the lane's. `scaled` adds the size-scaled
+    controller key (stage 5's mechanism): the shared reservation then bounds GROSS outlay by the gross caps
+    and WORST-CASE SETTLEMENT LOSS by the loss rooms (campaign cap, account room), instead of comparing gross
+    outlay with the campaign loss room. Every authorizing document states the same table."""
+    e = dict(lane)
+    e["L5_BTC5M_OPEN_QTY"] = str(open_qty)
+    if wpr:
+        e["L5_BTC5M_WHOLE_POSITION_REBALANCE"] = "ON"
+    if rcl:
+        e["L5_BTC5M_RUNTIME_CONSERVATIVE_LIFETIME"] = "ON"
+    raw = e.get("L5_BTC5M_STAGE_LIMITS")
+    if raw:
+        st = json.loads(raw)
+        q = D(str(open_qty))
+        st["contracts"] = format(q.normalize(), "f") if q != q.to_integral() else str(int(q))
+        st["stage"] = "%sx%s" % (st["contracts"], st.get("windows", "6"))
+        if "taker_allowance_per_contract_usd" in st:
+            per = D(st["taker_allowance_per_contract_usd"])
+            st["taker_allowance_usd"] = str(min(D(st.get("taker_allowance_usd", per * q)), per * q)
+                                            .quantize(D("0.001")).normalize())
+            #: the recovery's dollar allowance may not exceed the stage's (ww_open_taker_cfg: INVALID)
+            tk = e.get("L5_BTC5M_WW_OPEN_TAKER_MAX_LOSS_USD")
+            if tk and D(tk) > D(st["taker_allowance_usd"]):
+                e["L5_BTC5M_WW_OPEN_TAKER_MAX_LOSS_USD"] = st["taker_allowance_usd"]
+        if scaled:
+            st["scaling"] = "OPEN_QTY"
+        else:
+            st.pop("scaling", None)
+        e["L5_BTC5M_STAGE_LIMITS"] = json.dumps(st)
+        for k in ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M", "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN",
+                  "L5_BTC5M_CAMPAIGN_LOSS_HALT"):
+            if e.get(k):
+                d = json.loads(e[k])
+                if "size_stage_limits" in d:
+                    d["size_stage_limits"] = dict(st)
+                    e[k] = json.dumps(d)
+    return e
+
+
+def limits_not_raised(before: Mapping[str, str], after: Mapping[str, str]) -> List[str]:
+    """Every loss / exposure / taker figure in `after` that is ABOVE `before` (empty = none raised)."""
+    out = []
+    keys = ("L5_BTC5M_STRADDLE_MAX_SIDE_USD", "L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD",
+            "L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD", "L5_BTC5M_WW_OPEN_TAKER_MAX_LOSS_USD",
+            "L5_BTC5M_AC_LOSS_BUDGET_USD", "L5_BTC5M_WW_LOSS_OPEN_RETAIN_BUDGET_USD")
+    for k in keys:
+        a, b = before.get(k), after.get(k)
+        if a and b and D(b) > D(a):
+            out.append(k)
+    if after.get("L5_BTC5M_TAKER_COMPLETION", "") != before.get("L5_BTC5M_TAKER_COMPLETION", ""):
+        out.append("L5_BTC5M_TAKER_COMPLETION")
+    ca, cb = campaign_cap(before), campaign_cap(after)
+    if ca is not None and (cb is None or cb > ca):
+        out.append("campaign max_loss_usd")
+    try:
+        sa, sb = json.loads(before["L5_BTC5M_STAGE_LIMITS"]), json.loads(after["L5_BTC5M_STAGE_LIMITS"])
+        for k in ("unmatched_usd", "window_loss_usd", "side_usd", "exposure_usd", "campaign_loss_usd",
+                  "daily_loss_usd", "taker_allowance_usd", "taker_allowance_per_contract_usd"):
+            if k in sb and (k not in sa or D(sb[k]) > D(sa[k])):
+                out.append("stage." + k)
+    except (KeyError, ValueError):
+        pass
+    try:
+        ea, eb = json.loads(before["L5_PERSISTENT_ENVELOPE"]), json.loads(after["L5_PERSISTENT_ENVELOPE"])
+        for k in ("max_aggregate_usd", "max_per_market_usd", "max_daily_loss_usd"):
+            if D(eb[k]) > D(ea[k]):
+                out.append("envelope." + k)
+        if eb.get("taker_allowed") and not ea.get("taker_allowed"):
+            out.append("envelope.taker_allowed")
+    except (KeyError, ValueError):
+        pass
+    return out
+
+
+def campaign_cap(env: Mapping[str, str]) -> Optional[D]:
+    try:
+        return D(str(json.loads(env.get("L5_BTC5M_CAMPAIGN_LOSS_HALT") or "")["max_loss_usd"]))
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
+def _account_doc(now: dt.datetime, conservative: D, venue: D) -> Dict[str, Any]:
+    """An account-risk record whose venue lifetime room is `venue` and whose conservative snapshot lifetime
+    headroom is `conservative` (daily rooms ample, reconciled, fresh at `now`)."""
+    from src import l5_account_snapshot as SNAP
+    from tests import test_l5_btc5m_runner as TR
+    r = {"readable": True, "reason": None, "utc_day": now.strftime("%Y-%m-%d"),
+         "utc_day_realized_usd": "0", "daily_halt_usd": "50",
+         "lifetime_realized_usd": str(D("-81.30")), "cumulative_loss_ceiling_usd": str(D("81.30") + venue),
+         "operator_halt": False, "portfolio_drawdown": {"state": "OFF", "refusal": None},
+         "equity_baseline": {"state": "OFF", "refusal": None}, "venue_basis": dict(TR.venue_basis_block(), summary={
+             "downward_adjustment_usd": "0", "feed_complete": True,
+             "as_of": (now - dt.timedelta(seconds=600)).isoformat()})}
+    ceiling = D("102")
+    realized = conservative - ceiling
+    s = {"schema": SNAP.SCHEMA, "sequence": 7, "as_of_utc": (now - dt.timedelta(seconds=2)).isoformat(),
+         "limits": {"cumulative_loss_ceiling_usd": str(ceiling)},
+         "trading": {"realized_trading_pnl_usd": str(realized)},
+         "reserve": {"unresolved_usd": "0", "items": 0, "by_reason": {}, "largest": [],
+                     "unquantified_markets": 0},
+         "conservative": {"lifetime_usd": str(realized)},
+         "headroom": {"lifetime_usd": str(conservative), "daily_usd": "50",
+                      "new_exposure_usd": str(min(conservative, D("50")))},
+         "reconciliation": {"status": "RECONCILED", "reasons": [], "alerts": []}}
+    r[SNAP.BLOCK_KEY] = SNAP.seal(s)
+    return {"as_of_utc": (now - dt.timedelta(seconds=3)).isoformat(), "account_risk": r}
+
+
+def _classify(sends: List[Dict[str, Any]], q0: D) -> Dict[str, Any]:
+    """Which capabilities the transported orders demonstrate (see module doc)."""
+    got: Dict[str, Any] = {}
+    heavy_seen, flips, complement_filled = None, 0, False
+    for s in sends:
+        inv = s["inv_before"]
+        qu, qd = inv[UP]["qty"], inv[DOWN]["qty"]
+        side, px = s["side"], s["price"]
+        other = DOWN if side == UP else UP
+        h = UP if qu > qd else DOWN if qd > qu else None
+        if h is not None:
+            if heavy_seen is not None and h != heavy_seen:
+                flips += 1
+            heavy_seen = h
+        if s.get("complement_filled_before"):
+            complement_filled = True
+        if qu == 0 and qd == 0:
+            got.setdefault("a_open", []).append(s)
+            continue
+        if (qu > 0) != (qd > 0) and inv[side]["qty"] == 0:
+            #: the configured recovery is the capped TAKER cross (WW open taker recovery); a maker reprice
+            #: of the stranded leg is reported beside it but does not count as recovering
+            got.setdefault("b_stranded_recovery" if s.get("post_only") is False
+                           else "b0_maker_reprice_of_stranded_leg", []).append(s)
+            continue
+        if qu > 0 and qd > 0:
+            mine, oth = inv[side], inv[other]
+            if mine["qty"] < oth["qty"]:
+                got.setdefault("d_complement", []).append(s)
+                if flips >= 1:
+                    got.setdefault("e_pivot_rebalance", []).append(s)
+                if flips >= 2:
+                    got.setdefault("e2_pivot_after_second_reversal", []).append(s)
+            elif mine["qty"] > 0 and px < mine["cost"] / mine["qty"]:
+                got.setdefault("c_falling_accumulation", []).append(s)
+            if complement_filled and abs(qu - qd) < q0:
+                got.setdefault("f_reaccumulate_after_rebalance", []).append(s)
+    return got
+
+
+def _two_opening_legs(sends: List[Dict[str, Any]]) -> bool:
+    op = [s for s in sends if s["inv_before"][UP]["qty"] == 0 and s["inv_before"][DOWN]["qty"] == 0]
+    return {s["side"] for s in op} == {UP, DOWN}
+
+
+#: SERVICE-LEVEL variables the lane overlay does not carry (set on the BTC5m service itself). ASSUMED here and
+#: reported: the behaviour probe (whose verdict gates the taker opening recovery) requires STRADDLE entry mode.
+SERVICE_ENV = {"L5_BTC5M_ENTRY_MODE": "STRADDLE", "L5_BTC5M_STRADDLE_BOOK_RELATIVE": "YES",
+               "L5_BTC5M_STRADDLE_REQUOTE_TICKS": "2", "L5_BTC5M_STRADDLE_LEG_MAX_AGE_S": "240",
+               "L5_BTC5M_STRADDLE_PAIR_CEILING": "0.96"}
+
+
+def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, conservative: D, venue: D,
+                 workdir: str, settle_px: str = "1",
+                 service_env: Optional[Mapping[str, str]] = None,
+                 prepare: Optional[Callable[[Any], None]] = None,
+                 inspect: Optional[Callable[[Any, Dict[str, Any]], None]] = None,
+                 post_submit: Optional[Callable[[Any, str, Dict[str, Any]], None]] = None) -> Dict[str, Any]:
+    """One 5-minute window of the production Session on the simulated venue with `env`."""
+    import pytest
+    from src import l5_btc5m_execution as X
+    from src import l5_btc5m_runner as R
+    from src import l5_btc5m_winwin_seed as WW
+    from tests import test_l5_btc5m_winwin_live_fix2 as F
+
+    path = points if callable(points) else _lin(points)
+    os.makedirs(workdir, exist_ok=True)
+    workdir = tempfile.mkdtemp(prefix="run-", dir=workdir)      # fresh durable state every run
+    out: Dict[str, Any] = {"scenario": name}
+    with pytest.MonkeyPatch.context() as mp, contextlib.redirect_stdout(open(os.devnull, "w")):
+        for k in list(os.environ):
+            if k.startswith(("L5_", "PMUS_")):
+                mp.delenv(k, raising=False)
+        pkg, arm = F.package()
+        arm = dict(arm)
+        lane_halt = json.loads(env["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
+        halt = json.loads(arm["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
+        for k in ("max_loss_usd", "stop_consecutive_losses", "stop_loss_per_window_usd"):
+            if k in lane_halt:
+                halt[k] = lane_halt[k]
+        arm["L5_BTC5M_CAMPAIGN_LOSS_HALT"] = json.dumps(halt)
+        #: the lane's authorizing documents' LIMITS and grants (taker allowance, size stage, loss figures) on
+        #: the harness's documents; identities, dates, markets and nonces stay the harness's own
+        for k in ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M", "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"):
+            if not env.get(k):
+                continue
+            mine, theirs = json.loads(arm[k]), json.loads(env[k])
+            for kk, vv in theirs.items():
+                if kk in IDENTITY_KEYS or "nonce" in kk or "utc" in kk:
+                    continue
+                mine[kk] = vv
+            arm[k] = json.dumps(mine)
+        from src import l5_behaviour_probe as PROBE
+        if arm.get(PROBE.ACCUMULATION_DOC_SHA256_ENV):
+            arm[PROBE.ACCUMULATION_DOC_SHA256_ENV] = PROBE.campaign_document_sha256(
+                arm[PROBE.CAMPAIGN_DOC_ENV])
+        ap = json.loads(arm["L5_CAMPAIGN_APPROVAL_BTC5M"])
+        ap["release_sha"] = RELEASE_SHA
+        arm["L5_CAMPAIGN_APPROVAL_BTC5M"] = json.dumps(ap)
+        mp.setattr(F, "package", lambda: (pkg, arm))
+        extra = dict(SERVICE_ENV if service_env is None else service_env)
+        extra.update({k: v for k, v in env.items() if k not in DOC_KEYS and "ORDER_ID" not in k})
+        extra["RAILWAY_GIT_COMMIT_SHA"] = RELEASE_SHA
+        extra["L5_SHARED_RESERVATION"] = os.path.join(workdir, "resv", "reservation.json")
+        os.makedirs(os.path.dirname(extra["L5_SHARED_RESERVATION"]), exist_ok=True)
+        refusals: List[Dict[str, Any]] = []
+        import pathlib
+        sim = F.Sim(pathlib.Path(workdir), mp, path, settle_px=settle_px, extra_env=extra)
+        sim.session.max_windows = 1
+        #: as main() builds it: the behaviour probe is the executor's ev_waiver_fn (the taker-recovery gate
+        #: reads its verdict)
+        sim.ex._ev_waiver_fn = PROBE.evaluate                                   # noqa: SLF001
+
+        def risk_fn(now, own):
+            return R.account_risk(url="http://account.invalid/registry", now=now, own_unaccounted=own,
+                                  fetch=lambda u: _account_doc(now, conservative, venue))
+        sim.session.risk_fn = risk_fn
+        rows_comp: set = set()
+        sends: List[Dict[str, Any]] = []
+        real_step = sim.ex.step
+
+        t0 = F.T0.timestamp()
+
+        peaks = {"gross_usd": D("0"), "worst_loss_usd": D("0")}
+
+        def before_submit(o):
+            #: EVERY order that reached the transport, from any path (step, fallback, wake), with the inventory
+            #: the lane held at that instant
+            inv = sim.ex.inventory(F.M0)
+            try:
+                from src import l5_shared_reservation as RESV
+                agg = RESV.aggregate()
+                n_ = D(str(o.get("qty"))) * D(str(o.get("price")))
+                if agg.get("ok"):
+                    #: the reserve call has already run: the aggregate includes this order
+                    peaks["gross_usd"] = max(peaks["gross_usd"], D(str(agg["usd"])))
+                wl = sim.ex.market_worst_loss(F.M0, sim.ex._now() if hasattr(sim.ex, "_now") else None)
+                if wl is not None:
+                    peaks["worst_loss_usd"] = max(peaks["worst_loss_usd"], wl)
+            except Exception:                                  # noqa: BLE001
+                pass
+            sends.append({"t": round(sim.clock() - t0, 2), "side": o.get("side"),
+                          "price": D(str(o.get("price"))), "qty": D(str(o.get("qty"))),
+                          "reason": o.get("reason"), "post_only": o.get("post_only"),
+                          "inv_before": {s: {"qty": D(str(inv[s]["qty"])), "cost": D(str(inv[s]["cost"]))}
+                                         for s in (UP, DOWN)},
+                          "complement_filled_before": bool(rows_comp)})
+        sim.venue.before_submit = before_submit
+        if post_submit is not None:
+            real_submit = sim.venue.submit
+
+            def submit(intent):
+                r_ = real_submit(intent)
+                post_submit(sim, str(r_.get("order_id")), dict(intent))
+                return r_
+            sim.venue.submit = submit
+
+        recov: List[str] = []
+
+        def step(**k):
+            rep = real_step(**k)
+            fb = ((rep.get("maker_hybrid") or {}).get("fallback") or {}) if isinstance(rep, Mapping) else {}
+            oc = str(fb.get("outcome") or "")
+            if oc.startswith(("NO_CROSS", "REFUSED")) or (fb.get("plan") or {}).get("risk"):
+                recov.append("%s%s" % (oc, (":" + str((fb.get("plan") or {}).get("risk")))
+                                        if (fb.get("plan") or {}).get("risk") else ""))
+            for r in rep.get("refused") or []:
+                refusals.append({"t": float(k.get("t_in_window_s") or 0),
+                                 "reason": (r.get("reason") if isinstance(r, Mapping) else str(r)),
+                                 "detail": (r.get("detail") if isinstance(r, Mapping) else None)})
+            #: complements that filled (the light side bought while both held)
+            for c, row in sim.ex._ledger["orders"].items():                    # noqa: SLF001
+                if c in rows_comp or D(str(row.get("filled_qty") or 0)) <= 0:
+                    continue
+                s_ = next((x for x in sends if x["side"] == row.get("side")
+                           and x["price"] == D(str(row.get("price")))), None)
+                if s_ is not None:
+                    ib = s_["inv_before"]
+                    o_ = DOWN if s_["side"] == UP else UP
+                    if ib[UP]["qty"] > 0 and ib[DOWN]["qty"] > 0 and ib[s_["side"]]["qty"] < ib[o_]["qty"]:
+                        rows_comp.add(c)
+            return rep
+        sim.ex.step = step
+        if prepare is not None:
+            prepare(sim)
+        start = None
+        try:
+            sim.session.run()
+        except Exception as exc:                               # noqa: BLE001
+            out["error"] = "%s: %s" % (type(exc).__name__, str(exc)[:200])
+        events = list(sim.session.events)
+        for e in sim.session.events:
+            if e.get("kind") == "L5_BTC5M_START":
+                start = e
+                break
+        precheck = []
+        for st in sim.steps():
+            wd = st.get("winwin_dyn") or {}
+            ops = wd.get("open_pair_or_skip")
+            if ops and ops.get("precheck"):
+                precheck.append(ops["precheck"])
+        inv = sim.ex.inventory(F.M0)
+        out["reconcile"] = _reconcile(sim.ex, F.M0)
+        if inspect is not None:
+            inspect(sim, out)
+    q0 = D(env.get("L5_BTC5M_OPEN_QTY") or "1")
+    got = _classify(sends, q0)
+    if "a_open" in got and not _two_opening_legs(sends):
+        got.pop("a_open")
+    from collections import Counter
+    out.update(
+        preflight=None if start is None else start.get("preflight"),
+        preflight_failed=None if start is None else start.get("preflight_failed"),
+        transport_armed=None if start is None else start.get("transport_armed"),
+        arm_error=None if start is None else start.get("arm_error"),
+        sent=len(sends), maker_only=all(s["post_only"] is True for s in sends
+                                        if s["reason"] == WW.REASON),
+        reasons=dict(Counter(s["reason"] for s in sends)),
+        capabilities={c: len(got.get(c) or []) for c in CAPS + ("b0_maker_reprice_of_stranded_leg",
+                                                               "e2_pivot_after_second_reversal")},
+        blocked=dict(Counter(str(e.get("reason")) for e in events if e.get("kind") == "L5_BTC5M_BLOCKED")),
+        recovery_outcomes=dict(Counter(recov).most_common(6)),
+        peak_reserved_gross_usd=str(peaks["gross_usd"]),
+        peak_worst_case_loss_usd=str(peaks["worst_loss_usd"]),
+        refusals=dict(Counter(str(r["reason"]) for r in refusals).most_common(8)),
+        first_reservation_refusal=next(({"t": r["t"], "reason": r["reason"], "detail": r["detail"]}
+                                        for r in refusals if "RESERVATION" in str(r["reason"])), None),
+        final_inventory={s: {"qty": str(inv[s]["qty"]), "cost": str(inv[s]["cost"])} for s in (UP, DOWN)},
+        orders=[{"t": s["t"], "side": s["side"], "price": str(s["price"]), "qty": str(s["qty"]),
+                 "reason": s["reason"], "post_only": s["post_only"],
+                 "inv_before": {k: str(v["qty"]) for k, v in s["inv_before"].items()}} for s in sends])
+    return out
+
+
+def inject_position(up: tuple, down: tuple) -> Callable[[Any], None]:
+    """A `prepare` hook: the window starts holding `up` = (qty, cost) and `down` = (qty, cost) as two FILLED
+    maker orders of this lane, known to the simulated venue (so reconciliation confirms them)."""
+    def prep(sim):
+        from tests import test_l5_btc5m_winwin_live_fix2 as F
+        L, m, v = sim.ex._ledger, F.M0, sim.venue                                 # noqa: SLF001
+        for c, sd, (q, cost) in (("inj-up", UP, up), ("inj-dn", DOWN, down)):
+            q, cost = D(str(q)), D(str(cost))
+            px = str((cost / q).quantize(D("0.0001")))
+            L["orders"][c] = {"client_order_id": c, "market": m, "side": sd, "price": px, "qty": str(q),
+                              "venue_order_id": "inj" + c, "state": "FILLED", "filled_qty": str(q),
+                              "filled_cost": str(cost), "created_at": F.T0.isoformat(), "reason": "WINWIN_SEED",
+                              "slot": 0, "klass": "OPEN", "strategy": "ACCUMULATE", "post_only": True,
+                              "mode": "MAKER", "venue_fees": "0", "venue_fees_terminal": "0"}
+            v.by_oid["inj" + c] = {"client_order_id": c, "market": m, "side": sd, "price": px, "qty": str(q),
+                                   "mode": "MAKER", "post_only": True, "action": "BUY", "reason": "WINWIN_SEED"}
+            v.cum["inj" + c] = str(q)
+            v.full.add("inj" + c)
+        L.setdefault("inventory", {})[m] = {UP: {"qty": str(D(str(up[0]))), "cost": str(D(str(up[1])))},
+                                            DOWN: {"qty": str(D(str(down[0]))), "cost": str(D(str(down[1])))}}
+    return prep
+
+
+def _reconcile(ex: Any, market: str) -> Dict[str, Any]:
+    """Final position from the durable order rows (filled cost + booked fee) against the ledger inventory, and
+    both settlement outcomes of the whole position (fees included)."""
+    from src import l5_btc5m_execution as X
+    coef = X.taker_fee_coef_floor() or D("0.11")
+    q = {UP: D("0"), DOWN: D("0")}
+    c = {UP: D("0"), DOWN: D("0")}
+    fees = D("0")
+    for r in ex._ledger["orders"].values():                                     # noqa: SLF001
+        if r.get("market") != market or r.get("side") not in (UP, DOWN):
+            continue
+        fq = D(str(r.get("filled_qty") or 0))
+        if fq <= 0:
+            continue
+        fe = X.booked_order_fee(r, fq, coef)
+        q[r["side"]] += fq
+        c[r["side"]] += D(str(r.get("filled_cost") or 0)) + fe
+        fees += fe
+    inv = ex.inventory(market)
+    tot = c[UP] + c[DOWN]
+    return {"rows_qty": {k: str(v) for k, v in q.items()}, "rows_cost_incl_fees": {k: str(v) for k, v in c.items()},
+            "fees_usd": str(fees),
+            "ledger_qty": {k: str(inv[k]["qty"]) for k in (UP, DOWN)},
+            "ledger_cost": {k: str(inv[k]["cost"]) for k in (UP, DOWN)},
+            "qty_match": all(q[k] == D(str(inv[k]["qty"])) for k in (UP, DOWN)),
+            "payoff_if_up_usd": str(q[UP] - tot), "payoff_if_down_usd": str(q[DOWN] - tot)}
+
+
+class _P(str):
+    """A str path with the `/` operator (what the test doubles expect of pytest's tmp_path)."""
+
+    def __truediv__(self, other):
+        return _P(os.path.join(self, str(other)))
+
+    def mkdir(self, *a, **k):
+        os.makedirs(self, exist_ok=True)
+
+
+def simulate_admission(env: Mapping[str, str], scenarios: Optional[Mapping[str, List[tuple]]] = None, *,
+                       conservative_headroom: Any = "0.7604", venue_headroom: Any = "20.7",
+                       workdir: Optional[str] = None) -> Dict[str, Any]:
+    """Report: per scenario the run summary; per capability PASS/FAIL (admitted in EVERY scenario
+    REQUIRED_IN names for it; the opening in every scenario); any shared-reservation refusal of the strategy's
+    own orders (step refusals or a recovery blocked on reservation room); preflight / errors; post-only seed
+    orders; and the invariant campaign loss cap <= conservative headroom. ok only when nothing failed."""
+    scenarios = dict(scenarios or SCENARIOS)
+    cons, ven = D(str(conservative_headroom)), D(str(venue_headroom))
+    runs = {}
+    with contextlib.ExitStack() as stack:
+        base = workdir or stack.enter_context(tempfile.TemporaryDirectory(prefix="l5adm-"))
+        for name, pts in scenarios.items():
+            wd = os.path.join(base, name)
+            os.makedirs(wd, exist_ok=True)
+            runs[name] = run_scenario(env, name, pts, conservative=cons, venue=ven, workdir=wd)
+    caps = {}
+    for c in CAPS:
+        where = [n for n in REQUIRED_IN.get(c, ()) if n in runs] or list(runs)
+        caps[c] = "PASS" if all(runs[n]["capabilities"].get(c) for n in where) else "FAIL"
+    #: a configuration that admits a capability somewhere but refuses the strategy's own orders on the shared
+    #: reservation elsewhere is the incompatibility this check exists for (2026-12-18): reported and failed
+    resv = {n: {k: v for k, v in r["refusals"].items() if "RESERVATION" in k} for n, r in runs.items()}
+    resv.update({n: dict(resv.get(n) or {}, **{"recovery:" + k: v for k, v in r["recovery_outcomes"].items()
+                                              if "RESERVATION" in k}) for n, r in runs.items()})
+    resv = {n: v for n, v in resv.items() if v}
+    cap = campaign_cap(env)
+    inv_ok = cap is not None and cap <= cons
+    failures = [c for c, v in caps.items() if v != "PASS"]
+    if resv:
+        failures.append("SHARED_RESERVATION_REFUSALS")
+    if not inv_ok:
+        failures.append("CAMPAIGN_CAP_EXCEEDS_CONSERVATIVE_HEADROOM" if cap is not None
+                        else "CAMPAIGN_CAP_UNREADABLE")
+    for n, r in runs.items():
+        if r.get("error") or r.get("preflight") != "PASSED":
+            failures.append("RUN_FAILED:%s:%s" % (n, r.get("error") or r.get("preflight_failed")))
+    if not all(r.get("maker_only", True) for r in runs.values()):
+        failures.append("SEED_ORDER_NOT_POST_ONLY")
+    return {"open_qty": env.get("L5_BTC5M_OPEN_QTY"), "campaign_cap_usd": None if cap is None else str(cap),
+            "conservative_headroom_usd": str(cons), "venue_headroom_usd": str(ven),
+            "capabilities": caps, "reservation_refusals": resv, "runs": runs, "failures": failures, "ok": not failures}
