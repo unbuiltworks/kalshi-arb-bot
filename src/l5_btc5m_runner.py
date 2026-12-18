@@ -2890,6 +2890,17 @@ def _reserve_cls_changed(verdict: Mapping[str, Any]) -> bool:
     return True
 
 
+#: default-off runtime enforcement of the conservative lifetime headroom
+RUNTIME_CONSERVATIVE_LIFETIME_ENV = "L5_BTC5M_RUNTIME_CONSERVATIVE_LIFETIME"
+
+
+def runtime_conservative_lifetime_on(
+        env: Optional[Mapping[str, str]] = None) -> bool:
+    """True only for exactly "ON"; unset or anything else is off."""
+    e = os.environ if env is None else env
+    return e.get(RUNTIME_CONSERVATIVE_LIFETIME_ENV) == "ON"
+
+
 def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                  fetch: Optional[Callable[[str], Any]] = None,
                  own_pending: Optional[Callable[[], Any]] = None
@@ -3122,6 +3133,32 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
             return no("%s_NO_ROOM" % tag, **out)
         out["%s_room_usd" % key] = str(left)
         room = min(room, left)
+    #: RUNTIME CONSERVATIVE LIFETIME (default OFF; exactly
+    #: L5_BTC5M_RUNTIME_CONSERVATIVE_LIFETIME=ON). The conservative lifetime
+    #: headroom (settled losses plus unresolved worst-case reserves) that
+    #: `prearm_headroom_gate` checks at arming is otherwise never enforced
+    #: in-window, where ENFORCE judges the venue-authoritative figure. On,
+    #: every pre-trade check reads the SAME snapshot from this document with
+    #: the SAME shared reader and the room may never exceed it. It can only
+    #: LOWER the room or refuse; an unreadable, stale, invalid or exhausted
+    #: snapshot refuses NEW EXPOSURE (cancels never come through here). The
+    #: current window's fills and resting orders are bounded by the room
+    #: (session check and `_scaled_loss_fault`), so they fit inside it.
+    if runtime_conservative_lifetime_on():
+        _cv = SNAP.evaluate(doc, now=now, max_age_s=RISK_MAX_AGE_S)
+        out["conservative_lifetime_check"] = {k: _cv.get(k) for k in (
+            "ok", "reason", "sequence", "age_s", "reconciliation_status",
+            "lifetime_headroom_usd", "conservative_lifetime_usd",
+            "unresolved_reserve_usd") if k in _cv}
+        if not _cv.get("ok"):
+            return no("CONSERVATIVE_LIFETIME:%s" % _cv.get("reason"), **out)
+        _ch = _dec(_cv.get("lifetime_headroom_usd"))
+        if _ch is None:
+            return no("CONSERVATIVE_LIFETIME:FIGURE_UNREADABLE", **out)
+        out["conservative_lifetime_headroom_usd"] = str(_ch)
+        if _ch <= 0:
+            return no("CONSERVATIVE_LIFETIME:NO_HEADROOM", **out)
+        room = min(room, _ch)
     out["loss_room_usd"] = str(room)
     if _recon is not None:
         out["campaign_reconciliation"] = _recon
