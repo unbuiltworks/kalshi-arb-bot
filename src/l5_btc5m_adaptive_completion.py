@@ -60,6 +60,30 @@ ADVERSE = {"JOIN": D("0.025"), "PASSIVE": D("0.020")}
 QUEUE_REF_SHARES = D("50")
 TIME_REF_S = D("120")
 MOVE_TICKS = 2
+#: WHOLE-POSITION REBALANCE (default OFF; exactly "ON" enables). A maker
+#: complement of the light side that strictly improves the WHOLE window's
+#: worst settlement outcome (filled inventory + every other outstanding order
+#: at its worst fill) is not refused by the completion loss budget (which
+#: then binds only on worsening) and is worked at the touch even when the EV
+#: gate prefers holding. Every other check is unchanged.
+WPR_ENV = "L5_BTC5M_WHOLE_POSITION_REBALANCE"
+
+
+def whole_position_rebalance_on(env=None) -> bool:
+    import os
+    return ((env if env is not None else os.environ).get(WPR_ENV) or "") \
+        .strip() == "ON"
+
+
+def improves_worst_case(inv, could, side, px, qty, fee=ZERO) -> bool:
+    """True when filling `qty` of `side` at `px` (+fee/ct) strictly lowers
+    the worst-case window loss over every subset of the other orders."""
+    from src import l5_btc5m_controller as C
+    if qty <= 0:
+        return False
+    inv2 = dict(inv)
+    inv2[side] = (inv[side][0] + qty, inv[side][1] + (px + fee) * qty)
+    return C.worst_case_loss_usd(inv2, could) < C.worst_case_loss_usd(inv, could)
 
 
 def _d(x: Any) -> Optional[Decimal]:
@@ -211,12 +235,16 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
     could = [(r["side"], r["price"], r["qty"]) for r in keep_rest] + \
         [(o["side"], _d(o["price"]), _d(o["qty"])) for o in keep_places]
 
+    wpr = whole_position_rebalance_on()
+    tr["whole_position_rebalance"] = wpr
+
     def admissible(px):
         inv2 = dict(inv)
         inv2[lt] = (inv[lt][0] + U, inv[lt][1] + px * U)
         pay = payoffs(inv2)
         why = None
-        if min(pay.values()) < -budget:
+        if min(pay.values()) < -budget and not (
+                wpr and improves_worst_case(inv, could, lt, px, U)):
             why = "COMPLETION_LOSS_BUDGET"
         elif len(could) > 11:
             why = "TOO_MANY_ORDERS"
@@ -266,6 +294,13 @@ def apply(res: Dict[str, Any], *, book: Any, t_in_window_s: Any,
                 be_px = _bp
                 best = (scored(_bp, U)[0], _bp)
                 want = True
+    if wpr and be_px is None and best is not None \
+            and improves_worst_case(inv, could, lt, best[1], U):
+        #: worst-case-improving complement: work it at the touch (JOIN when
+        #: admissible) regardless of the EV/dwell preference for holding
+        be_px = best[1]
+        want = True
+        tr["rebalance"] = {"price": str(be_px), "qty": str(U)}
     tr["ev_reprice"] = None if best is None else str(_q2(best[0]))
 
     if ours:
