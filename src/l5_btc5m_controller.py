@@ -1309,6 +1309,22 @@ def _ev_waived(params: "Params", verdict: Dict[str, Any], bookrel: bool,
     return True
 
 
+def _wpr_keeps_touch(inv, rest, side, px) -> bool:
+    """L5_BTC5M_WHOLE_POSITION_REBALANCE=ON only: True when a maker buy of
+    the light `side` at `px` for the unmatched quantity strictly improves
+    the window's worst case (other outstanding orders at their worst)."""
+    from src import l5_btc5m_adaptive_completion as AC
+    if not AC.whole_position_rebalance_on():
+        return False
+    try:
+        u = abs(inv[UP][0] - inv[DOWN][0])
+        could = [(r["side"], r["price"], r["qty"]) for r in (rest or [])
+                 if r["side"] != side]
+        return AC.improves_worst_case(inv, could, side, px, u)
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
 def worst_case_loss_usd(inv: Dict[str, tuple],
                         could_fill: List[tuple]) -> Decimal:
     """The most this window can lose at settlement: cost minus the smaller
@@ -3046,6 +3062,13 @@ def _decide_core(*, book, t_in_window_s, inventory, resting, params=Params(),
                     if _cpx < PRICE_MIN:
                         _pair_block[_lt] = True
                         _pair_plan["action"] = "NOT_QUOTED"
+                    elif _cpx < _bk[_lt] and _wpr_keeps_touch(
+                            inv, rest, _lt, _bk[_lt]):
+                        #: WHOLE-POSITION REBALANCE (default off): the
+                        #: per-lot cap does not pull a complement that
+                        #: strictly improves the window worst case off
+                        #: the touch
+                        _pair_plan["action"] = "AT_BOOK_REBALANCE"
                     elif _cpx < _bk[_lt]:
                         _bk[_lt] = _cpx
                         _pair_plan["action"] = "RESTS_AT_CAP"
