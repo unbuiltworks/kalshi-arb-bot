@@ -1226,3 +1226,12 @@ Stale-book recovery correction `L5_BTC5M_FB_REFRESH_AFTER_CANCEL` (default off, 
 - No 1→3 progressive expansion order observed; extra inventory came from 0.6-ct ladder rungs (rung cap) and completions.
 - Candidates (local, not pushed, not approved): opening touch cap 1e9606dee; own-fill-wake-through-cancel 7ddc9a37d (full regression: no new failures vs 8138231e); pivot trigger 5cc1c808c (default-off; earlier opening recovery within existing taker limits — needs owner approval as taker use).
 - Pending owner decision: integrated package of the above on 8138231e for a bounded probe.
+
+## 2026-12-18 12:45Z — release candidate r9 (awaiting owner approval)
+
+- Lane explicitly disarmed 12:05Z (no redeploy); watchdog passed, open_orders 0, no submissions after expiry.
+- p5x reconciled: 0530 −0.75, 0535 +0.004 (after 0.02 fee), 0540 +0.107, 0545 +0.072 (after 0.02 fee), 0550 −0.37, 0555 +0.09 Win-Win (credit pending). Total ≈ −0.85.
+- Candidate SHA 5bd29ab381bf1e9782262c11fdb1db8ba5339698 (branch dev/l5-btc5m-release-r9) = 8138231e + opening touch cap + own-fill wake through pending cancel + pivot trigger (stays OFF: replay negative) + expansion fill.
+- Full regression: 29928 passed; 31 failed + 14 errors, identical set to the 8138231e baseline (pre-existing).
+- Package config delta vs p5x: WW_OPEN_TOUCH_TICKS=2, OWN_FILL_WAKE_CANCEL_EVENT=ON, EXPAND_FILL=ON, KEEP_VALID_RESTING=2. No limit, capital or taker change.
+- Owner decisions open: (1) deploy+arm r9 for one six-window campaign; (2) release locked Win-Win reservations before venue settlement (delayed 0540/0550 openings ~35–45 s); (3) floor-improving completions beyond 0.08/ct (modeled upper bound only).
