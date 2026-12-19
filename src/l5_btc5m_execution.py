@@ -11004,6 +11004,12 @@ class Btc5mExecutor:
             elif _lc:
                 _sp = getattr(self, "_step_p", None) or (None, None)
                 _lc_kw = {"losscap": _lc, "p_up": _sp[0], "p_age_s": _sp[1]}
+            if WW.wholepos_surplus_on():
+                #: WHOLEPOS_SURPLUS (default off): the step's model p for
+                #: the surplus-funded add economics (read-only input)
+                _sp = getattr(self, "_step_p", None) or (None, None)
+                _lc_kw.setdefault("p_up", _sp[0])
+                _lc_kw.setdefault("p_age_s", _sp[1])
             from src import l5_btc5m_base2 as B2
             if _MH().on():
                 #: MAKER-FIRST HYBRID (L5_BTC5M_MAKER_HYBRID=YES only):
@@ -11039,6 +11045,10 @@ class Btc5mExecutor:
                 _ekw = ({"fast_move": fm,
                          "p_up": (getattr(self, "_step_p", None) or (None,))[0]}
                         if dcfg.get("engine") else {})
+                if dcfg.get("engine") and WW.wholepos_surplus_on():
+                    #: WHOLEPOS_SURPLUS (default off): the step's p age too
+                    _ekw["p_age_s"] = (getattr(self, "_step_p", None)
+                                       or (None, None))[1]
                 if dcfg.get("engine") and WW.completion_payoff_on():
                     #: COMPLETION PAYOFF (default OFF): seconds each own
                     #: resting order has rested, for the re-price dwell

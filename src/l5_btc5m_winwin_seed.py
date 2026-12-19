@@ -1058,6 +1058,23 @@ def wholepos_ceiling():
 
 def wholepos_add_ok(*, qty, cost, pending, side, px, q, fee, book, fits=None, ceiling=None, stale_s=None,
                     others=()):
+    """`_wholepos_add_ok` (below); with WHOLEPOS_SURPLUS_ENV (default off) a refusal is re-judged as a
+    surplus-funded add (`surplus_add_eval`, the step's p estimate) that must also pass `fits` on `others`."""
+    ok, why = _wholepos_add_ok(qty=qty, cost=cost, pending=pending, side=side, px=px, q=q, fee=fee, book=book,
+                               fits=fits, ceiling=ceiling, stale_s=stale_s, others=others)
+    if ok or fits is None or not wholepos_surplus_on():
+        return ok, why
+    pu, pa = SURPLUS_STATE["p"]
+    ok_s, why_s, _ = surplus_add_eval(qty=qty, cost=cost, pending=pending, side=side, px=px, q=q, fee=fee,
+                                      p_up=pu, p_age_s=pa)
+    if ok_s and fits(list(others) + [{"side": side, "price": px, "qty": q, "post_only": True,
+                                      "kind": "SURPLUS_ADD"}]):
+        return True, "SURPLUS_FUNDED"
+    return ok, why
+
+
+def _wholepos_add_ok(*, qty, cost, pending, side, px, q, fee, book, fits=None, ceiling=None, stale_s=None,
+                     others=()):
     """(ok, why) for a buy of `q` on `side` at `px` that ADDS to the overweight side. Admitted iff
     (1) WORST_CASE_RISES: judged as filled, it strictly raises the whole-position worst case (every outstanding
         order reserved at its worst); or
@@ -1096,6 +1113,198 @@ def wholepos_add_ok(*, qty, cost, pending, side, px, q, fee, book, fits=None, ce
     if not fits(list(others) + [add, comp]):
         return False, "CONDITIONAL_EXPOSURE_DOES_NOT_FIT"
     return True, "INDICATIVE_MAKER_COMPLETION"
+
+
+#: WHOLE-POSITION SURPLUS-FUNDED ACCUMULATION (default OFF; exactly L5_BTC5M_WHOLEPOS_SURPLUS=ON AND
+#: L5_BTC5M_WHOLEPOS_SIZING=ON). Owner direction 2026-12-19: strict monotonic worst-case protection is NOT the
+#: governing accumulation rule; after Win-Win an add may temporarily SPEND part of the positive settlement floor
+#: when its marginal expected economics justify it, bounded by the risk limits already in force. Nothing here
+#: raises a price cap, ceiling, per-contract gate, imbalance cap, room, any-subset limit, cutoff or taker
+#: permission; every order still passes the caller's whole-set check (`fits`: any-subset limits + room) and
+#: every executor gate (extend/cycle profit guards, reservation, envelope). Selling stays disabled.
+#:   (1) SURPLUS-FUNDED ADD (`surplus_add_eval`): with the whole position Win-Win (reserved worst case w0 > 0,
+#:       every outstanding order at its worst) an add of q at px on side S is admissible iff
+#:         E[dpayoff] = q * (p_S - px) - fee_total > ev_margin_per_ct * q      (p_S from the controller's own
+#:           fresh p estimate; fee_total = q * maker fee for a post-only quote; the venue taker reference
+#:           ceil_cent(0.11 p (1-p) q) is traced, never assumed; uncredited rewards/rebates count 0 -- any
+#:           positive `reward_credit` refuses), AND
+#:         the floor after the add with the complement/rebalancing order NEVER filling (every outstanding order
+#:           dropped AND, separately, reserved at its worst; the min of both) >= max(w0 - surplus_frac * w0,
+#:           -min(window_loss_usd, unmatched_usd)) (the bound_limits already in force).
+#:   (2) DYNAMIC HEAVY-SIDE SIZE (`surplus_heavy_qty`): the heavy add is the largest 0.01 lot in
+#:       [clip, imbalance-cap room] admissible under (1) and `fits`; never below the clip (0 = no surplus add).
+#:   (3) WHOLE-POSITION COMPLEMENT (`surplus_complement`): the light-side complement of q at p keeps both
+#:       reserved payoffs >= g (complement_floor_usd): (g - R_L)/(1 - p - f) <= q <= (R_H - g)/(p + f) and
+#:       p + f <= min((R_L + q - g)/q, (R_H - g)/q); quoted maker-first at min(existing capped price, that) --
+#:       never above the existing price, so the lot complement ceiling and every cap still bind.
+#:   (4) CONTINUOUS REPLENISHMENT: no latch -- every step re-evaluates on current inventory, so after a
+#:       complement fills the next add/complement may be quoted in the same window; the late path (>= last_add_s
+#:       210 s, late completion, 270/295 s cutoffs) never reaches this block, and the outstanding-order and
+#:       one-market bounds are the executor's.
+#:   (5) REVERSALS: each flip of the heavy side (filled + outstanding) increments a per-window counter (reset
+#:       when the window is flat); above max_reversals no surplus-funded add is admitted (the R10b rule decides).
+WHOLEPOS_SURPLUS_ENV = "L5_BTC5M_WHOLEPOS_SURPLUS"
+WHOLEPOS_SURPLUS_PARAMS_ENV = "L5_BTC5M_WHOLEPOS_SURPLUS_PARAMS"
+SURPLUS_DEFAULTS = {"surplus_frac": D("0.5"), "ev_margin_per_ct": D("0.01"), "max_p_age_s": D("10"),
+                    "max_reversals": D("3"), "complement_floor_usd": D("0")}
+SURPLUS_BOUNDS = {"surplus_frac": (ZERO, ONE), "ev_margin_per_ct": (ZERO, D("0.10")),
+                  "max_p_age_s": (ZERO, D("60")), "max_reversals": (ZERO, D("10")),
+                  "complement_floor_usd": (ZERO, D("0.50"))}
+SURPLUS_STATE = {"heavy": None, "reversals": 0, "p": (None, None), "limits": None}
+
+
+def wholepos_surplus_on(env=None):
+    e = env if env is not None else os.environ
+    return wholepos_sizing_on(e) and (e.get(WHOLEPOS_SURPLUS_ENV) or "").strip() == "ON"
+
+
+def surplus_params(env=None):
+    """The defaults overridden by L5_BTC5M_WHOLEPOS_SURPLUS_PARAMS (JSON object, each key bounded); INVALID on
+    any unknown key, unreadable or out-of-bounds value (the caller then admits no surplus-funded add)."""
+    e = env if env is not None else os.environ
+    out = dict(SURPLUS_DEFAULTS)
+    raw = (e.get(WHOLEPOS_SURPLUS_PARAMS_ENV) or "").strip()
+    if not raw:
+        return out
+    try:
+        js = json.loads(raw)
+    except ValueError:
+        return INVALID
+    if not isinstance(js, dict):
+        return INVALID
+    for k, v in js.items():
+        x = _d(v)
+        if k not in SURPLUS_BOUNDS or x is None or not SURPLUS_BOUNDS[k][0] <= x <= SURPLUS_BOUNDS[k][1]:
+            return INVALID
+        out[k] = x
+    return out
+
+
+def surplus_reset():
+    SURPLUS_STATE.update(heavy=None, reversals=0)
+
+
+def surplus_note_heavy(tot):
+    """Track heavy-side flips (filled + outstanding); flat -> new window, counter reset. Returns the count."""
+    if tot[UP] == ZERO and tot[DOWN] == ZERO:
+        surplus_reset()
+        return 0
+    if tot[UP] == tot[DOWN]:
+        return SURPLUS_STATE["reversals"]
+    h = UP if tot[UP] > tot[DOWN] else DOWN
+    if SURPLUS_STATE["heavy"] is not None and h != SURPLUS_STATE["heavy"]:
+        SURPLUS_STATE["reversals"] += 1
+    SURPLUS_STATE["heavy"] = h
+    return SURPLUS_STATE["reversals"]
+
+
+def taker_fee_total(p, q):
+    """ceil_cent(0.11 * p * (1 - p) * q): the venue taker fee reference for q contracts at p (USD)."""
+    x = D("0.11") * _d(p) * (ONE - _d(p)) * _d(q)
+    return (x / TICK).to_integral_value(rounding="ROUND_CEILING") * TICK
+
+
+def _never_fills_worst(qty, cost, pending):
+    """min over {every outstanding order dropped (never fills), every outstanding order at its worst}."""
+    return min(min(payoffs(qty, cost).values()), wpr_worst(qty, cost, pending))
+
+
+def surplus_add_eval(*, qty, cost, pending, side, px, q, fee, p_up, p_age_s, limits=None, prm=None,
+                     reward_credit=ZERO, reversals=None):
+    """(ok, why, doc) for a surplus-funded add of q on `side` at px (+fee/ct, post-only maker). Pure."""
+    prm = surplus_params() if prm is None else prm
+    doc = {"side": side, "price": str(px), "qty": str(q)}
+    if prm == INVALID:
+        return False, "SURPLUS_PARAMS_INVALID", doc
+    nrev = SURPLUS_STATE["reversals"] if reversals is None else reversals
+    if nrev > int(prm["max_reversals"]):
+        doc["reversals"] = nrev
+        return False, "REVERSAL_BOUND", doc
+    if _d(reward_credit) is None or _d(reward_credit) != ZERO:
+        return False, "UNCREDITED_REWARD_IN_JUSTIFICATION", doc
+    w0 = wpr_worst(qty, cost, pending)
+    doc["worst_before"] = str(w0.quantize(D("0.0001")))
+    if not w0 > ZERO:
+        return False, "NOT_WINWIN", doc
+    pu, pa = _d(p_up), _d(p_age_s)
+    if pu is None or not ZERO < pu < ONE or pa is None or pa < ZERO or pa > prm["max_p_age_s"]:
+        return False, "NO_FRESH_P_ESTIMATE", doc
+    ps_ = pu if side == UP else ONE - pu
+    ev = q * (ps_ - px) - q * fee
+    doc.update(p_side=str(ps_), ev=str(ev.quantize(D("0.0001"))),
+               taker_fee_ref=str(taker_fee_total(px, q)))
+    if not ev > prm["ev_margin_per_ct"] * q:
+        return False, "EV_BELOW_MARGIN", doc
+    q1, c1 = dict(qty, **{side: qty[side] + q}), dict(cost, **{side: cost[side] + q * (px + fee)})
+    w1 = _never_fills_worst(q1, c1, pending)
+    lim = bound_limits(limits if limits is not None else SURPLUS_STATE["limits"])
+    loss_cap = min(lim["window_loss_usd"], lim["unmatched_usd"])
+    fl = max(w0 - prm["surplus_frac"] * w0, -loss_cap)
+    doc.update(worst_never_fills=str(w1.quantize(D("0.0001"))), floor_min=str(fl.quantize(D("0.0001"))),
+               surplus_spent=str((w0 - w1).quantize(D("0.0001"))))
+    if w1 < fl:
+        return False, "SURPLUS_BUDGET_EXCEEDED", doc
+    return True, "SURPLUS_FUNDED", doc
+
+
+def surplus_heavy_qty(*, qty, cost, pending, side, px, clip, q_hi, fee, fits, p_up, p_age_s, limits=None,
+                      prm=None):
+    """(q, doc): the largest 0.01 lot in [clip, q_hi] admissible under `surplus_add_eval` and `fits` (the
+    caller's any-subset + room check on the add); 0 when even the clip is not. The never-fills floor falls
+    linearly in q and `fits` is monotone, so: descending scan for the economics, bisection for `fits`."""
+    if clip <= 0 or q_hi < clip:
+        return ZERO, {"why": "CLIP_NOT_PLACEABLE"}
+    ks = list(range(int(_q(q_hi) / TICK), int(_q(clip) / TICK) - 1, -1))
+    top, doc = None, None
+    for k in ks:
+        ok, why, d_ = surplus_add_eval(qty=qty, cost=cost, pending=pending, side=side, px=px, q=TICK * k,
+                                       fee=fee, p_up=p_up, p_age_s=p_age_s, limits=limits, prm=prm)
+        if ok:
+            top, doc = k, d_
+            break
+        doc = dict(d_, why=why)
+        if why not in ("SURPLUS_BUDGET_EXCEEDED",):
+            return ZERO, doc
+    if top is None:
+        return ZERO, doc
+    lo, hi, got = int(_q(clip) / TICK), top, None
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if fits([{"side": side, "price": px, "qty": TICK * mid, "post_only": True, "kind": "SURPLUS_ADD"}]):
+            got, lo = mid, mid + 1
+        else:
+            hi = mid - 1
+    if got is None:
+        return ZERO, dict(doc, why="DOES_NOT_FIT")
+    return TICK * got, dict(doc, why="SURPLUS_FUNDED", qty=str(TICK * got))
+
+
+def surplus_complement(*, qty, cost, pending, side, px, q, fee, min_qty, g=None, prm=None):
+    """(price, qty, doc) for the light-side complement from the whole position's payoff gap (see (3)). Never
+    above `px` (already inside every cap); q only shrinks to the feasible interval. Unchanged when no
+    feasible (price >= 1 tick, q >= min_qty) point exists."""
+    prm = surplus_params() if prm is None else prm
+    if prm == INVALID or q <= 0:
+        return px, q, {"why": "UNCHANGED"}
+    g = prm["complement_floor_usd"] if g is None else g
+    r = reserved(qty, cost, pending)
+    o = DOWN if side == UP else UP
+    rl, rh = r[side], r[o]
+    doc = {"g": str(g), "R_light": str(rl.quantize(D("0.0001"))), "R_heavy": str(rh.quantize(D("0.0001")))}
+    u = px + fee
+    q2 = q
+    if ZERO < u < ONE:
+        qhi = (rh - g) / u
+        qlo = max(ZERO, (g - rl) / (ONE - u))
+        doc.update(q_lo=str(qlo.quantize(D("0.0001"))), q_hi=str(qhi.quantize(D("0.0001"))))
+        if qlo <= qhi and _q(qhi) >= min_qty and q > qhi:
+            q2 = _q(qhi)
+    pmax = min((rl + q2 - g) / q2, (rh - g) / q2) - fee
+    p2 = min(px, _cent(pmax))
+    if p2 < TICK:
+        return px, q, dict(doc, why="INFEASIBLE_KEEP")
+    doc.update(why="OK", price=str(p2), qty=str(q2))
+    return p2, q2, doc
 
 
 def lot_complement(*, want, qty, own, book, cfg, fee, open_lots, fits, ceiling, cost=None, pending=None,
@@ -2681,6 +2890,11 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         return [], {"why": "BOOK_UNREADABLE"}
     ph = phase_of(t, cfg)
     f = cfg["maker_fee_per_share"]
+    if wholepos_surplus_on():
+        #: WHOLEPOS_SURPLUS (default off): this step's p estimate and limits, read by the ladder's add check
+        SURPLUS_STATE.update(p=(p_up, p_age_s), limits=limits)
+        if qty[UP] == ZERO and qty[DOWN] == ZERO and not pending and not own:
+            surplus_reset()                                 # flat: a new window, reversal counter reset
     _be = _be_on()
     if _be and ph != LATE and t < cfg["complete_until_s"]:
         # BREAK-EVEN COMPLETION (default OFF), late single-order path: the light-side completion of a
@@ -2925,10 +3139,29 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
                                         book=book, fits=_wfits, ceiling=wholepos_ceiling(),
                                         stale_s=wholepos_stale_s())
             _doc.update(qty=str(q0[_hv]), why=_why,
-                        label="INDICATIVE" if _ok and _why != "WORST_CASE_RISES" else None)
+                        label=("SURPLUS_FUNDED_NOT_LOCKED" if _why == "SURPLUS_FUNDED" else "INDICATIVE")
+                        if _ok and _why != "WORST_CASE_RISES" else None)
             tr["wholepos_sizing"] = _doc
             if not _ok:
                 q0[_hv] = ZERO
+        if wholepos_surplus_on():
+            #: SURPLUS-FUNDED ACCUMULATION (WHOLEPOS_SURPLUS_ENV; default off): dynamic heavy size funded by the
+            #: Win-Win surplus, whole-position complement price/qty on the light side, reversal-bounded
+            _sd = {"reversals": surplus_note_heavy(tot)}
+            _clip = accum_lot(cfg)
+            _qhi = _q(max(ZERO, cfg["max_imbalance_shares"] + tot[DOWN if _hv == UP else UP] - tot[_hv]))
+            if px[_hv] >= TICK and _clip >= cfg["min_qty"] and _qhi >= _clip:
+                _qs, _sd["heavy"] = surplus_heavy_qty(qty=qty, cost=cost, pending=_pw, side=_hv, px=px[_hv],
+                                                      clip=_clip, q_hi=_qhi, fee=f, fits=_wfits, p_up=p_up,
+                                                      p_age_s=p_age_s, limits=limits)
+                if _qs > q0[_hv]:
+                    q0[_hv] = _qs
+            _ls = DOWN if _hv == UP else UP
+            if _ls not in kept and q0[_ls] >= cfg["min_qty"] and px[_ls] >= TICK:
+                px[_ls], q0[_ls], _sd["complement"] = surplus_complement(
+                    qty=qty, cost=cost, pending=list(pending), side=_ls, px=px[_ls], q=q0[_ls], fee=f,
+                    min_qty=cfg["min_qty"])
+            tr["wholepos_surplus"] = _sd
     # (3a) COMPLETION PAYOFF (default OFF): see the block comment at COMPLETION_PAYOFF_ENV
     _pc = {}
     if completion_payoff_on():

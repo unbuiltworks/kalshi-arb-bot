@@ -549,7 +549,7 @@ def choose(cands, own, dcfg):
 
 
 def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=None, own=None, cap_usd=None,
-           prob_fn=None, fast_move=None, p_up=None, own_age=None):
+           prob_fn=None, fast_move=None, p_up=None, own_age=None, p_age_s=None):
     """(orders, trace): the single action list of the C6 integrated engine (see the block comment above).
     REST SCORING (param rest_scoring ON, default OFF): every resting own order is re-scored on each decision
     as HOLD vs CANCEL vs REPRICE, not by a blanket volatility rule. See `rest_value`. The move signal is the
@@ -573,7 +573,9 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
     try:
         base, btr = WW.propose_set(qty=qty, cost=cost, pending=pending, fills=fills, book=book,
                                    t_in_window_s=t, cfg=cfg, cap_usd=cap_usd, limits=limits, own=own_l,
-                                   **({} if own_age is None else {"own_age": own_age}))
+                                   **({} if own_age is None else {"own_age": own_age}),
+                                   #: WHOLEPOS_SURPLUS (default off): the step's p for the surplus-add economics
+                                   **({"p_up": p_up, "p_age_s": p_age_s} if WW.wholepos_surplus_on() else {}))
     finally:
         WW._be_on = _saved
     tr["base"] = {"why": btr.get("why"), "n": len(base)}
