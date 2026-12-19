@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 23:50Z)
+
+- OWNER APPROVED (chat): lane de1997b, publisher c1b19c2, ceiling 102 -> 104, campaigns A 22:30Z and B 23:00Z (conditional).
+- Deployed: publisher c1b19c2 at 104 (SUCCESS 21:28Z); lane de1997b disarmed. Preflight passed only after 22:14Z, once the publisher completed its first journal pass (venue throttling until then): headroom ARM_OK (lifetime 2.1775, binding 2.1675), RESERVED with only the allowlisted 0150z item, VA OK at 104, watchdog ARM_OK, 3 registries OK, 0 open orders.
+- Campaign A: armed 22:29Z, deploy finished 22:35Z -> lane refused CAMPAIGN_ALREADY_STARTED; disarmed. Campaign B: preflight ARM_OK 22:37Z, but the arm call was delayed to 23:03Z by a session restart -> refused CAMPAIGN_ALREADY_STARTED; disarmed. No orders, no fills, no P&L in either.
+- State: lane disarmed on de1997b, publisher on c1b19c2 with ceiling 104, watchdog expiry 23:30Z (passed).
+- PENDING OWNER: new start times for A/B on the same SHAs. Arm at least 15 min before start (deploy takes ~5-6 min).
+- Sports reward check: no REWARD_CHECK line in the last 24h on pmus-spring-l5-probe (only ACCOUNT_AUDIT). Book-settled -64.41 over 247 markets (not venue-audited); rebates credited 0.
+
 ## Update (2026-12-19 20:55Z)
 
 - OWNER APPROVED (chat, ~20:10Z): 4c1074c for campaigns A 21:00-21:30Z and B 21:30-22:00Z; ceiling 102 -> 104 conditional on verifying 102 (verified from lane boot logs).
