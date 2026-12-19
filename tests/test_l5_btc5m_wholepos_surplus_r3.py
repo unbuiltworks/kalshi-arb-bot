@@ -429,3 +429,31 @@ def test_first_fill_raise_default_off_keeps_patient_baseline(monkeypatch):
     _, t0 = ps(monkeypatch, V1, qty=qty, cost=cost)
     _, t1 = ps(monkeypatch, SP, qty=qty, cost=cost)
     assert "first_fill" not in t1["wholepos_surplus"]       # ff_raise default 0: the R10b patient recovery stands
+
+
+
+# ---- r8: the owner's acceptance example (0.5 ct, fees as configured) on the PRODUCTION gate ----
+# Step 3 (DOWN at 0.30 after the 0.48/0.48 Win-Win pair) is decided upstream of the surplus module by the existing
+# whole-set retention check DI.set_ok (cheap-ladder `fits`). STRICT (default) refuses it; the EXISTING default-off
+# DI params key retention=SPLIT_BUDGET with inventory_risk_budget admits it, the never-fills worst case bounded by
+# min(budget, protected + window_loss). Step 4 is never assumed.
+@pytest.mark.parametrize("mode", ["STRICT", "SPLIT_BUDGET"])
+def test_owner_example_step3(mode):
+    from src import l5_btc5m_dynamic_inventory as DI
+    h, f = D("0.5"), CFG["maker_fee_per_share"]
+    q, c = {UP: h, DN: h}, {UP: h * (D("0.48") + f), DN: h * (D("0.48") + f)}
+    fills = [(UP, h, c[UP]), (DN, h, c[DN])]
+    assert WW.high_water(fills) > 0
+    assert min(WW.payoffs(q, c).values()) > 0                               # step 2: Win-Win
+    dcfg = dict(DI.DEFAULTS, retention=mode, inventory_risk_budget=D("0.20"))
+    lims = {"max_unmatched_usd": D("0.40"), "max_window_loss_usd": D("0.50")}
+    v = DI.set_ok(q, c, [(DN, h, D("0.30"), h * f)], fills, dcfg, lims)   # step 3 resting, step 4 never fills
+    worst = D(v["retention"]["worst_reserved"])
+    assert worst < 0                                                       # temporary exposure (~ -0.13)
+    if mode == "STRICT":
+        assert not v["ok"] and "RETENTION" in v["breach"]
+    else:
+        assert v["retention"]["ok"] and worst >= -D("0.20") and -worst <= D("0.40")
+    q4 = {UP: 2 * h, DN: 2 * h}                                            # step 4, if it fills
+    c4 = {UP: c[UP] + h * (D("0.55") + f), DN: c[DN] + h * (D("0.30") + f)}
+    assert min(WW.payoffs(q4, c4).values()) > 0
