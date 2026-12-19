@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 18:45Z)
+
+- r9 4c1074c09 (signed, pushed): R03 executor lifecycle tests (rejection, restart with resting orders, fill during cancel, uncertain status), S10 reconciliation tests, offline first-fill taker hook (default off, existing 0.08/0.04 caps and permission). Switch-off parity 17/17 vs R10b f0c6fab21 and 131121f6f. 453 targeted pass.
+- 82164b276 full regression: 45 failure/error names = baseline. Full regression on 4c1074c09 running.
+- Accumulation economics negative in replay (adverse selection on falling side). No approval requested. Production disarmed on 131121f6f.
+
 ## Update (2026-12-19 16:45Z)
 
 - r8 82164b276 (signed, pushed): owner four-step example test. Step 3 refused by default STRICT retention (DI.set_ok); admitted only by existing default-off SPLIT_BUDGET. Replay with SPLIT_BUDGET 0.20: -0.50 OPT [-0.80,-0.24] / -0.41 PES [-0.64,-0.21]; recommend keep off.
