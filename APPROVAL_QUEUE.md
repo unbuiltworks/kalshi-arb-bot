@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 14:07Z)
+
+- WW2 btc5m-ww2-20261219-1330z closed. Disarmed 14:01Z (deploy SUCCESS 14:03:49Z, can_submit false, watchdog 0 open orders, no late submits). No rearm.
+- 1330z -0.255 and 1335z -0.275: both stranded one-leg openings (maker fill on one side, other side never filled). 1340-1355z skipped by CAMPAIGN_LOSS_HALT (worst case exceeds remaining 0.17). Fees 0. Lane settlement total -0.530; venue-confirmed settlement pending.
+- WHOLEPOS_SIZING never activated: whole-position logic requires an established (two-leg) opening.
+- Development (offline, default-off): consolidated opening-placement + first-fill whole-inventory + surplus candidate on dev/l5-btc5m-bosona-surplus. No live authorization requested.
+
 ## Update (2026-12-19 12:57Z)
 
 - OWNER APPROVED (~12:36Z): one bounded six-window campaign on 131121f6fbd7bce69e1c066d6df803b38bfe6716; WHOLEPOS_SIZING ON, WINWIN_PROTECT/INV_RECOVERY off; limits, loss stops and taker permissions unchanged. No further campaigns or capital/taker changes authorized.
