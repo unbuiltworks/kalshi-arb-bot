@@ -242,7 +242,7 @@ def test_first_fill_activates_whole_inventory_only_when_on(monkeypatch):
 
 # ---- r4 (owner 14:17Z): action classes, p-independence of risk reduction, executability, taker, netting ----
 def test_speculative_fails_closed_without_validated_edge():
-    prm = dict(WW.SURPLUS_DEFAULTS)                         # default p_edge_validated 0
+    prm = dict(WW.SURPLUS_DEFAULTS, pfree_basis=Z)          # p unvalidated and the p-free basis off
     ok, why, doc = WW.surplus_add_eval(qty=Q, cost=RICH, pending=[], side=DN, px=D("0.23"), q=D("0.25"), fee=Z,
                                        prm=prm, **P)
     assert not ok and why == "EV_UNSUPPORTED" and doc["action_class"] == "SPECULATIVE_SURPLUS"
@@ -388,3 +388,44 @@ def test_r03_uncertainty_cases():
     # restart: module surplus state resets to a conservative empty anchor (no stale surplus)
     WW.surplus_reset()
     assert WW.SURPLUS_STATE["anchor"] is None
+
+
+
+# ---- r7 (owner 15:10Z): p-free executable-price basis for bounded asymmetric adds ----
+def test_pfree_basis_pair_under_ceiling_and_below_average():
+    prm = dict(WW.SURPLUS_DEFAULTS)                         # p unvalidated, p-free basis on (default)
+    WW.SURPLUS_STATE["book"] = {"bid": "0.74", "ask": "0.76"}      # DOWN ask .26
+    # DN avg = .30/1.25 = .24; px .23 < avg (B) and .23 + UP ask .76 = .99 > .98 (no A)
+    ok, why, doc = WW.surplus_add_eval(qty=Q, cost=RICH, pending=[], side=DN, px=D("0.23"), q=D("0.25"), fee=Z,
+                                       prm=prm, p_up=None, p_age_s=None, limits={})
+    assert ok and doc["basis"] == ["BELOW_SIDE_AVERAGE"] and doc["action_class"] == "SPECULATIVE_SURPLUS"
+    WW.SURPLUS_STATE["book"] = {"bid": "0.70", "ask": "0.72"}      # UP ask .72: .23 + .72 = .95 (A)
+    ok, why, doc = WW.surplus_add_eval(qty=Q, cost=RICH, pending=[], side=DN, px=D("0.23"), q=D("0.25"), fee=Z,
+                                       prm=prm, p_up=None, p_age_s=None, limits={})
+    assert ok and "PAIR_UNDER_CEILING" in doc["basis"]
+    # neither: px above the side average and pair above the ceiling -> refused, p never consulted
+    WW.SURPLUS_STATE["book"] = {"bid": "0.74", "ask": "0.76"}
+    ok, why, doc = WW.surplus_add_eval(qty=Q, cost=RICH, pending=[], side=DN, px=D("0.25"), q=D("0.25"), fee=Z,
+                                       prm=prm, p_up=D("0.01"), p_age_s=D("1"), limits={})
+    assert not ok and why == "NO_PFREE_BASIS"
+    # basis holds but the anchored floor binds (complement never fills)
+    ok, why, doc = WW.surplus_add_eval(qty=Q, cost=RICH, pending=[], side=DN, px=D("0.23"), q=D("5"), fee=Z,
+                                       prm=prm, p_up=None, p_age_s=None, limits={}, anchor=D("0.60"))
+    assert not ok and why == "SURPLUS_BUDGET_EXCEEDED"
+    WW.SURPLUS_STATE["book"] = None
+
+
+def test_pfree_add_through_propose_set(monkeypatch):
+    env(monkeypatch, dict(SP, **{WW.WHOLEPOS_SURPLUS_PARAMS_ENV: json.dumps({"p_edge_validated": "0"})}))
+    out, tr = WW.propose_set(qty=dict(Q), cost=dict(RICH), pending=[], fills=[], book={"bid": "0.70", "ask": "0.72"},
+                             t_in_window_s=60, cfg=CFG, own=[], limits={}, cap_usd=None, p_up=None, p_age_s=None)
+    h = tr["wholepos_surplus"]["heavy"]
+    assert h["why"] in ("SURPLUS_FUNDED", "SURPLUS_BUDGET_EXCEEDED", "NO_PFREE_BASIS", "CLIP_NOT_PLACEABLE")
+    assert "p_side" not in h                                # p not consulted
+
+
+def test_first_fill_raise_default_off_keeps_patient_baseline(monkeypatch):
+    qty, cost = {UP: D("0.5"), DN: Z}, {UP: D("0.255"), DN: Z}
+    _, t0 = ps(monkeypatch, V1, qty=qty, cost=cost)
+    _, t1 = ps(monkeypatch, SP, qty=qty, cost=cost)
+    assert "first_fill" not in t1["wholepos_surplus"]       # ff_raise default 0: the R10b patient recovery stands

@@ -1154,7 +1154,8 @@ WHOLEPOS_SURPLUS_PARAMS_ENV = "L5_BTC5M_WHOLEPOS_SURPLUS_PARAMS"
 SURPLUS_DEFAULTS = {"surplus_frac": D("0.5"), "ev_margin_per_ct": D("0.01"), "max_p_age_s": D("10"),
                     "max_reversals": D("3"), "complement_floor_usd": D("0"), "retain_floor_usd": D("0"),
                     "heavy_min_qty": D("0"), "p_edge_validated": D("0"),
-                    "open_pair_ceiling": D("0"), "ff_taker": D("0")}
+                    "open_pair_ceiling": D("0"), "ff_taker": D("0"),
+                    "pfree_basis": D("1"), "ff_raise": D("0")}
 #: ACTION CLASSES (owner 14:17Z): GUARANTEED_IMPROVEMENT (the reserved worst case rises), BOUNDED_RISK_REDUCTION
 #: (a complement that reduces the stranded/one-sided risk; never depends on p), SPECULATIVE_SURPLUS (spends Win-Win
 #: surplus on a p-based EV). Speculative adds FAIL CLOSED (`EV_UNSUPPORTED`) unless `p_edge_validated` is 1: the
@@ -1163,7 +1164,8 @@ SURPLUS_BOUNDS = {"surplus_frac": (ZERO, ONE), "ev_margin_per_ct": (ZERO, D("0.1
                   "max_p_age_s": (ZERO, D("60")), "max_reversals": (ZERO, D("10")),
                   "complement_floor_usd": (ZERO, D("0.50")), "retain_floor_usd": (ZERO, D("0.50")),
                   "heavy_min_qty": (ZERO, D("1")), "p_edge_validated": (ZERO, ONE),
-                  "open_pair_ceiling": (ZERO, D("0.98")), "ff_taker": (ZERO, ONE)}
+                  "open_pair_ceiling": (ZERO, D("0.98")), "ff_taker": (ZERO, ONE),
+                  "pfree_basis": (ZERO, ONE), "ff_raise": (ZERO, ONE)}
 #: inflight: own orders whose cancel is requested but unconfirmed (they can still fill: counted at their worst)
 SURPLUS_STATE = {"heavy": None, "reversals": 0, "p": (None, None), "limits": None, "anchor": None,
                  "inflight": []}
@@ -1270,16 +1272,43 @@ def surplus_add_eval(*, qty, cost, pending, side, px, q, fee, p_up, p_age_s, lim
     a0 = w0 if a0 is None or a0 < w0 else a0
     doc["action_class"] = "SPECULATIVE_SURPLUS"
     if prm["p_edge_validated"] != ONE:
-        return False, "EV_UNSUPPORTED", doc
-    pu, pa = _d(p_up), _d(p_age_s)
-    if pu is None or not ZERO < pu < ONE or pa is None or pa < ZERO or pa > prm["max_p_age_s"]:
-        return False, "NO_FRESH_P_ESTIMATE", doc
-    ps_ = pu if side == UP else ONE - pu
-    ev = q * (ps_ - px) - q * fee
-    doc.update(p_side=str(ps_), ev=str(ev.quantize(D("0.0001"))),
-               taker_fee_ref=str(taker_fee_total(px, q)))
-    if not ev > prm["ev_margin_per_ct"] * q:
-        return False, "EV_BELOW_MARGIN", doc
+        #: r7 P-FREE EXECUTABLE-PRICE BASIS (owner 15:10Z; p has no demonstrated edge). Still SPECULATIVE (the
+        #: complement may never fill); admitted only if, from CURRENT EXECUTABLE prices and the position:
+        #:   (A) PAIR_UNDER_CEILING: px + fee + the opposite side's current ASK (executable now) <= the lot
+        #:       complement ceiling (default 0.98) -- the add can still be completed under the ceiling; or
+        #:   (B) BELOW_SIDE_AVERAGE: px + fee < the side's existing average all-in cost (cheaper than held);
+        #: and, in both cases, the anchored floor / retained floor / loss caps below (complement never fills).
+        if prm["pfree_basis"] != ONE:
+            return False, "EV_UNSUPPORTED", doc
+        bk = SURPLUS_STATE.get("book")
+        o_ = DOWN if side == UP else UP
+        ao = ask_of(o_, bk) if bk is not None else None
+        cl = wholepos_ceiling()
+        cl = cl if cl is not None else FIRST_FILL_DEFAULT_CEILING
+        basis = []
+        if ao is not None and px + fee + ao <= cl:
+            basis.append("PAIR_UNDER_CEILING")
+        if qty[side] > ZERO and px + fee < cost[side] / qty[side]:
+            basis.append("BELOW_SIDE_AVERAGE")
+        doc.update(basis=basis, opp_ask=None if ao is None else str(ao), ceiling=str(cl))
+        if not basis:
+            return False, "NO_PFREE_BASIS", doc
+    else:
+        pu, pa = _d(p_up), _d(p_age_s)
+        if pu is None or not ZERO < pu < ONE or pa is None or pa < ZERO or pa > prm["max_p_age_s"]:
+            return False, "NO_FRESH_P_ESTIMATE", doc
+        ps_ = pu if side == UP else ONE - pu
+        ev = q * (ps_ - px) - q * fee
+        doc.update(p_side=str(ps_), ev=str(ev.quantize(D("0.0001"))),
+                   taker_fee_ref=str(taker_fee_total(px, q)))
+        if not ev > prm["ev_margin_per_ct"] * q:
+            return False, "EV_BELOW_MARGIN", doc
+    return _surplus_floor_check(qty=qty, cost=cost, pending=pending, side=side, px=px, q=q, fee=fee,
+                                limits=limits, prm=prm, a0=a0, w0=w0, doc=doc)
+
+
+def _surplus_floor_check(*, qty, cost, pending, side, px, q, fee, limits, prm, a0, w0, doc):
+    """The anchored-floor / loss-cap check with the complement assumed NEVER to fill (any pending subset)."""
     q1, c1 = dict(qty, **{side: qty[side] + q}), dict(cost, **{side: cost[side] + q * (px + fee)})
     w1 = _never_fills_worst(q1, c1, pending)
     lim = bound_limits(limits if limits is not None else SURPLUS_STATE["limits"])
@@ -3051,7 +3080,7 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     f = cfg["maker_fee_per_share"]
     if wholepos_surplus_on():
         #: WHOLEPOS_SURPLUS (default off): this step's p estimate and limits, read by the ladder's add check
-        SURPLUS_STATE.update(p=(p_up, p_age_s), limits=limits)
+        SURPLUS_STATE.update(p=(p_up, p_age_s), limits=limits, book=book)
         if qty[UP] == ZERO and qty[DOWN] == ZERO and not pending and not own and not SURPLUS_STATE["inflight"]:
             surplus_reset()                                 # flat: a new window, reversal counter reset
         else:
@@ -3359,7 +3388,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
             else:
                 _sd["heavy"] = {"why": "CLIP_NOT_PLACEABLE" if px[_hv] >= TICK else "NO_HEAVY_PRICE",
                                 "clip": str(_clip), "q_hi": str(_qhi)}
-            if qty[_ls] == ZERO and qty[_hv] > ZERO and q0[_ls] >= cfg["min_qty"]:
+            if qty[_ls] == ZERO and qty[_hv] > ZERO and q0[_ls] >= cfg["min_qty"] and _sp != INVALID \
+                    and _sp["ff_raise"] == ONE:
                 #: FIRST-FILL RECALCULATION: one leg filled, the other not -- the complement is risk-REDUCING
                 _np, _sd["first_fill"] = first_fill_complement(side=_ls, qty=qty, cost=cost, book=book, fee=f,
                                                                px=px[_ls], q=q0[_ls], ceiling=wholepos_ceiling(),
