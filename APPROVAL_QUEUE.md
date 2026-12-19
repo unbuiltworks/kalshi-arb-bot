@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 04:45Z)
+
+- Package candidate 131121f6fbd7bce69e1c066d6df803b38bfe6716 (dev/l5-btc5m-winwin-sizing-r2): L5_BTC5M_WHOLEPOS_SIZING=ON; WINWIN_PROTECT and INV_RECOVERY absent; all other settings identical to R10b.
+- Full regression (4-way parallel): 31F/30055P/14E; failing and erroring tests identical to R10b (45 names).
+- Admission preflight PASS on all six scenarios at conservative headroom 0.7075 (0.0075 above the 0.70 cap). Readiness READY.
+- Simulated-venue parity: with the switch off, identical to R10b across 17 sessions and 125 orders. With it on, 5 reversal sessions place fewer or smaller adds; no complement upsizing was seen.
+- Sizing-only replay is still negative (-0.008 optimistic / -0.028 pessimistic); the stranded-opening losses are unresolved. No profitability claim.
+- Rollback reference frozen (R10b f0c6fab2).
+- PENDING OWNER: approve deploying 131121f6f to l5-btc5m-live and arming one six-window campaign (slot times regenerated at approval; the 05:00Z primary is now too close).
+
 ## Update (2026-12-19 03:45Z)
 
 - Regression on 9ddff60ff: 31F/30017P/14E; failing and erroring tests identical to R10b. Predictive trigger stays OFF.
