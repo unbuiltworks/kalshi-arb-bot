@@ -24,9 +24,19 @@ P = dict(p_up=D("0.40"), p_age_s=D("1"))
 def env(monkeypatch, e):
     for k in (WW.WHOLEPOS_SIZING_ENV, WW.WHOLEPOS_SURPLUS_ENV, WW.WHOLEPOS_SURPLUS_PARAMS_ENV):
         monkeypatch.delenv(k, raising=False)
+    #: r4: speculative surplus adds fail closed unless p_edge_validated=1; these mechanism tests validate it
+    e = dict(e)
+    _pp = json.loads(e.get(WW.WHOLEPOS_SURPLUS_PARAMS_ENV) or "{}")
+    _pp.setdefault("p_edge_validated", "1")
+    e[WW.WHOLEPOS_SURPLUS_PARAMS_ENV] = json.dumps(_pp)
     for k, v in e.items():
         monkeypatch.setenv(k, v)
     WW.surplus_reset()
+
+
+@pytest.fixture(autouse=True)
+def _edge_validated(monkeypatch):
+    monkeypatch.setenv(WW.WHOLEPOS_SURPLUS_PARAMS_ENV, json.dumps({"p_edge_validated": "1"}))
 
 
 def ps(monkeypatch, e, qty=Q, cost=RICH, pending=(), t=60, own=(), limits=None, cap_usd=None, p=P, reset=True):
@@ -121,7 +131,7 @@ def test_complement_never_fills_case():
 
 def test_loss_limit_bound_when_frac_one():
     """surplus_frac 1: the floor may fall to 0 but never below -min(window_loss, unmatched) in force."""
-    prm = dict(WW.SURPLUS_DEFAULTS, surplus_frac=D("1"))
+    prm = dict(WW.SURPLUS_DEFAULTS, surplus_frac=D("1"), p_edge_validated=D("1"))
     lim = {"window_loss_usd": "0.05", "unmatched_usd": "0.05"}
     q, doc = WW.surplus_heavy_qty(qty=Q, cost=RICH, pending=[], side=DN, px=D("0.23"), clip=D("0.25"),
                                   q_hi=D("5"), fee=D("0"), fits=lambda o: True, limits=lim, prm=prm, **P)

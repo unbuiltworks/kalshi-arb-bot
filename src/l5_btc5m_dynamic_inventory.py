@@ -583,6 +583,11 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
         tr["completion_payoff"] = btr["completion_payoff"]
     if "size_aware" in btr:                      # SIZE-AWARE opening evidence (WW.OPEN_QTY_ENV; unset: absent)
         tr["size_aware"] = btr["size_aware"]
+    if WW.wholepos_surplus_on():
+        #: WHOLEPOS_SURPLUS (default off): the base call's surplus / whole-position evidence (trace only)
+        for _k in ("wholepos_surplus", "wholepos_sizing"):
+            if _k in btr:
+                tr["base_" + _k] = btr[_k]
     flat = qty[UP] == 0 and qty[DOWN] == 0 and not fills
     pu, bm = WW._d(p_up), mid_estimator(UP, book)
     gap_hit = (dcfg.get("model_gap_gate") == "ON" and pu is not None and bm is not None

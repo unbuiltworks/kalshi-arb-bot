@@ -4,13 +4,17 @@
 
 This file supersedes the legacy Kalshi-arbitrage-first instructions on L5 branches. The canonical mission is the section below and section "00" of `L5_OPERATING_MODEL.md` (owner direction, 2026-12-07, issue #251). Current coordination and evidence live in GitHub issue **#251** (issue #167 is the earlier record).
 
-## Canonical mission (owner, 2026-12-07)
+## Current BTC5m directive (owner, 2026-12-19, issue #251)
+
+BTC5m on Polymarket US is the immediate development and bounded live-validation priority. Sports remains locked; other markets are deferred. `L5_BTC5M_STRATEGY.md` and `L5_BTC5M_ACCEPTANCE.md` are canonical for BTC5m behavior and acceptance. All agents and child agents must read both before changing the controller, map changes to S01–S10, and provide the S01–S10/R01–R06 compliance matrix with actual enabled execution-path evidence. No silent substitutions or inactive-path passes. Preserve all existing authorized safety limits, watchdog, account ownership, reconciliation and exact-release approval requirements; safety wins and conflicts must be reported. Historical single-order, small-first-leg, patient-only and spring pair-target guidance is not a BTC5m strategy mandate. Coordinated two-sided maker opening and inventory management from the first confirmed fill are required within existing authorized limits. No new live authority is granted by this document. Keep the current integrated development moving; do not restart it for documentation.
+
+## General L5 mission (owner, 2026-12-07; BTC5m priority superseded above)
 
 Build, validate and operate **one reward-aware inventory accumulation controller** (the "L5 hybrid") and measure it by **settled net profit plus confirmed rewards and rebates, less non-duplicated costs**.
 
-- **Sports is the primary lane**: live sports, maker execution, liquidity rewards, continuous accumulation.
+- **Sports remains locked**; its reward-aware strategy is retained for later authorized work.
 - **Crypto and other markets**: only where an opportunity is verified with executable evidence.
-- **BTC5m**: research and bounded validation only, until new economic evidence supports more.
+- **BTC5m**: immediate integrated-controller development and bounded validation priority.
 
 Historical target: **$480/day realized net profit**. A target to measure against, never an assumption.
 
@@ -95,7 +99,7 @@ For each sequence, account separately for:
 
 When incremental actions create a fee-safe combined pair cost materially below $1, that produces locked pair economics. This is an arb-like benefit of the sequence, not the sole trigger for the strategy.
 
-Spring-discipline currently prefers materially cheaper pair completion (roughly `<= 0.96` where the venue implementation uses that target). Near-$1 pair tolerance belongs to later incentive-era L5 behavior and stays locked unless equivalent economics are source-confirmed for our account.
+Historical spring discipline preferred materially cheaper pair completion (roughly `<= 0.96` where the venue implementation uses that target). For BTC5m, use the canonical whole-position economics and existing authorized price and recovery caps; no cap change is authorized.
 
 ## Rebates and rewards
 
@@ -137,13 +141,15 @@ Advance only through:
 
 Never increase risk merely to make results look better.
 
-## Current bounded spring probe discipline
+## Historical bounded spring probe discipline (not current BTC5m strategy)
+
+The following historical execution preferences do not override the current BTC5m specifications or actual authorized safety limits.
 
 Initial live sequence should resemble:
 
 **maker OPEN small → reassess → optional same-side EXTEND small → reassess → patient fee-safe COMPLETE when price improves → settle/audit**
 
-Current restrictions include:
+Historical probe restrictions included:
 
 - one market;
 - one outstanding order;
@@ -225,7 +231,7 @@ Do not repeatedly rerun failed Gemini experiments without a materially new hypot
 
 Read these before changing strategy or live progression:
 
-- Canonical mission above and section 00 of `L5_OPERATING_MODEL.md`.
+- Current BTC5m directive above, `L5_BTC5M_STRATEGY.md`, `L5_BTC5M_ACCEPTANCE.md`, and section 00 of `L5_OPERATING_MODEL.md`.
 - GitHub issue **#251** — current coordination, approvals and evidence.
 - `L5_OPERATING_MODEL.md` — current behavioral thesis and operating rules; primary durable source of truth.
 - `L5_STATUS.md` — current implementation/evidence status.

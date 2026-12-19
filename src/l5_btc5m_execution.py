@@ -11010,6 +11010,19 @@ class Btc5mExecutor:
                 _sp = getattr(self, "_step_p", None) or (None, None)
                 _lc_kw.setdefault("p_up", _sp[0])
                 _lc_kw.setdefault("p_age_s", _sp[1])
+                #: r3: own orders whose cancel is requested but not yet
+                #: confirmed can still fill -- the surplus floor counts
+                #: them at their worst (read-only; nothing else sees it)
+                WW.SURPLUS_STATE["inflight"] = [
+                    (r.get("side"), (_dec(r.get("qty")) or ZERO)
+                     - (_dec(r.get("filled_qty")) or ZERO),
+                     _dec(r.get("price")),
+                     ((_dec(r.get("qty")) or ZERO)
+                      - (_dec(r.get("filled_qty")) or ZERO)) * (_dec(f) or ZERO))
+                    for _c, r in mine if r.get("cancel_requested")
+                    and _dec(r.get("price")) is not None
+                    and (_dec(r.get("qty")) or ZERO)
+                    > (_dec(r.get("filled_qty")) or ZERO)]
             from src import l5_btc5m_base2 as B2
             if _MH().on():
                 #: MAKER-FIRST HYBRID (L5_BTC5M_MAKER_HYBRID=YES only):
