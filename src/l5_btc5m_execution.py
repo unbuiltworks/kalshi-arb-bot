@@ -12445,7 +12445,8 @@ class Btc5mExecutor:
         from src import l5_btc5m_winwin_seed as WW
         qty, cost = st_["qty"], st_["cost"]
         #: WHOLE-POSITION SIZING (WW.WHOLEPOS_SIZING_ENV, default off: no extra argument, byte-identical call)
-        _wpk = {"pending": list(pend)} if WW.wholepos_sizing_on() else {}
+        _wpk = ({"pending": list(pend), "stale_s": _dec(str(self.params.stale_book_s))}
+                if WW.wholepos_sizing_on() else {})
         committed = cost["UP"] + cost["DOWN"] + sum(
             (q * p + fe for _, q, p, fe in pend), ZERO)
 

@@ -3,7 +3,8 @@
 (a) the cheap-side ladder's top rung on the UNDERWEIGHT side is sized to the whole-position gap-closure
 quantity (worst case must strictly rise; caller's whole-set check binds; never below the clip);
 (b) an add to the OVERWEIGHT side is quoted only if it raises the whole-position worst case or an
-executable matched lock (other side's ask + worst taker fee) exists below $1 all-in now.
+INDICATIVE maker completion is provable (other side's bid within the complement ceiling, depth, fresh
+book, add + completion pass the whole-set check); never called locked.
 No price, cap, ceiling, per-contract gate or limit changes; the opening taker recovery is untouched.
 Offline mechanism tests only (never venue or economic evidence)."""
 from __future__ import annotations
@@ -28,7 +29,7 @@ LANE = A.proposed(A.load_lane(os.path.join(HERE, "fixtures", "l5_btc5m_base70_16
 
 def test_switch_exact_on_only(monkeypatch):
     assert not WW.wholepos_sizing_on({})
-    for v in ("on", "YES", "1", "ON "):
+    for v in ("on", "YES", "1", "ON ", "ON_HEAVY"):
         assert WW.wholepos_sizing_on({WW.WHOLEPOS_SIZING_ENV: v}) is (v.strip() == "ON")
 
 
@@ -56,20 +57,80 @@ def test_gap_qty_counts_resting_orders_at_their_worst():
     assert w1 > w0
 
 
-def test_add_ok_requires_improvement_or_executable_lock():
-    qty, cost = {UP: D("0.5"), DOWN: D("0.62")}, {UP: D("0.31"), DOWN: D("0.12")}
-    #: DOWN overweight; DOWN bid 0.12, UP ask 0.87 (+ taker fee ~0.012): 0.12 + 0.87 + 0.012 > 1 - refused
-    ok, why = WW.wholepos_add_ok(qty=qty, cost=cost, pending=[], side=DOWN, px=D("0.12"), q=D("0.12"),
-                                 fee=D("0"), book={"bid": "0.86", "ask": "0.87"})
-    assert not ok and why == "NO_LOCK_NO_IMPROVEMENT"
-    #: a deep rung: 0.05 + 0.87 + 0.0124 < 1 -> executable matched lock
-    ok, why = WW.wholepos_add_ok(qty=qty, cost=cost, pending=[], side=DOWN, px=D("0.05"), q=D("0.12"),
-                                 fee=D("0"), book={"bid": "0.86", "ask": "0.87"})
-    assert ok and why == "EXECUTABLE_LOCK"
-    #: stale / unreadable book: refused (fail closed), never admitted on a guess
-    ok, why = WW.wholepos_add_ok(qty=qty, cost=cost, pending=[], side=DOWN, px=D("0.12"), q=D("0.12"),
+def _bk(**kw):
+    b = {"bid": "0.86", "ask": "0.87", "age_s": "0.5", "bid_shares": "50", "ask_shares": "50"}
+    b.update(kw)
+    return b
+
+
+QC = {UP: D("0.5"), DOWN: D("0.62")}, {UP: D("0.31"), DOWN: D("0.12")}
+
+
+def _ok(px="0.05", q="0.12", book=None, fits=lambda o: True, ceiling=D("0.98"), stale_s=D("3")):
+    return WW.wholepos_add_ok(qty=QC[0], cost=QC[1], pending=[], side=DOWN, px=D(px), q=D(q), fee=D("0"),
+                              book=_bk() if book is None else book, fits=fits, ceiling=ceiling, stale_s=stale_s)
+
+
+def test_add_ok_maker_completion_is_indicative_never_locked():
+    #: DOWN overweight; a 0.05 add + maker completion at the UP bid 0.86 = 0.91 <= 0.98 ceiling, depth, fresh,
+    #: fits -> admitted, labelled INDICATIVE (never EXECUTABLE_LOCK / locked)
+    ok, why = _ok()
+    assert ok and why == "INDICATIVE_MAKER_COMPLETION" and "LOCK" not in why
+    #: the old taker-ask test (0.12 + 0.87 + fee) is gone: at 0.12 the maker pair 0.98 is AT the ceiling
+    assert _ok(px="0.12")[0]
+    assert _ok(px="0.13") == (False, "NO_MAKER_COMPLETION_WITHIN_CEILING")
+
+
+@pytest.mark.parametrize("kw,why", [
+    ({"book": None}, "BOOK_UNREADABLE"),
+    ({"book": _bk(age_s="3.5")}, "BOOK_STALE_OR_AGE_UNKNOWN"),
+    ({"book": _bk(age_s=None)}, "BOOK_STALE_OR_AGE_UNKNOWN"),
+    ({"stale_s": None}, "BOOK_STALE_OR_AGE_UNKNOWN"),
+    ({"ceiling": None}, "NO_COMPLEMENT_CEILING"),
+    ({"book": _bk(ask_shares="0.05")}, "DEPTH_SHORT"),
+    ({"book": _bk(ask_shares=None)}, "DEPTH_UNKNOWN"),
+    ({"fits": None}, "RISK_UNPROVEN"),
+    ({"fits": lambda o: False}, "CONDITIONAL_EXPOSURE_DOES_NOT_FIT"),
+])
+def test_add_ok_refuses_whatever_cannot_be_proven(kw, why):
+    if kw.get("book", 1) is None:
+        ok, w = WW.wholepos_add_ok(qty=QC[0], cost=QC[1], pending=[], side=DOWN, px=D("0.05"), q=D("0.12"),
+                                   fee=D("0"), book=None, fits=lambda o: True, ceiling=D("0.98"), stale_s=D("3"))
+    else:
+        ok, w = _ok(**kw)
+    assert not ok and w == why
+
+
+def test_add_ok_fits_sees_add_and_completion_together():
+    seen = []
+    _ok(fits=lambda o: seen.append(o) or True)
+    sides = sorted(x["side"] for x in seen[0])
+    assert sides == [DOWN, UP] and seen[0][1]["price"] == D("0.86") and seen[0][1]["post_only"]
+
+
+def test_add_ok_depth_side_is_the_counterparty_of_the_maker_completion():
+    #: completing DOWN (overweight UP) rests at the DOWN bid = 1 - UP ask; it fills against UP buyers: bid_shares
+    qty, cost = {UP: D("0.62"), DOWN: D("0.5")}, {UP: D("0.12"), DOWN: D("0.31")}
+    bk = _bk(bid="0.04", ask="0.05", bid_shares="0.01", ask_shares="99")
+    ok, why = WW.wholepos_add_ok(qty=qty, cost=cost, pending=[], side=UP, px=D("0.03"), q=D("0.12"), fee=D("0"),
+                                 book=bk, fits=lambda o: True, ceiling=D("0.98"), stale_s=D("3"))
+    assert not ok and why == "DEPTH_SHORT"
+
+
+def test_add_ok_worst_case_rise_needs_no_book():
+    #: overweight by TOTAL (a resting UP 0.2 counts) but FILLED-light: the UP outcome (resting order
+    #: reserved at its worst = unfilled) is the worse one, so a filled UP add raises it. Without such a
+    #: resting order an overweight add can never raise the minimum (it lowers the other outcome).
+    qty, cost = {UP: D("0.5"), DOWN: D("0.6")}, {UP: D("0.25"), DOWN: D("0.30")}
+    pend = [(UP, D("0.2"), D("0.10"), D("0"))]
+    ok, why = WW.wholepos_add_ok(qty=qty, cost=cost, pending=pend, side=UP, px=D("0.10"), q=D("0.05"),
                                  fee=D("0"), book=None)
-    assert not ok and why == "BOOK_UNREADABLE"
+    assert ok and why == "WORST_CASE_RISES"
+    ok2, why2 = WW.wholepos_add_ok(qty={UP: D("0.7"), DOWN: D("0.6")}, cost=dict(cost, UP=D("0.27")), pending=[],
+                                   side=UP, px=D("0.10"), q=D("0.05"), fee=D("0"), book=None)
+    assert not ok2 and why2 == "BOOK_UNREADABLE"
+    return
+    assert ok and why == "WORST_CASE_RISES"
 
 
 # ------------------------------------------------------------------ the ladder (pure)
@@ -98,10 +159,8 @@ def test_top_rung_takes_the_whole_position_gap(monkeypatch):
     assert r_off[0]["qty"] == D("0.12") and r_on[0]["qty"] == D("0.30")
     assert r_on[0]["price"] == r_off[0]["price"]                     # price unchanged
     assert tr["wholepos_sizing"]["gap_qty"] == "0.30"
-    #: rungs beyond the unmatched quantity are new exposure: kept only with an executable lock
-    for o in r_on[1:]:
-        assert WW.wholepos_add_ok(qty=kw["qty"], cost=kw["cost"], pending=[], side=DOWN, px=o["price"],
-                                  q=o["qty"], fee=D("0"), book=CL.book("0.59"))[0]
+    #: rungs wholly beyond the unmatched quantity are new exposure: without a provable completion -> refused
+    assert all(o["class"] == "COMPLEMENT" or o is r_on[0] for o in r_on)
 
 
 def test_whole_set_check_binds_the_upsize(monkeypatch):
@@ -115,13 +174,11 @@ def test_whole_set_check_binds_the_upsize(monkeypatch):
 
 def test_all_matched_new_exposure_rungs_need_a_lock(monkeypatch):
     #: everything matched: every rung is NEW_EXPOSURE; the deep rungs lock against the UP ask, so they stay
+    #: the test book carries no age / depth and no stale threshold is passed: nothing is provable -> refused
     on, tr = _lad(monkeypatch, True)
-    for o in on:
-        assert o["class"] == "NEW_EXPOSURE" and o["qty"] == D("0.12")
-    #: near the touch (UP 0.13/0.14 -> DOWN bid 0.86): a rung at 0.35 would not lock -> not quoted
-    on2, tr2 = _lad(monkeypatch, True, up_bid="0.13", cost={UP: D("0.24"), DOWN: D("0.25")})
-    assert all(o["price"] + D("0.14") + D("0.11") * D("0.14") * D("0.86") < 1 for o in on2
-               if o["kind"] == "LADDER_RUNG")
+    assert not [o for o in on if o["kind"] == "LADDER_RUNG"]
+    adm = tr["wholepos_sizing"]["admission"]
+    assert adm and all(x["why"] == "BOOK_STALE_OR_AGE_UNKNOWN" and x["label"] is None for x in adm)
 
 
 # ------------------------------------------------------------------ the whole session (simulated venue)
@@ -172,3 +229,103 @@ def test_session_switch_is_exercised(tmp_path, monkeypatch, name):
     b = CL.run(tmp_path, monkeypatch, name, dict(CL.ON, **ONE_), True)
     docs = [((s.get("winwin_dyn") or {}).get("cheap_ladder") or {}).get("wholepos_sizing") for s in b.steps()]
     assert any(d is not None for d in docs)
+
+
+# ------------------------------------------------------------------ review r2: never below the clip
+@pytest.mark.parametrize("gq", [None, D("0.05")])
+def test_ladder_gap_none_or_below_clip_keeps_the_clip_exactly(monkeypatch, gq):
+    #: whatever the gap-closure quantity says below the clip (None / 0.05 < 0.12), the top rung keeps the
+    #: switch-off clip and price exactly
+    lots = {UP: [(D("0.30"), D("0.40"))], DOWN: []}
+    kw = dict(qty={UP: D("0.8"), DOWN: D("0.5")}, cost={UP: D("0.36"), DOWN: D("0.25")}, lots=lots)
+    off = [o for o in _lad(monkeypatch, False, **kw)[0] if o["kind"] == "LADDER_RUNG"]
+    monkeypatch.setattr(WW, "wholepos_gap_qty", lambda **k: gq)
+    r_on = [o for o in _lad(monkeypatch, True, **kw)[0] if o["kind"] == "LADDER_RUNG"]
+    assert (r_on[0]["price"], r_on[0]["qty"]) == (off[0]["price"], off[0]["qty"]) == (off[0]["price"], D("0.12"))
+    #: the complement rungs inside the unmatched quantity are all kept as in the switch-off ladder
+    assert [(o["price"], o["qty"]) for o in r_on if o["class"] == "COMPLEMENT"] == \
+        [(o["price"], o["qty"]) for o in off if o["class"] == "COMPLEMENT"]
+
+
+def test_ladder_gap_smaller_than_clip_keeps_the_clip(monkeypatch):
+    #: unmatched 0.05 < clip 0.12: the straddling top rung stays at the full clip (R10b), not cut to 0.05
+    lots = {UP: [(D("0.05"), D("0.40"))], DOWN: []}
+    kw = dict(qty={UP: D("0.55"), DOWN: D("0.5")}, cost={UP: D("0.26"), DOWN: D("0.25")}, lots=lots)
+    off = [o for o in _lad(monkeypatch, False, **kw)[0] if o["kind"] == "LADDER_RUNG"]
+    r_on = [o for o in _lad(monkeypatch, True, **kw)[0] if o["kind"] == "LADDER_RUNG"]
+    assert off[0]["qty"] == D("0.12") and off[0]["class"] == "NEW_EXPOSURE"
+    assert r_on[0]["qty"] == off[0]["qty"] and r_on[0]["price"] == off[0]["price"]
+
+
+def test_ladder_expand_room_clip_is_kept(monkeypatch):
+    #: EXPANSION FILL room raises the switch-off clip search's upper bound; the switch keeps the same bound
+    monkeypatch.setenv(WW.EXPAND_FILL_ENV, "ON")
+    lots = {UP: [(D("0.30"), D("0.40"))], DOWN: []}
+    want = [{"side": DOWN, "price": D("0.38"), "qty": D("0.60"), "expand": True, "kind": "OPEN_2S"}]
+    kw = dict(qty={UP: D("0.8"), DOWN: D("0.5")}, cost={UP: D("0.36"), DOWN: D("0.25")}, lots=lots, want=want)
+    off = [o for o in _lad(monkeypatch, False, **kw)[0] if o["kind"] == "LADDER_RUNG"]
+    r_on = [o for o in _lad(monkeypatch, True, **kw)[0] if o["kind"] == "LADDER_RUNG"]
+    assert off and r_on[0]["qty"] >= off[0]["qty"]
+
+
+# ------------------------------------------------------------------ review r2: the seed heavy path
+PCFG = dict(CL.cfg(), phased=D("2"), two_sided_open=D("1"))
+LIMS = {"unmatched_usd": D("0.8"), "window_loss_usd": D("0.8")}
+FBOOK = {"bid": "0.59", "ask": "0.60", "age_s": "0.5", "bid_shares": "9", "ask_shares": "9"}
+
+
+def _ps(monkeypatch, on, qty, cost, pend=(), book=None, cfg=None, limits=LIMS):
+    monkeypatch.setenv(WW.WHOLEPOS_SIZING_ENV, (on if isinstance(on, str) else "ON") if on else "")
+    monkeypatch.setenv(WW.LOT_COMPLEMENT_ENV, "0.98")
+    return WW.propose_set(qty=qty, cost=cost, pending=list(pend), fills=[(UP, qty[UP], D("0.45"))],
+                          book=dict(book or FBOOK), t_in_window_s=40, cfg=cfg or PCFG, limits=limits, own=[])
+
+
+CASES = [({UP: D("0.8"), DOWN: D("0.5")}, {UP: D("0.36"), DOWN: D("0.25")}, ()),
+         ({UP: D("0.5"), DOWN: D("0.6")}, {UP: D("0.25"), DOWN: D("0.30")}, ((UP, D("0.2"), D("0.10"), D("0")),))]
+
+
+@pytest.mark.parametrize("qty,cost,pend", CASES)
+def test_propose_set_switch_off_identical_and_clip_kept(monkeypatch, qty, cost, pend):
+    monkeypatch.delenv(WW.WHOLEPOS_SIZING_ENV, raising=False)
+    monkeypatch.setenv(WW.LOT_COMPLEMENT_ENV, "0.98")
+    base = WW.propose_set(qty=qty, cost=cost, pending=list(pend), fills=[(UP, qty[UP], D("0.45"))],
+                          book=dict(FBOOK), t_in_window_s=40, cfg=PCFG, limits=LIMS, own=[])
+    off = _ps(monkeypatch, False, qty, cost, pend)
+    assert off == base and "wholepos_sizing" not in off[1]
+    on, tr = _ps(monkeypatch, True, qty, cost, pend)
+    hv = tr["wholepos_sizing"]["heavy"]
+    q_off = [o["qty"] for o in off[0] if o["side"] == hv]
+    q_on = [o["qty"] for o in on if o["side"] == hv]
+    #: provable maker completion here -> admitted, never below the clip, labelled INDICATIVE
+    assert q_on and q_on[0] == q_off[0] and tr["wholepos_sizing"]["label"] == "INDICATIVE"
+
+
+def test_propose_set_heavy_add_refused_on_stale_book_or_no_limits(monkeypatch):
+    qty, cost, pend = CASES[0]
+    on, tr = _ps(monkeypatch, True, qty, cost, pend, book=dict(FBOOK, age_s="9"))
+    assert tr["wholepos_sizing"]["why"] == "BOOK_STALE_OR_AGE_UNKNOWN" and not [o for o in on if o["side"] == UP]
+    on, tr = _ps(monkeypatch, True, qty, cost, pend, limits=None)
+    assert tr["wholepos_sizing"]["why"] == "CONDITIONAL_EXPOSURE_DOES_NOT_FIT"      # no limits: unprovable
+    #: the light-side complement is never affected
+    off = _ps(monkeypatch, False, qty, cost, pend, limits=None)[0]
+    assert [o for o in on if o["side"] == DOWN] == [o for o in off if o["side"] == DOWN]
+
+
+# ------------------------------------------------------------------ review r2: the single-order path
+def test_propose_pair_overweight_extend_guarded(monkeypatch):
+    cfg = dict(CL.cfg(), phased=D("2"))
+    qty, cost = {UP: D("0.8"), DOWN: D("0.5")}, {UP: D("0.36"), DOWN: D("0.25")}
+    kw = dict(qty=qty, cost=cost, pending=[], fills=[(UP, D("0.8"), D("0.45"))], book=dict(FBOOK),
+              t_in_window_s=40, cfg=cfg)
+    monkeypatch.delenv(WW.WHOLEPOS_SIZING_ENV, raising=False)
+    off = WW.propose(**kw)
+    monkeypatch.setenv(WW.WHOLEPOS_SIZING_ENV, "")
+    assert WW.propose(**kw) == off
+    monkeypatch.setenv(WW.WHOLEPOS_SIZING_ENV, "ON")
+    on, tr = WW.propose(**kw)
+    #: no whole-set check on this path -> an overweight UP add can only be RISK_UNPROVEN-refused
+    assert on is None or on["side"] != UP or on["kind"] != "EXTEND"
+    if (tr.get("refused") or {}).get(UP, "").startswith("WHOLEPOS_"):
+        assert tr["refused"][UP] in ("WHOLEPOS_RISK_UNPROVEN", "WHOLEPOS_BOOK_STALE_OR_AGE_UNKNOWN",
+                                    "WHOLEPOS_NO_COMPLEMENT_CEILING")

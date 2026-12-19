@@ -1004,12 +1004,13 @@ def wpr_complement_qty(*, qty, cost, pending, side, px, fee, qty_max, min_qty):
 #:       check (`fits`: exposure cap, any-subset limits, retention, extend guard) and never below the clip.
 #:   (b) CONDITIONAL ACCUMULATION: a buy that ADDS to the overweight side (heavy-side accumulation lot, or a
 #:       ladder rung beyond the other side's unmatched quantity) is quoted only when it strictly raises the
-#:       whole-position worst case, or an executable matched lock exists now: price + maker fee + the other
-#:       side's ask + its worst taker fee < 1. Otherwise it is not quoted (complements are never affected).
+#:       whole-position worst case, or an INDICATIVE maker completion is provable now (`wholepos_add_ok`:
+#:       post-only at the other side's bid within the existing complement ceiling, visible depth, fresh book,
+#:       add + completion pass any-subset risk and room). Never called locked profit (post-opening taker is
+#:       off). Otherwise it is not quoted (complements are never affected).
 #: Win-Win protection stays the separate L5_BTC5M_WINWIN_PROTECT switch; the predictive opening trigger stays
 #: L5_BTC5M_INV_RECOVERY. Unset: every function below returns its input unchanged / is never consulted.
 WHOLEPOS_SIZING_ENV = "L5_BTC5M_WHOLEPOS_SIZING"
-WHOLEPOS_TAKER_COEF = D("0.11")
 
 
 def wholepos_sizing_on(env=None):
@@ -1043,22 +1044,58 @@ def wholepos_gap_qty(*, qty, cost, pending, side, px, fee, qty_max, min_qty):
     return best
 
 
-def wholepos_add_ok(*, qty, cost, pending, side, px, q, fee, book):
-    """(ok, why) for a buy of `q` on `side` at `px` that ADDS to the overweight side: admitted iff it strictly
-    raises the whole-position worst case, or the other side's ask + worst taker fee completes it below $1
-    all-in now (an executable matched lock). Pure."""
+def wholepos_stale_s():
+    """The existing decision-book staleness threshold (controller `Params.stale_book_s`)."""
+    from src.l5_btc5m_controller import Params as _P
+    return D(str(_P().stale_book_s))
+
+
+def wholepos_ceiling():
+    """The existing lot-complement ceiling (L5_BTC5M_WW_LOT_COMPLEMENT_CEILING) or None (unset / invalid)."""
+    c = lot_complement_ceiling()
+    return None if c is None or c == INVALID else c
+
+
+def wholepos_add_ok(*, qty, cost, pending, side, px, q, fee, book, fits=None, ceiling=None, stale_s=None,
+                    others=()):
+    """(ok, why) for a buy of `q` on `side` at `px` that ADDS to the overweight side. Admitted iff
+    (1) WORST_CASE_RISES: judged as filled, it strictly raises the whole-position worst case (every outstanding
+        order reserved at its worst); or
+    (2) INDICATIVE_MAKER_COMPLETION -- what the controller can actually do with post-opening taker OFF: a
+        post-only maker completion of the same `q` on the other side at that side's bid, with
+        px + fee + bid + fee <= the existing complement ceiling (`ceiling`), the counterparty's visible size at
+        the touch >= q, the book no older than `stale_s` (the existing staleness threshold), and the add AND
+        the completion together passing the caller's whole-set check `fits` (any-subset limits, room,
+        retention) on top of `others`. INDICATIVE only: the completion is a resting quote, not a fill, so this
+        is never locked profit. Any part that cannot be proven refuses. Pure apart from `fits`."""
     o = DOWN if side == UP else UP
     w0 = wpr_worst(qty, cost, pending)
     w1 = wpr_worst(dict(qty, **{side: qty[side] + q}), dict(cost, **{side: cost[side] + q * (px + fee)}), pending)
     if w1 > w0:
         return True, "WORST_CASE_RISES"
-    a = ask_of(o, book)
-    if a is None:
+    pc = bid_of(o, book)
+    if pc is None:
         return False, "BOOK_UNREADABLE"
-    tf = WHOLEPOS_TAKER_COEF * a * (ONE - a)
-    if px + fee + a + tf < ONE:
-        return True, "EXECUTABLE_LOCK"
-    return False, "NO_LOCK_NO_IMPROVEMENT"
+    age = _d(book.get("age_s"))
+    lim = _d(stale_s) if stale_s is not None else None
+    if age is None or lim is None or age < ZERO or age > lim:
+        return False, "BOOK_STALE_OR_AGE_UNKNOWN"
+    if ceiling is None:
+        return False, "NO_COMPLEMENT_CEILING"
+    if px + fee + pc + fee > ceiling:
+        return False, "NO_MAKER_COMPLETION_WITHIN_CEILING"
+    dep = _d(book.get("ask_shares" if o == UP else "bid_shares"))
+    if dep is None:
+        return False, "DEPTH_UNKNOWN"
+    if dep < q:
+        return False, "DEPTH_SHORT"
+    if fits is None:
+        return False, "RISK_UNPROVEN"
+    add = {"side": side, "price": px, "qty": q, "post_only": True, "kind": "WHOLEPOS_ADD_PROBE"}
+    comp = {"side": o, "price": pc, "qty": q, "post_only": True, "kind": "WHOLEPOS_COMPLETION_PROBE"}
+    if not fits(list(others) + [add, comp]):
+        return False, "CONDITIONAL_EXPOSURE_DOES_NOT_FIT"
+    return True, "INDICATIVE_MAKER_COMPLETION"
 
 
 def lot_complement(*, want, qty, own, book, cfg, fee, open_lots, fits, ceiling, cost=None, pending=None,
@@ -1177,7 +1214,8 @@ def _wpr_lot_complement(*, want, qty, cost, pending, book, cfg, fee, open_lots, 
     return out, tr
 
 
-def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, open_lots, fits, cl, pending=None):
+def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, open_lots, fits, cl, pending=None,
+                 stale_s=None):
     """(orders, trace). `want` = the controller's proposal for this step (returned unchanged whenever the
     ladder does not apply); `own` = this mode's resting orders [(side, q_left, px)]; `open_lots` = the pair
     ledger's still-unmatched lots {side: [(qty, unit cost)]}; `fits(orders)` = the caller's whole-set check."""
@@ -1284,7 +1322,7 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
     if wholepos_sizing_on():
         return _wholepos_ladder(rungs=rungs, build=build, keep=keep, base=base, fits=fits, qty=qty, cost=cost,
                                 pending=pending, book=book, cfg=cfg, fee=fee, c=c, unmatched=unmatched, lo_n=lo_n,
-                                hi_n=hi_n, tr=tr)
+                                hi_n=hi_n, tr=tr, xc=_xc, stale_s=stale_s)
     while rungs:
         best, lo, hi = None, lo_n, hi_n
         if _xc is not None:
@@ -1304,8 +1342,18 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
     return (keep + base) if fits(keep + base) else keep, tr
 
 
+def _filled_above(qty, cost, rungs, fee):
+    """Inventory with every HIGHER rung of the same side filled: a deeper rung is only reached on a fall
+    through all of them, so a rung beyond the unmatched quantity is judged on that inventory."""
+    q2, c2 = dict(qty), dict(cost)
+    for x in rungs:
+        q2[x["side"]] += x["qty"]
+        c2[x["side"]] += x["qty"] * (x["price"] + fee)
+    return q2, c2
+
+
 def _wholepos_ladder(*, rungs, build, keep, base, fits, qty, cost, pending, book, cfg, fee, c, unmatched, lo_n, hi_n,
-                     tr):
+                     tr, xc=None, stale_s=None):
     """The cheap ladder under WHOLEPOS_SIZING_ENV: the same rung prices and slots; the top rung takes the
     whole-position complement quantity (never below the clip the unchanged search admits), rungs beyond the
     other side's unmatched quantity only under `wholepos_add_ok`. Every returned set passes `fits`. `pending`:
@@ -1314,8 +1362,12 @@ def _wholepos_ladder(*, rungs, build, keep, base, fits, qty, cost, pending, book
     pend = [tuple(x) for x in (pending or [])]
     pend += [(w["side"], w["qty"], w["price"], w["qty"] * fee) for w in keep]
     doc = {"on": True}
+    ceil_ = wholepos_ceiling()
     while rungs:
         best, lo, hi = None, lo_n, hi_n
+        if xc is not None:
+            #: the same clip search as the switch-off ladder (EXPANSION FILL room included): never below it
+            hi = max(hi_n, int(xc / TICK) // len(rungs))
         while lo <= hi:
             mid = (lo + hi) // 2
             if fits(build(rungs, mid * TICK)):
@@ -1328,12 +1380,18 @@ def _wholepos_ladder(*, rungs, build, keep, base, fits, qty, cost, pending, book
         out = build(rungs, best * TICK)
         rs = [w for w in out if w.get("kind") == "LADDER_RUNG"]
         #: (b) new exposure beyond the unmatched quantity: only when it raises the worst case or locks now
-        kept_r, dropped = [], []
+        kept_r, dropped, used = [], [], ZERO
         for w in rs:
-            if w.get("class") == "NEW_EXPOSURE":
-                ok_, why_ = wholepos_add_ok(qty=qty, cost=cost, pending=pend + [
-                    (x["side"], x["qty"], x["price"], x["qty"] * fee) for x in kept_r],
-                    side=c, px=w["price"], q=w["qty"], fee=fee, book=book)
+            straddle = used < unmatched           # part of this rung still pairs an unmatched lot: kept at clip
+            used += w["qty"]
+            if w.get("class") == "NEW_EXPOSURE" and not straddle:
+                q2_, c2_ = _filled_above(qty, cost, kept_r, fee)
+                ok_, why_ = wholepos_add_ok(qty=q2_, cost=c2_, pending=pend,
+                    side=c, px=w["price"], q=w["qty"], fee=fee, book=book, fits=fits, ceiling=ceil_,
+                    stale_s=stale_s, others=keep + kept_r)
+                doc.setdefault("admission", []).append({"price": str(w["price"]), "why": why_,
+                                                        "label": "INDICATIVE" if ok_ and why_ !=
+                                                        "WORST_CASE_RISES" else None})
                 if not ok_:
                     dropped.append({"price": str(w["price"]), "qty": str(w["qty"]), "why": why_})
                     continue
@@ -1358,7 +1416,25 @@ def _wholepos_ladder(*, rungs, build, keep, base, fits, qty, cost, pending, book
                     else:
                         hi2 = mid - 1
                 if got is not None:
-                    kept_r = [dict(top, qty=got * TICK, wholepos=True, **{"class": "COMPLEMENT"})] + kept_r[1:]
+                    top2 = dict(top, qty=got * TICK, wholepos=True, **{"class": "COMPLEMENT"})
+                    #: the upsized top rung consumes the unmatched quantity: the rungs under it are re-judged
+                    #: (a rung now wholly beyond it is new exposure and needs the same admission)
+                    rest_, used2 = [], top2["qty"]
+                    for w in kept_r[1:]:
+                        straddle2 = used2 < unmatched
+                        used2 += w["qty"]
+                        if not straddle2:
+                            q2_, c2_ = _filled_above(qty, cost, [top2] + rest_, fee)
+                            ok2_, why2_ = wholepos_add_ok(qty=q2_, cost=c2_, pending=pend,
+                                side=c, px=w["price"], q=w["qty"], fee=fee, book=book, fits=fits, ceiling=ceil_,
+                                stale_s=stale_s, others=keep + [top2] + rest_)
+                            if not ok2_:
+                                doc.setdefault("new_exposure_refused", []).append(
+                                    {"price": str(w["price"]), "qty": str(w["qty"]), "why": why2_})
+                                continue
+                            w = dict(w, **{"class": "NEW_EXPOSURE"})
+                        rest_.append(w)
+                    kept_r = [top2] + rest_
                     doc["top_qty"] = str(got * TICK)
                 else:
                     doc["top_qty_why"] = "DOES_NOT_FIT"
@@ -2108,6 +2184,14 @@ def _propose_pair(*, qty, cost, pending, fills, book, t, cfg, st, snap, tr, res,
             refused[s] = "INVARIANT_REFUSED"
             continue
         kind = ("COMPLEMENT" if light else "EXTEND" if tot[s] > 0 else "ACQUIRE")
+        if wholepos_sizing_on() and tot[s] > tot[o] and opening_established(qty, cfg):
+            #: WHOLE-POSITION SIZING (b) on the single-order path: an overweight add needs the worst case to
+            #: rise, or a provable INDICATIVE maker completion; no whole-set check here -> RISK_UNPROVEN refuses
+            ok_w, why_w = wholepos_add_ok(qty=qty, cost=cost, pending=pending, side=s, px=b, q=q, fee=f, book=book,
+                                          fits=None, ceiling=wholepos_ceiling(), stale_s=wholepos_stale_s())
+            if not ok_w:
+                refused[s] = "WHOLEPOS_" + why_w
+                continue
         cands.append((1 if light else 2, b, s, q, kind))
     tr["refused"] = refused
     if not cands:
@@ -2824,10 +2908,25 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     if wholepos_sizing_on() and est0 and tot[UP] != tot[DOWN]:
         _hv = UP if tot[UP] > tot[DOWN] else DOWN
         _pw = list(pending) + [(sd, q_, p_, q_ * f) for sd, q_, p_ in own if p_ is not None and sd != _hv]
+        _tot0 = cost[UP] + cost[DOWN] + sum((q_ * p_ + fe_ for _, q_, p_, fe_ in pending), ZERO)
+
+        def _wfits(orders, _pw=_pw, _tot0=_tot0):
+            #: any-subset hard limits + room (cap_usd) on everything outstanding + `orders`; unprovable = no
+            if limits is None:
+                return False
+            add_ = [(w["side"], w["qty"], w["price"], w["qty"] * f) for w in orders]
+            if cap_usd is not None and _tot0 + sum((q_ * p_ + fe_ for _, q_, p_, fe_ in add_), ZERO) \
+                    > D(str(cap_usd)):
+                return False
+            return bool(subset_risk(qty, cost, list(_pw) + add_, limits)["ok"])
         if q0[_hv] >= cfg["min_qty"] and px[_hv] >= TICK:
+            _doc = {"heavy": _hv, "price": str(px[_hv])}
             _ok, _why = wholepos_add_ok(qty=qty, cost=cost, pending=_pw, side=_hv, px=px[_hv], q=q0[_hv], fee=f,
-                                        book=book)
-            tr["wholepos_sizing"] = {"heavy": _hv, "qty": str(q0[_hv]), "price": str(px[_hv]), "why": _why}
+                                        book=book, fits=_wfits, ceiling=wholepos_ceiling(),
+                                        stale_s=wholepos_stale_s())
+            _doc.update(qty=str(q0[_hv]), why=_why,
+                        label="INDICATIVE" if _ok and _why != "WORST_CASE_RISES" else None)
+            tr["wholepos_sizing"] = _doc
             if not _ok:
                 q0[_hv] = ZERO
     # (3a) COMPLETION PAYOFF (default OFF): see the block comment at COMPLETION_PAYOFF_ENV
