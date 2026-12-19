@@ -5,7 +5,7 @@
 - Campaign btc5m-r10b-20261218-2120z (release f0c6fab2): 6 windows settled, net -0.3447 (two stranded openings, 21:30 -0.17 and 21:45 -0.39). Campaign loss halt engaged from 21:50; no new openings since. Disarm and reconciliation due 23:21Z.
 - Candidate E (switch L5_BTC5M_WINWIN_PROTECT, default off) at b5d97e576 on dev/l5-btc5m-opening-only (pushed). Targeted tests pass (9). Full regression rerunning against R10b f0c6fab2.
 - Recovery audit: the 21:30 loss came from the 30 s / 20-tick fallback trigger, not from the limits. No limit change recommended. Next offline step: test an opening lone-leg exposure check across all windows.
-- 2026-12-19 00:45Z: campaign expired 23:20Z. Lane fail-closed (ENVELOPE_EXPIRED, can_submit false); watchdog 0 open orders, 0 submits after expiry. Arming variables not yet cleared: the four-variable disarm call was interrupted by worker restarts three times (re-request pending).
+- 2026-12-19 00:45Z: campaign expired 23:20Z. Lane fail-closed (ENVELOPE_EXPIRED, can_submit false); watchdog 0 open orders, 0 submits after expiry. Disarm delta applied 01:13Z without skipDeploys; deployment 0e8c8874 SUCCESS 01:14:30Z; gate refusing (can_submit false, MONITOR) at 01:18Z. Reconciliation: 6 windows with fills settled (+0.0355, +0.0474, -0.1700, +0.0936, +0.0388, -0.3900 = -0.3447); 21:50-23:15 no fills (loss halt). The account realized-P&L check against -100.7878 is still to do.
 - PENDING OWNER: none. No package is proposed until regression and held-out evidence are complete.
 
 ## Update (2026-12-17 23:00Z)
