@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-19T14:16:44.591611+00:00",
+  "captured_at": "2026-12-19T14:25:08.773013+00:00",
   "failures": [],
   "markets_captured": 2,
   "note": "Raw tape only. Public quote/trade evidence never implies hypothetical queue fill certainty.",
@@ -11,5 +11,5 @@
     "KXETH15M"
   ],
   "status": "ok",
-  "trades_captured_with_6m_overlap": 860
+  "trades_captured_with_6m_overlap": 1000
 }
