@@ -1790,3 +1790,108 @@ def open_candidate_doc(env: Optional[Mapping[str, str]] = None) -> Optional[Dict
             "fb_fast_cancel_confirm": fb_fast_confirm_on(env), "open_attribution": open_attribution_on(env),
             "open_patient_wait_s": open_patient_wait_s(env), "open_move_from_fill": open_move_from_fill_on(env),
             "invalid": inv}
+
+
+# ---------------------------------------------------------------- inventory-sensitive opening recovery
+#   L5_BTC5M_INV_RECOVERY           exact "ON" (default off). INVENTORY-SENSITIVE OPENING RECOVERY: while a
+#                                   one-legged opening waits for its maker completion, the taker recovery's
+#                                   trigger also opens when the marginal hedge cost of completing NOW (taker
+#                                   all-in pair vs our resting maker price, H = q x (pair_all_in - heavy_avg -
+#                                   resting_px)) is at most KAPPA x hazard x the stranded exposure at risk
+#                                   (R = q x heavy_avg, the loss if the light side wins and is never bought).
+#                                   hazard = first-passage probability that the light ask rises by the room
+#                                   left under the existing cost gates before the recovery deadline, for a
+#                                   Brownian motion whose drift (recent light-ask velocity) and volatility are
+#                                   estimated ONLY from this window's past steps. Opens the trigger ONLY; the
+#                                   plan it acts on passes every existing cost, allowance, reservation, risk
+#                                   and exact-id cancel check (whole-position partial sizing, below, included).
+#   L5_BTC5M_INV_RECOVERY_KAPPA     decimal in (0, 4] (default 0.10; offline sensitivity in
+#                                   l5_durable/recovery/REPORT.md -- NOT a validated optimum).
+INV_RECOVERY_ENV = "L5_BTC5M_INV_RECOVERY"
+INV_RECOVERY_KAPPA_ENV = "L5_BTC5M_INV_RECOVERY_KAPPA"
+INV_RECOVERY_KAPPA_DEFAULT = D("0.10")
+INV_RECOVERY_LOOKBACK_STEPS = 2
+INV_RECOVERY_MIN_OBS = 3
+INV_RECOVERY_HIST_MAX = 120
+
+
+def inv_recovery_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    return ((os.environ if env is None else env).get(INV_RECOVERY_ENV) or "") == "ON"
+
+
+def inv_recovery_kappa(env: Optional[Mapping[str, str]] = None) -> Optional[D]:
+    """The KAPPA in use, or None when the value is malformed (fail closed: the trigger never opens)."""
+    raw = ((os.environ if env is None else env).get(INV_RECOVERY_KAPPA_ENV) or "").strip()
+    if not raw:
+        return INV_RECOVERY_KAPPA_DEFAULT
+    k = _ascii_dec(raw)
+    if k is None or not D(0) < k <= D(4):
+        return None
+    return k
+
+
+def light_ask_of(light: str, bid_up: Any, ask_up: Any) -> Optional[float]:
+    """The light side's ask from the UP book (DOWN ask = 1 - UP bid)."""
+    b, a = _dec(bid_up), _dec(ask_up)
+    if b is None or a is None:
+        return None
+    return float(a) if light == "UP" else float(D(1) - b)
+
+
+def first_passage_hazard(hist: List[Tuple[float, float]], room: float, tau_s: float,
+                         look: int = INV_RECOVERY_LOOKBACK_STEPS) -> Optional[float]:
+    """P(the light ask rises by >= `room` within `tau_s` s) for a Brownian motion with drift v = the ask's
+    velocity over the last `look` observations and volatility sigma = RMS of every past increment per
+    sqrt(second), both from `hist` [(t_s, light_ask)] -- PAST observations only, oldest first.
+    room <= 0: 1.0 (the gates are already closing). Too few observations or no time: None (unknown)."""
+    import math
+    pts = [(float(t), float(a)) for t, a in hist]
+    pts = [p for i, p in enumerate(pts) if i == 0 or p[0] > pts[i - 1][0]]
+    if room <= 0:
+        return 1.0
+    if tau_s <= 0 or len(pts) < INV_RECOVERY_MIN_OBS:
+        return None
+    inc = [(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]) for i in range(1, len(pts))]
+    s = max(math.sqrt(sum(d * d / dt_ for d, dt_ in inc) / len(inc)), 1e-4)
+    k = min(look, len(pts) - 1)
+    v = (pts[-1][1] - pts[-1 - k][1]) / max(1e-6, pts[-1][0] - pts[-1 - k][0])
+
+    def phi(x: float) -> float:
+        return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+    st = s * math.sqrt(tau_s)
+    e = 2.0 * v * room / (s * s)
+    h = phi((-room + v * tau_s) / st) + (math.exp(e) if e < 50 else 1e20) * phi((-room - v * tau_s) / st)
+    return max(0.0, min(1.0, h))
+
+
+def inventory_trigger(*, plan: Mapping[str, Any], heavy_avg: D, resting_px: List[D],
+                      hist: List[Tuple[float, float]], t_s: Any, deadline_s: Any, kappa: Optional[D],
+                      gate_ceiling: D) -> Tuple[bool, Dict[str, Any]]:
+    """Should the opening's PRICED recovery `plan` (an ok plan_light / plan_light_partial / whole-position
+    plan) be sent now rather than waiting for the maker completion? Cross iff H <= kappa x hazard x R:
+      H  = q x (pair_all_in - heavy_avg - maker_px)   spread forgone vs our resting maker light bid
+           (maker_px = the highest resting light bid; none resting: the plan's limit, so H is the fee only);
+      R  = q x heavy_avg                                exposure stranded if the light side wins uncompleted;
+      hazard: `first_passage_hazard` with room = gate_ceiling - pair_all_in and tau = deadline - t.
+    Fails closed (False) on any unreadable input."""
+    doc: Dict[str, Any] = {"on": True, "kappa": None if kappa is None else str(kappa)}
+    q, pair = _dec(plan.get("qty")), _dec(plan.get("pair_all_in"))
+    lim = _dec(plan.get("limit"))
+    t, dl = _dec(t_s), _dec(deadline_s)
+    if kappa is None:
+        return False, dict(doc, why="KAPPA_INVALID")
+    if not plan.get("ok") or q is None or q <= 0 or pair is None or lim is None or t is None or dl is None:
+        return False, dict(doc, why="INPUT_UNREADABLE")
+    mk = max(resting_px) if resting_px else lim
+    H = q * (pair - heavy_avg - mk)
+    R = q * heavy_avg
+    room = float(gate_ceiling - pair)
+    h = first_passage_hazard(hist, room, float(dl - t))
+    doc.update(H_usd=str(H.quantize(D("0.0001"))), R_usd=str(R.quantize(D("0.0001"))), maker_px=str(mk),
+               room=str(round(room, 4)), tau_s=str(dl - t), n_obs=len(hist),
+               hazard=None if h is None else round(h, 4))
+    if h is None:
+        return False, dict(doc, why="HAZARD_UNKNOWN")
+    fire = H <= kappa * D(str(h)) * R
+    return fire, dict(doc, fire=fire, why=None if fire else "HEDGE_COST_ABOVE_RISK")

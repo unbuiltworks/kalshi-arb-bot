@@ -478,6 +478,87 @@ def plan_light_partial(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D,
     return last if last is not None else dict(base, ok=False, why="QTY_BELOW_MIN")
 
 
+def plan_light_wholepos(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D, qty: Mapping[str, D],
+                        cost: Mapping[str, D], heavy_avg: D, room_usd: D, coef: D, slip_ticks: int,
+                        haircut: D, min_qty: D,
+                        risk_ok: Callable[[List[Tuple[str, D, D, D]]], Tuple[bool, Any]],
+                        spent_usd: D = ZERO, working_light_qty: D = ZERO,
+                        venue_rounding: bool = False,
+                        pending: Optional[List[Tuple[str, D, D]]] = None) -> Dict[str, Any]:
+    """WHOLE-POSITION PARTIAL RECOVERY (L5_BTC5M_INV_RECOVERY=ON only; used when the per-pair plan fails):
+    q* = argmax_q min(payoff_UP, payoff_DOWN) of the WHOLE filled inventory `qty`/`cost` (all-in, both
+    sides) plus q light contracts at the walked limit and their worst taker fee, over the 0.01 grid
+    min_qty..(gap - working_light_qty). A quantity is admissible only if it passes, unchanged, the
+    LIGHT_ABOVE_CAP cap, the all-in pair ceiling, the CUMULATIVE opening allowance (spent_usd + charge <=
+    max_open_loss_usd and <= room_usd) and risk_ok (window subset risk, reservation); the per-contract loss
+    test is replaced by the whole-position test: the worst case must strictly RISE. No admissible q: refusal."""
+    cap, maxloss = cfg["pair_cap"], D(str(cfg["max_open_loss_usd"]))
+    pc = cfg.get("pair_ceiling_all_in")
+    rem = (gap - max(ZERO, working_light_qty)).quantize(CENT, rounding=ROUND_FLOOR)
+    base = {"side": light, "gap": str(gap), "remaining_gap": str(rem), "spent_usd": str(spent_usd),
+            "partial": True, "whole_position": True}
+    if rem < min_qty:
+        return dict(base, ok=False, why="NO_REMAINING_GAP")
+    lv = offers(light, book)
+    if lv is None:
+        return dict(base, ok=False, why="BOOK_UNREADABLE")
+    other = "DOWN" if light == "UP" else "UP"
+    q0 = {s: D(str(qty.get(s) or 0)) for s in (light, other)}
+    c0 = sum((D(str(cost.get(s) or 0)) for s in (light, other)), ZERO)
+    pend = [(str(sd), D(str(pq)), D(str(pp))) for sd, pq, pp in (pending or [])]
+
+    def wc(ql: D, c: D) -> D:
+        #: resting orders count: the worst of none of them / all of them filling (payoff is linear per order,
+        #: so with one order per side these two plus each single order bound every subset)
+        outs = []
+        subsets = [[]] + [[x] for x in pend] + ([pend] if len(pend) > 1 else [])
+        for sub in subsets:
+            qa = {light: ql, other: q0[other]}
+            ca = c
+            for sd, pq, pp in sub:
+                qa[sd] = qa.get(sd, ZERO) + pq
+                ca += pq * pp
+            outs.append(min(qa[light] - ca, qa[other] - ca))
+        return min(outs)
+
+    w0 = wc(q0[light], c0)
+    cap_px = floor_cent(cap - heavy_avg)
+    best: Optional[Dict[str, Any]] = None
+    last: Dict[str, Any] = dict(base, ok=False, why="NO_WORST_CASE_GAIN", worst_before_usd=str(w0))
+    for k in range(int(min_qty / CENT), int(rem / CENT) + 1):
+        q = D(k) * CENT
+        w = walk(lv, q, haircut)
+        if w is None or w["top"] > cap_px:
+            break
+        lim = min(w["top"] + CENT * slip_ticks, cap_px, D("0.99"))
+        fee = worst_fee(w["vwap"], lim, q, coef, venue_rounding)
+        exact = coef * q * lim * (ONE - lim)
+        fee_g = max(fee, exact)
+        if pc is not None and heavy_avg + lim + fee_g / q > D(str(pc)):
+            continue
+        cum = spent_usd + max(ZERO, q * (heavy_avg + lim - ONE) + fee_g)
+        if cum > maxloss or cum > room_usd:
+            continue
+        c1 = c0 + q * lim + fee
+        w1 = wc(q0[light] + q, c1)
+        if w1 <= w0 or (best is not None and w1 <= best["_w"]):
+            continue
+        best = {"_w": w1, "q": q, "lim": lim, "fee": fee, "fee_g": fee_g, "cum": cum, "top": w["top"],
+                "vwap": w["vwap"]}
+    if best is None:
+        return last
+    q, lim, fee = best["q"], best["lim"], best["fee"]
+    doc = dict(base, qty=str(q), ask=str(best["top"]), vwap=str(best["vwap"]), limit=str(lim), fee=str(fee),
+               heavy_avg=str(heavy_avg), cap_px=str(cap_px), cumulative_usd=str(best["cum"]),
+               max_open_loss_usd=str(maxloss), room_usd=str(room_usd),
+               pair_all_in=str((heavy_avg + lim + best["fee_g"] / q).quantize(D("0.0001"))),
+               worst_before_usd=str(w0), worst_after_usd=str(best["_w"]))
+    rk, rdetail = risk_ok([(light, q, lim, fee)])
+    if not rk:
+        return dict(doc, ok=False, why="WINDOW_RISK", risk=rdetail)
+    return dict(doc, ok=True, why=None, legs=[(light, q, lim, fee)])
+
+
 #: the coefficient floor the opening's checks charge (owner study 2026-12-14: the lane's submit evidence logs
 #: feeCoefficient 0.11 on every line; the schedule module still says 0.095 for other paths and is not changed)
 COEF_FLOOR = D("0.11")

@@ -6555,6 +6555,10 @@ class Btc5mExecutor:
         # 1. the venue's word on our orders, before anything is decided
         report["fills"].extend(self.poll()["fills"])
         self._step_book = book
+        if _MH().inv_recovery_on():
+            #: INVENTORY RECOVERY (default off): this window's UP book per
+            #: step, the past-only input of the recovery hazard
+            self._inv_book_note(market, t_in_window_s, book)
         #: OPENING CANDIDATE GATES (L5_BTC5M_OPEN_MIN_DELAY_S /
         #: L5_BTC5M_OPEN_MAX_SPREAD_TICKS; default off -> None, nothing
         #: reported): this step's verdict, from the step's own start time
@@ -8736,6 +8740,33 @@ class Btc5mExecutor:
         ctx["legs"].remove(key)
         return None
 
+    def _inv_book_note(self, market: str, t_in_window_s: Any, book: Any) -> None:
+        """Append (t, UP bid, UP ask) of this step to the market's bounded
+        history (L5_BTC5M_INV_RECOVERY=ON only). Never fails a step."""
+        try:
+            hs = self.__dict__.setdefault("_inv_book_hist", {})
+            if not isinstance(book, Mapping):
+                return
+            t, b, a = _dec(t_in_window_s), _dec(book.get("bid")), _dec(book.get("ask"))
+            if t is None or b is None or a is None:
+                return
+            if market not in hs:
+                hs.clear()                    # one market at a time
+            h = [x for x in hs.get(market, []) if x[0] < t]
+            h.append((t, b, a))
+            hs[market] = h[-_MH().INV_RECOVERY_HIST_MAX:]
+        except Exception:                                      # noqa: BLE001
+            return
+
+    def _inv_light_hist(self, market: str, light: str) -> List[Tuple[float, float]]:
+        """The light side's ask per past step of `market` (DOWN = 1 - UP bid)."""
+        out = []
+        for t, b, a in (getattr(self, "_inv_book_hist", None) or {}).get(market, []):
+            la = _MH().light_ask_of(light, b, a)
+            if la is not None:
+                out.append((float(t), la))
+        return out
+
     def _mh_fallback_step(self, market: str, now: Optional[dt.datetime],
                           t_in_window_s: Any, report: Dict[str, Any],
                           loss_room_usd: Any = None) -> Dict[str, Any]:
@@ -9124,7 +9155,59 @@ class Btc5mExecutor:
                 haircut=TAKER_DEPTH_HAIRCUT, risk_ok=risk_ok,
                 **_vrkw)
 
-        plan = price()
+        def price_inv() -> Dict[str, Any]:
+            #: INVENTORY RECOVERY (L5_BTC5M_INV_RECOVERY=ON; default off:
+            #: exactly `price`). A per-pair loss refusal is re-sized on the
+            #: WHOLE position (`TO.plan_light_wholepos`): every cap, the
+            #: cumulative allowance and risk_ok still bind.
+            p0 = price()
+            if not inv_on or p0.get("ok") or p0.get("why") not in (
+                    "LOSS_ABOVE_PER_CONTRACT", "LOSS_ABOVE_MAX"):
+                return p0
+            inv_ = self.inventory(market)
+            qq = {s_: inv_[s_]["qty"] for s_ in C.SIDES}
+            st0 = self._profit_lock_state(market)
+            if not st0.get("ok") or qq[h] <= 0:
+                return p0
+            gap = (qq[h] - qq[lt]).quantize(CENT, rounding=ROUND_DOWN)
+            _ha = inv_[h]["cost"] / qq[h]
+            _vr2 = bool(mcfg.get("seed_open_recovery") and os.environ.get(
+                WW_OPEN_TAKER_FEE_ROUNDING_ENV) == "VENUE")
+            _sp = self._recovery_spent(
+                market, lt, _ha, coef, _vr2,
+                (TAKER_OPEN_COMPLETE_REASON,), skip)
+            if _sp["spent_usd"] is None:
+                return p0
+            p1 = TO.plan_light_wholepos(venue_rounding=_vr2,
+                book=bk, cfg=fcfg, light=lt, gap=gap, qty=st0["qty"],
+                cost=st0["cost"], heavy_avg=_ha, room_usd=room, coef=coef,
+                slip_ticks=taker_slippage_ticks(),
+                haircut=TAKER_DEPTH_HAIRCUT, min_qty=MIN_QTY,
+                risk_ok=risk_ok, spent_usd=_sp["spent_usd"],
+                working_light_qty=_sp["working_light_qty"],
+                pending=[(p_[0], p_[1], p_[2]) for p_ in st0.get("pending") or []
+                         if p_[0] != lt])
+            return p1 if p1.get("ok") else dict(p0, whole_position=p1.get("why"))
+
+        inv_on = MH.inv_recovery_on()
+        plan = price_inv()
+        if inv_on and not trig and plan.get("ok"):
+            _pcl = TO.per_contract_loss()
+            _it, _idoc = MH.inventory_trigger(
+                plan=plan, heavy_avg=inv[h]["cost"] / q[h],
+                resting_px=[x for x in _rpx if x is not None],
+                hist=self._inv_light_hist(market, lt), t_s=t,
+                deadline_s=(tr.get("deadline_s")
+                            or mcfg["fallback_deadline_s"]),
+                kappa=MH.inv_recovery_kappa(),
+                gate_ceiling=min(
+                    D(str(fcfg.get("pair_ceiling_all_in") or "1.15")),
+                    D("1") + (_pcl if _pcl not in (None, TO.INVALID)
+                              else D("1"))))
+            ev["inventory_trigger"] = _idoc
+            if _it:
+                trig = True
+                ev["by_inventory"] = True
         tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
         ev["cost_ok"] = bool(plan.get("ok"))
         ev["trigger"] = trig
@@ -9214,12 +9297,16 @@ class Btc5mExecutor:
                     trig2 = True
                 if not trig2 and MH.pivot_trigger(_pv, _td2.get("moved_ticks")):
                     trig2 = True
+                if not trig2 and ev.get("by_inventory"):
+                    #: INVENTORY RECOVERY: its decision stands; the re-priced
+                    #: plan below passes every check again
+                    trig2 = True
                 tr["trigger_after_withdraw"] = bool(trig2)
                 if not trig2:
                     return out("HANDED_OVER_AFTER_CANCEL:TRIGGER_LAPSED")
             elif not self._resv_sync_after_withdraw(tr):
                 return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
-            plan = price()
+            plan = price_inv()
             tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
             if not plan.get("ok"):
                 return out("HANDED_OVER_AFTER_CANCEL:%s" % plan.get("why"))
