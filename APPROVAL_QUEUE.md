@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 16:45Z)
+
+- r8 82164b276 (signed, pushed): owner four-step example test. Step 3 refused by default STRICT retention (DI.set_ok); admitted only by existing default-off SPLIT_BUDGET. Replay with SPLIT_BUDGET 0.20: -0.50 OPT [-0.80,-0.24] / -0.41 PES [-0.64,-0.21]; recommend keep off.
+- Full regression on 82164b276 running. Still open: taker executor wiring (owner sign-off, 0.08/0.04), executor rejection/restart + S10 tests, R10b-code parity.
+- No approval requested. Production disarmed on 131121f6f.
+
 ## Update (2026-12-19 15:45Z)
 
 - Candidate chain on dev/l5-btc5m-bosona-surplus (signed, pushed): ac518e9 (full regression 45 names = baseline), 97029f08f (0.90 baseline opening restored; offline taker eval), 9ae672dc3 (R10b patient opening/recovery + p-free bounded asymmetric accumulation; 428 targeted pass).
