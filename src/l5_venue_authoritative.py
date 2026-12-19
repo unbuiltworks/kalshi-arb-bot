@@ -46,7 +46,9 @@ ANCHOR_CASH_USD = D("338.3456")
 #: the authorized lifetime ceiling. A published ceiling above it refuses; a
 #: lower one is honoured (tighter is always allowed). Owner-approved
 #: 2026-12-17: 100 -> 102, matching the publisher's L5_MAX_CUMULATIVE_LOSS_USD.
-AUTHORIZED_CEILING_USD = D("102")
+#: Owner-approved 2026-12-19 (+$2.00 lifetime allowance, not a loss or
+#: reserve reset): 102 -> 104. Must equal the BTC5m lane's constant.
+AUTHORIZED_CEILING_USD = D("104")
 
 #: lane switch: OFF (default) | SHADOW (report only) | ENFORCE
 LANE_MODE_ENV = "L5_VENUE_AUTHORITATIVE"

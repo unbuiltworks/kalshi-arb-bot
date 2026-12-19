@@ -88,19 +88,23 @@ def test_incentives_never_raise_headroom():
 
 def test_ceiling_preserved_lower_honoured_higher_refused():
     assert build(ceiling="80")["headroom_usd"] == "5.7485"
-    assert build(ceiling="102.01")["reason"] == "CEILING_ABOVE_AUTHORIZED"
+    assert build(ceiling="104.01")["reason"] == "CEILING_ABOVE_AUTHORIZED"
 
 
-def test_owner_authorized_ceiling_is_102():
-    # Owner approval 2026-12-12: $85 -> $100; 2026-12-17: $100 -> $102.
-    assert VA.AUTHORIZED_CEILING_USD == D("102")
+def test_owner_authorized_ceiling_is_104():
+    # Owner approval 2026-12-12: $85 -> $100; 2026-12-17: $100 -> $102;
+    # 2026-12-19: $102 -> $104 (+$2.00 allowance, no loss/reserve reset).
+    assert VA.AUTHORIZED_CEILING_USD == D("104")
     ok = build(ceiling="100")
     assert ok.get("reason") != "CEILING_ABOVE_AUTHORIZED"
     assert ok["headroom_usd"] == "25.7485"
     ok = build(ceiling="102")
     assert ok.get("reason") != "CEILING_ABOVE_AUTHORIZED"
     assert ok["headroom_usd"] == "27.7485"
-    for bad in ("102.01", "103"):
+    ok = build(ceiling="104")
+    assert ok.get("reason") != "CEILING_ABOVE_AUTHORIZED"
+    assert ok["headroom_usd"] == "29.7485"
+    for bad in ("104.01", "105"):
         assert build(ceiling=bad)["reason"] == "CEILING_ABOVE_AUTHORIZED"
 
 
