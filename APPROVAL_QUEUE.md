@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 12:57Z)
+
+- OWNER APPROVED (~12:36Z): one bounded six-window campaign on 131121f6fbd7bce69e1c066d6df803b38bfe6716; WHOLEPOS_SIZING ON, WINWIN_PROTECT/INV_RECOVERY off; limits, loss stops and taker permissions unchanged. No further campaigns or capital/taker changes authorized.
+- Deployed disarmed 12:41Z (SUCCESS). Pre-arm: headroom ARM_OK 0.7075, watchdog ARM_OK, 0 open orders, 3 registries OK; effective config matches R10b reference (19/19); admission 6/6 PASS; readiness READY.
+- Campaign btc5m-ww2-20261219-1330z: windows 13:30-13:55Z, hard expiry 14:00Z (lane + watchdog). ARMED 12:55:04Z. Fallback 14:00Z slot unused.
+- At expiry: disarm delta without skipDeploys, verify, reconcile all windows. No automatic rearm. R10b f0c6fab2 remains rollback.
+
 ## Update (2026-12-19 04:45Z)
 
 - Package candidate 131121f6fbd7bce69e1c066d6df803b38bfe6716 (dev/l5-btc5m-winwin-sizing-r2): L5_BTC5M_WHOLEPOS_SIZING=ON; WINWIN_PROTECT and INV_RECOVERY absent; all other settings identical to R10b.
