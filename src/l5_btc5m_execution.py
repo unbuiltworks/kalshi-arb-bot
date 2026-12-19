@@ -9115,6 +9115,8 @@ class Btc5mExecutor:
                 return False, "SHARED_RESERVATION_ROOM"
             return True, None
 
+        _vr_box: List[Dict[str, Any]] = [{}]
+
         def price() -> Dict[str, Any]:
             inv_ = self.inventory(market)
             qq = {s_: inv_[s_]["qty"] for s_ in C.SIDES}
@@ -9128,6 +9130,7 @@ class Btc5mExecutor:
                      if mcfg.get("seed_open_recovery") and os.environ.get(
                          WW_OPEN_TAKER_FEE_ROUNDING_ENV) == "VENUE" else {})
             _vr = bool(_vrkw)
+            _vr_box[0] = _vrkw
             if self.size_scaled() and TO.partial_recovery_on():
                 #: PARTIAL RECOVERY (size-scaled stage only): the largest
                 #: quantity whose MARGINAL pair passes, against the opening's
@@ -9171,14 +9174,13 @@ class Btc5mExecutor:
                 return p0
             gap = (qq[h] - qq[lt]).quantize(CENT, rounding=ROUND_DOWN)
             _ha = inv_[h]["cost"] / qq[h]
-            _vr2 = bool(mcfg.get("seed_open_recovery") and os.environ.get(
-                WW_OPEN_TAKER_FEE_ROUNDING_ENV) == "VENUE")
+            _vr2 = bool(_vr_box[0])
             _sp = self._recovery_spent(
                 market, lt, _ha, coef, _vr2,
                 (TAKER_OPEN_COMPLETE_REASON,), skip)
             if _sp["spent_usd"] is None:
                 return p0
-            p1 = TO.plan_light_wholepos(venue_rounding=_vr2,
+            p1 = TO.plan_light_wholepos(**_vr_box[0],
                 book=bk, cfg=fcfg, light=lt, gap=gap, qty=st0["qty"],
                 cost=st0["cost"], heavy_avg=_ha, room_usd=room, coef=coef,
                 slip_ticks=taker_slippage_ticks(),
