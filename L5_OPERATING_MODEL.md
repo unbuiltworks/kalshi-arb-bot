@@ -7,13 +7,17 @@
 
 > If conversation context and this file disagree, re-establish current GitHub/AWS state first, then update this file from source-backed evidence. Do not silently revive superseded hypotheses.
 
-## 00. CANONICAL MISSION (OWNER, 2026-12-07, issue #251) — supersedes conflicting sections below
+## Current BTC5m directive (owner, 2026-12-19, issue #251)
 
-Where this section and any later section disagree, this section governs. Later sections are kept as historical evidence and for their safety, accounting and preflight rules, which all remain in force.
+BTC5m on Polymarket US is the immediate development and bounded live-validation priority. Sports remains locked; other markets are deferred. `L5_BTC5M_STRATEGY.md` and `L5_BTC5M_ACCEPTANCE.md` are canonical for BTC5m behavior and acceptance. All agents and child agents must read both before changing the controller, map changes to S01–S10, and provide the S01–S10/R01–R06 compliance matrix with actual enabled execution-path evidence. No silent substitutions or inactive-path passes. Preserve all existing authorized safety limits, watchdog, account ownership, reconciliation and exact-release approval requirements; safety wins and conflicts must be reported. Historical single-order, small-first-leg, patient-only and spring pair-target guidance is not a BTC5m strategy mandate. Coordinated two-sided maker opening and inventory management from the first confirmed fill are required within existing authorized limits. No new live authority is granted by this document. Keep the current integrated development moving; do not restart it for documentation.
+
+## 00. GENERAL MISSION (OWNER, 2026-12-07, issue #251) — subject to current BTC5m directive above
+
+The current BTC5m directive and canonical specifications above govern BTC5m strategy and acceptance. Otherwise, where this section and any later section disagree, this section governs. Later sections are kept as historical evidence and for their safety, accounting and preflight rules, which all remain in force.
 
 **Mission.** One reward-aware inventory accumulation controller (the "L5 hybrid"), measured by settled net profit plus confirmed rewards and rebates, less non-duplicated costs.
 
-* **Lanes.** Sports is primary (live sports, maker execution, liquidity rewards, continuous accumulation). Crypto and other markets only where an opportunity is verified. BTC5m is research and bounded validation only until new economic evidence.
+* **Lanes.** BTC5m is the immediate priority; Sports remains locked and other markets deferred. The general reward-aware mission is retained for future authorized work.
 * **References, not gates.** Trader `l5zn1bwom8etsk`, RN1, Bonereaper and similar are behavioral references. They are not verified replicas, not verified profits, and not promotion prerequisites. The fidelity gate (`analysis/l5/l5_fidelity_gate.json`, `src/l5_fidelity_gate.py`) and action-by-action comparison are **research diagnostics only**.
 * **Win-Win decision engine.** Evaluate the full settlement payoff vector against all-in cost (fees, depth, partial fills, outstanding orders) before and after every trade. Asymmetric inventory is allowed; no forced pairing. Reaching Win-Win does not stop accumulation, but post-lock adds must respect the authorized risk and floor policy. No add may rely on a reward or rebate that is not credited.
 * **No proven accumulation rule.** None is established. Rejected or noise-level rules (freeze at first Win-Win, floor guard as a profit rule, opening-selection filters, Kalshi ladder structures) stay in the evidence index and are not rerun without materially new evidence.
