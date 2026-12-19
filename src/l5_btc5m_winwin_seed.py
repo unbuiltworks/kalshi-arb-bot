@@ -1153,7 +1153,8 @@ WHOLEPOS_SURPLUS_PARAMS_ENV = "L5_BTC5M_WHOLEPOS_SURPLUS_PARAMS"
 #: lets the dynamic heavy size go below the clip down to the venue minimum (`venue_min_qty`), dev only.
 SURPLUS_DEFAULTS = {"surplus_frac": D("0.5"), "ev_margin_per_ct": D("0.01"), "max_p_age_s": D("10"),
                     "max_reversals": D("3"), "complement_floor_usd": D("0"), "retain_floor_usd": D("0"),
-                    "heavy_min_qty": D("0"), "p_edge_validated": D("0")}
+                    "heavy_min_qty": D("0"), "p_edge_validated": D("0"),
+                    "open_pair_ceiling": D("0"), "ff_taker": D("0")}
 #: ACTION CLASSES (owner 14:17Z): GUARANTEED_IMPROVEMENT (the reserved worst case rises), BOUNDED_RISK_REDUCTION
 #: (a complement that reduces the stranded/one-sided risk; never depends on p), SPECULATIVE_SURPLUS (spends Win-Win
 #: surplus on a p-based EV). Speculative adds FAIL CLOSED (`EV_UNSUPPORTED`) unless `p_edge_validated` is 1: the
@@ -1161,7 +1162,8 @@ SURPLUS_DEFAULTS = {"surplus_frac": D("0.5"), "ev_margin_per_ct": D("0.01"), "ma
 SURPLUS_BOUNDS = {"surplus_frac": (ZERO, ONE), "ev_margin_per_ct": (ZERO, D("0.10")),
                   "max_p_age_s": (ZERO, D("60")), "max_reversals": (ZERO, D("10")),
                   "complement_floor_usd": (ZERO, D("0.50")), "retain_floor_usd": (ZERO, D("0.50")),
-                  "heavy_min_qty": (ZERO, D("1")), "p_edge_validated": (ZERO, ONE)}
+                  "heavy_min_qty": (ZERO, D("1")), "p_edge_validated": (ZERO, ONE),
+                  "open_pair_ceiling": (ZERO, D("0.98")), "ff_taker": (ZERO, ONE)}
 #: inflight: own orders whose cancel is requested but unconfirmed (they can still fill: counted at their worst)
 SURPLUS_STATE = {"heavy": None, "reversals": 0, "p": (None, None), "limits": None, "anchor": None,
                  "inflight": []}
@@ -1395,6 +1397,40 @@ def opening_competitive(*, book, fee, T, lim):
 
 #: first-fill complement margin under the pair ceiling (USD/ct); no new switch
 FIRST_FILL_DEFAULT_CEILING = D("0.98")
+
+
+def first_fill_taker(*, side, qty, cost, book, q, ceiling=None, per_ct_cap=D("0.08"), total_cap=D("0.04"),
+                     taker_used_usd=ZERO, prm=None):
+    """(order or None, doc): OFFLINE, default-off (params `ff_taker` = 1) first-fill TAKER completion of a
+    one-leg opening, within the EXISTING allowance: venue taker fee per contract <= `per_ct_cap` (0.08) and the
+    window's cumulative taker allowance (fees, `taker_used_usd` + this) <= `total_cap` (0.04), pair all-in
+    (heavy avg + ask + fee/ct) <= the lot ceiling, quantity <= the light-side gap. Risk-REDUCING only; never p.
+    The caller must still pass the executor's taker permission scope; this proposes, it does not authorize."""
+    prm = surplus_params() if prm is None else prm
+    if prm == INVALID or prm["ff_taker"] != ONE:
+        return None, {"why": "FF_TAKER_OFF"}
+    o = DOWN if side == UP else UP
+    if not (qty[side] == ZERO and qty[o] > ZERO):
+        return None, {"why": "NOT_ONE_LEG"}
+    a = ask_of(side, book)
+    if a is None:
+        return None, {"why": "BOOK_UNREADABLE"}
+    q = min(_q(q), _q(qty[o] - qty[side]))
+    if q <= ZERO:
+        return None, {"why": "NO_GAP"}
+    fee_t = taker_fee_total(a, q)
+    avg = cost[o] / qty[o]
+    ceil_ = ceiling if ceiling is not None else FIRST_FILL_DEFAULT_CEILING
+    doc = {"price": str(a), "qty": str(q), "fee_total": str(fee_t), "fee_per_ct": str((fee_t / q).quantize(D("0.0001"))),
+           "pair_all_in": str((avg + a + fee_t / q).quantize(D("0.0001"))), "action_class": "BOUNDED_RISK_REDUCTION"}
+    if fee_t / q > per_ct_cap:
+        return None, dict(doc, why="FEE_PER_CT_ABOVE_CAP")
+    if _d(taker_used_usd) + fee_t > total_cap:
+        return None, dict(doc, why="TAKER_ALLOWANCE_EXHAUSTED")
+    if avg + a + fee_t / q > ceil_:
+        return None, dict(doc, why="PAIR_ABOVE_CEILING")
+    return ({"side": side, "price": a, "qty": q, "post_only": False, "kind": "FIRST_FILL_TAKER"},
+            dict(doc, why="OK"))
 
 
 def first_fill_complement(*, side, qty, cost, book, fee, px, q, ceiling=None, pair_target=None):
@@ -3090,11 +3126,16 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         # tick inside the bid where that is strictly below the ask, else at the bid, and are lowered a tick at a
         # time (the dearer leg first, never below bid - 1 tick or lim_px) until the pair + fees fits the pair
         # target T; if no such pair exists the existing prices stand. Nothing crosses; no fill is assumed.
-        #: r5 (CLAUDE.md BTC5m directive 2026-12-19: the spring pair-target is not a BTC5m mandate): the opening
-        #: pair is bounded by the EXISTING lot-complement ceiling (default 0.98), not the time-decaying pair
-        #: target; each leg stays strictly below its ask (post-only) and never above the bid + 1 tick
+        #: r6 (owner 14:50Z): the ECONOMIC opening target is the existing pair target T (cfg pair_margin_early
+        #: 0.10 -> T 0.90 at t=0, `pair_margin`); the docs authorize no cap change. The lot-complement ceiling
+        #: (L5_BTC5M_WW_LOT_COMPLEMENT_CEILING 0.98, `lot_complement_ceiling`) governs COMPLEMENTS, not openings,
+        #: so a higher opening pair is RESEARCH ONLY via params `open_pair_ceiling` (default 0 = T; never above
+        #: that ceiling). Each leg stays strictly below its ask (post-only), at most bid + 1 tick.
+        _spo = surplus_params()
+        _oc = _spo["open_pair_ceiling"] if _spo != INVALID else ZERO
         _cl = wholepos_ceiling()
-        _op = opening_competitive(book=book, fee=f, T=_cl if _cl is not None else FIRST_FILL_DEFAULT_CEILING,
+        _To = T if _oc <= ZERO else min(_oc, _cl if _cl is not None else FIRST_FILL_DEFAULT_CEILING)
+        _op = opening_competitive(book=book, fee=f, T=_To,
                                   lim={s_: (ask_of(s_, book) or ZERO) - TICK for s_ in SIDES})
         tr["opening_competitive"] = _op[1]
         if _op[0] is not None:
@@ -3324,6 +3365,13 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
                                                                px=px[_ls], q=q0[_ls], ceiling=wholepos_ceiling(),
                                                                pair_target=T)
                 _sd["first_fill"]["action_class"] = "BOUNDED_RISK_REDUCTION"
+                #: S03 first-fill taker fallback: OFFLINE candidate only (params ff_taker, default off); traced,
+                #: never added to the order set here -- the executor's existing authorized fallback owns any send
+                _tk, _sd["first_fill_taker"] = first_fill_taker(side=_ls, qty=qty, cost=cost, book=book, q=q0[_ls],
+                                                                ceiling=wholepos_ceiling())
+                if _tk is not None:
+                    _sd["first_fill_taker"]["candidate"] = {"side": _tk["side"], "price": str(_tk["price"]),
+                                                            "qty": str(_tk["qty"]), "post_only": False}
                 if _np is not None and _np != px[_ls]:
                     px[_ls] = _np
                     if _ls in kept:

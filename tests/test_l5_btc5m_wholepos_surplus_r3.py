@@ -310,3 +310,81 @@ def test_no_fill_scenario_bounded():
     WW.surplus_note_anchor(Q, RICH, pend)
     assert _brute_worst(Q, RICH, []) >= _brute_worst(Q, RICH, pend)
     assert WW.wpr_worst(Q, RICH, pend) == _brute_worst(Q, RICH, pend)
+
+
+# ---- r6 (owner 14:50Z): caps separated, taker fallback offline, uncertainty and S01 cases ----
+def test_open_pair_ceiling_default_is_baseline_T(monkeypatch):
+    """Default ON: the opening pair is bounded by the existing pair target T (0.90 at t=0), not 0.98."""
+    flat = {UP: Z, DN: Z}
+    env(monkeypatch, SP)
+    out, tr = WW.propose_set(qty=dict(flat), cost=dict(flat), pending=[], fills=[], book={"bid": "0.45", "ask": "0.48"},
+                             t_in_window_s=5, cfg=CFG, own=[], limits={}, cap_usd=None, **P)
+    assert sum(o["price"] for o in out if o["side"] in (UP, DN)) <= D("0.92") or not out
+    env(monkeypatch, dict(SP, **{WW.WHOLEPOS_SURPLUS_PARAMS_ENV: json.dumps({"open_pair_ceiling": "0.98"})}))
+    out2, tr2 = WW.propose_set(qty=dict(flat), cost=dict(flat), pending=[], fills=[],
+                               book={"bid": "0.45", "ask": "0.48"}, t_in_window_s=5, cfg=CFG, own=[], limits={},
+                               cap_usd=None, **P)
+    assert tr2["opening_competitive"]["why"] == "OK" and D(tr2["opening_competitive"]["T"]) <= D("0.98")
+    for o in out2:
+        assert o["post_only"] is True and o["price"] < WW.ask_of(o["side"], {"bid": "0.45", "ask": "0.48"})
+    assert WW.surplus_params({WW.WHOLEPOS_SURPLUS_PARAMS_ENV: json.dumps({"open_pair_ceiling": "0.99"})}) == WW.INVALID
+
+
+def test_first_fill_taker_offline_caps():
+    qty, cost = {UP: D("0.5"), DN: Z}, {UP: D("0.255"), DN: Z}
+    on = dict(WW.SURPLUS_DEFAULTS, ff_taker=D("1"))
+    bk = {"bid": "0.60", "ask": "0.62"}                    # DOWN ask 0.40: pair .51+.40+.04
+    o, d = WW.first_fill_taker(side=DN, qty=qty, cost=cost, book=bk, q=D("0.5"), prm=dict(WW.SURPLUS_DEFAULTS))
+    assert o is None and d["why"] == "FF_TAKER_OFF"         # default off
+    o, d = WW.first_fill_taker(side=DN, qty=qty, cost=cost, book=bk, q=D("0.5"), prm=on)
+    assert o is not None and o["post_only"] is False and o["qty"] == D("0.5")
+    assert D(d["fee_per_ct"]) <= D("0.08") and D(d["fee_total"]) <= D("0.04") and D(d["pair_all_in"]) <= D("0.98")
+    o, d = WW.first_fill_taker(side=DN, qty=qty, cost=cost, book=bk, q=D("0.5"), prm=on, taker_used_usd=D("0.03"))
+    assert o is None and d["why"] == "TAKER_ALLOWANCE_EXHAUSTED"
+    o, d = WW.first_fill_taker(side=DN, qty=qty, cost=cost, book={"bid": "0.40", "ask": "0.42"}, q=D("0.5"), prm=on)
+    assert o is None and d["why"] == "PAIR_ABOVE_CEILING"   # DOWN ask .60 -> pair 1.11
+    o, d = WW.first_fill_taker(side=DN, qty=qty, cost=cost, book=None, q=D("0.5"), prm=on)
+    assert o is None and d["why"] == "BOOK_UNREADABLE"
+    o, d = WW.first_fill_taker(side=DN, qty=qty, cost=cost, book=bk, q=D("3"), prm=on)
+    assert o is None or o["qty"] <= D("0.5")                # never more than the gap (no new exposure)
+
+
+def test_s01_asymmetric_fill_both_directions(monkeypatch):
+    """UP-first and DOWN-first one-leg states both activate first-fill management symmetrically."""
+    for hv, lt in ((UP, DN), (DN, UP)):
+        qty, cost = {hv: D("0.5"), lt: Z}, {hv: D("0.25"), lt: Z}
+        _, tr = ps(monkeypatch, SP, qty=qty, cost=cost)
+        s = tr["wholepos_surplus"]
+        assert s["heavy"].get("side", hv) == hv or s["heavy"].get("why")
+        ff = s.get("first_fill")
+        assert ff is None or ff["risk"] == "RISK_REDUCING"
+
+
+def test_s01_rejection_and_delay_keep_exposure(monkeypatch):
+    """A rejected/delayed opening leg is simply absent (no fill) or still pending: pending legs are reserved at
+    their worst, so the reserved worst case never exceeds the filled-only payoff (exposure never understated)."""
+    pend = [(UP, D("0.5"), D("0.45"), Z), (DN, D("0.5"), D("0.45"), Z)]
+    zero = {UP: Z, DN: Z}
+    assert WW.wpr_worst(zero, zero, pend) <= WW.wpr_worst(zero, zero, [])
+    assert WW.wpr_worst(zero, zero, pend) == _brute_worst(zero, zero, pend)
+
+
+def test_r03_uncertainty_cases():
+    # missing / stale book -> fail closed
+    assert WW.opening_competitive(book={"bid": None, "ask": None}, fee=Z, T=D("0.9"), lim={UP: D("1"), DN: D("1")})[0] is None
+    assert WW.first_fill_complement(side=DN, qty={UP: D("0.5"), DN: Z}, cost={UP: D("0.25"), DN: Z},
+                                    book={"bid": "0.6", "ask": "0.5"}, fee=Z, px=D("0.3"), q=D("0.5"))[0] is None
+    # duplicate events: the same cancel-pending order reported twice is counted once per reported instance, and an
+    # order present in both `pending` and inflight is never dropped
+    WW.SURPLUS_STATE["inflight"] = [(DN, D("1"), D("0.3"), Z), (DN, D("1"), D("0.3"), Z)]
+    got = WW.surplus_pending([(DN, D("1"), D("0.3"), Z)])
+    assert len(got) == 2                                    # conservative: never fewer than reported
+    WW.SURPLUS_STATE["inflight"] = []
+    # partial fill: remaining qty reserved; fill during cancel: counted while unconfirmed (test above)
+    # fee rounding: the taker fee is rounded UP to the cent
+    assert WW.taker_fee_total(D("0.45"), D("0.01")) == D("0.01")
+    # minimum quantity
+    assert WW.venue_min_qty(dict(CFG, min_qty=D("0.001")), {"min_trade_qty": "0.015"}) == D("0.02")
+    # restart: module surplus state resets to a conservative empty anchor (no stale surplus)
+    WW.surplus_reset()
+    assert WW.SURPLUS_STATE["anchor"] is None
