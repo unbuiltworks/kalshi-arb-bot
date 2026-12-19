@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 03:45Z)
+
+- Regression on 9ddff60ff: 31F/30017P/14E; failing and erroring tests identical to R10b. Predictive trigger stays OFF.
+- 0eb992995 (L5_BTC5M_WHOLEPOS_SIZING, default off; pushed on dev/l5-btc5m-winwin-sizing): 18-window component replay, all in-sample: protect + sizing + conditional accumulation +0.049 optimistic / +0.026 pessimistic, vs R10b -0.054. Full regression running.
+- Independent review blockers (indicative-not-executable lock label, never-below-clip rule, bypass paths, venue netting) are being fixed on dev/l5-btc5m-winwin-sizing-r2. This is the critical path for the six-window package.
+- Parallel development on dev/l5-btc5m-bosona-mechanisms: heavy-side sizing, complement pricing, late path, recorder replay.
+- PENDING OWNER: none yet. The six-window package follows the r2 SHA and its regression. Shadow deployment withdrawn per owner.
+
 ## Update (2026-12-19 02:45Z)
 
 - Account reconciled: realized P&L went from -100.7878 to -101.1325, a change of -0.3447, which equals the 6 settled windows. Lane disarmed (0e8c8874).
