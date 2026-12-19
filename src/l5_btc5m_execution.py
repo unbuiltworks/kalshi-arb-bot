@@ -12444,6 +12444,8 @@ class Btc5mExecutor:
         proposal; never more orders than the hard live-order bound."""
         from src import l5_btc5m_winwin_seed as WW
         qty, cost = st_["qty"], st_["cost"]
+        #: WHOLE-POSITION SIZING (WW.WHOLEPOS_SIZING_ENV, default off: no extra argument, byte-identical call)
+        _wpk = {"pending": list(pend)} if WW.wholepos_sizing_on() else {}
         committed = cost["UP"] + cost["DOWN"] + sum(
             (q * p + fe for _, q, p, fe in pend), ZERO)
 
@@ -12484,7 +12486,7 @@ class Btc5mExecutor:
             out, ltr = WW.cheap_ladder(
                 want=want, qty=qty, cost=cost, own=own, book=_bk,
                 t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
-                open_lots=pl["open_lots"], fits=fits, cl=cl)
+                open_lots=pl["open_lots"], fits=fits, cl=cl, **_wpk)
             if lot_ceiling is not None:
                 out, ctr = WW.lot_complement(
                     want=out, qty=qty, own=own, book=_bk, cfg=cfg, fee=f,
@@ -12515,7 +12517,7 @@ class Btc5mExecutor:
                 out, ltr = WW.cheap_ladder(
                     want=want, qty=qty, cost=cost, own=own, book=_bk,
                     t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
-                    open_lots=pl["open_lots"], fits=fits, cl=cl)
+                    open_lots=pl["open_lots"], fits=fits, cl=cl, **_wpk)
                 out, ctr = WW.lot_complement(
                     want=out, qty=qty, own=own, book=_bk, cfg=cfg, fee=f,
                     open_lots=pl["open_lots"], fits=fits, ceiling=lot_ceiling)
@@ -12524,7 +12526,7 @@ class Btc5mExecutor:
                 out, ltr = WW.cheap_ladder(
                     want=want, qty=qty, cost=cost, own=own, book=_bk,
                     t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
-                    open_lots=pl["open_lots"], fits=fits, cl=cl)
+                    open_lots=pl["open_lots"], fits=fits, cl=cl, **_wpk)
             try:
                 rec = self._payoff_slots_measure(
                     market, _psm, want, out, qty, cost, pend, own, _bk,
@@ -12546,7 +12548,7 @@ class Btc5mExecutor:
             out, ltr = WW.cheap_ladder(
                 want=want, qty=qty, cost=cost, own=own, book=_bk,
                 t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
-                open_lots=pl["open_lots"], fits=fits, cl=cl)
+                open_lots=pl["open_lots"], fits=fits, cl=cl, **_wpk)
             #: WHOLE-POSITION REBALANCE (default off): EVERY outstanding
             #: order of this market (this mode's included, cancel-pending
             #: included) counts in the worst case
@@ -12564,7 +12566,7 @@ class Btc5mExecutor:
             book=(dict(self._step_book) if isinstance(
                 getattr(self, "_step_book", None), Mapping) else None),
             t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
-            open_lots=pl["open_lots"], fits=fits, cl=cl)
+            open_lots=pl["open_lots"], fits=fits, cl=cl, **_wpk)
 
     def _payoff_slots_measure(self, market: str, ps: Any, want: Any, out: Any,
                               qty: Any, cost: Any, pend: Any, own: Any,
