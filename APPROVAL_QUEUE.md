@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 02:45Z)
+
+- Account reconciled: realized P&L went from -100.7878 to -101.1325, a change of -0.3447, which equals the 6 settled windows. Lane disarmed (0e8c8874).
+- Name-by-name regression: Candidate E b5d97e576 31F/29996P/14E vs R10b f0c6fab2 31F/29987P/14E; the failing and erroring tests are the same in both.
+- Recovery candidate 9ddff60ff (L5_BTC5M_INV_RECOVERY, default off, on top of E): 30 targeted tests pass. Full regression is running.
+- Replay over all 18 R10b windows (development data): actual -0.0541; candidate +0.2659 with optimistic fills (only at kappa 0.10), -0.1241 with pessimistic fills (negative at every setting). NOT supported for live use.
+- Blocker: at decision time, nothing yet separates strands from windows that complete profitably by maker.
+- PENDING OWNER: (a) deploy 9ddff60ff to l5-btc5m-live in disarmed shadow (no arming) to log recovery signals; (b) a decision on replacing the 0.08 per-contract loss gate with a "worst case must improve" check for partial sizing.
+
 ## Update (2026-12-18 22:45Z)
 
 - Campaign btc5m-r10b-20261218-2120z (release f0c6fab2): 6 windows settled, net -0.3447 (two stranded openings, 21:30 -0.17 and 21:45 -0.39). Campaign loss halt engaged from 21:50; no new openings since. Disarm and reconciliation due 23:21Z.
