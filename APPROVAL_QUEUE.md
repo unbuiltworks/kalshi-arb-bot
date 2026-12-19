@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 19:45Z)
+
+- 4c1074c09 full regression: 45 failure/error names = baseline (R06 PASS).
+- Package for 4c1074c BLOCKED: conservative lifetime headroom ~0.1775 after WW2 (0.7075 - 0.530, arithmetic). Admission preflight FAIL at 0.1775 (CAMPAIGN_CAP_EXCEEDS_CONSERVATIVE_HEADROOM), PASS at 0.7075. Any campaign needs an owner decision on the lifetime loss limit (a limit change).
+- PENDING OWNER: lifetime loss limit decision; separately, whether first-fill taker (existing 0.08/0.04 caps) is wanted. Production disarmed on 131121f6f.
+
 ## Update (2026-12-19 18:45Z)
 
 - r9 4c1074c09 (signed, pushed): R03 executor lifecycle tests (rejection, restart with resting orders, fill during cancel, uncertain status), S10 reconciliation tests, offline first-fill taker hook (default off, existing 0.08/0.04 caps and permission). Switch-off parity 17/17 vs R10b f0c6fab21 and 131121f6f. 453 targeted pass.
