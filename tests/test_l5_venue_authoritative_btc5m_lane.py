@@ -199,12 +199,13 @@ def test_option1_off_and_shadow_still_require_legacy_gate(monkeypatch, mode,
     assert r["ok"] is False and r["reason"] == code
 
 
-def test_owner_authorized_ceiling_is_102():
-    # Owner approval 2026-12-12: $85 -> $100; 2026-12-17: $100 -> $102.
-    assert VA.AUTHORIZED_CEILING_USD == D("102")
-    for ok in ("100", "101.99", "102"):
+def test_owner_authorized_ceiling_is_104():
+    # Owner approval 2026-12-12: $85 -> $100; 2026-12-17: $100 -> $102;
+    # 2026-12-19: $102 -> $104 (+$2.00 allowance).
+    assert VA.AUTHORIZED_CEILING_USD == D("104")
+    for ok in ("100", "102", "103.99", "104"):
         assert block(now=NOW, ceiling=ok).get("reason") != \
             "CEILING_ABOVE_AUTHORIZED"
-    for bad in ("102.01", "103", "1000"):
+    for bad in ("104.01", "105", "1000"):
         assert block(now=NOW, ceiling=bad)["reason"] == \
             "CEILING_ABOVE_AUTHORIZED"
