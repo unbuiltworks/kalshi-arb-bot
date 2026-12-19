@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 14:45Z)
+
+- Canonical specs committed: L5_BTC5M_STRATEGY.md (b8b81770d), L5_BTC5M_ACCEPTANCE.md (6679fb849). CLAUDE.md / L5_OPERATING_MODEL.md alignment reviewed at c78672fbc (docs only; GitHub shows unsigned); being integrated into dev/l5-btc5m-bosona-surplus by its single writer, to land in the signed candidate commit.
+- Integrated controller (S01-S10) in progress; compliance matrix S01-S10/R01-R06 required before any live-ready claim.
+- No approval requested. Production disarmed on 131121f6f. WW2 venue settlement booking still pending.
+
 ## Update (2026-12-19 14:07Z)
 
 - WW2 btc5m-ww2-20261219-1330z closed. Disarmed 14:01Z (deploy SUCCESS 14:03:49Z, can_submit false, watchdog 0 open orders, no late submits). No rearm.
