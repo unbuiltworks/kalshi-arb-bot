@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 20:55Z)
+
+- OWNER APPROVED (chat, ~20:10Z): 4c1074c for campaigns A 21:00-21:30Z and B 21:30-22:00Z; ceiling 102 -> 104 conditional on verifying 102 (verified from lane boot logs).
+- Executed: publisher ceiling set 104 (deploy SUCCESS 20:44Z); lane 4c1074c deployed disarmed with campaign A vars (SUCCESS 20:45Z). Fresh preflight REFUSED: PREARM_HEADROOM ACCOUNT_SNAPSHOT:HASH_MISMATCH. Not armed, no orders.
+- Cause: AUTHORIZED_CEILING_USD = 102 hard-coded in src/l5_venue_authoritative.py (lane 4c1074c and publisher 7e398997); any ceiling above 102 is refused. Raising it is a code change needing a new SHA, regression and separate approval.
+- Reverted publisher ceiling to 102 (redeploying). Campaign A skipped (missed start); B blocked. Watchdog: 0 open orders, 3 registries OK.
+- PENDING OWNER: approve an offline code change raising AUTHORIZED_CEILING_USD 102 -> 104 in lane and publisher.
+
 ## Update (2026-12-19 19:45Z)
 
 - 4c1074c09 full regression: 45 failure/error names = baseline (R06 PASS).
