@@ -9019,6 +9019,23 @@ class Btc5mExecutor:
             #: RAPID RECOVERY: evaluated on the confirmed opening fill itself
             trig = True
             tdoc = dict(tdoc, by_rapid=True)
+        if not trig and WW.wholepos_surplus_on():
+            #: FIRST-FILL TAKER (S03; WHOLEPOS_SURPLUS params `ff_taker`=1,
+            #: default 0, invalid params -> off). Opens the trigger ONLY, and
+            #: only inside this already-authorized open-taker fallback (its
+            #: owner switch is the permission scope). WW.first_fill_taker
+            #: gates it on the existing 0.08/ct fee and 0.04 allowance and
+            #: the pair ceiling; every cost, loss-room, reservation and
+            #: cancel check below still applies unchanged.
+            _inv = self.inventory(market)
+            _fq = {s_: _dec(str(_inv[s_]["qty"])) or ZERO for s_ in ("UP", "DOWN")}
+            _fc = {s_: _dec(str(_inv[s_]["cost"])) or ZERO for s_ in ("UP", "DOWN")}
+            _fo, _fd = WW.first_fill_taker(side=lt, qty=_fq, cost=_fc, book=bk,
+                                           q=_fq["DOWN" if lt == "UP" else "UP"])
+            tr["first_fill_taker"] = _fd
+            if _fo is not None:
+                trig = True
+                tdoc = dict(tdoc, by_first_fill_taker=True)
         _er = MH.early_recovery_cfg() if _pw is None else None
         if not trig and MH.early_trigger(_er, elapsed, tdoc.get("moved_ticks")):
             #: EARLY RECOVERY (default off): opens the trigger only; every
@@ -9299,6 +9316,16 @@ class Btc5mExecutor:
                     trig2 = True
                 if not trig2 and MH.pivot_trigger(_pv, _td2.get("moved_ticks")):
                     trig2 = True
+                if not trig2 and tdoc.get("by_first_fill_taker"):
+                    #: FIRST-FILL TAKER: re-judged on the post-withdraw state
+                    #: (a racing fill re-sizes the gap or ends the one-leg case)
+                    _inv2 = self.inventory(market)
+                    _q2 = {s_: _dec(str(_inv2[s_]["qty"])) or ZERO for s_ in ("UP", "DOWN")}
+                    _c2 = {s_: _dec(str(_inv2[s_]["cost"])) or ZERO for s_ in ("UP", "DOWN")}
+                    _fo2, _fd2 = WW.first_fill_taker(side=lt, qty=_q2, cost=_c2, book=bk,
+                                                     q=_q2["DOWN" if lt == "UP" else "UP"])
+                    tr["first_fill_taker_after_withdraw"] = _fd2
+                    trig2 = _fo2 is not None
                 if not trig2 and ev.get("by_inventory"):
                     #: INVENTORY RECOVERY: its decision stands; the re-priced
                     #: plan below passes every check again
