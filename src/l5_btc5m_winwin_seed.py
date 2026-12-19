@@ -1061,6 +1061,185 @@ def wholepos_add_ok(*, qty, cost, pending, side, px, q, fee, book):
     return False, "NO_LOCK_NO_IMPROVEMENT"
 
 
+#: WHOLE-POSITION SIZING V2 (default OFF; exactly L5_BTC5M_WHOLEPOS_V2=ON AND L5_BTC5M_WHOLEPOS_SIZING=ON).
+#: Replaces the fixed heavy-side accumulation lot with a quantity derived from the whole position, and lets
+#: the light-side complement choose its maker price inside the EXISTING caps. Nothing is raised: no price cap,
+#: ceiling (T - fee - avg, the 0.98 lot ceiling), per-contract gate (0.08/ct), imbalance cap, room or any-subset
+#: limit changes, no taker is added, and the result is still cut by every caller check.
+#:   (1) HEAVY-SIDE SIZE (`wholepos_v2_heavy`): the add q on the overweight side is admitted only if a FEASIBLE
+#:       maker complement for the resulting whole gap exists now -- fresh book (age <= V2_MAX_BOOK_AGE_S, the
+#:       controller's stale_book_s), readable bid, price min(bid, T - fee - new heavy average, lot ceiling -
+#:       fee - (add price + fee)) >= 1 tick, visible opposite depth >= the gap, and the add + that complement
+#:       pass the any-subset limits and the executor room -- and the completed position (add + complement,
+#:       every other outstanding order at its worst) is strictly better in the worst case than completing
+#:       WITHOUT the add (marginal all-in economics). The clip (R10b's lot) is the minimum: the result is 0
+#:       (refused) or >= the clip. Above the clip q grows only while the uncompleted worst case after the add
+#:       stays >= min(that of the clip, 0): only available surplus (floor > 0) funds the extra size.
+#:   (2) COMPLEMENT PRICE (`wholepos_v2_complement_price`): among the existing price and up to V2_PRICE_TICKS
+#:       ticks under it, the one maximising fill weight x worst-case improvement per contract; fill weight
+#:       V2_FILL_DECAY per tick under the bid (an explicit assumption, not fitted). Never above the existing
+#:       price, which is already inside every cap.
+#:   (3) The same admission applies on the late single-order path and to ladder rungs that add new exposure,
+#:       and everything is recomputed every step on current inventory (partial fills, reversals).
+WHOLEPOS_V2_ENV = "L5_BTC5M_WHOLEPOS_V2"
+V2_MAX_BOOK_AGE_S = D("3.0")
+V2_FILL_DECAY = D("0.5")
+V2_PRICE_TICKS = 2
+
+
+def wholepos_v2_on(env=None):
+    e = env if env is not None else os.environ
+    return wholepos_sizing_on(e) and (e.get(WHOLEPOS_V2_ENV) or "").strip() == "ON"
+
+
+def v2_book_fresh(book):
+    if not isinstance(book, dict):
+        return False
+    age = _d(book.get("age_s") if book.get("age_s") is not None else book.get("stream_age_s"))
+    return age is not None and ZERO <= age <= V2_MAX_BOOK_AGE_S
+
+
+def v2_opposite_depth(side, book):
+    """visible shares on the far side that a maker BUY of `side` would trade against (UP: the UP ask size;
+    DOWN: the UP bid size, i.e. the DOWN ask). None when not shown."""
+    if not isinstance(book, dict):
+        return None
+    return _d(book.get("ask_shares") if side == UP else book.get("bid_shares"))
+
+
+def v2_complement_quote(*, side, need, ceil_px, book):
+    """(price, why): the maker complement price for `need` contracts of `side`, or (None, reason)."""
+    if not v2_book_fresh(book):
+        return None, "BOOK_STALE_OR_AGE_UNKNOWN"
+    b = bid_of(side, book)
+    if b is None:
+        return None, "BOOK_UNREADABLE"
+    p = _cent(min(b, ceil_px))
+    if p < TICK:
+        return None, "NO_PRICE_INSIDE_CEILING"
+    dp = v2_opposite_depth(side, book)
+    if dp is None or dp < need:
+        return None, "DEPTH_UNREADABLE" if dp is None else "DEPTH_BELOW_GAP"
+    return p, "OK"
+
+
+def _filled(qty, cost, side, q, px, fee):
+    return dict(qty, **{side: qty[side] + q}), dict(cost, **{side: cost[side] + q * (px + fee)})
+
+
+def v2_comp_ceiling(*, qty, cost, heavy, qh, px_h, fee, T, lot_ceiling):
+    qn = qty[heavy] + qh
+    if qn <= 0:
+        return None
+    c = _cent(T - fee - (cost[heavy] + qh * (px_h + fee)) / qn)
+    if lot_ceiling is not None and qh > 0:
+        c = min(c, _cent(lot_ceiling - fee - (px_h + fee)))
+    return c
+
+
+def wholepos_v2_heavy(*, qty, cost, pending, tot, heavy, px_h, clip, q_hi, fee, book, T, lot_ceiling, risk_ok,
+                      min_qty):
+    """(q, trace): q = 0 (refused) or the largest admissible heavy-side add >= `clip` (see the block comment).
+    `tot`: filled + outstanding per side; `risk_ok(qh, light, need, p_l)`: the caller's any-subset/room test
+    for the add together with its complement. Pure apart from risk_ok."""
+    lt = DOWN if heavy == UP else UP
+    tr = {"heavy": heavy, "clip": str(clip), "price": str(px_h)}
+    w0 = wpr_worst(qty, cost, pending)
+    gap0 = tot[heavy] - tot[lt]
+
+    def completed(qh):
+        need = _q(gap0 + qh)
+        ce = v2_comp_ceiling(qty=qty, cost=cost, heavy=heavy, qh=qh, px_h=px_h, fee=fee, T=T,
+                             lot_ceiling=lot_ceiling)
+        if ce is None:
+            return None, None, None, "NO_HEAVY_INVENTORY"
+        p_l, why = v2_complement_quote(side=lt, need=need, ceil_px=ce, book=book)
+        if p_l is None:
+            return None, None, need, why
+        q1, c1 = _filled(qty, cost, heavy, qh, px_h, fee)
+        q2, c2 = _filled(q1, c1, lt, need, p_l, fee)
+        return wpr_worst(q2, c2, pending), p_l, need, "OK"
+
+    def uncompleted(qh):
+        q1, c1 = _filled(qty, cost, heavy, qh, px_h, fee)
+        return wpr_worst(q1, c1, pending)
+
+    if clip < min_qty or q_hi < clip:
+        tr["why"] = "CLIP_NOT_PLACEABLE"
+        return ZERO, tr
+    base_w, _, _, _ = completed(ZERO)
+    if base_w is None:
+        #: no complement for the EXISTING gap: the reference is the uncompleted worst case
+        base_w = w0
+    floor_u = min(uncompleted(clip), ZERO)
+    cands = []
+    for k in range(int(_q(q_hi) / TICK), int(clip / TICK) - 1, -1):
+        qh = TICK * k
+        if qh > clip and uncompleted(qh) < floor_u:
+            continue
+        w, p_l, need, why = completed(qh)
+        if w is None:
+            if qh == clip:
+                tr["why"] = "NO_FEASIBLE_COMPLEMENT:" + why
+                return ZERO, tr
+            continue
+        if not w > base_w:
+            if qh == clip:
+                tr["why"] = "ADD_DOES_NOT_IMPROVE_COMPLETED_WORST"
+                return ZERO, tr
+            continue
+        cands.append((qh, p_l, need, w))
+    if not cands:
+        tr["why"] = "NO_CANDIDATE"
+        return ZERO, tr
+    # any-subset/room: monotone in q -> bisection over the (descending) candidates
+    lo, hi, got = 0, len(cands) - 1, None
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        qh, p_l, need, w = cands[mid]
+        if risk_ok(qh, lt, need, p_l):
+            got, hi = cands[mid], mid - 1
+        else:
+            lo = mid + 1
+    if got is None:
+        tr["why"] = "COMPLEMENT_FAILS_RISK_OR_ROOM"
+        return ZERO, tr
+    qh, p_l, need, w = got
+    tr.update(why="OK", qty=str(qh), complement_price=str(p_l), complement_need=str(need),
+              worst_completed=str(w.quantize(D("0.0001"))), worst_ref=str(base_w.quantize(D("0.0001"))))
+    return qh, tr
+
+
+def wholepos_v2_add_feasible(*, side, px, q, fee, book, lot_ceiling):
+    """(ok, why) for a ladder rung that adds new exposure on `side`: a maker complement of `q` on the other
+    side must exist now inside the lot ceiling (or < $1 all-in when no ceiling is configured)."""
+    o = DOWN if side == UP else UP
+    ce = _cent((lot_ceiling if lot_ceiling is not None else ONE - TICK) - fee - (px + fee))
+    p, why = v2_complement_quote(side=o, need=q, ceil_px=ce, book=book)
+    return p is not None, why
+
+
+def wholepos_v2_complement_price(*, qty, cost, pending, side, top, g, fee, bid):
+    """(price, trace): the maker price for a complement of `g` on `side`, chosen among `top` (already inside
+    every cap) and up to V2_PRICE_TICKS ticks under it. Never above `top`."""
+    w0 = wpr_worst(qty, cost, pending)
+    best, rows = None, []
+    for k in range(0, V2_PRICE_TICKS + 1):
+        p = top - k * TICK
+        if p < TICK or g <= 0:
+            break
+        q1, c1 = _filled(qty, cost, side, g, p, fee)
+        imp = (wpr_worst(q1, c1, pending) - w0) / g
+        under = max(0, int(((bid if bid is not None else top) - p) / TICK))
+        sc = (V2_FILL_DECAY ** under) * imp
+        rows.append({"price": str(p), "score": str(sc.quantize(D("0.000001")))})
+        if best is None or sc > best[0]:
+            best = (sc, p)
+    if best is None or best[0] <= 0:
+        return top, {"why": "NO_IMPROVING_PRICE_KEEP", "rows": rows}
+    return best[1], {"why": "OK", "price": str(best[1]), "rows": rows}
+
+
 def lot_complement(*, want, qty, own, book, cfg, fee, open_lots, fits, ceiling, cost=None, pending=None,
                    wpr=False, slots_free=None):
     """(orders, trace); `want` is returned unchanged whenever the rule does not apply. `cost`, `pending`
@@ -1334,6 +1513,10 @@ def _wholepos_ladder(*, rungs, build, keep, base, fits, qty, cost, pending, book
                 ok_, why_ = wholepos_add_ok(qty=qty, cost=cost, pending=pend + [
                     (x["side"], x["qty"], x["price"], x["qty"] * fee) for x in kept_r],
                     side=c, px=w["price"], q=w["qty"], fee=fee, book=book)
+                if ok_ and wholepos_v2_on():
+                    _lc2 = lot_complement_ceiling()
+                    ok_, why_ = wholepos_v2_add_feasible(side=c, px=w["price"], q=w["qty"], fee=fee, book=book,
+                                                         lot_ceiling=None if _lc2 == INVALID else _lc2)
                 if not ok_:
                     dropped.append({"price": str(w["price"]), "qty": str(w["qty"]), "why": why_})
                     continue
@@ -2581,6 +2764,34 @@ def dynamic_completion_price(*, side, book, heavy_avg, fee, cap, t, rest=None, r
     return best, tr
 
 
+def _v2_late(o, *, qty, cost, pending, book, f, t, cfg, cap_usd, limits):
+    """V2 on the late single-order path: a heavy-side add takes `wholepos_v2_heavy` (refused without a
+    feasible complement); a light-side completion takes `wholepos_v2_complement_price`. Same caps/checks."""
+    tot = {s: qty[s] + sum(ql for sd, ql, _, _ in pending if sd == s) for s in SIDES}
+    s = o["side"]
+    lt = DOWN if s == UP else UP
+    if tot[s] < tot[lt] or tot[s] == tot[lt]:
+        if tot[s] < tot[lt] and o["qty"] >= cfg["min_qty"]:
+            p, ptr = wholepos_v2_complement_price(qty=qty, cost=cost, pending=list(pending), side=s,
+                                                  top=o["price"], g=o["qty"], fee=f, bid=bid_of(s, book))
+            return dict(o, price=p), ptr
+        return o, {"why": "NOT_AN_ADD"}
+    _lc2 = lot_complement_ceiling()
+    _lc2 = None if _lc2 == INVALID else _lc2
+    cm = cost[UP] + cost[DOWN] + sum(q_ * p_ + fe_ for _, q_, p_, fe_ in pending)
+
+    def rk(qh, lt_, need_, pl_):
+        add_ = [(s, qh, o["price"], qh * f), (lt_, need_, pl_, need_ * f)]
+        if cap_usd is not None and cm + sum(q_ * (p_ + f) for _, q_, p_, _ in add_) > D(str(cap_usd)):
+            return False
+        return subset_risk(qty, cost, list(pending) + add_, limits)["ok"]
+    qhi = _q(max(ZERO, cfg["max_imbalance_shares"] + tot[lt] - tot[s]))
+    q, htr = wholepos_v2_heavy(qty=qty, cost=cost, pending=list(pending), tot=tot, heavy=s, px_h=o["price"],
+                               clip=o["qty"], q_hi=max(qhi, o["qty"]), fee=f, book=book,
+                               T=ONE - pair_margin(t, cfg), lot_ceiling=_lc2, risk_ok=rk, min_qty=cfg["min_qty"])
+    return (dict(o, qty=q) if q > 0 else None), htr
+
+
 def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None, limits=None, own=None,
                 losscap=None, p_up=None, p_age_s=None, own_age=None):
     """TWO-SIDED PAIR policy: (list of orders, at most one per side; trace). `pending` = every outstanding
@@ -2615,6 +2826,9 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
             # COMPLETION PAYOFF (default OFF) in the late-completion phase: the same quote, same checks below
             o = _payoff_late(o, tr, qty=qty, cost=cost, pending=pending, fills=fills, book=book, t=t, cfg=cfg, cap_usd=cap_usd,
                              own=own, own_age=own_age, ph=ph)
+        if o is not None and wholepos_v2_on():
+            o, tr["wholepos_v2_late"] = _v2_late(o, qty=qty, cost=cost, pending=pending, book=book, f=f, t=t,
+                                                 cfg=cfg, cap_usd=cap_usd, limits=limits)
         if o is None:
             return [], tr
         rk = subset_risk(qty, cost, list(pending) + [(o["side"], o["qty"], o["price"], o["qty"] * f)], limits)
@@ -2824,12 +3038,36 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     if wholepos_sizing_on() and est0 and tot[UP] != tot[DOWN]:
         _hv = UP if tot[UP] > tot[DOWN] else DOWN
         _pw = list(pending) + [(sd, q_, p_, q_ * f) for sd, q_, p_ in own if p_ is not None and sd != _hv]
-        if q0[_hv] >= cfg["min_qty"] and px[_hv] >= TICK:
+        if q0[_hv] >= cfg["min_qty"] and px[_hv] >= TICK and wholepos_v2_on():
+            #: V2 (WHOLEPOS_V2_ENV; default off): dynamic heavy size with a feasible maker complement
+            _lc2 = lot_complement_ceiling()
+            _lc2 = None if _lc2 == INVALID else _lc2
+            _cm2 = cost[UP] + cost[DOWN] + sum(q_ * p_ + fe_ for _, q_, p_, fe_ in _pw)
+
+            def _rk2(qh, lt_, need_, pl_, _hv=_hv, _pw=_pw, _cm2=_cm2):
+                add_ = [(_hv, qh, px[_hv], qh * f), (lt_, need_, pl_, need_ * f)]
+                if cap_usd is not None and _cm2 + sum(q_ * (p_ + f) for _, q_, p_, _ in add_) > D(str(cap_usd)):
+                    return False
+                return subset_risk(qty, cost, list(_pw) + add_, limits)["ok"]
+            _lt2 = DOWN if _hv == UP else UP
+            _qhi = _q(max(ZERO, cfg["max_imbalance_shares"] + tot[_lt2] - tot[_hv]))
+            _v2q, _v2t = wholepos_v2_heavy(qty=qty, cost=cost, pending=_pw, tot=tot, heavy=_hv, px_h=px[_hv],
+                                           clip=q0[_hv], q_hi=max(_qhi, q0[_hv]), fee=f, book=book, T=T,
+                                           lot_ceiling=_lc2, risk_ok=_rk2, min_qty=cfg["min_qty"])
+            tr["wholepos_v2"] = _v2t
+            q0[_hv] = _v2q
+        elif q0[_hv] >= cfg["min_qty"] and px[_hv] >= TICK:
             _ok, _why = wholepos_add_ok(qty=qty, cost=cost, pending=_pw, side=_hv, px=px[_hv], q=q0[_hv], fee=f,
                                         book=book)
             tr["wholepos_sizing"] = {"heavy": _hv, "qty": str(q0[_hv]), "price": str(px[_hv]), "why": _why}
             if not _ok:
                 q0[_hv] = ZERO
+    if wholepos_v2_on() and est0 and tot[UP] != tot[DOWN]:
+        #: V2 complement price inside the existing caps (never above px, which is already capped)
+        _ls = UP if tot[UP] < tot[DOWN] else DOWN
+        if _ls not in kept and q0[_ls] >= cfg["min_qty"] and px[_ls] >= TICK:
+            px[_ls], tr["wholepos_v2_price"] = wholepos_v2_complement_price(
+                qty=qty, cost=cost, pending=list(pending), side=_ls, top=px[_ls], g=q0[_ls], fee=f, bid=b[_ls])
     # (3a) COMPLETION PAYOFF (default OFF): see the block comment at COMPLETION_PAYOFF_ENV
     _pc = {}
     if completion_payoff_on():
