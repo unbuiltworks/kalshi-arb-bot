@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-19 15:45Z)
+
+- Candidate chain on dev/l5-btc5m-bosona-surplus (signed, pushed): ac518e9 (full regression 45 names = baseline), 97029f08f (0.90 baseline opening restored; offline taker eval), 9ae672dc3 (R10b patient opening/recovery + p-free bounded asymmetric accumulation; 428 targeted pass).
+- r7 replay (101 windows, hypothetical fills): ON-OFF -0.13 OPT / -0.11 PES, CIs include zero. Accumulation activates (basis A 251, B 365) but no benefit shown.
+- Open: owner four-step accumulation example test (in progress), taker executor wiring (needs owner sign-off within 0.08/0.04), executor rejection/restart and S10 tests, R10b-code parity, exact-SHA full regression.
+- No approval requested. Production disarmed on 131121f6f.
+
 ## Update (2026-12-19 14:45Z)
 
 - Canonical specs committed: L5_BTC5M_STRATEGY.md (b8b81770d), L5_BTC5M_ACCEPTANCE.md (6679fb849). CLAUDE.md / L5_OPERATING_MODEL.md alignment reviewed at c78672fbc (docs only; GitHub shows unsigned); being integrated into dev/l5-btc5m-bosona-surplus by its single writer, to land in the signed candidate commit.
