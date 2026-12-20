@@ -49,7 +49,14 @@ Admission (Win-Win payoff vector, all-in cost = price + fee per contract, no pro
 - `floor(q)`: worst settlement outcome with the rung filled at q and every other outstanding order reserved
   at its worst (`wpr_worst`). `best(q)`: best outcome with everything filled. `q0` = the ladder's own size.
 - Admit q > q0 only if **(a)** `floor(q) ≥ floor(q0)` (the floor improves, e.g. a light-side complement), or
-  **(b)** `floor(q) ≥ floor(q0) − floor_budget_usd`, `best(q) > best(q0)` and `floor(q) ≥ −min(window_loss, unmatched)`.
+  **(b)** `floor(q) ≥ floor(q0) − floor_budget_usd`, `best(q) > best(q0)` and `floor(q) ≥ −min(window_loss, unmatched)`,
+  **and** the cumulative floor given up by (b) growth in this market, plus this add's give-up
+  `floor(q0) − floor(q)`, stays ≤ `window_floor_budget_usd` (default = `floor_budget_usd`, 0.05; bound [0,0.20]).
+  The spend is charged when a (b) growth is admitted (whether or not it later fills: conservative) and is reset
+  only when the executor's market changes (not on flat inventory). Once spent, (b) growth is refused with
+  `WINDOW_FLOOR_BUDGET_SPENT` (or `WINDOW_FLOOR_BUDGET_EXCEEDED` when this add alone would overrun the room).
+  (a) floor-improving growth gives up nothing and is not charged. A corrupt spend counter raises and the
+  wrapper fails closed (`ERROR_NO_GROWTH`).
 - And: asymmetry ratio (heavier / lighter side, filled + outstanding, after the add) ≤ `max_ratio`; window
   heavy-side reversal count ≤ `max_reversals`.
 - And: the grown set passes the executor's **same** `fits` whole-set check: exposure/cumulative cap,
@@ -61,7 +68,7 @@ Admission (Win-Win payoff vector, all-in cost = price + fee per contract, no pro
 Fail closed: an invalid flag value, invalid parameters, the reversal bound or any exception returns the ladder's
 own, already admitted set with a reason. Nothing is ever larger than the base set.
 
-## 3. Telemetry (STEP field `asym_accum`, present only with the flag set)
+## 3. Telemetry (STEP field `asym_accum`, present only with the flag set; adds `window_floor_spent`, `window_floor_budget`, `window_floor_spent_after`)
 
 | field | content |
 |---|---|
@@ -81,7 +88,7 @@ inventory logging is on.
 | env | values | default |
 |---|---|---|
 | `L5_BTC5M_ASYM_ACCUM` | `ON`; unset/`OFF` = off; anything else = INVALID (no growth) | unset |
-| `L5_BTC5M_ASYM_ACCUM_PARAMS` | JSON, keys `max_mult` [1,3], `max_ratio` [1,4], `floor_budget_usd` [0,0.20], `max_reversals` [0,10]; anything else = INVALID | `{"max_mult":2,"max_ratio":3,"floor_budget_usd":0.05,"max_reversals":3}` |
+| `L5_BTC5M_ASYM_ACCUM_PARAMS` | JSON, keys `max_mult` [1,3], `max_ratio` [1,4], `floor_budget_usd` [0,0.20], `max_reversals` [0,10], `window_floor_budget_usd` [0,0.20] (default = `floor_budget_usd`); anything else = INVALID | `{"max_mult":2,"max_ratio":3,"floor_budget_usd":0.05,"max_reversals":3}` |
 
 Prerequisites: the layer acts only where the cheap ladder runs, i.e. `L5_BTC5M_WINWIN_SEED=ON` and
 `L5_BTC5M_WW_CHEAP_LADDER` set, and the maker hybrid off.
@@ -116,8 +123,9 @@ settled P&L per window split into matched and residual; reversal counts. Rewards
 ## 6. Open risks
 
 - **Bigger losses within budget.** The heavier-side branch (b) accepts up to `floor_budget_usd` of floor
-  give-up per evaluation, relative to the ladder's baseline rung. Repeated evaluations are bounded by the
-  any-subset limits, not by a cumulative per-window give-up budget.
+  give-up per evaluation, relative to the ladder's baseline rung. Since the per-window cap
+  (`window_floor_budget_usd`), the total (b) give-up per market is capped too (default 0.05). The charge is
+  modeled (not realized) floor give-up; a cancelled grown rung still counts against the cap.
 - **Partial reversal count.** The counter is updated only when the ladder is evaluated with the flag on, and
   it is process-global. It resets on a flat inventory, which is fine for one market at a time.
 - **Not live-tested.** No replay parity is claimed. The executor path is covered by the full regression, not

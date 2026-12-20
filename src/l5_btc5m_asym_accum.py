@@ -47,12 +47,14 @@ UP, DOWN = "UP", "DOWN"
 INVALID = "INVALID"
 
 #: defaults and hard bounds; a parameter outside its bound makes the whole config INVALID (no growth)
-DEFAULTS = {"max_mult": D("2"), "max_ratio": D("3"), "floor_budget_usd": D("0.05"), "max_reversals": D("3")}
+DEFAULTS = {"max_mult": D("2"), "max_ratio": D("3"), "floor_budget_usd": D("0.05"), "max_reversals": D("3"),
+            "window_floor_budget_usd": D("0.05")}
 BOUNDS = {"max_mult": (ONE, D("3")), "max_ratio": (ONE, D("4")), "floor_budget_usd": (ZERO, D("0.20")),
-          "max_reversals": (ZERO, D("10"))}
+          "max_reversals": (ZERO, D("10")), "window_floor_budget_usd": (ZERO, D("0.20"))}
 
 #: per-window heavy-side tracking (flat inventory = new window)
-STATE: Dict[str, Any] = {"heavy": None, "reversals": 0}
+#: plus the cumulative floor given up by FLOOR_IN_BUDGET growth in the current market (reset per market only)
+STATE: Dict[str, Any] = {"heavy": None, "reversals": 0, "market": None, "floor_spent": ZERO}
 
 
 def mode(env: Optional[Dict[str, str]] = None) -> str:
@@ -67,6 +69,7 @@ def params(env: Optional[Dict[str, str]] = None):
     e = os.environ if env is None else env
     raw = (e.get(PARAMS_ENV) or "").strip()
     out = dict(DEFAULTS)
+    #: the cumulative per-window cap defaults to the per-evaluation budget when not given explicitly
     if not raw:
         return out
     try:
@@ -81,19 +84,33 @@ def params(env: Optional[Dict[str, str]] = None):
             if not x.is_finite() or not lo <= x <= hi:
                 return INVALID
             out[k] = x
+        if "window_floor_budget_usd" not in js:
+            out["window_floor_budget_usd"] = out["floor_budget_usd"]
     except (ValueError, InvalidOperation, TypeError):
         return INVALID
     return out
 
 
 def reset() -> None:
-    STATE.update(heavy=None, reversals=0)
+    STATE.update(heavy=None, reversals=0, market=None, floor_spent=ZERO)
+
+
+def note_market(market: Any) -> Decimal:
+    """New market => fresh window (heavy side, reversals and floor spent all reset). Returns floor spent."""
+    if market != STATE.get("market"):
+        reset()
+        STATE["market"] = market
+    spent = STATE["floor_spent"]
+    if not isinstance(spent, Decimal) or not spent.is_finite() or spent < ZERO:
+        raise ValueError("floor_spent corrupt")                   # caller fails closed (no growth)
+    return spent
 
 
 def note_heavy(tot: Dict[str, Decimal]) -> int:
     """Heavy-side flips of (filled + outstanding) quantity; flat resets the window counter."""
     if tot[UP] == ZERO and tot[DOWN] == ZERO:
-        reset()
+        #: flat: the reversal counter restarts; the per-market floor spent does NOT (only a new market resets it)
+        STATE.update(heavy=None, reversals=0)
         return 0
     if tot[UP] != tot[DOWN]:
         h = UP if tot[UP] > tot[DOWN] else DOWN
@@ -133,7 +150,7 @@ def _vector(WW, qty, cost, others, side, px, q, fee):
 
 
 def extend(out: List[Dict[str, Any]], *, qty, cost, pending, fee, fits, limits=None,
-           env: Optional[Dict[str, str]] = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+           env: Optional[Dict[str, str]] = None, market: Any = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """(orders, trace). `out` is the ladder's admitted set; `pending` every outstanding order NOT of this
     mode [(side, q_left, px, fee_total)]. Returns `out` itself whenever nothing is grown."""
     from src import l5_btc5m_winwin_seed as WW
@@ -142,6 +159,7 @@ def extend(out: List[Dict[str, Any]], *, qty, cost, pending, fee, fits, limits=N
     pend = [tuple(x) for x in (pending or [])]
     allp = pend + [(o["side"], o["qty"], o["price"], o["qty"] * fee) for o in out]
     tot = _tot(qty, allp)
+    spent = note_market(market)
     tr["reversals"] = note_heavy(tot)
     r0 = ratio(tot)
     tr["asym_ratio_before"] = _q4(r0)
@@ -149,6 +167,9 @@ def extend(out: List[Dict[str, Any]], *, qty, cost, pending, fee, fits, limits=N
         tr["why"] = "PARAMS_INVALID_NO_GROWTH"
         return out, tr
     tr["params"] = {k: str(v) for k, v in prm.items()}
+    wcap = prm["window_floor_budget_usd"]
+    room = wcap - spent
+    tr.update(window_floor_spent=_q4(spent), window_floor_budget=_q4(wcap))
     if tr["reversals"] > int(prm["max_reversals"]):
         tr["why"] = "REVERSAL_BOUND"
         return out, tr
@@ -180,6 +201,13 @@ def extend(out: List[Dict[str, Any]], *, qty, cost, pending, fee, fits, limits=N
         if f1 >= f0:
             rule = "FLOOR_IMPROVED"
         elif f1 >= f0 - prm["floor_budget_usd"] and b1 > b0 and f1 >= -loss_cap:
+            #: cumulative per-window cap on floor given up by asym growth
+            if room <= ZERO:
+                last_why = "WINDOW_FLOOR_BUDGET_SPENT"
+                continue
+            if (f0 - f1) > room:
+                last_why = "WINDOW_FLOOR_BUDGET_EXCEEDED"
+                continue
             rule = "FLOOR_IN_BUDGET_BEST_IMPROVED"
         else:
             last_why = "FLOOR_BUDGET_EXCEEDED"
@@ -189,6 +217,9 @@ def extend(out: List[Dict[str, Any]], *, qty, cost, pending, fee, fits, limits=N
         if not fits(cand):
             last_why = "DOES_NOT_FIT_LIMITS"
             continue
+        if rule == "FLOOR_IN_BUDGET_BEST_IMPROVED":
+            STATE["floor_spent"] = spent + (f0 - f1)
+        tr["window_floor_spent_after"] = _q4(STATE["floor_spent"])
         tr.update(why=rule, decision="GROW", qty=str(q), floor_after=_q4(f1), best_after=_q4(b1),
                   asym_ratio_after=_q4(r1))
         return cand, tr
