@@ -3394,6 +3394,7 @@ def open_keep_partial_on(env: Optional[Mapping[str, str]] = None) -> bool:
 #: rather than the sum while they may still fill, and nothing is posted
 #: until they are confirmed terminal and the reservation is re-synced to
 #: the ledger; the cross is then checked on the real aggregate.
+FB_PROTECT_PCT_ENV = "L5_BTC5M_FB_PROTECT_PCT"
 FB_LOCKIN_RECHECK_ENV = "L5_BTC5M_FB_LOCKIN_RECHECK"
 RESV_GROSS_LOSS_SPLIT_ENV = "L5_BTC5M_RESV_GROSS_LOSS_SPLIT"
 
@@ -9196,7 +9197,7 @@ class Btc5mExecutor:
 
         _vr_box: List[Dict[str, Any]] = [{}]
 
-        def price() -> Dict[str, Any]:
+        def price(protect_pct: int = 0) -> Dict[str, Any]:
             inv_ = self.inventory(market)
             qq = {s_: inv_[s_]["qty"] for s_ in C.SIDES}
             st0 = self._profit_lock_state(market)
@@ -9220,14 +9221,29 @@ class Btc5mExecutor:
                     (TAKER_OPEN_COMPLETE_REASON,), skip)
                 if _sp["spent_usd"] is None:
                     return {"ok": False, "why": "RECOVERY_SPENT_UNREADABLE"}
+                if protect_pct:
+                    # This extra decision is restricted to the original seed
+                    # and the existing bounded partial planner. Never count
+                    # working shares twice or enlarge an existing order.
+                    allowance = TO.per_contract_loss()
+                    if (not isinstance(allowance, D) or not ZERO < allowance <= D("0.08")
+                            or fcfg["max_open_loss_usd"] > D("0.04")
+                            or _sp["working_light_qty"] != ZERO):
+                        return {"ok": False, "why": "PROTECTION_LIMITS"}
+                    gap = (gap * protect_pct / 100).quantize(CENT, rounding=ROUND_DOWN)
+                    if gap < self._mh_min_qty():
+                        return {"ok": False, "why": "PROTECTION_BELOW_MIN"}
                 return TO.plan_light_partial(
                     book=bk, cfg=fcfg, light=lt, gap=gap, heavy_avg=_ha,
                     room_usd=room, coef=coef,
                     slip_ticks=taker_slippage_ticks(),
-                    haircut=TAKER_DEPTH_HAIRCUT, min_qty=MIN_QTY,
+                    haircut=TAKER_DEPTH_HAIRCUT,
+                    min_qty=self._mh_min_qty() if protect_pct else MIN_QTY,
                     risk_ok=risk_ok, spent_usd=_sp["spent_usd"],
                     working_light_qty=_sp["working_light_qty"],
                     **_vrkw)
+            if protect_pct:
+                return {"ok": False, "why": "PROTECTION_NEEDS_PARTIAL_PLANNER"}
             return TO.plan_light(
                 book=bk, cfg=fcfg, light=lt, gap=gap,
                 heavy_avg=inv_[h]["cost"] / qq[h],
@@ -9299,6 +9315,22 @@ class Btc5mExecutor:
             if _lt:
                 trig = True
                 ev["by_lockin"] = True
+        # A durable prior fallback row consumes this experiment even after
+        # a no-fill or restart. Normal recovery keeps its original priority.
+        protect_pct = 0
+        mode = os.environ.get(FB_PROTECT_PCT_ENV)
+        if (mode in ("25", "50", "75") and not trig and not inv_on and not fb
+                and mcfg.get("seed_open_recovery") and self.size_scaled()
+                and resv_gross_loss_split_on() and TO.partial_recovery_on()
+                and q[lt] == ZERO and elapsed is not None and elapsed >= ZERO
+                and _dec(bk.get("age_s")) is not None and plan.get("ok")):
+            candidate = price(int(mode))
+            ev["partial_protection"] = {"pct": mode, "why": candidate.get("why")}
+            if candidate.get("ok"):
+                protect_pct = int(mode)
+                plan = candidate
+                trig = True
+                ev["by_partial_protection"] = True
         tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
         ev["cost_ok"] = bool(plan.get("ok"))
         ev["trigger"] = trig
@@ -9351,6 +9383,7 @@ class Btc5mExecutor:
             if len(report["fills"]) != n_fill:
                 #: a fill raced the withdrawal: the gap is re-sized below
                 tr["raced_fill"] = True
+            rechecked_plan = None
             if resv_gross_loss_split_on() and self.size_scaled():
                 #: GROSS/LOSS SPLIT: reconcile the withdrawn orders' final
                 #: fills, re-sync, RE-READ the book and rerun every check
@@ -9425,10 +9458,20 @@ class Btc5mExecutor:
                     tr["lockin_after_withdraw"] = dict(
                         detail, plan_reason=rechecked_plan.get("why"),
                         remaining_qty=rechecked_plan.get("qty"))
+                if protect_pct:
+                    # A move during cancel must never promote a fractional
+                    # decision to a full cross. Recompute on actual inventory.
+                    if _dec(bk.get("age_s")) is None:
+                        return out("REFUSED_AFTER_CANCEL:BOOK_STALE", hold=True)
+                    rechecked_plan = price(protect_pct)
+                    trig2 = bool(rechecked_plan.get("ok"))
+                    tr["protection_after_withdraw"] = {
+                        "qty": rechecked_plan.get("qty"),
+                        "why": rechecked_plan.get("why")}
                 tr["trigger_after_withdraw"] = bool(trig2)
                 if not trig2:
                     return out("HANDED_OVER_AFTER_CANCEL:TRIGGER_LAPSED")
-            elif not self._resv_sync_after_withdraw(tr):
+            elif protect_pct or not self._resv_sync_after_withdraw(tr):
                 return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
             plan = rechecked_plan if rechecked_plan is not None else price_inv()
             tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
