@@ -1438,3 +1438,9 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Settlement arithmetic is about +0.1625. Publisher booked utc_day moved from −0.3174 to −0.1549 (+0.1625, matches).
 - Two taker completion crosses (0430, 0440), both inside the caps. No order-read retries were needed.
 - Status: RESERVED, binding headroom 2.0126. No rearm; new owner approval is required.
+
+## PENDING OWNER APPROVAL — Campaigns C 07:00–07:30Z and D 08:00–08:30Z (2026-12-20)
+- Same release and config as Campaign B. Only campaign-scoped keys change.
+- Admission PASS at 2.0126; readiness true.
+- Approval deadline for C: 06:30Z (arming starts by 06:40, armed confirmed by 06:50).
+- D requires C reconciled, arming by 07:40, and armed confirmed by 07:50.
