@@ -1431,3 +1431,10 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Settled: 2120 +0.0355, 2125 +0.0474, 2130 −0.1700 (stranded opening), 2135 +0.0936 → +0.0065. Gross loss 0.17 / 0.70.
 - 2130: DOWN 0.5 @0.34 filled t=37.8; UP completion affordable (loss 0.0247/ct, $0.012) but WAIT_TRIGGER; t=49 UP 0.78 → LOSS_ABOVE_PER_CONTRACT (0.1389/ct > 0.08). Offline trigger study running.
 - Offline: Candidate E (Win-Win protect switch, default off) implementation + regression in progress; no approval item yet.
+
+## 2026-12-20 Campaign B 04:30–05:00Z (lane 2e76f9333, account c1b19c2) — COMPLETE
+- Executed and disarmed (envelope expired 05:00:10Z; disarm delta applied). Watchdog: 0 open orders, nothing submitted after expiry.
+- Four of six windows traded, and every one reached Win-Win with no stranded openings. In 0445 and 0455 the opening order rested and never filled.
+- Settlement arithmetic is about +0.1625. Publisher booked utc_day moved from −0.3174 to −0.1549 (+0.1625, matches).
+- Two taker completion crosses (0430, 0440), both inside the caps. No order-read retries were needed.
+- Status: RESERVED, binding headroom 2.0126. No rearm; new owner approval is required.
