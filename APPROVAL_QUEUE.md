@@ -1487,3 +1487,4 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - The 0.04 gap on the 00:30 campaign was a bug in the offline decomposition tool, which priced taker fills at their limit instead of avgPx. The lane report and the publisher agree at −0.3174.
   - Corrected opening pairs: B +0.140, 00:30 +0.015.
 - Candidate updated: dev/l5-btc5m-cand-rtarm-asym 8d7bdb983 (focused suites 114 passed).
+- Candidate 8d7bdb983 full regression: 30257 passed; the 45 failing names are identical to the baseline.
