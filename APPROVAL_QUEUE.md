@@ -1449,3 +1449,10 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Hashes approved: C 39372f34…, D b0b657a6….
 - C 06:00Z was skipped because approval arrived after the arming deadline.
 - D 07:00–07:30Z: settings deployed disarmed at 05:39Z, watchdog expiry 07:30Z. Arming will start by 06:40Z after preflight.
+
+## Standing permission (owner, 2026-12-20 ~05:55Z)
+- I may stage campaign-specific settings disarmed on an already-approved release and configuration, before the final arming approval.
+- Before and after each staging, verify that submission is disabled, the watchdog is healthy and there are 0 open orders.
+- Arming, live orders, new releases, taker expansion, capital increases and safety-limit changes still need explicit approval.
+- The 20-minute arming and 10-minute confirmation rules are kept.
+- Runtime arming mechanism (removing the second deploy): development and testing only, on branch dev/l5-btc5m-runtime-arm.
