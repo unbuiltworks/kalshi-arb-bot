@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 22:45Z) — Campaign F reconciled; corrected replay; lane DISARMED
+- Watchdog 22:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
+- Campaign F settled per the executor ledger: -$0.1636. Four completed windows +$0.1064; two stranded openings -$0.27. Independent account-statement check outstanding.
+- Corrected replay (phantom fills, look-ahead and stale-tail fixes): existing -0.1519; selection+extension -0.1149; AT BID+extension -0.4130. These supersede the 20:45Z figures. Simulated only.
+- Unsigned commits awaiting re-signing: 84a77e887, a662dbf81, dcb0547f6. dcb0547f6 changes src/pmus_btc5m_calib_capture.py, so redeploying the recorder needs owner confirmation.
+- Next, offline: re-price recovery during a pending cancel (other session's branch). No approval item pending.
+
 ## Update (2026-12-20 21:45Z) — 20:45Z candidate figures in doubt; lane DISARMED
 - Per owner relay (~21:00Z): BTC5m DISARMED on 2e76f9333, 0 open orders. No live action, deployment or limit change.
 - Commit 84a77e887 (research branch, test-only) removes phantom inside-spread fills from the queue harness. GitHub reports it UNSIGNED; it needs re-signing before it is accepted.
