@@ -1,4 +1,4 @@
-"""Research sizing (#259): OPEN_WORSTCASE / PROFIT_INTERVAL / PROFIT_RESERVE. Default unset = no change.
+"""Research sizing (#259): OPEN_WORSTCASE / PROFIT_INTERVAL (quantity selection). Default unset = no change.
 Pure-function checks use the owner's illustrative 100/100 sequence (sizes illustrative, not authorization);
 executor-level checks drive the PRODUCTION session path (simulated venue: mechanism evidence only)."""
 from __future__ import annotations
@@ -53,46 +53,63 @@ def test_owner_sequence_arithmetic():
     assert W.payoffs(q2, c2) == {UP: D("5.75"), DOWN: D("5.75")}
 
 
-def test_profit_interval_clips_complement_to_positive_floor():
-    qty, cost, fills = _owner_state()
-    env = {W.PROFIT_INTERVAL_ENV: "ON"}
-    px = {UP: D("0.65"), DOWN: D("0.30")}
-    q, tr = rs(env, qty=qty, cost=cost, fills=fills, px=px, flat=False, q0={UP: D(30), DOWN: D(0)})
-    assert q[UP] == D("23.84") and tr["profit_interval"][UP]["class"] == "POSITIVE_FLOOR"
-    assert min(W.payoffs(dict(qty, UP=qty[UP] + q[UP]), dict(cost, UP=cost[UP] + q[UP] * D("0.65"))).values()) > 0
-    q, _ = rs(env, qty=qty, cost=cost, fills=fills, px=px, flat=False, q0={UP: D(15), DOWN: D(0)})
-    assert q[UP] == D(15)                                         # inside the interval: unchanged
-    # a losing position: no positive interval -> unchanged, labelled loss reduction only
-    q, tr = rs(env, qty={UP: D("0.5"), DOWN: D(0)}, cost={UP: D("0.45"), DOWN: D(0)}, fills=[(UP, D("0.5"), D("0.45"))],
-               px={UP: D("0.10"), DOWN: D("0.61")}, flat=False, q0={UP: D(0), DOWN: D("0.5")})
-    assert q[DOWN] == D("0.5") and tr["profit_interval"][DOWN]["class"] == "LOSS_REDUCTION"
+def _sel(qty, cost, side, px, proposed, pending=()):
+    q, tr = rs({W.PROFIT_INTERVAL_ENV: "ON"}, qty=qty, cost=cost, pending=list(pending), flat=False,
+               px={UP: px, DOWN: px}, q0={side: proposed, (DOWN if side == UP else UP): D(0)})
+    return q[side], tr["profit_interval"][side]
 
 
-def test_reserve_ratchets_and_covers_every_fill_subset():
-    env = {W.PROFIT_RESERVE_ENV: "0.5"}
-    # after the opening 100/100 (+5 each outcome, high water 5): secured 2.5; both quotes at their worst
+def test_owner_full_sequence_selects_15_then_15_to_8():
+    """$5 -> $5.75 -> $8 (pre-fee): the selector picks the owner's complement quantities from a larger proposal."""
+    qty, cost, _ = _owner_state()                                 # UP +0.5 / DOWN +15.5 after the DOWN adds
+    k, doc = _sel(qty, cost, UP, D("0.65"), D(30))
+    assert k == D(15) and doc["class"] == "POSITIVE_FLOOR" and D(doc["worst_after"]) == D("5.75")
+    qty[UP] += k
+    cost[UP] += k * D("0.65")
+    assert W.payoffs(qty, cost) == {UP: D("5.75"), DOWN: D("5.75")}
+    # reversal: 5 UP each at .40/.25/.10 (UP 130 / DOWN 115), then the DOWN complement at .60
+    for p in ("0.40", "0.25", "0.10"):
+        qty[UP] += 5
+        cost[UP] += 5 * D(p)
+    k, doc = _sel(qty, cost, DOWN, D("0.60"), D(40))
+    assert k == D(15) and D(doc["worst_after"]) == D(8)
+    qty[DOWN] += k
+    cost[DOWN] += k * D("0.60")
+    assert W.payoffs(qty, cost) == {UP: D(8), DOWN: D(8)}
+
+
+def test_selection_inside_range_and_loss_reduction():
+    qty, cost, _ = _owner_state()
+    assert _sel(qty, cost, UP, D("0.65"), D(10))[0] == D(10)       # below the optimum: whole proposal
+    # losing position, no positive interval: least-loss point, labelled LOSS_REDUCTION
+    k, doc = _sel({UP: D("0.5"), DOWN: D(0)}, {UP: D("0.45"), DOWN: D(0)}, DOWN, D("0.61"), D("0.5"))
+    assert doc["class"] == "LOSS_REDUCTION" and doc["range"] == [None, None]
+    assert k == D("0.5") and D(doc["worst_after"]) == D("-0.255")
+    # an outstanding order is reserved at its worst, never credited
+    k2, _ = _sel(qty, cost, UP, D("0.65"), D(30), pending=[(DOWN, D(5), D("0.10"), D(0))])
+    assert k2 == D("15.5")                                        # its worst (-0.5 on UP) is covered, never its gain
+
+
+def test_existing_retention_is_the_ratcheting_reserve():
+    """Not duplicated: PCT retention 0.5 x high water through set_reserve_ok, judged on the whole set."""
+    cfg = dict(W.DEFAULTS)
     qty, cost = {UP: D(100), DOWN: D(100)}, {UP: D(47), DOWN: D(48)}
-    fills = [(UP, D(100), D(47)), (DOWN, D(100), D(48))]
-    px = {UP: D("0.40"), DOWN: D("0.40")}
-    q, tr = rs(env, qty=qty, cost=cost, fills=fills, px=px, flat=False, q0={UP: D(20), DOWN: D(20)})
-    assert D(tr["reserve"]["secured"]) == D("2.5")
-    pend = [(UP, q[UP], px[UP], D(0)), (DOWN, q[DOWN], px[DOWN], D(0))]
-    assert min(W.reserved(qty, cost, pend).values()) >= D("2.5") and q[UP] < 20
-    # the owner's DOWN adds pulled the UP outcome to 0.5 (< secured): an add that lowers it further is
-    # refused, the UP complement that raises it is kept
-    qty, cost, fills = _owner_state()
-    q, tr = rs(env, qty=qty, cost=cost, fills=fills, px={UP: D("0.65"), DOWN: D("0.10")}, flat=False,
-               q0={UP: D(15), DOWN: D(5)})
-    assert q == {UP: D(15), DOWN: D(0)}
-    # no positive high water yet: nothing is secured, quotes unchanged
-    q, tr = rs(env, flat=False, fills=[(UP, D("0.5"), D("0.175"))], qty={UP: D("0.5"), DOWN: D(0)},
-               cost={UP: D("0.175"), DOWN: D(0)})
-    assert q == {UP: D("0.50"), DOWN: D("0.50")}
+    fills = [(UP, D(100), D(47)), (DOWN, D(100), D(48))]          # high water 5 -> protected 2.5
+    ok = lambda pend: W.set_reserve_ok(qty=qty, cost=cost, pending=pend, fills=fills, cfg=cfg)
+    assert ok([(UP, D(6), D("0.40"), D(0))]) and not ok([(UP, D(7), D("0.40"), D(0))])
+    # two outstanding orders each fine alone are judged together (every fill subset)
+    assert ok([(UP, D(4), D("0.40"), D(0))]) and ok([(UP, D(3), D("0.40"), D(0))])
+    assert not ok([(UP, D(4), D("0.40"), D(0)), (UP, D(3), D("0.40"), D(0))])
+    # after adverse fills the floor is below 2.5: a floor-raising complement stays admissible, a lowering add
+    # is refused -- the exception never takes the reserved worst below the current filled floor
+    qty2, cost2 = {UP: D(100), DOWN: D(115)}, {UP: D(47), DOWN: D("52.5")}
+    f2 = fills + [(DOWN, D(5), D(2)), (DOWN, D(5), D("1.5")), (DOWN, D(5), D(1))]
+    ok2 = lambda pend: W.set_reserve_ok(qty=qty2, cost=cost2, pending=pend, fills=f2, cfg=cfg)
+    assert ok2([(UP, D(15), D("0.65"), D(0))]) and not ok2([(DOWN, D(1), D("0.10"), D(0))])
 
 
 # ---------------------------------------------------------------------- executor level (production path)
-ARMS = {"off": {}, "worstcase": {W.OPEN_WORSTCASE_ENV: "0.20"}, "interval": {W.PROFIT_INTERVAL_ENV: "ON"},
-        "reserve50": {W.PROFIT_RESERVE_ENV: "0.5"}}
+ARMS = {"off": {}, "worstcase": {W.OPEN_WORSTCASE_ENV: "0.20"}, "interval": {W.PROFIT_INTERVAL_ENV: "ON"}}
 
 
 @pytest.mark.parametrize("arm", sorted(ARMS))

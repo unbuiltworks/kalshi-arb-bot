@@ -3219,16 +3219,17 @@ def dynamic_completion_price(*, side, book, heavy_avg, fee, cap, t, rest=None, r
 #:  L5_BTC5M_WW_OPEN_WORSTCASE_USD = B (0.01..0.40): FLAT opening only. Either leg may fill and the other never
 #:    fill, so each leg's one-leg worst case q*(px+fee) must be <= B; both legs take the smaller quantity so
 #:    the opening stays a pair. Below the minimum quantity: no opening.
-#:  L5_BTC5M_WW_PROFIT_INTERVAL = "ON": a light-side COMPLETION (one side behind) is clipped to the last
-#:    quantity at which every outcome stays positive (wpr_fill_range, existing orders reserved at worst).
-#:    No positive interval: quantity unchanged, labelled LOSS_REDUCTION (never sold as a locked profit).
-#:  L5_BTC5M_WW_PROFIT_RESERVE_FRAC = r (0.05..1): once the filled floor has been positive, r x its high water
-#:    is SECURED and ratchets with it (high water never falls). Every quote is clipped so the reserved worst
-#:    outcome -- every outstanding order AND both proposed quotes at their worst, so every fill subset -- stays
-#:    >= the secured amount. A quote that cannot lower that worst outcome is unaffected.
+#:  L5_BTC5M_WW_PROFIT_INTERVAL = "ON": QUANTITY SELECTION for a light-side COMPLETION (one side behind). Over
+#:    the 0.01-lot quantities in [min_qty, proposed], judged AS FILLED with every other outstanding order
+#:    reserved at its worst (never credited), the quantity that MAXIMISES the worst settlement outcome is
+#:    chosen (smallest such quantity on ties). With a positive range (wpr_fill_range) this is the floor-
+#:    maximising point inside it (POSITIVE_FLOOR); without one it is the least-loss point (LOSS_REDUCTION, never
+#:    labelled a locked profit). Never above the controller's proposal, which carries the existing limits.
+#:  Protected-profit reserve: NOT duplicated here. The existing PCT retention (DEFAULTS mode "PCT",
+#:  retain_frac 0.5: threshold = 0.5 x filled-floor high water, set_reserve_ok on the whole outstanding set at
+#:  every admission point) already ratchets with the high water.
 OPEN_WORSTCASE_ENV = "L5_BTC5M_WW_OPEN_WORSTCASE_USD"
 PROFIT_INTERVAL_ENV = "L5_BTC5M_WW_PROFIT_INTERVAL"
-PROFIT_RESERVE_ENV = "L5_BTC5M_WW_PROFIT_RESERVE_FRAC"
 
 
 def _bounded(env_name, lo, hi, env=None):
@@ -3248,14 +3249,10 @@ def profit_interval_on(env=None):
     return ((os.environ if env is None else env).get(PROFIT_INTERVAL_ENV) or "").strip() == "ON"
 
 
-def profit_reserve_frac(env=None):
-    return _bounded(PROFIT_RESERVE_ENV, D("0.05"), D("1"), env)
-
-
 def research_sizing(*, qty, cost, pending, fills, px, q0, fee, flat, min_qty, env=None):
     """(new q0, trace or None). Pure. Only ever lowers q0[side]; see the block comment above."""
-    wc, pi, rf = open_worstcase_usd(env), profit_interval_on(env), profit_reserve_frac(env)
-    if wc is None and not pi and rf is None:
+    wc, pi = open_worstcase_usd(env), profit_interval_on(env)
+    if wc is None and not pi:
         return q0, None
     q = dict(q0)
     tr = {}
@@ -3275,42 +3272,23 @@ def research_sizing(*, qty, cost, pending, fills, px, q0, fee, flat, min_qty, en
         tot = {s: qty[s] + sum((q_ for sd, q_, _, _ in pending if sd == s), ZERO) for s in SIDES}
         for s in SIDES:
             o = DOWN if s == UP else UP
-            if tot[s] < tot[o] and q[s] >= min_qty:
-                r = wpr_fill_range(qty=qty, cost=cost, pending=pending, side=s, px=px[s], fee=fee,
-                                   amount=q[s], min_qty=min_qty)
-                hi = r["last_positive_qty"]
-                if hi is None or D(hi) < D(r["first_positive_qty"] or "0"):
-                    tr.setdefault("profit_interval", {})[s] = {"class": "LOSS_REDUCTION", "qty": str(q[s])}
-                else:
-                    q[s] = min(q[s], D(hi))
-                    tr.setdefault("profit_interval", {})[s] = {"class": "POSITIVE_FLOOR", "qty": str(q[s]),
-                                                               "range": [r["first_positive_qty"], hi]}
-    if rf is not None:
-        hw = high_water(fills or [])
-        if rf is INVALID:
-            q = {s: ZERO for s in SIDES}
-            tr["reserve"] = "INVALID"
-        elif hw is not None and hw > ZERO:
-            secured = rf * hw
-            doc = {"high_water": str(hw), "secured": str(secured)}
-            base = reserved(qty, cost, pending)
-            #: below the secured amount already (adverse fills): a quote may still not lower the worst
-            need = min(secured, min(base.values()))
-            worst_o = min(SIDES, key=lambda o_: base[o_])
-            #: the quote that lowers the worst outcome is clipped first, judged with the other quote reserved
-            for s in sorted(SIDES, key=lambda s_: contrib(s_, ONE, px[s_], fee)[worst_o]):
-                o = DOWN if s == UP else UP
-                others = list(pending) + ([(o, q[o], px[o], q[o] * fee)] if q[o] > ZERO else [])
-                k = q[s]
-                while k >= min_qty and min(reserved(qty, cost, others + [(s, k, px[s], k * fee)]).values()) \
-                        < need:
-                    k -= TICK
-                if k < min_qty:
-                    k = ZERO
-                if k != q[s]:
-                    doc[s] = {"from": str(q[s]), "to": str(k)}
-                q[s] = k
-            tr["reserve"] = doc
+            if not (tot[s] < tot[o] and q[s] >= min_qty):
+                continue
+            best = None
+            k = _q(min_qty)
+            while k <= q[s]:
+                w = min(reserved(dict(qty, **{s: qty[s] + k}), dict(cost, **{s: cost[s] + k * (px[s] + fee)}),
+                                 pending).values())
+                if best is None or w > best[0]:
+                    best = (w, k)
+                k += TICK
+            r = wpr_fill_range(qty=qty, cost=cost, pending=pending, side=s, px=px[s], fee=fee,
+                               amount=q[s], min_qty=min_qty)
+            cls = "POSITIVE_FLOOR" if best[0] > ZERO else "LOSS_REDUCTION"
+            tr.setdefault("profit_interval", {})[s] = {
+                "class": cls, "proposed": str(q[s]), "selected": str(best[1]), "worst_after": str(best[0]),
+                "range": [r["first_positive_qty"], r["last_positive_qty"]]}
+            q[s] = best[1]
     return q, tr
 
 
@@ -3694,7 +3672,7 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
             if _px is not None:
                 px[s] = _px
                 _pc[s] = _cls
-    # (3a') RESEARCH SIZING (OPEN_WORSTCASE / PROFIT_INTERVAL / PROFIT_RESERVE; default unset: nothing runs)
+    # (3a') RESEARCH SIZING (OPEN_WORSTCASE / PROFIT_INTERVAL; default unset: nothing runs)
     q0, _rs = research_sizing(qty=qty, cost=cost, pending=pending, fills=fills, px=px, q0=q0, fee=f,
                               flat=_flat, min_qty=cfg["min_qty"])
     if _rs is not None:

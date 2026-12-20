@@ -19,8 +19,11 @@ OUT = os.environ.get("L5_TRACE_OUT")
 
 
 ARMS = {"off": {}, "worstcase": {"L5_BTC5M_WW_OPEN_WORSTCASE_USD": "0.20"},
-        "interval": {"L5_BTC5M_WW_PROFIT_INTERVAL": "ON"}, "reserve50": {"L5_BTC5M_WW_PROFIT_RESERVE_FRAC": "0.5"},
-        "wait0": {"L5_BTC5M_WW_OPEN_TAKER_WAIT_S": "0"}}
+        "interval": {"L5_BTC5M_WW_PROFIT_INTERVAL": "ON"},
+        "wait0": {"L5_BTC5M_WW_OPEN_TAKER_WAIT_S": "0"},
+        #: MATCHED-EXPOSURE CONTROL: a plain fixed opening of the SAME size the 0.20 cap chose in that window
+        "matched": {}}
+MATCHED = {"1500": "0.37", "1515": "0.30", "1520": "0.42"}
 
 
 @pytest.mark.skipif(not SRC, reason="recorded rows are local evidence, not committed")
@@ -29,7 +32,7 @@ ARMS = {"off": {}, "worstcase": {"L5_BTC5M_WW_OPEN_WORSTCASE_USD": "0.20"},
 def test_benchmark_window(tmp_path, monkeypatch, w, arm):
     rows, live = json.load(open(SRC))[w]
     rows = [(0.0, rows[0][1], rows[0][2])] + [tuple(r) for r in rows if r[0] > 0]
-    sim = IP.prod_run(tmp_path, monkeypatch, rows, dict(A.INTEGRATED, **F_WAKE, **ARMS[arm]), setup=lambda s: A.recorder(s))
+    sim = IP.prod_run(tmp_path, monkeypatch, rows, dict(A.INTEGRATED, **F_WAKE, **ARMS[arm], **({"L5_BTC5M_OPEN_QTY": MATCHED[w]} if arm == "matched" else {})), setup=lambda s: A.recorder(s))
     for r in sim.trace:
         for s_ in (UP, DOWN):
             assert A._d(r["inv"][s_]["qty"]) <= r["vq"][s_]
