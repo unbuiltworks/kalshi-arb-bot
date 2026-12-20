@@ -1807,6 +1807,51 @@ def open_candidate_doc(env: Optional[Mapping[str, str]] = None) -> Optional[Dict
 #                                   and exact-id cancel check (whole-position partial sizing, below, included).
 #   L5_BTC5M_INV_RECOVERY_KAPPA     decimal in (0, 4] (default 0.10; offline sensitivity in
 #                                   l5_durable/recovery/REPORT.md -- NOT a validated optimum).
+#   L5_BTC5M_FB_LOCKIN_TRIGGER      decimal in [-0.05, 0.08] (default unset = OFF; malformed or out of range =
+#                                   OFF). LOCK-IN trigger of a one-legged opening's taker recovery: the trigger
+#                                   also opens when the existing recovery plan is already ok (every cost gate,
+#                                   allowance, reservation and risk check passed) AND its all-in loss per
+#                                   contract (heavy avg + limit + exact taker fee - 1) is <= this value.
+#                                   Evidence ww3 2026-12-20 00:50Z: UP 0.5@0.65 filled at t 75 s; at t 103.5 s
+#                                   DOWN ask 0.31 gave a plan ok at -0.0165/ct (pair 0.9835 all-in, a locked
+#                                   gain) but the trigger waited (moved 0 < 20, elapsed 27.8 < 30); the cross
+#                                   sent 9 s later missed and the window settled -0.325. In the same campaign
+#                                   every other WAIT_TRIGGER with a feasible plan was at +0.015..+0.072/ct and
+#                                   waiting then got a cheaper completion, so the proposed value is 0.00 (open
+#                                   only on a break-even-or-better lock). Opens the trigger ONLY: the plan it
+#                                   acts on is the plan already priced; no cap, ceiling or limit is widened.
+FB_LOCKIN_TRIGGER_ENV = "L5_BTC5M_FB_LOCKIN_TRIGGER"
+FB_LOCKIN_MIN, FB_LOCKIN_MAX = D("-0.05"), D("0.08")
+
+
+def lockin_trigger_max_loss(env: Optional[Mapping[str, str]] = None) -> Optional[D]:
+    """The configured lock-in threshold (USD per contract), or None (off; also when malformed)."""
+    raw = ((os.environ if env is None else env).get(FB_LOCKIN_TRIGGER_ENV) or "").strip()
+    if not raw:
+        return None
+    v = _ascii_dec(raw)
+    if v is None or not v.is_finite() or not FB_LOCKIN_MIN <= v <= FB_LOCKIN_MAX:
+        return None
+    return v
+
+
+def lockin_trigger(max_loss: Optional[D], plan: Mapping[str, Any]) -> Tuple[bool, Dict[str, Any]]:
+    """(open?, doc): True only when `max_loss` is set, the plan is ok and states a readable
+    loss_per_contract <= max_loss. Pure; refusal reasons are named."""
+    doc: Dict[str, Any] = {"max_loss_per_contract": None if max_loss is None else str(max_loss)}
+    if max_loss is None:
+        return False, dict(doc, why="LOCKIN_OFF")
+    if not plan.get("ok"):
+        return False, dict(doc, why="PLAN_NOT_OK")
+    lpc = _dec(plan.get("loss_per_contract"))
+    if lpc is None:
+        return False, dict(doc, why="LOSS_PER_CONTRACT_UNREADABLE")
+    doc["loss_per_contract"] = str(lpc)
+    if lpc > max_loss:
+        return False, dict(doc, why="ABOVE_LOCKIN")
+    return True, dict(doc, why=None)
+
+
 INV_RECOVERY_ENV = "L5_BTC5M_INV_RECOVERY"
 INV_RECOVERY_KAPPA_ENV = "L5_BTC5M_INV_RECOVERY_KAPPA"
 INV_RECOVERY_KAPPA_DEFAULT = D("0.10")

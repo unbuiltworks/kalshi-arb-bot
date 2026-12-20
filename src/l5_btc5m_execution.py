@@ -1543,6 +1543,35 @@ def straddle_trajectory_lock_min_usd() -> Decimal:
     return v
 
 
+#: ORDER-READ RETRY (ww3 2026-12-20; default OFF, exact "ON" enables).
+#: Live evidence: in 4 of 5 opening-fallback crossings the order filled at
+#: the venue within ~2 ms of creation and the ONE exact-id read made right
+#: after the ack raised a transport error (logged only as
+#: ORDER_READ_FAILED:HTTPError); the order went UNCERTAIN, the ledger halted
+#: for one step (10-20 s) and the next read booked the fill. The one
+#: crossing that did NOT fill read cleanly. With this ON, `_read` retries a
+#: read that RAISED (never one that answered: an incoherent row stays
+#: UNCERTAIN at once) after each of ORDER_READ_RETRY_BACKOFF_S, then fails
+#: closed exactly as before. It is a GET of the same venue id: nothing is
+#: submitted, re-sent or cancelled, so no duplicate order is possible.
+ORDER_READ_RETRY_ENV = "L5_BTC5M_ORDER_READ_RETRY"
+ORDER_READ_RETRY_BACKOFF_S = (0.25, 0.5, 1.0)
+
+
+def order_read_retry_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    return ((os.environ if env is None else env).get(ORDER_READ_RETRY_ENV)
+            or "") == "ON"
+
+
+def read_error_tag(exc: BaseException) -> str:
+    """Type name plus the HTTP status when the exception carries one
+    (`code` / `status`), e.g. "HTTPError:404"; evidence only."""
+    code = getattr(exc, "code", None)
+    if code is None:
+        code = getattr(exc, "status", None)
+    return type(exc).__name__ + ("" if code is None else ":%s" % code)
+
+
 STRADDLE_NO_AVG_DOWN_TOL_ENV = "L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL"
 NO_AVG_DOWN_TOL_MAX = D("0.10")
 
@@ -4890,6 +4919,38 @@ class Btc5mExecutor:
             self._ledger["halted_reason"] = "%s:%s:%s" % (
                 HALT_ORDER, still[0], r.get("uncertain_reason"))
 
+    def _order_read(self, vid: str, row: Dict[str, Any]) -> Any:
+        """ONE exact-id order read, or (ORDER_READ_RETRY=ON) up to
+        1 + len(ORDER_READ_RETRY_BACKOFF_S) reads of the SAME id, retrying
+        only a read that raised. Read-only: never submits or cancels. The
+        last exception is re-raised, so the caller fails closed exactly as
+        with a single read. Every failed attempt is kept on the row."""
+        if not order_read_retry_on():
+            return self.transport.order(vid)
+        sleep = getattr(self, "_read_retry_sleep", None)
+        if sleep is None:
+            import time
+            sleep = time.sleep
+        failed: List[str] = []
+        last: Optional[BaseException] = None
+        for wait in (0.0,) + tuple(ORDER_READ_RETRY_BACKOFF_S):
+            if wait:
+                sleep(wait)
+            try:
+                got = self.transport.order(vid)
+            except Exception as exc:                           # noqa: BLE001
+                failed.append(read_error_tag(exc))
+                last = exc
+                continue
+            if failed:
+                row.setdefault("read_retries", []).append(
+                    {"failed": failed, "recovered": True})
+            return got
+        row.setdefault("read_retries", []).append(
+            {"failed": failed, "recovered": False})
+        assert last is not None
+        raise last
+
     def _read(self, coid: str, fills: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Read one of OUR orders by venue id and book what it says.
 
@@ -4906,7 +4967,7 @@ class Btc5mExecutor:
         if not vid:
             return bad("NO_VENUE_ORDER_ID")
         try:
-            got = self.transport.order(vid)
+            got = self._order_read(vid, row)
         except Exception as exc:                               # noqa: BLE001
             return bad("ORDER_READ_FAILED:%s" % type(exc).__name__)
         if not isinstance(got, Mapping):
@@ -9227,6 +9288,16 @@ class Btc5mExecutor:
             if _it:
                 trig = True
                 ev["by_inventory"] = True
+        _lk = MH.lockin_trigger_max_loss()
+        if _lk is not None and not trig:
+            #: LOCK-IN TRIGGER (L5_BTC5M_FB_LOCKIN_TRIGGER; default off):
+            #: opens the trigger only, on the plan already priced and
+            #: passed above; every check below is unchanged
+            _lt, _ldoc = MH.lockin_trigger(_lk, plan)
+            ev["lockin_trigger"] = _ldoc
+            if _lt:
+                trig = True
+                ev["by_lockin"] = True
         tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
         ev["cost_ok"] = bool(plan.get("ok"))
         ev["trigger"] = trig
