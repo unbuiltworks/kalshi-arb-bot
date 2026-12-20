@@ -12571,7 +12571,8 @@ class Btc5mExecutor:
         #: CONTROLLED ASYMMETRIC ACCUMULATION (L5_BTC5M_ASYM_ACCUM, default unset: no extra argument)
         from src import l5_btc5m_asym_accum as _AA
         if _AA.mode() != "OFF":
-            _wpk = dict(_wpk, asym_ctx={"pending": list(pend), "limits": lims})
+            _wpk = dict(_wpk, asym_ctx={"pending": list(pend), "limits": lims,
+                                                "market": market})
         committed = cost["UP"] + cost["DOWN"] + sum(
             (q * p + fe for _, q, p, fe in pend), ZERO)
 

@@ -1630,7 +1630,8 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
             tr["asym"] = {"on": True, "why": "LADDER_NOT_PLACED:%s" % tr.get("why")}
         else:
             out, tr["asym"] = AA.extend(out, qty=qty, cost=cost, pending=asym_ctx.get("pending"), fee=fee,
-                                        fits=fits, limits=asym_ctx.get("limits"))
+                                        fits=fits, limits=asym_ctx.get("limits"),
+                                        market=asym_ctx.get("market"))
     except Exception as exc:                                    # noqa: BLE001
         #: fail closed: the ladder's own (already admitted) set, never anything larger
         tr["asym"] = {"on": True, "why": "ERROR_NO_GROWTH", "error": type(exc).__name__}

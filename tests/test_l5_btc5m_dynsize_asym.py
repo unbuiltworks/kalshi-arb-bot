@@ -263,3 +263,66 @@ def test_no_probability_or_reward_is_read():
     src = inspect.getsource(AA)
     assert "p_up" not in src and "reward" not in src.replace("NO reward or rebate credit", "")
     assert WW.SURPLUS_DEFAULTS["p_edge_validated"] == 0
+
+
+# ------------------------------------------------ cumulative per-window floor budget
+def test_window_floor_budget_param_defaults_and_bounds():
+    assert AA.params({})["window_floor_budget_usd"] == D("0.05")
+    assert AA.params({AA.PARAMS_ENV: '{"floor_budget_usd": 0.1}'})["window_floor_budget_usd"] == D("0.1")
+    assert AA.params({AA.PARAMS_ENV: '{"window_floor_budget_usd": 0.2}'})["window_floor_budget_usd"] == D("0.2")
+    for bad in ('{"window_floor_budget_usd": 0.21}', '{"window_floor_budget_usd": -0.01}',
+                '{"window_floor_budget_usd": true}'):
+        assert AA.params({AA.PARAMS_ENV: bad}) == AA.INVALID, bad
+
+
+def _grow(market="m1"):
+    qty, cost = {UP: D("0.5"), DOWN: D("0.5")}, {UP: D("0.24"), DOWN: D("0.25")}
+    return WW.cheap_ladder(want=[], qty=qty, cost=cost, own=[], book={"bid": "0.59", "ask": "0.60"},
+                           t_in_window_s=30, cfg=cfg(), fee=D("0"), slots=1, open_lots={UP: [], DOWN: []},
+                           fits=mkfits(qty, cost), cl=CL,
+                           asym_ctx={"pending": [], "limits": LIMS, "market": market})
+
+
+def test_window_floor_budget_is_cumulative_and_refuses_once_spent(monkeypatch):
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    base, _ = ladder(asym=False)
+    spent, grows = D("0"), 0
+    for _ in range(20):
+        out, tr = _grow()
+        a = tr["asym"]
+        if a.get("decision") == "GROW":
+            grows += 1
+            spent += D(a["floor_before"]) - D(a["floor_after"])
+            assert D(a["window_floor_spent_after"]) <= D("0.05")
+        else:
+            assert repr(out) == repr(base)
+            assert a["why"] in ("WINDOW_FLOOR_BUDGET_SPENT", "WINDOW_FLOOR_BUDGET_EXCEEDED")
+    assert grows >= 1 and spent <= D("0.05") + D("0.0001")
+    assert AA.STATE["floor_spent"] <= D("0.05")
+    assert tr["asym"]["decision"] == "KEEP"
+
+
+def test_window_floor_budget_zero_blocks_and_resets_per_market(monkeypatch):
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    monkeypatch.setenv(AA.PARAMS_ENV, '{"window_floor_budget_usd": 0}')
+    _, tr = _grow()
+    assert tr["asym"]["why"] == "WINDOW_FLOOR_BUDGET_SPENT"
+    monkeypatch.delenv(AA.PARAMS_ENV)
+    for _ in range(20):
+        _, tr = _grow("m1")
+    assert tr["asym"]["decision"] == "KEEP"
+    _, tr = _grow("m2")
+    assert tr["asym"]["decision"] == "GROW" and tr["asym"]["window_floor_spent"] == "0.0000"
+    #: going flat does not refill the budget within a market
+    AA.STATE["floor_spent"] = D("0.05")
+    AA.note_heavy({UP: D("0"), DOWN: D("0")})
+    assert AA.STATE["floor_spent"] == D("0.05")
+
+
+def test_window_floor_budget_corrupt_state_fails_closed(monkeypatch):
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    base, _ = ladder(asym=False)
+    _grow("m1")
+    AA.STATE["floor_spent"] = D("NaN")
+    out, tr = _grow("m1")
+    assert repr(out) == repr(base) and tr["asym"]["why"] == "ERROR_NO_GROWTH"
