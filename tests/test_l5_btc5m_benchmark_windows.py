@@ -24,12 +24,12 @@ ARMS = {"off": {}, "worstcase": {"L5_BTC5M_WW_OPEN_WORSTCASE_USD": "0.20"},
         "wait0": {"L5_BTC5M_WW_OPEN_TAKER_WAIT_S": "0"},
         #: MATCHED-EXPOSURE CONTROL: a plain fixed opening of the SAME size the 0.20 cap chose in that window
         "matched": {}}
-MATCHED = {"1500": "0.37", "1515": "0.30", "1520": "0.42"}
+MATCHED = {"1500": "0.37", "1505": "0.36", "1510": "0.40", "1515": "0.30", "1520": "0.42", "1525": "0.42"}
 
 
 @pytest.mark.skipif(not SRC, reason="recorded rows are local evidence, not committed")
 @pytest.mark.parametrize("arm", sorted(ARMS))
-@pytest.mark.parametrize("w", ["1500", "1515", "1520"])
+@pytest.mark.parametrize("w", sorted(json.load(open(SRC))) if SRC else ["1500", "1515", "1520"])
 def test_benchmark_window(tmp_path, monkeypatch, w, arm):
     rows, live = json.load(open(SRC))[w]
     rows = [(0.0, rows[0][1], rows[0][2])] + [tuple(r) for r in rows if r[0] > 0]
