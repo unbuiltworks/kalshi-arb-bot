@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 21:45Z) — 20:45Z candidate figures in doubt; lane DISARMED
+- Per owner relay (~21:00Z): BTC5m DISARMED on 2e76f9333, 0 open orders. No live action, deployment or limit change.
+- Commit 84a77e887 (research branch, test-only) removes phantom inside-spread fills from the queue harness. GitHub reports it UNSIGNED; it needs re-signing before it is accepted.
+- The 20:45Z candidate figures (+0.0832 independent, +64.8%, robust to queue alpha) depended on those fills. Treat them as unconfirmed until the corrected harness is rerun. AT BID's rejection stands.
+- No approval item is pending. Next, offline only: rerun 6 windows x 3 arms x 4 alphas on the corrected harness, run the full regression, correct #251/#259.
+
 ## Update (2026-12-20 20:45Z) — queue-aware harness delivered; AT BID not included; lane DISARMED
 - Lane remains DISARMED; no live action, deployment or limit change.
 - Queue harness a8863cd93 (test-only; src = 855067fbb). Regression: no new failures (only the known low-disk environmental test).
