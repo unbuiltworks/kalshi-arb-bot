@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 18:30Z) — final integrated candidate 2e848c484; causal ladder shows no economic effect; lane DISARMED
+
+- Signed integrated branch `dev/l5-btc5m-f1500-integrated`, head **2e848c484a7708e2057605bce2c3f24e3203d38c**. It adds the owner's boundary safeguards (venue minimum; no asym growth after causal admission; neither reachable in the approved config) and the session-level gap differential test. Full regression: 30319 passed; failures are the 45-name baseline only.
+- 74-order replay (`l5_durable/gapreplay/`, pinned 9a8222de7, only CAUSAL_LADDER toggled): with the flag OFF it reproduces all 26 recorded ladder orders exactly. With it ON: 0 blocked, 1 reduced (04:35z, unfilled), 25 unchanged. Direct attribution $0.0000; 15:00 unchanged. Of the −$0.140 excess-fill net, −$0.114 is from ACCUM_2S (outside the flag) and −$0.026 is ladder excess that the rule re-admits. Bounded: per-step fits, surplus anchor and cancel-in-flight are not logged.
+- Partial protection 25%: unproven (see the earlier entry); keep it OFF.
+- **No campaign proposed:** no new switch has shown an economic effect. Open economic problems are stranded openings and ACCUM_2S excess adds.
+
 ## Update (2026-12-20 17:45Z) — integrated candidate verified (offline); lane still DISARMED
 
 - Signed integrated branch `dev/l5-btc5m-f1500-integrated`, head **ba016384ba343cd33074a002c90f84d78eba2da1**: validated candidate 3329892566 (runtime arm, asym floor budget), plus the owner's opening-recovery and causal-ladder commits (re-signed, same code), plus an executor-level integrated accumulation test.
