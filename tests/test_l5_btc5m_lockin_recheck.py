@@ -17,12 +17,12 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
              sync=True, depth="400", spent="0", grant=True, reverse=False,
              pct=None, prior=False, minimum=".01", working="0",
              per_contract=".08", risk_fault=None, split=True, wait=30,
-             recorded=None):
-    cfg = dict(seed_open_recovery=True, pair_ceiling=D("1.15"),
-               fallback_pair_cap=D("1.15"), fallback_max_loss_usd=D(".04"),
-               fee_coef_floor=D(".11"), fb_move_ticks=20, fb_wait_s=wait,
-               fallback_deadline_s=210, fallback_retries=1)
-    env = {X.RESV_GROSS_LOSS_SPLIT_ENV: "ON" if split else "OFF", X.TAKER_SLIPPAGE_TICKS_ENV: "0",
+             recorded=None, attempts=1, simulated_fill=None):
+    env = {X.WW_OPEN_TAKER_ENV: "ON", X.WW_OPEN_TAKER_CAP_ENV: "1.15",
+           X.WW_OPEN_TAKER_LOSS_ENV: "0.04", X.WW_OPEN_TAKER_WAIT_ENV: str(wait),
+           X.WW_OPEN_TAKER_MOVE_ENV: "20", X.WW_OPEN_TAKER_DEADLINE_ENV: "170",
+           X.WW_OPEN_TAKER_ORDERS_ENV: str(attempts), "L5_BTC5M_WINWIN_SEED": "ON",
+           X.RESV_GROSS_LOSS_SPLIT_ENV: "ON" if split else "OFF", X.TAKER_SLIPPAGE_TICKS_ENV: "0",
            X.WW_OPEN_TAKER_FEE_ROUNDING_ENV: "VENUE",
            TO.PER_CONTRACT_LOSS_ENV: per_contract, MH.FB_LOCKIN_TRIGGER_ENV: threshold}
     if pct is not None:
@@ -39,6 +39,7 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
     ex._ww_preopen_bids = None
     ex.max_live_orders = 2
     ex._mh_min_qty.return_value = D(minimum)
+    ex._mh_open_state = X.Btc5mExecutor._mh_open_state.__get__(ex)
     ex._step_book = book(first, "400", "0")
     ex.book_reread_fn.return_value = book(fresh, depth, age)
     ex._winwin_limits.return_value = {}
@@ -63,6 +64,8 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
     if prior:
         rows["attempt"] = dict(reason=X.TAKER_OPEN_COMPLETE_REASON, side=light,
                                state=X.CANCELLED, filled_qty="0", mh_fallback={"attempt": 1})
+    if prior == "untagged":
+        rows["attempt"].pop("mh_fallback")
     when = "28"
     if recorded:
         when, initial, refreshed, *timing = recorded
@@ -72,13 +75,17 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
         rows["a"]["mh_first_fill_t"] = fill_time
         rows["b"].update(price=".54", ww_ref_bid=ref)
     ex._ledger = {"orders": rows}
-    ex._taker_open_rows.return_value = list(rows.items())
+    ex._taker_open_rows.side_effect = lambda market: list(rows.items())
     ex.live_orders.side_effect = lambda: [r for r in rows.values() if r["state"] in X.OPEN]
 
     def inventory(market):
         q = D(rows["b"]["filled_qty"])
+        extra = rows.get("hedge", {})
+        got = D(extra.get("filled_qty", "0"))
+        px = D(extra.get("price", "0"))
+        fee = TO.recovery_fee(got, px, D(".11"), True)
         return {h: dict(qty=D(".5"), cost=D(heavy)*D(".5")),
-                light: dict(qty=q, cost=q*D(rows["b"]["price"]))}
+                light: dict(qty=q+got, cost=q*D(rows["b"]["price"])+got*px+fee)}
 
     def state(market):
         inv = inventory(market)
@@ -90,15 +97,29 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
         rows[key].update(state=X.CANCELLED, filled_qty=race)
         return dict(ok=read_ok, terminal=True)
 
+    if simulated_fill is not None:
+        def place(market, order, now, report):
+            fault = X.Btc5mExecutor._mh_fallback_place_fault(ex, market, order, now)
+            assert fault is None, fault
+            got = D(simulated_fill)
+            assert D(0) <= got <= order["qty"]
+            rows["hedge"] = dict(order, market=market, venue_order_id="synthetic",
+                                 state=X.FILLED if got == order["qty"] else X.CANCELLED,
+                                 filled_qty=str(got))
+        ex._place.side_effect = place
+        ex._taker_open_settle.return_value = []
     ex.inventory.side_effect = inventory
     ex._profit_lock_state.side_effect = state
     ex._cancel.return_value = {"terminal": terminal}
     ex._read.side_effect = read
     report = dict(fills=[], cancelled=[], refused=[])
     with patch.dict(os.environ, env, clear=True), patch.object(
-            X, "ww_open_taker_cfg", return_value=cfg), patch.object(
             X.RESV, "aggregate", return_value=dict(ok=True, usd=D("0"))):
+        ex.recovery_pending = X.Btc5mExecutor._open_recovery_pending(ex, "fixture", D(when))
         trace = X.Btc5mExecutor._mh_fallback_step(ex, "fixture", None, when, report)
+        if simulated_fill is not None:
+            ex.followup = X.Btc5mExecutor._mh_fallback_step(
+                ex, "fixture", None, "65", dict(fills=[], cancelled=[], refused=[]))
     return trace, ex
 
 
@@ -189,7 +210,7 @@ class TestPartialProtection(unittest.TestCase):
                     self.assertEqual(orders[0]["qty"], D(".5")-D(size))
 
     def test_zero_fill_ledger_row_suppresses_repeat(self):
-        trace, ex = exercise(pct="50", first=".72", prior=True)
+        trace, ex = exercise(pct="50", first=".72", prior=True, attempts=2)
         self.assertEqual(trace["outcome"], "WAITING_MAKER")
         ex._cancel.assert_not_called()
         ex._place.assert_not_called()
@@ -223,3 +244,47 @@ class TestPartialProtection(unittest.TestCase):
                 trace, ex = exercise(first=".72", pct="50", **args)
                 ex._cancel.assert_called_once()
                 self.assertFalse(ex._place.called, trace)
+
+    def test_restart_cannot_restore_last_attempt(self):
+        for prior in (True, "untagged"):
+            with self.subTest(prior=prior):
+                tr, ex = exercise(pct="50", prior=prior, wait=0)
+                self.assertFalse(ex.recovery_pending)
+                self.assertEqual(tr["outcome"], "HANDED_OVER:RETRIES_EXHAUSTED")
+                self.assertFalse(tr["hold_maker"])
+                ex._place.assert_not_called()
+
+    def test_no_untradeable_residual(self):
+        # 75% of .50 rounds to .37. A .20 minimum would strand .13.
+        tr, ex = exercise(pct="75", first=".72", minimum=".20")
+        self.assertEqual(tr["eval"]["partial_protection"]["why"],
+                         "PROTECTION_REMAINDER_BELOW_MIN")
+        ex._cancel.assert_not_called()
+
+    def test_no_silent_shrink_on_thin_refresh(self):
+        # 0.04 displayed at a 25% haircut only supports .01, not .25.
+        tr, ex = exercise(pct="50", first=".72", fresh=".72", depth=".04")
+        self.assertEqual(tr["protection_after_withdraw"]["why"],
+                         "PROTECTION_TARGET_UNAVAILABLE")
+        ex._place.assert_not_called()
+
+    def test_single_attempt_hands_actual_remainder_back_to_maker(self):
+        for got, outcome in ((".25", "FILLED"), (".10", "PARTIAL"), ("0", "NONE")):
+            with self.subTest(got=got):
+                tr, ex = exercise(pct="50", heavy=".25", first=".79", fresh=".79",
+                                  simulated_fill=got)
+                self.assertEqual(tr["outcome"], outcome)
+                self.assertEqual(tr["plan"]["taker_attempts_after_send"], 0)
+                self.assertEqual(D(tr["plan"]["maker_residual_if_filled"]), D(".25"))
+                ex._place.assert_called_once()
+                self.assertEqual(ex.followup["outcome"], "HANDED_OVER:RETRIES_EXHAUSTED")
+                self.assertFalse(ex.followup["hold_maker"])
+                st = ex._profit_lock_state("fixture")
+                orders, _ = WW.propose_set(
+                    qty=st["qty"], cost=st["cost"], pending=[], fills=[],
+                    book=ex._step_book, t_in_window_s=65,
+                    cfg=dict(WW.DEFAULTS, phased=D(2), two_sided_open=D(1), seed_qty=D(".5")))
+                self.assertEqual(len(orders), 1)
+                self.assertEqual(orders[0]["side"], "UP")
+                self.assertTrue(orders[0]["post_only"])
+                self.assertEqual(orders[0]["qty"], D(".50")-D(got))
