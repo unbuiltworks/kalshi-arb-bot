@@ -1456,3 +1456,12 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Arming, live orders, new releases, taker expansion, capital increases and safety-limit changes still need explicit approval.
 - The 20-minute arming and 10-minute confirmation rules are kept.
 - Runtime arming mechanism (removing the second deploy): development and testing only, on branch dev/l5-btc5m-runtime-arm.
+
+## Campaign D 07:00Z — SKIPPED (06:45Z)
+- The arm-settings call was waiting on a tool permission prompt when the worker restarted. It never ran, and the 06:40Z start-arming deadline passed.
+- The lane stayed disarmed throughout (submission paused, shadow-only, NOT_ARMED); no orders were placed. The D settings stay staged disarmed until their 07:30Z expiry.
+- Campaign B therefore remains the only validation result on release 2e76f9333.
+- Offline work under way:
+  - runtime-arm race tests on dev/l5-btc5m-runtime-arm (da6657ce7 plus follow-ups);
+  - dynamic sizing and asymmetric accumulation on dev/l5-btc5m-dynsize-asym;
+  - opening vs accumulation decomposition.
