@@ -20,6 +20,7 @@ OUT = os.environ.get("L5_TRACE_OUT")
 
 ARMS = {"off": {}, "worstcase": {"L5_BTC5M_WW_OPEN_WORSTCASE_USD": "0.20"},
         "interval": {"L5_BTC5M_WW_PROFIT_INTERVAL": "ON"},
+        "extend": {"L5_BTC5M_WW_PROFIT_INTERVAL": "ON", "L5_BTC5M_WW_PROFIT_INTERVAL_EXTEND": "ON"},
         "wait0": {"L5_BTC5M_WW_OPEN_TAKER_WAIT_S": "0"},
         #: MATCHED-EXPOSURE CONTROL: a plain fixed opening of the SAME size the 0.20 cap chose in that window
         "matched": {}}

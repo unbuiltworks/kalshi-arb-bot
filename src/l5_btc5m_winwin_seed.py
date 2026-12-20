@@ -993,12 +993,14 @@ def wpr_fill_range(*, qty, cost, pending, side, px, fee, amount, min_qty):
                 last_positive_qty=str(high) if feasible else None)
 
 
-def wpr_complement_qty(*, qty, cost, pending, side, px, fee, qty_max, min_qty):
+def wpr_complement_qty(*, qty, cost, pending, side, px, fee, qty_max, min_qty, allow_locked=False):
     """(qty or None, trace): the 0.01-lot quantity <= qty_max of `side` at `px` (+`fee`/ct) maximising the
-    worst outcome, only when that worst outcome is currently a loss and strictly improves. Pure."""
+    worst outcome, only when that worst outcome is currently a loss and strictly improves. Pure.
+    `allow_locked` (PROFIT_INTERVAL research switch only): also when the worst outcome is already positive --
+    the floor-maximising quantity, still only when it strictly improves."""
     w0 = wpr_worst(qty, cost, pending)
     tr = {"worst_before": str(w0.quantize(D("0.0001")))}
-    if w0 >= ZERO:
+    if w0 >= ZERO and not allow_locked:
         tr["why"] = "FLOOR_LOCKED"
         return None, tr
     best, n = None, int(_q(qty_max) / TICK) if qty_max is not None and qty_max > 0 else 0
@@ -1591,16 +1593,22 @@ def _wpr_lot_complement(*, want, qty, cost, pending, book, cfg, fee, open_lots, 
     uq = sum((q_ for q_, _ in un[h]), ZERO)
     unit = sum((q_ * u_ for q_, u_ in un[h]), ZERO) / uq
     cap = _cent(ceiling - fee - unit)
-    if cap >= bid:
+    _pi = profit_interval_on()
+    if cap >= bid and not _pi:
         return None                       # the per-lot cap does not bind: the earlier rule prices it
     idx = [i for i, w in enumerate(want) if w["side"] == o and w.get("kind") in LOT_COMPLEMENT_KINDS]
     if len(idx) > 1:
         return None
     #: the order this replaces (if any) is still outstanding (cancel-pending) and counts at its worst
+    #: PROFIT_INTERVAL_EXTEND (research, default off): the unmatched quantity is a STRATEGY clip; the search
+    #: may reach uq + max_imbalance_shares, and the whole-set `fits` (exposure cap, any-subset hard limits,
+    #: PCT retention) below still cuts it to the largest admissible quantity -- safety is never relaxed
+    _qmax = uq + cfg["max_imbalance_shares"] if profit_extend_on() else uq
     q_w, wtr = wpr_complement_qty(qty=qty, cost=cost, pending=pending, side=o, px=bid, fee=fee,
-                                  qty_max=uq, min_qty=cfg["min_qty"])
+                                  qty_max=_qmax, min_qty=cfg["min_qty"], allow_locked=_pi)
     tr = {"on": True, "ceiling": str(ceiling), "whole_position_rebalance": dict(
-        wtr, side=o, bid=str(bid), per_lot_cap=str(cap), unmatched_qty=str(uq))}
+        wtr, side=o, bid=str(bid), per_lot_cap=str(cap), unmatched_qty=str(uq),
+        **({"research": {"interval": _pi, "qty_max": str(_qmax)}} if _pi else {}))}
     if q_w is None:
         return None
     if not idx and (slots_free is None or slots_free < 1):
@@ -3225,11 +3233,18 @@ def dynamic_completion_price(*, side, book, heavy_avg, fee, cap, t, rest=None, r
 #:    chosen (smallest such quantity on ties). With a positive range (wpr_fill_range) this is the floor-
 #:    maximising point inside it (POSITIVE_FLOOR); without one it is the least-loss point (LOSS_REDUCTION, never
 #:    labelled a locked profit). Never above the controller's proposal, which carries the existing limits.
+#:  L5_BTC5M_WW_PROFIT_INTERVAL_EXTEND = "ON" (only with PROFIT_INTERVAL=ON): the search may go ABOVE the
+#:    controller's proposal -- the proposal (gap / lot size) is a STRATEGY clip -- but every candidate must pass
+#:    the SAFETY checks unchanged: venue minimum, max_imbalance_shares, the exposure cap (cap_usd), the
+#:    any-subset hard limits (subset_risk on every outstanding order + the other quote + the candidate) and
+#:    the existing PCT retention (set_reserve_ok). No limits passed (unprovable): never extends. Never
+#:    changes a price; a maker bid rests, so book depth bounds only a taker, which this never creates.
 #:  Protected-profit reserve: NOT duplicated here. The existing PCT retention (DEFAULTS mode "PCT",
 #:  retain_frac 0.5: threshold = 0.5 x filled-floor high water, set_reserve_ok on the whole outstanding set at
 #:  every admission point) already ratchets with the high water.
 OPEN_WORSTCASE_ENV = "L5_BTC5M_WW_OPEN_WORSTCASE_USD"
 PROFIT_INTERVAL_ENV = "L5_BTC5M_WW_PROFIT_INTERVAL"
+PROFIT_EXTEND_ENV = "L5_BTC5M_WW_PROFIT_INTERVAL_EXTEND"
 
 
 def _bounded(env_name, lo, hi, env=None):
@@ -3249,7 +3264,13 @@ def profit_interval_on(env=None):
     return ((os.environ if env is None else env).get(PROFIT_INTERVAL_ENV) or "").strip() == "ON"
 
 
-def research_sizing(*, qty, cost, pending, fills, px, q0, fee, flat, min_qty, env=None):
+def profit_extend_on(env=None):
+    return profit_interval_on(env) and \
+        ((os.environ if env is None else env).get(PROFIT_EXTEND_ENV) or "").strip() == "ON"
+
+
+def research_sizing(*, qty, cost, pending, fills, px, q0, fee, flat, min_qty, env=None, limits=None,
+                    cap_usd=None, cfg=None, max_imbalance=None):
     """(new q0, trace or None). Pure. Only ever lowers q0[side]; see the block comment above."""
     wc, pi = open_worstcase_usd(env), profit_interval_on(env)
     if wc is None and not pi:
@@ -3276,7 +3297,26 @@ def research_sizing(*, qty, cost, pending, fills, px, q0, fee, flat, min_qty, en
                 continue
             best = None
             k = _q(min_qty)
-            while k <= q[s]:
+            upper = q[s]
+            if profit_extend_on(env) and limits is not None and cfg is not None and max_imbalance is not None:
+                oth = [(o, q[o], px[o], q[o] * fee)] if q[o] > ZERO else []
+                tot0 = cost[UP] + cost[DOWN] + sum((a * b + c for _, a, b, c in list(pending) + oth), ZERO)
+
+                def safe(k_):
+                    leg = (s, k_, px[s], k_ * fee)
+                    if tot[s] + k_ - tot[o] > max_imbalance:
+                        return False
+                    if cap_usd is not None and tot0 + k_ * (px[s] + fee) > D(str(cap_usd)):
+                        return False
+                    allo = list(pending) + oth + [leg]
+                    return bool(subset_risk(qty, cost, allo, limits)["ok"]) and \
+                        set_reserve_ok(qty=qty, cost=cost, pending=allo, fills=fills or [], cfg=cfg)
+                kk = q[s] + TICK
+                while safe(kk):
+                    upper = kk
+                    kk += TICK
+                tr.setdefault("profit_extend", {})[s] = {"proposed": str(q[s]), "safe_upper": str(upper)}
+            while k <= upper:
                 w = min(reserved(dict(qty, **{s: qty[s] + k}), dict(cost, **{s: cost[s] + k * (px[s] + fee)}),
                                  pending).values())
                 if best is None or w > best[0]:
@@ -3284,6 +3324,8 @@ def research_sizing(*, qty, cost, pending, fills, px, q0, fee, flat, min_qty, en
                 k += TICK
             r = wpr_fill_range(qty=qty, cost=cost, pending=pending, side=s, px=px[s], fee=fee,
                                amount=q[s], min_qty=min_qty)
+            if best is None:
+                continue
             cls = "POSITIVE_FLOOR" if best[0] > ZERO else "LOSS_REDUCTION"
             tr.setdefault("profit_interval", {})[s] = {
                 "class": cls, "proposed": str(q[s]), "selected": str(best[1]), "worst_after": str(best[0]),
@@ -3674,7 +3716,8 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
                 _pc[s] = _cls
     # (3a') RESEARCH SIZING (OPEN_WORSTCASE / PROFIT_INTERVAL; default unset: nothing runs)
     q0, _rs = research_sizing(qty=qty, cost=cost, pending=pending, fills=fills, px=px, q0=q0, fee=f,
-                              flat=_flat, min_qty=cfg["min_qty"])
+                              flat=_flat, min_qty=cfg["min_qty"], limits=limits, cap_usd=cap_usd, cfg=cfg,
+                              max_imbalance=cfg["max_imbalance_shares"])
     if _rs is not None:
         tr["research_sizing"] = _rs
     # (3b) INITIAL PAIR FIRST: until the initial pair is established from FILLED inventory, i.e.

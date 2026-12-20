@@ -109,7 +109,8 @@ def test_existing_retention_is_the_ratcheting_reserve():
 
 
 # ---------------------------------------------------------------------- executor level (production path)
-ARMS = {"off": {}, "worstcase": {W.OPEN_WORSTCASE_ENV: "0.20"}, "interval": {W.PROFIT_INTERVAL_ENV: "ON"}}
+ARMS = {"off": {}, "worstcase": {W.OPEN_WORSTCASE_ENV: "0.20"}, "interval": {W.PROFIT_INTERVAL_ENV: "ON"},
+        "extend": {W.PROFIT_INTERVAL_ENV: "ON", W.PROFIT_EXTEND_ENV: "ON"}}
 
 
 @pytest.mark.parametrize("arm", sorted(ARMS))
@@ -128,3 +129,72 @@ def test_executor_arms(tmp_path, monkeypatch, name, arm):
         json.dump({"events": A.fill_events(sim), "final": [str(end["pay"][UP]), str(end["pay"][DOWN])],
                    "sent": [(r["t"], x["side"], str(x["price"]), str(x["qty"])) for r in sim.trace for x in r["sent"]]},
                   open(os.path.join(out, "arm_%s_%s.json" % (name, arm)), "w"))
+
+
+# ---------------------------------------------------------------------- extension above the proposal (safety-bounded)
+EXT = {W.PROFIT_INTERVAL_ENV: "ON", W.PROFIT_EXTEND_ENV: "ON"}
+#: the PRODUCTION hard limits (subset_risk clamps any larger value to these ceilings: a test cannot raise them)
+LIM = {"unmatched_usd": D("0.40"), "window_loss_usd": D("0.50"), "side_usd": D("1.20")}
+
+
+def _small():
+    """The owner's sequence at 1/100 scale (inside production limits): 1 UP @.47 + 1 DOWN @.48 (+0.05 each),
+    then 0.05 DOWN each at .40/.30/.20 -> UP +0.005 / DOWN +0.155."""
+    qty, cost = {UP: D(1), DOWN: D("1.15")}, {UP: D("0.47"), DOWN: D("0.525")}
+    fills = [(UP, D(1), D("0.47")), (DOWN, D(1), D("0.48")), (DOWN, D("0.05"), D("0.02")),
+             (DOWN, D("0.05"), D("0.015")), (DOWN, D("0.05"), D("0.01"))]
+    return qty, cost, fills
+
+
+def _ext(qty, cost, fills, side, px, proposed, limits=LIM, cap=None, imb=D(2)):
+    return W.research_sizing(env=EXT, qty=qty, cost=cost, pending=[], fills=fills, px={UP: px, DOWN: px},
+                             q0={side: proposed, (DOWN if side == UP else UP): D(0)}, fee=D(0), flat=False,
+                             min_qty=MIN, limits=limits, cap_usd=cap, cfg=dict(W.DEFAULTS), max_imbalance=imb)
+
+
+def test_extension_reaches_optimum_only_within_safety():
+    qty, cost, fills = _small()
+    q, tr = _ext(qty, cost, fills, UP, D("0.65"), D("0.05"))            # 0.05 proposal: a strategy clip
+    assert q[UP] == D("0.15") and D(tr["profit_interval"][UP]["worst_after"]) == D("0.0575")
+    assert W.subset_risk(qty, cost, [(UP, q[UP], D("0.65"), D(0))], LIM)["ok"]
+    # the exposure cap binds first: committed 0.995 + 0.65k <= 1.06 -> k <= 0.10
+    q, tr = _ext(qty, cost, fills, UP, D("0.65"), D("0.05"), cap=D("1.06"))
+    assert q[UP] == D("0.10") and tr["profit_extend"][UP]["safe_upper"] == "0.10"
+    # the per-side hard limit binds (max over sides; DOWN holds 0.525): UP 0.47 + 0.65k <= 0.535 -> k <= 0.10
+    q, _ = _ext(qty, cost, fills, UP, D("0.65"), D("0.02"), limits=dict(LIM, side_usd=D("0.535")))
+    assert q[UP] == D("0.10")
+    # a proposal that is itself unsafe is never extended (downstream refuses it unchanged)
+    assert _ext(qty, cost, fills, UP, D("0.65"), D("0.02"), limits=dict(LIM, side_usd=D("0.50")))[0][UP] == D("0.02")
+    # max_imbalance binds: UP 1 + k - 1.15 <= -0.08 -> k <= 0.07
+    assert _ext(qty, cost, fills, UP, D("0.65"), D("0.05"), imb=D("-0.08"))[0][UP] == D("0.07")
+    # nothing to prove against: never extends; extend flag without the interval flag: nothing runs
+    assert _ext(qty, cost, fills, UP, D("0.65"), D("0.05"), limits=None)[0][UP] == D("0.05")
+    q, tr = W.research_sizing(env={W.PROFIT_EXTEND_ENV: "ON"}, qty=qty, cost=cost, pending=[], fills=fills,
+                              px={UP: D("0.65"), DOWN: D("0.65")}, q0={UP: D("0.05"), DOWN: D(0)}, fee=D(0),
+                              flat=False, min_qty=MIN, limits=LIM, cfg=dict(W.DEFAULTS), max_imbalance=D(2))
+    assert q[UP] == D("0.05") and tr is None
+
+
+def test_extension_full_small_sequence_to_8_cents():
+    """1/100 of $5 -> $5.75 -> $8 through the selector with extension, inside production limits."""
+    qty, cost, fills = _small()
+    q, _ = _ext(qty, cost, fills, UP, D("0.65"), D("0.05"))
+    qty[UP] += q[UP]; cost[UP] += q[UP] * D("0.65"); fills.append((UP, q[UP], q[UP] * D("0.65")))
+    assert W.payoffs(qty, cost) == {UP: D("0.0575"), DOWN: D("0.0575")}
+    for p in ("0.40", "0.25", "0.10"):
+        qty[UP] += D("0.05"); cost[UP] += D("0.05") * D(p); fills.append((UP, D("0.05"), D("0.05") * D(p)))
+    q, tr = _ext(qty, cost, fills, DOWN, D("0.60"), D("0.05"))
+    assert q[DOWN] == D("0.15") and D(tr["profit_interval"][DOWN]["worst_after"]) == D("0.08")
+    assert W.subset_risk(qty, cost, [(DOWN, q[DOWN], D("0.60"), D(0))], LIM)["ok"]
+
+
+def test_wpr_complement_default_unchanged_and_locked_selection():
+    """The executor's COMPLEMENT path (_wpr_lot_complement -> wpr_complement_qty): default refuses a locked
+    floor exactly as before; with PROFIT_INTERVAL it selects the floor-maximising quantity (owner step 2)."""
+    qty, cost = {UP: D(1), DOWN: D("1.15")}, {UP: D("0.47"), DOWN: D("0.525")}
+    k, tr = W.wpr_complement_qty(qty=qty, cost=cost, pending=[], side=UP, px=D("0.65"), fee=D(0),
+                                 qty_max=D("0.30"), min_qty=MIN)
+    assert k is None and tr["why"] == "FLOOR_LOCKED"
+    k, tr = W.wpr_complement_qty(qty=qty, cost=cost, pending=[], side=UP, px=D("0.65"), fee=D(0),
+                                 qty_max=D("0.30"), min_qty=MIN, allow_locked=True)
+    assert k == D("0.15") and D(tr["worst_after"]) == D("0.0575")
