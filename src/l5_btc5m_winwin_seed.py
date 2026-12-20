@@ -1612,7 +1612,33 @@ def _wpr_lot_complement(*, want, qty, cost, pending, book, cfg, fee, open_lots, 
 
 
 def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, open_lots, fits, cl, pending=None,
-                 stale_s=None):
+                 stale_s=None, asym_ctx=None):
+    """`_cheap_ladder_base`, then -- only when the executor passes `asym_ctx` (it does so only with
+    L5_BTC5M_ASYM_ACCUM set) -- controlled asymmetric accumulation (src/l5_btc5m_asym_accum.py), which can
+    only grow the top rung's quantity within `fits`. Without `asym_ctx`: exactly the base call."""
+    kw = {} if pending is None and stale_s is None else {"pending": pending, "stale_s": stale_s}
+    out, tr = _cheap_ladder_base(want=want, qty=qty, cost=cost, own=own, book=book, t_in_window_s=t_in_window_s,
+                                 cfg=cfg, fee=fee, slots=slots, open_lots=open_lots, fits=fits, cl=cl, **kw)
+    if asym_ctx is None:
+        return out, tr
+    from src import l5_btc5m_asym_accum as AA
+    tr = dict(tr)
+    try:
+        if AA.mode() != "ON":
+            tr["asym"] = {"on": False, "why": "FLAG_INVALID_NO_GROWTH"}
+        elif tr.get("why") not in ("OK", None) and not any(o.get("kind") == "LADDER_RUNG" for o in out):
+            tr["asym"] = {"on": True, "why": "LADDER_NOT_PLACED:%s" % tr.get("why")}
+        else:
+            out, tr["asym"] = AA.extend(out, qty=qty, cost=cost, pending=asym_ctx.get("pending"), fee=fee,
+                                        fits=fits, limits=asym_ctx.get("limits"))
+    except Exception as exc:                                    # noqa: BLE001
+        #: fail closed: the ladder's own (already admitted) set, never anything larger
+        tr["asym"] = {"on": True, "why": "ERROR_NO_GROWTH", "error": type(exc).__name__}
+    return out, tr
+
+
+def _cheap_ladder_base(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, open_lots, fits, cl,
+                       pending=None, stale_s=None):
     """(orders, trace). `want` = the controller's proposal for this step (returned unchanged whenever the
     ladder does not apply); `own` = this mode's resting orders [(side, q_left, px)]; `open_lots` = the pair
     ledger's still-unmatched lots {side: [(qty, unit cost)]}; `fits(orders)` = the caller's whole-set check."""
