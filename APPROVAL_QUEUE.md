@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 17:45Z) — integrated candidate verified (offline); lane still DISARMED
+
+- Signed integrated branch `dev/l5-btc5m-f1500-integrated`, head **ba016384ba343cd33074a002c90f84d78eba2da1**: validated candidate 3329892566 (runtime arm, asym floor budget), plus the owner's opening-recovery and causal-ladder commits (re-signed, same code), plus an executor-level integrated accumulation test.
+- Full regression on ba016384b: 30316 passed; failures are the 45-name baseline only. The one ordering flake seen on 3b56c4ec4 (`test_accum_measure ... [RuntimeError]`) passed on its own 3/3 and did not recur.
+- New switches, all default OFF: `L5_BTC5M_CAUSAL_LADDER`, `L5_BTC5M_FB_PROTECT_PCT`, `L5_BTC5M_FB_LOCKIN_RECHECK`, plus the earlier runtime-arm and asym switches.
+- Evidence: the causal ladder admits all 8 of 15:00's ladder orders. In the executor-level simulated scenario it behaves identically to OFF, so its distinctive effect is untested there. Partial protection at 25% across 8 historical openings: anchored net −0.008..+0.023, unbounded range −0.93..+0.93; it also cancels the maker before pricing the hedge, and the price worsened in 6/8. Not proven; keep it OFF.
+- **No campaign proposed yet:** none of the new switches has demonstrated economics. Any campaign needs the owner's explicit approval for an exact SHA and settings.
+
 ## Update (2026-12-20 16:45Z) — opening-recovery candidate verified (offline); lane still DISARMED
 
 - Signed candidate branch `dev/l5-btc5m-lockin-recheck-signed`, head **25bd6242b7af476b6994811ca65bd70d82c67dde** (based on the running release 2e76f9333). It contains the owner's 10 commits from `dev/l5-btc5m-confirmed-lockin-recheck` (e04826d99), re-signed with the same tree, plus a one-line fix so the transport-isolation safety test passes again (`D(t).quantize`, same value). GitHub shows every commit as verified.
