@@ -18,12 +18,18 @@ SRC = os.environ.get("L5_BENCH_ROWS")
 OUT = os.environ.get("L5_TRACE_OUT")
 
 
+ARMS = {"off": {}, "worstcase": {"L5_BTC5M_WW_OPEN_WORSTCASE_USD": "0.20"},
+        "interval": {"L5_BTC5M_WW_PROFIT_INTERVAL": "ON"}, "reserve50": {"L5_BTC5M_WW_PROFIT_RESERVE_FRAC": "0.5"},
+        "wait0": {"L5_BTC5M_WW_OPEN_TAKER_WAIT_S": "0"}}
+
+
 @pytest.mark.skipif(not SRC, reason="recorded rows are local evidence, not committed")
+@pytest.mark.parametrize("arm", sorted(ARMS))
 @pytest.mark.parametrize("w", ["1500", "1515", "1520"])
-def test_benchmark_window(tmp_path, monkeypatch, w):
+def test_benchmark_window(tmp_path, monkeypatch, w, arm):
     rows, live = json.load(open(SRC))[w]
     rows = [(0.0, rows[0][1], rows[0][2])] + [tuple(r) for r in rows if r[0] > 0]
-    sim = IP.prod_run(tmp_path, monkeypatch, rows, dict(A.INTEGRATED, **F_WAKE), setup=lambda s: A.recorder(s))
+    sim = IP.prod_run(tmp_path, monkeypatch, rows, dict(A.INTEGRATED, **F_WAKE, **ARMS[arm]), setup=lambda s: A.recorder(s))
     for r in sim.trace:
         for s_ in (UP, DOWN):
             assert A._d(r["inv"][s_]["qty"]) <= r["vq"][s_]
@@ -31,4 +37,4 @@ def test_benchmark_window(tmp_path, monkeypatch, w):
     end = sim.trace[-1]
     if OUT:
         json.dump({"sent": sent, "events": A.fill_events(sim), "final_pay": [str(end["pay"][UP]), str(end["pay"][DOWN])],
-                   "live": live, "last_book": rows[-1]}, open(os.path.join(OUT, "bench_%s.json" % w), "w"), indent=1)
+                   "live": live, "last_book": rows[-1]}, open(os.path.join(OUT, "bench_%s_%s.json" % (w, arm)), "w"), indent=1)
