@@ -1,0 +1,205 @@
+--- a/src/l5_btc5m_winwin_seed.py
++++ b/src/l5_btc5m_winwin_seed.py
+@@ -970,6 +970,29 @@
+     return min(reserved(qty, cost, pending).values())
+ 
+ 
++def wpr_fill_range(*, qty, cost, pending, side, px, fee, amount, min_qty):
++    """Conditional on fills at this price, with existing orders reserved.
++    No credit for a future reversal or unfilled orders. Never authorizes a buy.
++    """
++    base = reserved(qty, cost, pending)
++    delta = contrib(side, D("1"), px, fee)
++    after = {o: base[o] + amount * delta[o] for o in SIDES}
++    low, high = max(TICK, min_qty), amount
++    for o in SIDES:
++        if delta[o] > ZERO:
++            low = max(low, (-base[o] / delta[o] / TICK).to_integral_value(rounding="ROUND_FLOOR") * TICK + TICK)
++        elif delta[o] < ZERO:
++            high = min(high, (base[o] / -delta[o] / TICK).to_integral_value(rounding="ROUND_CEILING") * TICK - TICK)
++        elif base[o] <= ZERO:
++            high = ZERO
++    feasible = low <= high
++    return dict(if_filled={o: str(after[o]) for o in SIDES},
++                worst_after=str(min(after.values())), qty=str(amount),
++                win_win_if_filled=min(after.values()) > ZERO,
++                first_positive_qty=str(low) if feasible else None,
++                last_positive_qty=str(high) if feasible else None)
++
++
+ def wpr_complement_qty(*, qty, cost, pending, side, px, fee, qty_max, min_qty):
+     """(qty or None, trace): the 0.01-lot quantity <= qty_max of `side` at `px` (+`fee`/ct) maximising the
+     worst outcome, only when that worst outcome is currently a loss and strictly improves. Pure."""
+@@ -1607,6 +1630,10 @@
+         q_w = TICK * got
+         out = build(q_w)
+         tr["whole_position_rebalance"]["fit_reduced_qty"] = str(q_w)
++    # Report the final risk-admitted quantity, not the unconstrained optimum.
++    tr["whole_position_rebalance"].update(wpr_fill_range(
++        qty=qty, cost=cost, pending=pending, side=o, px=bid, fee=fee,
++        amount=q_w, min_qty=cfg["min_qty"]))
+     tr.update(why="OK_WHOLE_POSITION_REBALANCE", price=str(bid), qty=str(q_w))
+     return out, tr
+ 
+@@ -3186,7 +3213,7 @@
+ 
+ 
+ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None, limits=None, own=None,
+-                losscap=None, p_up=None, p_age_s=None, own_age=None):
++                losscap=None, p_up=None, p_age_s=None, own_age=None, research_offset=None):
+     """TWO-SIDED PAIR policy: (list of orders, at most one per side; trace). `pending` = every outstanding
+     order NOT of this mode's set; `own` = this mode's resting set [(side, q_left, px)], re-proposed each step.
+     PATIENCE: an own resting bid keeps its price while it is still at or below the side's bid, the pair target
+@@ -3248,11 +3275,20 @@
+     _ot = open_touch_ticks()
+     if _ot is not None and not (qty[UP] == 0 and qty[DOWN] == 0 and not fills and not pending):
+         _ot = None
++    # Offline explicit argument only. No environment or live caller enables this.
++    exact = research_offset is not None and not (qty[UP] or qty[DOWN] or fills or pending)
++    if exact:
++        if type(research_offset) is not int or research_offset not in (0, 1):
++            raise ValueError("research_offset must be 0 or 1")
++        if _ot is not None and research_offset > _ot:
++            return [], dict(tr, why="OFFSET_ABOVE_CAP")
++        target = T if _ot is None else open_touch_pair_max()
++        _ot = research_offset
+     if _ot is not None:
+         # OPENING TOUCH CAP (OPEN_TOUCH_TICKS_ENV; default unset: nothing here runs)
+-        shade = min(shade, _ot * TICK)
++        shade = _ot * TICK if exact else min(shade, _ot * TICK)
+         px = {s: _cent(b[s] - shade) for s in SIDES}
+-        _opm = open_touch_pair_max()
++        _opm = target if exact else open_touch_pair_max()
+         tr["open_touch"] = {"ticks": _ot, "pair_max": str(_opm), "bid_sum": str(b[UP] + b[DOWN]),
+                             "prices": {s: str(px[s]) for s in SIDES}}
+         if px[UP] + px[DOWN] + 2 * f > _opm:
+@@ -3294,7 +3330,9 @@
+             px = dict(_op[0])
+     rest = {sd: p for sd, _, p in own if p is not None}
+     kept = [s for s in SIDES if s in rest and rest[s] <= lim_px[s]]
+-    if _ot is not None:
++    if exact:
++        kept = [s for s in kept if rest[s] == px[s]]
++    elif _ot is not None:
+         kept = [s for s in kept if b[s] - rest[s] <= _ot * TICK]
+     # (2a) COMPLETION REPRICE (2026-12-13, C3 one-sided windows): once one leg has FILLED and the initial pair
+     # is not yet established, the light side is a completion: it is quoted at the best admissible maker price
+--- /dev/null
++++ b/tests/test_l5_research_open.py
+@@ -0,0 +1,73 @@
++"""Offline only. No transport. Amounts are Decimal USD. Pending fees are totals."""
++from decimal import Decimal as D
++from unittest import TestCase
++from unittest.mock import patch
++import os
++from src import l5_btc5m_winwin_seed as W
++from tests.test_l5_btc5m_campaign_f_1500 import STEPS
++
++def opening(offset,ask='.44',bid='.40',fee='0',held='0',limits=None):
++    return W.propose_set(qty=dict(UP=D(held),DOWN=D(0)),cost=dict(UP=D(held)*D(bid),DOWN=D(0)),
++        pending=[],fills=[],book=dict(bid=bid,ask=ask),t_in_window_s=5,
++        cfg=dict(W.DEFAULTS,phased=W.PAIR_MODE,two_sided_open=D(1),maker_fee_per_share=D(fee)),
++        limits=limits,research_offset=offset)
++
++def assess(qty,cost,pending,side,price,maximum,fee_total,allowed,anchor,minimum=D('.01')):
++    """Evaluate a single proposed buy with an externally maintained high-water mark.
++    Re-run on every event. Never submit. Fee callback must cover fragmented fills.
++    No credit for speculative completion. Preserve half a positive high-water mark.
++    """
++    before=W.reserved(qty,cost,pending)
++    floor=min(before.values())
++    budget=max(anchor,floor)/2 if max(anchor,floor)>0 else floor
++    results=[]
++    for i in range(1,int(maximum/W.TICK)+1):
++        q=i*W.TICK
++        fee=fee_total(q,price)
++        leg=(side,q,price,fee)
++        if q<minimum or not allowed(pending+[leg]):
++            continue
++        after=W.reserved(qty,cost,pending)
++        delta=W.contrib(*leg)
++        low=min(after[s]+delta[s] for s in W.SIDES)
++        if low>=budget and (floor>0 or low>floor):
++            results.append((low,q))
++    return dict(best=max(results,default=None),first_positive=next((q for low,q in results if low>0),None),
++                max_surplus_qty=max((q for _,q in results),default=None))
++
++@patch.dict(os.environ,{W.OPEN_TOUCH_TICKS_ENV:'2'},clear=True)
++class Research(TestCase):
++    def test_exact(self):
++        for off,prices in [(0,['.40','.56']),(1,['.39','.55']),(None,['.38','.54'])]:
++            orders,_=opening(off)
++            self.assertEqual([o['price'] for o in orders],list(map(D,prices)))
++            self.assertTrue(all(o['post_only'] for o in orders))
++    def test_skips(self):
++        for off in [0,1]:
++            self.assertEqual(opening(off,'.41')[1]['why'],'OPEN_TOUCH_PAIR_ABOVE_MAX')
++        self.assertFalse(opening(0,fee='.01')[0])
++        self.assertFalse(opening(0,limits={'window_loss_usd':D('.01')})[0])
++    def test_partial_preserves_original(self):
++        for off in [0,1]:
++            self.assertEqual(opening(off,held='.25'),opening(None,held='.25'))
++    def test_no_touch_cap_does_not_raise_target(self):
++        del os.environ[W.OPEN_TOUCH_TICKS_ENV]
++        self.assertFalse(opening(1)[0])
++    def test_90_cent_and_fee(self):
++        args=[dict(UP=D('1.30'),DOWN=D('2.20')),dict(UP=D('.6'),DOWN=D('.75')),[],
++            'UP',D('.90'),D('.90'),lambda q,p:D('0'),lambda legs:True,D('0')]
++        self.assertEqual(assess(*args)['first_positive'],D('.51'))
++        args[6]=lambda q,p:D('.01')
++        self.assertEqual(assess(*args)['first_positive'],D('.61'))
++        args[2]=[('DOWN',D('.10'),D('.50'),D('0'))]
++        self.assertIsNone(assess(*args)['first_positive'])
++    def test_surplus_and_refusal(self):
++        a=[dict(UP=D(1),DOWN=D(1)),dict(UP=D('.45'),DOWN=D('.45')),[],
++            'UP',D('.25'),D('.5'),lambda q,p:D(0),lambda legs:True,D('.10')]
++        self.assertEqual(assess(*a)['max_surplus_qty'],D('.20'))
++        a[7]=lambda legs:False
++        self.assertIsNone(assess(*a)['best'])
++    def test_independent_flat_snapshots(self):
++        rows=[(a,b) for t,b,a,*_ in STEPS if t<90]
++        self.assertEqual(len(rows),14)
++        self.assertEqual([sum(bool(opening(n,a,b)[0]) for a,b in rows) for n in (0,1,None)],[0,1,14])
+--- /dev/null
++++ b/tests/test_l5_wpr_fill_range.py
+@@ -0,0 +1,40 @@
++import unittest
++from decimal import Decimal as D
++from src import l5_btc5m_winwin_seed as W
++
++def case(total='1.35', fee='0', pending=(), reverse=False):
++    a,b=('DOWN','UP') if reverse else ('UP','DOWN')
++    return dict(qty={a:D('1.30'),b:D('2.20')},cost={a:D('.60'),b:D(total)-D('.60')},
++                pending=pending,side=a,px=D('.90'),fee=D(fee),min_qty=D('.01'))
++
++class FillRange(unittest.TestCase):
++    def test_strict_profit_boundaries(self):
++        for kw in [case(),case(reverse=True),case('1.39'),case('1.486'),case(fee='.01'),
++                   case(pending=[('DOWN',D('.10'),D('.30'),D('0'))])]:
++            tr=W.wpr_fill_range(**kw,amount=D('.90'))
++            possible=[]
++            for i in range(1,91):
++                q=D(i)/100
++                side=kw['side']
++                qty=kw['qty'].copy()
++                cost=kw['cost'].copy()
++                qty[side]+=q
++                cost[side]+=q*(kw['px']+kw['fee'])
++                if W.wpr_worst(qty,cost,kw['pending'])>0:
++                    possible.append(q)
++            assert tr['first_positive_qty']==(str(min(possible).quantize(D('.01'))) if possible else None)
++            assert tr['win_win_if_filled']==(D('.90') in possible)
++    
++    def test_real_risk_resize(self):
++        kw=case()
++        for k in ('side','px','min_qty'):
++            kw.pop(k)
++        for cap, floor in [('.40','-.01'),('.50','0'),('.51','.001'),('.90','.04')]:
++            orders, tr=W._wpr_lot_complement(**kw,want=[],book=dict(bid='.90',ask='.91'),
++                cfg=dict(W.DEFAULTS,add_qty=D('.5'),min_qty=D('.01')),
++                open_lots={'DOWN':[(D('.9'),D('.15'))]},fits=lambda orders: orders[0]['qty']<=D(cap),
++                ceiling=D('.98'),slots_free=1)
++            t=tr['whole_position_rebalance']
++            assert orders[0]['qty']==D(t['qty'])==D(cap)
++            assert D(t['worst_after'])==D(floor)
++            assert t['win_win_if_filled']==(D(floor)>0)
