@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 15:45Z) — Campaign F COMPLETE, lane DISARMED
+
+- F (15:00–15:30Z, lane 2e76f9333, settings 3630594b): **−$0.1636** on the venue/publisher day result (+0.0356 → −0.128), which equals the sum of the six window results: 1500 +0.0494, 1505 +0.047, 1510 −0.005, 1515 −0.125 (stranded), 1520 −0.145 (stranded), 1525 +0.015. E+F = +0.0269.
+- Disarm deploy SUCCESS on 2e76f9333 at 15:32Z; watchdog 0 open orders, nothing submitted after 15:30. No rearm.
+- Forensics (offline, `l5_durable/ww5_1500/forensics/REPORT.md`): in 1515/1520/1525 a taker completion inside the existing limits was available at the first check after the opening fill and was refused as WAIT_TRIGGER (wait 30 s / move 20 ticks not met; lock-in 0.00 not met). 1520 also lost its cross while waiting about 4 s for the cancel to confirm. 1500 waited under the same conditions and then got a 0.89 maker pair, so the logged state does not separate 1500 from the failures.
+- **OWNER DECISION PENDING:** which default-off candidate change to build: (a) cross immediately when the plan fits the existing limits, (b) re-check immediately after a confirmed cancel, or (c) both as separate switches. No campaign until reviewed. No limit changes proposed.
+
 ## Update (2026-12-20 02:56Z)
 
 - Package prepared (not applied): lane 2e76f9333b5333f6b2f7bcc92b030aad2125e6dd (signed), shared service c1b19c264b6b5a39ccd2fa528b234cd2088078e5 unchanged. Campaigns btc5m-ww4-20261220-0330z and -0430z, 6 windows each. Vars identical to the 0030 package except campaign-scoped keys plus L5_BTC5M_ORDER_READ_RETRY=ON and L5_BTC5M_FB_LOCKIN_TRIGGER=0.00. Admission PASS at 1.8501; readiness READY at window start.
