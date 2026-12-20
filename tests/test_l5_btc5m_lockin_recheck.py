@@ -16,7 +16,8 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
              heavy=".29", race="0", age="0", terminal=True, read_ok=True,
              sync=True, depth="400", spent="0", grant=True, reverse=False,
              pct=None, prior=False, minimum=".01", working="0",
-             per_contract=".08", risk_fault=None, split=True, wait=30):
+             per_contract=".08", risk_fault=None, split=True, wait=30,
+             recorded=None):
     cfg = dict(seed_open_recovery=True, pair_ceiling=D("1.15"),
                fallback_pair_cap=D("1.15"), fallback_max_loss_usd=D(".04"),
                fee_coef_floor=D(".11"), fb_move_ticks=20, fb_wait_s=wait,
@@ -62,6 +63,14 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
     if prior:
         rows["attempt"] = dict(reason=X.TAKER_OPEN_COMPLETE_REASON, side=light,
                                state=X.CANCELLED, filled_qty="0", mh_fallback={"attempt": 1})
+    when = "28"
+    if recorded:
+        when, initial, refreshed, *timing = recorded
+        ex._step_book = dict(initial)
+        ex.book_reread_fn.return_value = dict(refreshed)
+        fill_time, ref = timing or ("15.9", ".59")
+        rows["a"]["mh_first_fill_t"] = fill_time
+        rows["b"].update(price=".54", ww_ref_bid=ref)
     ex._ledger = {"orders": rows}
     ex._taker_open_rows.return_value = list(rows.items())
     ex.live_orders.side_effect = lambda: [r for r in rows.values() if r["state"] in X.OPEN]
@@ -69,7 +78,7 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
     def inventory(market):
         q = D(rows["b"]["filled_qty"])
         return {h: dict(qty=D(".5"), cost=D(heavy)*D(".5")),
-                light: dict(qty=q, cost=q*D(".60"))}
+                light: dict(qty=q, cost=q*D(rows["b"]["price"]))}
 
     def state(market):
         inv = inventory(market)
@@ -89,7 +98,7 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
     with patch.dict(os.environ, env, clear=True), patch.object(
             X, "ww_open_taker_cfg", return_value=cfg), patch.object(
             X.RESV, "aggregate", return_value=dict(ok=True, usd=D("0"))):
-        trace = X.Btc5mExecutor._mh_fallback_step(ex, "fixture", None, "28", report)
+        trace = X.Btc5mExecutor._mh_fallback_step(ex, "fixture", None, when, report)
     return trace, ex
 
 
