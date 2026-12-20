@@ -1444,3 +1444,8 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Admission PASS at 2.0126; readiness true.
 - Approval deadline for C: 06:30Z (arming starts by 06:40, armed confirmed by 06:50).
 - D requires C reconciled, arming by 07:40, and armed confirmed by 07:50.
+
+## 2026-12-20 C/D approved (owner, 05:38Z)
+- Hashes approved: C 39372f34…, D b0b657a6….
+- C 06:00Z was skipped because approval arrived after the arming deadline.
+- D 07:00–07:30Z: settings deployed disarmed at 05:39Z, watchdog expiry 07:30Z. Arming will start by 06:40Z after preflight.
