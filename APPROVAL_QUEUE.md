@@ -1,5 +1,9 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 23:45Z) — no change; lane DISARMED
+- Watchdog 23:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
+- Open items unchanged from 22:45Z: three unsigned research commits need re-signing; recorder redeploy needs owner confirmation. No approval item pending.
+
 ## Update (2026-12-20 22:45Z) — Campaign F reconciled; corrected replay; lane DISARMED
 - Watchdog 22:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
 - Campaign F settled per the executor ledger: -$0.1636. Four completed windows +$0.1064; two stranded openings -$0.27. Independent account-statement check outstanding.
