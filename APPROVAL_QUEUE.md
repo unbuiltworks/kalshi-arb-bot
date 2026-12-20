@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 01:45Z)
+
+- Offline fixes pushed on dev/l5-btc5m-firstfill-fix: 9cd097834 (code; regression run here) and 2e76f9333 (report only). Both signed. Targeted 17/17 pass (re-verified); full regression 45 names = baseline.
+- L5_BTC5M_ORDER_READ_RETRY=ON (default off): bounded read-only retry of the post-submit order read (0.25/0.5/1.0 s); the same failure hit 4 of 6 windows, fills always booked on the next read.
+- L5_BTC5M_FB_LOCKIN_TRIGGER=0.00 (default off): existing fallback may fire at break-even or better before its timer; caps/allowance/deadline unchanged. Only 0050 would have changed.
+- Findings: dynamic_sizing never active; the opening is gated 30-50 s per window by the previous window's settlement booking (safety gate, not changed).
+- PENDING OWNER: approve deploying lane 2e76f9333 disarmed with both flags + the earlier taker firing, then campaign times. Production disarmed on de1997b.
+
 ## Update (2026-12-20 01:20Z)
 
 - OWNER APPROVED: campaigns A 00:30Z / B 01:30Z on lane de1997b + publisher c1b19c2. A armed 00:10Z (preflight ARM_OK), ran 00:30-01:00Z; lane self-disarmed at expiry 01:00:10Z, disarm vars applied; watchdog 0 open orders, nothing submitted after expiry.
