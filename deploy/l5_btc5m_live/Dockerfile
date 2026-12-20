@@ -72,6 +72,7 @@ COPY src/l5_order_registry_server.py src/l5_order_registry_server.py
 COPY src/l5_persistent_mode.py src/l5_persistent_mode.py
 COPY src/l5_btc5m_execution.py src/l5_btc5m_execution.py
 COPY src/l5_btc5m_hard_expiry.py src/l5_btc5m_hard_expiry.py
+COPY src/l5_btc5m_runtime_arm.py src/l5_btc5m_runtime_arm.py
 COPY src/l5_btc5m_boundary_stop.py src/l5_btc5m_boundary_stop.py
 # stop-after-window request carried by the watchdog's record: the request
 # format (identical file on the watchdog's line) and the lane's durable

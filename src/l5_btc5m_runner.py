@@ -51,6 +51,7 @@ from src import l5_behaviour_probe as PROBE
 from src import l5_btc5m_execution as X
 from src import l5_btc5m_winwin_seed as WWS
 from src import l5_persistent_mode as PMODE
+from src import l5_btc5m_runtime_arm as RTARM
 from src import l5_shared_reservation as RESV
 from src import l5_account_canonical as CANON
 from src import l5_account_snapshot as SNAP
@@ -3337,7 +3338,7 @@ def fills_document(ex: "X.Btc5mExecutor") -> Dict[str, Any]:
                        for c, r in sorted(rows.items())]}
 
 
-def serve_fills(ex: "X.Btc5mExecutor", port: int):
+def serve_fills(ex: "X.Btc5mExecutor", port: int, runtime_arm: Any = None):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     class H(BaseHTTPRequestHandler):
@@ -3472,9 +3473,117 @@ def serve_fills(ex: "X.Btc5mExecutor", port: int):
 
         def log_message(self, *a) -> None:
             return
+    if runtime_arm is not None:
+        #: RUNTIME ARM (L5_BTC5M_RUNTIME_ARM=ON only; see
+        #: src/l5_btc5m_runtime_arm.py). Off, no POST handler exists and
+        #: the server is exactly as before.
+        _GET = H
+
+        class H(_GET):                                     # type: ignore
+            def do_POST(self) -> None:                         # noqa: N802
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    n = -1
+                if n < 0 or n > RTARM.MAX_BODY:
+                    code, doc = 413, {"accepted": False,
+                                      "reason": "BODY_TOO_LARGE"}
+                    runtime_arm.emit("L5_BTC5M_RUNTIME_ARM_REFUSED", {
+                        "stage": "AUTH", "reason": "BODY_TOO_LARGE"})
+                else:
+                    code, doc = RTARM.http_post(
+                        runtime_arm, self.path, self.rfile.read(n),
+                        peer=self.client_address[0])
+                body = json.dumps(doc, default=str).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
     httpd = ThreadingHTTPServer(("0.0.0.0", int(port)), H)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd
+
+
+def runtime_arm_tick(rt: Any, now: dt.datetime) -> None:
+    """Main loop, every iteration (runtime arm ON only). The ONLY place a
+    runtime disarm writes durable state, so the state file keeps one
+    writer; and any stored state other than ARMED reverts the overlay
+    (expiry, halt, stop, disarm). Never re-arms."""
+    if not (rt.overlay_active or rt.disarm_requested):
+        return
+    st = PMODE.read_state()
+    if rt.disarm_requested and st.get("ok") \
+            and st.get("state") == PMODE.ARMED:
+        w = PMODE.write_state(PMODE.MONITOR, why="RUNTIME_DISARM", now=now)
+        emit("L5_BTC5M_DISARMED_STATE", {
+            "from": PMODE.ARMED, "to": PMODE.MONITOR,
+            "why": "RUNTIME_DISARM", "written": bool(w.get("ok")),
+            "note": "re-arming needs a new token and every gate"})
+        st = PMODE.read_state()
+    if rt.overlay_active and not (st.get("ok")
+                                  and st.get("state") == PMODE.ARMED):
+        RTARM.disarm_overlay(os.environ)
+        rt.overlay_active = False
+        emit("L5_BTC5M_RUNTIME_OVERLAY_REVERTED", {
+            "state": st.get("state") or st.get("reason"),
+            "utc": now.isoformat()})
+
+
+def runtime_arm_service(rt: Any, *, ex: Any, plan: Mapping[str, Any],
+                        wait_s: float = 15.0) -> Optional[Dict[str, Any]]:
+    """Run a queued, authenticated runtime arm through every boot gate,
+    then wait. Called only from the main loop while the gate refuses."""
+    req = rt.take()
+    res = None
+    if req is not None:
+        from src import l5_btc5m_readiness as READY
+        first = plan["markets"][0] if plan.get("markets") else None
+        now_f = lambda: dt.datetime.now(UTC)                   # noqa: E731
+
+        def _hd() -> Mapping[str, Any]:
+            _pnow = now_f()
+            return prearm_headroom_gate(
+                url=(os.getenv(RISK_URL_ENV) or "").strip(), now=_pnow,
+                **({"own_pending": (
+                    lambda: own_pending_reserve_context(ex, _pnow))}
+                   if RALLOW.own_settled_lag_on() else {}))
+        try:
+            if first is None:
+                raise ValueError("NO_PLANNED_WINDOW")
+            res = RTARM.run_ceremony(
+                claims=req["claims"], now=now_f, env=os.environ, emit=emit,
+                read_state=PMODE.read_state,
+                write_monitor=lambda why: PMODE.write_state(
+                    PMODE.MONITOR, why=why, now=now_f()),
+                stop_requested=BSTOP.requested,
+                watchdog_gate=lambda w: prearm_watchdog_gate(
+                    lambda: shared_halt(
+                        (os.getenv(HALT_URL_ENV) or "").strip()), wait_s=w),
+                headroom_on=prearm_headroom_gate_on,
+                headroom_gate=_hd,
+                enter_armed=lambda: PMODE.enter_armed(
+                    raw_campaign=os.getenv(AUTH.CAMPAIGN_APPROVAL_ENV),
+                    first_window_utc=window_start(first),
+                    not_after_utc=(os.getenv(X.NOT_AFTER_ENV) or "").strip(),
+                    now=now_f()),
+                readiness=lambda: READY.evaluate(
+                    market=first, now=now_f(), executor=ex,
+                    require_armed_state=True),
+                watchdog_wait_s=prearm_wait_s())
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            RTARM.disarm_overlay(os.environ)
+            res = {"armed": False, "stage": "ERROR",
+                   "reason": "ERROR:%s" % type(exc).__name__}
+            emit("L5_BTC5M_RUNTIME_ARM_REFUSED", res)
+        rt.overlay_active = bool(res.get("armed"))
+        rt.finish(req, res)
+        if res.get("armed"):
+            return res
+    rt.wait(wait_s)
+    return res
 
 
 # ----------------------------------------------- the one arming boundary
@@ -8399,8 +8508,15 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     #: L5_ACCOUNT_AGGREGATE_RESERVATION=1; off, it is never called.
     ex.account_aggregate = account_aggregate
     port = (os.getenv(FILLS_PORT_ENV) or "").strip()
+    #: RUNTIME ARM broker (L5_BTC5M_RUNTIME_ARM=ON only; None otherwise)
+    _rt = (RTARM.Broker(ledger=RTARM.UsedLedger(
+        os.path.join(root, RTARM.LEDGER_NAME)), emit=emit)
+        if RTARM.enabled() else None)
     if port:
-        serve_fills(ex, int(port))
+        if _rt is None:
+            serve_fills(ex, int(port))
+        else:
+            serve_fills(ex, int(port), runtime_arm=_rt)
     #: THE FEED FOR THIS LANE'S ASSET. One Reference polls one index
     #: series; the asset and its index symbol come from the one registry
     #: table, together, because an index that did not belong to the asset
@@ -8776,6 +8892,20 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         if not resident_when_disarmed():
             return 0
         _prearm_refused = True
+    #: RUNTIME ARM STANDBY (switch ON and staged env-disarmed only): this
+    #: boot runs no ceremony and writes no ARMED; the lane waits in
+    #: MONITOR for an authenticated token, and every gate below runs then.
+    _rt_standby = bool(
+        _rt is not None and RTARM.env_disarmed()
+        and (os.getenv(PMODE.ENVELOPE_ENV) or "").strip()
+        and plan["markets"] and not _prearm_refused)
+    if _rt_standby:
+        _rt.standby = True
+        emit("L5_BTC5M_RUNTIME_ARM_STANDBY", {
+            "first_window": plan["markets"][0], "latch_written": False,
+            "serving_registry": bool(port),
+            "utc": dt.datetime.now(UTC).isoformat()})
+        _prearm_refused = True
     if (os.getenv(PMODE.ENVELOPE_ENV) or "").strip() and plan["markets"] \
             and not _prearm_refused:
         #: PRE-ARM WATCHDOG GATE: see `prearm_watchdog_gate`. A refusal
@@ -8907,6 +9037,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         _bstop_done = False
         while True:
             now_ = dt.datetime.now(UTC)
+            if _rt is not None:
+                runtime_arm_tick(_rt, now_)
             #: WINDOW-BOUNDARY STOP, read BETWEEN windows and before any
             #: gate could offer the next one. Default off: `requested()`
             #: is None and this is two no-ops. Acted on once; afterwards
@@ -9000,7 +9132,10 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                                   "read this lane's registry; an expired "
                                   "envelope is not permission to trade"),
                           "utc": now_.isoformat()})
-                time.sleep(15.0)
+                if _rt is None:
+                    time.sleep(15.0)
+                else:
+                    runtime_arm_service(_rt, ex=ex, plan=plan)
                 continue
             #: THE WATCHDOG'S HAND, TURNED INTO A DURABLE LATCH.
             #:
