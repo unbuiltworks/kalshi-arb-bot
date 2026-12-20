@@ -3213,7 +3213,7 @@ def dynamic_completion_price(*, side, book, heavy_avg, fee, cap, t, rest=None, r
 
 
 def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=None, limits=None, own=None,
-                losscap=None, p_up=None, p_age_s=None, own_age=None):
+                losscap=None, p_up=None, p_age_s=None, own_age=None, research_offset=None):
     """TWO-SIDED PAIR policy: (list of orders, at most one per side; trace). `pending` = every outstanding
     order NOT of this mode's set; `own` = this mode's resting set [(side, q_left, px)], re-proposed each step.
     PATIENCE: an own resting bid keeps its price while it is still at or below the side's bid, the pair target
@@ -3275,11 +3275,20 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
     _ot = open_touch_ticks()
     if _ot is not None and not (qty[UP] == 0 and qty[DOWN] == 0 and not fills and not pending):
         _ot = None
+    # Offline explicit argument only. No environment or live caller enables this.
+    exact = research_offset is not None and not (qty[UP] or qty[DOWN] or fills or pending)
+    if exact:
+        if type(research_offset) is not int or research_offset not in (0, 1):
+            raise ValueError("research_offset must be 0 or 1")
+        if _ot is not None and research_offset > _ot:
+            return [], dict(tr, why="OFFSET_ABOVE_CAP")
+        target = T if _ot is None else open_touch_pair_max()
+        _ot = research_offset
     if _ot is not None:
         # OPENING TOUCH CAP (OPEN_TOUCH_TICKS_ENV; default unset: nothing here runs)
-        shade = min(shade, _ot * TICK)
+        shade = _ot * TICK if exact else min(shade, _ot * TICK)
         px = {s: _cent(b[s] - shade) for s in SIDES}
-        _opm = open_touch_pair_max()
+        _opm = target if exact else open_touch_pair_max()
         tr["open_touch"] = {"ticks": _ot, "pair_max": str(_opm), "bid_sum": str(b[UP] + b[DOWN]),
                             "prices": {s: str(px[s]) for s in SIDES}}
         if px[UP] + px[DOWN] + 2 * f > _opm:
@@ -3321,7 +3330,9 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
             px = dict(_op[0])
     rest = {sd: p for sd, _, p in own if p is not None}
     kept = [s for s in SIDES if s in rest and rest[s] <= lim_px[s]]
-    if _ot is not None:
+    if exact:
+        kept = [s for s in kept if rest[s] == px[s]]
+    elif _ot is not None:
         kept = [s for s in kept if b[s] - rest[s] <= _ot * TICK]
     # (2a) COMPLETION REPRICE (2026-12-13, C3 one-sided windows): once one leg has FILLED and the initial pair
     # is not yet established, the light side is a completion: it is quoted at the best admissible maker price
