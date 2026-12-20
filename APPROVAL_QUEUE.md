@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 01:20Z)
+
+- OWNER APPROVED: campaigns A 00:30Z / B 01:30Z on lane de1997b + publisher c1b19c2. A armed 00:10Z (preflight ARM_OK), ran 00:30-01:00Z; lane self-disarmed at expiry 01:00:10Z, disarm vars applied; watchdog 0 open orders, nothing submitted after expiry.
+- Campaign A venue-confirmed fills per window (arithmetic on own-index outcomes, only 0030 venue-verified; NOT realized until credited): 0030 +0.004, 0035 +0.010, 0040 +0.0175, 0045 -0.0139, 0050 -0.325 (stranded UP-only), 0055 -0.010. Total about -0.317. Fees 0.03.
+- Issues: 0030 fallback order ORDER_READ_FAILED:HTTPError -> ledger halted for the window; 0050 opening stranded one-sided.
+- Campaign B SKIPPED by owner decision (01:30Z).
+- Offline fix underway on dev/l5-btc5m-firstfill-fix (from de1997b): stranded-opening recovery, first-fill trigger, order-read retry. No deploy/arm/taker/limit change without separate approval.
+
 ## Update (2026-12-19 23:50Z)
 
 - OWNER APPROVED (chat): lane de1997b, publisher c1b19c2, ceiling 102 -> 104, campaigns A 22:30Z and B 23:00Z (conditional).
