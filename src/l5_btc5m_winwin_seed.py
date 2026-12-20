@@ -1749,6 +1749,88 @@ def _filled_above(qty, cost, rungs, fee):
     return q2, c2
 
 
+#: Default OFF. A separate acquisition experiment for the live seed ladder.
+CAUSAL_LADDER_ENV = "L5_BTC5M_CAUSAL_LADDER"
+
+
+def causal_ladder_on(env=None):
+    e = os.environ if env is None else env
+    return wholepos_sizing_on(e) and e.get(CAUSAL_LADDER_ENV) == "ON"
+
+
+def causal_ladder(*, rungs, keep, fits, qty, cost, pending, book, cfg, fee, ceiling, stale_s):
+    """Limit the existing ladder to acquisition justified by confirmed holdings.
+
+    Other rungs are outstanding, not filled inventory, even when a lower bid
+    is reached. Reserve them at their worst. A rung entirely inside the
+    remaining filled gap is an ordinary complement. A mixed/excess rung
+    must pass the existing marginal economics check as a full order; if
+    not, retain only the portion covered by the remaining gap, if tradable.
+    Never increase a price, quantity or slot count. Existing gates still
+    decide every retained order, including complements. This is a
+    counterfactual order-admission rule, not a fill or profit prediction.
+    """
+    if not fits(list(keep)):
+        return [], [{"why": "KEPT_SET_DOES_NOT_FIT"}]
+    # pending excludes the replaced set. Keep and previously admitted rungs
+    # are still exposed; surplus_pending includes cancel-in-flight orders.
+    pend = list(pending or [])
+    pend += [(w["side"], w["qty"], w["price"], w["qty"] * fee) for w in keep]
+    chosen, details = [], []
+    for w in rungs:
+        side, q, px = w["side"], w["qty"], w["price"]
+        other = DOWN if side == UP else UP
+        outstanding = surplus_pending(pend) if wholepos_surplus_on() else pend
+        same_side = sum((q_ for s_, q_, _, _ in outstanding if s_ == side), ZERO)
+        gap = _q(max(ZERO, qty[other] - qty[side] - same_side))
+        covered = min(gap, q)
+        d = {"side": side, "price": str(px), "qty_before": str(q),
+             "confirmed_gap_free": str(gap), "covered_qty": str(covered)}
+        def admit(size):
+            if size <= gap:
+                return True, "FILLED_GAP"
+            return wholepos_add_ok(qty=qty, cost=cost, pending=outstanding,
+                side=side, px=px, q=size, fee=fee, book=book, fits=fits,
+                ceiling=ceiling, stale_s=stale_s, others=list(keep) + chosen)
+
+        ok, why = admit(q)
+        size = q if ok else ZERO
+        if not ok and wholepos_surplus_on():
+            # Reuse the configured surplus floor. When the full clip is
+            # unaffordable, try the exact quantity the remaining budget can
+            # fund without requiring a second fill. No new loss allowance.
+            prm = surplus_params()
+            w0 = wpr_worst(qty, cost, outstanding)
+            if prm != INVALID and w0 > ZERO:
+                anchor = max(w0, SURPLUS_STATE.get("anchor") or w0)
+                lim = bound_limits(SURPLUS_STATE["limits"])
+                fl = max(anchor * (ONE - prm["surplus_frac"]), prm["retain_floor_usd"],
+                         -min(lim["window_loss_usd"], lim["unmatched_usd"]))
+                funded = min(q, max_qty(side, px, fee, reserved(qty, cost, outstanding), fl))
+                if cfg["min_qty"] <= funded < q:
+                    ok_f, why_f = admit(funded)
+                    if ok_f:
+                        size = funded
+                        why = "RESIZED:" + why_f
+        if size < cfg["min_qty"]:
+            # Preserve a tradable risk-reducing portion, even if the
+            # speculative tail is unaffordable or cannot be justified.
+            if covered < cfg["min_qty"]:
+                details.append(dict(d, why=why, qty_after="0"))
+                continue
+            size = covered
+            why = "GAP_ONLY:" + why
+        leg = w if size == q else dict(w, qty=size)
+        leg = dict(leg, **{"class": "COMPLEMENT" if size <= gap else "NEW_EXPOSURE"})
+        if not fits(list(keep) + chosen + [leg]):
+            details.append(dict(d, why="SET_DOES_NOT_FIT", qty_after="0"))
+            continue
+        details.append(dict(d, why=why, qty_after=str(leg["qty"])))
+        chosen.append(leg)
+        pend.append((side, leg["qty"], px, leg["qty"] * fee))
+    return chosen, details
+
+
 def _wholepos_ladder(*, rungs, build, keep, base, fits, qty, cost, pending, book, cfg, fee, c, unmatched, lo_n, hi_n,
                      tr, xc=None, stale_s=None):
     """The cheap ladder under WHOLEPOS_SIZING_ENV: the same rung prices and slots; the top rung takes the
@@ -1781,7 +1863,7 @@ def _wholepos_ladder(*, rungs, build, keep, base, fits, qty, cost, pending, book
         for w in rs:
             straddle = used < unmatched           # part of this rung still pairs an unmatched lot: kept at clip
             used += w["qty"]
-            if w.get("class") == "NEW_EXPOSURE" and not straddle:
+            if not causal_ladder_on() and w.get("class") == "NEW_EXPOSURE" and not straddle:
                 q2_, c2_ = _filled_above(qty, cost, kept_r, fee)
                 ok_, why_ = wholepos_add_ok(qty=q2_, cost=c2_, pending=pend,
                     side=c, px=w["price"], q=w["qty"], fee=fee, book=book, fits=fits, ceiling=ceil_,
@@ -1820,7 +1902,7 @@ def _wholepos_ladder(*, rungs, build, keep, base, fits, qty, cost, pending, book
                     for w in kept_r[1:]:
                         straddle2 = used2 < unmatched
                         used2 += w["qty"]
-                        if not straddle2:
+                        if not causal_ladder_on() and not straddle2:
                             q2_, c2_ = _filled_above(qty, cost, [top2] + rest_, fee)
                             ok2_, why2_ = wholepos_add_ok(qty=q2_, cost=c2_, pending=pend,
                                 side=c, px=w["price"], q=w["qty"], fee=fee, book=book, fits=fits, ceiling=ceil_,
@@ -1835,6 +1917,16 @@ def _wholepos_ladder(*, rungs, build, keep, base, fits, qty, cost, pending, book
                     doc["top_qty"] = str(got * TICK)
                 else:
                     doc["top_qty_why"] = "DOES_NOT_FIT"
+        if causal_ladder_on():
+            # Audit the final sized rungs, including a top-rung enlargement.
+            # Do not fall back to unaudited ladder orders if all are refused.
+            kept_r, doc["causal_ladder"] = causal_ladder(
+                rungs=kept_r, keep=keep, fits=fits, qty=qty, cost=cost,
+                pending=pending, book=book, cfg=cfg, fee=fee,
+                ceiling=ceil_, stale_s=stale_s)
+            if not kept_r:
+                tr.update(why="NO_CAUSAL_RUNG_ADMITTED", wholepos_sizing=doc)
+                return (keep if fits(keep) else []), tr
         res = keep + kept_r
         if not kept_r:
             tr.update(why="NO_RUNG_ADMITTED", wholepos_sizing=doc)
