@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 18:45Z) — stranded-opening findings; owner decision pending; lane DISARMED
+
+- Two-sided accumulation audit (`l5_durable/acc2s/`): whole-cycle loss −$0.0135 (the isolated −$0.114 overstated it). No change supported.
+- Stranded openings (00:50 −0.325, 15:15 −0.125, 15:20 −0.145; −$0.595) are the bottleneck. In 15:15 and 15:20 the missing side never got cheaper than at the first check (0.79→≥0.82, 0.72→≥0.77), and the held side went to about 0.01–0.02. The averaging-down restriction (`l5_btc5m_controller.py`, stop_adding_below_cost / heavy_underdog) blocked adds that would have deepened both losses.
+- Immediate full recovery (existing `L5_BTC5M_WW_OPEN_TAKER_WAIT_S`=0, no code) over 8 openings: net −$0.068; worst case capped at $0.04/window. Break-even stranding rate about 30% (observed 2/8 to 3/9). See `l5_durable/strand_decision/DECISION.md`.
+- **OWNER DECISION PENDING:** keep WAIT_S=30 (keep 15:00-style margins, accept the trending-market tail) or a bounded six-window measurement on approved release 2e76f9333 with WAIT_S=0. No new code; no limit changes. The frozen candidate 2e848c484 is unchanged.
+
 ## Update (2026-12-20 18:30Z) — final integrated candidate 2e848c484; causal ladder shows no economic effect; lane DISARMED
 
 - Signed integrated branch `dev/l5-btc5m-f1500-integrated`, head **2e848c484a7708e2057605bce2c3f24e3203d38c**. It adds the owner's boundary safeguards (venue minimum; no asym growth after causal admission; neither reachable in the approved config) and the session-level gap differential test. Full regression: 30319 passed; failures are the 45-name baseline only.
