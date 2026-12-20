@@ -12568,6 +12568,10 @@ class Btc5mExecutor:
         #: WHOLE-POSITION SIZING (WW.WHOLEPOS_SIZING_ENV, default off: no extra argument, byte-identical call)
         _wpk = ({"pending": list(pend), "stale_s": _dec(str(self.params.stale_book_s))}
                 if WW.wholepos_sizing_on() else {})
+        #: CONTROLLED ASYMMETRIC ACCUMULATION (L5_BTC5M_ASYM_ACCUM, default unset: no extra argument)
+        from src import l5_btc5m_asym_accum as _AA
+        if _AA.mode() != "OFF":
+            _wpk = dict(_wpk, asym_ctx={"pending": list(pend), "limits": lims})
         committed = cost["UP"] + cost["DOWN"] + sum(
             (q * p + fe for _, q, p, fe in pend), ZERO)
 

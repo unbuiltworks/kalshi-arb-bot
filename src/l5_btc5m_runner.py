@@ -487,6 +487,21 @@ def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
         return {"winwin_dyn": {"error": type(exc).__name__}}
 
 
+def asym_accum_step_fields(rep: Any) -> Dict[str, Any]:
+    """CONTROLLED ASYMMETRIC ACCUMULATION trace (src/l5_btc5m_asym_accum.py) on the STEP line: reversal
+    counter, asymmetry ratio, floor/best before and after, sizing decision and reason. LOGGING ONLY. Present
+    only when the cheap ladder wrote `asym` (L5_BTC5M_ASYM_ACCUM set); otherwise the STEP record is
+    byte-identical. Never raises."""
+    try:
+        tr = rep.get("winwin") if isinstance(rep, Mapping) else None
+        cl = tr.get("cheap_ladder") if isinstance(tr, Mapping) else None
+        if not isinstance(cl, Mapping) or not isinstance(cl.get("asym"), Mapping):
+            return {}
+        return {"asym_accum": _sle_plain(cl.get("asym"))}
+    except Exception as exc:                            # noqa: BLE001
+        return {"asym_accum": {"error": type(exc).__name__}}
+
+
 def winwin_open_filter_step_fields(rep: Any) -> Dict[str, Any]:
     """OPENING FAST-MOVE FILTER trace on the STEP line. LOGGING ONLY.
     Present only when L5_BTC5M_OPEN_FASTMOVE_FILTER=ON (the executor then
@@ -7703,6 +7718,7 @@ class Session:
                     #: unless the two-sided Win-Win set step wrote them)
                     **winwin_set_step_fields(rep),
                     **winwin_dyn_step_fields(rep),
+                    **asym_accum_step_fields(rep),
                     **winwin_open_filter_step_fields(rep),
                     **exec_corrections_step_fields(rep),
                     #: PROFIT A/B/C arm, lock and accumulation traces
