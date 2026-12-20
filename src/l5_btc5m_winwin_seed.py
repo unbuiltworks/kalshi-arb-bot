@@ -970,6 +970,29 @@ def wpr_worst(qty, cost, pending):
     return min(reserved(qty, cost, pending).values())
 
 
+def wpr_fill_range(*, qty, cost, pending, side, px, fee, amount, min_qty):
+    """Conditional on fills at this price, with existing orders reserved.
+    No credit for a future reversal or unfilled orders. Never authorizes a buy.
+    """
+    base = reserved(qty, cost, pending)
+    delta = contrib(side, D("1"), px, fee)
+    after = {o: base[o] + amount * delta[o] for o in SIDES}
+    low, high = max(TICK, min_qty), amount
+    for o in SIDES:
+        if delta[o] > ZERO:
+            low = max(low, (-base[o] / delta[o] / TICK).to_integral_value(rounding="ROUND_FLOOR") * TICK + TICK)
+        elif delta[o] < ZERO:
+            high = min(high, (base[o] / -delta[o] / TICK).to_integral_value(rounding="ROUND_CEILING") * TICK - TICK)
+        elif base[o] <= ZERO:
+            high = ZERO
+    feasible = low <= high
+    return dict(if_filled={o: str(after[o]) for o in SIDES},
+                worst_after=str(min(after.values())), qty=str(amount),
+                win_win_if_filled=min(after.values()) > ZERO,
+                first_positive_qty=str(low) if feasible else None,
+                last_positive_qty=str(high) if feasible else None)
+
+
 def wpr_complement_qty(*, qty, cost, pending, side, px, fee, qty_max, min_qty):
     """(qty or None, trace): the 0.01-lot quantity <= qty_max of `side` at `px` (+`fee`/ct) maximising the
     worst outcome, only when that worst outcome is currently a loss and strictly improves. Pure."""
@@ -1607,6 +1630,10 @@ def _wpr_lot_complement(*, want, qty, cost, pending, book, cfg, fee, open_lots, 
         q_w = TICK * got
         out = build(q_w)
         tr["whole_position_rebalance"]["fit_reduced_qty"] = str(q_w)
+    # Report the final risk-admitted quantity, not the unconstrained optimum.
+    tr["whole_position_rebalance"].update(wpr_fill_range(
+        qty=qty, cost=cost, pending=pending, side=o, px=bid, fee=fee,
+        amount=q_w, min_qty=cfg["min_qty"]))
     tr.update(why="OK_WHOLE_POSITION_REBALANCE", price=str(bid), qty=str(q_w))
     return out, tr
 
