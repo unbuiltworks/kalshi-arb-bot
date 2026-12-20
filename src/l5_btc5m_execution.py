@@ -2316,6 +2316,20 @@ WW_OPEN_TAKER_CAP_MAX = D("1.20")
 WW_OPEN_TAKER_LOSS_MAX = D("0.10")
 
 
+def _opening_attempts(rows: List[Any], cfg: Mapping[str, Any]) -> int:
+    """Count persisted seed recovery orders even if a restart lost the tag."""
+    recoveries = [r for _, r in rows if r.get("reason") == TAKER_OPEN_COMPLETE_REASON]
+    tagged = max([int((r.get("mh_fallback") or {}).get("attempt") or 0)
+                  for r in recoveries] or [0])
+    # _place writes the order before _mh_fallback_step adds its attempt
+    # metadata. A terminal row without that metadata may still have traded.
+    if cfg.get("seed_open_recovery") and (
+            os.environ.get(FB_PROTECT_PCT_ENV) in ("25", "50", "75")
+            or os.environ.get(FB_LOCKIN_RECHECK_ENV) == "ON"):
+        return max(tagged, len(recoveries))
+    return tagged
+
+
 def ww_open_taker_cfg(env: Optional[Mapping[str, str]] = None) -> Any:
     """None unless the switch is exactly ON and M is off (M has its own
     fallback switch); "INVALID" when a parameter is missing or unreadable;
@@ -5400,10 +5414,7 @@ class Btc5mExecutor:
             dl = D(mcfg["fallback_deadline_s"])
         if t > dl:
             return False
-        attempts = max([int((r.get("mh_fallback") or {}).get("attempt") or 0)
-                        for _c, r in rows
-                        if r.get("reason") == TAKER_OPEN_COMPLETE_REASON]
-                       or [0])
+        attempts = _opening_attempts(rows, mcfg)
         return attempts < 1 + int(mcfg["fallback_retries"])
 
     def _open_patient_elapsed(self, market: str, light: Any,
@@ -8992,8 +9003,7 @@ class Btc5mExecutor:
                         isinstance(_sync, Mapping) and _sync.get("ok"))}
                 return res2
             return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
-        attempts = max([int((r.get("mh_fallback") or {}).get("attempt") or 0)
-                        for _c, r in fb] or [0])
+        attempts = _opening_attempts(fb, mcfg)
         t = _dec(t_in_window_s)
         if t is None or t < 0:
             return out("REFUSED:WINDOW_TIME_UNREADABLE")
@@ -9230,10 +9240,13 @@ class Btc5mExecutor:
                             or fcfg["max_open_loss_usd"] > D("0.04")
                             or _sp["working_light_qty"] != ZERO):
                         return {"ok": False, "why": "PROTECTION_LIMITS"}
+                    original_gap = gap
                     gap = (gap * protect_pct / 100).quantize(CENT, rounding=ROUND_DOWN)
                     if gap < self._mh_min_qty():
                         return {"ok": False, "why": "PROTECTION_BELOW_MIN"}
-                return TO.plan_light_partial(
+                    if original_gap - gap < self._mh_min_qty():
+                        return {"ok": False, "why": "PROTECTION_REMAINDER_BELOW_MIN"}
+                priced = TO.plan_light_partial(
                     book=bk, cfg=fcfg, light=lt, gap=gap, heavy_avg=_ha,
                     room_usd=room, coef=coef,
                     slip_ticks=taker_slippage_ticks(),
@@ -9242,6 +9255,15 @@ class Btc5mExecutor:
                     risk_ok=risk_ok, spent_usd=_sp["spent_usd"],
                     working_light_qty=_sp["working_light_qty"],
                     **_vrkw)
+                if protect_pct and priced.get("ok"):
+                    # Do not burn the sole attempt on a silently downsized
+                    # clip. Recalculate after fills before comparing sizes.
+                    if _dec(priced.get("qty")) != gap:
+                        return {"ok": False, "why": "PROTECTION_TARGET_UNAVAILABLE",
+                                "target_qty": str(gap), "available_qty": priced.get("qty")}
+                    priced["maker_residual_if_filled"] = str(original_gap - gap)
+                    priced["taker_attempts_after_send"] = mcfg["fallback_retries"] - attempts
+                return priced
             if protect_pct:
                 return {"ok": False, "why": "PROTECTION_NEEDS_PARTIAL_PLANNER"}
             return TO.plan_light(
