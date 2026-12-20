@@ -1488,3 +1488,10 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
   - Corrected opening pairs: B +0.140, 00:30 +0.015.
 - Candidate updated: dev/l5-btc5m-cand-rtarm-asym 8d7bdb983 (focused suites 114 passed).
 - Candidate 8d7bdb983 full regression: 30257 passed; the 45 failing names are identical to the baseline.
+
+## 2026-12-20 Campaigns E/F on 2e76f9333 (owner-approved; settings 59122a16… / 3630594b…)
+- E 14:00–14:30Z: 6 of 6 windows Win-Win, settlement arithmetic +0.1905. The publisher's booked day moved by the same +0.1905. Close clean.
+- F 15:00–15:30Z: staged and preflight passed at headroom 2.2031. Armed boot at 14:40:12Z.
+- Candidate review: final 3329892566 (regression on 8ee7023d9; the 45 failing names are identical to the baseline).
+  - Fixes: durable asym floor budget and single-process lock.
+  - Staged sequence is in analysis/l5/btc5m/RELEASE_REVIEW_8ee7023d9.md.
