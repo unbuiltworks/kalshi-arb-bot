@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 19:45Z) — research sizing delivered (default-off); WAIT_S=0 withdrawn; lane DISARMED
+- Watchdog 19:45Z: open_orders 0, no halt, all registries OK. Lane DISARMED since Campaign F (15:32Z). No live action taken.
+- Research branch `research/l5-btc5m-winwin-sizing` e92226f28 (signed): default-off worst-outcome completion quantity selection (owner $5 -> $5.75 -> $8 sequence exact) and opening worst-case sizing. Duplicate reserve removed (existing PCT 0.5 retention covers it; 0 reserve violations at every executor step). Full regression: no new failures vs the 45-name base (one disk-space test fails on frozen 2e848c484 too: environmental).
+- Opening cap = smaller exposure only (matched plain size reproduces 15:15/15:20 exactly). WAIT_S=0 recommendation WITHDRAWN (-0.0676 on 8 openings; -0.0439 at 15:00).
+- Pending owner decisions: none ready for approval. Next: independent-window replays, venue-settled evidence. Details: #259 comment 7893319374.
+
 ## Update (2026-12-20 18:45Z) — stranded-opening findings; owner decision pending; lane DISARMED
 
 - Two-sided accumulation audit (`l5_durable/acc2s/`): whole-cycle loss −$0.0135 (the isolated −$0.114 overstated it). No change supported.
