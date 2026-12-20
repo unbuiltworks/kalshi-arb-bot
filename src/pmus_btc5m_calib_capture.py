@@ -162,6 +162,7 @@ class Sink:
         self.refused = 0
         self.lock = threading.Lock()
         self._used: Optional[int] = None
+        self._retry_usage_at = 0.0
 
     def _usage(self) -> int:
         if self._used is None:
@@ -174,6 +175,13 @@ class Sink:
                 + "\n").encode()
         with self.lock:
             self.dir.mkdir(parents=True, exist_ok=True)
+            # External archival can free space without restarting this sink.
+            # Rate-limit rescans on the saturated hot path. Never delete files.
+            if self._usage() + len(line) > self.max_bytes:
+                tick = time.monotonic()
+                if tick >= self._retry_usage_at:
+                    self._used = None
+                    self._retry_usage_at = tick + 60
             if (self._usage() + len(line) > self.max_bytes
                     or self.free_fn(self.dir) < self.min_free):
                 self.refused += 1
