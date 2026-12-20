@@ -1621,6 +1621,9 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
                                  cfg=cfg, fee=fee, slots=slots, open_lots=open_lots, fits=fits, cl=cl, **kw)
     if asym_ctx is None:
         return out, tr
+    if causal_ladder_on():
+        # Later growth would bypass the confirmed-gap and surplus decision.
+        return out, dict(tr, asym={"on": False, "why": "CAUSAL_LADDER_NO_GROWTH"})
     from src import l5_btc5m_asym_accum as AA
     tr = dict(tr)
     try:
@@ -1797,6 +1800,7 @@ def causal_ladder(*, rungs, keep, fits, qty, cost, pending, book, cfg, fee, ceil
     decide every retained order, including complements. This is a
     counterfactual order-admission rule, not a fill or profit prediction.
     """
+    minimum = venue_min_qty(cfg, book)
     if not fits(list(keep)):
         return [], [{"why": "KEPT_SET_DOES_NOT_FIT"}]
     # pending excludes the replaced set. Keep and previously admitted rungs
@@ -1834,15 +1838,15 @@ def causal_ladder(*, rungs, keep, fits, qty, cost, pending, book, cfg, fee, ceil
                 fl = max(anchor * (ONE - prm["surplus_frac"]), prm["retain_floor_usd"],
                          -min(lim["window_loss_usd"], lim["unmatched_usd"]))
                 funded = min(q, max_qty(side, px, fee, reserved(qty, cost, outstanding), fl))
-                if cfg["min_qty"] <= funded < q:
+                if minimum <= funded < q:
                     ok_f, why_f = admit(funded)
                     if ok_f:
                         size = funded
                         why = "RESIZED:" + why_f
-        if size < cfg["min_qty"]:
+        if size < minimum:
             # Preserve a tradable risk-reducing portion, even if the
             # speculative tail is unaffordable or cannot be justified.
-            if covered < cfg["min_qty"]:
+            if covered < minimum:
                 details.append(dict(d, why=why, qty_after="0"))
                 continue
             size = covered
