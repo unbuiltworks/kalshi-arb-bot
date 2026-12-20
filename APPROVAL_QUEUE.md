@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 20:45Z) — queue-aware harness delivered; AT BID not included; lane DISARMED
+- Lane remains DISARMED; no live action, deployment or limit change.
+- Queue harness a8863cd93 (test-only; src = 855067fbb). Regression: no new failures (only the known low-disk environmental test).
+- Candidate for owner decision: 855067fbb with PROFIT_INTERVAL + EXTEND ON (independent windows +0.0832 vs +0.0505 sim, robust to queue alpha 0.5-2). Simulated only, not realized.
+- AT BID + selection + extension: worse (-0.0115 independent). Not proposed. Both-legs-at-bid needs a pair ceiling >= 0.99; the 0.98 ceiling is unchanged.
+- Needed: owner approval of an exact SHA for a bounded probe; settlement audit. Optional: free the recorder's calibration capture (ops change, not made).
+
 ## Update (2026-12-20 19:45Z) — research sizing delivered (default-off); WAIT_S=0 withdrawn; lane DISARMED
 - Watchdog 19:45Z: open_orders 0, no halt, all registries OK. Lane DISARMED since Campaign F (15:32Z). No live action taken.
 - Research branch `research/l5-btc5m-winwin-sizing` e92226f28 (signed): default-off worst-outcome completion quantity selection (owner $5 -> $5.75 -> $8 sequence exact) and opening worst-case sizing. Duplicate reserve removed (existing PCT 0.5 retention covers it; 0 reserve violations at every executor step). Full regression: no new failures vs the 45-name base (one disk-space test fails on frozen 2e848c484 too: environmental).
