@@ -1465,3 +1465,19 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
   - runtime-arm race tests on dev/l5-btc5m-runtime-arm (da6657ce7 plus follow-ups);
   - dynamic sizing and asymmetric accumulation on dev/l5-btc5m-dynsize-asym;
   - opening vs accumulation decomposition.
+
+## Overnight engineering (07:45Z), all offline, nothing deployed
+- dev/l5-btc5m-runtime-arm 4090f9586: runtime arming without redeploy, flag default OFF.
+  - 87 tests cover replay, concurrency, restart, expiry, halt races and disarm during arming.
+  - 3 race bugs found and fixed.
+- dev/l5-btc5m-dynsize-asym e1ab895bb:
+  - Dynamic sizing is inert by design: the seed path bypasses the sizer, and the sizer needs a forecast edge.
+  - New controlled asymmetric accumulation, default OFF, floor-gated within existing caps. 23 tests.
+- Candidate dev/l5-btc5m-cand-rtarm-asym fbc6544f4 = 2e76f9333 + both of the above. Full regression running.
+- Decomposition, Campaign B: openings +0.140, accumulation pairs +0.048, residual −0.026.
+  - The 00:30 campaign lost on one stranded opening.
+  - Lane session reports differ from the publisher's venue booking by 0.04 on 00:30 (publisher authoritative).
+
+## Next approval items
+1. Repeat of Campaign B on exact release 2e76f9333 (no code change). Settings staged disarmed after the owner returns. Approval needed ≥20 min before start.
+2. Candidate fbc6544f4 as a future release, both flags OFF initially. This is a separate approval: a new money-capable release.
