@@ -14,14 +14,18 @@ from src import l5_btc5m_taker_open as TO
 
 def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
              heavy=".29", race="0", age="0", terminal=True, read_ok=True,
-             sync=True, depth="400", spent="0", grant=True, reverse=False):
+             sync=True, depth="400", spent="0", grant=True, reverse=False,
+             pct=None, prior=False, minimum=".01", working="0",
+             per_contract=".08", risk_fault=None, split=True, wait=30):
     cfg = dict(seed_open_recovery=True, pair_ceiling=D("1.15"),
                fallback_pair_cap=D("1.15"), fallback_max_loss_usd=D(".04"),
-               fee_coef_floor=D(".11"), fb_move_ticks=20, fb_wait_s=30,
+               fee_coef_floor=D(".11"), fb_move_ticks=20, fb_wait_s=wait,
                fallback_deadline_s=210, fallback_retries=1)
-    env = {X.RESV_GROSS_LOSS_SPLIT_ENV: "ON", X.TAKER_SLIPPAGE_TICKS_ENV: "0",
+    env = {X.RESV_GROSS_LOSS_SPLIT_ENV: "ON" if split else "OFF", X.TAKER_SLIPPAGE_TICKS_ENV: "0",
            X.WW_OPEN_TAKER_FEE_ROUNDING_ENV: "VENUE",
-           TO.PER_CONTRACT_LOSS_ENV: "0.08", MH.FB_LOCKIN_TRIGGER_ENV: threshold}
+           TO.PER_CONTRACT_LOSS_ENV: per_contract, MH.FB_LOCKIN_TRIGGER_ENV: threshold}
+    if pct is not None:
+        env["L5_BTC5M_FB_PROTECT_PCT"] = pct
     if switch is not None:
         env["L5_BTC5M_FB_LOCKIN_RECHECK"] = switch
 
@@ -33,6 +37,7 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
     ex = Mock()
     ex._ww_preopen_bids = None
     ex.max_live_orders = 2
+    ex._mh_min_qty.return_value = D(minimum)
     ex._step_book = book(first, "400", "0")
     ex.book_reread_fn.return_value = book(fresh, depth, age)
     ex._winwin_limits.return_value = {}
@@ -43,9 +48,9 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
     ex._resv_after_withdraw = X.Btc5mExecutor._resv_after_withdraw.__get__(ex)
     ex._resv_sync_after_withdraw = X.Btc5mExecutor._resv_sync_after_withdraw.__get__(ex)
     ex.sync_reservation.return_value = {"ok": sync}
-    ex._recovery_spent.return_value = dict(spent_usd=D(spent), working_light_qty=D(0))
+    ex._recovery_spent.return_value = dict(spent_usd=D(spent), working_light_qty=D(working))
     ex._reservation_cap.return_value = (D(2), None)
-    ex._scaled_loss_fault.return_value = None
+    ex._scaled_loss_fault.return_value = risk_fault
     ex._resv_legs_fee.return_value = D(".01")
     ex._resv_replacing_total.side_effect = lambda usd, add, skip: usd+add
     ex._recovery_gross_cap.return_value = D(2)
@@ -54,6 +59,9 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
                       filled_qty=".5", mh_first_fill_t="27"),
             "b": dict(side=light, state=X.LIVE, reason=WW.REASON, open_pair=True,
                       qty=".5", price=".60", filled_qty="0")}
+    if prior:
+        rows["attempt"] = dict(reason=X.TAKER_OPEN_COMPLETE_REASON, side=light,
+                               state=X.CANCELLED, filled_qty="0", mh_fallback={"attempt": 1})
     ex._ledger = {"orders": rows}
     ex._taker_open_rows.return_value = list(rows.items())
     ex.live_orders.side_effect = lambda: [r for r in rows.values() if r["state"] in X.OPEN]
@@ -143,3 +151,66 @@ class TestRecheck(unittest.TestCase):
         trace, ex = exercise(first=".70", fresh=".71", threshold=".0226")
         self.assertEqual(trace["lockin_after_withdraw"]["why"], "EXACT_LOCKIN_NOT_MET")
         ex._place.assert_not_called()
+
+
+class TestPartialProtection(unittest.TestCase):
+    def test_residual_maker_on_both_sides(self):
+        for heavy, first, rev in [(".25", ".79", False), (".29", ".72", True)]:
+            for pct, size in [("25", ".12"), ("50", ".25"), ("75", ".37")]:
+                with self.subTest(heavy=heavy, pct=pct):
+                    trace, ex = exercise(heavy=heavy, first=first, fresh=first,
+                                         reverse=rev, pct=pct)
+                    self.assertTrue(trace["eval"].get("by_partial_protection"), trace)
+                    ex._place.assert_called_once()
+                    order = ex._place.call_args.args[1]
+                    h, light = ("UP", "DOWN") if rev else ("DOWN", "UP")
+                    self.assertEqual((order["side"], order["qty"]), (light, D(size)))
+                    self.assertFalse(trace["hold_maker"])
+                    # Conditional on that taker filling. The seed may propose a
+                    # residual maker, which is not assumed to have filled.
+                    fee = D(trace["plan"]["fee"])
+                    cfg = dict(WW.DEFAULTS, phased=D(2), two_sided_open=D(1), seed_qty=D(".5"))
+                    orders, _ = WW.propose_set(
+                        qty={h: D(".5"), light: D(size)},
+                        cost={h: D(heavy)/2, light: D(size)*D(first)+fee},
+                        pending=[], fills=[], book=ex._step_book, t_in_window_s=32, cfg=cfg)
+                    self.assertEqual(len(orders), 1)
+                    self.assertTrue(orders[0]["post_only"])
+                    self.assertEqual(orders[0]["side"], light)
+                    self.assertEqual(orders[0]["qty"], D(".5")-D(size))
+
+    def test_zero_fill_ledger_row_suppresses_repeat(self):
+        trace, ex = exercise(pct="50", first=".72", prior=True)
+        self.assertEqual(trace["outcome"], "WAITING_MAKER")
+        ex._cancel.assert_not_called()
+        ex._place.assert_not_called()
+
+    def test_partial_race_recomputes_fraction(self):
+        trace, ex = exercise(pct="50", first=".72", fresh=".71", race=".20")
+        self.assertEqual(ex._place.call_args.args[1]["qty"], D(".15"))
+        self.assertEqual(trace["protection_after_withdraw"]["qty"], "0.15")
+
+    def test_full_recovery_still_has_priority(self):
+        for args in (dict(threshold=".08"), dict(wait=0)):
+            trace, ex = exercise(pct="25", first=".72", fresh=".72", **args)
+            self.assertNotIn("by_partial_protection", trace["eval"])
+            self.assertEqual(ex._place.call_args.args[1]["qty"], D(".5"))
+
+    def test_invalid_mode_and_ineligible_never_cancel(self):
+        for args in (dict(pct="1"), dict(pct="100"), dict(pct="50.0"),
+                     dict(pct="25", minimum=".15"), dict(pct="50", working=".10"),
+                     dict(pct="75", risk_fault=("LIMIT",)), dict(pct="50", split=False),
+                     dict(pct="50", per_contract="bad"), dict(pct="50", spent=".04")):
+            with self.subTest(args=args):
+                _, ex = exercise(first=".72", **args)
+                ex._cancel.assert_not_called()
+                ex._place.assert_not_called()
+
+    def test_refuse_after_cancel(self):
+        for args in (dict(race=".50"), dict(fresh=".80"), dict(depth="0"),
+                     dict(age="NaN"), dict(age="99"), dict(read_ok=False),
+                     dict(sync=False), dict(terminal=False)):
+            with self.subTest(args=args):
+                trace, ex = exercise(first=".72", pct="50", **args)
+                ex._cancel.assert_called_once()
+                self.assertFalse(ex._place.called, trace)
