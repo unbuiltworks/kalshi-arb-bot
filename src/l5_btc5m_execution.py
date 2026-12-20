@@ -9322,7 +9322,10 @@ class Btc5mExecutor:
         if (mode in ("25", "50", "75") and not trig and not inv_on and not fb
                 and mcfg.get("seed_open_recovery") and self.size_scaled()
                 and resv_gross_loss_split_on() and TO.partial_recovery_on()
-                and q[lt] == ZERO and elapsed is not None and elapsed >= ZERO
+                and q[lt] == ZERO and elapsed is not None
+                # _mh_stamp rounds to tenths. A first observation at 16.97
+                # stores 17.0. Do not shift any deadline or normal timer.
+                and (elapsed >= ZERO or min(_ft) == t.quantize(D("0.1")))
                 and _dec(bk.get("age_s")) is not None and plan.get("ok")):
             candidate = price(int(mode))
             ev["partial_protection"] = {"pct": mode, "why": candidate.get("why")}
