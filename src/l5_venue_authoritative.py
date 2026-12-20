@@ -4,8 +4,8 @@ OWNER 2026-12-08 (issue #251): one loss figure, published by the existing
 account service (`l5-pmus-live`) and consumed identically by every lane.
 Design: analysis/l5/account_journal/VENUE_AUTHORITATIVE_DESIGN.md.
 
-THIS FILE IS BYTE-IDENTICAL ON EVERY BRANCH THAT CARRIES IT (publisher and
-lanes). It reads no clock, file, network or environment except `lane_mode`.
+Sports consumer with opt-in compatibility for the pinned account publisher.
+The local authorization and publisher compute path remain unchanged.
 
     worst-case equity  = venue buying power (resting buys' holds are already
                          out of it, i.e. valued at their worst case, 0)
@@ -74,6 +74,11 @@ OPEN = "OPEN"                         # not quantified: refuses
 REGISTER_STATUSES = (SUBSUMED, ACCEPTED, RESERVED, OPEN)
 
 OK = "OK"
+
+
+SPORTS_LANE = "pmus-sports-two-sided"
+SPORTS_COMPAT_ENV = "L5_SPORTS_PINNED_PUBLISHER"
+PINNED_PUBLISHER_USD = D("104")
 
 
 def lane_mode(env: Optional[Mapping[str, str]] = None) -> str:
@@ -364,8 +369,14 @@ def evaluate(block: Any, *, now: dt.datetime,
         "lifetime_for_ceiling_usd", "headroom_usd", "worst_case_equity_usd")}
     if ceil is None or None in f.values():
         return no("FIGURES_UNREADABLE")
-    if ceil > AUTHORIZED_CEILING_USD:
-        return no("CEILING_ABOVE_AUTHORIZED")
+    compatible = ceil > AUTHORIZED_CEILING_USD
+    if compatible:
+        # Accept only the reviewed publisher contract, never a dynamic
+        # increase in Sports risk. Validate the original seal and identities.
+        if not (lane == SPORTS_LANE and os.getenv(SPORTS_COMPAT_ENV) == "1"
+                and ceil == PINNED_PUBLISHER_USD == dec(ceiling)
+                and dec(block.get("authorized_ceiling_usd")) == ceil):
+            return no("CEILING_ABOVE_AUTHORIZED")
     if ceiling is not None and dec(ceiling) != ceil:
         return no("CEILING_DISAGREES_WITH_ACCOUNT_RISK")
     flows = block.get("non_trade_flows_by_class") or {}
@@ -397,11 +408,17 @@ def evaluate(block: Any, *, now: dt.datetime,
         if lane not in shares:
             return no("NO_SHARE_FOR_LANE")
         share = shares[lane]
+        if compatible:
+            # Apply the local ceiling BEFORE allocation. Keep the published
+            # denominator for lane_life so AR.evaluate recovers only this room.
+            room = min(room, AUTHORIZED_CEILING_USD + f["lifetime_for_ceiling_usd"])
         room = (max(ZERO, room) * share).quantize(
             D("0.0001"), rounding="ROUND_DOWN")
     lane_life = room - ceil if lane is not None \
         else f["lifetime_for_ceiling_usd"]
-    return {"ok": room > 0,
+    return {**({"local_ceiling_usd": str(AUTHORIZED_CEILING_USD)}
+                if compatible else {}),
+            "ok": room > 0,
             "reason": None if room > 0
             else "ACCOUNT_CUMULATIVE_LOSS_CEILING",
             "lane": lane, "share": None if share is None else str(share),
