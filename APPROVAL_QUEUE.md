@@ -1481,3 +1481,9 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 ## Next approval items
 1. Repeat of Campaign B on exact release 2e76f9333 (no code change). Settings staged disarmed after the owner returns. Approval needed ≥20 min before start.
 2. Candidate fbc6544f4 as a future release, both flags OFF initially. This is a separate approval: a new money-capable release.
+
+## Update (offline)
+- dev/l5-btc5m-dynsize-asym 0a35bac01: per-window cumulative floor-give-up cap (window_floor_budget_usd, default 0.05). Full regression: 45 names, identical to the baseline.
+- The 0.04 gap on the 00:30 campaign was a bug in the offline decomposition tool, which priced taker fills at their limit instead of avgPx. The lane report and the publisher agree at −0.3174.
+  - Corrected opening pairs: B +0.140, 00:30 +0.015.
+- Candidate updated: dev/l5-btc5m-cand-rtarm-asym 8d7bdb983 (focused suites 114 passed).
