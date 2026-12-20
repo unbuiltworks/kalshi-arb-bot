@@ -3394,6 +3394,7 @@ def open_keep_partial_on(env: Optional[Mapping[str, str]] = None) -> bool:
 #: rather than the sum while they may still fill, and nothing is posted
 #: until they are confirmed terminal and the reservation is re-synced to
 #: the ledger; the cross is then checked on the real aggregate.
+FB_LOCKIN_RECHECK_ENV = "L5_BTC5M_FB_LOCKIN_RECHECK"
 RESV_GROSS_LOSS_SPLIT_ENV = "L5_BTC5M_RESV_GROSS_LOSS_SPLIT"
 
 
@@ -9401,12 +9402,35 @@ class Btc5mExecutor:
                     #: INVENTORY RECOVERY: its decision stands; the re-priced
                     #: plan below passes every check again
                     trig2 = True
+                # Only revisit a lock-in that actually initiated this cancel.
+                # The exact-order reconciliation above can shrink or close
+                # the gap. Never carry the earlier price or quantity forward.
+                if (not trig2 and ev.get("by_lockin") and not inv_on
+                        and mcfg.get("seed_open_recovery") and TO.partial_recovery_on()
+                        and os.environ.get(FB_LOCKIN_RECHECK_ENV) == "ON"):
+                    age2 = _dec(bk.get("age_s"))
+                    if age2 is None or not ZERO <= age2 <= D(str(TAKER_BOOK_MAX_AGE_S)):
+                        return out("REFUSED_AFTER_CANCEL:BOOK_STALE", hold=True)
+                    rechecked_plan = price()
+                    trig2, detail = MH.lockin_trigger(_lk, rechecked_plan)
+                    # loss_per_contract is rounded for display. Require the
+                    # exact fee-inclusive charge to meet the threshold too.
+                    if trig2:
+                        loss2 = _dec(rechecked_plan.get("marginal_loss_usd"))
+                        qty2 = _dec(rechecked_plan.get("qty"))
+                        if (loss2 is None or qty2 is None or qty2 <= ZERO
+                                or _lk is None or loss2 > _lk * qty2):
+                            trig2 = False
+                            detail = dict(detail, why="EXACT_LOCKIN_NOT_MET")
+                    tr["lockin_after_withdraw"] = dict(
+                        detail, plan_reason=rechecked_plan.get("why"),
+                        remaining_qty=rechecked_plan.get("qty"))
                 tr["trigger_after_withdraw"] = bool(trig2)
                 if not trig2:
                     return out("HANDED_OVER_AFTER_CANCEL:TRIGGER_LAPSED")
             elif not self._resv_sync_after_withdraw(tr):
                 return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
-            plan = price_inv()
+            plan = rechecked_plan if rechecked_plan is not None else price_inv()
             tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
             if not plan.get("ok"):
                 return out("HANDED_OVER_AFTER_CANCEL:%s" % plan.get("why"))
