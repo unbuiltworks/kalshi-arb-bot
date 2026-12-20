@@ -3505,6 +3505,23 @@ def serve_fills(ex: "X.Btc5mExecutor", port: int, runtime_arm: Any = None):
     return httpd
 
 
+def runtime_arm_standby_reset(now: dt.datetime) -> Dict[str, Any]:
+    """Entering runtime-arm standby (switch ON, staged env-disarmed). A
+    stored ARMED can only be left over from a previous process (a runtime
+    arm does not survive a restart: its overlay is in-process), so it is
+    written back to MONITOR. Latched states are never touched; an
+    unreadable state is left for persistent_gate to refuse on."""
+    st = PMODE.read_state()
+    if not (st.get("ok") and st.get("state") == PMODE.ARMED):
+        return {"reset": False, "state": st.get("state") or st.get("reason")}
+    w = PMODE.write_state(PMODE.MONITOR, why="RUNTIME_ARM_RESTART", now=now)
+    emit("L5_BTC5M_DISARMED_STATE", {
+        "from": PMODE.ARMED, "to": PMODE.MONITOR,
+        "why": "RUNTIME_ARM_RESTART", "written": bool(w.get("ok")),
+        "note": "a runtime arm never survives a restart"})
+    return {"reset": True, "written": bool(w.get("ok"))}
+
+
 def runtime_arm_tick(rt: Any, now: dt.datetime) -> None:
     """Main loop, every iteration (runtime arm ON only). The ONLY place a
     runtime disarm writes durable state, so the state file keeps one
@@ -3570,7 +3587,12 @@ def runtime_arm_service(rt: Any, *, ex: Any, plan: Mapping[str, Any],
                 readiness=lambda: READY.evaluate(
                     market=first, now=now_f(), executor=ex,
                     require_armed_state=True),
-                watchdog_wait_s=prearm_wait_s())
+                watchdog_wait_s=prearm_wait_s(),
+                disarmed=lambda: rt.disarmed_since(req.get("gen")),
+                halted=lambda: (lambda h: None if h.get("ok") is True
+                                else str(h.get("reason") or "HALT"))(
+                    shared_halt((os.getenv(HALT_URL_ENV) or "").strip())),
+                lock=rt.lock)
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
@@ -3578,7 +3600,12 @@ def runtime_arm_service(rt: Any, *, ex: Any, plan: Mapping[str, Any],
             res = {"armed": False, "stage": "ERROR",
                    "reason": "ERROR:%s" % type(exc).__name__}
             emit("L5_BTC5M_RUNTIME_ARM_REFUSED", res)
-        rt.overlay_active = bool(res.get("armed"))
+        with rt.lock:
+            if res.get("armed") and rt.disarmed_since(req.get("gen")):
+                #: a disarm landed after the commit check: it already
+                #: reverted the env; the tick writes MONITOR
+                RTARM.disarm_overlay(os.environ)
+            rt.overlay_active = bool(res.get("armed"))
         rt.finish(req, res)
         if res.get("armed"):
             return res
@@ -8900,6 +8927,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         and (os.getenv(PMODE.ENVELOPE_ENV) or "").strip()
         and plan["markets"] and not _prearm_refused)
     if _rt_standby:
+        runtime_arm_standby_reset(dt.datetime.now(UTC))
         _rt.standby = True
         emit("L5_BTC5M_RUNTIME_ARM_STANDBY", {
             "first_window": plan["markets"][0], "latch_written": False,

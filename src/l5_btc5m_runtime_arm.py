@@ -328,6 +328,10 @@ class Broker:
         self.used = False             # one runtime arm per process
         self.overlay_active = False
         self.disarm_requested = False
+        #: bumped by every disarm; a ceremony captures it at take() and
+        #: re-checks it under the lock immediately before the overlay is
+        #: set and again before it reports ARMED
+        self.gen = 0
         self._pending: Optional[Dict[str, Any]] = None
 
     # ---- HTTP side
@@ -370,6 +374,7 @@ class Broker:
         with self._lock:
             disarm_overlay(self.env)          # new orders refused now
             self.disarm_requested = True
+            self.gen += 1
             pend = self._pending
             self._pending = None
             if pend is not None:
@@ -389,7 +394,18 @@ class Broker:
     def take(self) -> Optional[Dict[str, Any]]:
         with self._lock:
             req, self._pending = self._pending, None
+            if req is not None:
+                req["gen"] = self.gen
             return req
+
+    @property
+    def lock(self) -> Any:
+        """Held by the ceremony around the overlay set and the final
+        commit, so a disarm cannot interleave with either."""
+        return self._lock
+
+    def disarmed_since(self, gen: Any) -> bool:
+        return bool(self.disarm_requested or gen is None or self.gen != gen)
 
     def finish(self, req: Dict[str, Any], result: Dict[str, Any]) -> None:
         req["result"] = result
@@ -407,11 +423,27 @@ def run_ceremony(*, claims: Mapping[str, Any], now: Callable[[], dt.datetime],
                  headroom_gate: Callable[[], Mapping[str, Any]],
                  enter_armed: Callable[[], Mapping[str, Any]],
                  readiness: Callable[[], Mapping[str, Any]],
-                 watchdog_wait_s: float) -> Dict[str, Any]:
+                 watchdog_wait_s: float,
+                 disarmed: Callable[[], bool] = lambda: False,
+                 halted: Callable[[], Optional[str]] = lambda: None,
+                 lock: Any = None) -> Dict[str, Any]:
     """Every boot gate, again, now. Fail closed; revert on any failure.
 
     Injected callables are the runner's own gate functions, so nothing is
-    restated here."""
+    restated here. `disarmed` (a disarm arrived since the request was
+    taken) and `halted` (the watchdog halt record is no longer clear;
+    returns a reason or None) are re-checked immediately before the
+    overlay is set and immediately before ARMED is reported; `lock` (the
+    broker's) is held across each check-and-act so a disarm cannot slip
+    between them. Any doubt is a refusal."""
+    import contextlib
+    guard = (lambda: lock) if lock is not None else contextlib.nullcontext
+
+    def _halt() -> Optional[str]:
+        try:
+            return halted()
+        except Exception as exc:                               # noqa: BLE001
+            return "HALT_CHECK_ERROR:%s" % type(exc).__name__
     def no(stage: str, reason: Any, **kw: Any) -> Dict[str, Any]:
         out = dict(kw, armed=False, stage=stage, reason=str(reason))
         emit("L5_BTC5M_RUNTIME_ARM_REFUSED", dict(
@@ -451,12 +483,19 @@ def run_ceremony(*, claims: Mapping[str, Any], now: Callable[[], dt.datetime],
                                           "runtime": True})
     if now() >= na:
         return no("TOKEN", "TOKEN_EXPIRED_DURING_CEREMONY")
+    h = _halt()
+    if h is not None:
+        return no("HALT", "HALT_BEFORE_OVERLAY:%s" % h)
     # 3. overlay, ceremony, readiness -- reverted together on any failure
-    try:
-        apply_overlay(env)
-    except ValueError as exc:
-        disarm_overlay(env)
-        return no("OVERLAY", str(exc))
+    with guard():
+        if disarmed():
+            disarm_overlay(env)
+            return no("DISARM", "DISARMED_DURING_CEREMONY")
+        try:
+            apply_overlay(env)
+        except ValueError as exc:
+            disarm_overlay(env)
+            return no("OVERLAY", str(exc))
     wrote = False
     try:
         armed = dict(enter_armed())
@@ -474,6 +513,14 @@ def run_ceremony(*, claims: Mapping[str, Any], now: Callable[[], dt.datetime],
                 str(b) for b in (rd.get("blockers") or ())[:12]))
         if now() >= na:
             raise _Refuse("TOKEN", "TOKEN_EXPIRED_DURING_CEREMONY")
+        h = _halt()
+        if h is not None:
+            raise _Refuse("HALT", "HALT_DURING_CEREMONY:%s" % h)
+        with guard():
+            if disarmed():
+                raise _Refuse("DISARM", "DISARMED_DURING_CEREMONY")
+            if now() >= na:
+                raise _Refuse("TOKEN", "TOKEN_EXPIRED_AT_COMMIT")
     except BaseException as exc:                               # noqa: BLE001
         disarm_overlay(env)
         if wrote:

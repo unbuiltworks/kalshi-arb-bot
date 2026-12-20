@@ -502,3 +502,380 @@ def test_main_wiring_is_flag_gated():
     assert "if RTARM.enabled() else None" in src
     assert "if _rt is None:\n                    time.sleep(15.0)" in src
     assert "serve_fills(ex, int(port))\n" in src
+
+
+# =================================================== race and failure matrix
+import threading  # noqa: E402
+
+NA = NOW + dt.timedelta(seconds=300)
+CL = {"jti_prefix": "abcd", "not_after": NA.isoformat()}
+
+
+def ceremony(env, *, b=None, gen=None, events=None, writes=None,
+             now=lambda: NOW, read_state=None, enter_armed=None,
+             readiness=None, watchdog=None, headroom=None, halted=None):
+    events = [] if events is None else events
+    writes = [] if writes is None else writes
+    kw = {}
+    if b is not None:
+        kw.update(disarmed=lambda: b.disarmed_since(gen), lock=b.lock)
+    if halted is not None:
+        kw["halted"] = halted
+    return R.run_ceremony(
+        claims=CL, now=now, env=env, emit=lambda k, d: events.append((k, d)),
+        read_state=read_state or (lambda: {"ok": True, "state": "MONITOR"}),
+        write_monitor=lambda why: writes.append(why) or {"ok": True},
+        stop_requested=lambda: None,
+        watchdog_gate=watchdog or (lambda w: {"verdict": "ARM_OK"}),
+        headroom_on=lambda: True,
+        headroom_gate=headroom or (lambda: {"verdict": "ARM_OK"}),
+        enter_armed=enter_armed or (lambda: {"ok": True, "already": False}),
+        readiness=readiness or (lambda: {"ready": True}),
+        watchdog_wait_s=60.0, **kw)
+
+
+def standby_broker(tmp_path, env, ev=None):
+    b = mk_broker(tmp_path, env, [] if ev is None else ev)
+    b.standby = True
+    return b
+
+
+# ---- 1. token replay (incl. after restart)
+def test_s1_replay_refused_by_new_broker_after_restart(tmp_path):
+    e = base_env()
+    tok = R.mint(KEY, claims(e))
+    assert standby_broker(tmp_path, e).request_arm(tok)["accepted"]
+    b2 = standby_broker(tmp_path, e)               # "restarted" process
+    r = b2.request_arm(tok)
+    assert r == {"accepted": False, "reason": "TOKEN_REPLAYED"}
+    assert b2.take() is None and not b2.used
+
+
+def test_s1_replay_after_refused_ceremony_still_refused(tmp_path):
+    e = base_env()
+    tok = R.mint(KEY, claims(e))
+    b = standby_broker(tmp_path, e)
+    assert b.request_arm(tok)["accepted"]
+    req = b.take()
+    assert ceremony(e, b=b, gen=req["gen"],
+                    readiness=lambda: {"ready": False})["armed"] is False
+    assert standby_broker(tmp_path, e).request_arm(tok)["reason"] == \
+        "TOKEN_REPLAYED"
+
+
+# ---- 2. concurrent arm requests
+@pytest.mark.parametrize("mix", ["same", "distinct", "mixed"])
+def test_s2_concurrent_arm_exactly_one_accepted(tmp_path, mix):
+    e, ev = base_env(), []
+    b = standby_broker(tmp_path, e, ev)
+    n = 12
+    one = R.mint(KEY, claims(e))
+    toks = [one if mix == "same" or (mix == "mixed" and i % 2) else
+            R.mint(KEY, claims(e)) for i in range(n)]
+    bar, out = threading.Barrier(n), [None] * n
+
+    def go(i):
+        bar.wait()
+        out[i] = R.http_post(b, "/runtime_arm",
+                             json.dumps({"token": toks[i]}).encode(),
+                             wait_s=0.0)
+    ts = [threading.Thread(target=go, args=(i,)) for i in range(n)]
+    [t.start() for t in ts]
+    [t.join(10) for t in ts]
+    codes = [o[0] for o in out]
+    assert codes.count(202) == 1 and codes.count(403) == n - 1
+    reasons = {o[1]["reason"] for o in out if o[0] == 403}
+    assert reasons <= {"RUNTIME_ARM_ALREADY_USED_THIS_BOOT",
+                       "TOKEN_REPLAYED"}
+    # exactly one ceremony can be taken
+    assert b.take() is not None and b.take() is None
+    # ledger intact: every line parses, exactly one jti burned
+    lines = (tmp_path / "l.jsonl").read_text().splitlines()
+    assert len(lines) == 1 and all(json.loads(x)["jti"] for x in lines)
+
+
+def test_s2_concurrent_ledger_consume_single_winner(tmp_path):
+    """Two ledgers on one path (two brokers / handler threads): the
+    in-process lock serialises each, and the same jti is burned once."""
+    p = str(tmp_path / "l.jsonl")
+    led = R.UsedLedger(p)
+    n, bar, out = 16, threading.Barrier(16), []
+    lk = threading.Lock()
+
+    def go():
+        bar.wait()
+        r = led.consume("ab" * 16, NONCE, NOW)
+        with lk:
+            out.append(r)
+    ts = [threading.Thread(target=go) for _ in range(n)]
+    [t.start() for t in ts]
+    [t.join(10) for t in ts]
+    assert out.count(None) == 1 and out.count("TOKEN_REPLAYED") == n - 1
+
+
+def test_s2_arm_while_ceremony_running_refused(tmp_path):
+    e = base_env()
+    b = standby_broker(tmp_path, e)
+    assert b.request_arm(R.mint(KEY, claims(e)))["accepted"]
+    b.take()                                   # ceremony now running
+    assert b.request_arm(R.mint(KEY, claims(e)))["reason"] == \
+        "RUNTIME_ARM_ALREADY_USED_THIS_BOOT"
+
+
+# ---- 3. process restart at every stage (real PMODE state file)
+def _staged(monkeypatch):
+    for k in R.OVERLAY_NAMES:
+        monkeypatch.setenv(k, "")
+    monkeypatch.setenv(R.SHADOW_ENV, "1")
+    monkeypatch.setenv(R.PMUS_SID_ENV, "sess-1")
+
+
+@pytest.mark.parametrize("stage", ["before_ceremony", "mid_ceremony",
+                                   "after_overlay"])
+def test_s3_restart_comes_up_disarmed_token_burned(state_env, tmp_path,
+                                                   monkeypatch, stage):
+    _staged(monkeypatch)
+    monkeypatch.setattr(RUN, "emit", lambda *a: None)
+    e = base_env()
+    tok = R.mint(KEY, claims(e))
+    PMODE.write_state(PMODE.MONITOR, why="boot", now=NOW)
+    b = standby_broker(tmp_path, e)
+    assert b.request_arm(tok)["accepted"]
+    if stage != "before_ceremony":
+        req = b.take()
+
+        class Crash(BaseException):
+            pass
+
+        def ea():
+            PMODE.write_state(PMODE.ARMED, why="t", now=NOW)
+            if stage == "mid_ceremony":
+                raise Crash()
+            return {"ok": True, "already": False}
+        menv = dict(os.environ)
+        r = ceremony(menv, b=b, gen=req["gen"], enter_armed=ea)
+        if stage == "mid_ceremony":
+            # a kill -9 leaves ARMED on disk with no rollback written
+            assert r["armed"] is False
+            PMODE.write_state(PMODE.ARMED, why="t", now=NOW)
+        else:
+            assert r["armed"] and menv[R.LIVE_ENV] == R.ARM_VALUE
+    # ---- process dies; a new one boots with the staged (disarmed) env
+    assert R.env_disarmed(os.environ)
+    RUN.runtime_arm_standby_reset(NOW)
+    assert PMODE.read_state()["state"] == PMODE.MONITOR
+    assert RUN.persistent_gate(now=NOW)["ok"] is False
+    b2 = standby_broker(tmp_path, e)
+    assert b2.request_arm(tok)["reason"] == "TOKEN_REPLAYED"
+    assert os.environ[R.LIVE_ENV] == "" and os.environ[R.SHADOW_ENV] == "1"
+
+
+def test_s3_restart_reset_never_downgrades_latch(state_env, monkeypatch):
+    monkeypatch.setattr(RUN, "emit", lambda *a: None)
+    for s in (PMODE.HALTED, PMODE.STOPPED):
+        PMODE.write_state(s, why="WATCHDOG", now=NOW)
+        assert RUN.runtime_arm_standby_reset(NOW)["reset"] is False
+        assert PMODE.read_state()["state"] == s
+
+
+# ---- 4. authorization expiry
+def test_s4_expired_at_request_refused_nothing_burned(tmp_path):
+    e = base_env()
+    b = standby_broker(tmp_path, e)
+    b.clock = lambda: NOW + dt.timedelta(seconds=300)     # == not_after
+    assert b.request_arm(R.mint(KEY, claims(e)))["reason"] == "TOKEN_EXPIRED"
+    assert not b.used and not (tmp_path / "l.jsonl").exists()
+
+
+def test_s4_expires_before_ceremony():
+    e, w = base_env(), []
+    r = ceremony(e, writes=w, now=lambda: NA)
+    assert r["reason"] == "TOKEN_EXPIRED_BEFORE_CEREMONY" and disarmed(e)
+
+
+def test_s4_expires_during_gates_before_overlay():
+    e, t = base_env(), [NOW]
+
+    def wd(w):
+        t[0] = NA + dt.timedelta(seconds=1)
+        return {"verdict": "ARM_OK"}
+    r = ceremony(e, now=lambda: t[0], watchdog=wd)
+    assert r["reason"] == "TOKEN_EXPIRED_DURING_CEREMONY" and disarmed(e)
+
+
+def test_s4_expires_during_readiness_rolls_back():
+    e, t, w = base_env(), [NOW], []
+
+    def rd():
+        t[0] = NA
+        return {"ready": True}
+    r = ceremony(e, now=lambda: t[0], readiness=rd, writes=w)
+    assert r["armed"] is False and r["stage"] == "TOKEN"
+    assert disarmed(e) and w == ["RUNTIME_ARM_ROLLBACK"]
+
+
+def test_s4_expires_exactly_at_commit():
+    """Clock reaches not_after between the last gate and the commit."""
+    e, w, calls = base_env(), [], [0]
+
+    def now():
+        calls[0] += 1
+        return NA if calls[0] >= 5 else NOW
+
+    def halted():
+        calls[0] = 99                      # next clock read is the commit
+        return None
+    r = ceremony(e, now=now, writes=w, halted=halted)
+    assert r["armed"] is False and r["reason"] in (
+        "TOKEN_EXPIRED_AT_COMMIT", "TOKEN_EXPIRED_DURING_CEREMONY")
+    assert disarmed(e)
+
+
+# ---- 5. watchdog halt races
+def test_s5_halt_between_gates_and_overlay():
+    e, w, seen = base_env(), [], []
+    r = ceremony(e, writes=w, halted=lambda: "HALT:halted",
+                 enter_armed=lambda: seen.append(1) or {"ok": True})
+    assert r["stage"] == "HALT" and r["reason"].startswith(
+        "HALT_BEFORE_OVERLAY") and not seen and not w and disarmed(e)
+
+
+def test_s5_halt_mid_ceremony_rolls_back():
+    e, w, st = base_env(), [], {"h": None}
+
+    def ea():
+        st["h"] = "HALT:halted"            # watchdog asserts during arm
+        return {"ok": True, "already": False}
+    r = ceremony(e, writes=w, halted=lambda: st["h"], enter_armed=ea)
+    assert r["armed"] is False and r["stage"] == "HALT"
+    assert disarmed(e) and w == ["RUNTIME_ARM_ROLLBACK"]
+
+
+def test_s5_halt_check_error_refuses():
+    def boom():
+        raise RuntimeError("net")
+    e = base_env()
+    r = ceremony(e, halted=boom)
+    assert r["stage"] == "HALT" and "HALT_CHECK_ERROR" in r["reason"]
+    assert disarmed(e)
+
+
+def test_s5_halt_right_after_arm_tick_reverts(state_env, tmp_path,
+                                              monkeypatch):
+    _staged(monkeypatch)
+    monkeypatch.setattr(RUN, "emit", lambda *a: None)
+    b = R.Broker(ledger=R.UsedLedger(str(tmp_path / "l")),
+                 emit=lambda *a: None)
+    PMODE.write_state(PMODE.ARMED, why="t", now=NOW)
+    R.apply_overlay(os.environ)
+    b.overlay_active = True
+    PMODE.write_state(PMODE.HALTED, why="WATCHDOG", now=NOW)   # latch
+    RUN.runtime_arm_tick(b, NOW)
+    assert os.environ[R.LIVE_ENV] == "" and not b.overlay_active
+    assert PMODE.read_state()["state"] == PMODE.HALTED
+
+
+def test_s5_service_wires_halt_recheck(state_env, tmp_path, monkeypatch):
+    """runtime_arm_service passes a halt re-check reading shared_halt."""
+    _staged(monkeypatch)
+    monkeypatch.setattr(RUN, "emit", lambda *a: None)
+    got = {}
+
+    def fake(**kw):
+        got.update(kw)
+        return {"armed": False, "stage": "X", "reason": "X"}
+    monkeypatch.setattr(R, "run_ceremony", fake)
+    monkeypatch.setattr(RUN, "shared_halt",
+                        lambda url: {"ok": False, "reason": "HALT:halted"})
+    b = R.Broker(ledger=R.UsedLedger(str(tmp_path / "l")),
+                 emit=lambda *a: None)
+    b._pending = {"claims": {}, "done": threading.Event(), "result": None}
+    RUN.runtime_arm_service(b, ex=None, plan={"markets": [
+        "cpc-btc-updown-5m-2026-12-20-0600z"]}, wait_s=0.01)
+    assert got["halted"]() == "HALT:halted"
+    assert got["disarmed"]() is False and got["lock"] is b.lock
+    b.request_disarm()
+    assert got["disarmed"]() is True
+
+
+# ---- 6. disarm during arming
+def test_s6_disarm_before_overlay_wins(tmp_path):
+    e = base_env()
+    b = standby_broker(tmp_path, e)
+    assert b.request_arm(R.mint(KEY, claims(e)))["accepted"]
+    req, seen = b.take(), []
+
+    def hd():
+        b.request_disarm()
+        return {"verdict": "ARM_OK"}
+    r = ceremony(e, b=b, gen=req["gen"], headroom=hd,
+                 enter_armed=lambda: seen.append(1) or {"ok": True})
+    assert r["stage"] == "DISARM" and not seen and disarmed(e)
+
+
+def test_s6_disarm_mid_ceremony_wins_and_rolls_back(tmp_path):
+    e, w = base_env(), []
+    b = standby_broker(tmp_path, e)
+    assert b.request_arm(R.mint(KEY, claims(e)))["accepted"]
+    req = b.take()
+
+    def ea():
+        b.request_disarm()
+        return {"ok": True, "already": False}
+    r = ceremony(e, b=b, gen=req["gen"], enter_armed=ea, writes=w)
+    assert r["armed"] is False and r["stage"] == "DISARM"
+    assert disarmed(e) and w == ["RUNTIME_ARM_ROLLBACK"]
+
+
+def test_s6_disarm_from_other_thread_blocks_on_lock(tmp_path):
+    """A disarm arriving while the ceremony holds the lock waits for it,
+    then the commit check (or the disarm itself) leaves the env disarmed."""
+    e = base_env()
+    b = standby_broker(tmp_path, e)
+    assert b.request_arm(R.mint(KEY, claims(e)))["accepted"]
+    req = b.take()
+    started = threading.Event()
+    th = []
+
+    def rd():
+        t = threading.Thread(target=lambda: (started.set(),
+                                             b.request_disarm()))
+        th.append(t)
+        t.start()
+        started.wait(5)
+        t.join(0.2)
+        return {"ready": True}
+    r = ceremony(e, b=b, gen=req["gen"], readiness=rd)
+    th[0].join(5)
+    assert r["armed"] is False and disarmed(e)
+
+
+def test_s6_disarm_pending_request_cancelled(tmp_path):
+    e = base_env()
+    b = standby_broker(tmp_path, e)
+    assert b.request_arm(R.mint(KEY, claims(e)))["accepted"]
+    b.request_disarm()
+    assert b.take() is None
+    assert b.request_arm(R.mint(KEY, claims(e)))["accepted"] is False
+
+
+def test_s6_disarm_after_commit_before_flag_set(state_env, tmp_path,
+                                                monkeypatch):
+    _staged(monkeypatch)
+    monkeypatch.setattr(RUN, "emit", lambda *a: None)
+    b = R.Broker(ledger=R.UsedLedger(str(tmp_path / "l")),
+                 emit=lambda *a: None)
+
+    def fake(**kw):
+        PMODE.write_state(PMODE.ARMED, why="t", now=NOW)
+        R.apply_overlay(os.environ)
+        b.request_disarm()                  # lands after the commit
+        return {"armed": True}
+    monkeypatch.setattr(R, "run_ceremony", fake)
+    b._pending = {"claims": {}, "done": threading.Event(), "result": None}
+    RUN.runtime_arm_service(b, ex=None, plan={"markets": [
+        "cpc-btc-updown-5m-2026-12-20-0600z"]}, wait_s=0.01)
+    assert os.environ[R.LIVE_ENV] == ""
+    RUN.runtime_arm_tick(b, NOW)
+    assert PMODE.read_state()["state"] == PMODE.MONITOR
+    assert not b.overlay_active and os.environ[R.SHADOW_ENV] == "1"
