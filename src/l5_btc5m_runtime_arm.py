@@ -55,6 +55,9 @@ UTC = dt.timezone.utc
 FLAG_ENV = "L5_BTC5M_RUNTIME_ARM"
 KEY_ENV = "L5_BTC5M_RUNTIME_ARM_KEY"
 LEDGER_NAME = "btc5m_runtime_arm_used.jsonl"
+#: SINGLE-PROCESS OWNERSHIP: an exclusive advisory flock on this file, in the ledger's directory, is held
+#: for the process lifetime. A process that cannot take it never runtime-arms (fail closed).
+PROCESS_LOCK_NAME = "btc5m_runtime_arm.lock"
 DOMAIN = "L5_BTC5M_RUNTIME_ARM/v1"
 #: a token may live at most this long from issue to not_after
 MAX_TTL_S = 900
@@ -308,6 +311,48 @@ def disarm_overlay(env: MutableMapping[str, str]) -> None:
     env[PAUSE_ENV] = DISARM_PAUSE_VALUE
 
 
+# --------------------------------------------------- single-process ownership
+_HELD: Dict[str, int] = {}          # realpath -> fd, held (never closed) for the process lifetime
+_HELD_LOCK = threading.Lock()
+
+
+def acquire_process_lock(path: Optional[str]) -> bool:
+    """Take (or confirm this process already holds) an exclusive, non-blocking flock on `path`.
+    False on any doubt: no path, unopenable, or held by another process. The fd is deliberately kept
+    open until the process exits, so the kernel releases the lock only then (also on a crash)."""
+    if not path:
+        return False
+    try:
+        import fcntl
+        rp = os.path.realpath(path)
+        with _HELD_LOCK:
+            if rp in _HELD:
+                return True
+            os.makedirs(os.path.dirname(rp), exist_ok=True)
+            fd = os.open(rp, os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                os.close(fd)
+                return False
+            try:
+                os.ftruncate(fd, 0)
+                os.write(fd, ("%d\n" % os.getpid()).encode())
+            except OSError:
+                pass
+            _HELD[rp] = fd
+            return True
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
+def process_lock_path(ledger: "UsedLedger") -> Optional[str]:
+    if not getattr(ledger, "path", None):
+        return None
+    return os.path.join(os.path.dirname(os.path.abspath(ledger.path)),
+                        PROCESS_LOCK_NAME)
+
+
 # ------------------------------------------------------------- the broker
 class Broker:
     """Hands a verified request from the HTTP thread to the main loop.
@@ -333,6 +378,13 @@ class Broker:
         #: set and again before it reports ARMED
         self.gen = 0
         self._pending: Optional[Dict[str, Any]] = None
+        #: single-process ownership of the ledger/state volume, taken now and held for the process life
+        self.process_lock_path = process_lock_path(ledger)
+        self.owns_process_lock = acquire_process_lock(self.process_lock_path)
+        if not self.owns_process_lock:
+            emit("L5_BTC5M_RUNTIME_ARM_LOCK_REFUSED", {
+                "path": self.process_lock_path,
+                "note": "another process owns this state volume; runtime arm refused for this process"})
 
     # ---- HTTP side
     def request_arm(self, token: Any, *, wait_s: float = 0.0,
@@ -340,7 +392,9 @@ class Broker:
         now = self.clock()
         with self._lock:
             pre = None
-            if not self.standby:
+            if not self.owns_process_lock:
+                pre = "SINGLE_PROCESS_LOCK_NOT_HELD"
+            elif not self.standby:
                 pre = "NOT_IN_RUNTIME_ARM_STANDBY"
             elif self.used:
                 pre = "RUNTIME_ARM_ALREADY_USED_THIS_BOOT"

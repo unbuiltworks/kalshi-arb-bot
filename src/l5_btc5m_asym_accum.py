@@ -34,6 +34,7 @@ floor and best before/after, the sizing decision and its reason; the runner copi
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 from decimal import Decimal, InvalidOperation
@@ -41,6 +42,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 FLAG_ENV = "L5_BTC5M_ASYM_ACCUM"
 PARAMS_ENV = "L5_BTC5M_ASYM_ACCUM_PARAMS"
+#: DURABLE per-market floor-spent ledger (read on every evaluation; only consulted with the flag ON).
+#: Default: next to the live authorization ledger on the lane's state volume.
+BUDGET_PATH_ENV = "L5_BTC5M_ASYM_ACCUM_BUDGET_PATH"
+BUDGET_NAME = "btc5m_asym_floor_spent.json"
+BUDGET_KEEP = 256                     # most recent markets retained (a 5m lane sees ~288 per day)
 D = Decimal
 ZERO, ONE, TICK = D("0"), D("1"), D("0.01")
 UP, DOWN = "UP", "DOWN"
@@ -92,17 +98,97 @@ def params(env: Optional[Dict[str, str]] = None):
 
 
 def reset() -> None:
+    """Clears the IN-MEMORY cache only. The durable ledger is authoritative: a reset (or a new process, or
+    a reloaded module) can never refill a market's floor budget."""
     STATE.update(heavy=None, reversals=0, market=None, floor_spent=ZERO)
 
 
-def note_market(market: Any) -> Decimal:
-    """New market => fresh window (heavy side, reversals and floor spent all reset). Returns floor spent."""
+def budget_path(env: Optional[Dict[str, str]] = None) -> str:
+    e = os.environ if env is None else env
+    p = (e.get(BUDGET_PATH_ENV) or "").strip()
+    if p:
+        return p
+    auth = (e.get("L5_LIVE_AUTH_LEDGER") or "/state/btc5m/auth.jsonl").strip()
+    return os.path.join(os.path.dirname(auth) or ".", BUDGET_NAME)
+
+
+def _spent_ok(x: Any) -> bool:
+    return isinstance(x, Decimal) and x.is_finite() and x >= ZERO
+
+
+def _load(path: str) -> Dict[str, Decimal]:
+    """{market: floor_spent}. Missing file = empty. Anything unreadable/corrupt RAISES (caller: no growth)."""
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            js = json.load(fh)
+    except FileNotFoundError:
+        return {}
+    if not isinstance(js, dict) or not isinstance(js.get("markets"), dict):
+        raise ValueError("asym budget ledger corrupt")
+    out = {}
+    for k, v in js["markets"].items():
+        x = D(str(v))
+        if not _spent_ok(x):
+            raise ValueError("asym budget ledger corrupt")
+        out[str(k)] = x
+    return out
+
+
+def durable_spent(market: Any, env: Optional[Dict[str, str]] = None) -> Decimal:
+    """The durable floor spent for `market` (0 for a never-seen slug). Raises when unreadable."""
+    return _load(budget_path(env)).get(str(market), ZERO)
+
+
+def charge(market: Any, amount: Decimal, env: Optional[Dict[str, str]] = None) -> Decimal:
+    """Durably add `amount` to `market`'s floor spent BEFORE the grown order is released (charge on
+    admission). Never decreases a stored value, never refunds. Read-modify-write under an exclusive flock,
+    atomic replace + fsync. Raises on any failure (caller: no growth)."""
+    if not _spent_ok(amount):
+        raise ValueError("bad charge")
+    path = budget_path(env)
+    d = os.path.dirname(os.path.abspath(path))
+    os.makedirs(d, exist_ok=True)
+    with open(path + ".lock", "a+") as lk:
+        fcntl.flock(lk.fileno(), fcntl.LOCK_EX)
+        cur = _load(path)
+        key = str(market)
+        new = cur.get(key, ZERO) + amount
+        cur.pop(key, None)
+        cur[key] = new                                    # most recent last
+        keep = dict(list(cur.items())[-BUDGET_KEEP:])
+        tmp = "%s.tmp.%d" % (path, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"v": 1, "markets": {k: str(v) for k, v in keep.items()}}, fh)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+        try:
+            dfd = os.open(d, os.O_RDONLY)
+            try:
+                os.fsync(dfd)
+            finally:
+                os.close(dfd)
+        except OSError:
+            pass
+    if durable_spent(market, env) != new:
+        raise ValueError("asym budget charge not durable")
+    return new
+
+
+def note_market(market: Any, env: Optional[Dict[str, str]] = None) -> Decimal:
+    """New market slug => fresh heavy-side / reversal tracking. Floor spent is the DURABLE value for that
+    slug (never the in-memory one alone; the larger of the two if they disagree). No market slug, or an
+    unreadable ledger, raises: the caller fails closed (no growth)."""
+    if market is None or str(market).strip() == "":
+        raise ValueError("no market slug")
     if market != STATE.get("market"):
         reset()
         STATE["market"] = market
-    spent = STATE["floor_spent"]
-    if not isinstance(spent, Decimal) or not spent.is_finite() or spent < ZERO:
+    mem = STATE["floor_spent"]
+    if not _spent_ok(mem):
         raise ValueError("floor_spent corrupt")                   # caller fails closed (no growth)
+    spent = max(mem, durable_spent(market, env))
+    STATE["floor_spent"] = spent
     return spent
 
 
@@ -159,7 +245,7 @@ def extend(out: List[Dict[str, Any]], *, qty, cost, pending, fee, fits, limits=N
     pend = [tuple(x) for x in (pending or [])]
     allp = pend + [(o["side"], o["qty"], o["price"], o["qty"] * fee) for o in out]
     tot = _tot(qty, allp)
-    spent = note_market(market)
+    spent = note_market(market, env)
     tr["reversals"] = note_heavy(tot)
     r0 = ratio(tot)
     tr["asym_ratio_before"] = _q4(r0)
@@ -218,7 +304,9 @@ def extend(out: List[Dict[str, Any]], *, qty, cost, pending, fee, fits, limits=N
             last_why = "DOES_NOT_FIT_LIMITS"
             continue
         if rule == "FLOOR_IN_BUDGET_BEST_IMPROVED":
-            STATE["floor_spent"] = spent + (f0 - f1)
+            #: charged durably on ADMISSION, before the order exists; never refunded (a later cancel,
+            #: confirmed or not, a reversal or going flat leaves it charged). A failed write raises: no growth.
+            STATE["floor_spent"] = charge(market, f0 - f1, env)
         tr["window_floor_spent_after"] = _q4(STATE["floor_spent"])
         tr.update(why=rule, decision="GROW", qty=str(q), floor_after=_q4(f1), best_after=_q4(b1),
                   asym_ratio_after=_q4(r1))

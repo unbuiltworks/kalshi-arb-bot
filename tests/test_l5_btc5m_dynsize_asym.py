@@ -31,8 +31,9 @@ LIMS = {"unmatched_usd": D("0.80"), "window_loss_usd": D("0.80"), "side_usd": D(
 
 
 @pytest.fixture(autouse=True)
-def _env(monkeypatch):
+def _env(monkeypatch, tmp_path):
     monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
+    monkeypatch.setenv(AA.BUDGET_PATH_ENV, str(tmp_path / "asym_budget.json"))
     for k in (DS.FLAG_ENV, AA.FLAG_ENV, AA.PARAMS_ENV):
         monkeypatch.delenv(k, raising=False)
     AA.reset()
@@ -119,7 +120,7 @@ def mkfits(qty, cost, pend=(), fee=D("0")):
 def ladder(*, qty=None, cost=None, up_bid="0.59", slots=1, own=(), fits=None, asym=True, lots=None):
     qty = qty or {UP: D("0.5"), DOWN: D("0.5")}
     cost = cost or {UP: D("0.24"), DOWN: D("0.25")}
-    kw = {"asym_ctx": {"pending": [], "limits": LIMS}} if asym else {}
+    kw = {"asym_ctx": {"pending": [], "limits": LIMS, "market": "m0"}} if asym else {}
     return WW.cheap_ladder(want=[], qty=qty, cost=cost, own=list(own),
                            book={"bid": up_bid, "ask": str(D(up_bid) + D("0.01"))}, t_in_window_s=30,
                            cfg=cfg(), fee=D("0"), slots=slots, open_lots=lots or {UP: [], DOWN: []},
@@ -220,6 +221,7 @@ def test_asymmetry_ratio_bound(monkeypatch):
 
 
 def test_reversal_bound_and_counter(monkeypatch):
+    AA.note_market("m0")  # same market as ladder(): reversals are per market
     monkeypatch.setenv(AA.FLAG_ENV, "ON")
     seq = [{UP: D("1"), DOWN: D("0.5")}, {UP: D("0.5"), DOWN: D("1")}] * 3
     counts = [AA.note_heavy(t) for t in seq]
@@ -326,3 +328,151 @@ def test_window_floor_budget_corrupt_state_fails_closed(monkeypatch):
     AA.STATE["floor_spent"] = D("NaN")
     out, tr = _grow("m1")
     assert repr(out) == repr(base) and tr["asym"]["why"] == "ERROR_NO_GROWTH"
+
+
+# ======================================== release review: DURABLE cumulative floor budget (2026-12-20)
+import importlib  # noqa: E402
+import json as _json  # noqa: E402
+import os as _os  # noqa: E402
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+
+
+def _spend_all(market="m1"):
+    for _ in range(20):
+        _grow(market)
+    return AA.durable_spent(market)
+
+
+def test_budget_charged_durably_on_admission(monkeypatch):
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    _, tr = _grow("m1")
+    assert tr["asym"]["decision"] == "GROW" and tr["asym"]["why"] == "FLOOR_IN_BUDGET_BEST_IMPROVED"
+    on_disk = AA.durable_spent("m1")
+    assert on_disk > 0 and on_disk == D(tr["asym"]["window_floor_spent_after"])
+    js = _json.load(open(AA.budget_path()))
+    assert D(js["markets"]["m1"]) == on_disk
+
+
+def test_budget_survives_process_restart_in_memory_reset_and_module_reload(monkeypatch):
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    spent = _spend_all("m1")
+    assert spent > D("0.04")
+    AA.reset()                                    # what a restart does to the in-memory STATE
+    _, tr = _grow("m1")
+    assert tr["asym"]["decision"] == "KEEP" and D(tr["asym"]["window_floor_spent"]) == spent
+    mod = importlib.reload(AA)                    # brand-new module globals
+    assert mod.STATE["floor_spent"] == 0
+    _, tr = _grow("m1")
+    assert tr["asym"]["decision"] == "KEEP"
+
+
+def test_budget_survives_a_real_second_process(monkeypatch, tmp_path):
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    spent = _spend_all("m1")
+    code = ("from src import l5_btc5m_asym_accum as AA;"
+            "print(AA.note_market('m1'), AA.durable_spent('m2'))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+                         cwd=_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+                         env=dict(_os.environ)).stdout.split()
+    assert D(out[0]) == spent and D(out[1]) == 0
+
+
+@pytest.mark.parametrize("garbage", ["{not json", "[]", '{"markets": {"m1": "-1"}}', '{"markets": {"m1": "NaN"}}',
+                                     '{"markets": {"m1": "abc"}}', '{"v": 1}'])
+def test_unreadable_or_corrupt_budget_fails_closed(monkeypatch, garbage):
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    base, _ = ladder(asym=False)
+    open(AA.budget_path(), "w").write(garbage)
+    out, tr = _grow("m1")
+    assert repr(out) == repr(base) and tr["asym"]["why"] == "ERROR_NO_GROWTH"
+
+
+def test_unwritable_budget_fails_closed_no_growth(monkeypatch, tmp_path):
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    blocker = tmp_path / "afile"
+    blocker.write_text("x")
+    monkeypatch.setenv(AA.BUDGET_PATH_ENV, str(blocker / "sub" / "b.json"))   # parent is a file
+    base, _ = ladder(asym=False)
+    out, tr = _grow("m1")
+    assert repr(out) == repr(base) and tr["asym"]["why"] == "ERROR_NO_GROWTH"
+
+
+def test_missing_market_slug_fails_closed(monkeypatch):
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    base, _ = ladder(asym=False)
+    for m in (None, "", "  "):
+        out, tr = _grow(m)
+        assert repr(out) == repr(base) and tr["asym"]["why"] == "ERROR_NO_GROWTH"
+
+
+def test_pending_then_cancelled_order_stays_charged(monkeypatch):
+    """Charged when the grown rung is admitted (before any fill). The order then never fills and is
+    cancelled -- confirmed or uncertain -- so it is absent from `pending`: nothing is refunded."""
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    _, tr = _grow("m1")
+    charged = AA.durable_spent("m1")
+    assert tr["asym"]["decision"] == "GROW" and charged > 0
+    # uncertain cancel: the order is still reported outstanding; confirmed cancel: it is gone
+    for pend in ([(UP, D("1.0"), D("0.59"), D("0"))], []):
+        qty, cost = {UP: D("0.5"), DOWN: D("0.5")}, {UP: D("0.24"), DOWN: D("0.25")}
+        WW.cheap_ladder(want=[], qty=qty, cost=cost, own=[], book={"bid": "0.59", "ask": "0.60"},
+                        t_in_window_s=30, cfg=cfg(), fee=D("0"), slots=1, open_lots={UP: [], DOWN: []},
+                        fits=mkfits(qty, cost, pend), cl=CL,
+                        asym_ctx={"pending": pend, "limits": LIMS, "market": "m1"})
+        assert AA.durable_spent("m1") >= charged
+    assert not any(n in dir(AA) for n in ("refund", "release", "uncharge"))
+
+
+def test_circumvention_paths_cannot_reset_the_budget(monkeypatch):
+    monkeypatch.setenv(AA.FLAG_ENV, "ON")
+    spent = _spend_all("m1")
+    assert spent > D("0.04")
+
+    def still_spent():
+        _, tr = _grow("m1")
+        assert tr["asym"]["decision"] == "KEEP", tr["asym"]
+        assert D(tr["asym"]["window_floor_spent"]) >= spent
+
+    # 1. going flat
+    AA.note_heavy({UP: D("0"), DOWN: D("0")})
+    still_spent()
+    # 2. reversal-counter reset (flip heavy side back and forth, then flat)
+    for t in ({UP: D("2"), DOWN: D("1")}, {UP: D("1"), DOWN: D("2")}, {UP: D("0"), DOWN: D("0")}):
+        AA.note_heavy(t)
+    AA.STATE["reversals"] = 0
+    still_spent()
+    # 3. parameter reload (explicit defaults, then a smaller cap, then unset again)
+    for raw in ('{"window_floor_budget_usd": 0.05, "floor_budget_usd": 0.05}', '{"max_mult": 3}', ""):
+        monkeypatch.setenv(AA.PARAMS_ENV, raw)
+        still_spent()
+    monkeypatch.delenv(AA.PARAMS_ENV)
+    # 4. a new STATE object / in-memory zeroing
+    monkeypatch.setattr(AA, "STATE", {"heavy": None, "reversals": 0, "market": None, "floor_spent": D("0")})
+    still_spent()
+    AA.STATE["floor_spent"] = D("0")
+    still_spent()
+    AA.reset()
+    still_spent()
+    # 5. visiting another market and coming back
+    _grow("m2")
+    still_spent()
+    # only a genuinely new slug starts at zero
+    _, tr = _grow("m3")
+    assert tr["asym"]["decision"] == "GROW" and tr["asym"]["window_floor_spent"] == "0.0000"
+
+
+def test_flags_off_never_touch_the_budget_ledger(monkeypatch):
+    """Baseline parity: flag unset => the executor passes no asym_ctx, extend/charge are never reached and
+    no file is created."""
+    monkeypatch.setattr(AA, "extend", lambda *a, **k: (_ for _ in ()).throw(AssertionError("called")))
+    monkeypatch.setattr(AA, "charge", lambda *a, **k: (_ for _ in ()).throw(AssertionError("called")))
+    a, ta = ladder(asym=False)
+    b, tb = WW._cheap_ladder_base(want=[], qty={UP: D("0.5"), DOWN: D("0.5")},
+                                  cost={UP: D("0.24"), DOWN: D("0.25")}, own=[],
+                                  book={"bid": "0.59", "ask": "0.60"}, t_in_window_s=30, cfg=cfg(), fee=D("0"),
+                                  slots=1, open_lots={UP: [], DOWN: []},
+                                  fits=mkfits({UP: D("0.5"), DOWN: D("0.5")}, {UP: D("0.24"), DOWN: D("0.25")}),
+                                  cl=CL)
+    assert repr((a, ta)) == repr((b, tb)) and "asym" not in ta
+    assert AA.mode() == "OFF" and not _os.path.exists(AA.budget_path())

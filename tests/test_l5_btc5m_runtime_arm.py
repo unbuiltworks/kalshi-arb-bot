@@ -879,3 +879,118 @@ def test_s6_disarm_after_commit_before_flag_set(state_env, tmp_path,
     RUN.runtime_arm_tick(b, NOW)
     assert PMODE.read_state()["state"] == PMODE.MONITOR
     assert not b.overlay_active and os.environ[R.SHADOW_ENV] == "1"
+
+
+# ======================================== release review: single-process ownership (2026-12-20)
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+import time  # noqa: E402
+
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+_HOLDER = r"""
+import sys, time
+from src import l5_btc5m_runtime_arm as R
+b = R.Broker(ledger=R.UsedLedger(sys.argv[1]), emit=lambda k, d: None)
+print("OWNS" if b.owns_process_lock else "REFUSED", flush=True)
+time.sleep(float(sys.argv[2]))
+"""
+
+
+def _spawn(ledger_path, hold_s):
+    return subprocess.Popen([sys.executable, "-c", _HOLDER, ledger_path, str(hold_s)], cwd=_REPO,
+                            stdout=subprocess.PIPE, text=True)
+
+
+def test_two_real_processes_only_one_owns_the_volume(tmp_path):
+    p = str(tmp_path / R.LEDGER_NAME)
+    a = _spawn(p, 30)
+    try:
+        assert a.stdout.readline().strip() == "OWNS"
+        b = _spawn(p, 0)
+        assert b.stdout.readline().strip() == "REFUSED"
+        b.wait(30)
+    finally:
+        a.kill()
+        a.wait(30)
+    # the kernel releases the lock when the owner dies (crash included): a restart owns it again
+    c = _spawn(p, 0)
+    assert c.stdout.readline().strip() == "OWNS"
+    c.wait(30)
+
+
+def test_second_process_refuses_to_runtime_arm(tmp_path):
+    """This test process is the SECOND process: a child holds the lock; our broker must refuse a
+    valid token without burning it, and the refusal is logged."""
+    p = str(tmp_path / R.LEDGER_NAME)
+    a = _spawn(p, 30)
+    try:
+        assert a.stdout.readline().strip() == "OWNS"
+        e, ev = base_env(), []
+        b = R.Broker(ledger=R.UsedLedger(p), emit=lambda k, d: ev.append((k, d)),
+                     clock=lambda: NOW, env=e)
+        b.standby = True
+        assert b.owns_process_lock is False
+        assert any(k == "L5_BTC5M_RUNTIME_ARM_LOCK_REFUSED" for k, _ in ev)
+        r = b.request_arm(R.mint(KEY, claims(e)))
+        assert r == {"accepted": False, "reason": "SINGLE_PROCESS_LOCK_NOT_HELD"}
+        assert b.used is False and not os.path.exists(p)          # token not burned
+        assert e[R.LIVE_ENV] == ""                                # never armed
+    finally:
+        a.kill()
+        a.wait(30)
+
+
+def test_no_ledger_path_means_no_ownership_and_refusal():
+    b = R.Broker(ledger=R.UsedLedger(None), emit=lambda k, d: None, clock=lambda: NOW, env=base_env())
+    b.standby = True
+    assert b.owns_process_lock is False
+    assert b.request_arm("x")["reason"] == "SINGLE_PROCESS_LOCK_NOT_HELD"
+
+
+# ======================================== release review: independent watchdog authority
+def test_overlay_never_touches_hard_expiry_or_watchdog_settings():
+    from src import l5_btc5m_hard_expiry as HE
+    e = base_env(L5_BTC5M_HARD_EXPIRY_UTC=(NOW + dt.timedelta(seconds=60)).isoformat(),
+                 L5_WATCHDOG_MAX_ORDER_AGE_S="300", L5_LIVE_HALT="owner")
+    before = {k: v for k, v in e.items() if k not in R.OVERLAY_NAMES}
+    later = NOW + dt.timedelta(seconds=120)
+    assert HE.passed(later, e) == HE.EXPIRED
+    R.apply_overlay(e)
+    assert {k: v for k, v in e.items() if k not in R.OVERLAY_NAMES} == before
+    assert HE.passed(later, e) == HE.EXPIRED                       # hard expiry still binds when armed
+    R.disarm_overlay(e)
+    assert {k: v for k, v in e.items() if k not in R.OVERLAY_NAMES} == before
+    assert not set(R.OVERLAY_NAMES) & (set(HE._PLAIN) | set(HE._DOCS))
+    assert all(not n.startswith("L5_WATCHDOG") and "HALT" not in n for n in R.OVERLAY_NAMES)
+
+
+def test_runtime_arm_module_has_no_authority_over_watchdog_or_cancels():
+    import inspect
+    src = inspect.getsource(R)
+    for forbidden in ("l5_watchdog", "cancel_all", "emergency", "HALT_URL", "clear_halt",
+                      "write_state(PMODE.ARMED"):
+        assert forbidden not in src, forbidden
+
+
+@pytest.mark.parametrize("latched", ["HALTED", "STOPPED", "MONITOR"])
+def test_any_latched_state_reverts_a_live_runtime_arm(state_env, tmp_path, monkeypatch, latched):
+    e = base_env()
+    monkeypatch.setattr(os, "environ", e)
+    b = R.Broker(ledger=R.UsedLedger(str(tmp_path / "l")), emit=lambda k, d: None, clock=lambda: NOW, env=e)
+    R.apply_overlay(e)
+    b.overlay_active = True
+    monkeypatch.setattr(PMODE, "read_state", lambda: {"ok": True, "state": getattr(PMODE, latched)})
+    RUN.runtime_arm_tick(b, NOW)
+    assert b.overlay_active is False and e[R.LIVE_ENV] == "" and e[R.SHADOW_ENV] == "1"
+
+
+def test_unreadable_state_reverts_a_live_runtime_arm(tmp_path, monkeypatch):
+    e = base_env()
+    monkeypatch.setattr(os, "environ", e)
+    b = R.Broker(ledger=R.UsedLedger(str(tmp_path / "l")), emit=lambda k, d: None, clock=lambda: NOW, env=e)
+    R.apply_overlay(e)
+    b.overlay_active = True
+    monkeypatch.setattr(PMODE, "read_state", lambda: {"ok": False, "reason": "UNREADABLE"})
+    RUN.runtime_arm_tick(b, NOW)
+    assert b.overlay_active is False and e[R.LIVE_ENV] == ""
