@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 02:56Z)
+
+- Package prepared (not applied): lane 2e76f9333b5333f6b2f7bcc92b030aad2125e6dd (signed), shared service c1b19c264b6b5a39ccd2fa528b234cd2088078e5 unchanged. Campaigns btc5m-ww4-20261220-0330z and -0430z, 6 windows each. Vars identical to the 0030 package except campaign-scoped keys plus L5_BTC5M_ORDER_READ_RETRY=ON and L5_BTC5M_FB_LOCKIN_TRIGGER=0.00. Admission PASS at 1.8501; readiness READY at window start.
+- Headroom (publisher 01:02Z): realized lifetime -101.9799 (Campaign A -0.3174 booked, matches lane), conservative -102.1399, lifetime headroom 1.8601, binding 1.8501, RESERVED with only the allowlisted 0150z item.
+- dynamic_sizing: L5_BTC5M_DYNAMIC_SIZING=OFF by package config (separate from DYNAMIC_ACCUM=ON). Cheap ladder: needs min(UP,DOWN) >= open threshold 0.5; most steps OPENING_NOT_ESTABLISHED / LATE_PHASE; it did admit 17 times (OK / OK_WHOLE_POSITION_REBALANCE). Speculative surplus adds fail closed (p_edge_validated=0). The reversal counter and surplus decisions are not emitted in STEP.
+- PENDING OWNER: approval deadline 03:00Z for A (03:30Z), 04:00Z for B (04:30Z).
+
 ## Update (2026-12-20 01:45Z)
 
 - Offline fixes pushed on dev/l5-btc5m-firstfill-fix: 9cd097834 (code; regression run here) and 2e76f9333 (report only). Both signed. Targeted 17/17 pass (re-verified); full regression 45 names = baseline.
