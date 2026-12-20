@@ -97,9 +97,30 @@ ARMS = {
 ALPHAS = {"through": None, "a0.5": 0.5, "a1": 1, "a2": 2}
 
 
+def observed_rows(depth):
+    """Bound replay to observed quotes. Never invent an opening or forward-fill to expiry."""
+    if not depth or any(b[0] <= a[0] for a,b in zip(depth, depth[1:])):
+        raise ValueError("need strictly increasing observations")
+    rows = [(0., None, None)] if depth[0][0] > 0 else []
+    for i, (t, bid, ask, *_) in enumerate(depth):
+        rows.append((t, bid, ask))
+        expiry = t + IP.RUN.AUTH_READY_MAX_AGE_S
+        if i+1 == len(depth) or depth[i+1][0] > expiry:
+            rows.append((expiry, None, None))
+    return rows
+
+
+def test_unobserved_quotes():
+    assert observed_rows([(4, ".4", ".5"), (25, ".5", ".6")]) == [
+        (0, None, None), (4, ".4", ".5"), (14, None, None),
+        (25, ".5", ".6"), (35, None, None)]
+    with pytest.raises(ValueError):
+        observed_rows([(1, ".4", ".5")]*2)
+
+
 def run(tmp_path, mp, w, arm, alpha):
     depth = [tuple(r) for r in json.load(open(SRC))[w]]
-    rows = [(0.0, depth[0][1], depth[0][2])] + [(r[0], r[1], r[2]) for r in depth if r[0] > 0]
+    rows = observed_rows(depth)
 
     def setup(s):
         A.recorder(s)
@@ -113,6 +134,7 @@ def run(tmp_path, mp, w, arm, alpha):
 @pytest.mark.parametrize("w", ["1500", "1505", "1510", "1515", "1520", "1525"])
 def test_queue_arms(tmp_path, monkeypatch, w, arm, alpha):
     sim = run(tmp_path, monkeypatch, w, arm, ALPHAS[alpha])
+    assert all(sim._row(r["t"])[1] is not None for r in sim.trace if r["sent"])
     for r in sim.trace:                                   # never a hypothetical fill
         for s_ in (UP, DOWN):
             assert A._d(r["inv"][s_]["qty"]) <= r["vq"][s_]
