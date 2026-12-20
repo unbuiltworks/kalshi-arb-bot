@@ -98,7 +98,7 @@
 ## Update (2026-12-19 03:45Z)
 
 - Regression on 9ddff60ff: 31F/30017P/14E; failing and erroring tests identical to R10b. Predictive trigger stays OFF.
-- 0eb992995 (L5_BTC5M_WHOLEPOS_SIZING, default off; pushed on dev/l5-btc5m-winwin-sizing): 18-window component replay, all in-sample: protect + sizing + conditional accumulation +0.049 optimistic / +0.026 pessimistic, vs R10b -0.054. Full regression running.
+- 0eb992995 (L5_BTC5M_WHOLEPOS_SIZING, default off; pushed on dev/l5-btc5m-winwin-sizing): 18-window component replay, all in-sample: protect + sizing + conditional accumulation +0.049 optimistic / +0.026 pessimistic, vs R10b -0.054. Full regression: 30253 passed, 31 failed, 14 errors; the 45 failing names are identical to the baseline.
 - Independent review blockers (indicative-not-executable lock label, never-below-clip rule, bypass paths, venue netting) are being fixed on dev/l5-btc5m-winwin-sizing-r2. This is the critical path for the six-window package.
 - Parallel development on dev/l5-btc5m-bosona-mechanisms: heavy-side sizing, complement pricing, late path, recorder replay.
 - PENDING OWNER: none yet. The six-window package follows the r2 SHA and its regression. Shadow deployment withdrawn per owner.
@@ -1473,7 +1473,7 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - dev/l5-btc5m-dynsize-asym e1ab895bb:
   - Dynamic sizing is inert by design: the seed path bypasses the sizer, and the sizer needs a forecast edge.
   - New controlled asymmetric accumulation, default OFF, floor-gated within existing caps. 23 tests.
-- Candidate dev/l5-btc5m-cand-rtarm-asym fbc6544f4 = 2e76f9333 + both of the above. Full regression running.
+- Candidate dev/l5-btc5m-cand-rtarm-asym fbc6544f4 = 2e76f9333 + both of the above. Full regression: 30253 passed, 31 failed, 14 errors; the 45 failing names are identical to the baseline.
 - Decomposition, Campaign B: openings +0.140, accumulation pairs +0.048, residual −0.026.
   - The 00:30 campaign lost on one stranded opening.
   - Lane session reports differ from the publisher's venue booking by 0.04 on 00:30 (publisher authoritative).
