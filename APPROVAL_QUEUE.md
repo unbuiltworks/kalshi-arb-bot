@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-20 16:45Z) — opening-recovery candidate verified (offline); lane still DISARMED
+
+- Signed candidate branch `dev/l5-btc5m-lockin-recheck-signed`, head **25bd6242b7af476b6994811ca65bd70d82c67dde** (based on the running release 2e76f9333). It contains the owner's 10 commits from `dev/l5-btc5m-confirmed-lockin-recheck` (e04826d99), re-signed with the same tree, plus a one-line fix so the transport-isolation safety test passes again (`D(t).quantize`, same value). GitHub shows every commit as verified.
+- Full regression: 30171 passed; failures are the 45-name baseline only (31 failed, 14 errors); nothing new. Targeted tests: 27 passed.
+- New switches, all default OFF: `L5_BTC5M_FB_PROTECT_PCT` (25/50/75, one-shot partial taker protection) and `L5_BTC5M_FB_LOCKIN_RECHECK` (re-check lock-in after a confirmed cancel). Partial protection also fires in a state like 15:00's opening (at 25% about −$0.02 on 1500, about +$0.02–0.04 each on 1515/1520). The re-check would not have changed any F window at lock-in 0.00.
+- **Not approved for deployment.** Using it live requires the owner's explicit approval for this exact SHA and the campaign settings. No campaign until reviewed. No limit changes.
+
 ## Update (2026-12-20 15:45Z) — Campaign F COMPLETE, lane DISARMED
 
 - F (15:00–15:30Z, lane 2e76f9333, settings 3630594b): **−$0.1636** on the venue/publisher day result (+0.0356 → −0.128), which equals the sum of the six window results: 1500 +0.0494, 1505 +0.047, 1510 −0.005, 1515 −0.125 (stranded), 1520 −0.145 (stranded), 1525 +0.015. E+F = +0.0269.
