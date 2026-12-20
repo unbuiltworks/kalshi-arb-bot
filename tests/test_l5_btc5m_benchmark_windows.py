@@ -22,6 +22,12 @@ ARMS = {"off": {}, "worstcase": {"L5_BTC5M_WW_OPEN_WORSTCASE_USD": "0.20"},
         "interval": {"L5_BTC5M_WW_PROFIT_INTERVAL": "ON"},
         "extend": {"L5_BTC5M_WW_PROFIT_INTERVAL": "ON", "L5_BTC5M_WW_PROFIT_INTERVAL_EXTEND": "ON"},
         "wait0": {"L5_BTC5M_WW_OPEN_TAKER_WAIT_S": "0"},
+        #: AT BID (owner 2026-12-20): the EXISTING competitive synchronized opening (WHOLEPOS_SURPLUS, already ON in
+        #: 15:00) with its research-only param open_pair_ceiling at the lot-complement ceiling 0.98 (its bound):
+        #: legs at bid+1 where inside, else at the bid, lowered toward bid-1 until the pair fits 0.98
+        "atbid": {"L5_BTC5M_WHOLEPOS_SURPLUS_PARAMS": json.dumps({"open_pair_ceiling": "0.98"})},
+        "atbid_extend": {"L5_BTC5M_WHOLEPOS_SURPLUS_PARAMS": json.dumps({"open_pair_ceiling": "0.98"}),
+                         "L5_BTC5M_WW_PROFIT_INTERVAL": "ON", "L5_BTC5M_WW_PROFIT_INTERVAL_EXTEND": "ON"},
         #: MATCHED-EXPOSURE CONTROL: a plain fixed opening of the SAME size the 0.20 cap chose in that window
         "matched": {}}
 MATCHED = {"1500": "0.37", "1505": "0.36", "1510": "0.40", "1515": "0.30", "1520": "0.42", "1525": "0.42"}
