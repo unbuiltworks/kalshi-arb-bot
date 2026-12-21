@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 02:45Z) — signed replacements and pre-pair patch on research branches; lane DISARMED
+- Watchdog 02:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
+- Signed replacements, GitHub Verified, trees identical to the originals:
+  - research/l5-btc5m-campaign-f-signed-1797819854 (tip 839520713);
+  - research/l5-recorder-recount-signed-1797819854 (b26b8b8e8).
+- Pre-pair patch (default-off) on research/l5-btc5m-prepair-signed-1797820669: bcfb90b13 (implementation), 16105a9e2 (24-window test). Both Verified; trees match the owner's expected trees. 130 focused tests passed, 0 skipped.
+- Full regression deferred (low disk; needs a history-complete checkout). C8 sim: pre-pair ON worsens the worst-case floor sum; not proposed. No approval item pending.
+
 ## Update (2026-12-21 01:45Z) — opening-cap sweep reported; lane DISARMED
 - Watchdog 01:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
 - Opening-cap sweep (other session, simulated): existing -0.1519; extension -0.1149; cap 0.20 -0.1149; 0.10 -0.0688; 0.04 -0.0199. None profitable; smaller caps also shrink the completed windows. Next: recovery re-pricing during a pending cancel, tested together with the cap.
