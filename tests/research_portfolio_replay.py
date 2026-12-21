@@ -36,6 +36,8 @@ UP, DOWN = "UP", "DOWN"
 ZERO = D(0)
 BASE = os.environ.get("L5_PF_BASE", "all")
 PEAK_RAW = os.environ.get("L5_PF_PEAK_RAW") == "1"
+#: L5_PF_TRACE=1 also writes every two-sided decision, the order events and the venue's order outcomes
+TRACE = os.environ.get("L5_PF_TRACE") == "1"
 #: "selector@0.02" = selector with a simulated per-window repair allowance (research.portfolio_ledger)
 ARMS = tuple(os.environ.get("L5_PF_ARMS", "unchanged,selector,stop").split(","))
 WIN = {}
@@ -91,6 +93,14 @@ def install(mp, arm, log):
         else:             # protected profit is never negative; the raw floor is logged separately
             st["peak"] = max(ZERO, fl if st["peak"] is None else st["peak"], fl)
         rec = {"t": float(t), "floor": str(fl), "peak": str(st["peak"]), "proposed": len(out)}
+        if TRACE:
+            bk = kw.get("book")
+            rec.update(qty={s: str(qty[s]) for s in qty}, cost={s: str(cost[s]) for s in cost},
+                       upstream=[[o["side"], str(_d(o["price"])), str(_d(o["qty"])), str(o.get("kind"))] for o in out],
+                       upstream_why=str((tr.get("base") or {}).get("why") or tr.get("why")),
+                       own=[[sd, str(q), str(p)] for sd, q, p in (kw.get("own") or [])],
+                       pending=[[str(y) for y in x] for x in (kw.get("pending") or [])],
+                       book=None if not isinstance(bk, dict) else [str(bk.get("bid")), str(bk.get("ask"))])
         if arm == "stop":
             rec["admitted"] = 0
             rec["dropped_kinds"] = sorted({str(o.get("kind")) for o in out})
@@ -185,6 +195,11 @@ def install(mp, arm, log):
                 why.append("NO_EDGE_AT_CONTROLLER_VALUE")
             else:
                 why.append("RETENTION_OR_RISK")
+        if TRACE:
+            rec["ready"] = bool(ready)
+            rec["risk"] = str(risk)
+            rec["fresh"] = [[b.side, str(b.price), str(b.qty), str(b.fee), str(b.value), str(b.fill_probability),
+                             b in chosen] for _, b in cands]
         rec.update(admitted=len(chosen), kept=len(kept), refused=why,
                    admitted_clips=[[b.side, str(b.price), str(b.qty)] for b in chosen],
                    kept_clips=[[o["side"], str(_d(o["price"])), str(_d(o["qty"]))] for o in kept],
@@ -270,7 +285,10 @@ def test_window(tmp_path, monkeypatch, key, opening, capsys):
             try:
                 sim, seen = R.run(tmp_path / arm, m, w["rows"], R.OPENINGS[opening], BASE)
                 r = R.summarise(sim, seen)
-                rec[arm] = {"inv": r["inv"], "fees": r["fees"], "taker": r["taker"], "pay_up": r["pay_up"],
+                tr_ = {} if not TRACE else {"log": list(log), "ev": [[str(y) for y in e] for e in sim.ev], "orders": [
+                    [it["side"], str(it["price"]), str(it["qty"]), str(sim.venue.cum[oid]), it.get("post_only")]
+                    for oid, it in sim.venue.by_oid.items()]}
+                rec[arm] = {"trace": tr_, "inv": r["inv"], "fees": r["fees"], "taker": r["taker"], "pay_up": r["pay_up"],
                             "pay_down": r["pay_down"], "outlay": r["outlay"],
                             "settled": r["pay_up"] if w["winner"] == UP else r["pay_down"],
                             "fills": fills_of(sim, log), "n_decisions_two_sided": len(log),

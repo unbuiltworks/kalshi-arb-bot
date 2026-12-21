@@ -80,3 +80,30 @@ book in the research environment).
 In this model no allowance improves on stopping, and larger allowances lose more: at 0.04 a repair turns both
 outcomes positive in 3 to 5 percent of losing pairs and leaves the rest worse off. The model's fills are not
 validated against live fills, and Campaign 8's actual later fills were positive.
+
+## Missing opposite leg after a charged repair fill (at bid, $0.04; #251 7923740064)
+
+Modeled replay, not fill evidence and not realized profit. Same replay as above re-run with `L5_PF_TRACE=1`
+(239/239 windows identical to the stored results); analysis in `opposite_leg.py`, output
+`opposite_leg_atbid_0.04.json`. No gate, limit or source file changed.
+
+- 90 windows had a charged repair fill. 4 ended with equal holdings (5 had a completed cycle at some point);
+  6 ended positive on both outcomes.
+- The controller proposed a gap-reducing bid on the light side on every decision with unequal holdings
+  (no decision without one). Furthest stage per window: selector refused every one 75; admitted but rested
+  unfilled 5; admitted and fully filled 10; executor veto 0; partial 0.
+- Refusals of gap-reducing bids: 2,846 decisions; 2,824 on the standalone test `qty*(value-price) > fee`,
+  19 re-price of a resting order, 3 whole-position retention or risk.
+- First refused gap-reducing bid, all 90 windows: reason standalone test; the bid would have RAISED the floor
+  (+0.012 to +0.040, median +0.025) while its standalone value was negative (-0.0005 to -0.0125). The value
+  the wrapper supplies is the side's mid less the 0.02 haircut and adverse ticks, so a bid at the bid is
+  0.01 to 0.025 above it by construction. Time remaining 99 to 258 s (median 208 s). If filled, that first
+  bid would have returned the floor to its pre-cycle level in 39 of 90 windows and above zero in none.
+- HYPOTHETICAL, no order sent (hindsight existence checks, not a decision rule):
+  - refused bids at the controller's own prices whose fill would restore the pre-cycle floor: 72 windows,
+    recorded ask reached the bid before the next decision in 68; both outcomes positive: 42 windows, 40 reached.
+  - buying the whole gap at a recorded ask before 270 s (taker fee by formula, rounded up to the cent):
+    restores the pre-cycle floor in 57 windows, both outcomes positive in 33.
+  - neither a refused quote nor a recorded ask could restore the pre-cycle floor in 17 windows.
+- Not checked: fill-model parity with live; per-contract and per-window taker caps and minimum order size in
+  the hypothetical crossing (only the two-sided limits and the time cutoff were applied).
