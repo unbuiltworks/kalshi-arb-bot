@@ -339,3 +339,67 @@ def test_at_bid_simultaneous_opening(tmp_path, monkeypatch):
     c, r = pay(sim), pay(rec)
     print("atbid combined", c, "recovery", r)
     assert min(c.values()) > 0 and c[UP] > r[UP] and c[DOWN] > r[DOWN]
+
+
+@pytest.mark.parametrize("which", ["taker", "add"])
+@pytest.mark.parametrize("diag", ["ON", None])
+def test_lost_ack_on_a_venue_that_echoes_no_client_id(tmp_path, monkeypatch, which, diag):
+    """As the real venue: open-order rows and order reads carry the exchange id only. The order EXISTS at the
+    venue (the crossing fills) but its answer is lost. The lost-ACK diagnostic (owner review of 8a3994e32)
+    may describe a lookalike; it never adopts one. Ledger row stays UNCERTAIN with no venue id, nothing is
+    booked from it, nothing further is sent, and the unidentified order is never cancelled by us."""
+    import datetime as dt
+
+    def extra(sim):
+        v = sim.venue
+        send, read, opn = v.submit, v.order, v.open_orders
+        sim.boomed, sim.t_ins = [], {}
+
+        def submit(intent):
+            hit = (intent.get("post_only") is not True) if which == "taker" else (
+                intent.get("post_only") is True and intent["side"] == UP and sim._t() > 1)
+            ack = send(intent)
+            sim.t_ins[ack["order_id"]] = dt.datetime.fromtimestamp(sim.clock(), dt.timezone.utc)
+            if hit and not sim.boomed:
+                sim.boomed.append((round(sim._t(), 1), ack["order_id"]))
+                raise ConnectionError("timeout")
+            return ack
+
+        def order(oid):
+            i = v.by_oid[oid]
+            wire = D(str(i["price"])) if i["side"] == UP else D(1) - D(str(i["price"]))
+            return dict(read(oid), marketSlug=i["market"], price={"value": str(wire)},
+                        intent="ORDER_INTENT_BUY_LONG" if i["side"] == UP else "ORDER_INTENT_BUY_SHORT",
+                        participateDontInitiate=i.get("post_only") is True,
+                        insertTime=sim.t_ins[oid].isoformat())
+
+        def acts(slug):
+            return [{"type": "ACTIVITY_TYPE_TRADE", "trade": {
+                "marketSlug": slug, "isAggressor": i.get("post_only") is not True,
+                ("aggressorExecution" if i.get("post_only") is not True else "passiveExecution"):
+                    {"order": {"id": oid}}}}
+                    for oid, i in v.by_oid.items() if D(str(v.cum[oid])) > 0]
+        v.submit, v.order = submit, order
+        v.open_orders = lambda: [{k: x for k, x in r.items() if k != "clientOrderId"} for r in opn()]
+        v.recent_activities = acts
+    env = dict(ON, **({X.UNCERTAIN_RECOVER_ENV: diag} if diag else {}))
+    sim = run(tmp_path, monkeypatch, env=env, extra=extra)
+    (t0, lost_oid), = sim.boomed
+    rows = sim.ex._ledger["orders"].values()
+    (unc,) = [r for r in rows if r["state"] == X.UNCERTAIN]
+    assert unc["venue_order_id"] is None and D(unc["filled_qty"]) == 0
+    assert not sim.ex.owns_venue_order_id(lost_oid)
+    assert lost_oid not in [oid for oid, _ in sim.venue.cancelled]            # never cancelled by us
+    assert [e for e in sends(sim) if e[1] > t0] == []                         # nothing resent or added
+    assert len(IP.W.takers(sim)) == (1 if which == "taker" else 0)
+    assert sim.unconfirmed_cross == [] and sim.live_max[0] <= 2
+    assert [g for g in gates(sim) if g[0] > t0 and (g[2].get("admitted") or (g[1] and g[1]["ok"]))] == []
+    if diag:
+        note = unc["recover_note"]
+        assert note["adopted"] is False and note["why"] in (
+            "UNIQUE_ATTRIBUTE_MATCH_NOT_PROOF", "NO_MATCH", "INCOMPLETE", "AMBIGUOUS"), note
+        print(which, note)
+    else:
+        assert "recover_note" not in unc
+    if which == "taker":                 # the venue holds a fill this ledger does not: the documented gap
+        assert A.venue_book(sim)[0][DOWN] > D(str(sim.inv[DOWN]["qty"])) == 0

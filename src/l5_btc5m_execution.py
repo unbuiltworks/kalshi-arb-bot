@@ -485,8 +485,10 @@ def _parse_utc(raw: Any) -> Optional[dt.datetime]:
     return _utc(got)
 
 
-#: LOST-ACK RECOVERY (exact "ON"; default OFF: one env read and `_locate`
-#: is unchanged). See `Btc5mExecutor._recover_uncertain`.
+#: LOST-ACK DIAGNOSTIC (exact "ON"; default OFF: one env read and `_locate`
+#: is unchanged). DIAGNOSTIC ONLY (owner review of 8a3994e32, #251): it
+#: never writes `venue_order_id`, so nothing it finds can be read as ours,
+#: booked or cancelled. See `Btc5mExecutor._recover_uncertain`.
 UNCERTAIN_RECOVER_ENV = "L5_BTC5M_UNCERTAIN_RECOVER"
 UNCERTAIN_RECOVER_MAX_READS = 8
 #: the venue's insert time may precede our ledger clock by clock skew and
@@ -503,35 +505,56 @@ def uncertain_recover_on(env: Optional[Mapping[str, str]] = None) -> bool:
 
 
 def uncertain_order_matches(row: Mapping[str, Any], made: dt.datetime,
-                            vid: str, got: Any) -> bool:
-    """Is the venue order `got` (read by exact id `vid`) the order this
-    id-less ledger row sent? Every field must be present, readable and
-    equal; a missing or unreadable field is a non-match."""
+                            vid: str, got: Any) -> str:
+    """Compare the venue order `got` (read by exact id `vid`) with an
+    id-less ledger row: "MATCH" (every field present and equal),
+    "MISMATCH" (a readable field differs) or "INCOMPLETE" (a field is
+    missing or unreadable, so the order can be neither matched nor ruled
+    out). DIAGNOSTIC ONLY: a match is not proof of ownership."""
     if not isinstance(got, Mapping) or str(got.get("id") or "") != str(vid):
-        return False
-    if got.get("marketSlug") != row.get("market"):
-        return False
-    side = _OUTCOME_WORDS.get(str(_first(got, ("outcomeSide", "intent")) or ""))
-    if side is None or side != row.get("side"):
-        return False
+        return "INCOMPLETE"
+    gaps = 0
+    if got.get("marketSlug") is None:
+        gaps += 1
+    elif got.get("marketSlug") != row.get("market"):
+        return "MISMATCH"
+    side = _OUTCOME_WORDS.get(str(_first(got, ("intent", "outcomeSide")) or ""))
+    if side is None:
+        gaps += 1
+    elif side != row.get("side"):
+        return "MISMATCH"
     if str(got.get("action") or "ORDER_ACTION_BUY") != "ORDER_ACTION_BUY":
-        return False
+        return "MISMATCH"
     qty, want_q = _dec(got.get("quantity")), _dec(row.get("qty"))
-    if qty is None or want_q is None or qty != want_q:
-        return False
+    if qty is None or want_q is None:
+        gaps += 1
+    elif qty != want_q:
+        return "MISMATCH"
     px = got.get("price")
-    own = venue_own_avg_price(side, px.get("value") if isinstance(px, Mapping) else px)
+    wire = _dec(px.get("value") if isinstance(px, Mapping) else px)
     want_p = _dec(row.get("price"))
-    if own is None or want_p is None or own != want_p:
-        return False
+    if wire is None or want_p is None:
+        gaps += 1
+    else:
+        #: the wire price is the YES side's; with the side unreadable either
+        #: reading may be ours
+        owns = [venue_own_avg_price(s_, wire) for s_ in
+                ((side,) if side is not None else (C.UP, C.DOWN))]
+        if want_p not in owns:
+            return "MISMATCH"
     pdi = got.get("participateDontInitiate")
-    if not isinstance(pdi, bool) or pdi != (row.get("post_only") is not False):
-        return False
+    if not isinstance(pdi, bool):
+        gaps += 1
+    elif pdi != (row.get("post_only") is not False):
+        return "MISMATCH"
     t = _parse_utc(_first(got, ("insertTime", "createTime")))
     if t is None:
-        return False
-    d = (t - made).total_seconds()
-    return -UNCERTAIN_RECOVER_EARLY_S <= d <= UNCERTAIN_RECOVER_LATE_S
+        gaps += 1
+    else:
+        d = (t - made).total_seconds()
+        if not -UNCERTAIN_RECOVER_EARLY_S <= d <= UNCERTAIN_RECOVER_LATE_S:
+            return "MISMATCH"
+    return "INCOMPLETE" if gaps else "MATCH"
 
 
 def _first(row: Mapping[str, Any], keys) -> Any:
@@ -5195,20 +5218,20 @@ class Btc5mExecutor:
             self._recover_uncertain(coid, rows)
 
     def _recover_uncertain(self, coid: str, open_rows: Any) -> None:
-        """LOST-ACK RECOVERY (UNCERTAIN_RECOVER_ENV exactly ON; default off).
+        """LOST-ACK DIAGNOSTIC (UNCERTAIN_RECOVER_ENV exactly ON; default off).
 
-        Reads only. The venue takes and echoes no client order id, so the
-        order is identified by its attributes: candidates are venue order
-        ids in this market (the open list, and OUR side of recent trade
-        activity) that no ledger row owns; each is read by exact id and
-        must equal the uncertain row in market, outcome side, price,
-        quantity, post-only flag and insert time. The venue id is recorded
-        ONLY when exactly one candidate matches and no other id-less row
-        shares those attributes; fills are then booked by the ordinary
-        exact-id read. Anything else leaves the row, the halt and the
-        reservation exactly as they were. Never submits or cancels."""
+        Reads only, and records ONLY a note on the uncertain row. The venue
+        takes and echoes no client order id, so ownership cannot be proven
+        from its rows: an order that merely looks like ours may belong to
+        another strategy or to the owner. This therefore NEVER writes
+        `venue_order_id` -- the id `_read` books from and `_cancel` cancels
+        by -- and the row, the halt and the reservation stay exactly as they
+        were whatever is found. The note says how many unowned orders in
+        the market were compared and how they compared, for the operator
+        who has to resolve the row. Never submits or cancels."""
         row = self._ledger["orders"][coid]
-        note: Dict[str, Any] = {"candidates": 0, "matched": 0, "why": None}
+        note: Dict[str, Any] = {"candidates": 0, "matched": 0, "incomplete": 0,
+                                "why": None, "adopted": False}
         try:
             key = (row["market"], row["side"], D(row["price"]), D(row["qty"]))
             twins = [c for c, r in self._ledger["orders"].items()
@@ -5253,17 +5276,16 @@ class Btc5mExecutor:
                 if len(cand) > UNCERTAIN_RECOVER_MAX_READS:
                     note["why"] = "TOO_MANY_CANDIDATES"
                     raise LookupError
-                hits = []
                 for vid in cand:
-                    got = self.transport.order(vid)
-                    if uncertain_order_matches(row, made, vid, got):
-                        hits.append(vid)
-                note["matched"] = len(hits)
-                if len(hits) == 1:
-                    row["venue_order_id"] = hits[0]
-                    row["recovered_by"] = "ATTRIBUTE_MATCH"
-                else:
-                    note["why"] = "NO_MATCH" if not hits else "AMBIGUOUS"
+                    verdict = uncertain_order_matches(
+                        row, made, vid, self.transport.order(vid))
+                    note["matched"] += int(verdict == "MATCH")
+                    note["incomplete"] += int(verdict == "INCOMPLETE")
+                note["why"] = (
+                    "INCOMPLETE" if note["incomplete"] else
+                    "NO_MATCH" if not note["matched"] else
+                    "AMBIGUOUS" if note["matched"] > 1 else
+                    "UNIQUE_ATTRIBUTE_MATCH_NOT_PROOF")
         except LookupError:
             pass
         except Exception as exc:                               # noqa: BLE001

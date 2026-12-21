@@ -1,4 +1,7 @@
-"""Lost-ACK recovery (L5_BTC5M_UNCERTAIN_RECOVER, default OFF). Simulated venue only.
+"""Lost-ACK DIAGNOSTIC (L5_BTC5M_UNCERTAIN_RECOVER, default OFF). Simulated venue only.
+
+DIAGNOSTIC ONLY (owner review of 8a3994e32): attributes are not ownership. Whatever the comparison finds,
+no venue id is recorded, no fill is booked, nothing is cancelled or resent, and the halt and reservation stay.
 
 The double here behaves like the venue on the points that matter: it takes and echoes NO client order id
 (open-order rows and order reads carry the exchange id only), a filled order leaves the open list, and trade
@@ -55,7 +58,7 @@ class RealVenue(T.Venue):
         rows = [{"id": oid, "marketSlug": i["market"], "qty": str(i["qty"]),
                  "remainingQuantity": str(D(str(i["qty"])) - D(self.cum[oid]))}
                 for oid, i in self.by_oid.items() if oid not in self.full and oid not in self.retired]
-        return rows + [{"id": oid, "marketSlug": r["marketSlug"], "qty": str(r["quantity"])}
+        return rows + [{"id": oid, "marketSlug": r["marketSlug"], "qty": str(r.get("quantity"))}
                        for oid, r in self.foreign.items()]
 
     def recent_activities(self, slug):
@@ -98,162 +101,152 @@ def only(rig):
     return row
 
 
-def test_default_off_the_gap_stands_and_nothing_new_is_read(rig, armed, monkeypatch):
-    """Without the flag: a filled order whose ACK was lost is never booked (the documented gap), the halt
-    and the reservation stay, and the activity feed is never asked."""
+def foreign(rig, oid="F1", **over):
+    row = {"id": oid, "marketSlug": T.MARKET, "price": {"value": "0.58"}, "quantity": "0.17",
+           "outcomeSide": "OUTCOME_SIDE_YES", "action": "ORDER_ACTION_BUY",
+           "participateDontInitiate": True,
+           "insertTime": (rig.now + dt.timedelta(milliseconds=300)).isoformat()}
+    row.update(over)
+    rig.venue.foreign[oid] = {k: v for k, v in row.items() if v is not None}
+    return row
+
+
+def held(rig, sent, why=None, **note):
+    """THE SAFETY ASSERTION, through poll, step, restart and cleanup: no adopted id, no booked fill, no
+    cancel of anything, no resend, reservation basis and halt retained."""
+    def check():
+        row = only(rig)
+        assert row["state"] == X.UNCERTAIN and row["venue_order_id"] is None
+        assert "recovered_by" not in row and row.get("recover_note", {}).get("adopted") is not True
+        assert D(row["filled_qty"]) == 0 and D(row["filled_cost"]) == 0
+        assert D(str(rig.ex.inventory(T.MARKET)[UP]["qty"])) == 0
+        assert rig.ex.halted_reason.startswith("ORDER_UNCERTAIN")
+        assert rig.ex.account_exposure()["own_usd"] == T.FIRST_COST
+        assert len(rig.venue.sent) == sent and rig.venue.cancelled == []
+        assert not any(rig.ex.owns_venue_order_id(v) for v in list(rig.venue.by_oid) + list(rig.venue.foreign))
+    rig.tick().ex.poll()
+    check()
+    if why is not None:
+        got = only(rig)["recover_note"]
+        assert got["why"] == why and got["adopted"] is False, got
+        for k, v in note.items():
+            assert got[k] == v, got
+    for _ in range(2):
+        rep = rig.tick().step()
+        assert rep["placed"] == [] and rep["cancelled"] == []
+        check()
+    rig.restart()
+    rig.tick().ex.poll()
+    check()
+    rig.ex.stop(reason="TEST_CLEANUP", now=rig.now)        # cleanup: cancels every order it can address
+    check()
+    rig.ex.end_of_window(T.MARKET)
+    check()
+
+
+def never_sent(rig):
+    rig.venue.submit_error = TimeoutError("no answer")
+    assert T.reasons(rig.step()) == ["SUBMIT_UNCERTAIN"]
+    rig.venue.submit_error = None
+
+
+def test_default_off_nothing_new_is_read(rig, armed, monkeypatch):
     for val in (None, "on", "1", "OFF"):
         if val is not None:
             monkeypatch.setenv(ENV, val)
         assert X.uncertain_recover_on() is False
     lost(rig, fill="0.17")
-    for _ in range(3):
-        rep = rig.tick().step()
-        assert rep["placed"] == []
-    row = only(rig)
-    assert row["state"] == X.UNCERTAIN and D(row["filled_qty"]) == 0
-    assert rig.venue.acts_calls == 0 and "recover_note" not in row
-    assert rig.ex.halted_reason.startswith("ORDER_UNCERTAIN") and len(rig.venue.sent) == 1
+    held(rig, 1)
+    assert rig.venue.acts_calls == 0 and "recover_note" not in only(rig)
+
+
+def test_the_collision_is_never_adopted_booked_or_cancelled(rig, armed, monkeypatch):
+    """Was the pinned 'known limit' of 8a3994e32, now a safety assertion. Ours never reached the venue; ONE
+    order that is not ours (another strategy's, or hand-placed) equals it on every attribute. It is reported
+    as a unique attribute match and nothing else happens to it."""
+    monkeypatch.setenv(ENV, "ON")
+    never_sent(rig)
+    foreign(rig)
+    held(rig, 0, "UNIQUE_ATTRIBUTE_MATCH_NOT_PROOF", candidates=1, matched=1, incomplete=0)
 
 
 @pytest.mark.parametrize("fill", ["0.17", "0.05", None])
-def test_recovered_and_booked_exactly_once_across_polls_and_restart(rig, armed, monkeypatch, fill):
-    """Filled, partly filled or resting: the exchange id is found by attributes, the ordinary exact-id read
-    books the fill once, the halt lifts, nothing is resent."""
+def test_our_own_lost_order_is_reported_not_adopted(rig, armed, monkeypatch, fill):
+    """Even when the unique match really is ours (filled, partly filled or resting), it stays a note: the
+    row needs a resolution with independent proof of ownership."""
     monkeypatch.setenv(ENV, "ON")
     lost(rig, fill=fill)
-    rig.tick().ex.poll()
-    row = only(rig)
-    want = D(fill or "0")
-    assert row["venue_order_id"] == "v1" and row["recovered_by"] == "ATTRIBUTE_MATCH"
-    assert row["state"] == (X.FILLED if fill == "0.17" else X.LIVE)
-    assert D(row["filled_qty"]) == want and D(row["filled_cost"]) == want * D("0.58")
-    assert rig.ex.halted_reason is None
-    for _ in range(3):                                   # more polls, a restart, more polls
-        rig.tick().ex.poll()
-    rig.restart()
-    rig.tick().ex.poll()
-    row = only(rig)
-    assert D(row["filled_qty"]) == want and D(row["filled_cost"]) == want * D("0.58")
-    assert D(str(rig.ex.inventory(T.MARKET)[UP]["qty"])) == want
-    if fill == "0.05":                                   # the rest fills later: only the difference is added
-        rig.venue.fill("v1")
-        rig.tick().ex.poll()
-        assert D(only(rig)["filled_qty"]) == D("0.17")
-        assert D(str(rig.ex.inventory(T.MARKET)[UP]["qty"])) == D("0.17")
-    assert len(rig.venue.sent) == 1 and rig.venue.cancelled == []
+    held(rig, 1, "UNIQUE_ATTRIBUTE_MATCH_NOT_PROOF", candidates=1, matched=1)
 
 
-def test_restart_before_the_first_poll(rig, armed, monkeypatch):
+def test_one_complete_match_and_a_second_incomplete_candidate(rig, armed, monkeypatch):
+    """Ours is at the venue and matches completely; a second unowned order in the market cannot be read
+    fully (no insert time), so it can be neither matched nor ruled out."""
     monkeypatch.setenv(ENV, "ON")
     lost(rig, fill="0.17")
-    assert rig.restart().halted_reason.startswith("ORDER_UNCERTAIN")
-    rig.tick().ex.poll()
-    assert only(rig)["state"] == X.FILLED and D(only(rig)["filled_qty"]) == D("0.17")
-    assert rig.ex.halted_reason is None and len(rig.venue.sent) == 1
+    foreign(rig, "F2", insertTime=None)
+    held(rig, 1, "INCOMPLETE", candidates=2, matched=1, incomplete=1)
 
 
-def test_an_order_that_never_reached_the_venue_stays_uncertain(rig, armed, monkeypatch):
-    monkeypatch.setenv(ENV, "ON")
-    rig.venue.submit_error = TimeoutError("no answer")
-    assert T.reasons(rig.step()) == ["SUBMIT_UNCERTAIN"]
-    rig.venue.submit_error = None
-    for _ in range(3):
-        rep = rig.tick().step()
-        assert rep["placed"] == [] and rep["arming_refusal"].startswith("LEDGER_HALTED:")
-    row = only(rig)
-    assert row["state"] == X.UNCERTAIN and row["venue_order_id"] is None
-    assert row["recover_note"] == {"candidates": 0, "matched": 0, "why": "NO_MATCH"}
-    assert rig.venue.sent == []                                          # never resent
-    assert rig.ex.account_exposure()["own_usd"] == T.FIRST_COST          # reservation basis kept
-    assert rig.restart().halted_reason.startswith("ORDER_UNCERTAIN")
-
-
-def foreign(rig, **over):
-    row = {"id": "F1", "marketSlug": T.MARKET, "price": {"value": "0.58"}, "quantity": "0.17",
-           "outcomeSide": "OUTCOME_SIDE_YES", "action": "ORDER_ACTION_BUY",
-           "participateDontInitiate": True,
-           "insertTime": (rig.now + dt.timedelta(milliseconds=300)).isoformat()}
-    row.update(over)
-    rig.venue.foreign["F1"] = row
-    return row
-
-
-def test_two_orders_with_our_attributes_are_ambiguous(rig, armed, monkeypatch):
-    """Ours reached the venue AND an identical order that is not ours rests in the market: no adoption."""
+def test_two_complete_matches_are_ambiguous(rig, armed, monkeypatch):
     monkeypatch.setenv(ENV, "ON")
     lost(rig)
     foreign(rig)
-    rig.tick().ex.poll()
-    row = only(rig)
-    assert row["venue_order_id"] is None and row["state"] == X.UNCERTAIN
-    assert row["recover_note"] == {"candidates": 2, "matched": 2, "why": "AMBIGUOUS"}
-    assert rig.ex.halted_reason.startswith("ORDER_UNCERTAIN") and len(rig.venue.sent) == 1
+    held(rig, 1, "AMBIGUOUS", candidates=2, matched=2)
 
 
-@pytest.mark.parametrize("over", [
-    {"quantity": "0.18"}, {"price": {"value": "0.57"}}, {"outcomeSide": "OUTCOME_SIDE_NO"},
-    {"outcomeSide": None}, {"participateDontInitiate": False}, {"participateDontInitiate": None},
-    {"marketSlug": "another-market"}, {"action": "ORDER_ACTION_SELL"}, {"insertTime": None},
-    {"insertTime": "2026-11-11T12:00:10+00:00"}, {"insertTime": "2026-11-11T12:02:00+00:00"},
-    {"insertTime": "2026-11-11T12:00:30"}, {"price": None}, {"quantity": None}])
-def test_a_near_miss_that_is_not_ours_is_never_adopted(rig, armed, monkeypatch, over):
-    """Ours never reached the venue; one other order differs in a single field (or lacks it)."""
+def test_an_order_that_never_reached_the_venue(rig, armed, monkeypatch):
     monkeypatch.setenv(ENV, "ON")
-    rig.venue.submit_error = TimeoutError("no answer")
-    rig.step()
-    rig.venue.submit_error = None
+    never_sent(rig)
+    held(rig, 0, "NO_MATCH", candidates=0, matched=0)
+
+
+@pytest.mark.parametrize("over,why", [
+    ({"quantity": "0.18"}, "NO_MATCH"), ({"price": {"value": "0.57"}}, "NO_MATCH"),
+    ({"outcomeSide": "OUTCOME_SIDE_NO"}, "NO_MATCH"), ({"participateDontInitiate": False}, "NO_MATCH"),
+    ({"marketSlug": "another-market"}, "NO_MATCH"), ({"action": "ORDER_ACTION_SELL"}, "NO_MATCH"),
+    ({"insertTime": "2026-11-11T12:00:10+00:00"}, "NO_MATCH"),
+    ({"insertTime": "2026-11-11T12:02:00+00:00"}, "NO_MATCH"),
+    ({"outcomeSide": None}, "INCOMPLETE"), ({"participateDontInitiate": None}, "INCOMPLETE"),
+    ({"insertTime": None}, "INCOMPLETE"), ({"insertTime": "2026-11-11T12:00:30"}, "INCOMPLETE"),
+    ({"price": None}, "INCOMPLETE"), ({"quantity": None}, "INCOMPLETE")])
+def test_near_misses_and_unreadable_fields(rig, armed, monkeypatch, over, why):
+    monkeypatch.setenv(ENV, "ON")
+    never_sent(rig)
     foreign(rig, **over)
+    held(rig, 0, "NO_MATCH" if over.get("marketSlug") else why)
+
+
+def test_the_venue_intent_field_is_read(rig, armed, monkeypatch):
+    """Order rows observed in production name the side as `intent` (ORDER_INTENT_BUY_LONG / _SHORT)."""
+    monkeypatch.setenv(ENV, "ON")
+    never_sent(rig)
+    foreign(rig, outcomeSide=None, intent="ORDER_INTENT_BUY_SHORT")
+    held(rig, 0, "NO_MATCH")
+    rig.venue.foreign["F1"]["intent"] = "ORDER_INTENT_BUY_LONG"
     rig.tick().ex.poll()
-    row = only(rig)
-    assert row["venue_order_id"] is None and row["state"] == X.UNCERTAIN
-    assert row["recover_note"]["matched"] == 0
-    assert rig.ex.halted_reason.startswith("ORDER_UNCERTAIN") and rig.venue.sent == []
+    assert only(rig)["recover_note"]["why"] == "UNIQUE_ATTRIBUTE_MATCH_NOT_PROOF"
+    assert only(rig)["venue_order_id"] is None
 
 
-@pytest.mark.parametrize("fault", ["activities", "order_read", "hidden_time", "no_method"])
-def test_an_unreadable_source_fails_closed(rig, armed, monkeypatch, fault):
+@pytest.mark.parametrize("fault", ["activities", "order_read", "no_method"])
+def test_an_unreadable_source(rig, armed, monkeypatch, fault):
     monkeypatch.setenv(ENV, "ON")
     lost(rig, fill="0.17")
     if fault == "activities":
         rig.venue.acts_error = ConnectionError("down")
     elif fault == "order_read":
         rig.venue.read_error["v1"] = 10 ** 6
-    elif fault == "hidden_time":
-        rig.venue.hide = {"insertTime"}
     else:
         monkeypatch.setattr(RealVenue, "recent_activities", None)
-    rig.tick().ex.poll()
-    row = only(rig)
-    assert row["venue_order_id"] is None and row["state"] == X.UNCERTAIN and D(row["filled_qty"]) == 0
-    assert row["recover_note"]["why"] in ("ERROR:ConnectionError", "NO_MATCH", "NO_ACTIVITY_READ")
-    assert rig.ex.halted_reason.startswith("ORDER_UNCERTAIN") and len(rig.venue.sent) == 1
-    if fault in ("activities", "order_read", "hidden_time"):             # the source heals: recovered then
-        rig.venue.acts_error, rig.venue.hide = None, set()
-        rig.venue.read_error["v1"] = 0
-        rig.tick().ex.poll()
-        assert only(rig)["state"] == X.FILLED and rig.ex.halted_reason is None
+    held(rig, 1, "NO_ACTIVITY_READ" if fault == "no_method" else "ERROR:ConnectionError")
 
 
-def test_an_id_the_ledger_already_owns_is_never_a_candidate(rig, armed, monkeypatch):
-    """A second id-less row with the same attributes blocks adoption for both (TWIN_ROW)."""
-    monkeypatch.setenv(ENV, "ON")
-    coid = lost(rig, fill="0.17")
-    twin = dict(rig.ex._ledger["orders"][coid], client_order_id="twin")
-    rig.ex._ledger["orders"]["twin"] = twin
-    rig.tick().ex.poll()
-    for r in rig.ex.orders().values():
-        assert r["venue_order_id"] is None and r["recover_note"]["why"] == "TWIN_ROW"
-    assert rig.ex.halted_reason.startswith("ORDER_UNCERTAIN")
-
-
-def test_residual_risk_an_identical_foreign_order_alone_is_adopted(rig, armed, monkeypatch):
-    """KNOWN LIMIT, pinned so it cannot be forgotten: ours never reached the venue and ONE order that is not
-    ours matches on every attribute including the insert-time window. Without a client id on the venue it
-    is indistinguishable, and it is adopted."""
-    monkeypatch.setenv(ENV, "ON")
-    rig.venue.submit_error = TimeoutError("no answer")
-    rig.step()
-    rig.venue.submit_error = None
-    foreign(rig)
-    rig.tick().ex._locate(next(iter(rig.ex.orders())))
-    assert only(rig)["venue_order_id"] == "F1" and only(rig)["recovered_by"] == "ATTRIBUTE_MATCH"
+def test_the_diagnostic_never_writes_an_id(monkeypatch):
+    """Structural: the only writes in `_recover_uncertain` are the note."""
+    import inspect
+    import re
+    src = inspect.getsource(X.Btc5mExecutor._recover_uncertain)
+    assert re.findall(r'row\[("[a-z_]+")\]\s*=', src) == ['"recover_note"']
+    assert "submit" not in src.replace("Never submits", "") and "cancel(" not in src and "_read(" not in src
+    assert "recovered_by" not in inspect.getsource(X)
