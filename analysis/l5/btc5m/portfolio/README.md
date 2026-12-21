@@ -195,7 +195,7 @@ Fill-rule property: in 208 of 208 cycles with a known opening price, at the firs
 (opening add price + light-side best bid) >= 1.00 (exactly 1.00 in 87, above in 121). The replay fills a
 resting bid only when the recorded ask comes down to it, so at the moment an add fills the complement's bid
 is already at or above the floor-keeping price. Campaign 8 05:50 authenticated fills completed adds at pair
-costs 0.90 to 0.94 within 11 to 16 s. Whether real fills arrive without the top of book moving through
+costs 0.88 to 0.94 (0.90, 0.88, 0.94) within 11 to 16 s. Whether real fills arrive without the top of book moving through
 cannot be judged without the 14 Dec book.
 
 Recorder coverage for Campaign 8 (logs only): calibration status lines continuous 14 Dec 05:30-07:15Z
