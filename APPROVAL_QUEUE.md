@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 12:45Z) — no approval item; lane DISARMED; recorder free space to watch
+- Watchdog 12:43Z: open_orders 0, no halt, managed sports lane OK, all three registries OK.
+- Recorder 12:43Z: written 39743 and rising, refused 0, calibration bytes 2,157,998,403 of 4,294,967,296.
+- Recorder free space 7.89 GB (8.41 GB at 12:17Z, 8.16 GB at 12:31Z); floor 5.37 GB. Earlier today it fell and recovered (9.40 GB 04:00Z, 8.35 GB 09:00Z). Cause of the fall not established; nothing changed. Re-check next hour.
+- Daily sports report: rewards credited 25.10 (unchanged); book-settled -64.41 over 247 markets (not venue-audited); no fills in 24h; submission locked since the 8 Dec window end.
+
 ## Update (2026-12-21 12:17Z) — recorder restore APPLIED (owner approved); lane DISARMED
 - Owner approved in session. Set PMUS_BTC5M_CALIB_MAX_BYTES=4294967296 on pmus-ws-evidence-recorder only; redeployed the existing build. New deployment 7f6330db, same SHA 0622700a0.
 - Verified 12:13-12:16Z: max_bytes 4294967296, written advancing, refused 0, free 8.41 GB above the 5.37 GB floor. No other service redeployed. Watchdog 12:16Z: open_orders 0, no halt, registries OK.
