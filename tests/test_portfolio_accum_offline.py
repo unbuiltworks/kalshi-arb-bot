@@ -70,3 +70,30 @@ class TestPortfolio(TestCase):
     def test_stranded(self):
         self.qty['DOWN']=self.cost['DOWN']=ZERO
         self.assertFalse(self.choose(self.up,self.down))
+
+
+class TestNegativeFloor(TestCase):
+    """Added 2026-12-21 at the owner's direction (#251 7922736995). Protected profit is max(0, peak, floor);
+    risk_left stays ZERO. Prices only, no forecast: values are placeholders above the price, not fitted."""
+    def setUp(self):
+        self.limits = ww.bound_limits()
+
+    def choose(self, qty, cost, *bids, peak=ZERO):
+        return select(qty, cost, peak, (), bids, self.limits, ready=True, risk_left=ZERO)
+
+    def test_negative_peak_is_refused_before_any_bid(self):
+        qty, cost = dict(UP=D('.61'), DOWN=D('.50')), dict(UP=D('.25'), DOWN=D('.28'))
+        gap = bid('DOWN', '.40', '.11', value='.45')
+        self.assertFalse(self.choose(qty, cost, gap, peak=ww.floor(qty, cost)))
+
+    def test_uneven_losing_inventory_takes_a_floor_raising_gap_reduction(self):
+        qty, cost = dict(UP=D('.61'), DOWN=D('.50')), dict(UP=D('.25'), DOWN=D('.28'))
+        self.assertLess(ww.floor(qty, cost), ZERO)
+        gap = bid('DOWN', '.40', '.11', value='.45')
+        self.assertEqual(self.choose(qty, cost, gap), (gap,))
+
+    def test_balanced_losing_inventory_refuses_any_fresh_buy_that_adds_downside(self):
+        qty, cost = dict(UP=D('.50'), DOWN=D('.50')), dict(UP=D('.25'), DOWN=D('.28'))
+        self.assertLess(ww.floor(qty, cost), ZERO)
+        for b in (bid('UP', '.21'), bid('DOWN', '.19'), bid('UP', '.05', '.01')):
+            self.assertFalse(self.choose(qty, cost, b))

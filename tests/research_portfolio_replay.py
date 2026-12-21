@@ -24,7 +24,9 @@ from decimal import Decimal as D
 import pytest
 
 from research import portfolio_accum as PA
+from research.portfolio_ledger import Ledger
 from src import l5_btc5m_dynamic_inventory as DI
+from src import l5_btc5m_execution as X
 from src import l5_btc5m_winwin_seed as WW
 from tests import research_combined_add_classes as R
 from tests import test_l5_btc5m_integrated_prod as IP
@@ -33,7 +35,9 @@ from tests.test_l5_btc5m_integrated_prod import clean  # noqa: F401
 UP, DOWN = "UP", "DOWN"
 ZERO = D(0)
 BASE = os.environ.get("L5_PF_BASE", "all")
-ARMS = ("unchanged", "selector", "stop")
+PEAK_RAW = os.environ.get("L5_PF_PEAK_RAW") == "1"
+#: "selector@0.02" = selector with a simulated per-window repair allowance (research.portfolio_ledger)
+ARMS = tuple(os.environ.get("L5_PF_ARMS", "unchanged,selector,stop").split(","))
 WIN = {}
 if os.environ.get("L5_TAPE_ROWS"):
     for slug, w in json.load(open(os.environ["L5_TAPE_ROWS"])).items():
@@ -49,10 +53,19 @@ if os.environ.get("L5_BENCH_ROWS"):
         last = D(r[0][-1][1])
         WIN["F_" + k] = {"rows": rows, "winner": UP if last > D("0.5") else DOWN,
                          "winner_src": "INFERRED from the last recorded bid %s" % last}
+if os.environ.get("L5_PF_SYNTH") == "1":      # control paths (no settlement: winner = side of the last bid)
+    for k, rows in R.PATHS.items():
+        if not k.startswith("recorded_"):
+            WIN["SYN_" + k] = {"rows": list(rows), "winner": UP if D(str(rows[-1][1])) > D("0.5") else DOWN,
+                               "winner_src": "SYNTHETIC control path, last bid"}
 i, n = (int(x) for x in os.environ.get("L5_TAPE_SLICE", "0/1").split("/"))
 KEYS = [s for k, s in enumerate(sorted(WIN)) if k % n == i]
 OPENINGS = [o for o in os.environ.get("L5_TAPE_OPENINGS", "default,atbid").split(",") if o]
 OUT = []
+
+
+class Log(list):
+    repair = None
 
 
 def _d(x):
@@ -61,26 +74,36 @@ def _d(x):
 
 def install(mp, arm, log):
     real = DI.engine
-    st = {"peak": None}
+    st = {"ok": None, "peak": None, "led": Ledger(arm.split("@")[1]) if "@" in arm else None, "cycle": False}
+    rp = log.repair = {"balanced_negative_decisions": 0, "no_upstream_proposal": {}, "activations": 0,
+                       "charged_submissions": 0, "completed_cycles": 0, "min_required_spend": None,
+                       "needs_more_than_left": 0}
 
-    def engine(**kw):
-        out, tr = real(**kw)
+    def filt(out, tr, kw):
         qty = {s: _d(kw["qty"][s]) for s in (UP, DOWN)}
         cost = {s: _d(kw["cost"][s]) for s in (UP, DOWN)}
         if arm == "unchanged" or min(qty.values()) <= 0 or min(cost.values()) <= 0:
             return out, tr
         t = kw["t_in_window_s"]
         fl = WW.floor(qty, cost)
-        st["peak"] = fl if st["peak"] is None else max(st["peak"], fl)
+        if PEAK_RAW:      # superseded first run: a negative floor became the peak and select() returned ()
+            st["peak"] = fl if st["peak"] is None else max(st["peak"], fl)
+        else:             # protected profit is never negative; the raw floor is logged separately
+            st["peak"] = max(ZERO, fl if st["peak"] is None else st["peak"], fl)
         rec = {"t": float(t), "floor": str(fl), "peak": str(st["peak"]), "proposed": len(out)}
         if arm == "stop":
             rec["admitted"] = 0
+            rec["dropped_kinds"] = sorted({str(o.get("kind")) for o in out})
             log.append(rec)
             tr["portfolio"] = rec
             return [], tr
+        if st["ok"] is None:
+            # orders already resting when both sides are first held were sent as initial purchases
+            st["ok"] = {(sd, _d(p)) for sd, q, p in (kw.get("own") or []) if p is not None}
         cfg, dcfg, book = kw["cfg"], kw["dcfg"], kw.get("book")
         f = cfg.get("maker_fee_per_share") or ZERO
         own = {sd: (_d(q), _d(p)) for sd, q, p in (kw.get("own") or []) if p is not None}
+        own_set = {(sd, _d(p)) for sd, q, p in (kw.get("own") or []) if p is not None}
         pending = list(kw.get("pending") or [])
 
         def bid(side, q, px):
@@ -93,17 +116,40 @@ def install(mp, arm, log):
             return PA.Bid(side, _d(q), _d(px), _d(q) * f, val, DI.fill_prob(b - _d(px), D("300") - _d(t)))
         kept, fresh, why = [], [], []
         for o in out:
+            k = (o["side"], _d(o["price"]))
             r = own.get(o["side"])
-            if r is not None and r[1] == _d(o["price"]):
+            if k in own_set and (PEAK_RAW or k in st["ok"]):
                 kept.append(o)
+            elif k in own_set:
+                why.append("RESTING_NEVER_ADMITTED")      # e.g. a ladder rung placed outside the engine
             elif r is not None:
                 why.append("REPRICE_NOT_FRESH")
             else:
                 fresh.append(o)
-        resting = [bid(sd, q, p) for sd, (q, p) in own.items() if any(k["side"] == sd for k in kept)]
+        resting = [bid(o["side"], o["qty"], o["price"]) for o in kept]
         # ready: nothing is being withdrawn on this decision and nothing is outstanding beyond the resting orders
-        ready = all(any(k["side"] == sd for k in kept) for sd in own) and len(pending) == len(own) \
+        ready = all(any((k["side"], _d(k["price"])) == x for k in kept) for x in own_set) \
+            and len(pending) == len(own_set) \
             and None not in resting
+        led = st["led"]
+        risk = ZERO
+        bal_neg = qty[UP] == qty[DOWN] and fl < 0
+        if led is not None:
+            was = led.spent
+            led.refresh(qty, {(sd, p) for sd, (q, p) in own.items()} | {(x[0], _d(x[2])) for x in pending})
+            if led.spent > was:
+                st["cycle"] = True
+            if st["cycle"] and qty[UP] == qty[DOWN]:
+                rp["completed_cycles"] += 1
+                st["cycle"] = False
+            # a repair cycle may START only from equal holdings with a negative floor and no protected profit
+            if bal_neg and st["peak"] == ZERO:
+                risk = led.left()
+        if bal_neg:
+            rp["balanced_negative_decisions"] += 1
+            if not fresh:
+                k = "KEPT_OR_REPRICE" if out else str((tr.get("base") or {}).get("why") or tr.get("why"))
+                rp["no_upstream_proposal"][k] = rp["no_upstream_proposal"].get(k, 0) + 1
         cands = []
         for o in fresh:
             b = bid(o["side"], o["qty"], o["price"])
@@ -114,7 +160,22 @@ def install(mp, arm, log):
         chosen = ()
         if cands:
             chosen = PA.select(qty, cost, st["peak"], [x for x in resting if x is not None], [b for _, b in cands],
-                               WW.bound_limits(kw.get("limits")), ready=ready, risk_left=ZERO)
+                               WW.bound_limits(kw.get("limits")), ready=ready, risk_left=risk)
+        n_charged = rp["charged_submissions"]
+        for o, b in cands:
+            drop = max(ZERO, fl - min(PA.assess(qty, cost, [b], WW.bound_limits(kw.get("limits")))[0].values()))
+            if b in chosen and led is not None and risk > ZERO and drop > ZERO:
+                led.admit(b.side, b.price, b.qty, drop, qty[b.side])
+                rp["charged_submissions"] += 1
+            elif b not in chosen and bal_neg and ready and drop > ZERO \
+                    and b.fill_probability > 0 and b.qty * (b.value - b.price) > b.fee:
+                # an edge-positive clip refused only because it lowers the floor: what it would need
+                rp["min_required_spend"] = drop if rp["min_required_spend"] is None else min(rp["min_required_spend"], drop)
+                rp["needs_more_than_left"] += 1
+        if rp["charged_submissions"] > n_charged:
+            rp["activations"] += 1
+        if led is not None:
+            rec["ledger"] = {"left": str(led.left()), "spent": str(led.spent)}
         for o, b in cands:
             if b in chosen:
                 continue
@@ -125,21 +186,75 @@ def install(mp, arm, log):
             else:
                 why.append("RETENTION_OR_RISK")
         rec.update(admitted=len(chosen), kept=len(kept), refused=why,
+                   admitted_clips=[[b.side, str(b.price), str(b.qty)] for b in chosen],
+                   kept_clips=[[o["side"], str(_d(o["price"])), str(_d(o["qty"]))] for o in kept],
                    cands=[[b.side, str(b.qty), str(b.price), str(b.value), str(b.fill_probability)] for _, b in cands])
+        st["ok"] |= {(b.side, b.price) for b in chosen}
+        rec["kinds"] = sorted({str(o.get("kind")) for o in fresh})
         log.append(rec)
         tr["portfolio"] = rec
         return kept + [o for o, b in cands if b in chosen], tr
+
+    ctx = {}
+    real_l = X.Btc5mExecutor._winwin_cheap_ladder
+
+    def ladder_on():
+        c = WW.cheap_ladder_config()
+        return not PEAK_RAW and not X._MH().on() and c is not None and c != WW.INVALID
+
+    def engine(**kw):
+        out, tr = real(**kw)
+        if ladder_on():           # the ladder step rewrites the proposal after the engine: filter there
+            ctx.update(kw=kw, fresh=True)
+            return out, tr
+        return filt(out, tr, kw)
+
+    def ladder(self, market, want, st_, pend, own, mine, t_in_window_s, cfg, dcfg, lims, *a, **k):
+        want2, ltr = real_l(self, market, want, st_, pend, own, mine, t_in_window_s, cfg, dcfg, lims, *a, **k)
+        if arm == "unchanged":
+            return want2, ltr
+        kw = ctx.get("kw") if ctx.pop("fresh", False) else None
+        if kw is None:            # no engine call on this decision: no book for a value, nothing fresh is admitted
+            kw = {"qty": st_["qty"], "cost": st_["cost"], "pending": pend, "own": own, "book": None,
+                  "t_in_window_s": t_in_window_s, "cfg": cfg, "dcfg": dcfg, "limits": lims}
+        h = {}
+        res = filt(want2, h, kw)[0]
+        if isinstance(ltr, dict) and "portfolio" in h:
+            ltr["portfolio"] = h["portfolio"]
+        return res, ltr
     mp.setattr(DI, "engine", engine)
+    mp.setattr(X.Btc5mExecutor, "_winwin_cheap_ladder", ladder)
     return real
 
 
-def fills_of(sim):
+def fills_of(sim, log):
+    """every filled order with its send time and where it came from. `log` = this arm's two-sided decisions."""
     v, out = sim.venue, []
+    t0 = log[0]["t"] if log else None
+    adm = {(x["t"], c[0], D(c[1])) for x in log for c in x.get("admitted_clips") or ()}
+    sends = [e for e in sim.ev if e[0] == "SEND"]
+    used = set()
     for oid, it in v.by_oid.items():
         q = D(str(v.cum[oid]))
-        if q > 0:
-            out.append([it["side"], str(q), str(it["price"]), it.get("post_only") is True])
-    return sorted(out)
+        if q <= 0:
+            continue
+        px = D(str(it["price"]))
+        k = next((j for j, e in enumerate(sends) if j not in used and e[2] == it["side"] and D(e[3]) == px
+                  and D(e[4]) == D(str(it["qty"]))), None)
+        ts = None
+        if k is not None:
+            used.add(k)
+            ts = sends[k][1]
+        if it.get("post_only") is not True:
+            src = "TAKER_OUTSIDE_ENGINE"
+        elif t0 is None or ts is None or ts < t0:
+            src = "SENT_BEFORE_BOTH_SIDES_HELD"
+        elif any(abs(a[0] - ts) < 0.06 and a[1:] == (it["side"], px) for a in adm):   # wake times are not on the grid
+            src = "SELECTOR_ADMISSION"
+        else:
+            src = "POST_PAIR_NOT_AN_ADMISSION"
+        out.append([ts, it["side"], str(q), str(px), src])
+    return sorted(out, key=lambda r: (r[0] is None, r[0] or 0, r[1]))
 
 
 @pytest.mark.parametrize("opening", OPENINGS)
@@ -149,7 +264,7 @@ def test_window(tmp_path, monkeypatch, key, opening, capsys):
     rec = {"key": key, "opening": opening, "base": BASE, "winner": w["winner"], "winner_src": w["winner_src"],
            "first_receipt_s": next(r[0] for r in w["rows"] if r[1] is not None)}
     for arm in ARMS:
-        log = []
+        log = Log()
         with monkeypatch.context() as m:
             install(m, arm, log)
             try:
@@ -158,12 +273,19 @@ def test_window(tmp_path, monkeypatch, key, opening, capsys):
                 rec[arm] = {"inv": r["inv"], "fees": r["fees"], "taker": r["taker"], "pay_up": r["pay_up"],
                             "pay_down": r["pay_down"], "outlay": r["outlay"],
                             "settled": r["pay_up"] if w["winner"] == UP else r["pay_down"],
-                            "fills": fills_of(sim), "n_decisions_two_sided": len(log),
+                            "fills": fills_of(sim, log), "n_decisions_two_sided": len(log),
+                            "first_two_sided": None if not log else {"t": log[0]["t"], "floor": log[0]["floor"]},
+                            "max_peak": None if not log else str(max(D(x["peak"]) for x in log)),
+                            "min_floor": None if not log else str(min(D(x["floor"]) for x in log)),
                             "admitted": sum(x.get("admitted") or 0 for x in log),
                             "refused": sorted({y for x in log for y in x.get("refused") or ()}),
                             "refused_n": {k: sum(1 for x in log for y in x.get("refused") or () if y == k)
                                           for k in {y for x in log for y in x.get("refused") or ()}},
-                            "peak": log[-1]["peak"] if log else None}
+                            "peak": log[-1]["peak"] if log else None,
+                            "repair": None if log.repair is None else dict(
+                                log.repair, min_required_spend=None if log.repair["min_required_spend"] is None
+                                else str(log.repair["min_required_spend"]),
+                                spent=next((x["ledger"]["spent"] for x in reversed(log) if "ledger" in x), None))}
             except Exception as e:  # keep the window, record the failure
                 rec[arm] = {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
     OUT.append(rec)

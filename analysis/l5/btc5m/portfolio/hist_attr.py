@@ -30,7 +30,7 @@ def walk(fills, submits, rows, winner):
         rec = {"t": t, "side": s, "qty": str(q), "price": str(px), "phase": "post_pair" if two else "initial"}
         if two:
             fl = WW.floor(qty, cost)
-            peak = fl if peak is None else max(peak, fl)
+            peak = max(Z, fl if peak is None else peak, fl)      # protected profit is never negative
             retain = peak / 2 if peak > 0 else fl
             probe = PA.Bid(s, q, px, Z, D(1), D(1))
             worst, ok = PA.assess(qty, cost, [probe], LIM)

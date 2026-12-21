@@ -1,0 +1,744 @@
+{
+ "default": {
+  "unchanged": {
+   "net": "-12.163900",
+   "per_window": "-0.0509",
+   "pos": 82,
+   "neg": 157,
+   "zero": 0,
+   "worst": "-0.3236",
+   "two_sided": [
+    197,
+    "-3.104900"
+   ],
+   "one_sided": [
+    42,
+    "-9.059000"
+   ],
+   "fees": "3.02",
+   "both_outcomes_positive": 82,
+   "admitted": 0
+  },
+  "stop": {
+   "net": "-8.882000",
+   "per_window": "-0.0372",
+   "pos": 78,
+   "neg": 156,
+   "zero": 5,
+   "worst": "-0.3236",
+   "two_sided": [
+    197,
+    "0.177000"
+   ],
+   "one_sided": [
+    42,
+    "-9.059000"
+   ],
+   "fees": "3.02",
+   "both_outcomes_positive": 78,
+   "admitted": 0
+  },
+  "selector@0": {
+   "net": "-9.044800",
+   "per_window": "-0.0378",
+   "pos": 78,
+   "neg": 156,
+   "zero": 5,
+   "worst": "-0.3236",
+   "two_sided": [
+    197,
+    "0.014200"
+   ],
+   "one_sided": [
+    42,
+    "-9.059000"
+   ],
+   "fees": "3.02",
+   "both_outcomes_positive": 78,
+   "admitted": 212
+  },
+  "selector@0.01": {
+   "net": "-9.044800",
+   "per_window": "-0.0378",
+   "pos": 78,
+   "neg": 156,
+   "zero": 5,
+   "worst": "-0.3236",
+   "two_sided": [
+    197,
+    "0.014200"
+   ],
+   "one_sided": [
+    42,
+    "-9.059000"
+   ],
+   "fees": "3.02",
+   "both_outcomes_positive": 78,
+   "admitted": 219
+  },
+  "selector@0.02": {
+   "net": "-9.104800",
+   "per_window": "-0.0381",
+   "pos": 78,
+   "neg": 156,
+   "zero": 5,
+   "worst": "-0.3236",
+   "two_sided": [
+    197,
+    "-0.045800"
+   ],
+   "one_sided": [
+    42,
+    "-9.059000"
+   ],
+   "fees": "3.02",
+   "both_outcomes_positive": 78,
+   "admitted": 232
+  },
+  "selector@0.04": {
+   "net": "-10.142600",
+   "per_window": "-0.0424",
+   "pos": 93,
+   "neg": 141,
+   "zero": 5,
+   "worst": "-0.3236",
+   "two_sided": [
+    197,
+    "-1.083600"
+   ],
+   "one_sided": [
+    42,
+    "-9.059000"
+   ],
+   "fees": "3.02",
+   "both_outcomes_positive": 81,
+   "admitted": 416
+  },
+  "unchanged minus stop": {
+   "differ": 157,
+   "better": [
+    20,
+    "0.412100"
+   ],
+   "worse": [
+    137,
+    "-3.694000"
+   ],
+   "net": "-3.281900",
+   "worst": "-0.064500"
+  },
+  "unchanged minus selector@0": {
+   "differ": 157,
+   "better": [
+    20,
+    "0.360700"
+   ],
+   "worse": [
+    137,
+    "-3.479800"
+   ],
+   "net": "-3.119100",
+   "worst": "-0.088800"
+  },
+  "selector@0 minus stop": {
+   "differ": 33,
+   "better": [
+    6,
+    "0.231600"
+   ],
+   "worse": [
+    27,
+    "-0.394400"
+   ],
+   "net": "-0.162800",
+   "worst": "-0.0264"
+  },
+  "selector@0.01 minus stop": {
+   "differ": 33,
+   "better": [
+    6,
+    "0.231600"
+   ],
+   "worse": [
+    27,
+    "-0.394400"
+   ],
+   "net": "-0.162800",
+   "worst": "-0.0264"
+  },
+  "selector@0.01 minus selector@0": {
+   "differ": 0,
+   "better": [
+    0,
+    "0"
+   ],
+   "worse": [
+    0,
+    "0"
+   ],
+   "net": "0.000000",
+   "worst": "0.000000"
+  },
+  "selector@0.02 minus stop": {
+   "differ": 36,
+   "better": [
+    6,
+    "0.231600"
+   ],
+   "worse": [
+    30,
+    "-0.454400"
+   ],
+   "net": "-0.222800",
+   "worst": "-0.0264"
+  },
+  "selector@0.02 minus selector@0": {
+   "differ": 3,
+   "better": [
+    0,
+    "0"
+   ],
+   "worse": [
+    3,
+    "-0.060000"
+   ],
+   "net": "-0.060000",
+   "worst": "-0.020000"
+  },
+  "selector@0.04 minus stop": {
+   "differ": 121,
+   "better": [
+    22,
+    "1.220800"
+   ],
+   "worse": [
+    99,
+    "-2.481400"
+   ],
+   "net": "-1.260600",
+   "worst": "-0.039600"
+  },
+  "selector@0.04 minus selector@0": {
+   "differ": 88,
+   "better": [
+    16,
+    "0.989200"
+   ],
+   "worse": [
+    72,
+    "-2.087000"
+   ],
+   "net": "-1.097800",
+   "worst": "-0.039600"
+  },
+  "selector@0 repair": {
+   "windows_balanced_negative": 114,
+   "balanced_negative_decisions": 4746,
+   "activations": 0,
+   "windows_activated": 0,
+   "charged_submissions": 0,
+   "windows_with_charged_fill": 0,
+   "spent": "0",
+   "completed_cycles": 0,
+   "turned_both_positive": 0,
+   "failed_repairs": 0,
+   "floor_lower_than_zero_arm": 0,
+   "worst_floor_change_vs_zero": "0",
+   "incremental_settlement_vs_zero_in_filled": "0",
+   "worst_settled_change_vs_zero": "0.000000",
+   "edge_positive_refused_needing_spend": 2029,
+   "min_required_spend": "0.005000",
+   "no_upstream_proposal": {
+    "None": 1692
+   },
+   "refused": {
+    "RETENTION_OR_RISK": 2149,
+    "NO_EDGE_AT_CONTROLLER_VALUE": 2281,
+    "NOT_READY": 291,
+    "REPRICE_NOT_FRESH": 308
+   }
+  },
+  "selector@0.01 repair": {
+   "windows_balanced_negative": 114,
+   "balanced_negative_decisions": 4746,
+   "activations": 7,
+   "windows_activated": 6,
+   "charged_submissions": 7,
+   "windows_with_charged_fill": 0,
+   "spent": "0.0000",
+   "completed_cycles": 0,
+   "turned_both_positive": 0,
+   "failed_repairs": 0,
+   "floor_lower_than_zero_arm": 0,
+   "worst_floor_change_vs_zero": "0",
+   "incremental_settlement_vs_zero_in_filled": "0",
+   "worst_settled_change_vs_zero": "0.000000",
+   "edge_positive_refused_needing_spend": 2015,
+   "min_required_spend": "0.015000",
+   "no_upstream_proposal": {
+    "None": 1694,
+    "KEPT_OR_REPRICE": 43
+   },
+   "refused": {
+    "RETENTION_OR_RISK": 2135,
+    "NO_EDGE_AT_CONTROLLER_VALUE": 2243,
+    "NOT_READY": 291,
+    "REPRICE_NOT_FRESH": 308
+   }
+  },
+  "selector@0.02 repair": {
+   "windows_balanced_negative": 114,
+   "balanced_negative_decisions": 4666,
+   "activations": 20,
+   "windows_activated": 18,
+   "charged_submissions": 20,
+   "windows_with_charged_fill": 3,
+   "spent": "0.060000",
+   "completed_cycles": 0,
+   "turned_both_positive": 0,
+   "failed_repairs": 3,
+   "floor_lower_than_zero_arm": 3,
+   "worst_floor_change_vs_zero": "-0.020000",
+   "incremental_settlement_vs_zero_in_filled": "-0.060000",
+   "worst_settled_change_vs_zero": "-0.020000",
+   "edge_positive_refused_needing_spend": 1977,
+   "min_required_spend": "0.020300",
+   "no_upstream_proposal": {
+    "None": 1629,
+    "KEPT_OR_REPRICE": 67
+   },
+   "refused": {
+    "RETENTION_OR_RISK": 2099,
+    "NO_EDGE_AT_CONTROLLER_VALUE": 2310,
+    "NOT_READY": 291,
+    "REPRICE_NOT_FRESH": 319
+   }
+  },
+  "selector@0.04 repair": {
+   "windows_balanced_negative": 114,
+   "balanced_negative_decisions": 1865,
+   "activations": 195,
+   "windows_activated": 114,
+   "charged_submissions": 195,
+   "windows_with_charged_fill": 88,
+   "spent": "2.545800",
+   "completed_cycles": 2,
+   "turned_both_positive": 3,
+   "failed_repairs": 85,
+   "floor_lower_than_zero_arm": 85,
+   "worst_floor_change_vs_zero": "-0.039600",
+   "incremental_settlement_vs_zero_in_filled": "-1.097800",
+   "worst_settled_change_vs_zero": "-0.039600",
+   "edge_positive_refused_needing_spend": 240,
+   "min_required_spend": "0.020300",
+   "no_upstream_proposal": {
+    "None": 434,
+    "KEPT_OR_REPRICE": 733
+   },
+   "refused": {
+    "RETENTION_OR_RISK": 704,
+    "NO_EDGE_AT_CONTROLLER_VALUE": 4237,
+    "REPRICE_NOT_FRESH": 608,
+    "NOT_READY": 374
+   }
+  },
+  "required_spend_windows": {
+   "n": 114,
+   "le_001": 6,
+   "le_002": 18,
+   "le_004": 114,
+   "median": "0.021000"
+  },
+  "stop initially_losing": [
+   114,
+   0
+  ],
+  "selector@0 initially_losing": [
+   114,
+   0
+  ],
+  "selector@0.01 initially_losing": [
+   114,
+   0
+  ],
+  "selector@0.02 initially_losing": [
+   114,
+   0
+  ],
+  "selector@0.04 initially_losing": [
+   114,
+   3
+  ]
+ },
+ "atbid": {
+  "unchanged": {
+   "net": "-9.783800",
+   "per_window": "-0.0409",
+   "pos": 94,
+   "neg": 145,
+   "zero": 0,
+   "worst": "-0.395000",
+   "two_sided": [
+    206,
+    "-1.776400"
+   ],
+   "one_sided": [
+    33,
+    "-8.007400"
+   ],
+   "fees": "2.90",
+   "both_outcomes_positive": 93,
+   "admitted": 0
+  },
+  "stop": {
+   "net": "-6.437400",
+   "per_window": "-0.0269",
+   "pos": 87,
+   "neg": 149,
+   "zero": 3,
+   "worst": "-0.395000",
+   "two_sided": [
+    206,
+    "1.570000"
+   ],
+   "one_sided": [
+    33,
+    "-8.007400"
+   ],
+   "fees": "2.92",
+   "both_outcomes_positive": 86,
+   "admitted": 0
+  },
+  "selector@0": {
+   "net": "-6.929500",
+   "per_window": "-0.0290",
+   "pos": 87,
+   "neg": 149,
+   "zero": 3,
+   "worst": "-0.395000",
+   "two_sided": [
+    206,
+    "1.077900"
+   ],
+   "one_sided": [
+    33,
+    "-8.007400"
+   ],
+   "fees": "2.92",
+   "both_outcomes_positive": 86,
+   "admitted": 279
+  },
+  "selector@0.01": {
+   "net": "-6.929500",
+   "per_window": "-0.0290",
+   "pos": 87,
+   "neg": 149,
+   "zero": 3,
+   "worst": "-0.395000",
+   "two_sided": [
+    206,
+    "1.077900"
+   ],
+   "one_sided": [
+    33,
+    "-8.007400"
+   ],
+   "fees": "2.92",
+   "both_outcomes_positive": 86,
+   "admitted": 291
+  },
+  "selector@0.02": {
+   "net": "-6.968200",
+   "per_window": "-0.0292",
+   "pos": 88,
+   "neg": 148,
+   "zero": 3,
+   "worst": "-0.395000",
+   "two_sided": [
+    206,
+    "1.039200"
+   ],
+   "one_sided": [
+    33,
+    "-8.007400"
+   ],
+   "fees": "2.92",
+   "both_outcomes_positive": 86,
+   "admitted": 306
+  },
+  "selector@0.04": {
+   "net": "-7.843500",
+   "per_window": "-0.0328",
+   "pos": 106,
+   "neg": 130,
+   "zero": 3,
+   "worst": "-0.395000",
+   "two_sided": [
+    206,
+    "0.163900"
+   ],
+   "one_sided": [
+    33,
+    "-8.007400"
+   ],
+   "fees": "2.92",
+   "both_outcomes_positive": 92,
+   "admitted": 515
+  },
+  "unchanged minus stop": {
+   "differ": 170,
+   "better": [
+    30,
+    "0.216300"
+   ],
+   "worse": [
+    140,
+    "-3.562700"
+   ],
+   "net": "-3.346400",
+   "worst": "-0.072400"
+  },
+  "unchanged minus selector@0": {
+   "differ": 173,
+   "better": [
+    34,
+    "0.291800"
+   ],
+   "worse": [
+    139,
+    "-3.146100"
+   ],
+   "net": "-2.854300",
+   "worst": "-0.062800"
+  },
+  "selector@0 minus stop": {
+   "differ": 50,
+   "better": [
+    9,
+    "0.163700"
+   ],
+   "worse": [
+    41,
+    "-0.655800"
+   ],
+   "net": "-0.492100",
+   "worst": "-0.044500"
+  },
+  "selector@0.01 minus stop": {
+   "differ": 50,
+   "better": [
+    9,
+    "0.163700"
+   ],
+   "worse": [
+    41,
+    "-0.655800"
+   ],
+   "net": "-0.492100",
+   "worst": "-0.044500"
+  },
+  "selector@0.01 minus selector@0": {
+   "differ": 0,
+   "better": [
+    0,
+    "0"
+   ],
+   "worse": [
+    0,
+    "0"
+   ],
+   "net": "0.000000",
+   "worst": "0.000000"
+  },
+  "selector@0.02 minus stop": {
+   "differ": 55,
+   "better": [
+    10,
+    "0.193700"
+   ],
+   "worse": [
+    45,
+    "-0.724500"
+   ],
+   "net": "-0.530800",
+   "worst": "-0.044500"
+  },
+  "selector@0.02 minus selector@0": {
+   "differ": 5,
+   "better": [
+    1,
+    "0.030000"
+   ],
+   "worse": [
+    4,
+    "-0.068700"
+   ],
+   "net": "-0.038700",
+   "worst": "-0.020000"
+  },
+  "selector@0.04 minus stop": {
+   "differ": 140,
+   "better": [
+    29,
+    "1.287200"
+   ],
+   "worse": [
+    111,
+    "-2.693300"
+   ],
+   "net": "-1.406100",
+   "worst": "-0.044500"
+  },
+  "selector@0.04 minus selector@0": {
+   "differ": 90,
+   "better": [
+    20,
+    "1.123500"
+   ],
+   "worse": [
+    70,
+    "-2.037500"
+   ],
+   "net": "-0.914000",
+   "worst": "-0.040000"
+  },
+  "selector@0 repair": {
+   "windows_balanced_negative": 117,
+   "balanced_negative_decisions": 4988,
+   "activations": 0,
+   "windows_activated": 0,
+   "charged_submissions": 0,
+   "windows_with_charged_fill": 0,
+   "spent": "0",
+   "completed_cycles": 0,
+   "turned_both_positive": 0,
+   "failed_repairs": 0,
+   "floor_lower_than_zero_arm": 0,
+   "worst_floor_change_vs_zero": "0",
+   "incremental_settlement_vs_zero_in_filled": "0",
+   "worst_settled_change_vs_zero": "0.000000",
+   "edge_positive_refused_needing_spend": 2122,
+   "min_required_spend": "0.005000",
+   "no_upstream_proposal": {
+    "None": 1904
+   },
+   "refused": {
+    "RETENTION_OR_RISK": 2212,
+    "NO_EDGE_AT_CONTROLLER_VALUE": 2410,
+    "NOT_READY": 605,
+    "REPRICE_NOT_FRESH": 482
+   }
+  },
+  "selector@0.01 repair": {
+   "windows_balanced_negative": 117,
+   "balanced_negative_decisions": 4988,
+   "activations": 12,
+   "windows_activated": 11,
+   "charged_submissions": 12,
+   "windows_with_charged_fill": 0,
+   "spent": "0.0000",
+   "completed_cycles": 0,
+   "turned_both_positive": 0,
+   "failed_repairs": 0,
+   "floor_lower_than_zero_arm": 0,
+   "worst_floor_change_vs_zero": "0",
+   "incremental_settlement_vs_zero_in_filled": "0",
+   "worst_settled_change_vs_zero": "0.000000",
+   "edge_positive_refused_needing_spend": 2093,
+   "min_required_spend": "0.015000",
+   "no_upstream_proposal": {
+    "None": 1904,
+    "KEPT_OR_REPRICE": 46
+   },
+   "refused": {
+    "RETENTION_OR_RISK": 2183,
+    "NO_EDGE_AT_CONTROLLER_VALUE": 2381,
+    "NOT_READY": 605,
+    "REPRICE_NOT_FRESH": 482
+   }
+  },
+  "selector@0.02 repair": {
+   "windows_balanced_negative": 117,
+   "balanced_negative_decisions": 4842,
+   "activations": 26,
+   "windows_activated": 23,
+   "charged_submissions": 26,
+   "windows_with_charged_fill": 5,
+   "spent": "0.100000",
+   "completed_cycles": 0,
+   "turned_both_positive": 0,
+   "failed_repairs": 5,
+   "floor_lower_than_zero_arm": 5,
+   "worst_floor_change_vs_zero": "-0.020000",
+   "incremental_settlement_vs_zero_in_filled": "-0.038700",
+   "worst_settled_change_vs_zero": "-0.020000",
+   "edge_positive_refused_needing_spend": 2025,
+   "min_required_spend": "0.020300",
+   "no_upstream_proposal": {
+    "None": 1796,
+    "KEPT_OR_REPRICE": 120
+   },
+   "refused": {
+    "RETENTION_OR_RISK": 2117,
+    "NO_EDGE_AT_CONTROLLER_VALUE": 2469,
+    "NOT_READY": 606,
+    "REPRICE_NOT_FRESH": 497
+   }
+  },
+  "selector@0.04 repair": {
+   "windows_balanced_negative": 117,
+   "balanced_negative_decisions": 2067,
+   "activations": 213,
+   "windows_activated": 117,
+   "charged_submissions": 213,
+   "windows_with_charged_fill": 90,
+   "spent": "2.612500",
+   "completed_cycles": 5,
+   "turned_both_positive": 6,
+   "failed_repairs": 84,
+   "floor_lower_than_zero_arm": 83,
+   "worst_floor_change_vs_zero": "-0.040000",
+   "incremental_settlement_vs_zero_in_filled": "-0.914000",
+   "worst_settled_change_vs_zero": "-0.040000",
+   "edge_positive_refused_needing_spend": 292,
+   "min_required_spend": "0.020300",
+   "no_upstream_proposal": {
+    "None": 530,
+    "KEPT_OR_REPRICE": 766
+   },
+   "refused": {
+    "RETENTION_OR_RISK": 731,
+    "NO_EDGE_AT_CONTROLLER_VALUE": 4421,
+    "REPRICE_NOT_FRESH": 806,
+    "NOT_READY": 673
+   }
+  },
+  "required_spend_windows": {
+   "n": 117,
+   "le_001": 11,
+   "le_002": 23,
+   "le_004": 117,
+   "median": "0.021000"
+  },
+  "stop initially_losing": [
+   117,
+   0
+  ],
+  "selector@0 initially_losing": [
+   117,
+   0
+  ],
+  "selector@0.01 initially_losing": [
+   117,
+   0
+  ],
+  "selector@0.02 initially_losing": [
+   117,
+   0
+  ],
+  "selector@0.04 initially_losing": [
+   117,
+   6
+  ]
+ }
+}

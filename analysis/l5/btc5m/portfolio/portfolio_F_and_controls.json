@@ -1,0 +1,7684 @@
+[
+{
+"key": "F_1500",
+"opening": "default",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9800",
+"first_receipt_s": 5.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.50",
+"0.1750"
+],
+"DOWN": [
+"0.65",
+"0.297500"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.027500",
+"pay_down": "0.177500",
+"outlay": "0.472500",
+"settled": "0.027500",
+"fills": [
+[
+5.0,
+"DOWN",
+"0.50",
+"0.54",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+5.0,
+"UP",
+"0.50",
+"0.35",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+85.0,
+"DOWN",
+"0.05",
+"0.2700",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+85.0,
+"DOWN",
+"0.05",
+"0.2200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+150.0,
+"DOWN",
+"0.05",
+"0.0600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.1750"
+],
+"DOWN": [
+"0.50",
+"0.2700"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.0550",
+"pay_down": "0.0550",
+"outlay": "0.4450",
+"settled": "0.0550",
+"fills": [
+[
+5.0,
+"DOWN",
+"0.50",
+"0.54",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+5.0,
+"UP",
+"0.50",
+"0.35",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 47,
+"first_two_sided": {
+"t": 35.0,
+"floor": "0.0550"
+},
+"max_peak": "0.0550",
+"min_floor": "0.0550",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0550",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.50",
+"0.1750"
+],
+"DOWN": [
+"0.55",
+"0.281000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.044000",
+"pay_down": "0.094000",
+"outlay": "0.456000",
+"settled": "0.044000",
+"fills": [
+[
+5.0,
+"DOWN",
+"0.50",
+"0.54",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+5.0,
+"UP",
+"0.50",
+"0.35",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+85.0,
+"DOWN",
+"0.05",
+"0.2200",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 47,
+"first_two_sided": {
+"t": 35.0,
+"floor": "0.0550"
+},
+"max_peak": "0.0550",
+"min_floor": "0.044000",
+"admitted": 3,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 10,
+"RETENTION_OR_RISK": 1,
+"NO_EDGE_AT_CONTROLLER_VALUE": 8,
+"NOT_READY": 19
+},
+"peak": "0.0550",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.50",
+"0.1750"
+],
+"DOWN": [
+"0.55",
+"0.281000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.044000",
+"pay_down": "0.094000",
+"outlay": "0.456000",
+"settled": "0.044000",
+"fills": [
+[
+5.0,
+"DOWN",
+"0.50",
+"0.54",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+5.0,
+"UP",
+"0.50",
+"0.35",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+85.0,
+"DOWN",
+"0.05",
+"0.2200",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 47,
+"first_two_sided": {
+"t": 35.0,
+"floor": "0.0550"
+},
+"max_peak": "0.0550",
+"min_floor": "0.044000",
+"admitted": 3,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 10,
+"RETENTION_OR_RISK": 1,
+"NO_EDGE_AT_CONTROLLER_VALUE": 8,
+"NOT_READY": 19
+},
+"peak": "0.0550",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.50",
+"0.1750"
+],
+"DOWN": [
+"0.55",
+"0.281000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.044000",
+"pay_down": "0.094000",
+"outlay": "0.456000",
+"settled": "0.044000",
+"fills": [
+[
+5.0,
+"DOWN",
+"0.50",
+"0.54",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+5.0,
+"UP",
+"0.50",
+"0.35",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+85.0,
+"DOWN",
+"0.05",
+"0.2200",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 47,
+"first_two_sided": {
+"t": 35.0,
+"floor": "0.0550"
+},
+"max_peak": "0.0550",
+"min_floor": "0.044000",
+"admitted": 3,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 10,
+"RETENTION_OR_RISK": 1,
+"NO_EDGE_AT_CONTROLLER_VALUE": 8,
+"NOT_READY": 19
+},
+"peak": "0.0550",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.50",
+"0.1750"
+],
+"DOWN": [
+"0.55",
+"0.281000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.044000",
+"pay_down": "0.094000",
+"outlay": "0.456000",
+"settled": "0.044000",
+"fills": [
+[
+5.0,
+"DOWN",
+"0.50",
+"0.54",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+5.0,
+"UP",
+"0.50",
+"0.35",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+85.0,
+"DOWN",
+"0.05",
+"0.2200",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 47,
+"first_two_sided": {
+"t": 35.0,
+"floor": "0.0550"
+},
+"max_peak": "0.0550",
+"min_floor": "0.044000",
+"admitted": 3,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 10,
+"RETENTION_OR_RISK": 1,
+"NO_EDGE_AT_CONTROLLER_VALUE": 8,
+"NOT_READY": 19
+},
+"peak": "0.0550",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+}
+},
+{
+"key": "F_1500",
+"opening": "atbid",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9800",
+"first_receipt_s": 5.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.50",
+"0.195000"
+],
+"DOWN": [
+"0.60",
+"0.279500"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5500",
+"0.50"
+]
+],
+"pay_up": "0.005500",
+"pay_down": "0.105500",
+"outlay": "0.494500",
+"settled": "0.005500",
+"fills": [
+[
+5.0,
+"UP",
+"0.50",
+"0.3900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+40.0,
+"DOWN",
+"0.50",
+"0.5500",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+140.0,
+"DOWN",
+"0.05",
+"0.0700",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+140.0,
+"DOWN",
+"0.05",
+"0.0200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.195000"
+],
+"DOWN": [
+"0.50",
+"0.275000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5500",
+"0.50"
+]
+],
+"pay_up": "0.010000",
+"pay_down": "0.010000",
+"outlay": "0.490000",
+"settled": "0.010000",
+"fills": [
+[
+5.0,
+"UP",
+"0.50",
+"0.3900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+40.0,
+"DOWN",
+"0.50",
+"0.5500",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 46,
+"first_two_sided": {
+"t": 40.0,
+"floor": "0.010000"
+},
+"max_peak": "0.010000",
+"min_floor": "0.010000",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.010000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.50",
+"0.195000"
+],
+"DOWN": [
+"0.55",
+"0.276000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5500",
+"0.50"
+]
+],
+"pay_up": "0.009000",
+"pay_down": "0.059000",
+"outlay": "0.491000",
+"settled": "0.009000",
+"fills": [
+[
+5.0,
+"UP",
+"0.50",
+"0.3900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+40.0,
+"DOWN",
+"0.50",
+"0.5500",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+140.0,
+"DOWN",
+"0.05",
+"0.0200",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 46,
+"first_two_sided": {
+"t": 40.0,
+"floor": "0.010000"
+},
+"max_peak": "0.010000",
+"min_floor": "0.009000",
+"admitted": 1,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 1,
+"NO_EDGE_AT_CONTROLLER_VALUE": 15
+},
+"peak": "0.010000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.50",
+"0.195000"
+],
+"DOWN": [
+"0.55",
+"0.276000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5500",
+"0.50"
+]
+],
+"pay_up": "0.009000",
+"pay_down": "0.059000",
+"outlay": "0.491000",
+"settled": "0.009000",
+"fills": [
+[
+5.0,
+"UP",
+"0.50",
+"0.3900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+40.0,
+"DOWN",
+"0.50",
+"0.5500",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+140.0,
+"DOWN",
+"0.05",
+"0.0200",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 46,
+"first_two_sided": {
+"t": 40.0,
+"floor": "0.010000"
+},
+"max_peak": "0.010000",
+"min_floor": "0.009000",
+"admitted": 1,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 1,
+"NO_EDGE_AT_CONTROLLER_VALUE": 15
+},
+"peak": "0.010000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.50",
+"0.195000"
+],
+"DOWN": [
+"0.55",
+"0.276000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5500",
+"0.50"
+]
+],
+"pay_up": "0.009000",
+"pay_down": "0.059000",
+"outlay": "0.491000",
+"settled": "0.009000",
+"fills": [
+[
+5.0,
+"UP",
+"0.50",
+"0.3900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+40.0,
+"DOWN",
+"0.50",
+"0.5500",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+140.0,
+"DOWN",
+"0.05",
+"0.0200",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 46,
+"first_two_sided": {
+"t": 40.0,
+"floor": "0.010000"
+},
+"max_peak": "0.010000",
+"min_floor": "0.009000",
+"admitted": 1,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 1,
+"NO_EDGE_AT_CONTROLLER_VALUE": 15
+},
+"peak": "0.010000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.50",
+"0.195000"
+],
+"DOWN": [
+"0.55",
+"0.276000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5500",
+"0.50"
+]
+],
+"pay_up": "0.009000",
+"pay_down": "0.059000",
+"outlay": "0.491000",
+"settled": "0.009000",
+"fills": [
+[
+5.0,
+"UP",
+"0.50",
+"0.3900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+40.0,
+"DOWN",
+"0.50",
+"0.5500",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+140.0,
+"DOWN",
+"0.05",
+"0.0200",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 46,
+"first_two_sided": {
+"t": 40.0,
+"floor": "0.010000"
+},
+"max_peak": "0.010000",
+"min_floor": "0.009000",
+"admitted": 1,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 1,
+"NO_EDGE_AT_CONTROLLER_VALUE": 15
+},
+"peak": "0.010000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+}
+},
+{
+"key": "F_1505",
+"opening": "default",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0700",
+"first_receipt_s": 6.39,
+"unchanged": {
+"inv": {
+"UP": [
+"0.60",
+"0.3140"
+],
+"DOWN": [
+"0.60",
+"0.2700"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.0160",
+"pay_down": "0.0160",
+"outlay": "0.5840",
+"settled": "0.0160",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.55",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.10",
+"0.39",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.60",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.60",
+"0.3140"
+],
+"DOWN": [
+"0.60",
+"0.2700"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.0160",
+"pay_down": "0.0160",
+"outlay": "0.5840",
+"settled": "0.0160",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.55",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.10",
+"0.39",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.60",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 8,
+"first_two_sided": {
+"t": 230.0,
+"floor": "0.0160"
+},
+"max_peak": "0.0160",
+"min_floor": "0.0160",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0160",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.60",
+"0.3140"
+],
+"DOWN": [
+"0.60",
+"0.2700"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.0160",
+"pay_down": "0.0160",
+"outlay": "0.5840",
+"settled": "0.0160",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.55",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.10",
+"0.39",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.60",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 8,
+"first_two_sided": {
+"t": 230.0,
+"floor": "0.0160"
+},
+"max_peak": "0.0160",
+"min_floor": "0.0160",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0160",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.60",
+"0.3140"
+],
+"DOWN": [
+"0.60",
+"0.2700"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.0160",
+"pay_down": "0.0160",
+"outlay": "0.5840",
+"settled": "0.0160",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.55",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.10",
+"0.39",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.60",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 8,
+"first_two_sided": {
+"t": 230.0,
+"floor": "0.0160"
+},
+"max_peak": "0.0160",
+"min_floor": "0.0160",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0160",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.60",
+"0.3140"
+],
+"DOWN": [
+"0.60",
+"0.2700"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.0160",
+"pay_down": "0.0160",
+"outlay": "0.5840",
+"settled": "0.0160",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.55",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.10",
+"0.39",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.60",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 8,
+"first_two_sided": {
+"t": 230.0,
+"floor": "0.0160"
+},
+"max_peak": "0.0160",
+"min_floor": "0.0160",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0160",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.60",
+"0.3140"
+],
+"DOWN": [
+"0.60",
+"0.2700"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.0160",
+"pay_down": "0.0160",
+"outlay": "0.5840",
+"settled": "0.0160",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.55",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.10",
+"0.39",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.60",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 8,
+"first_two_sided": {
+"t": 230.0,
+"floor": "0.0160"
+},
+"max_peak": "0.0160",
+"min_floor": "0.0160",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0160",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+}
+},
+{
+"key": "F_1505",
+"opening": "atbid",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0700",
+"first_receipt_s": 6.39,
+"unchanged": {
+"inv": {
+"UP": [
+"0.62",
+"0.333400"
+],
+"DOWN": [
+"0.62",
+"0.2728"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.013800",
+"pay_down": "0.013800",
+"outlay": "0.606200",
+"settled": "0.013800",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.5900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.32",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.62",
+"0.44",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.62",
+"0.333400"
+],
+"DOWN": [
+"0.62",
+"0.2728"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.013800",
+"pay_down": "0.013800",
+"outlay": "0.606200",
+"settled": "0.013800",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.5900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.32",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.62",
+"0.44",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 8,
+"first_two_sided": {
+"t": 229.6999955177307,
+"floor": "0.013800"
+},
+"max_peak": "0.013800",
+"min_floor": "0.013800",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.013800",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.62",
+"0.333400"
+],
+"DOWN": [
+"0.62",
+"0.2728"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.013800",
+"pay_down": "0.013800",
+"outlay": "0.606200",
+"settled": "0.013800",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.5900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.32",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.62",
+"0.44",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 8,
+"first_two_sided": {
+"t": 229.6999955177307,
+"floor": "0.013800"
+},
+"max_peak": "0.013800",
+"min_floor": "0.013800",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.013800",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.62",
+"0.333400"
+],
+"DOWN": [
+"0.62",
+"0.2728"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.013800",
+"pay_down": "0.013800",
+"outlay": "0.606200",
+"settled": "0.013800",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.5900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.32",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.62",
+"0.44",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 8,
+"first_two_sided": {
+"t": 229.6999955177307,
+"floor": "0.013800"
+},
+"max_peak": "0.013800",
+"min_floor": "0.013800",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.013800",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.62",
+"0.333400"
+],
+"DOWN": [
+"0.62",
+"0.2728"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.013800",
+"pay_down": "0.013800",
+"outlay": "0.606200",
+"settled": "0.013800",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.5900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.32",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.62",
+"0.44",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 8,
+"first_two_sided": {
+"t": 229.6999955177307,
+"floor": "0.013800"
+},
+"max_peak": "0.013800",
+"min_floor": "0.013800",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.013800",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.62",
+"0.333400"
+],
+"DOWN": [
+"0.62",
+"0.2728"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.013800",
+"pay_down": "0.013800",
+"outlay": "0.606200",
+"settled": "0.013800",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.5900",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.32",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+215.0,
+"DOWN",
+"0.62",
+"0.44",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 8,
+"first_two_sided": {
+"t": 229.6999955177307,
+"floor": "0.013800"
+},
+"max_peak": "0.013800",
+"min_floor": "0.013800",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.013800",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+}
+},
+{
+"key": "F_1510",
+"opening": "default",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0400",
+"first_receipt_s": 16.34,
+"unchanged": {
+"inv": {
+"UP": [
+"0.57",
+"0.174700"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.085300",
+"pay_down": "0.015300",
+"outlay": "0.484700",
+"settled": "0.015300",
+"fills": [
+[
+45.0,
+"UP",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+80.0,
+"UP",
+"0.07",
+"0.21",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.160000"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.030000",
+"pay_down": "0.030000",
+"outlay": "0.470000",
+"settled": "0.030000",
+"fills": [
+[
+45.0,
+"UP",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 38,
+"first_two_sided": {
+"t": 80.0,
+"floor": "0.030000"
+},
+"max_peak": "0.030000",
+"min_floor": "0.030000",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.030000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.57",
+"0.174700"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.085300",
+"pay_down": "0.015300",
+"outlay": "0.484700",
+"settled": "0.015300",
+"fills": [
+[
+45.0,
+"UP",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+80.0,
+"UP",
+"0.07",
+"0.21",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 38,
+"first_two_sided": {
+"t": 80.0,
+"floor": "0.030000"
+},
+"max_peak": "0.030000",
+"min_floor": "0.015300",
+"admitted": 2,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE"
+],
+"refused_n": {
+"NO_EDGE_AT_CONTROLLER_VALUE": 2
+},
+"peak": "0.030000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.57",
+"0.174700"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.085300",
+"pay_down": "0.015300",
+"outlay": "0.484700",
+"settled": "0.015300",
+"fills": [
+[
+45.0,
+"UP",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+80.0,
+"UP",
+"0.07",
+"0.21",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 38,
+"first_two_sided": {
+"t": 80.0,
+"floor": "0.030000"
+},
+"max_peak": "0.030000",
+"min_floor": "0.015300",
+"admitted": 2,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE"
+],
+"refused_n": {
+"NO_EDGE_AT_CONTROLLER_VALUE": 2
+},
+"peak": "0.030000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.57",
+"0.174700"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.085300",
+"pay_down": "0.015300",
+"outlay": "0.484700",
+"settled": "0.015300",
+"fills": [
+[
+45.0,
+"UP",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+80.0,
+"UP",
+"0.07",
+"0.21",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 38,
+"first_two_sided": {
+"t": 80.0,
+"floor": "0.030000"
+},
+"max_peak": "0.030000",
+"min_floor": "0.015300",
+"admitted": 2,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE"
+],
+"refused_n": {
+"NO_EDGE_AT_CONTROLLER_VALUE": 2
+},
+"peak": "0.030000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.57",
+"0.174700"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.085300",
+"pay_down": "0.015300",
+"outlay": "0.484700",
+"settled": "0.015300",
+"fills": [
+[
+45.0,
+"UP",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+80.0,
+"UP",
+"0.07",
+"0.21",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 38,
+"first_two_sided": {
+"t": 80.0,
+"floor": "0.030000"
+},
+"max_peak": "0.030000",
+"min_floor": "0.015300",
+"admitted": 2,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE"
+],
+"refused_n": {
+"NO_EDGE_AT_CONTROLLER_VALUE": 2
+},
+"peak": "0.030000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+}
+},
+{
+"key": "F_1510",
+"opening": "atbid",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0400",
+"first_receipt_s": 16.34,
+"unchanged": {
+"inv": {
+"UP": [
+"1.10",
+"0.353200"
+],
+"DOWN": [
+"1.10",
+"0.767600"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "-0.040800",
+"pay_down": "-0.040800",
+"outlay": "1.140800",
+"settled": "-0.040800",
+"fills": [
+[
+30.0,
+"UP",
+"0.50",
+"0.3800",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+60.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+80.0,
+"UP",
+"0.12",
+"0.40",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+83.3,
+"DOWN",
+"0.12",
+"0.7000",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+89.4,
+"UP",
+"0.12",
+"0.31",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+96.1,
+"DOWN",
+"0.12",
+"0.7400",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+100.1,
+"UP",
+"0.12",
+"0.26",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+122.3,
+"DOWN",
+"0.12",
+"0.7600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+150.0,
+"UP",
+"0.12",
+"0.20",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+183.8,
+"DOWN",
+"0.12",
+"0.8000",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+235.0,
+"DOWN",
+"0.12",
+"0.9800",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.190000"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.000000",
+"pay_down": "0.000000",
+"outlay": "0.500000",
+"settled": "0.000000",
+"fills": [
+[
+30.0,
+"UP",
+"0.50",
+"0.3800",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 38,
+"first_two_sided": {
+"t": 80.0,
+"floor": "0.000000"
+},
+"max_peak": "0",
+"min_floor": "0.000000",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.50",
+"0.190000"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.000000",
+"pay_down": "0.000000",
+"outlay": "0.500000",
+"settled": "0.000000",
+"fills": [
+[
+30.0,
+"UP",
+"0.50",
+"0.3800",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 38,
+"first_two_sided": {
+"t": 80.0,
+"floor": "0.000000"
+},
+"max_peak": "0",
+"min_floor": "0.000000",
+"admitted": 0,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 11,
+"NO_EDGE_AT_CONTROLLER_VALUE": 15
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.50",
+"0.190000"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.000000",
+"pay_down": "0.000000",
+"outlay": "0.500000",
+"settled": "0.000000",
+"fills": [
+[
+30.0,
+"UP",
+"0.50",
+"0.3800",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 38,
+"first_two_sided": {
+"t": 80.0,
+"floor": "0.000000"
+},
+"max_peak": "0",
+"min_floor": "0.000000",
+"admitted": 0,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 11,
+"NO_EDGE_AT_CONTROLLER_VALUE": 15
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.50",
+"0.190000"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.000000",
+"pay_down": "0.000000",
+"outlay": "0.500000",
+"settled": "0.000000",
+"fills": [
+[
+30.0,
+"UP",
+"0.50",
+"0.3800",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 38,
+"first_two_sided": {
+"t": 80.0,
+"floor": "0.000000"
+},
+"max_peak": "0",
+"min_floor": "0.000000",
+"admitted": 0,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 11,
+"NO_EDGE_AT_CONTROLLER_VALUE": 15
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.50",
+"0.190000"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.000000",
+"pay_down": "0.000000",
+"outlay": "0.500000",
+"settled": "0.000000",
+"fills": [
+[
+30.0,
+"UP",
+"0.50",
+"0.3800",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+80.0,
+"DOWN",
+"0.50",
+"0.5800",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 38,
+"first_two_sided": {
+"t": 80.0,
+"floor": "0.000000"
+},
+"max_peak": "0",
+"min_floor": "0.000000",
+"admitted": 0,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 11,
+"NO_EDGE_AT_CONTROLLER_VALUE": 15
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+}
+},
+{
+"key": "F_1515",
+"opening": "default",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9800",
+"first_receipt_s": 20.35,
+"unchanged": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.1200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.1200",
+"pay_down": "0.3800",
+"outlay": "0.1200",
+"settled": "-0.1200",
+"fills": [
+[
+25.0,
+"DOWN",
+"0.50",
+"0.24",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.1200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.1200",
+"pay_down": "0.3800",
+"outlay": "0.1200",
+"settled": "-0.1200",
+"fills": [
+[
+25.0,
+"DOWN",
+"0.50",
+"0.24",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.1200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.1200",
+"pay_down": "0.3800",
+"outlay": "0.1200",
+"settled": "-0.1200",
+"fills": [
+[
+25.0,
+"DOWN",
+"0.50",
+"0.24",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.1200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.1200",
+"pay_down": "0.3800",
+"outlay": "0.1200",
+"settled": "-0.1200",
+"fills": [
+[
+25.0,
+"DOWN",
+"0.50",
+"0.24",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.1200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.1200",
+"pay_down": "0.3800",
+"outlay": "0.1200",
+"settled": "-0.1200",
+"fills": [
+[
+25.0,
+"DOWN",
+"0.50",
+"0.24",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.1200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.1200",
+"pay_down": "0.3800",
+"outlay": "0.1200",
+"settled": "-0.1200",
+"fills": [
+[
+25.0,
+"DOWN",
+"0.50",
+"0.24",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+}
+},
+{
+"key": "F_1515",
+"opening": "atbid",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9800",
+"first_receipt_s": 20.35,
+"unchanged": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.130000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.130000",
+"pay_down": "0.370000",
+"outlay": "0.130000",
+"settled": "-0.130000",
+"fills": [
+[
+35.0,
+"DOWN",
+"0.50",
+"0.2600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.130000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.130000",
+"pay_down": "0.370000",
+"outlay": "0.130000",
+"settled": "-0.130000",
+"fills": [
+[
+35.0,
+"DOWN",
+"0.50",
+"0.2600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.130000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.130000",
+"pay_down": "0.370000",
+"outlay": "0.130000",
+"settled": "-0.130000",
+"fills": [
+[
+35.0,
+"DOWN",
+"0.50",
+"0.2600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.130000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.130000",
+"pay_down": "0.370000",
+"outlay": "0.130000",
+"settled": "-0.130000",
+"fills": [
+[
+35.0,
+"DOWN",
+"0.50",
+"0.2600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.130000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.130000",
+"pay_down": "0.370000",
+"outlay": "0.130000",
+"settled": "-0.130000",
+"fills": [
+[
+35.0,
+"DOWN",
+"0.50",
+"0.2600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.130000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.130000",
+"pay_down": "0.370000",
+"outlay": "0.130000",
+"settled": "-0.130000",
+"fills": [
+[
+35.0,
+"DOWN",
+"0.50",
+"0.2600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+}
+},
+{
+"key": "F_1520",
+"opening": "default",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0100",
+"first_receipt_s": 6.37,
+"unchanged": {
+"inv": {
+"UP": [
+"0.50",
+"0.2100"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.2900",
+"pay_down": "-0.2100",
+"outlay": "0.2100",
+"settled": "-0.2100",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.42",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.2100"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.2900",
+"pay_down": "-0.2100",
+"outlay": "0.2100",
+"settled": "-0.2100",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.42",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.50",
+"0.2100"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.2900",
+"pay_down": "-0.2100",
+"outlay": "0.2100",
+"settled": "-0.2100",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.42",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.50",
+"0.2100"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.2900",
+"pay_down": "-0.2100",
+"outlay": "0.2100",
+"settled": "-0.2100",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.42",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.50",
+"0.2100"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.2900",
+"pay_down": "-0.2100",
+"outlay": "0.2100",
+"settled": "-0.2100",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.42",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.50",
+"0.2100"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.2900",
+"pay_down": "-0.2100",
+"outlay": "0.2100",
+"settled": "-0.2100",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.42",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+}
+},
+{
+"key": "F_1520",
+"opening": "atbid",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0100",
+"first_receipt_s": 6.37,
+"unchanged": {
+"inv": {
+"UP": [
+"0.50",
+"0.230000"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.270000",
+"pay_down": "-0.230000",
+"outlay": "0.230000",
+"settled": "-0.230000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.4600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.230000"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.270000",
+"pay_down": "-0.230000",
+"outlay": "0.230000",
+"settled": "-0.230000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.4600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.50",
+"0.230000"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.270000",
+"pay_down": "-0.230000",
+"outlay": "0.230000",
+"settled": "-0.230000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.4600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.50",
+"0.230000"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.270000",
+"pay_down": "-0.230000",
+"outlay": "0.230000",
+"settled": "-0.230000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.4600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.50",
+"0.230000"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.270000",
+"pay_down": "-0.230000",
+"outlay": "0.230000",
+"settled": "-0.230000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.4600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.50",
+"0.230000"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.270000",
+"pay_down": "-0.230000",
+"outlay": "0.230000",
+"settled": "-0.230000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.4600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+}
+},
+{
+"key": "F_1525",
+"opening": "default",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9700",
+"first_receipt_s": 6.39,
+"unchanged": {
+"inv": {
+"UP": [
+"0.61",
+"0.327000"
+],
+"DOWN": [
+"0.69",
+"0.256200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.026800",
+"pay_down": "0.106800",
+"outlay": "0.583200",
+"settled": "0.026800",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.58",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+130.0,
+"UP",
+"0.05",
+"0.2600",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+140.0,
+"DOWN",
+"0.05",
+"0.74",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+150.0,
+"UP",
+"0.06",
+"0.4000",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+160.0,
+"DOWN",
+"0.06",
+"0.60",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+185.0,
+"DOWN",
+"0.08",
+"0.29",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.2900"
+],
+"DOWN": [
+"0.50",
+"0.160000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.050000",
+"pay_down": "0.050000",
+"outlay": "0.450000",
+"settled": "0.050000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.58",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 33,
+"first_two_sided": {
+"t": 105.0,
+"floor": "0.050000"
+},
+"max_peak": "0.050000",
+"min_floor": "0.050000",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.050000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.50",
+"0.2900"
+],
+"DOWN": [
+"0.50",
+"0.160000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.050000",
+"pay_down": "0.050000",
+"outlay": "0.450000",
+"settled": "0.050000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.58",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 33,
+"first_two_sided": {
+"t": 105.0,
+"floor": "0.050000"
+},
+"max_peak": "0.050000",
+"min_floor": "0.050000",
+"admitted": 3,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 12,
+"RETENTION_OR_RISK": 2,
+"NO_EDGE_AT_CONTROLLER_VALUE": 7,
+"NOT_READY": 2
+},
+"peak": "0.050000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.50",
+"0.2900"
+],
+"DOWN": [
+"0.50",
+"0.160000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.050000",
+"pay_down": "0.050000",
+"outlay": "0.450000",
+"settled": "0.050000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.58",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 33,
+"first_two_sided": {
+"t": 105.0,
+"floor": "0.050000"
+},
+"max_peak": "0.050000",
+"min_floor": "0.050000",
+"admitted": 3,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 12,
+"RETENTION_OR_RISK": 2,
+"NO_EDGE_AT_CONTROLLER_VALUE": 7,
+"NOT_READY": 2
+},
+"peak": "0.050000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.50",
+"0.2900"
+],
+"DOWN": [
+"0.50",
+"0.160000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.050000",
+"pay_down": "0.050000",
+"outlay": "0.450000",
+"settled": "0.050000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.58",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 33,
+"first_two_sided": {
+"t": 105.0,
+"floor": "0.050000"
+},
+"max_peak": "0.050000",
+"min_floor": "0.050000",
+"admitted": 3,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 12,
+"RETENTION_OR_RISK": 2,
+"NO_EDGE_AT_CONTROLLER_VALUE": 7,
+"NOT_READY": 2
+},
+"peak": "0.050000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.50",
+"0.2900"
+],
+"DOWN": [
+"0.50",
+"0.160000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.050000",
+"pay_down": "0.050000",
+"outlay": "0.450000",
+"settled": "0.050000",
+"fills": [
+[
+10.0,
+"UP",
+"0.50",
+"0.58",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 33,
+"first_two_sided": {
+"t": 105.0,
+"floor": "0.050000"
+},
+"max_peak": "0.050000",
+"min_floor": "0.050000",
+"admitted": 3,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 12,
+"RETENTION_OR_RISK": 2,
+"NO_EDGE_AT_CONTROLLER_VALUE": 7,
+"NOT_READY": 2
+},
+"peak": "0.050000",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+}
+},
+{
+"key": "F_1525",
+"opening": "atbid",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9700",
+"first_receipt_s": 6.39,
+"unchanged": {
+"inv": {
+"UP": [
+"0.85",
+"0.501000"
+],
+"DOWN": [
+"0.85",
+"0.328000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"UP",
+"0.6900",
+"0.50"
+]
+],
+"pay_up": "0.001000",
+"pay_down": "0.001000",
+"outlay": "0.849000",
+"settled": "0.001000",
+"fills": [
+[
+30.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.12",
+"0.28",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"UP",
+"0.50",
+"0.6900",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+73.4,
+"UP",
+"0.12",
+"0.7200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+120.0,
+"UP",
+"0.05",
+"0.4200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+124.1,
+"UP",
+"0.12",
+"0.23",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+145.0,
+"DOWN",
+"0.17",
+"0.6000",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+149.6,
+"UP",
+"0.06",
+"0.3500",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+170.0,
+"DOWN",
+"0.06",
+"0.5400",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.345000"
+],
+"DOWN": [
+"0.50",
+"0.160000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"UP",
+"0.6900",
+"0.50"
+]
+],
+"pay_up": "-0.025000",
+"pay_down": "-0.025000",
+"outlay": "0.525000",
+"settled": "-0.025000",
+"fills": [
+[
+30.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"UP",
+"0.50",
+"0.6900",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "-0.025000"
+},
+"max_peak": "0",
+"min_floor": "-0.025000",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.50",
+"0.345000"
+],
+"DOWN": [
+"0.50",
+"0.160000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"UP",
+"0.6900",
+"0.50"
+]
+],
+"pay_up": "-0.025000",
+"pay_down": "-0.025000",
+"outlay": "0.525000",
+"settled": "-0.025000",
+"fills": [
+[
+30.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"UP",
+"0.50",
+"0.6900",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "-0.025000"
+},
+"max_peak": "0",
+"min_floor": "-0.025000",
+"admitted": 0,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 17,
+"NO_EDGE_AT_CONTROLLER_VALUE": 10
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 41,
+"no_upstream_proposal": {
+"None": 14
+},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": "0.020000",
+"needs_more_than_left": 17,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.50",
+"0.345000"
+],
+"DOWN": [
+"0.50",
+"0.160000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"UP",
+"0.6900",
+"0.50"
+]
+],
+"pay_up": "-0.025000",
+"pay_down": "-0.025000",
+"outlay": "0.525000",
+"settled": "-0.025000",
+"fills": [
+[
+30.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"UP",
+"0.50",
+"0.6900",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "-0.025000"
+},
+"max_peak": "0",
+"min_floor": "-0.025000",
+"admitted": 0,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 17,
+"NO_EDGE_AT_CONTROLLER_VALUE": 10
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 41,
+"no_upstream_proposal": {
+"None": 14
+},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": "0.020000",
+"needs_more_than_left": 17,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.50",
+"0.345000"
+],
+"DOWN": [
+"0.50",
+"0.160000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"UP",
+"0.6900",
+"0.50"
+]
+],
+"pay_up": "-0.025000",
+"pay_down": "-0.025000",
+"outlay": "0.525000",
+"settled": "-0.025000",
+"fills": [
+[
+30.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"UP",
+"0.50",
+"0.6900",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "-0.025000"
+},
+"max_peak": "0",
+"min_floor": "-0.025000",
+"admitted": 1,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 15,
+"NO_EDGE_AT_CONTROLLER_VALUE": 9,
+"NOT_READY": 1
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 41,
+"no_upstream_proposal": {
+"None": 14,
+"KEPT_OR_REPRICE": 1
+},
+"activations": 1,
+"charged_submissions": 1,
+"completed_cycles": 0,
+"min_required_spend": "0.020400",
+"needs_more_than_left": 15,
+"spent": "0.0000"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.50",
+"0.345000"
+],
+"DOWN": [
+"0.62",
+"0.193600"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"UP",
+"0.6900",
+"0.50"
+]
+],
+"pay_up": "-0.058600",
+"pay_down": "0.061400",
+"outlay": "0.558600",
+"settled": "-0.058600",
+"fills": [
+[
+30.0,
+"DOWN",
+"0.50",
+"0.3200",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.12",
+"0.28",
+"SELECTOR_ADMISSION"
+],
+[
+65.0,
+"UP",
+"0.50",
+"0.6900",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "-0.025000"
+},
+"max_peak": "0",
+"min_floor": "-0.058600",
+"admitted": 1,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE"
+],
+"refused_n": {
+"NO_EDGE_AT_CONTROLLER_VALUE": 41
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 2,
+"no_upstream_proposal": {
+"KEPT_OR_REPRICE": 1
+},
+"activations": 1,
+"charged_submissions": 1,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0.033600"
+}
+}
+},
+{
+"key": "SYN_late_reversal",
+"opening": "default",
+"base": "all",
+"winner": "UP",
+"winner_src": "SYNTHETIC control path, last bid",
+"first_receipt_s": 0.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "0.4802",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "0.4802",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "0.4802",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "0.4802",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "0.4802",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "0.4802",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+}
+},
+{
+"key": "SYN_late_reversal",
+"opening": "atbid",
+"base": "all",
+"winner": "UP",
+"winner_src": "SYNTHETIC control path, last bid",
+"first_receipt_s": 0.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "0.4602",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "0.4602",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "0.4602",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "0.4602",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "0.4602",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "0.4602",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+}
+},
+{
+"key": "SYN_no_reversal",
+"opening": "default",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "SYNTHETIC control path, last bid",
+"first_receipt_s": 0.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "-0.2598",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "-0.2598",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "-0.2598",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "-0.2598",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "-0.2598",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.74",
+"0.2598"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4802",
+"pay_down": "-0.2598",
+"outlay": "0.2598",
+"settled": "-0.2598",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+}
+},
+{
+"key": "SYN_no_reversal",
+"opening": "atbid",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "SYNTHETIC control path, last bid",
+"first_receipt_s": 0.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "-0.2798",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "-0.2798",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "-0.2798",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "-0.2798",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "-0.2798",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.74",
+"0.2798"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.4602",
+"pay_down": "-0.2798",
+"outlay": "0.2798",
+"settled": "-0.2798",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+35.0,
+"UP",
+"0.12",
+"0.10",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+}
+},
+{
+"key": "SYN_partial_reversal",
+"opening": "default",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "SYNTHETIC control path, last bid",
+"first_receipt_s": 0.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.3782"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.61",
+"0.62"
+]
+],
+"pay_up": "-0.0260",
+"pay_down": "-0.0260",
+"outlay": "0.6460",
+"settled": "-0.0260",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.61",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.3782"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.61",
+"0.62"
+]
+],
+"pay_up": "-0.0260",
+"pay_down": "-0.0260",
+"outlay": "0.6460",
+"settled": "-0.0260",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.61",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "-0.0260"
+},
+"max_peak": "0",
+"min_floor": "-0.0260",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.3782"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.61",
+"0.62"
+]
+],
+"pay_up": "-0.0260",
+"pay_down": "-0.0260",
+"outlay": "0.6460",
+"settled": "-0.0260",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.61",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "-0.0260"
+},
+"max_peak": "0",
+"min_floor": "-0.0260",
+"admitted": 0,
+"refused": [
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 6
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 41,
+"no_upstream_proposal": {
+"None": 35
+},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": "0.0432",
+"needs_more_than_left": 6,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.3782"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.61",
+"0.62"
+]
+],
+"pay_up": "-0.0260",
+"pay_down": "-0.0260",
+"outlay": "0.6460",
+"settled": "-0.0260",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.61",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "-0.0260"
+},
+"max_peak": "0",
+"min_floor": "-0.0260",
+"admitted": 0,
+"refused": [
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 6
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 41,
+"no_upstream_proposal": {
+"None": 35
+},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": "0.0432",
+"needs_more_than_left": 6,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.3782"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.61",
+"0.62"
+]
+],
+"pay_up": "-0.0260",
+"pay_down": "-0.0260",
+"outlay": "0.6460",
+"settled": "-0.0260",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.61",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "-0.0260"
+},
+"max_peak": "0",
+"min_floor": "-0.0260",
+"admitted": 0,
+"refused": [
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 6
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 41,
+"no_upstream_proposal": {
+"None": 35
+},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": "0.0432",
+"needs_more_than_left": 6,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.3782"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.61",
+"0.62"
+]
+],
+"pay_up": "-0.0260",
+"pay_down": "-0.0260",
+"outlay": "0.6460",
+"settled": "-0.0260",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.61",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "-0.0260"
+},
+"max_peak": "0",
+"min_floor": "-0.0260",
+"admitted": 0,
+"refused": [
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"RETENTION_OR_RISK": 6
+},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 41,
+"no_upstream_proposal": {
+"None": 35
+},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": "0.0432",
+"needs_more_than_left": 6,
+"spent": "0"
+}
+}
+},
+{
+"key": "SYN_partial_reversal",
+"opening": "atbid",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "SYNTHETIC control path, last bid",
+"first_receipt_s": 0.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.62",
+"0.3472"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.56",
+"0.62"
+]
+],
+"pay_up": "-0.0150",
+"pay_down": "-0.0150",
+"outlay": "0.6350",
+"settled": "-0.0150",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+95.0,
+"DOWN",
+"0.62",
+"0.56",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.62",
+"0.3472"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.56",
+"0.62"
+]
+],
+"pay_up": "-0.0150",
+"pay_down": "-0.0150",
+"outlay": "0.6350",
+"settled": "-0.0150",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+95.0,
+"DOWN",
+"0.62",
+"0.56",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 35,
+"first_two_sided": {
+"t": 95.0,
+"floor": "-0.0150"
+},
+"max_peak": "0",
+"min_floor": "-0.0150",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.62",
+"0.3472"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.56",
+"0.62"
+]
+],
+"pay_up": "-0.0150",
+"pay_down": "-0.0150",
+"outlay": "0.6350",
+"settled": "-0.0150",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+95.0,
+"DOWN",
+"0.62",
+"0.56",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 35,
+"first_two_sided": {
+"t": 95.0,
+"floor": "-0.0150"
+},
+"max_peak": "0",
+"min_floor": "-0.0150",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 35,
+"no_upstream_proposal": {
+"None": 35
+},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.62",
+"0.3472"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.56",
+"0.62"
+]
+],
+"pay_up": "-0.0150",
+"pay_down": "-0.0150",
+"outlay": "0.6350",
+"settled": "-0.0150",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+95.0,
+"DOWN",
+"0.62",
+"0.56",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 35,
+"first_two_sided": {
+"t": 95.0,
+"floor": "-0.0150"
+},
+"max_peak": "0",
+"min_floor": "-0.0150",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 35,
+"no_upstream_proposal": {
+"None": 35
+},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.62",
+"0.3472"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.56",
+"0.62"
+]
+],
+"pay_up": "-0.0150",
+"pay_down": "-0.0150",
+"outlay": "0.6350",
+"settled": "-0.0150",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+95.0,
+"DOWN",
+"0.62",
+"0.56",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 35,
+"first_two_sided": {
+"t": 95.0,
+"floor": "-0.0150"
+},
+"max_peak": "0",
+"min_floor": "-0.0150",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 35,
+"no_upstream_proposal": {
+"None": 35
+},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.62",
+"0.3472"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.56",
+"0.62"
+]
+],
+"pay_up": "-0.0150",
+"pay_down": "-0.0150",
+"outlay": "0.6350",
+"settled": "-0.0150",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+95.0,
+"DOWN",
+"0.62",
+"0.56",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 35,
+"first_two_sided": {
+"t": 95.0,
+"floor": "-0.0150"
+},
+"max_peak": "0",
+"min_floor": "-0.0150",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0",
+"repair": {
+"balanced_negative_decisions": 35,
+"no_upstream_proposal": {
+"None": 35
+},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+}
+},
+{
+"key": "SYN_reversal",
+"opening": "default",
+"base": "all",
+"winner": "UP",
+"winner_src": "SYNTHETIC control path, last bid",
+"first_receipt_s": 0.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.69",
+"0.3153"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0369",
+"pay_down": "0.1069",
+"outlay": "0.5831",
+"settled": "0.0369",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+65.0,
+"DOWN",
+"0.07",
+"0.43",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.2852"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0670",
+"pay_down": "0.0670",
+"outlay": "0.5530",
+"settled": "0.0670",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "0.0670"
+},
+"max_peak": "0.0670",
+"min_floor": "0.0670",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0670",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.2852"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0670",
+"pay_down": "0.0670",
+"outlay": "0.5530",
+"settled": "0.0670",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "0.0670"
+},
+"max_peak": "0.0670",
+"min_floor": "0.0670",
+"admitted": 1,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 22,
+"NO_EDGE_AT_CONTROLLER_VALUE": 7
+},
+"peak": "0.0670",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.2852"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0670",
+"pay_down": "0.0670",
+"outlay": "0.5530",
+"settled": "0.0670",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "0.0670"
+},
+"max_peak": "0.0670",
+"min_floor": "0.0670",
+"admitted": 1,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 22,
+"NO_EDGE_AT_CONTROLLER_VALUE": 7
+},
+"peak": "0.0670",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.2852"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0670",
+"pay_down": "0.0670",
+"outlay": "0.5530",
+"settled": "0.0670",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "0.0670"
+},
+"max_peak": "0.0670",
+"min_floor": "0.0670",
+"admitted": 1,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 22,
+"NO_EDGE_AT_CONTROLLER_VALUE": 7
+},
+"peak": "0.0670",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.62",
+"0.2478"
+],
+"DOWN": [
+"0.62",
+"0.2852"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0670",
+"pay_down": "0.0670",
+"outlay": "0.5530",
+"settled": "0.0670",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.45",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+15.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "0.0670"
+},
+"max_peak": "0.0670",
+"min_floor": "0.0670",
+"admitted": 1,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 22,
+"NO_EDGE_AT_CONTROLLER_VALUE": 7
+},
+"peak": "0.0670",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+}
+},
+{
+"key": "SYN_reversal",
+"opening": "atbid",
+"base": "all",
+"winner": "UP",
+"winner_src": "SYNTHETIC control path, last bid",
+"first_receipt_s": 0.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.68",
+"0.3086"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0236",
+"pay_down": "0.0836",
+"outlay": "0.5964",
+"settled": "0.0236",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+65.0,
+"DOWN",
+"0.06",
+"0.39",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+]
+],
+"n_decisions_two_sided": 0,
+"first_two_sided": null,
+"max_peak": null,
+"min_floor": null,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null,
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"stop": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.62",
+"0.2852"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0470",
+"pay_down": "0.0470",
+"outlay": "0.5730",
+"settled": "0.0470",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "0.0470"
+},
+"max_peak": "0.0470",
+"min_floor": "0.0470",
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0470",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": null
+}
+},
+"selector@0": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.68",
+"0.3086"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0236",
+"pay_down": "0.0836",
+"outlay": "0.5964",
+"settled": "0.0236",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+65.0,
+"DOWN",
+"0.06",
+"0.39",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "0.0470"
+},
+"max_peak": "0.0470",
+"min_floor": "0.0236",
+"admitted": 2,
+"refused": [],
+"refused_n": {},
+"peak": "0.0470",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.01": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.68",
+"0.3086"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0236",
+"pay_down": "0.0836",
+"outlay": "0.5964",
+"settled": "0.0236",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+65.0,
+"DOWN",
+"0.06",
+"0.39",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "0.0470"
+},
+"max_peak": "0.0470",
+"min_floor": "0.0236",
+"admitted": 2,
+"refused": [],
+"refused_n": {},
+"peak": "0.0470",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.02": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.68",
+"0.3086"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0236",
+"pay_down": "0.0836",
+"outlay": "0.5964",
+"settled": "0.0236",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+65.0,
+"DOWN",
+"0.06",
+"0.39",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "0.0470"
+},
+"max_peak": "0.0470",
+"min_floor": "0.0236",
+"admitted": 2,
+"refused": [],
+"refused_n": {},
+"peak": "0.0470",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+},
+"selector@0.04": {
+"inv": {
+"UP": [
+"0.62",
+"0.2678"
+],
+"DOWN": [
+"0.68",
+"0.3086"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.46",
+"0.62"
+]
+],
+"pay_up": "0.0236",
+"pay_down": "0.0836",
+"outlay": "0.5964",
+"settled": "0.0236",
+"fills": [
+[
+0.0,
+"UP",
+"0.50",
+"0.49",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+20.0,
+"UP",
+"0.12",
+"0.19",
+"SENT_BEFORE_BOTH_SIDES_HELD"
+],
+[
+65.0,
+"DOWN",
+"0.62",
+"0.46",
+"TAKER_OUTSIDE_ENGINE"
+],
+[
+65.0,
+"DOWN",
+"0.06",
+"0.39",
+"SELECTOR_ADMISSION"
+]
+],
+"n_decisions_two_sided": 41,
+"first_two_sided": {
+"t": 65.0,
+"floor": "0.0470"
+},
+"max_peak": "0.0470",
+"min_floor": "0.0236",
+"admitted": 2,
+"refused": [],
+"refused_n": {},
+"peak": "0.0470",
+"repair": {
+"balanced_negative_decisions": 0,
+"no_upstream_proposal": {},
+"activations": 0,
+"charged_submissions": 0,
+"completed_cycles": 0,
+"min_required_spend": null,
+"needs_more_than_left": 0,
+"spent": "0"
+}
+}
+}
+]
