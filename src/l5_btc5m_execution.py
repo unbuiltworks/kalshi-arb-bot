@@ -2312,6 +2312,28 @@ WW_OPEN_TAKER_ORDERS_ENV = "L5_BTC5M_WW_OPEN_TAKER_MAX_ORDERS"
 #: only the fee the recovery's pair cap / loss allowance are judged with;
 #: booking uses the venue-charged fee and no cap, allowance or limit changes.
 WW_OPEN_TAKER_FEE_ROUNDING_ENV = "L5_BTC5M_WW_OPEN_TAKER_FEE_ROUNDING"
+#: COMBINED PRE-PAIR ACCUMULATION + OPENING RECOVERY (exact "ON"; default OFF:
+#: one env read, and the two features stay mutually exclusive exactly as
+#: before). Needs BOTH standalone switches ON as well. With it:
+#:   * pre-pair adds are proposed only while the recovery is idle this step
+#:     (WAITING_MAKER / NO_CROSS:*), nothing of ours is being withdrawn or
+#:     uncertain, and no recovery order has ever been sent in the window;
+#:   * the recovery withdraws EVERY resting order of ours in the market (the
+#:     heavy-side pre-pair bid too) by exact id and crosses only when all are
+#:     confirmed terminal, on the gap re-read from the ledger after those
+#:     reads; `_place` refuses the crossing while any order is still open.
+#: It grants no taker permission and changes no cap, allowance or limit.
+WW_COMBINED_ENV = "L5_BTC5M_WW_COMBINED_ACCUM_RECOVERY"
+WW_COMBINED_IDLE = ("WAITING_MAKER",)
+
+
+def ww_combined_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return ((env.get(WW_COMBINED_ENV) or "") == "ON"
+            and (env.get(WW_OPEN_TAKER_ENV) or "") == "ON"
+            and (env.get("L5_BTC5M_WW_PREPAIR_ACCUM") or "") == "ON")
+
+
 WW_OPEN_TAKER_CAP_MAX = D("1.20")
 WW_OPEN_TAKER_LOSS_MAX = D("0.10")
 
@@ -7151,6 +7173,8 @@ class Btc5mExecutor:
                 except Exception as exc:                       # noqa: BLE001
                     report.setdefault("maker_hybrid", {})["completion"] = {
                         "outcome": "REFUSED:ERROR:%s" % type(exc).__name__}
+        #: COMBINED (default off): this step's recovery evaluation, or None
+        self._ww_comb_fb = None
         if (not _mh_on and os.environ.get(WW_OPEN_TAKER_ENV) == "ON"
                 and (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON"
                 and (not raced or raced_fill_recovery_on())
@@ -7170,6 +7194,8 @@ class Btc5mExecutor:
                     "outcome": "REFUSED:ERROR:%s" % type(exc).__name__,
                     "hold_maker": True}
                 _to_hold = True
+            self._ww_comb_fb = (market, (report.get("maker_hybrid") or {})
+                                .get("fallback"))
         if (_TO().on() and not _mh_on
                 and (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON"
                 and not raced and decision["action"] != C.DISABLED
@@ -8801,6 +8827,11 @@ class Btc5mExecutor:
                and r.get("state") in OPEN
                for r in self._ledger["orders"].values()):
             return "MH_FALLBACK_SIDE_ORDER_OPEN"
+        if ww_combined_on() and any(
+                r.get("market") == market and r.get("state") in OPEN
+                for r in self._ledger["orders"].values()):
+            #: COMBINED: the gap may not move under the crossing
+            return "MH_FALLBACK_MARKET_ORDER_OPEN"
         ctx = getattr(self, "_mh_fb_ctx", None)
         if not isinstance(ctx, dict) or ctx.get("market") != market:
             return "MH_FALLBACK_NOT_PLANNED"
@@ -8840,6 +8871,38 @@ class Btc5mExecutor:
             if la is not None:
                 out.append((float(t), la))
         return out
+
+    def _ww_combined_adds_ok(self, market: str, tr: Dict[str, Any]) -> bool:
+        """COMBINED mode only: may the set step propose a pre-pair add?
+
+        Only when this step's recovery evaluation ran and is idle, and the
+        ledger shows no recovery order, no uncertain order and no withdrawal
+        in flight for the market. Anything unreadable = no add."""
+        why = None
+        try:
+            if not ww_combined_on():
+                return False
+            _m, fb = getattr(self, "_ww_comb_fb", None) or (None, None)
+            if _m != market:
+                fb = None
+            oc = (fb or {}).get("outcome")
+            rows = [r for r in self._ledger["orders"].values()
+                    if r.get("market") == market]
+            if not isinstance(fb, Mapping) or fb.get("hold_maker"):
+                why = "RECOVERY_HOLD"
+            elif not (oc in WW_COMBINED_IDLE or str(oc).startswith("NO_CROSS:")):
+                why = "RECOVERY_NOT_IDLE:%s" % oc
+            elif any(r.get("reason") == TAKER_OPEN_COMPLETE_REASON for r in rows):
+                why = "RECOVERY_ORDER_ON_RECORD"
+            elif any(r.get("state") == UNCERTAIN for r in rows):
+                why = "ORDER_UNCERTAIN"
+            elif any(r.get("state") in OPEN and r.get("cancel_requested")
+                     for r in rows):
+                why = "WITHDRAWAL_IN_FLIGHT"
+        except Exception as exc:                               # noqa: BLE001
+            why = "ERROR:%s" % type(exc).__name__
+        tr["combined_adds"] = {"ok": why is None, "why": why}
+        return why is None
 
     def _mh_fallback_step(self, market: str, now: Optional[dt.datetime],
                           t_in_window_s: Any, report: Dict[str, Any],
@@ -8953,6 +9016,15 @@ class Btc5mExecutor:
             wd_rest = light_rest + [
                 (c_, r) for c_, r in rows if c_ in opening
                 and r.get("side") == h and r.get("state") in OPEN]
+        _comb = bool(mcfg.get("seed_open_recovery")) and ww_combined_on()
+        if _comb:
+            #: COMBINED: every resting order of ours in the market (the
+            #: heavy-side pre-pair bid included), never a recovery order
+            wd_rest = light_rest + [
+                (c_, r) for c_, r in rows if r.get("side") == h
+                and r.get("state") in OPEN and c_ not in fbids]
+            tr["combined"] = {"withdraw": sorted(c_ for c_, _r in wd_rest),
+                              "gap": _s(q[h] - q[lt])}
         if any(r.get("cancel_requested") for _c, r in wd_rest):
             #: a withdrawal of a light-side order is in flight (ours or the
             #: set step's): read it by exact id; nothing crosses before it
@@ -8963,7 +9035,7 @@ class Btc5mExecutor:
             self._refresh_halt()
             self._save_or_halt()
             if any(self._ledger["orders"][c_].get("state") in OPEN
-                   for c_, _r in light_rest) or any(
+                   for c_, _r in (wd_rest if _comb else light_rest)) or any(
                        self._ledger["orders"][c_].get("state") in OPEN
                        and self._ledger["orders"][c_].get("cancel_requested")
                        for c_, _r in wd_rest):
@@ -11257,7 +11329,9 @@ class Btc5mExecutor:
                     #: resting order has rested, for the re-price dwell
                     _ekw["own_age"] = self._winwin_own_age(mine, now)
                 if (dcfg.get("engine") and os.getenv(WW.PREPAIR_ACCUM_ENV) == "ON"
-                        and not _TO().on() and os.getenv(WW_OPEN_TAKER_ENV) != "ON"
+                        and not _TO().on()
+                        and (os.getenv(WW_OPEN_TAKER_ENV) != "ON"
+                             or self._ww_combined_adds_ok(market, tr))
                         and len(_mine_rest) == len(mine)):
                     # Maker only. No extension while withdrawing a leg.
                     _ekw["prepair"] = True
