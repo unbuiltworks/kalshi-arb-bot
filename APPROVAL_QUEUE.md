@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 23:43Z) — no approval item pending; no live proposal advanced; lane DISARMED
+- Fixed 4 s post-add delay, 239 windows (research 5e13a8e2c, signed, verified; no src change). Modeled, simulated $0.04.
+  - Settled sum: stop -6.44; B -7.65; B + 4 s delay -7.47 (+0.18 vs B, -1.03 vs stop). Unmatched side lost in 92 of 94.
+  - Realised wait 5.0 to 9.9 s (median 7.6 s) because decisions sit on a 5 s grid. One value, no sweep.
+- Timing corrected: book reach and prints separated. Campaign 8 sum below 1.00 at book reach 6 of 16 and at logged fill 6 of those 16: no aggregate improvement.
+  - 4.2 s is lane loop cadence (about 5.5 s), not notification latency; no exchange fill timestamps in the fixture. Earlier claim withdrawn.
+- Every accumulation rule tested in replay (B, three behind-bid variants, delay) loses to stopping after the opening.
+- Owner's stated next focus: when accumulation is economically justified before committing capital. Not started.
+
 ## Update (2026-12-21 23:16Z) — no approval item pending; no live proposal advanced; lane DISARMED
 - Behind-bid replay, 239 windows (research c07d53d4f, signed, verified; no src change). #251 7929967531. Modeled, simulated $0.04.
   - Settled sum: stop -6.44; B -7.65; adds 3 behind -8.05; complements 3 behind -7.24; both -7.52. No arm beats stop.
