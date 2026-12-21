@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 19:45Z) — no approval item pending; lane DISARMED
+- Watchdog 19:44Z: open_orders 0, no halt, all three registries OK.
+- Recorder 19:45Z: free 55.8 GB, calibration 2.174 GiB of 4 GiB (about 19 MB in 40 min), written 597374 rising, refused 0; raw parts 99, none deleted (19:39Z).
+- Regressions (separate session, relayed, not re-run here), both posted on #251:
+  - 904756d38 vs 757ab0d33 (7923500106): 29 failed / 14 errors on both, identical ids; +1 pass = the new test. The order-dependent failure did not reproduce on the baseline either, so the runs do not by themselves demonstrate the fix.
+  - 7491a6e64 vs 904756d38 (7923871442): same 43 ids on both; +6 passes = the owner's selector tests. No src change in either step.
+- Owner review of 9fbae2185 (#251 7923740064): repair allowance stays at zero outside research. Requested: trace the missing opposite leg in the at-bid $0.04 replay (no wider sweep, no gate change). In progress: same replay re-run with per-decision tracing.
+
 ## Update (2026-12-21 19:05Z) — no approval item pending; no live proposal advanced; lane DISARMED
 - Watchdog 19:04Z: open_orders 0, no halt, all three registries OK.
 - Recorder 19:04Z: free 56.4 GB, calibration 2,315,367,280 bytes (2.156 GiB of the 4 GiB cap), written 522452 rising, refused 0; raw parts 98, none deleted (18:39Z).
