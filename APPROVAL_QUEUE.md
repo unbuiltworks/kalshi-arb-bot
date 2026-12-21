@@ -1,5 +1,9 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 05:45Z) — no change; lane DISARMED
+- Watchdog 05:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
+- Still PENDING OWNER APPROVAL: recorder cap 4 GiB on the same SHA 0622700a0 (#251 comment 7901130232). Nothing else pending.
+
 ## Update (2026-12-21 04:45Z) — recorder restore package awaiting owner approval; lane DISARMED
 - Watchdog 04:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
 - PENDING OWNER APPROVAL (recorder only, not trading): set PMUS_BTC5M_CALIB_MAX_BYTES=4294967296 on pmus-ws-evidence-recorder. This redeploys the same SHA 0622700a0. About +2.15 GB, ~1.3 days at 1.67 GB/day; the 5 GiB free-space floor is kept. Package: #251 comment 7901130232.
