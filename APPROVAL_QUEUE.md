@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 23:45Z) — no approval item pending; no live proposal advanced; lane DISARMED
+- Watchdog 23:44Z: open_orders 0, no halt, all three registries OK.
+- Recorder 23:43Z (deployment e0897fd9 on 56b4d5c9f): free 56.6 GB, calibration 2.273 GiB of 4 GiB, written 96493 since the 22:53Z restart and rising, refused 0.
+- No new owner comment on #251 since my 7930615486. No background agent running.
+- Next focus stated by the owner (when an add is economically justified) not started: waiting for its scope, per "no further sweeps" and "keep scope fixed".
+
 ## Update (2026-12-21 23:43Z) — no approval item pending; no live proposal advanced; lane DISARMED
 - Fixed 4 s post-add delay, 239 windows (research 5e13a8e2c, signed, verified; no src change). Modeled, simulated $0.04.
   - Settled sum: stop -6.44; B -7.65; B + 4 s delay -7.47 (+0.18 vs B, -1.03 vs stop). Unmatched side lost in 92 of 94.
