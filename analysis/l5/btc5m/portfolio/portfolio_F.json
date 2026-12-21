@@ -1,0 +1,1874 @@
+[
+{
+"key": "F_1500",
+"opening": "default",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9800",
+"first_receipt_s": 5.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.50",
+"0.1750"
+],
+"DOWN": [
+"0.65",
+"0.297500"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.027500",
+"pay_down": "0.177500",
+"outlay": "0.472500",
+"settled": "0.027500",
+"fills": [
+[
+"DOWN",
+"0.05",
+"0.0600",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.2200",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.2700",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.54",
+true
+],
+[
+"UP",
+"0.50",
+"0.35",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0.50",
+"0.1750"
+],
+"DOWN": [
+"0.65",
+"0.297500"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.027500",
+"pay_down": "0.177500",
+"outlay": "0.472500",
+"settled": "0.027500",
+"fills": [
+[
+"DOWN",
+"0.05",
+"0.0600",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.2200",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.2700",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.54",
+true
+],
+[
+"UP",
+"0.50",
+"0.35",
+true
+]
+],
+"n_decisions_two_sided": 47,
+"admitted": 2,
+"refused": [
+"REPRICE_NOT_FRESH"
+],
+"refused_n": {
+"REPRICE_NOT_FRESH": 1
+},
+"peak": "0.0550"
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.1750"
+],
+"DOWN": [
+"0.65",
+"0.297500"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.027500",
+"pay_down": "0.177500",
+"outlay": "0.472500",
+"settled": "0.027500",
+"fills": [
+[
+"DOWN",
+"0.05",
+"0.0600",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.2200",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.2700",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.54",
+true
+],
+[
+"UP",
+"0.50",
+"0.35",
+true
+]
+],
+"n_decisions_two_sided": 47,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0550"
+}
+},
+{
+"key": "F_1500",
+"opening": "atbid",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9800",
+"first_receipt_s": 5.0,
+"unchanged": {
+"inv": {
+"UP": [
+"0.50",
+"0.195000"
+],
+"DOWN": [
+"0.60",
+"0.279500"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5500",
+"0.50"
+]
+],
+"pay_up": "0.005500",
+"pay_down": "0.105500",
+"outlay": "0.494500",
+"settled": "0.005500",
+"fills": [
+[
+"DOWN",
+"0.05",
+"0.0200",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.0700",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.5500",
+false
+],
+[
+"UP",
+"0.50",
+"0.3900",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0.50",
+"0.195000"
+],
+"DOWN": [
+"0.60",
+"0.279500"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5500",
+"0.50"
+]
+],
+"pay_up": "0.005500",
+"pay_down": "0.105500",
+"outlay": "0.494500",
+"settled": "0.005500",
+"fills": [
+[
+"DOWN",
+"0.05",
+"0.0200",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.0700",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.5500",
+false
+],
+[
+"UP",
+"0.50",
+"0.3900",
+true
+]
+],
+"n_decisions_two_sided": 46,
+"admitted": 1,
+"refused": [
+"NOT_READY",
+"REPRICE_NOT_FRESH"
+],
+"refused_n": {
+"NOT_READY": 10,
+"REPRICE_NOT_FRESH": 1
+},
+"peak": "0.010000"
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.195000"
+],
+"DOWN": [
+"0.60",
+"0.279500"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5500",
+"0.50"
+]
+],
+"pay_up": "0.005500",
+"pay_down": "0.105500",
+"outlay": "0.494500",
+"settled": "0.005500",
+"fills": [
+[
+"DOWN",
+"0.05",
+"0.0200",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.0700",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.5500",
+false
+],
+[
+"UP",
+"0.50",
+"0.3900",
+true
+]
+],
+"n_decisions_two_sided": 46,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.010000"
+}
+},
+{
+"key": "F_1505",
+"opening": "default",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0700",
+"first_receipt_s": 6.39,
+"unchanged": {
+"inv": {
+"UP": [
+"0.60",
+"0.3140"
+],
+"DOWN": [
+"0.60",
+"0.2700"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.0160",
+"pay_down": "0.0160",
+"outlay": "0.5840",
+"settled": "0.0160",
+"fills": [
+[
+"DOWN",
+"0.60",
+"0.45",
+true
+],
+[
+"UP",
+"0.10",
+"0.39",
+true
+],
+[
+"UP",
+"0.50",
+"0.55",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0.60",
+"0.3140"
+],
+"DOWN": [
+"0.60",
+"0.2700"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.0160",
+"pay_down": "0.0160",
+"outlay": "0.5840",
+"settled": "0.0160",
+"fills": [
+[
+"DOWN",
+"0.60",
+"0.45",
+true
+],
+[
+"UP",
+"0.10",
+"0.39",
+true
+],
+[
+"UP",
+"0.50",
+"0.55",
+true
+]
+],
+"n_decisions_two_sided": 8,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0160"
+},
+"stop": {
+"inv": {
+"UP": [
+"0.60",
+"0.3140"
+],
+"DOWN": [
+"0.60",
+"0.2700"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.0160",
+"pay_down": "0.0160",
+"outlay": "0.5840",
+"settled": "0.0160",
+"fills": [
+[
+"DOWN",
+"0.60",
+"0.45",
+true
+],
+[
+"UP",
+"0.10",
+"0.39",
+true
+],
+[
+"UP",
+"0.50",
+"0.55",
+true
+]
+],
+"n_decisions_two_sided": 8,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.0160"
+}
+},
+{
+"key": "F_1505",
+"opening": "atbid",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0700",
+"first_receipt_s": 6.39,
+"unchanged": {
+"inv": {
+"UP": [
+"0.62",
+"0.333400"
+],
+"DOWN": [
+"0.62",
+"0.2728"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.013800",
+"pay_down": "0.013800",
+"outlay": "0.606200",
+"settled": "0.013800",
+"fills": [
+[
+"DOWN",
+"0.62",
+"0.44",
+true
+],
+[
+"UP",
+"0.12",
+"0.32",
+true
+],
+[
+"UP",
+"0.50",
+"0.5900",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0.62",
+"0.333400"
+],
+"DOWN": [
+"0.62",
+"0.2728"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.013800",
+"pay_down": "0.013800",
+"outlay": "0.606200",
+"settled": "0.013800",
+"fills": [
+[
+"DOWN",
+"0.62",
+"0.44",
+true
+],
+[
+"UP",
+"0.12",
+"0.32",
+true
+],
+[
+"UP",
+"0.50",
+"0.5900",
+true
+]
+],
+"n_decisions_two_sided": 8,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.013800"
+},
+"stop": {
+"inv": {
+"UP": [
+"0.62",
+"0.333400"
+],
+"DOWN": [
+"0.62",
+"0.2728"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.013800",
+"pay_down": "0.013800",
+"outlay": "0.606200",
+"settled": "0.013800",
+"fills": [
+[
+"DOWN",
+"0.62",
+"0.44",
+true
+],
+[
+"UP",
+"0.12",
+"0.32",
+true
+],
+[
+"UP",
+"0.50",
+"0.5900",
+true
+]
+],
+"n_decisions_two_sided": 8,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.013800"
+}
+},
+{
+"key": "F_1510",
+"opening": "default",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0400",
+"first_receipt_s": 16.34,
+"unchanged": {
+"inv": {
+"UP": [
+"0.57",
+"0.174700"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.085300",
+"pay_down": "0.015300",
+"outlay": "0.484700",
+"settled": "0.015300",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.5800",
+false
+],
+[
+"UP",
+"0.07",
+"0.21",
+true
+],
+[
+"UP",
+"0.50",
+"0.3200",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0.57",
+"0.174700"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.085300",
+"pay_down": "0.015300",
+"outlay": "0.484700",
+"settled": "0.015300",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.5800",
+false
+],
+[
+"UP",
+"0.07",
+"0.21",
+true
+],
+[
+"UP",
+"0.50",
+"0.3200",
+true
+]
+],
+"n_decisions_two_sided": 38,
+"admitted": 1,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE"
+],
+"refused_n": {
+"NO_EDGE_AT_CONTROLLER_VALUE": 2
+},
+"peak": "0.030000"
+},
+"stop": {
+"inv": {
+"UP": [
+"0.57",
+"0.174700"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.085300",
+"pay_down": "0.015300",
+"outlay": "0.484700",
+"settled": "0.015300",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.5800",
+false
+],
+[
+"UP",
+"0.07",
+"0.21",
+true
+],
+[
+"UP",
+"0.50",
+"0.3200",
+true
+]
+],
+"n_decisions_two_sided": 38,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.030000"
+}
+},
+{
+"key": "F_1510",
+"opening": "atbid",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0400",
+"first_receipt_s": 16.34,
+"unchanged": {
+"inv": {
+"UP": [
+"1.10",
+"0.353200"
+],
+"DOWN": [
+"1.10",
+"0.767600"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "-0.040800",
+"pay_down": "-0.040800",
+"outlay": "1.140800",
+"settled": "-0.040800",
+"fills": [
+[
+"DOWN",
+"0.12",
+"0.7000",
+true
+],
+[
+"DOWN",
+"0.12",
+"0.7400",
+true
+],
+[
+"DOWN",
+"0.12",
+"0.7600",
+true
+],
+[
+"DOWN",
+"0.12",
+"0.8000",
+true
+],
+[
+"DOWN",
+"0.12",
+"0.9800",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.5800",
+false
+],
+[
+"UP",
+"0.12",
+"0.19",
+true
+],
+[
+"UP",
+"0.12",
+"0.20",
+true
+],
+[
+"UP",
+"0.12",
+"0.26",
+true
+],
+[
+"UP",
+"0.12",
+"0.31",
+true
+],
+[
+"UP",
+"0.12",
+"0.40",
+true
+],
+[
+"UP",
+"0.50",
+"0.3800",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0.50",
+"0.190000"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.000000",
+"pay_down": "0.000000",
+"outlay": "0.500000",
+"settled": "0.000000",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.5800",
+false
+],
+[
+"UP",
+"0.50",
+"0.3800",
+true
+]
+],
+"n_decisions_two_sided": 38,
+"admitted": 0,
+"refused": [
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"NO_EDGE_AT_CONTROLLER_VALUE": 15,
+"RETENTION_OR_RISK": 11
+},
+"peak": "0.000000"
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.190000"
+],
+"DOWN": [
+"0.50",
+"0.290000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"DOWN",
+"0.5800",
+"0.50"
+]
+],
+"pay_up": "0.000000",
+"pay_down": "0.000000",
+"outlay": "0.500000",
+"settled": "0.000000",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.5800",
+false
+],
+[
+"UP",
+"0.50",
+"0.3800",
+true
+]
+],
+"n_decisions_two_sided": 38,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.000000"
+}
+},
+{
+"key": "F_1515",
+"opening": "default",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9800",
+"first_receipt_s": 20.35,
+"unchanged": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.1200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.1200",
+"pay_down": "0.3800",
+"outlay": "0.1200",
+"settled": "-0.1200",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.24",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.1200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.1200",
+"pay_down": "0.3800",
+"outlay": "0.1200",
+"settled": "-0.1200",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.24",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"stop": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.1200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.1200",
+"pay_down": "0.3800",
+"outlay": "0.1200",
+"settled": "-0.1200",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.24",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+}
+},
+{
+"key": "F_1515",
+"opening": "atbid",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9800",
+"first_receipt_s": 20.35,
+"unchanged": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.130000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.130000",
+"pay_down": "0.370000",
+"outlay": "0.130000",
+"settled": "-0.130000",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.2600",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.130000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.130000",
+"pay_down": "0.370000",
+"outlay": "0.130000",
+"settled": "-0.130000",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.2600",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"stop": {
+"inv": {
+"UP": [
+"0",
+"0"
+],
+"DOWN": [
+"0.50",
+"0.130000"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "-0.130000",
+"pay_down": "0.370000",
+"outlay": "0.130000",
+"settled": "-0.130000",
+"fills": [
+[
+"DOWN",
+"0.50",
+"0.2600",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+}
+},
+{
+"key": "F_1520",
+"opening": "default",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0100",
+"first_receipt_s": 6.37,
+"unchanged": {
+"inv": {
+"UP": [
+"0.50",
+"0.2100"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.2900",
+"pay_down": "-0.2100",
+"outlay": "0.2100",
+"settled": "-0.2100",
+"fills": [
+[
+"UP",
+"0.50",
+"0.42",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0.50",
+"0.2100"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.2900",
+"pay_down": "-0.2100",
+"outlay": "0.2100",
+"settled": "-0.2100",
+"fills": [
+[
+"UP",
+"0.50",
+"0.42",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.2100"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.2900",
+"pay_down": "-0.2100",
+"outlay": "0.2100",
+"settled": "-0.2100",
+"fills": [
+[
+"UP",
+"0.50",
+"0.42",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+}
+},
+{
+"key": "F_1520",
+"opening": "atbid",
+"base": "all",
+"winner": "DOWN",
+"winner_src": "INFERRED from the last recorded bid 0.0100",
+"first_receipt_s": 6.37,
+"unchanged": {
+"inv": {
+"UP": [
+"0.50",
+"0.230000"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.270000",
+"pay_down": "-0.230000",
+"outlay": "0.230000",
+"settled": "-0.230000",
+"fills": [
+[
+"UP",
+"0.50",
+"0.4600",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0.50",
+"0.230000"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.270000",
+"pay_down": "-0.230000",
+"outlay": "0.230000",
+"settled": "-0.230000",
+"fills": [
+[
+"UP",
+"0.50",
+"0.4600",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"stop": {
+"inv": {
+"UP": [
+"0.50",
+"0.230000"
+],
+"DOWN": [
+"0",
+"0"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.270000",
+"pay_down": "-0.230000",
+"outlay": "0.230000",
+"settled": "-0.230000",
+"fills": [
+[
+"UP",
+"0.50",
+"0.4600",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+}
+},
+{
+"key": "F_1525",
+"opening": "default",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9700",
+"first_receipt_s": 6.39,
+"unchanged": {
+"inv": {
+"UP": [
+"0.61",
+"0.327000"
+],
+"DOWN": [
+"0.69",
+"0.256200"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.026800",
+"pay_down": "0.106800",
+"outlay": "0.583200",
+"settled": "0.026800",
+"fills": [
+[
+"DOWN",
+"0.05",
+"0.74",
+true
+],
+[
+"DOWN",
+"0.06",
+"0.60",
+true
+],
+[
+"DOWN",
+"0.08",
+"0.29",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.3200",
+true
+],
+[
+"UP",
+"0.05",
+"0.2600",
+true
+],
+[
+"UP",
+"0.06",
+"0.4000",
+true
+],
+[
+"UP",
+"0.50",
+"0.58",
+true
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0.55",
+"0.303000"
+],
+"DOWN": [
+"0.68",
+"0.214900"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.032100",
+"pay_down": "0.162100",
+"outlay": "0.517900",
+"settled": "0.032100",
+"fills": [
+[
+"DOWN",
+"0.05",
+"0.22",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.27",
+true
+],
+[
+"DOWN",
+"0.08",
+"0.3800",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.3200",
+true
+],
+[
+"UP",
+"0.05",
+"0.2600",
+true
+],
+[
+"UP",
+"0.50",
+"0.58",
+true
+]
+],
+"n_decisions_two_sided": 33,
+"admitted": 1,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE"
+],
+"refused_n": {
+"NOT_READY": 3,
+"NO_EDGE_AT_CONTROLLER_VALUE": 12
+},
+"peak": "0.056600"
+},
+"stop": {
+"inv": {
+"UP": [
+"0.55",
+"0.303000"
+],
+"DOWN": [
+"0.68",
+"0.214900"
+]
+},
+"fees": "0",
+"taker": [],
+"pay_up": "0.032100",
+"pay_down": "0.162100",
+"outlay": "0.517900",
+"settled": "0.032100",
+"fills": [
+[
+"DOWN",
+"0.05",
+"0.22",
+true
+],
+[
+"DOWN",
+"0.05",
+"0.27",
+true
+],
+[
+"DOWN",
+"0.08",
+"0.3800",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.3200",
+true
+],
+[
+"UP",
+"0.05",
+"0.2600",
+true
+],
+[
+"UP",
+"0.50",
+"0.58",
+true
+]
+],
+"n_decisions_two_sided": 33,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "0.056600"
+}
+},
+{
+"key": "F_1525",
+"opening": "atbid",
+"base": "all",
+"winner": "UP",
+"winner_src": "INFERRED from the last recorded bid 0.9700",
+"first_receipt_s": 6.39,
+"unchanged": {
+"inv": {
+"UP": [
+"0.85",
+"0.501000"
+],
+"DOWN": [
+"0.85",
+"0.328000"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"UP",
+"0.6900",
+"0.50"
+]
+],
+"pay_up": "0.001000",
+"pay_down": "0.001000",
+"outlay": "0.849000",
+"settled": "0.001000",
+"fills": [
+[
+"DOWN",
+"0.06",
+"0.5400",
+true
+],
+[
+"DOWN",
+"0.12",
+"0.28",
+true
+],
+[
+"DOWN",
+"0.17",
+"0.6000",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.3200",
+true
+],
+[
+"UP",
+"0.05",
+"0.4200",
+true
+],
+[
+"UP",
+"0.06",
+"0.3500",
+true
+],
+[
+"UP",
+"0.12",
+"0.23",
+true
+],
+[
+"UP",
+"0.12",
+"0.7200",
+true
+],
+[
+"UP",
+"0.50",
+"0.6900",
+false
+]
+],
+"n_decisions_two_sided": 0,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": null
+},
+"selector": {
+"inv": {
+"UP": [
+"0.85",
+"0.560900"
+],
+"DOWN": [
+"0.85",
+"0.293200"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"UP",
+"0.6900",
+"0.50"
+]
+],
+"pay_up": "-0.024100",
+"pay_down": "-0.024100",
+"outlay": "0.874100",
+"settled": "-0.024100",
+"fills": [
+[
+"DOWN",
+"0.11",
+"0.6000",
+true
+],
+[
+"DOWN",
+"0.12",
+"0.18",
+true
+],
+[
+"DOWN",
+"0.12",
+"0.3800",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.3200",
+true
+],
+[
+"UP",
+"0.05",
+"0.4300",
+true
+],
+[
+"UP",
+"0.06",
+"0.3500",
+true
+],
+[
+"UP",
+"0.06",
+"0.3700",
+true
+],
+[
+"UP",
+"0.18",
+"0.8400",
+true
+],
+[
+"UP",
+"0.50",
+"0.6900",
+false
+]
+],
+"n_decisions_two_sided": 41,
+"admitted": 0,
+"refused": [
+"NOT_READY",
+"NO_EDGE_AT_CONTROLLER_VALUE",
+"REPRICE_NOT_FRESH",
+"RETENTION_OR_RISK"
+],
+"refused_n": {
+"NOT_READY": 4,
+"REPRICE_NOT_FRESH": 3,
+"NO_EDGE_AT_CONTROLLER_VALUE": 5,
+"RETENTION_OR_RISK": 12
+},
+"peak": "-0.024100"
+},
+"stop": {
+"inv": {
+"UP": [
+"0.85",
+"0.586100"
+],
+"DOWN": [
+"0.85",
+"0.293200"
+]
+},
+"fees": "0.02",
+"taker": [
+[
+"UP",
+"0.6900",
+"0.50"
+]
+],
+"pay_up": "-0.049300",
+"pay_down": "-0.049300",
+"outlay": "0.899300",
+"settled": "-0.049300",
+"fills": [
+[
+"DOWN",
+"0.11",
+"0.6000",
+true
+],
+[
+"DOWN",
+"0.12",
+"0.18",
+true
+],
+[
+"DOWN",
+"0.12",
+"0.3800",
+true
+],
+[
+"DOWN",
+"0.50",
+"0.3200",
+true
+],
+[
+"UP",
+"0.05",
+"0.4300",
+true
+],
+[
+"UP",
+"0.06",
+"0.3500",
+true
+],
+[
+"UP",
+"0.06",
+"0.3700",
+true
+],
+[
+"UP",
+"0.18",
+"0.9800",
+true
+],
+[
+"UP",
+"0.50",
+"0.6900",
+false
+]
+],
+"n_decisions_two_sided": 41,
+"admitted": 0,
+"refused": [],
+"refused_n": {},
+"peak": "-0.024700"
+}
+}
+]

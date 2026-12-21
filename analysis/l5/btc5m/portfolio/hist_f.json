@@ -1,0 +1,482 @@
+[
+ {
+  "window": "1500",
+  "winner": "UP",
+  "winner_src": "INFERRED from the last recorded bid",
+  "fills": [
+   {
+    "t": 9.0,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.3500",
+    "phase": "initial"
+   },
+   {
+    "t": 30.4,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.5400",
+    "phase": "initial"
+   },
+   {
+    "t": 97.8,
+    "side": "DOWN",
+    "qty": "0.07",
+    "price": "0.2200",
+    "phase": "post_pair",
+    "floor_before": "0.05500",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.039600",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 96.4,
+    "book_t": 95.52,
+    "book_age_s": 0.88,
+    "value": "0.2050",
+    "edge_ok": false,
+    "selected": false,
+    "settled_contribution": "-0.015400"
+   },
+   {
+    "t": 103.1,
+    "side": "DOWN",
+    "qty": "0.07",
+    "price": "0.1700",
+    "phase": "post_pair",
+    "floor_before": "0.039600",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.027700",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 97.1,
+    "book_t": 95.52,
+    "book_age_s": 1.58,
+    "value": "0.2050",
+    "edge_ok": true,
+    "selected": true,
+    "settled_contribution": "-0.011900"
+   },
+   {
+    "t": 103.6,
+    "side": "UP",
+    "qty": "0.07",
+    "price": "0.7800",
+    "phase": "post_pair",
+    "floor_before": "0.027700",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.027700",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 101.8,
+    "book_t": 98.87,
+    "book_age_s": 2.93,
+    "value": "0.7650",
+    "edge_ok": false,
+    "selected": false,
+    "settled_contribution": "0.015400"
+   },
+   {
+    "t": 144.6,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.0700",
+    "phase": "post_pair",
+    "floor_before": "0.043100",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.034700",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 138.8,
+    "book_t": 137.32,
+    "book_age_s": 1.48,
+    "value": "0.0550",
+    "edge_ok": false,
+    "selected": false,
+    "settled_contribution": "-0.008400"
+   },
+   {
+    "t": 158.7,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.0600",
+    "phase": "post_pair",
+    "floor_before": "0.034700",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.027500",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 156.3,
+    "book_t": 152.63,
+    "book_age_s": 3.67,
+    "value": "0.0450",
+    "edge_ok": false,
+    "selected": false,
+    "settled_contribution": "-0.007200"
+   },
+   {
+    "t": 184.7,
+    "side": "UP",
+    "qty": "0.31",
+    "price": "0.9100",
+    "phase": "post_pair",
+    "floor_before": "0.027500",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.027500",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 178.4,
+    "book_t": 175.67,
+    "book_age_s": 2.73,
+    "value": "0.9350",
+    "edge_ok": true,
+    "selected": true,
+    "settled_contribution": "0.027900"
+   },
+   {
+    "t": 192.2,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.0500",
+    "phase": "post_pair",
+    "floor_before": "0.055400",
+    "peak": "0.055400",
+    "retain": "0.027700",
+    "worst_if_resting": "0.049400",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 191.3,
+    "book_t": 189.56,
+    "book_age_s": 1.74,
+    "value": "0.0350",
+    "edge_ok": false,
+    "selected": false,
+    "settled_contribution": "-0.006000"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.88",
+   "DOWN": "1.00"
+  },
+  "final_cost": {
+   "UP": "0.511700",
+   "DOWN": "0.318900"
+  }
+ },
+ {
+  "window": "1505",
+  "winner": "DOWN",
+  "winner_src": "INFERRED from the last recorded bid",
+  "fills": [
+   {
+    "t": 37.0,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.2700",
+    "phase": "initial"
+   },
+   {
+    "t": 80.8,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.6400",
+    "phase": "initial"
+   },
+   {
+    "t": 142.5,
+    "side": "UP",
+    "qty": "0.06",
+    "price": "0.1700",
+    "phase": "post_pair",
+    "floor_before": "0.04500",
+    "peak": "0.04500",
+    "retain": "0.02250",
+    "worst_if_resting": "0.034800",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 98.3,
+    "book_t": 97.32,
+    "book_age_s": 0.98,
+    "value": "0.3650",
+    "edge_ok": true,
+    "selected": true,
+    "settled_contribution": "-0.010200"
+   },
+   {
+    "t": 152.4,
+    "side": "DOWN",
+    "qty": "0.06",
+    "price": "0.6300",
+    "phase": "post_pair",
+    "floor_before": "0.034800",
+    "peak": "0.04500",
+    "retain": "0.02250",
+    "worst_if_resting": "0.034800",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 150.9,
+    "book_t": 149.75,
+    "book_age_s": 1.15,
+    "value": "0.6200",
+    "edge_ok": false,
+    "selected": false,
+    "settled_contribution": "0.022200"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.56",
+   "DOWN": "0.56"
+  },
+  "final_cost": {
+   "UP": "0.145200",
+   "DOWN": "0.357800"
+  }
+ },
+ {
+  "window": "1510",
+  "winner": "DOWN",
+  "winner_src": "INFERRED from the last recorded bid",
+  "fills": [
+   {
+    "t": 62.7,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.7000",
+    "phase": "initial"
+   },
+   {
+    "t": 100.3,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.2900",
+    "phase": "initial"
+   },
+   {
+    "t": 121.8,
+    "side": "UP",
+    "qty": "0.06",
+    "price": "0.2600",
+    "phase": "post_pair",
+    "floor_before": "0.00500",
+    "peak": "0.00500",
+    "retain": "0.00250",
+    "worst_if_resting": "-0.010600",
+    "risk_ok": true,
+    "retention_ok": false,
+    "submit_t": 101.3,
+    "book_t": 99.08,
+    "book_age_s": 2.22,
+    "value": "0.2750",
+    "edge_ok": true,
+    "selected": false,
+    "settled_contribution": "-0.015600"
+   },
+   {
+    "t": 132.2,
+    "side": "DOWN",
+    "qty": "0.01",
+    "price": "0.6700",
+    "phase": "post_pair",
+    "floor_before": "-0.010600",
+    "peak": "0.00500",
+    "retain": "0.00250",
+    "worst_if_resting": "-0.010600",
+    "risk_ok": true,
+    "retention_ok": false,
+    "submit_t": 130.6,
+    "book_t": 129.71,
+    "book_age_s": 0.89,
+    "value": "0.6550",
+    "edge_ok": false,
+    "selected": false,
+    "settled_contribution": "0.003300"
+   },
+   {
+    "t": 153.3,
+    "side": "DOWN",
+    "qty": "0.05",
+    "price": "0.7300",
+    "phase": "post_pair",
+    "floor_before": "-0.007300",
+    "peak": "0.00500",
+    "retain": "0.00250",
+    "worst_if_resting": "-0.007300",
+    "risk_ok": true,
+    "retention_ok": false,
+    "submit_t": 152.1,
+    "book_t": 150.96,
+    "book_age_s": 1.14,
+    "value": "0.7150",
+    "edge_ok": false,
+    "selected": false,
+    "settled_contribution": "0.013500"
+   },
+   {
+    "t": 188.7,
+    "side": "UP",
+    "qty": "0.06",
+    "price": "0.1700",
+    "phase": "post_pair",
+    "floor_before": "0.006200",
+    "peak": "0.006200",
+    "retain": "0.003100",
+    "worst_if_resting": "-0.004000",
+    "risk_ok": true,
+    "retention_ok": false,
+    "submit_t": 185.6,
+    "book_t": 183.75,
+    "book_age_s": 1.85,
+    "value": "0.1750",
+    "edge_ok": true,
+    "selected": false,
+    "settled_contribution": "-0.010200"
+   },
+   {
+    "t": 195.6,
+    "side": "DOWN",
+    "qty": "0.06",
+    "price": "0.8500",
+    "phase": "post_pair",
+    "floor_before": "-0.004000",
+    "peak": "0.006200",
+    "retain": "0.003100",
+    "worst_if_resting": "-0.004000",
+    "risk_ok": true,
+    "retention_ok": false,
+    "submit_t": 193.8,
+    "book_t": 192.75,
+    "book_age_s": 1.05,
+    "value": "0.8350",
+    "edge_ok": false,
+    "selected": false,
+    "settled_contribution": "0.009000"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.62",
+   "DOWN": "0.62"
+  },
+  "final_cost": {
+   "UP": "0.170800",
+   "DOWN": "0.444200"
+  }
+ },
+ {
+  "window": "1515",
+  "winner": "UP",
+  "winner_src": "INFERRED from the last recorded bid",
+  "fills": [
+   {
+    "t": 36.9,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.2500",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0",
+   "DOWN": "0.12500"
+  }
+ },
+ {
+  "window": "1520",
+  "winner": "DOWN",
+  "winner_src": "INFERRED from the last recorded bid",
+  "fills": [
+   {
+    "t": 16.6,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.2900",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0"
+  },
+  "final_cost": {
+   "UP": "0.14500",
+   "DOWN": "0"
+  }
+ },
+ {
+  "window": "1525",
+  "winner": "UP",
+  "winner_src": "INFERRED from the last recorded bid",
+  "fills": [
+   {
+    "t": 26.8,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.2900",
+    "phase": "initial"
+   },
+   {
+    "t": 67.4,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.6600",
+    "phase": "initial"
+   },
+   {
+    "t": 199.1,
+    "side": "DOWN",
+    "qty": "0.05",
+    "price": "0.1500",
+    "phase": "post_pair",
+    "floor_before": "0.02500",
+    "peak": "0.02500",
+    "retain": "0.01250",
+    "worst_if_resting": "0.017500",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 178.8,
+    "book_t": 177.95,
+    "book_age_s": 0.85,
+    "value": "0.3650",
+    "edge_ok": true,
+    "selected": true,
+    "settled_contribution": "-0.007500"
+   },
+   {
+    "t": 252.5,
+    "side": "UP",
+    "qty": "0.05",
+    "price": "0.8500",
+    "phase": "post_pair",
+    "floor_before": "0.017500",
+    "peak": "0.02500",
+    "retain": "0.01250",
+    "worst_if_resting": "0.017500",
+    "risk_ok": true,
+    "retention_ok": true,
+    "submit_t": 241.7,
+    "book_t": 238.95,
+    "book_age_s": 2.75,
+    "value": "0.9650",
+    "edge_ok": true,
+    "selected": true,
+    "settled_contribution": "0.007500"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.55",
+   "DOWN": "0.55"
+  },
+  "final_cost": {
+   "UP": "0.372500",
+   "DOWN": "0.152500"
+  }
+ }
+]

@@ -1,0 +1,1276 @@
+[
+ {
+  "window": "0525",
+  "winner": "DOWN",
+  "winner_src": "settled result in the fixture",
+  "fills": [
+   {
+    "t": 16.03,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.5600",
+    "phase": "initial"
+   },
+   {
+    "t": 47.94,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.3400",
+    "phase": "initial"
+   },
+   {
+    "t": 111.37,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.1900",
+    "phase": "post_pair",
+    "floor_before": "0.05000",
+    "peak": "0.05000",
+    "retain": "0.02500",
+    "worst_if_resting": "0.027200",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.022800"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.62",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.192800",
+   "DOWN": "0.28000"
+  }
+ },
+ {
+  "window": "0530",
+  "winner": "DOWN",
+  "winner_src": "settled result in the fixture",
+  "fills": [
+   {
+    "t": 20.05,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.4000",
+    "phase": "initial"
+   },
+   {
+    "t": 84.84,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.4600",
+    "phase": "initial"
+   },
+   {
+    "t": 143.68,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.2900",
+    "phase": "post_pair",
+    "floor_before": "0.07000",
+    "peak": "0.07000",
+    "retain": "0.03500",
+    "worst_if_resting": "0.035200",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.034800"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.62",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.234800",
+   "DOWN": "0.23000"
+  }
+ },
+ {
+  "window": "0535",
+  "winner": "UP",
+  "winner_src": "settled result in the fixture",
+  "fills": [
+   {
+    "t": 72.5,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.7000",
+    "phase": "initial"
+   },
+   {
+    "t": 167.52,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.1100",
+    "phase": "initial"
+   },
+   {
+    "t": 173.17,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.7700",
+    "phase": "post_pair",
+    "floor_before": "-0.243200",
+    "peak": "-0.243200",
+    "retain": "-0.243200",
+    "worst_if_resting": "-0.335600",
+    "risk_ok": true,
+    "retention_ok": false,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.027600"
+   },
+   {
+    "t": 178.83,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.1700",
+    "phase": "post_pair",
+    "floor_before": "-0.335600",
+    "peak": "-0.243200",
+    "retain": "-0.335600",
+    "worst_if_resting": "-0.335600",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.020400"
+   },
+   {
+    "t": 202.9,
+    "side": "DOWN",
+    "qty": "0.25",
+    "price": "0.0200",
+    "phase": "post_pair",
+    "floor_before": "-0.236000",
+    "peak": "-0.236000",
+    "retain": "-0.236000",
+    "worst_if_resting": "-0.236000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.005000"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.62",
+   "DOWN": "0.49"
+  },
+  "final_cost": {
+   "UP": "0.442400",
+   "DOWN": "0.038600"
+  }
+ },
+ {
+  "window": "0540",
+  "winner": "DOWN",
+  "winner_src": "settled result in the fixture",
+  "fills": [
+   {
+    "t": 49.14,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.2000",
+    "phase": "initial"
+   },
+   {
+    "t": 150.6,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.7100",
+    "phase": "initial"
+   },
+   {
+    "t": 166.84,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.1500",
+    "phase": "post_pair",
+    "floor_before": "0.04500",
+    "peak": "0.04500",
+    "retain": "0.02250",
+    "worst_if_resting": "0.027000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.018000"
+   },
+   {
+    "t": 188.48,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.7700",
+    "phase": "post_pair",
+    "floor_before": "0.027000",
+    "peak": "0.04500",
+    "retain": "0.02250",
+    "worst_if_resting": "0.027000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.027600"
+   },
+   {
+    "t": 194.2,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.2000",
+    "phase": "post_pair",
+    "floor_before": "0.054600",
+    "peak": "0.054600",
+    "retain": "0.027300",
+    "worst_if_resting": "0.030600",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.024000"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.74",
+   "DOWN": "0.62"
+  },
+  "final_cost": {
+   "UP": "0.142000",
+   "DOWN": "0.447400"
+  }
+ },
+ {
+  "window": "0545",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 27.41,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.2700",
+    "phase": "initial"
+   },
+   {
+    "t": 32.78,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.6300",
+    "phase": "initial"
+   },
+   {
+    "t": 132.91,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.1500",
+    "phase": "post_pair",
+    "floor_before": "0.05000",
+    "peak": "0.05000",
+    "retain": "0.02500",
+    "worst_if_resting": "0.032000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.102000"
+   },
+   {
+    "t": 196.88,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.4100",
+    "phase": "post_pair",
+    "floor_before": "0.032000",
+    "peak": "0.05000",
+    "retain": "0.02500",
+    "worst_if_resting": "0.032000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.049200"
+   },
+   {
+    "t": 207.89,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.4000",
+    "phase": "post_pair",
+    "floor_before": "0.102800",
+    "peak": "0.102800",
+    "retain": "0.051400",
+    "worst_if_resting": "0.054800",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.072000"
+   },
+   {
+    "t": 224.12,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.4600",
+    "phase": "post_pair",
+    "floor_before": "0.054800",
+    "peak": "0.102800",
+    "retain": "0.051400",
+    "worst_if_resting": "0.054800",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.055200"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.74",
+   "DOWN": "0.74"
+  },
+  "final_cost": {
+   "UP": "0.381000",
+   "DOWN": "0.239400"
+  }
+ },
+ {
+  "window": "0550",
+  "winner": "DOWN",
+  "winner_src": "settled result in the fixture",
+  "fills": [
+   {
+    "t": 23.98,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.6500",
+    "phase": "initial"
+   },
+   {
+    "t": 29.37,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.2400",
+    "phase": "initial"
+   },
+   {
+    "t": 72.67,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.2100",
+    "phase": "post_pair",
+    "floor_before": "0.05500",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.029800",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.025200"
+   },
+   {
+    "t": 88.91,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.6900",
+    "phase": "post_pair",
+    "floor_before": "0.029800",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.029800",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.037200"
+   },
+   {
+    "t": 105.29,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.2400",
+    "phase": "post_pair",
+    "floor_before": "0.067000",
+    "peak": "0.067000",
+    "retain": "0.033500",
+    "worst_if_resting": "0.038200",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.028800"
+   },
+   {
+    "t": 116.24,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.6400",
+    "phase": "post_pair",
+    "floor_before": "0.038200",
+    "peak": "0.067000",
+    "retain": "0.033500",
+    "worst_if_resting": "0.038200",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.043200"
+   },
+   {
+    "t": 122.03,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.2700",
+    "phase": "post_pair",
+    "floor_before": "0.081400",
+    "peak": "0.081400",
+    "retain": "0.040700",
+    "worst_if_resting": "0.049000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.032400"
+   },
+   {
+    "t": 133.32,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.6700",
+    "phase": "post_pair",
+    "floor_before": "0.049000",
+    "peak": "0.081400",
+    "retain": "0.040700",
+    "worst_if_resting": "0.049000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.039600"
+   },
+   {
+    "t": 171.35,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.3100",
+    "phase": "post_pair",
+    "floor_before": "0.088600",
+    "peak": "0.088600",
+    "retain": "0.044300",
+    "worst_if_resting": "0.051400",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.082800"
+   },
+   {
+    "t": 182.38,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.3500",
+    "phase": "post_pair",
+    "floor_before": "0.051400",
+    "peak": "0.088600",
+    "retain": "0.044300",
+    "worst_if_resting": "0.051400",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.042000"
+   },
+   {
+    "t": 188.22,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.2600",
+    "phase": "post_pair",
+    "floor_before": "0.129400",
+    "peak": "0.129400",
+    "retain": "0.064700",
+    "worst_if_resting": "0.098200",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.031200"
+   }
+  ],
+  "final_qty": {
+   "UP": "1.10",
+   "DOWN": "0.98"
+  },
+  "final_cost": {
+   "UP": "0.279600",
+   "DOWN": "0.602200"
+  }
+ },
+ {
+  "window": "0555",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 19.17,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.3600",
+    "phase": "initial"
+   },
+   {
+    "t": 19.17,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.5400",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.27000",
+   "DOWN": "0.18000"
+  }
+ },
+ {
+  "window": "0600",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 35.22,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.7200",
+    "phase": "initial"
+   },
+   {
+    "t": 54.91,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.0900",
+    "phase": "initial"
+   },
+   {
+    "t": 60.68,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.0500",
+    "phase": "post_pair",
+    "floor_before": "0.09500",
+    "peak": "0.09500",
+    "retain": "0.04750",
+    "worst_if_resting": "0.07000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.02500"
+   },
+   {
+    "t": 68.1,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.8500",
+    "phase": "post_pair",
+    "floor_before": "0.07000",
+    "peak": "0.09500",
+    "retain": "0.04750",
+    "worst_if_resting": "0.07000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.07500"
+   }
+  ],
+  "final_qty": {
+   "UP": "1.0",
+   "DOWN": "1.0"
+  },
+  "final_cost": {
+   "UP": "0.78500",
+   "DOWN": "0.07000"
+  }
+ },
+ {
+  "window": "0605",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 27.23,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.2400",
+    "phase": "initial"
+   },
+   {
+    "t": 60.15,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.6500",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.12000",
+   "DOWN": "0.32500"
+  }
+ },
+ {
+  "window": "0610",
+  "winner": "UP",
+  "winner_src": "settled result in the fixture",
+  "fills": [
+   {
+    "t": 42.3,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.4400",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0",
+   "DOWN": "0.22000"
+  }
+ },
+ {
+  "window": "0615",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 19.55,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.4500",
+    "phase": "initial"
+   },
+   {
+    "t": 62.8,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.4000",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.20000",
+   "DOWN": "0.22500"
+  }
+ },
+ {
+  "window": "0620",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 64.6,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.2200",
+    "phase": "initial"
+   },
+   {
+    "t": 123.58,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.5500",
+    "phase": "initial"
+   },
+   {
+    "t": 134.89,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.3500",
+    "phase": "post_pair",
+    "floor_before": "0.11500",
+    "peak": "0.11500",
+    "retain": "0.05750",
+    "worst_if_resting": "0.073000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.078000"
+   },
+   {
+    "t": 151.49,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.7000",
+    "phase": "post_pair",
+    "floor_before": "0.073000",
+    "peak": "0.11500",
+    "retain": "0.05750",
+    "worst_if_resting": "0.073000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.084000"
+   },
+   {
+    "t": 157.33,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.2500",
+    "phase": "post_pair",
+    "floor_before": "0.109000",
+    "peak": "0.11500",
+    "retain": "0.05750",
+    "worst_if_resting": "0.079000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.090000"
+   },
+   {
+    "t": 169.11,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.5200",
+    "phase": "post_pair",
+    "floor_before": "0.079000",
+    "peak": "0.11500",
+    "retain": "0.05750",
+    "worst_if_resting": "0.079000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.062400"
+   },
+   {
+    "t": 182.81,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.3800",
+    "phase": "post_pair",
+    "floor_before": "0.136600",
+    "peak": "0.136600",
+    "retain": "0.068300",
+    "worst_if_resting": "0.091000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.045600"
+   },
+   {
+    "t": 269,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.4200",
+    "phase": "post_pair",
+    "floor_before": "0.091000",
+    "peak": "0.136600",
+    "retain": "0.068300",
+    "worst_if_resting": "0.091000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.069600"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.86",
+   "DOWN": "0.86"
+  },
+  "final_cost": {
+   "UP": "0.232400",
+   "DOWN": "0.467000"
+  }
+ },
+ {
+  "window": "0625",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 32.55,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.4800",
+    "phase": "initial"
+   },
+   {
+    "t": 106.62,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.4400",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.24000",
+   "DOWN": "0.22000"
+  }
+ },
+ {
+  "window": "0630",
+  "winner": "UP",
+  "winner_src": "settled result in the fixture",
+  "fills": [
+   {
+    "t": 24.41,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.2900",
+    "phase": "initial"
+   },
+   {
+    "t": 24.41,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.6000",
+    "phase": "initial"
+   },
+   {
+    "t": 110.23,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.1200",
+    "phase": "post_pair",
+    "floor_before": "0.05500",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.040600",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.014400"
+   },
+   {
+    "t": 206.15,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.0200",
+    "phase": "post_pair",
+    "floor_before": "0.040600",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.030600",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.01000"
+   },
+   {
+    "t": 212.2,
+    "side": "DOWN",
+    "qty": "0.25",
+    "price": "0.0100",
+    "phase": "post_pair",
+    "floor_before": "0.030600",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.028100",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.002500"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "1.37"
+  },
+  "final_cost": {
+   "UP": "0.30000",
+   "DOWN": "0.171900"
+  }
+ },
+ {
+  "window": "0635",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 13.32,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.4100",
+    "phase": "initial"
+   },
+   {
+    "t": 93.94,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.4900",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.24500",
+   "DOWN": "0.20500"
+  }
+ },
+ {
+  "window": "0640",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 24.3,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.4500",
+    "phase": "initial"
+   },
+   {
+    "t": 46.26,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.4400",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.22000",
+   "DOWN": "0.22500"
+  }
+ },
+ {
+  "window": "0645",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 16.67,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.5700",
+    "phase": "initial"
+   },
+   {
+    "t": 27.56,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.3300",
+    "phase": "initial"
+   },
+   {
+    "t": 188.61,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.1600",
+    "phase": "post_pair",
+    "floor_before": "0.05000",
+    "peak": "0.05000",
+    "retain": "0.02500",
+    "worst_if_resting": "0.030800",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.019200"
+   },
+   {
+    "t": 268.09,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.2900",
+    "phase": "post_pair",
+    "floor_before": "0.030800",
+    "peak": "0.05000",
+    "retain": "0.02500",
+    "worst_if_resting": "0.030800",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "0.085200"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.62",
+   "DOWN": "0.62"
+  },
+  "final_cost": {
+   "UP": "0.319800",
+   "DOWN": "0.184200"
+  }
+ },
+ {
+  "window": "0650",
+  "winner": "UP",
+  "winner_src": "settled result in the fixture",
+  "fills": [
+   {
+    "t": 22.87,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.3500",
+    "phase": "initial"
+   },
+   {
+    "t": 36.65,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.5500",
+    "phase": "initial"
+   },
+   {
+    "t": 69.22,
+    "side": "DOWN",
+    "qty": "0.12",
+    "price": "0.1900",
+    "phase": "post_pair",
+    "floor_before": "0.05000",
+    "peak": "0.05000",
+    "retain": "0.02500",
+    "worst_if_resting": "0.027200",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.022800"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0.62"
+  },
+  "final_cost": {
+   "UP": "0.27500",
+   "DOWN": "0.197800"
+  }
+ },
+ {
+  "window": "0655",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 13.33,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.6100",
+    "phase": "initial"
+   },
+   {
+    "t": 67.17,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.2900",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.14500",
+   "DOWN": "0.30500"
+  }
+ },
+ {
+  "window": "0700",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 29.89,
+    "side": "DOWN",
+    "qty": "0.25",
+    "price": "0.8600",
+    "phase": "initial"
+   },
+   {
+    "t": 223.54,
+    "side": "UP",
+    "qty": "0.25",
+    "price": "0.1200",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.25",
+   "DOWN": "0.25"
+  },
+  "final_cost": {
+   "UP": "0.030000",
+   "DOWN": "0.215000"
+  }
+ },
+ {
+  "window": "0705",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 18.13,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.7000",
+    "phase": "initial"
+   },
+   {
+    "t": 85.59,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.0600",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.35000",
+   "DOWN": "0.03000"
+  }
+ },
+ {
+  "window": "0710",
+  "winner": "DOWN",
+  "winner_src": "settled result in the fixture",
+  "fills": [
+   {
+    "t": 30.48,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.5300",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0"
+  },
+  "final_cost": {
+   "UP": "0.26500",
+   "DOWN": "0"
+  }
+ },
+ {
+  "window": "0715",
+  "winner": "DOWN",
+  "winner_src": "settled result in the fixture",
+  "fills": [
+   {
+    "t": 13.33,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.3600",
+    "phase": "initial"
+   },
+   {
+    "t": 29.59,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.5300",
+    "phase": "initial"
+   },
+   {
+    "t": 168.75,
+    "side": "UP",
+    "qty": "0.12",
+    "price": "0.2000",
+    "phase": "post_pair",
+    "floor_before": "0.05500",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.031000",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.024000"
+   },
+   {
+    "t": 215.44,
+    "side": "UP",
+    "qty": "0.25",
+    "price": "0.0100",
+    "phase": "post_pair",
+    "floor_before": "0.031000",
+    "peak": "0.05500",
+    "retain": "0.02750",
+    "worst_if_resting": "0.028500",
+    "risk_ok": true,
+    "retention_ok": true,
+    "value": "UNAVAILABLE",
+    "selected": null,
+    "settled_contribution": "-0.002500"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.87",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.206500",
+   "DOWN": "0.26500"
+  }
+ },
+ {
+  "window": "0720",
+  "winner": "UP",
+  "winner_src": "BALANCED: per-fill split arbitrary, window total exact",
+  "fills": [
+   {
+    "t": 44.42,
+    "side": "DOWN",
+    "qty": "0.5",
+    "price": "0.7500",
+    "phase": "initial"
+   },
+   {
+    "t": 98.66,
+    "side": "UP",
+    "qty": "0.5",
+    "price": "0.0500",
+    "phase": "initial"
+   }
+  ],
+  "final_qty": {
+   "UP": "0.5",
+   "DOWN": "0.5"
+  },
+  "final_cost": {
+   "UP": "0.02500",
+   "DOWN": "0.37500"
+  }
+ }
+]
