@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 12:17Z) — recorder restore APPLIED (owner approved); lane DISARMED
+- Owner approved in session. Set PMUS_BTC5M_CALIB_MAX_BYTES=4294967296 on pmus-ws-evidence-recorder only; redeployed the existing build. New deployment 7f6330db, same SHA 0622700a0.
+- Verified 12:13-12:16Z: max_bytes 4294967296, written advancing, refused 0, free 8.41 GB above the 5.37 GB floor. No other service redeployed. Watchdog 12:16Z: open_orders 0, no halt, registries OK.
+- Watch: free space was falling ~17 MB/min from other writers in the first minutes (buffer ~0.9 GB above floor after the cap fills). Re-check next hour. Record timestamps not directly verified.
+- No approval item pending.
+
 ## Update (2026-12-21 11:45Z) — no change; lane DISARMED
 - Watchdog 11:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
 - Still PENDING OWNER APPROVAL: recorder cap 4 GiB on the same SHA 0622700a0 (#251 comment 7901130232).
