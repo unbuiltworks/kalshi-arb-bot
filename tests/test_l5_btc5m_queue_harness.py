@@ -118,7 +118,24 @@ def test_unobserved_quotes():
         observed_rows([(1, ".4", ".5")]*2)
 
 
+def replay_simul_send(sends):
+    """Zero request time, deterministic proposal-order mock acceptance.
+
+    Production simul_send posts concurrently on threads; the replay's
+    zero-latency fake venue and positional matchers assume proposal order,
+    so the replay runs the batch sequentially. Test-only: no concurrency or
+    latency claims follow from this replay."""
+    result = []
+    for send in sends:
+        try:
+            result.append(send())
+        except BaseException as exc:
+            result.append((None, exc))
+    return result
+
+
 def run(tmp_path, mp, w, arm, alpha):
+    mp.setattr(IP.X, "simul_send", replay_simul_send)
     depth = [tuple(r) for r in json.load(open(SRC))[w]]
     rows = observed_rows(depth)
 
