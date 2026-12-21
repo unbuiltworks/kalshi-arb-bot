@@ -248,3 +248,46 @@ behind the bid at placement; 11 were at or ahead of it.
 
 Not shown: that placing behind the bid is profitable (7 of 7 unmatched adds lost in this campaign); queue
 position; partial fills; the lane-to-recorder clock offset (1 s tolerance applied).
+
+## Corrections to the Campaign 8 alignment, like-for-like timing, behind-bid arms (#251 7929773341)
+
+**Correction (supersedes the table above).** 5011da902 treated "no matched fill row" as not filled, which put
+three filled orders among the canceled controls, and its better-price fallback could take a later unrelated
+fill. `c8_fill_align.py` now groups by final state, matches fills at the exact order price, bounds the fallback
+by the next same-side placement and flags it. Tests: `tests/test_c8_fill_align_offline.py` (4).
+- 145 placements: 83 filled with a fill time, 1 filled with no fill row (timing unknown), 41 canceled with zero
+  fill, 20 rejected. Matching: 83 exact, 0 better-price, 3 flagged ambiguous (same side and price repeated).
+- Resting, filled, timed (78): THROUGH 61, TOUCH 17, NEITHER 0 with 1 s tolerance; 58 / 18 / 2 with zero
+  tolerance and no pre-placement observation.
+- Canceled controls (41): up to the next same-side placement THROUGH 10, TOUCH 8, NEITHER 23 (zero tolerance
+  9 / 9 / 23). That bound is not proven (no cancel times, overlap not excluded). To window end, the only proven
+  upper bound: THROUGH 17, TOUCH 7, NEITHER 17.
+- Distance behind the bid is not stable before placement: it differs between 2 s before and placement in 74 of
+  78 fills (median 5 ticks at -2 s, 4 at -1 s, 4 at placement). The fixture has no decision-time quote, so
+  intent versus drift cannot be separated.
+
+**Same moments, both datasets** (`cycle_timing.py`, `cycle_timing_summary.json`). Sum = add price + light
+side's best bid.
+- Campaign 8, 19 cycles: below 1.00 in 9 at first book reach, 9 at logged fill, 9 at complement placement
+  (median 1.00 at each). Logged fill is a median 4.2 s after first book reach (max 5.0 s); the complement is
+  placed at the logged fill in 17 of 19. Book age at placement: median 0.06 s.
+- Replay B, 208 cycles: at the first decision 208 of 208 are at or above 1.00 (mechanical at the fill instant).
+  At complement send (162 cycles): below 1.00 in 44, at or above in 118; the send is at the first decision in
+  118.
+- The earlier 0.96 / 0.91 / 0.96 versus 208 of 208 compared different moments and is withdrawn. Like for like
+  at complement placement: 9 of 19 below 1.00 live, 44 of 162 modeled. First book reach is not a venue fill time.
+
+**Behind-bid arms** (`behind_bid.py`, `behind_bid_239.json`; wrapper arms `+adds`, `+comps`, `+both`). Cap =
+lower of the controller's quote and side best bid minus 3 ticks, from the decision-time book; a resting quote
+within the controller's own one-tick hysteresis of the cap stays; prices below one tick are skipped. Controls
+(stop, B) reproduce exactly. Modeled, at bid, 239 windows, simulated $0.04.
+
+| arm | settled sum | vs stop | vs B | both positive | unequal two-sided | unmatched cost | worst |
+|---|---|---|---|---|---|---|---|
+| stop | -6.4374 | 0 | +1.2157 | 86 | 5 | 0.26 | -0.3950 |
+| B | -7.6531 | -1.2157 | 0 | 119 | 92 | 3.51 | -0.3950 |
+| B + adds behind | -8.0548 | -1.6174 | -0.4017 | 120 | 90 | 4.34 | -0.3950 |
+| B + complements behind | -7.2437 | -0.8063 | +0.4094 | 88 | 57 | 1.72 | -0.3950 |
+| B + both behind | -7.5207 | -1.0833 | +0.1324 | 88 | 45 | 2.15 | -0.3950 |
+
+No arm beats stopping after the opening. The unmatched side lost in 89 of 90, 54 of 57 and 45 of 45 windows.

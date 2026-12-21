@@ -39,6 +39,8 @@ BASE = os.environ.get("L5_PF_BASE", "all")
 PEAK_RAW = os.environ.get("L5_PF_PEAK_RAW") == "1"
 #: L5_PF_TRACE=1 also writes every two-sided decision, the order events and the venue's order outcomes
 TRACE = os.environ.get("L5_PF_TRACE") == "1"
+#: fixed distance for the "+adds/+comps/+both" arms (owner, #251 7929773341). Not a tuned value.
+BEHIND_TICKS = 3
 #: "selector@0.02" = selector with a simulated per-window repair allowance (research.portfolio_ledger)
 ARMS = tuple(os.environ.get("L5_PF_ARMS", "unchanged,selector,stop").split(","))
 WIN = {}
@@ -88,6 +90,9 @@ def _find(o, key, depth=0):
 
 def install(mp, arm, log):
     real = DI.engine
+    # "<arm>+adds|comps|both": post-pair quotes of that class are capped at (side best bid - BEHIND_TICKS)
+    arm, _, beh = arm.partition("+")
+    assert beh in ("", "adds", "comps", "both"), beh
     st = {"ok": None, "peak": None, "led": Ledger(arm.split("@")[1]) if "@" in arm else None, "cycle": False}
     rp = log.repair = {"balanced_negative_decisions": 0, "no_upstream_proposal": {}, "activations": 0,
                        "charged_submissions": 0, "completed_cycles": 0, "min_required_spend": None,
@@ -142,6 +147,37 @@ def install(mp, arm, log):
             val = p - dcfg["adverse_haircut"] - dcfg["fill_adverse_ticks"] * DI.TICK
             val = min(D(1), max(ZERO, val))
             return PA.Bid(side, _d(q), _d(px), _d(q) * f, val, DI.fill_prob(b - _d(px), D("300") - _d(t)))
+        if beh:
+            light = None if qty[UP] == qty[DOWN] else (UP if qty[UP] < qty[DOWN] else DOWN)
+            new, seen, bh = [], set(), {"changed": 0, "skipped_invalid": 0, "kept_resting": 0, "quotes": []}
+            for o in out:
+                comp = light is not None and o["side"] == light
+                if (beh == "both") or (beh == "comps") == comp:
+                    up_px, r = _d(o["price"]), own.get(o["side"])
+                    b = WW.bid_of(o["side"], book) if isinstance(book, dict) else None
+                    if b is None:                 # no decision-time book: an admitted resting quote stays
+                        px = r[1] if r is not None and (o["side"], r[1]) in st["ok"] else None
+                    else:
+                        cap = min(up_px, _d(b) - BEHIND_TICKS * DI.TICK)
+                        px = cap
+                        if r is not None and (o["side"], r[1]) in st["ok"] \
+                                and cap - WW.PAYOFF_HYST_TICKS * DI.TICK <= r[1] <= cap:
+                            px = r[1]             # the controller's own one-tick hysteresis; never above the cap
+                            bh["kept_resting"] += 1
+                    if px is None or px < DI.TICK:
+                        bh["skipped_invalid"] += 1
+                        continue
+                    if px != up_px:
+                        bh["changed"] += 1
+                        o = dict(o, price=px)
+                    if TRACE:
+                        bh["quotes"].append([o["side"], "COMP" if comp else "ADD", str(up_px), str(px), str(b)])
+                if (o["side"], _d(o["price"])) in seen:
+                    continue
+                seen.add((o["side"], _d(o["price"])))
+                new.append(o)
+            out = new
+            rec["behind"] = bh
         kept, fresh, why = [], [], []
         for o in out:
             k = (o["side"], _d(o["price"]))
