@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 13:45Z) — recorder volume 50 -> 100 GB APPLIED (owner approved); no approval item; lane DISARMED
+- Cause of the free-space fall: the raw websocket tape (uncompressed hourly parts gzipped ~3 h later). Its sweeper deletes oldest parts below 7 GiB free; it deleted 8 parts of 17 Dec on 20 Dec.
+- Resize applied 13:37Z. Deviation: the recorder restarted (7f6330db removed, cb1ce2cd SUCCESS, same commit 0622700a0); capture gap about 36 s.
+- Recorder 13:43Z: free 56.75 GB, written rising, refused 0; raw parts 93, none deleted; thresholds and cap unchanged.
+- Watchdog 13:44Z: open_orders 0, no halt, all three registries OK. No other service redeployed.
+- Candidate ef453ada7: pre-pair accumulation and opening taker recovery are mutually exclusive by construction (execution.py:11259); prepair tests 28 passed. Regression passing would certify two separate modes only.
+- Exact-SHA regression ef453ada7 vs 2e848c484 running in a separate cloud session (started 13:31Z); result pending.
+- Still open: off-volume archive (about three weeks of headroom at ~2.2 GB/day).
+
 ## Update (2026-12-21 12:45Z) — no approval item; lane DISARMED; recorder free space to watch
 - Watchdog 12:43Z: open_orders 0, no halt, managed sports lane OK, all three registries OK.
 - Recorder 12:43Z: written 39743 and rising, refused 0, calibration bytes 2,157,998,403 of 4,294,967,296.
