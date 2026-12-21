@@ -1,5 +1,10 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 01:45Z) — opening-cap sweep reported; lane DISARMED
+- Watchdog 01:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
+- Opening-cap sweep (other session, simulated): existing -0.1519; extension -0.1149; cap 0.20 -0.1149; 0.10 -0.0688; 0.04 -0.0199. None profitable; smaller caps also shrink the completed windows. Next: recovery re-pricing during a pending cancel, tested together with the cap.
+- Open: three unsigned research commits; signed cherry-picks offered to the owner, not yet done. Recorder redeploy needs owner confirmation. No approval item pending.
+
 ## Update (2026-12-21 00:45Z) — no change; lane DISARMED
 - Watchdog 00:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
 - Open items unchanged: three unsigned research commits need re-signing; recorder redeploy needs owner confirmation. No approval item pending.
