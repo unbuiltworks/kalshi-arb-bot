@@ -1,5 +1,16 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 20:45Z) — no approval item pending; lane DISARMED
+- Watchdog 20:44Z: open_orders 0, no halt, all three registries OK.
+- Recorder 20:44Z: free 55.9 GB, calibration 2.197 GiB of 4 GiB (about 23 MB/h), written 689344 rising, refused 0; raw parts 100, none deleted (20:39Z).
+- Opposite-leg trace done (research 972ce8a22, signed, verified; no src, gate or limit change). #251 7924474384. Modeled replay, not fill evidence.
+  - At bid, $0.04 arm: 90 charged-fill windows; 4 ended equal, 6 ended positive on both outcomes.
+  - The controller proposed a gap-reducing bid on every unequal decision. Furthest stage: selector refused every one 75; rested unfilled 5; full fill 10; executor veto 0; no proposal 0.
+  - 2,824 of 2,846 refusals were the selector's standalone test qty*(value-price) > fee. The value supplied (side mid less 0.02 haircut and adverse ticks) is below any bid at the bid by construction, although each first refused bid would have raised the floor (+0.012 to +0.040).
+  - Hypothetical only: a refused quote that restores the pre-cycle floor existed and was reached by a recorded ask in 68 windows (both outcomes positive: 40); buying the gap at a recorded ask before 270 s restores it in 57 (positive: 33); neither in 17.
+  - Not run: the replay with the standalone test waived for gap-reducing bids (a gate change; owner said none). Awaiting owner direction on #251; no new owner comment since 19:20Z.
+- Repair allowance stays at zero outside research (owner, #251 7923740064).
+
 ## Update (2026-12-21 19:45Z) — no approval item pending; lane DISARMED
 - Watchdog 19:44Z: open_orders 0, no halt, all three registries OK.
 - Recorder 19:45Z: free 55.8 GB, calibration 2.174 GiB of 4 GiB (about 19 MB in 40 min), written 597374 rising, refused 0; raw parts 99, none deleted (19:39Z).
