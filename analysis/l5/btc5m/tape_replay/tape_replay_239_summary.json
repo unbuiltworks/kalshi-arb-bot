@@ -1,0 +1,230 @@
+{
+ "default": {
+  "windows": 239,
+  "errors": 0,
+  "error_sample": [],
+  "recovery": {
+   "settled_sum": "-10.521000",
+   "pos": 71,
+   "neg": 159,
+   "zero": 9,
+   "worst": "-0.2900",
+   "best": "0.235000",
+   "fees": "2.71",
+   "outlay": "143.961000",
+   "crossed": 147,
+   "classes": {
+    "two_sided": 192,
+    "one_sided": 38,
+    "flat": 9
+   },
+   "settled_by_class": {
+    "two_sided": "-3.911000",
+    "one_sided": "-6.610000",
+    "flat": "0"
+   },
+   "floor_pos": 71
+  },
+  "all": {
+   "settled_sum": "-10.214500",
+   "pos": 80,
+   "neg": 150,
+   "zero": 9,
+   "worst": "-0.3286",
+   "best": "0.235000",
+   "fees": "2.68",
+   "outlay": "146.074500",
+   "crossed": 146,
+   "classes": {
+    "two_sided": 192,
+    "one_sided": 38,
+    "flat": 9
+   },
+   "settled_by_class": {
+    "two_sided": "-3.144900",
+    "one_sided": "-7.069600",
+    "flat": "0"
+   },
+   "floor_pos": 80
+  },
+  "combined_minus_recovery": {
+   "windows_inventory_differs": 57,
+   "better": 34,
+   "worse": 18,
+   "same": 5,
+   "delta_sum": "0.306500",
+   "delta_better_sum": "0.917200",
+   "delta_worse_sum": "-0.610700",
+   "d_fees": "-0.03",
+   "d_outlay": "2.113500",
+   "by_reason": {
+    "LOSS_ABOVE_MAX+NONE": [
+     11,
+     "0.143300"
+    ],
+    "LIGHT_ABOVE_CAP+LOSS_ABOVE_MAX+NONE+PAIR_ABOVE_CEILING_ALL_IN": [
+     5,
+     "-0.028000"
+    ],
+    "LIGHT_ABOVE_CAP+LOSS_ABOVE_MAX+PAIR_ABOVE_CEILING_ALL_IN": [
+     7,
+     "0.230600"
+    ],
+    "NONE": [
+     13,
+     "0.081500"
+    ],
+    "LIGHT_ABOVE_CAP+LOSS_ABOVE_MAX+NONE": [
+     9,
+     "-0.004500"
+    ],
+    "LIGHT_ABOVE_CAP+PAIR_ABOVE_CEILING_ALL_IN": [
+     1,
+     "-0.009600"
+    ],
+    "LIGHT_ABOVE_CAP+NONE": [
+     4,
+     "-0.197400"
+    ],
+    "LIGHT_ABOVE_CAP+LOSS_ABOVE_MAX": [
+     3,
+     "0.049800"
+    ],
+    "LIGHT_ABOVE_CAP+NONE+PAIR_ABOVE_CEILING_ALL_IN": [
+     1,
+     "-0.0369"
+    ],
+    "LOSS_ABOVE_MAX+NONE+PAIR_ABOVE_CEILING_ALL_IN": [
+     1,
+     "0.051600"
+    ],
+    "LOSS_ABOVE_MAX": [
+     1,
+     "0.008000"
+    ],
+    "NONE+PAIR_ABOVE_CEILING_ALL_IN": [
+     1,
+     "0.018100"
+    ]
+   }
+  }
+ },
+ "atbid": {
+  "windows": 239,
+  "errors": 0,
+  "error_sample": [],
+  "recovery": {
+   "settled_sum": "-7.845600",
+   "pos": 86,
+   "neg": 145,
+   "zero": 8,
+   "worst": "-0.310000",
+   "best": "0.290000",
+   "fees": "2.55",
+   "outlay": "154.345600",
+   "crossed": 139,
+   "classes": {
+    "two_sided": 198,
+    "one_sided": 34,
+    "flat": 7
+   },
+   "settled_by_class": {
+    "two_sided": "-2.310600",
+    "one_sided": "-5.535000",
+    "flat": "0"
+   },
+   "floor_pos": 85
+  },
+  "all": {
+   "settled_sum": "-7.937500",
+   "pos": 86,
+   "neg": 145,
+   "zero": 8,
+   "worst": "-0.334000",
+   "best": "0.290000",
+   "fees": "2.54",
+   "outlay": "157.317500",
+   "crossed": 139,
+   "classes": {
+    "two_sided": 197,
+    "one_sided": 35,
+    "flat": 7
+   },
+   "settled_by_class": {
+    "two_sided": "-1.722500",
+    "one_sided": "-6.215000",
+    "flat": "0"
+   },
+   "floor_pos": 85
+  },
+  "combined_minus_recovery": {
+   "windows_inventory_differs": 59,
+   "better": 34,
+   "worse": 22,
+   "same": 3,
+   "delta_sum": "-0.091900",
+   "delta_better_sum": "0.649200",
+   "delta_worse_sum": "-0.741100",
+   "d_fees": "-0.01",
+   "d_outlay": "2.971900",
+   "by_reason": {
+    "NONE+PAIR_ABOVE_CEILING_ALL_IN": [
+     1,
+     "0.005700"
+    ],
+    "LIGHT_ABOVE_CAP+LOSS_ABOVE_MAX+PAIR_ABOVE_CEILING_ALL_IN": [
+     3,
+     "-0.091000"
+    ],
+    "NONE": [
+     17,
+     "0.021500"
+    ],
+    "LIGHT_ABOVE_CAP+LOSS_ABOVE_MAX": [
+     5,
+     "0.013900"
+    ],
+    "LIGHT_ABOVE_CAP": [
+     3,
+     "-0.093100"
+    ],
+    "LIGHT_ABOVE_CAP+NONE": [
+     7,
+     "-0.108900"
+    ],
+    "LOSS_ABOVE_MAX+NONE": [
+     7,
+     "0.112100"
+    ],
+    "LOSS_ABOVE_MAX+NONE+PAIR_ABOVE_CEILING_ALL_IN": [
+     4,
+     "-0.157200"
+    ],
+    "LOSS_ABOVE_MAX": [
+     4,
+     "0.062200"
+    ],
+    "LIGHT_ABOVE_CAP+LOSS_ABOVE_MAX+NONE+PAIR_ABOVE_CEILING_ALL_IN": [
+     3,
+     "0.056200"
+    ],
+    "LIGHT_ABOVE_CAP+LOSS_ABOVE_MAX+NONE": [
+     2,
+     "-0.015800"
+    ],
+    "LOSS_ABOVE_MAX+PAIR_ABOVE_CEILING_ALL_IN": [
+     1,
+     "0.032400"
+    ],
+    "PAIR_ABOVE_CEILING_ALL_IN": [
+     1,
+     "0.027900"
+    ],
+    "LIGHT_ABOVE_CAP+NONE+PAIR_ABOVE_CEILING_ALL_IN": [
+     1,
+     "0.042200"
+    ]
+   }
+  }
+ }
+}

@@ -10,7 +10,10 @@ DOWN bid = 1 - UP ask. Maker fee 0; no rebate or reward.
 """
 import gzip, glob, json, sys, bisect, collections, datetime as dt, statistics as st
 
-CAP, QTY, CHEAP_MAX, ADD_REST_S, T0, T_LAST_ADD, T_END = 0.96, 0.12, 0.40, 20.0, 30.0, 200.0, 270.0
+import os
+CAP = float(os.environ.get("AC_CAP", "0.96")); CHEAP_MAX = float(os.environ.get("AC_CHEAP", "0.40"))
+ADD_REST_S = float(os.environ.get("AC_REST", "20"))
+QTY, T0, T_LAST_ADD, T_END = 0.12, 30.0, 200.0, 270.0
 
 def ep(iso):
     return dt.datetime.fromisoformat(iso[:26].rstrip("Z") + "+00:00").timestamp() if iso else None
@@ -62,7 +65,9 @@ def run(w, loose):
         if not (0.02 <= p1 <= CHEAP_MAX): t += 5; continue
         f1 = first_fill(tr, tt, side, p1, s0 + t, s0 + t + ADD_REST_S, loose)
         if f1 is None:
-            out.append({"t": t, "side": side, "p1": p1, "res": "ADD_NOT_FILLED"}); t += 5; continue
+            # the bid rested for ADD_REST_S and expired unfilled: the next decision is after its expiry, so no
+            # later trade can influence an earlier submission (look-ahead fix, issue #251 7921528666)
+            out.append({"t": t, "side": side, "p1": p1, "res": "ADD_NOT_FILLED"}); t += ADD_REST_S; continue
         other = "DOWN" if side == "UP" else "UP"
         bk2 = book_at(dep, ts, f1)
         ob = bk2[1] if other == "UP" else round(1 - bk2[2], 4)
@@ -112,5 +117,5 @@ for name, loose in (("STRICT", False), ("LOOSE", True)):
         "complement_at_bid": sum(1 for x in pr + um if x["at_bid"])}
     res[name + "_seqs"] = seqs
 rep["STRICT"], rep["LOOSE"] = res["STRICT"], res["LOOSE"]
-print(json.dumps(rep, indent=1))
+print(json.dumps(rep))
 json.dump({"report": rep, "strict": res["STRICT_seqs"], "loose": res["LOOSE_seqs"]}, open(sys.argv[2], "w"))
