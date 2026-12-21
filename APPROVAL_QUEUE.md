@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 18:45Z) — no approval item pending; lane DISARMED
+- Watchdog 18:16Z: open_orders 0, no halt, all three registries OK.
+- Recorder 18:15Z: free 56.2 GB, calibration 2.294 of 4 GiB, written 441482 rising, refused 0; raw parts 97, none deleted (17:38Z).
+- Research fc4ebb46a (signed, verified; analysis only, no src change vs 757ab0d33), posted on #251 as 7922345213:
+  - Trace of 13 Dec 14:35Z and 02:40Z: one small add raised the gap above 0.50, and the full-gap crossing was refused by the 0.04 loss cap (LOSS_ABOVE_MAX). Not a cancellation delay.
+  - Tape replay corrected to show no book before the first receipt: all 239 windows impacted. Combined minus recovery flips sign in both openings (default +0.307 to -0.053; at bid -0.092 to +0.405). Not distinguishable from timing noise. Modeled, not realized.
+- Export coverage (logs only): calibration was being written during Campaign 8 (14 Dec 05:35-07:10Z); none exists for Campaign F (20 Dec, cap full). Raw hourly parts are kept from 17 Dec 17Z; their content is not verified.
+- Pending: regression of 904756d38 vs 757ab0d33 (separate session); fill-model parity with live fills.
+
 ## Update (2026-12-21 17:45Z) — no approval item pending; export approved by owner; lane DISARMED
 - Watchdog 17:44Z: open_orders 0, no halt, all three registries OK.
 - Recorder 17:44Z: free 55.74 GB, calibration written 380314 rising, refused 0; raw parts 97, none deleted (17:38Z).
