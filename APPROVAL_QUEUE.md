@@ -1,5 +1,9 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 09:45Z) — no change; lane DISARMED
+- Watchdog 09:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
+- Still PENDING OWNER APPROVAL: recorder cap 4 GiB on the same SHA 0622700a0 (#251 comment 7901130232).
+
 ## Update (2026-12-21 08:45Z) — no change; lane DISARMED
 - Watchdog 08:45Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
 - Still PENDING OWNER APPROVAL: recorder cap 4 GiB on the same SHA 0622700a0 (#251 comment 7901130232).
