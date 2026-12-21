@@ -1,5 +1,9 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 00:45Z) — no change; lane DISARMED
+- Watchdog 00:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
+- Open items unchanged: three unsigned research commits need re-signing; recorder redeploy needs owner confirmation. No approval item pending.
+
 ## Update (2026-12-20 23:45Z) — no change; lane DISARMED
 - Watchdog 23:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
 - Open items unchanged from 22:45Z: three unsigned research commits need re-signing; recorder redeploy needs owner confirmation. No approval item pending.
