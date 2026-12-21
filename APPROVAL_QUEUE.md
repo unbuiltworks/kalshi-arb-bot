@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 23:16Z) — no approval item pending; no live proposal advanced; lane DISARMED
+- Behind-bid replay, 239 windows (research c07d53d4f, signed, verified; no src change). #251 7929967531. Modeled, simulated $0.04.
+  - Settled sum: stop -6.44; B -7.65; adds 3 behind -8.05; complements 3 behind -7.24; both -7.52. No arm beats stop.
+  - Unmatched side lost in 89 of 90, 54 of 57, 45 of 45 two-sided unequal windows. Controls reproduce exactly.
+- Campaign 8 controls corrected (supersedes the earlier entry's table): 83 filled timed, 1 filled timing unknown, 41 canceled, 20 rejected.
+  - 78 resting fills: THROUGH 61, TOUCH 17, NEITHER 0. Canceled 41: replay rule could falsely fill at most 17 (proven bound, to window end).
+- Earlier 0.96/0.91/0.96 vs 208 of 208 comparison withdrawn (different moments). Like for like at complement placement: 9 of 19 below 1.00 live, 44 of 162 modeled.
+  - Live, the logged fill came a median 4.2 s after first book reach; the replay acts at the instant of reach.
+- Not checked: a replay arm with the live notification lag; queue position; partial fills.
+
 ## Update (2026-12-21 23:00Z) — no approval item pending; recorder export done; lane DISARMED
 - Owner approved in chat one recorder-only deployment on 56b4d5c9fd546ac61f8cb58aa38c85b0aa9197ad. Done: deployment e0897fd9 SUCCESS 22:53:46Z; one variable changed (export window); no other service touched.
   - Recording resumed 22:53:45Z (gap under one minute), refused 0. Upload complete 22:55:31Z, 4 objects, 309,759 records. No second restart.
