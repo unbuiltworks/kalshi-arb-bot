@@ -1,5 +1,19 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 21:45Z) — no approval item pending; no live proposal advanced; lane DISARMED
+- Watchdog 21:44Z: open_orders 0, no halt, all three registries OK.
+- Recorder 21:44Z: free 56.2 GB, calibration 2.219 GiB of 4 GiB (about 23 MB/h), written 779963 rising, refused 0; raw parts 101, none deleted (21:40Z).
+- Alternatives A and B (research 33d283959, signed, verified; no src change, owner's selector unchanged). #251 7927190643. Modeled replay at bid, 239 windows, simulated $0.04; not fill evidence.
+  - Settled sum: baseline -7.84; stop -6.44; A -7.65; B -7.65. Both alternatives +0.19 vs baseline and -1.22 vs stop.
+  - Windows with both payoffs positive: baseline 92, stop 86, A 87, B 119. Two-sided ending unequal: 133 / 5 / 38 / 92.
+  - Owner keeps B as the research candidate (not a live candidate).
+- Attribution of B minus stop in the 42 windows stop settles positive (research 004700c9e, signed, verified). #251 7927337302. Existing traces only.
+  - -0.7023 = completed extra pairs +0.0836, terminal unmatched cost -0.7859; the unmatched side won in 0 of 39.
+  - 71 of 115 extra fills were new adds from equal holdings admitted by the older selector logic under protected profit; fallback B opened no gap. In the 39 unmatched windows a light-side bid rested unfilled on 943 of 1,041 decisions.
+  - Campaign 8 authenticated fills completed adds within 11-16 s (05:50, pair costs 0.90-0.94); the replay's complements rest for a median 204 s. Fill model remains unvalidated.
+- Not checked: fill-model parity with live; why the resting light-side bid did not follow the book. No full regression for 33d283959 or 004700c9e (research and test files only).
+- Repair allowance stays at zero outside research. No new owner comment on #251 since 21:31Z.
+
 ## Update (2026-12-21 20:45Z) — no approval item pending; lane DISARMED
 - Watchdog 20:44Z: open_orders 0, no halt, all three registries OK.
 - Recorder 20:44Z: free 55.9 GB, calibration 2.197 GiB of 4 GiB (about 23 MB/h), written 689344 rising, refused 0; raw parts 100, none deleted (20:39Z).
