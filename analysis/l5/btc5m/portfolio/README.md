@@ -201,3 +201,24 @@ cannot be judged without the 14 Dec book.
 Recorder coverage for Campaign 8 (logs only): calibration status lines continuous 14 Dec 05:30-07:15Z
 (14-15 per 15 min), refused 0, written 1,290,771 at 05:49Z and 1,323,987 at 06:09Z. That the files are
 still on the volume is not verified.
+
+## Completion pricing path and cycle reconciliation (#251 7928084897)
+
+`completion_path.py`, `completion_path_B.json`. The replay now records the controller's own
+`completion_payoff` trace per decision (trace only; rerun of stop and B identical, 0 of 478 arm-windows differ).
+
+42 windows, 1,081 unequal decisions, `locked_high_water` present on all of them:
+- payoff rule priced the light bid on 1,043: KEEP_HYSTERESIS 954, PLACE 75, REST_ABOVE_CAP 9, KEEP_DWELL 5;
+- base path on 38: NOT_ABOVE_EXISTING_RULE 35, REPRICE_TARGET_MOVED 3;
+- price equals the payoff cap on 1,035 decisions, below it 32, above it 14;
+- hysteresis keeps are at the cap (953 of 954) and behind the bid (937): the cap binds, not the hysteresis.
+Other windows, 2,659 unequal decisions: no locked profit on 2,344; base path at the bid on 1,676 (then refused
+by B as not both positive); CAP_BELOW_TICK 502.
+
+Reconciliation, same 42 ids: incremental B-only fills give 35 equal returns and 39 terminal gaps; whole
+holdings observed at decisions give 42 closed and 35 unfinished. 37 windows agree. The 5 that differ are the
+5 where the stop arm itself ends unequal: in 4, B's extra fills close the stop arm's gap (an incremental
+"terminal gap" that is a completed pair in holdings; 6 closed cycles), and 12-13 04:20Z closes that gap and
+then reopens (1 closed, 1 unfinished). 35 + 7 = 42 closed; 39 - 4 = 35 unfinished.
+
+14 Dec data: the export bucket holds no 14 Dec object (152 keys scanned). Order alignment not started.

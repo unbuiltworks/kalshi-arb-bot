@@ -1,0 +1,142 @@
+{
+ "stop_positive_and_changed": {
+  "unequal_decisions": 1081,
+  "locked_high_water_present": {
+   "locked": 1081
+  },
+  "path": {
+   "PAYOFF_RULE:PLACE:locked": 75,
+   "PAYOFF_RULE:KEEP_HYSTERESIS:locked": 954,
+   "BASE_PATH:NOT_ABOVE_EXISTING_RULE:locked": 35,
+   "PAYOFF_RULE:KEEP_DWELL:locked": 5,
+   "PAYOFF_RULE:REST_ABOVE_CAP:locked": 9,
+   "BASE_PATH:REPRICE_TARGET_MOVED:locked": 3
+  },
+  "price_vs_best_bid": {
+   "PAYOFF_RULE:locked:at_bid": 32,
+   "PAYOFF_RULE:locked:behind_bid": 1001,
+   "BASE_PATH:locked:at_bid": 19,
+   "BASE_PATH:locked:behind_bid": 16,
+   "BASE_PATH:locked:above_bid": 3,
+   "PAYOFF_RULE:locked:above_bid": 10
+  },
+  "price_vs_cap": {
+   "locked:price_equals_cap": 1035,
+   "locked:price_below_cap": 32,
+   "locked:price_above_cap": 14
+  }
+ },
+ "other": {
+  "unequal_decisions": 2659,
+  "locked_high_water_present": {
+   "no_lock": 2344,
+   "locked": 315
+  },
+  "path": {
+   "BASE_PATH:CAP_BELOW_TICK:no_lock": 502,
+   "BASE_PATH:NOT_ABOVE_EXISTING_RULE:no_lock": 1688,
+   "PAYOFF_RULE:PLACE:locked": 48,
+   "PAYOFF_RULE:KEEP_HYSTERESIS:locked": 247,
+   "PAYOFF_RULE:PLACE:no_lock": 143,
+   "PAYOFF_RULE:REST_ABOVE_CAP:no_lock": 6,
+   "PAYOFF_RULE:KEEP_HYSTERESIS:no_lock": 3,
+   "PAYOFF_RULE:KEEP_DWELL:no_lock": 2,
+   "BASE_PATH:NOT_ABOVE_EXISTING_RULE:locked": 15,
+   "BASE_PATH:REPRICE_TARGET_MOVED:locked": 2,
+   "PAYOFF_RULE:KEEP_DWELL:locked": 3
+  },
+  "price_vs_best_bid": {
+   "BASE_PATH:no_lock:at_bid": 2164,
+   "BASE_PATH:no_lock:behind_bid": 19,
+   "PAYOFF_RULE:locked:behind_bid": 260,
+   "PAYOFF_RULE:locked:at_bid": 29,
+   "PAYOFF_RULE:locked:above_bid": 9,
+   "PAYOFF_RULE:no_lock:at_bid": 152,
+   "PAYOFF_RULE:no_lock:above_bid": 2,
+   "BASE_PATH:no_lock:above_bid": 7,
+   "BASE_PATH:locked:behind_bid": 16,
+   "BASE_PATH:locked:at_bid": 1
+  },
+  "price_vs_cap": {
+   "no_lock:price_above_cap": 1828,
+   "locked:price_equals_cap": 297,
+   "no_lock:price_below_cap": 14,
+   "locked:price_above_cap": 12,
+   "locked:price_below_cap": 6
+  }
+ },
+ "reconciliation_42": {
+  "totals": {
+   "incremental_equal_returns": 35,
+   "incremental_terminal_gaps": 39,
+   "holdings_cycles_closed": 42,
+   "holdings_cycles_unfinished": 35,
+   "windows_stop_holdings_unequal": 5,
+   "windows_B_final_holdings_unequal": 35,
+   "incremental_gap_but_final_holdings_equal": 4
+  },
+  "windows_same": 37,
+  "windows_differing": [
+   {
+    "key": "cpc-btc-updown-5m-2026-12-13-0420z",
+    "incremental": [
+     0,
+     1
+    ],
+    "holdings": [
+     1,
+     1
+    ],
+    "stop_unequal": false
+   },
+   {
+    "key": "cpc-btc-updown-5m-2026-12-13-0520z",
+    "incremental": [
+     0,
+     1
+    ],
+    "holdings": [
+     1,
+     0
+    ],
+    "stop_unequal": true
+   },
+   {
+    "key": "cpc-btc-updown-5m-2026-12-13-1340z",
+    "incremental": [
+     0,
+     1
+    ],
+    "holdings": [
+     2,
+     0
+    ],
+    "stop_unequal": true
+   },
+   {
+    "key": "cpc-btc-updown-5m-2026-12-12-1945z",
+    "incremental": [
+     0,
+     1
+    ],
+    "holdings": [
+     1,
+     0
+    ],
+    "stop_unequal": true
+   },
+   {
+    "key": "cpc-btc-updown-5m-2026-12-13-0145z",
+    "incremental": [
+     0,
+     1
+    ],
+    "holdings": [
+     2,
+     0
+    ],
+    "stop_unequal": true
+   }
+  ]
+ }
+}

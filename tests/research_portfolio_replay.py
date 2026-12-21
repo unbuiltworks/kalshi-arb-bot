@@ -75,12 +75,25 @@ def _d(x):
     return x if isinstance(x, D) else D(str(x))
 
 
+def _find(o, key, depth=0):
+    if isinstance(o, dict) and depth < 6:
+        if key in o and isinstance(o[key], dict):
+            return o[key]
+        for v in o.values():
+            r = _find(v, key, depth + 1)
+            if r is not None:
+                return r
+    return None
+
+
 def install(mp, arm, log):
     real = DI.engine
     st = {"ok": None, "peak": None, "led": Ledger(arm.split("@")[1]) if "@" in arm else None, "cycle": False}
     rp = log.repair = {"balanced_negative_decisions": 0, "no_upstream_proposal": {}, "activations": 0,
                        "charged_submissions": 0, "completed_cycles": 0, "min_required_spend": None,
                        "needs_more_than_left": 0}
+
+    ctx = {}
 
     def filt(out, tr, kw):
         qty = {s: _d(kw["qty"][s]) for s in (UP, DOWN)}
@@ -102,6 +115,10 @@ def install(mp, arm, log):
                        own=[[sd, str(q), str(p)] for sd, q, p in (kw.get("own") or [])],
                        pending=[[str(y) for y in x] for x in (kw.get("pending") or [])],
                        book=None if not isinstance(bk, dict) else [str(bk.get("bid")), str(bk.get("ask"))])
+            cp = _find(ctx.get("tr") if ctx.get("tr") is not None else tr, "completion_payoff")
+            if cp is not None:
+                rec["completion_payoff"] = {k: (v if isinstance(v, (bool, type(None), dict)) else str(v))
+                                            for k, v in cp.items() if not k.startswith("_")}
         if arm == "stop":
             rec["admitted"] = 0
             rec["dropped_kinds"] = sorted({str(o.get("kind")) for o in out})
@@ -231,7 +248,6 @@ def install(mp, arm, log):
         tr["portfolio"] = rec
         return kept + [o for o, b in cands if b in chosen] + ([alt[0]] if alt else []), tr
 
-    ctx = {}
     real_l = X.Btc5mExecutor._winwin_cheap_ladder
 
     def ladder_on():
@@ -240,6 +256,7 @@ def install(mp, arm, log):
 
     def engine(**kw):
         out, tr = real(**kw)
+        ctx["tr"] = tr
         if ladder_on():           # the ladder step rewrites the proposal after the engine: filter there
             ctx.update(kw=kw, fresh=True)
             return out, tr
