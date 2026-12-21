@@ -1,5 +1,19 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 22:25Z) — one owner decision open (14 Dec calibration export); no live proposal advanced; lane DISARMED
+- Watchdog and recorder 21:51Z: clean (open_orders 0, no halt, registries OK; calibration 2.22 GiB of 4 GiB, refused 0).
+- Complement trace per cycle, B arm (research 6d5881e9b, 4b820c7c1; signed, verified). #251 7927865439. Modeled.
+  - 42 windows: 77 cycles, 42 closed (median 6 s), 35 unfinished; 34 of those end with the complement resting behind the best bid.
+  - Wrapper re-price drop is minor: 8 decisions, re-entry median 5 s (38 across all 239 windows, 10 never re-entered).
+  - Replay fill rule: in 208 of 208 cycles the add price plus the other side's best bid is at least 1.00 when the add fills.
+- Completion pricing path and reconciliation (research 82b3eb11f, signed, verified; trace-only wrapper change, rerun identical). #251 7928200760.
+  - Controller trace: locked high water present on all 1,081 unequal decisions; price equals the payoff cap on 1,035. The cap binds, not hysteresis or dwell.
+  - 35 equal returns / 39 terminal gaps (incremental fills) vs 42 closed / 35 unfinished (whole holdings): 37 windows agree; the 5 differing are where the stop arm ends unequal.
+- 14 Dec data: export bucket has no 14 Dec object. Recorder logs show continuous calibration writes 05:30-07:15Z; file completeness on the volume not verified. Order alignment not started.
+- Owner decision open: a read-only export of the 14 Dec 05Z, 06Z and 07Z calibration hours. Not requested from the recorder, not attempted.
+- Sports reward check 21:51Z (read-only): credited 25.10 (127 paid rows); accrued not credited 5.05 (93 skipped); unmatched cost 0 of the 12 cap; locked edge -1.1154. Lane paused, no positions.
+- Not checked: fill-model parity with live; partial fills; any completion policy other than the current cap (owner: no cap relaxation).
+
 ## Update (2026-12-21 21:45Z) — no approval item pending; no live proposal advanced; lane DISARMED
 - Watchdog 21:44Z: open_orders 0, no halt, all three registries OK.
 - Recorder 21:44Z: free 56.2 GB, calibration 2.219 GiB of 4 GiB (about 23 MB/h), written 779963 rising, refused 0; raw parts 101, none deleted (21:40Z).
