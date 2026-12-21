@@ -24,6 +24,7 @@ from decimal import Decimal as D
 import pytest
 
 from research import portfolio_accum as PA
+from research import portfolio_gap as PG
 from research.portfolio_ledger import Ledger
 from src import l5_btc5m_dynamic_inventory as DI
 from src import l5_btc5m_execution as X
@@ -171,6 +172,23 @@ def install(mp, arm, log):
         if cands:
             chosen = PA.select(qty, cost, st["peak"], [x for x in resting if x is not None], [b for _, b in cands],
                                WW.bound_limits(kw.get("limits")), ready=ready, risk_left=risk)
+        alt = None
+        mode = arm[3] if arm.startswith("alt") else None
+        if mode and not chosen and cands and qty[UP] != qty[DOWN]:
+            # the selector holds: ONE gap-reducing bid may be admitted on its whole-position effect
+            light = UP if qty[UP] < qty[DOWN] else DOWN
+            pend_l = sum((_d(x[1]) for x in pending if x[0] == light), ZERO)
+            got = PG.pick(qty, cost, st["peak"], [x for x in resting if x is not None], [b for _, b in cands],
+                          WW.bound_limits(kw.get("limits")), ready=ready, mode=mode, pending_light=pend_l)
+            if got is not None:
+                o0, b0 = next((o, b) for o, b in cands if b.side == got.side and b.price == got.price)
+                aft = PG.after_fill(qty, cost, got)
+                alt = (dict(o0, qty=got.qty) if got.qty != b0.qty else o0, b0)
+                rec["alt"] = {"side": got.side, "price": str(got.price), "qty": str(got.qty),
+                              "upstream_qty": str(b0.qty), "floor_before": str(min(PG.payoffs(qty, cost).values())),
+                              "floor_after_if_filled": str(min(aft.values())),
+                              "both_positive_if_filled": min(aft.values()) > 0,
+                              "standalone_ev": str(got.qty * (got.value - got.price) - got.fee)}
         n_charged = rp["charged_submissions"]
         for o, b in cands:
             drop = max(ZERO, fl - min(PA.assess(qty, cost, [b], WW.bound_limits(kw.get("limits")))[0].values()))
@@ -187,7 +205,7 @@ def install(mp, arm, log):
         if led is not None:
             rec["ledger"] = {"left": str(led.left()), "spent": str(led.spent)}
         for o, b in cands:
-            if b in chosen:
+            if b in chosen or (alt is not None and b is alt[1]):
                 continue
             if not ready:
                 why.append("NOT_READY")
@@ -200,15 +218,18 @@ def install(mp, arm, log):
             rec["risk"] = str(risk)
             rec["fresh"] = [[b.side, str(b.price), str(b.qty), str(b.fee), str(b.value), str(b.fill_probability),
                              b in chosen] for _, b in cands]
-        rec.update(admitted=len(chosen), kept=len(kept), refused=why,
-                   admitted_clips=[[b.side, str(b.price), str(b.qty)] for b in chosen],
+        rec.update(admitted=len(chosen) + (1 if alt else 0), kept=len(kept), refused=why,
+                   admitted_clips=[[b.side, str(b.price), str(b.qty)] for b in chosen]
+                   + ([[alt[1].side, str(alt[1].price), str(_d(alt[0]["qty"]))]] if alt else []),
                    kept_clips=[[o["side"], str(_d(o["price"])), str(_d(o["qty"]))] for o in kept],
                    cands=[[b.side, str(b.qty), str(b.price), str(b.value), str(b.fill_probability)] for _, b in cands])
         st["ok"] |= {(b.side, b.price) for b in chosen}
+        if alt:
+            st["ok"].add((alt[1].side, alt[1].price))
         rec["kinds"] = sorted({str(o.get("kind")) for o in fresh})
         log.append(rec)
         tr["portfolio"] = rec
-        return kept + [o for o, b in cands if b in chosen], tr
+        return kept + [o for o, b in cands if b in chosen] + ([alt[0]] if alt else []), tr
 
     ctx = {}
     real_l = X.Btc5mExecutor._winwin_cheap_ladder

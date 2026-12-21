@@ -107,3 +107,42 @@ Modeled replay, not fill evidence and not realized profit. Same replay as above 
   - neither a refused quote nor a recorded ask could restore the pre-cycle floor in 17 windows.
 - Not checked: fill-model parity with live; per-contract and per-window taker caps and minimum order size in
   the hypothetical crossing (only the two-sided limits and the time cutoff were applied).
+
+## Whole-position admission of the gap-reducing bid: alternatives A and B (#251 7926959739)
+
+Modeled replay at bid, 239 windows, fixed simulated $0.04 allowance. Not fill evidence, not realized profit.
+Baseline = selector@0.04 as at 972ce8a22 (re-run here: identical to the stored results, as is stop).
+`research/portfolio_gap.py` (rule), `tests/test_portfolio_gap_offline.py` (8 controls), `gap_alt.py`,
+`gap_alt_atbid_0.04.json`. The owner's selector file is unchanged; no src, gate or limit change.
+
+When the selector holds and holdings are unequal, ONE maker bid on the light side may be admitted:
+A if its fill strictly raises the fee-inclusive worst payoff; B if in addition both payoffs are strictly
+positive after the fill. Highest post-fill floor first, then EV. Quantity capped at the gap net of buys
+outstanding on the light side. Risk check, readiness (ownership, cancel confirmation), value and fill
+probability checks and the 50% profit reserve still apply. Decisions use decision-time state only; in all
+239 windows each alternative's decisions equal the baseline's up to its own first admission.
+
+| 239 windows | baseline | stop | A | B |
+|---|---|---|---|---|
+| settled sum | -7.8435 | -6.4374 | -7.6527 | -7.6531 |
+| vs baseline | - | +1.4061 | +0.1908 | +0.1904 |
+| vs stop | -1.4061 | - | -1.2153 | -1.2157 |
+| both payoffs positive (windows) | 92 | 86 | 87 | 119 |
+| two-sided ending unequal | 133 | 5 | 38 | 92 |
+| residual unmatched qty / $ at avg cost | 13.16 / 5.01 | 0.54 / 0.26 | 3.13 / 1.04 | 9.46 / 3.51 |
+| worst window | -0.3950 | -0.3950 | -0.3950 | -0.3950 |
+
+- By group (baseline / stop / A / B): 90 charged-fill windows -3.3106 / -2.3966 / -2.9096 / -2.9100;
+  116 other two-sided +3.4745 / +3.9666 / +3.2643 / +3.2643; 33 one-sided -8.0074 in every arm.
+- Charged-fill windows ending equal: 4 / 90 / 87 / 33; both payoffs positive: 6 / 0 / 1 / 33.
+- A: 354 admissions in 145 windows; 156 filled in full (127 windows), 198 rested unfilled, 0 partial,
+  0 not sent; 352 had negative standalone EV; 2 capped. Windows changed 128: 84 better (+1.6631),
+  36 worse (-1.4723, lost upside).
+- B: 153 admissions in 97 windows; 101 filled in full (72 windows), 52 unfilled; 7 capped.
+  Windows changed 73: 33 better (+1.0255), 32 worse (-0.8351).
+- Where the baseline ended unequal (133): light side won 116, alternatives +1.3636 (A) / +0.8017 (B);
+  heavy side won 17, -0.9725 (A) / -0.5490 (B).
+- Baseline's 10 full-fill windows, 6 ending unequal: in 5 the admitted opposite order was larger than
+  the gap (e.g. gap 0.05, order 0.10) and flipped the heavy side; in 1 (08:45Z) holdings were equalised
+  and a later add under protected profit made them unequal again.
+- Not checked: fill-model parity with live; partial fills never occur in this fill model (unit control only).
