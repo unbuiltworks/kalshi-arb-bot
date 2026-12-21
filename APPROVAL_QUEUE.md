@@ -9,7 +9,7 @@
 - BLOCKED: recorded-trade check (#251 7919481865). Public trade/depth rows exist only on the recorder volume; no export path; venue serves no historical prints.
 - APPROVAL ITEM 1: one-time read-only copy of calib/btc5m_*.jsonl (public market data only) from the recorder volume to the research environment. Not attempted.
 - Regressions pending: 8a3994e32 vs bbeea31e1 (session status mentions a candidate-only failure being rerun; unconfirmed) and 757ab0d33 vs 8a3994e32.
-- Calibration cap: at the current rate the 4 GiB cap may be reached within hours; writes then stop (raw tape unaffected). Raising it is a recorder config change needing approval.
+- Calibration cap: 2.25 of 4 GiB used. Byte growth rate not measured this hour (rows grow about 92,000/h); next check-in records bytes to estimate when the cap is reached. Writes stop at the cap (raw tape unaffected).
 
 ## Update (2026-12-21 15:45Z) — bbeea31e1 regression clean against parent; no approval item; lane DISARMED
 - Watchdog 15:44Z: open_orders 0, no halt, all three registries OK.
