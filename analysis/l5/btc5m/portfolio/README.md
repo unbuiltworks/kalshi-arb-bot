@@ -241,8 +241,8 @@ data is private and not committed. All 24 windows have depth and trades.
 05:50 and 06:00: every add and every complement was placed behind its side's best bid (adds 4, 2, 3 ticks;
 complements 6, 3, 2 ticks at 05:50) and filled when the market traded back through it. At complement
 placement the add price plus the light side's best bid was 0.96, 0.91, 0.96 (below 1.00).
-Filled resting orders across the campaign were a median 3 to 4 ticks behind the bid at placement; 9 of 76 at
-the bid.
+Resting orders with a filled final state (79, three of them without a matched fill row) were a median 4 ticks
+behind the bid at placement; 11 were at or ahead of it.
 
 14 Dec was not more volatile than the replay days: mean 15 s mid move 0.061 vs 0.072 on 12-13 Dec.
 
