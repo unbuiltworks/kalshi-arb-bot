@@ -171,3 +171,33 @@ From the existing traces of 33d283959 (no new replay). Retrospective groups, nev
   (+0.0751), 0.12 unmatched (-0.0319); 06:00 one add and its complement, pair cost 0.90 (+0.0500).
 - `portfolio_gap.py`: a capped bid now keeps the full fee bound (no proration). Modeled maker fee is zero,
   so replay results are unchanged.
+
+## Complement trace per cycle, B arm (#251 7927762939)
+
+Existing traces of 33d283959, no new replay. `complement_trace.py`, `complement_trace_B.json`. Modeled.
+A cycle = unequal holdings from the first unequal decision until equal again or the window ends.
+
+42 windows stop settles positive and B changes: 77 cycles, 42 closed (median 6.3 s), 35 unfinished.
+- Decision states while unequal: complement resting at an unchanged upstream quote 974; entry admitted 87;
+  replacement requested and dropped by the wrapper 8; refused on reserve or risk 9; not ready 3.
+- Wrapper drop of a re-price (lines 128-144): 8 decisions; re-entry after 5.0 s median, 8.9 s max; 1 never
+  re-entered. Not the main cause here.
+- Of the 974 resting decisions, 954 were behind the light side's best bid. 34 of the 35 unfinished cycles
+  end with the complement resting behind the best bid; the other was refused on reserve or risk.
+- The upstream complement price was never above the price that keeps the pre-cycle floor (0 of 1,048
+  proposals); at cycle start it equals that price (median difference 0 ticks) and is 1 tick behind the bid.
+- Unfinished cycles: the best bid was at or below the floor-keeping price at some decision in 13 of 35; a
+  recorded ask within it after taker fee before 270 s in 0 of 35.
+- All 239 windows: 215 cycles, 123 closed, 92 unfinished; 55 unfinished end refused (not both positive),
+  34 resting behind the bid. Wrapper drops 38, re-entry median 5 s, max 95 s, 10 never re-entered.
+
+Fill-rule property: in 208 of 208 cycles with a known opening price, at the first unequal decision
+(opening add price + light-side best bid) >= 1.00 (exactly 1.00 in 87, above in 121). The replay fills a
+resting bid only when the recorded ask comes down to it, so at the moment an add fills the complement's bid
+is already at or above the floor-keeping price. Campaign 8 05:50 authenticated fills completed adds at pair
+costs 0.90 to 0.94 within 11 to 16 s. Whether real fills arrive without the top of book moving through
+cannot be judged without the 14 Dec book.
+
+Recorder coverage for Campaign 8 (logs only): calibration status lines continuous 14 Dec 05:30-07:15Z
+(14-15 per 15 min), refused 0, written 1,290,771 at 05:49Z and 1,323,987 at 06:09Z. That the files are
+still on the volume is not verified.
