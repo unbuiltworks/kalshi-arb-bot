@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 15:45Z) — bbeea31e1 regression clean against parent; no approval item; lane DISARMED
+- Watchdog 15:44Z: open_orders 0, no halt, all three registries OK.
+- Recorder 15:44Z: free 56.10 GB, written 170487 rising, refused 0; raw parts 95, none deleted (15:38Z).
+- Regression bbeea31e1 vs ef453ada7 (separate session, one run each): 67 failed ids and skips identical; one candidate-only collection error in an unchanged file (missing git object in the shallow clone), passes on re-run; 26 new tests pass. #251 comment 7916542546.
+- That container shows 67 failed / 26 errors on the parent against 31 / 14 in the earlier session; same on both commits, cause not investigated.
+- Uncertain crossing POST: ledger row stays UNCERTAIN to window end while the simulated venue filled, in recovery alone and combined alike (pre-existing). Harness limit or executor gap not yet established.
+- Still open: off-volume archive; fill-model calibration against recorded trades; owner view on adds during NO_CROSS.
+
 ## Update (2026-12-21 14:45Z) — combined-mode research candidate bbeea31e1 posted; no approval item; lane DISARMED
 - Watchdog 14:44Z: open_orders 0, no halt, all three registries OK.
 - Recorder 14:44Z: free 56.49 GB, written 91050 rising, refused 0; raw parts 94, none deleted (14:38Z).
