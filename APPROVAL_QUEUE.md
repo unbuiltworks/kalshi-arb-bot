@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 03:45Z) — C8 audit work; lane DISARMED
+- Watchdog 03:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
+- Signed test-only research commits:
+  - 70613a9e9 (C8 action audit, 26 passed);
+  - f6692d108 (rejected-opening injection). Flaky here: 18-25 of 25 pass across runs; the end-of-window resting-order check fails nondeterministically. Reported on #251.
+- C8 trace: the six rejected openings were rejected at insert, with no reason logged. The executor re-quoted within 9.4-12.9 s; my earlier "window-end detection" claim is withdrawn. 06:10 loss: the opposite UP bid was left 23c behind.
+- Next, offline: make the replay deterministic, then test synchronized repricing. No approval item pending.
+
 ## Update (2026-12-21 02:45Z) — signed replacements and pre-pair patch on research branches; lane DISARMED
 - Watchdog 02:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
 - Signed replacements, GitHub Verified, trees identical to the originals:
