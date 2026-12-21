@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 23:20Z) — APPROVAL ITEM: recorder-only redeploy for the Campaign 8 calibration export; lane DISARMED
+- Item: one recorder redeploy pinned to 56b4d5c9fd546ac61f8cb58aa38c85b0aa9197ad (dev/l5-recorder-export-c8, signed, verified; parent = deployed 0622700a0), plus one non-secret variable (the export window). Package: #251 7929276260.
+  - Patch: 9 source lines; accepts exactly 2026-12-14T05Z/08Z with sources ["calib"]; every other new window or source refused; unset flag unchanged.
+  - Recorder regression: baseline 348 passed / 3 failed; candidate 363 passed / 3 failed (same 3 ids; cause not investigated).
+  - Cost: one restart, about 36 s recording gap last time. No second restart. No trading service involved.
+  - Not deployed, no variable changed, no export run. Needs explicit owner approval for the exact SHA.
+- Owner's earlier chat approval covered a read-only export; the redeploy path is a production change and is not covered by it.
+- Completion pricing and complement findings: see 22:25Z entry below.
+
 ## Update (2026-12-21 22:25Z) — one owner decision open (14 Dec calibration export); no live proposal advanced; lane DISARMED
 - Watchdog and recorder 21:51Z: clean (open_orders 0, no halt, registries OK; calibration 2.22 GiB of 4 GiB, refused 0).
 - Complement trace per cycle, B arm (research 6d5881e9b, 4b820c7c1; signed, verified). #251 7927865439. Modeled.
