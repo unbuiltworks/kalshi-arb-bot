@@ -783,3 +783,97 @@ def test_verifier_flags_unexplained_gap(tmp_path, s3):
     _download(s3, _rng(), dl2)
     r = _verify(dl2)
     assert r.returncode == 0, r.stdout
+
+
+# ------------------------------------------- exact Campaign 8 window (c8)
+C8 = '{"start":"2026-12-14T05:00:00Z","end":"2026-12-14T08:00:00Z","sources":["calib"]}'
+C8_S = dt.datetime(2026, 12, 14, 5, tzinfo=U.UTC)
+C8_E = dt.datetime(2026, 12, 14, 8, tzinfo=U.UTC)
+
+
+def test_c8_exact_window_accepted():
+    assert U.EXACT_WINDOWS == ((C8_S, C8_E, ("calib",)),)
+    r = U.parse_flag(C8)
+    assert (r["start"], r["end"], r["sources"]) == (C8_S, C8_E, ["calib"])
+    assert U.prefix_for(r).startswith(U.KEY_ROOT + "/")
+    U.check_closed(r, C8_E + dt.timedelta(seconds=U.SETTLE_S))
+    with pytest.raises(U.Refused, match="range_not_closed"):
+        U.check_closed(r, C8_E + dt.timedelta(seconds=U.SETTLE_S - 1))
+
+
+@pytest.mark.parametrize("raw", [
+    "2026-12-14T05:00:00Z/2026-12-14T08:00:00Z",          # default sources = calib + md
+    C8.replace('["calib"]', '["calib","md"]'),
+    C8.replace('["calib"]', '["md"]'),
+    C8.replace("T05", "T04"), C8.replace("T05", "T06"),
+    C8.replace("T08", "T07"), C8.replace("T08", "T09"),
+    C8.replace("12-14T05", "12-13T05"),
+    C8.replace("12-14T05", "12-15T05").replace("12-14T08", "12-15T08"),
+    C8.replace("12-14", "12-20"),
+    '{"start":"2026-12-12T20:00:00Z","end":"2026-12-12T23:00:00Z","sources":["calib"]}',
+])
+def test_c8_other_new_windows_and_sources_still_refused(raw, capsys):
+    with pytest.raises(U.Refused, match="does_not_cover_required_start"):
+        U.parse_flag(raw)
+    env = {U.FLAG_ENV: raw, **{v: "x" for v in U.S3_ENV.values()}}
+    env[U.S3_ENV["endpoint"]] = "https://t3.storageapi.dev"
+    assert U.install(env=env) is None
+    assert '"event": "refused"' in capsys.readouterr().out
+
+
+def test_c8_open_hour_and_missing_bucket_refused_without_thread(capsys):
+    env = {U.FLAG_ENV: C8}
+    assert U.install(env=env) is None                      # no bucket variables
+    assert "missing_s3_vars" in capsys.readouterr().out
+    assert U.install(env={}) is None and capsys.readouterr().out == ""   # off path: silent no-op
+
+
+def test_c8_uploads_only_calib_rows_inside_window_and_leaves_sources_untouched(tmp_path, s3):
+    _seed_calib(tmp_path, start=C8_S, hours=3, per_hour=4)      # files 04Z..08Z
+    _seed_md(tmp_path, start=C8_S - dt.timedelta(hours=1), hours=5)
+    cdir = tmp_path / U.CALIB_SUBDIR
+    with open(cdir / U.calib_filename(C8_S - dt.timedelta(hours=1)), "ab") as f:
+        f.write(_crow("trade", C8_S.timestamp() + 0.25))        # late row in the 04Z file, received 05Z
+    before = _tree(tmp_path)
+    rng = U.parse_flag(C8)
+    now = lambda: C8_E + dt.timedelta(hours=1)
+    assert _up(tmp_path, s3, rng=rng, now=now).run() == "complete"
+    assert _tree(tmp_path) == before                           # no write, delete or touch on the volume
+    pre = _pre(rng)
+    assert pre == "recorder-export/20261214T0500Z_20261214T0800Z"
+    keys = sorted(s3.objects)
+    assert all(k.startswith(pre + "/") for k in keys) and not any("/md/" in k for k in keys)
+    data = [k for k in keys if k.endswith(".jsonl")]
+    assert [k.rsplit("/", 1)[1] for k in data] == [U.calib_filename(C8_S + dt.timedelta(hours=h))
+                                                    for h in (-1, 0, 1, 2)]
+    lo, hi, n = C8_S.timestamp(), C8_E.timestamp(), 0
+    for k in data:
+        body = s3.objects[k][0]
+        for line in body.splitlines():
+            assert lo <= json.loads(line)["recv_t"] < hi
+            n += 1
+    assert n == 1 + 3 * 4 * 3                                   # the late 04Z row plus three full hours
+    man = _manifest(s3, rng)
+    assert f"{pre}/COMPLETE.json" in s3.objects
+    ents = [e for e in man["files"] if e["key"].endswith(".jsonl")]
+    assert len(ents) == 4
+    for e in ents:
+        assert hashlib.sha256(s3.objects[pre + "/" + e["key"]][0]).hexdigest() == e["sha256"]
+    puts = len(s3.data_puts())
+    assert _up(tmp_path, s3, rng=rng, now=now).run() == "complete"
+    assert len(s3.data_puts()) == puts                          # idempotent: nothing uploaded again
+    with pytest.raises(U.Refused, match="range_not_closed"):
+        _up(tmp_path, FakeNone, rng=rng, now=lambda: C8_E).run()
+
+
+class FakeNone:                                                # an open hour must contact nothing
+    port = 1
+
+
+def test_c8_original_window_rules_unchanged():
+    r = U.parse_flag("2026-12-12T19:00:00Z/2026-12-13T06:00:00Z")
+    assert r["sources"] == ["calib", "md"]
+    with pytest.raises(U.Refused, match="span_too_long"):
+        U.parse_flag("2026-12-12T19:00:00Z/2026-12-14T20:00:00Z")
+    with pytest.raises(U.Refused, match="start_too_early"):
+        U.parse_flag("2026-12-09T19:00:00Z/2026-12-10T19:00:00Z")

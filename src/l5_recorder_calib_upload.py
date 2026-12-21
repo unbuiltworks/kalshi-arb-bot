@@ -12,6 +12,9 @@ Window rules (anything else is refused and logged, nothing is read):
   * start and end are whole UTC hours, end > start, end - start <= MAX_SPAN;
   * start <= REQUIRED_START (2026-12-12T19Z, campaign 1) and
     start >= EARLIEST_START;
+  * or, instead of the start rule, exactly one of EXACT_WINDOWS (Campaign 8:
+    2026-12-14T05Z/08Z) given as JSON with "sources": ["calib"] and nothing
+    else. No other start after REQUIRED_START is accepted;
   * only completed hours: at run time end + SETTLE_S <= now (the hour that
     is still being recorded is never exported).
 
@@ -75,6 +78,10 @@ MD_ROOT_ENV = "PMUS_MD_ROOT"
 UTC = dt.timezone.utc
 REQUIRED_START = dt.datetime(2026, 12, 12, 19, tzinfo=UTC)   # campaign 1
 EARLIEST_START = dt.datetime(2026, 12, 10, 0, tzinfo=UTC)
+#: (start, end, sources) accepted as given, in addition to the rule above.
+#: Campaign 8 (2026-12-14 05:25Z-07:25Z): calib only, three hours.
+EXACT_WINDOWS = ((dt.datetime(2026, 12, 14, 5, tzinfo=UTC),
+                  dt.datetime(2026, 12, 14, 8, tzinfo=UTC), ("calib",)),)
 MAX_SPAN = dt.timedelta(hours=48)
 SETTLE_S = 120.0            # md writer drains its queue well within this
 SOURCES = ("calib", "md")
@@ -163,6 +170,8 @@ def parse_flag(raw: str) -> Dict[str, Any]:
         raise Refused("empty_range")
     if end - start > MAX_SPAN:
         raise Refused("span_too_long")
+    if (start, end, tuple(sources)) in EXACT_WINDOWS:
+        return {"start": start, "end": end, "sources": list(sources)}
     if start > REQUIRED_START:
         raise Refused("does_not_cover_required_start")
     if start < EARLIEST_START:
