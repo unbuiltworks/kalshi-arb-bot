@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 23:00Z) — no approval item pending; recorder export done; lane DISARMED
+- Owner approved in chat one recorder-only deployment on 56b4d5c9fd546ac61f8cb58aa38c85b0aa9197ad. Done: deployment e0897fd9 SUCCESS 22:53:46Z; one variable changed (export window); no other service touched.
+  - Recording resumed 22:53:45Z (gap under one minute), refused 0. Upload complete 22:55:31Z, 4 objects, 309,759 records. No second restart.
+  - Three hourly files downloaded; sha256 equal to manifest and source. All 24 Campaign 8 windows covered.
+- Campaign 8 orders vs recorded book (research 5011da902, 447b8ed5b; signed, verified). #251 7929561868.
+  - 76 resting fills: top of book reached our price in 60, public print only in 16, neither in 0. Replay rule misses or delays 16 (21%).
+  - 44 canceled controls: replay rule would fill at most 12 (upper bound; cancel times unknown). Errors in both directions.
+  - 05:50 and 06:00: adds and complements rested 2 to 9 ticks behind the bid and filled as the market traded back through. 14 Dec was not more volatile than 12-13 Dec.
+- Not shown: that quoting behind the bid is profitable (small sample; 7 of 7 unmatched adds lost); queue position; partial fills.
+
 ## Update (2026-12-21 22:50Z) — APPROVAL ITEM: recorder-only redeploy for the Campaign 8 calibration export; lane DISARMED
 - Watchdog 22:49Z: open_orders 0, no halt, all three registries OK.
 - Recorder 22:48Z: free 56.4 GB, calibration 2.248 GiB of 4 GiB, written 900412 rising, refused 0.
