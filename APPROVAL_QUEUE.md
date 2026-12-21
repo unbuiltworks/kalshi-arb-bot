@@ -1,5 +1,16 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 16:50Z) — ONE approval item: read-only copy of recorder calibration files; feature freeze; lane DISARMED
+- Watchdog 16:49Z: open_orders 0, no halt, all three registries OK.
+- Recorder 16:45Z: free 55.91 GB, calibration written 274964 rising, refused 0, 2.25 of 4 GiB cap used; raw parts 96, none deleted (16:38Z).
+- Owner decisions today: lost-acknowledgment work stopped at 757ab0d33 (attribute matching diagnostic-only, OFF for live use; an unresolved order halts until manually reconciled). No further controller development.
+- Research branch research/l5-btc5m-combined-1797863049: 757ab0d33 is the code candidate; af87cdebf and a1e4a5b47 add analysis only (signed, verified).
+- Per-order attribution (modeled, not fill evidence): every filled add was admitted under LIGHT_ABOVE_CAP; the LOSS_ABOVE_MAX add never filled; PAIR_ABOVE_CEILING_ALL_IN adds only on recorded 15:15/15:20, none filled. Late reversal equals no reversal (no crossing sent).
+- BLOCKED: recorded-trade check (#251 7919481865). Public trade/depth rows exist only on the recorder volume; no export path; venue serves no historical prints.
+- APPROVAL ITEM 1: one-time read-only copy of calib/btc5m_*.jsonl (public market data only) from the recorder volume to the research environment. Not attempted.
+- Regressions pending: 8a3994e32 vs bbeea31e1 (session status mentions a candidate-only failure being rerun; unconfirmed) and 757ab0d33 vs 8a3994e32.
+- Calibration cap: at the current rate the 4 GiB cap may be reached within hours; writes then stop (raw tape unaffected). Raising it is a recorder config change needing approval.
+
 ## Update (2026-12-21 15:45Z) — bbeea31e1 regression clean against parent; no approval item; lane DISARMED
 - Watchdog 15:44Z: open_orders 0, no halt, all three registries OK.
 - Recorder 15:44Z: free 56.10 GB, written 170487 rising, refused 0; raw parts 95, none deleted (15:38Z).
