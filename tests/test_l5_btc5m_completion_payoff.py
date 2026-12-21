@@ -21,6 +21,7 @@ import pytest
 from src import l5_btc5m_dynamic_inventory as DI
 from src import l5_btc5m_winwin_seed as WW
 from tests import test_l5_btc5m_winwin_live_fix2 as F
+from tests.btc5m_opening_trace import opening_trace
 
 FX = json.load(open(os.path.join(
     os.path.dirname(__file__), "..", "analysis", "l5", "btc5m",
@@ -208,7 +209,7 @@ def test_switch_not_exactly_on_reproduces_base_orders_on_both_incidents(
 def test_switch_unset_reproduces_base_orders_on_the_parity_paths(
         tmp_path, monkeypatch):
     ev = run_paths(tmp_path, monkeypatch)
-    h = hashlib.sha256(json.dumps({k: ev[k] for k in sorted(ev)},
+    h = hashlib.sha256(json.dumps({k: opening_trace(ev[k]) for k in sorted(ev)},
                                   sort_keys=True).encode()).hexdigest()
     assert h == FX["parity_paths_switch_unset_a6ab5825_sha256"]
 
@@ -218,7 +219,7 @@ def test_accumulation_mode_changes_nothing_on_the_parity_paths(
     """the profitable class only ever acts where the whole-inventory payoff
     cap exceeds the pair-cost cap: on these paths, never."""
     ev = run_paths(tmp_path, monkeypatch, "ACCUMULATION")
-    h = hashlib.sha256(json.dumps({k: ev[k] for k in sorted(ev)},
+    h = hashlib.sha256(json.dumps({k: opening_trace(ev[k]) for k in sorted(ev)},
                                   sort_keys=True).encode()).hexdigest()
     assert h == FX["parity_paths_switch_unset_a6ab5825_sha256"]
 

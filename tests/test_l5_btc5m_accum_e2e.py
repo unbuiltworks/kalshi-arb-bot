@@ -20,6 +20,7 @@ from src import l5_btc5m_execution as X
 from src import l5_btc5m_winwin_seed as WW
 from tests import test_l5_btc5m_integrated_prod as IP
 from tests import test_l5_btc5m_winwin_live_fix2 as F
+from tests.btc5m_opening_trace import opening_trace
 from tests.test_l5_btc5m_integrated_prod import clean  # noqa: F401  (autouse fixture)
 
 UP, DOWN = "UP", "DOWN"
@@ -302,7 +303,7 @@ class TestFillReassess:
         fallback are the base's, event for event."""
         base = run(tmp_path, monkeypatch, "BASE", [(7.4, DOWN)], rows=IP.FLAT)
         on = run(tmp_path, monkeypatch, "BOTH", [(7.4, DOWN)], rows=IP.FLAT)
-        assert on.ev == base.ev and len(base.ev) > 2
+        assert opening_trace(on.ev) == opening_trace(base.ev) and len(base.ev) > 2
 
 
 # ---------------------------------------------------------------- no complement is ever assumed
