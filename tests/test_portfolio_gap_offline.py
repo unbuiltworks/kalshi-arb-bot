@@ -90,3 +90,9 @@ def test_protected_profit_is_still_held_in_reserve():
     b = bid("DOWN", ".60")
     assert pk(qty, cost, b, peak=D(".04")) == b                           # reserve 0.04 >= 0.02
     assert pk(qty, cost, b, peak=D(".12")) is None                        # reserve 0.04 < 0.06 with no fill
+
+
+def test_a_capped_bid_keeps_the_full_fee_bound():
+    qty, cost = pos()
+    got = pk(qty, cost, bid("DOWN", ".60", q=".25", fee=".01"))
+    assert got.qty == D(".12") and got.fee == D(".01")

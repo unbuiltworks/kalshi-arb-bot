@@ -52,7 +52,7 @@ def pick(qty, cost, peak, resting, candidates, limits, *, ready, mode, pending_l
         if not PA.valid(b) or b.side != light or b.fill_probability <= 0:
             continue
         if b.qty > cap:
-            b = b._replace(qty=cap, fee=b.fee * cap / b.qty)
+            b = b._replace(qty=cap)      # the fee stays the full-order upper bound: a rounded fee is not prorated
         aft = after_fill(qty, cost, b)
         if not min(aft.values()) > before:
             continue

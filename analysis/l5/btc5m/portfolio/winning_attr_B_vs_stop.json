@@ -1,0 +1,2632 @@
+{
+ "summary": {
+  "windows": 42,
+  "improved": 3,
+  "worse": 39,
+  "total": {
+   "completed_margin": "0.08364512709487807078330701967",
+   "unmatched_cost": "-0.7859451270948780707833070199",
+   "unmatched_payoff": "0",
+   "diff": "-0.702300"
+  },
+  "windows_with_terminal_unmatched": 39,
+  "terminal_unmatched_side_won": 0,
+  "completed_pair_cost": {
+   "n": 23,
+   "min": "0.8038461538461538461538461538",
+   "median": "0.9838461538461538461538461538",
+   "max": "1.034285714285714285714285714",
+   "above_1": 3
+  },
+  "fills_by_origin": {
+   "FALLBACK_B|REDUCES_GAP": {
+    "n": 30,
+    "settled_contribution": "-0.170600"
+   },
+   "SELECTOR_ADD|FROM_EQUAL": {
+    "n": 71,
+    "settled_contribution": "-0.485300"
+   },
+   "SELECTOR_ADD|REDUCES_GAP": {
+    "n": 14,
+    "settled_contribution": "-0.046400"
+   }
+  },
+  "admissions_unfilled": {
+   "FALLBACK_B": 26,
+   "SELECTOR_ADD": 55
+  },
+  "B_unequal_decisions_without_fallback": {
+   "NOT_READY": 3,
+   "RESERVE_RISK_OR_PENDING": 8
+  },
+  "windows_baseline_light_refused_on_standalone_ev": 38,
+  "baseline_light_refused_on_standalone_ev_decisions": 257,
+  "first_fallback": {
+   "windows": 21,
+   "floor_gain_locked_median": "0.021000",
+   "hindsight_better_executable_later": 9,
+   "hindsight_extra_sum_where_better": "0.254300"
+  },
+  "campaign8_authenticated_fills": {
+   "0550": {
+    "post_pair_fills": 9,
+    "sequence": [
+     [
+      "UP",
+      "0.12",
+      "0.2100"
+     ],
+     [
+      "DOWN",
+      "0.12",
+      "0.6900"
+     ],
+     [
+      "UP",
+      "0.12",
+      "0.2400"
+     ],
+     [
+      "DOWN",
+      "0.12",
+      "0.6400"
+     ],
+     [
+      "UP",
+      "0.12",
+      "0.2700"
+     ],
+     [
+      "DOWN",
+      "0.12",
+      "0.6700"
+     ],
+     [
+      "DOWN",
+      "0.12",
+      "0.3100"
+     ],
+     [
+      "UP",
+      "0.12",
+      "0.3500"
+     ],
+     [
+      "UP",
+      "0.12",
+      "0.2600"
+     ]
+    ],
+    "matched_qty": "0.48",
+    "completed_margin": "0.075120",
+    "pair_cost": "0.8435",
+    "unmatched_qty": "0.12",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.031920",
+    "unmatched_payoff": "0"
+   },
+   "0600": {
+    "post_pair_fills": 2,
+    "sequence": [
+     [
+      "DOWN",
+      "0.5",
+      "0.0500"
+     ],
+     [
+      "UP",
+      "0.5",
+      "0.8500"
+     ]
+    ],
+    "matched_qty": "0.5",
+    "completed_margin": "0.05000",
+    "pair_cost": "0.9000",
+    "unmatched_qty": "0.0",
+    "unmatched_side": null,
+    "unmatched_cost": "0.00000",
+    "unmatched_payoff": "0"
+   }
+  }
+ },
+ "windows": [
+  {
+   "key": "cpc-btc-updown-5m-2026-12-12-2140z",
+   "winner": "UP",
+   "stop": "0.050000",
+   "B": "0.027800",
+   "diff": "-0.022200",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 95.0,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.39",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0234",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 96.2,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.6100",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.023400",
+     "floor_at_admission": "0.026600",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 100.1,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.37",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0222",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.06",
+    "completed_margin": "0.000600",
+    "pair_cost": "0.9900",
+    "unmatched_qty": "0.06",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.0228",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 6,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 3
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 3,
+   "first_fallback": {
+    "t": 96.2,
+    "side": "UP",
+    "price": "0.6100",
+    "qty": "0.06",
+    "floor_gain_locked": "0.023400",
+    "later_min_ask_before_270": [
+     102.17,
+     "0.5700"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.007600"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0200z",
+   "winner": "DOWN",
+   "stop": "0.050000",
+   "B": "0.039500",
+   "diff": "-0.010500",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 35.0,
+     "side": "DOWN",
+     "qty": "0.08",
+     "price": "0.28",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0576",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 46.1,
+     "side": "UP",
+     "qty": "0.08",
+     "price": "0.72",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "-0.0576",
+     "floor_at_admission": "0.027600",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 50.1,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.2100",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.010500",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.08",
+    "completed_margin": "0.01569230769230769230769230770",
+    "pair_cost": "0.8038461538461538461538461538",
+    "unmatched_qty": "0.05",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.02619230769230769230769230769",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 7,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 2
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 2
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0400z",
+   "winner": "DOWN",
+   "stop": "0.050000",
+   "B": "0.039500",
+   "diff": "-0.010500",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 130.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.2100",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.010500",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.05",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.010500",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 4,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 3
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 0
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0420z",
+   "winner": "DOWN",
+   "stop": "0.048400",
+   "B": "0.039600",
+   "diff": "-0.008800",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 50.0,
+     "side": "UP",
+     "qty": "0.08",
+     "price": "0.11",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0088",
+     "floor_at_admission": "0.048400",
+     "peak_at_admission": "0.048400"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.00",
+    "pair_cost": null,
+    "unmatched_qty": "0.08",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.0088",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 3,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 2
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0520z",
+   "winner": "DOWN",
+   "stop": "0.154400",
+   "B": "0.093200",
+   "diff": "-0.061200",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 220.0,
+     "side": "UP",
+     "qty": "0.12",
+     "price": "0.5100",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.061200",
+     "floor_at_admission": "0.034400",
+     "peak_at_admission": "0.034400"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.12",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.061200",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 3,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 13,
+   "first_fallback": {
+    "t": 220.0,
+    "side": "UP",
+    "price": "0.5100",
+    "qty": "0.12",
+    "floor_gain_locked": "0.058800",
+    "later_min_ask_before_270": [
+     240.4,
+     "0.0200"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "0.048800"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0540z",
+   "winner": "UP",
+   "stop": "0.060000",
+   "B": "0.048100",
+   "diff": "-0.011900",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 45.0,
+     "side": "DOWN",
+     "qty": "0.07",
+     "price": "0.1700",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.011900",
+     "floor_at_admission": "0.060000",
+     "peak_at_admission": "0.060000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.07",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.011900",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 2,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 2
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0620z",
+   "winner": "DOWN",
+   "stop": "0.050000",
+   "B": "0.040000",
+   "diff": "-0.010000",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 32.5,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.20",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0100",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.00",
+    "pair_cost": null,
+    "unmatched_qty": "0.05",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.0100",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 2,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 1
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0800z",
+   "winner": "DOWN",
+   "stop": "0.030000",
+   "B": "0.024500",
+   "diff": "-0.005500",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 75.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.1100",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.005500",
+     "floor_at_admission": "0.030000",
+     "peak_at_admission": "0.030000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.05",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.005500",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 3,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 1
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1200z",
+   "winner": "DOWN",
+   "stop": "0.050000",
+   "B": "0.027600",
+   "diff": "-0.022400",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 50.0,
+     "side": "UP",
+     "qty": "0.07",
+     "price": "0.33",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0231",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 84.5,
+     "side": "DOWN",
+     "qty": "0.07",
+     "price": "0.67",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.0231",
+     "floor_at_admission": "0.026900",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 87.7,
+     "side": "UP",
+     "qty": "0.08",
+     "price": "0.30",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0240",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 94.7,
+     "side": "DOWN",
+     "qty": "0.08",
+     "price": "0.70",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.0240",
+     "floor_at_admission": "0.026000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 105.0,
+     "side": "UP",
+     "qty": "0.08",
+     "price": "0.28",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0224",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.15",
+    "completed_margin": "0.0017739130434782608695652174",
+    "pair_cost": "0.9881739130434782608695652174",
+    "unmatched_qty": "0.08",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.02417391304347826086956521739",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 9,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 2
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 2,
+   "first_fallback": {
+    "t": 84.5,
+    "side": "DOWN",
+    "price": "0.67",
+    "qty": "0.07",
+    "floor_gain_locked": "0.023100",
+    "later_min_ask_before_270": [
+     117.95,
+     "0.5700"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.003000"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1320z",
+   "winner": "UP",
+   "stop": "0.110800",
+   "B": "0.084400",
+   "diff": "-0.026400",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 196.1,
+     "side": "DOWN",
+     "qty": "0.12",
+     "price": "0.2200",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "-0.026400",
+     "floor_at_admission": "0.010800",
+     "peak_at_admission": "0.010800"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.12",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.026400",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 3,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 3
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1340z",
+   "winner": "UP",
+   "stop": "0.150800",
+   "B": "0.090800",
+   "diff": "-0.060000",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 147.5,
+     "side": "DOWN",
+     "qty": "0.12",
+     "price": "0.5000",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.060000",
+     "floor_at_admission": "0.030800",
+     "peak_at_admission": "0.030800"
+    },
+    {
+     "t": 160.0,
+     "side": "UP",
+     "qty": "0.07",
+     "price": "0.27",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0511",
+     "floor_at_admission": "0.090800",
+     "peak_at_admission": "0.090800"
+    },
+    {
+     "t": 179.6,
+     "side": "DOWN",
+     "qty": "0.07",
+     "price": "0.7300",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.051100",
+     "floor_at_admission": "0.071900",
+     "peak_at_admission": "0.090800"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.07",
+    "completed_margin": "0.01016842105263157894736842105",
+    "pair_cost": "0.8547368421052631578947368421",
+    "unmatched_qty": "0.12",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.07016842105263157894736842105",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 4,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 23,
+   "first_fallback": {
+    "t": 147.5,
+    "side": "DOWN",
+    "price": "0.5000",
+    "qty": "0.12",
+    "floor_gain_locked": "0.060000",
+    "later_min_ask_before_270": [
+     254.91,
+     "0.0200"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "0.047600"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1420z",
+   "winner": "UP",
+   "stop": "0.105000",
+   "B": "0.089400",
+   "diff": "-0.015600",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 145.0,
+     "side": "DOWN",
+     "qty": "0.10",
+     "price": "0.27",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0270",
+     "floor_at_admission": "0.105000",
+     "peak_at_admission": "0.105000"
+    },
+    {
+     "t": 177.4,
+     "side": "UP",
+     "qty": "0.02",
+     "price": "0.73",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "0.0054",
+     "floor_at_admission": "0.078000",
+     "peak_at_admission": "0.105000"
+    },
+    {
+     "t": 190.0,
+     "side": "UP",
+     "qty": "0.02",
+     "price": "0.7000",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.006000",
+     "floor_at_admission": "0.083400",
+     "peak_at_admission": "0.105000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.04",
+    "completed_margin": "0.000600",
+    "pair_cost": "0.9850",
+    "unmatched_qty": "0.06",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.0162",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 10,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 6
+   },
+   "B_unequal_decisions_without_fallback": {
+    "NOT_READY": 3,
+    "RESERVE_RISK_OR_PENDING": 8
+   },
+   "baseline_light_side_refused_on_standalone_ev": 7,
+   "first_fallback": {
+    "t": 190.0,
+    "side": "UP",
+    "price": "0.7000",
+    "qty": "0.02",
+    "floor_gain_locked": "0.006000",
+    "later_min_ask_before_270": [
+     205.06,
+     "0.5400"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.006800"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-12-1945z",
+   "winner": "DOWN",
+   "stop": "0.087400",
+   "B": "0.058600",
+   "diff": "-0.028800",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 175.0,
+     "side": "UP",
+     "qty": "0.08",
+     "price": "0.3600",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.028800",
+     "floor_at_admission": "0.007400",
+     "peak_at_admission": "0.007400"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.08",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.028800",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 3,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 5,
+   "first_fallback": {
+    "t": 175.0,
+    "side": "UP",
+    "price": "0.3600",
+    "qty": "0.08",
+    "floor_gain_locked": "0.051200",
+    "later_min_ask_before_270": [
+     269.22,
+     "0.2500"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.001200"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-12-2045z",
+   "winner": "UP",
+   "stop": "0.085000",
+   "B": "0.067400",
+   "diff": "-0.017600",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 40.0,
+     "side": "DOWN",
+     "qty": "0.11",
+     "price": "0.1600",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.017600",
+     "floor_at_admission": "0.085000",
+     "peak_at_admission": "0.085000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.11",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.017600",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 2,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 1
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-12-2345z",
+   "winner": "UP",
+   "stop": "0.070000",
+   "B": "0.054800",
+   "diff": "-0.015200",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 105.0,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.2900",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.014500",
+     "floor_at_admission": "0.070000",
+     "peak_at_admission": "0.070000"
+    },
+    {
+     "t": 144.5,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.7100",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.014500",
+     "floor_at_admission": "0.055500",
+     "peak_at_admission": "0.070000"
+    },
+    {
+     "t": 145.6,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.2400",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.014400",
+     "floor_at_admission": "0.070000",
+     "peak_at_admission": "0.070000"
+    },
+    {
+     "t": 163.1,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.76",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "0.0144",
+     "floor_at_admission": "0.055600",
+     "peak_at_admission": "0.070000"
+    },
+    {
+     "t": 192.3,
+     "side": "DOWN",
+     "qty": "0.08",
+     "price": "0.1900",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.015200",
+     "floor_at_admission": "0.070000",
+     "peak_at_admission": "0.070000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.11",
+    "completed_margin": "0.0033684210526315789473684210",
+    "pair_cost": "0.9693779904306220095693779905",
+    "unmatched_qty": "0.08",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.01856842105263157894736842106",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 7,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 2
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 4,
+   "first_fallback": {
+    "t": 144.5,
+    "side": "UP",
+    "price": "0.7100",
+    "qty": "0.05",
+    "floor_gain_locked": "0.014500",
+    "later_min_ask_before_270": [
+     149.74,
+     "0.6600"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.007500"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0145z",
+   "winner": "UP",
+   "stop": "0.127800",
+   "B": "0.093000",
+   "diff": "-0.034800",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 180.0,
+     "side": "DOWN",
+     "qty": "0.12",
+     "price": "0.2900",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "-0.034800",
+     "floor_at_admission": "0.007800",
+     "peak_at_admission": "0.007800"
+    },
+    {
+     "t": 205.0,
+     "side": "DOWN",
+     "qty": "0.09",
+     "price": "0.2300",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.020700",
+     "floor_at_admission": "0.093000",
+     "peak_at_admission": "0.093000"
+    },
+    {
+     "t": 207.3,
+     "side": "UP",
+     "qty": "0.09",
+     "price": "0.77",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "0.0207",
+     "floor_at_admission": "0.072300",
+     "peak_at_admission": "0.093000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.09",
+    "completed_margin": "-0.00308571428571428571428571426",
+    "pair_cost": "1.034285714285714285714285714",
+    "unmatched_qty": "0.12",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.03171428571428571428571428572",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 4,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 2
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0245z",
+   "winner": "DOWN",
+   "stop": "0.055000",
+   "B": "0.029100",
+   "diff": "-0.025900",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 30.0,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.41",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0246",
+     "floor_at_admission": "0.055000",
+     "peak_at_admission": "0.055000"
+    },
+    {
+     "t": 37.0,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.59",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.0246",
+     "floor_at_admission": "0.030400",
+     "peak_at_admission": "0.055000"
+    },
+    {
+     "t": 50.0,
+     "side": "UP",
+     "qty": "0.07",
+     "price": "0.39",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0273",
+     "floor_at_admission": "0.055000",
+     "peak_at_admission": "0.055000"
+    },
+    {
+     "t": 70.0,
+     "side": "DOWN",
+     "qty": "0.07",
+     "price": "0.61",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "0.0273",
+     "floor_at_admission": "0.027700",
+     "peak_at_admission": "0.055000"
+    },
+    {
+     "t": 116.1,
+     "side": "UP",
+     "qty": "0.07",
+     "price": "0.37",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0259",
+     "floor_at_admission": "0.055000",
+     "peak_at_admission": "0.055000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.13",
+    "completed_margin": "0.0013300000000000000000000000",
+    "pair_cost": "0.9897692307692307692307692308",
+    "unmatched_qty": "0.07",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.02723",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 6,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 5,
+   "first_fallback": {
+    "t": 37.0,
+    "side": "DOWN",
+    "price": "0.59",
+    "qty": "0.06",
+    "floor_gain_locked": "0.024600",
+    "later_min_ask_before_270": [
+     57.08,
+     "0.5200"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.005800"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0905z",
+   "winner": "UP",
+   "stop": "0.100000",
+   "B": "0.078300",
+   "diff": "-0.021700",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 75.0,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.34",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0204",
+     "floor_at_admission": "0.100000",
+     "peak_at_admission": "0.100000"
+    },
+    {
+     "t": 102.7,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.6600",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.020400",
+     "floor_at_admission": "0.079600",
+     "peak_at_admission": "0.100000"
+    },
+    {
+     "t": 105.1,
+     "side": "DOWN",
+     "qty": "0.07",
+     "price": "0.31",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0217",
+     "floor_at_admission": "0.100000",
+     "peak_at_admission": "0.100000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.06",
+    "completed_margin": "0.00096923076923076923076923077",
+    "pair_cost": "0.9838461538461538461538461538",
+    "unmatched_qty": "0.07",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.02266923076923076923076923077",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 6,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 2
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 5,
+   "first_fallback": {
+    "t": 102.7,
+    "side": "UP",
+    "price": "0.6600",
+    "qty": "0.06",
+    "floor_gain_locked": "0.020400",
+    "later_min_ask_before_270": [
+     109.59,
+     "0.5800"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.005200"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1005z",
+   "winner": "DOWN",
+   "stop": "0.105000",
+   "B": "0.082500",
+   "diff": "-0.022500",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 75.0,
+     "side": "UP",
+     "qty": "0.09",
+     "price": "0.25",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0225",
+     "floor_at_admission": "0.105000",
+     "peak_at_admission": "0.105000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.00",
+    "pair_cost": null,
+    "unmatched_qty": "0.09",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.0225",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 3,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 1
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1345z",
+   "winner": "UP",
+   "stop": "0.050000",
+   "B": "0.028400",
+   "diff": "-0.021600",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 46.1,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.41",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0354",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 50.1,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.5900",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.035400",
+     "floor_at_admission": "0.025400",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 90.0,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.39",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0366",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 101.1,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.6100",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.036600",
+     "floor_at_admission": "0.026600",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 105.1,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.36",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0216",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.12",
+    "completed_margin": "0.009600",
+    "pair_cost": "0.9200",
+    "unmatched_qty": "0.06",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.031200",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 6,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 20,
+   "first_fallback": {
+    "t": 50.1,
+    "side": "DOWN",
+    "price": "0.5900",
+    "qty": "0.06",
+    "floor_gain_locked": "0.024600",
+    "later_min_ask_before_270": [
+     196.18,
+     "0.0200"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "0.024200"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1405z",
+   "winner": "UP",
+   "stop": "0.080000",
+   "B": "0.064000",
+   "diff": "-0.016000",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 55.0,
+     "side": "UP",
+     "qty": "0.07",
+     "price": "0.26",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0518",
+     "floor_at_admission": "0.080000",
+     "peak_at_admission": "0.080000"
+    },
+    {
+     "t": 84.0,
+     "side": "DOWN",
+     "qty": "0.07",
+     "price": "0.7400",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.051800",
+     "floor_at_admission": "0.061800",
+     "peak_at_admission": "0.080000"
+    },
+    {
+     "t": 180.0,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.3200",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.016000",
+     "floor_at_admission": "0.080000",
+     "peak_at_admission": "0.080000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.07",
+    "completed_margin": "0.012250",
+    "pair_cost": "0.8250",
+    "unmatched_qty": "0.05",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.028250",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 8,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 4
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 23,
+   "first_fallback": {
+    "t": 84.0,
+    "side": "DOWN",
+    "price": "0.7400",
+    "qty": "0.07",
+    "floor_gain_locked": "0.018200",
+    "later_min_ask_before_270": [
+     203.32,
+     "0.0200"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "0.040400"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-12-2350z",
+   "winner": "UP",
+   "stop": "0.045000",
+   "B": "0.023400",
+   "diff": "-0.021600",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 50.0,
+     "side": "DOWN",
+     "qty": "0.07",
+     "price": "0.30",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0210",
+     "floor_at_admission": "0.045000",
+     "peak_at_admission": "0.045000"
+    },
+    {
+     "t": 95.0,
+     "side": "UP",
+     "qty": "0.07",
+     "price": "0.7000",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.021000",
+     "floor_at_admission": "0.024000",
+     "peak_at_admission": "0.045000"
+    },
+    {
+     "t": 125.0,
+     "side": "DOWN",
+     "qty": "0.08",
+     "price": "0.27",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0216",
+     "floor_at_admission": "0.045000",
+     "peak_at_admission": "0.045000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.07",
+    "completed_margin": "0.001120",
+    "pair_cost": "0.9840",
+    "unmatched_qty": "0.08",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.02272",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 4,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 6,
+   "first_fallback": {
+    "t": 95.0,
+    "side": "UP",
+    "price": "0.7000",
+    "qty": "0.07",
+    "floor_gain_locked": "0.021000",
+    "later_min_ask_before_270": [
+     101.48,
+     "0.6300"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.005100"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0030z",
+   "winner": "UP",
+   "stop": "0.050000",
+   "B": "0.039800",
+   "diff": "-0.010200",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 31.5,
+     "side": "DOWN",
+     "qty": "0.08",
+     "price": "0.30",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0240",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 35.1,
+     "side": "UP",
+     "qty": "0.08",
+     "price": "0.69",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.0248",
+     "floor_at_admission": "0.026000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 41.4,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.22",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0110",
+     "floor_at_admission": "0.050800",
+     "peak_at_admission": "0.050800"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.08",
+    "completed_margin": "0.00326153846153846153846153846",
+    "pair_cost": "0.9592307692307692307692307692",
+    "unmatched_qty": "0.05",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.01346153846153846153846153846",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 7,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 2
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 27,
+   "first_fallback": {
+    "t": 35.1,
+    "side": "UP",
+    "price": "0.69",
+    "qty": "0.08",
+    "floor_gain_locked": "0.024800",
+    "later_min_ask_before_270": [
+     96.57,
+     "0.2800"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "0.022800"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0530z",
+   "winner": "UP",
+   "stop": "0.095000",
+   "B": "0.075800",
+   "diff": "-0.019200",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 40.0,
+     "side": "DOWN",
+     "qty": "0.09",
+     "price": "0.2300",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.020700",
+     "floor_at_admission": "0.095000",
+     "peak_at_admission": "0.095000"
+    },
+    {
+     "t": 50.0,
+     "side": "UP",
+     "qty": "0.09",
+     "price": "0.77",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.0207",
+     "floor_at_admission": "0.074300",
+     "peak_at_admission": "0.095000"
+    },
+    {
+     "t": 70.0,
+     "side": "DOWN",
+     "qty": "0.08",
+     "price": "0.24",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0192",
+     "floor_at_admission": "0.095000",
+     "peak_at_admission": "0.095000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.09",
+    "completed_margin": "-0.00042352941176470588235294115",
+    "pair_cost": "1.004705882352941176470588235",
+    "unmatched_qty": "0.08",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.01877647058823529411764705882",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 6,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 2
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 25,
+   "first_fallback": {
+    "t": 50.0,
+    "side": "UP",
+    "price": "0.77",
+    "qty": "0.09",
+    "floor_gain_locked": "0.020700",
+    "later_min_ask_before_270": [
+     101.22,
+     "0.4000"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "0.023300"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0650z",
+   "winner": "DOWN",
+   "stop": "0.050000",
+   "B": "0.040400",
+   "diff": "-0.009600",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 21.8,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.1600",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.009600",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.06",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.009600",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 2,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 0
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0930z",
+   "winner": "DOWN",
+   "stop": "0.050000",
+   "B": "0.040400",
+   "diff": "-0.009600",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 95.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.2000",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.010000",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 101.4,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.8000",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.010000",
+     "floor_at_admission": "0.040000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 108.5,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.1600",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.009600",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.05",
+    "completed_margin": "0.00109090909090909090909090909",
+    "pair_cost": "0.9781818181818181818181818182",
+    "unmatched_qty": "0.06",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.01069090909090909090909090909",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 6,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 2
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 4,
+   "first_fallback": {
+    "t": 101.4,
+    "side": "DOWN",
+    "price": "0.8000",
+    "qty": "0.05",
+    "floor_gain_locked": "0.010000",
+    "later_min_ask_before_270": [
+     108.4,
+     "0.7900"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.009500"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1210z",
+   "winner": "UP",
+   "stop": "0.070000",
+   "B": "0.055600",
+   "diff": "-0.014400",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 25.0,
+     "side": "DOWN",
+     "qty": "0.08",
+     "price": "0.1800",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.014400",
+     "floor_at_admission": "0.070000",
+     "peak_at_admission": "0.070000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.08",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.014400",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 2,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 1
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1310z",
+   "winner": "UP",
+   "stop": "0.035000",
+   "B": "0.038500",
+   "diff": "0.003500",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 45.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.35",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0325",
+     "floor_at_admission": "0.035000",
+     "peak_at_admission": "0.035000"
+    },
+    {
+     "t": 80.0,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.58",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.0290",
+     "floor_at_admission": "0.017500",
+     "peak_at_admission": "0.035000"
+    },
+    {
+     "t": 90.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.34",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0330",
+     "floor_at_admission": "0.038500",
+     "peak_at_admission": "0.038500"
+    },
+    {
+     "t": 106.1,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.66",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.0330",
+     "floor_at_admission": "0.021500",
+     "peak_at_admission": "0.038500"
+    },
+    {
+     "t": 110.1,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.32",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0408",
+     "floor_at_admission": "0.038500",
+     "peak_at_admission": "0.038500"
+    },
+    {
+     "t": 131.1,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.68",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "-0.0408",
+     "floor_at_admission": "0.019300",
+     "peak_at_admission": "0.038500"
+    },
+    {
+     "t": 150.0,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.31",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0414",
+     "floor_at_admission": "0.038500",
+     "peak_at_admission": "0.038500"
+    },
+    {
+     "t": 160.0,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.69",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "-0.0414",
+     "floor_at_admission": "0.019900",
+     "peak_at_admission": "0.038500"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.22",
+    "completed_margin": "0.0035000000000000000000000000",
+    "pair_cost": "0.9840909090909090909090909091",
+    "unmatched_qty": "0.00",
+    "unmatched_side": null,
+    "unmatched_cost": "0E-30",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 11,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 3
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 11,
+   "first_fallback": {
+    "t": 80.0,
+    "side": "DOWN",
+    "price": "0.58",
+    "qty": "0.05",
+    "floor_gain_locked": "0.021000",
+    "later_min_ask_before_270": [
+     269.94,
+     "0.0200"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "0.018000"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1350z",
+   "winner": "DOWN",
+   "stop": "0.050000",
+   "B": "0.041200",
+   "diff": "-0.008800",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 65.0,
+     "side": "UP",
+     "qty": "0.11",
+     "price": "0.08",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0088",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.00",
+    "pair_cost": null,
+    "unmatched_qty": "0.11",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.0088",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 2,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 2
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1410z",
+   "winner": "DOWN",
+   "stop": "0.090000",
+   "B": "0.070500",
+   "diff": "-0.019500",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 95.0,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.3400",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.020400",
+     "floor_at_admission": "0.090000",
+     "peak_at_admission": "0.090000"
+    },
+    {
+     "t": 96.4,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.66",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.0204",
+     "floor_at_admission": "0.069600",
+     "peak_at_admission": "0.090000"
+    },
+    {
+     "t": 100.1,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.3300",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.019800",
+     "floor_at_admission": "0.090000",
+     "peak_at_admission": "0.090000"
+    },
+    {
+     "t": 120.0,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.67",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "0.0198",
+     "floor_at_admission": "0.070200",
+     "peak_at_admission": "0.090000"
+    },
+    {
+     "t": 135.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.4000",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.020000",
+     "floor_at_admission": "0.090000",
+     "peak_at_admission": "0.090000"
+    },
+    {
+     "t": 139.6,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.6000",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.020000",
+     "floor_at_admission": "0.070000",
+     "peak_at_admission": "0.090000"
+    },
+    {
+     "t": 170.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.40",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0200",
+     "floor_at_admission": "0.090000",
+     "peak_at_admission": "0.090000"
+    },
+    {
+     "t": 180.0,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.60",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "0.0200",
+     "floor_at_admission": "0.070000",
+     "peak_at_admission": "0.090000"
+    },
+    {
+     "t": 200.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.39",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0195",
+     "floor_at_admission": "0.090000",
+     "peak_at_admission": "0.090000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.22",
+    "completed_margin": "-0.0010370370370370370370370371",
+    "pair_cost": "1.004713804713804713804713805",
+    "unmatched_qty": "0.05",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.01846296296296296296296296296",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 13,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 4
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 6,
+   "first_fallback": {
+    "t": 96.4,
+    "side": "DOWN",
+    "price": "0.66",
+    "qty": "0.06",
+    "floor_gain_locked": "0.020400",
+    "later_min_ask_before_270": [
+     151.11,
+     "0.4100"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "0.005000"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-12-1915z",
+   "winner": "UP",
+   "stop": "0.050000",
+   "B": "0.027800",
+   "diff": "-0.022200",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 33.2,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.41",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0354",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 41.6,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.5900",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.035400",
+     "floor_at_admission": "0.025400",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 55.0,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.39",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0366",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 66.1,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.6100",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.036600",
+     "floor_at_admission": "0.026600",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 70.1,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.37",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "0.0378",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 85.0,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.63",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "-0.0378",
+     "floor_at_admission": "0.027800",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 140.0,
+     "side": "DOWN",
+     "qty": "0.06",
+     "price": "0.37",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0222",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.18",
+    "completed_margin": "0.010800",
+    "pair_cost": "0.9400",
+    "unmatched_qty": "0.06",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.033000",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 9,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 16,
+   "first_fallback": {
+    "t": 41.6,
+    "side": "DOWN",
+    "price": "0.5900",
+    "qty": "0.06",
+    "floor_gain_locked": "0.024600",
+    "later_min_ask_before_270": [
+     244.18,
+     "0.0200"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "0.024200"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-12-2215z",
+   "winner": "UP",
+   "stop": "0.050000",
+   "B": "0.039500",
+   "diff": "-0.010500",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 90.0,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.2100",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.010500",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.05",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.010500",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 3,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 2
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0315z",
+   "winner": "DOWN",
+   "stop": "0.080000",
+   "B": "0.066800",
+   "diff": "-0.013200",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 40.0,
+     "side": "UP",
+     "qty": "0.12",
+     "price": "0.1100",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.013200",
+     "floor_at_admission": "0.080000",
+     "peak_at_admission": "0.080000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.12",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.013200",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 2,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 5
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0555z",
+   "winner": "DOWN",
+   "stop": "0.050000",
+   "B": "0.039500",
+   "diff": "-0.010500",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 105.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.2100",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.010500",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.05",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.010500",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 4,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 2
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 1
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0655z",
+   "winner": "DOWN",
+   "stop": "0.035600",
+   "B": "0.031200",
+   "diff": "-0.004400",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 40.0,
+     "side": "UP",
+     "qty": "0.08",
+     "price": "0.13",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0104",
+     "floor_at_admission": "0.035600",
+     "peak_at_admission": "0.035600"
+    },
+    {
+     "t": 121.2,
+     "side": "DOWN",
+     "qty": "0.08",
+     "price": "0.85",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.0120",
+     "floor_at_admission": "0.025200",
+     "peak_at_admission": "0.035600"
+    },
+    {
+     "t": 125.1,
+     "side": "UP",
+     "qty": "0.10",
+     "price": "0.06",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0060",
+     "floor_at_admission": "0.037200",
+     "peak_at_admission": "0.037200"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.08",
+    "completed_margin": "0.00471111111111111111111111111",
+    "pair_cost": "0.9411111111111111111111111111",
+    "unmatched_qty": "0.10",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.009111111111111111111111111111",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 4,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 3,
+   "first_fallback": {
+    "t": 121.2,
+    "side": "DOWN",
+    "price": "0.85",
+    "qty": "0.08",
+    "floor_gain_locked": "0.012000",
+    "later_min_ask_before_270": [
+     126.29,
+     "0.7800"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.004400"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0815z",
+   "winner": "DOWN",
+   "stop": "0.025000",
+   "B": "0.020000",
+   "diff": "-0.005000",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 180.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.1000",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.005000",
+     "floor_at_admission": "0.025000",
+     "peak_at_admission": "0.025000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.05",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.005000",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 3,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 2
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0855z",
+   "winner": "DOWN",
+   "stop": "0.050000",
+   "B": "0.040400",
+   "diff": "-0.009600",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 45.0,
+     "side": "UP",
+     "qty": "0.08",
+     "price": "0.31",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0248",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 69.9,
+     "side": "DOWN",
+     "qty": "0.08",
+     "price": "0.6900",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.024800",
+     "floor_at_admission": "0.025200",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 71.0,
+     "side": "UP",
+     "qty": "0.08",
+     "price": "0.28",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0224",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 119.4,
+     "side": "DOWN",
+     "qty": "0.08",
+     "price": "0.72",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.0224",
+     "floor_at_admission": "0.027600",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 121.3,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.21",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0105",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 129.8,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.79",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.0105",
+     "floor_at_admission": "0.039500",
+     "peak_at_admission": "0.050000"
+    },
+    {
+     "t": 130.9,
+     "side": "UP",
+     "qty": "0.06",
+     "price": "0.1600",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.009600",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.21",
+    "completed_margin": "0.0053555555555555555555555556",
+    "pair_cost": "0.9744973544973544973544973545",
+    "unmatched_qty": "0.06",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.01495555555555555555555555556",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 9,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 10,
+   "first_fallback": {
+    "t": 69.9,
+    "side": "DOWN",
+    "price": "0.6900",
+    "qty": "0.08",
+    "floor_gain_locked": "0.024800",
+    "later_min_ask_before_270": [
+     106.01,
+     "0.5700"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.000400"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-0955z",
+   "winner": "DOWN",
+   "stop": "0.145000",
+   "B": "0.117400",
+   "diff": "-0.027600",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 25.0,
+     "side": "UP",
+     "qty": "0.12",
+     "price": "0.2300",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.027600",
+     "floor_at_admission": "0.145000",
+     "peak_at_admission": "0.145000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.0000",
+    "pair_cost": null,
+    "unmatched_qty": "0.12",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.027600",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 2,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 0
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1115z",
+   "winner": "UP",
+   "stop": "0.050000",
+   "B": "0.041200",
+   "diff": "-0.008800",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 40.0,
+     "side": "DOWN",
+     "qty": "0.11",
+     "price": "0.08",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0088",
+     "floor_at_admission": "0.050000",
+     "peak_at_admission": "0.050000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0",
+    "completed_margin": "0.00",
+    "pair_cost": null,
+    "unmatched_qty": "0.11",
+    "unmatched_side": "DOWN",
+    "unmatched_cost": "-0.0088",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 2,
+   "admissions_unfilled": {
+    "FALLBACK_B": 1,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 2
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1235z",
+   "winner": "UP",
+   "stop": "0.035000",
+   "B": "0.036000",
+   "diff": "0.001000",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 40.0,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.33",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0165",
+     "floor_at_admission": "0.035000",
+     "peak_at_admission": "0.035000"
+    },
+    {
+     "t": 80.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.65",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "0.0175",
+     "floor_at_admission": "0.018500",
+     "peak_at_admission": "0.035000"
+    },
+    {
+     "t": 92.2,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.31",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.0155",
+     "floor_at_admission": "0.036000",
+     "peak_at_admission": "0.036000"
+    },
+    {
+     "t": 105.0,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.69",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "0.0155",
+     "floor_at_admission": "0.020500",
+     "peak_at_admission": "0.036000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.10",
+    "completed_margin": "0.0010",
+    "pair_cost": "0.99",
+    "unmatched_qty": "0.00",
+    "unmatched_side": null,
+    "unmatched_cost": "0.0000",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 4,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 0
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1315z",
+   "winner": "UP",
+   "stop": "0.016500",
+   "B": "0.017500",
+   "diff": "0.001000",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 185.0,
+     "side": "DOWN",
+     "qty": "0.05",
+     "price": "0.0500",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.002500",
+     "floor_at_admission": "0.016500",
+     "peak_at_admission": "0.016500"
+    },
+    {
+     "t": 191.1,
+     "side": "UP",
+     "qty": "0.05",
+     "price": "0.93",
+     "origin": "FALLBACK_B|REDUCES_GAP",
+     "settled_contribution": "0.0035",
+     "floor_at_admission": "0.014000",
+     "peak_at_admission": "0.016500"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.05",
+    "completed_margin": "0.001000",
+    "pair_cost": "0.9800",
+    "unmatched_qty": "0.00",
+    "unmatched_side": null,
+    "unmatched_cost": "0.000000",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 3,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 1
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 8,
+   "first_fallback": {
+    "t": 191.1,
+    "side": "UP",
+    "price": "0.93",
+    "qty": "0.05",
+    "floor_gain_locked": "0.003500",
+    "later_min_ask_before_270": [
+     202.79,
+     "0.8500"
+    ],
+    "hindsight_extra_if_crossed_at_later_min_ask_after_taker_fee": "-0.006000"
+   }
+  },
+  {
+   "key": "cpc-btc-updown-5m-2026-12-13-1415z",
+   "winner": "DOWN",
+   "stop": "0.070000",
+   "B": "0.056000",
+   "diff": "-0.014000",
+   "fees": "0 (maker)",
+   "fills": [
+    {
+     "t": 40.0,
+     "side": "UP",
+     "qty": "0.07",
+     "price": "0.2000",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.014000",
+     "floor_at_admission": "0.070000",
+     "peak_at_admission": "0.070000"
+    },
+    {
+     "t": 51.1,
+     "side": "DOWN",
+     "qty": "0.07",
+     "price": "0.80",
+     "origin": "SELECTOR_ADD|REDUCES_GAP",
+     "settled_contribution": "0.0140",
+     "floor_at_admission": "0.056000",
+     "peak_at_admission": "0.070000"
+    },
+    {
+     "t": 61.1,
+     "side": "UP",
+     "qty": "0.07",
+     "price": "0.2000",
+     "origin": "SELECTOR_ADD|FROM_EQUAL",
+     "settled_contribution": "-0.014000",
+     "floor_at_admission": "0.070000",
+     "peak_at_admission": "0.070000"
+    }
+   ],
+   "split": {
+    "matched_qty": "0.07",
+    "completed_margin": "0.000000",
+    "pair_cost": "1.0000",
+    "unmatched_qty": "0.07",
+    "unmatched_side": "UP",
+    "unmatched_cost": "-0.014000",
+    "unmatched_payoff": "0"
+   },
+   "admissions": 4,
+   "admissions_unfilled": {
+    "FALLBACK_B": 0,
+    "SELECTOR_ADD": 0
+   },
+   "B_unequal_decisions_without_fallback": {},
+   "baseline_light_side_refused_on_standalone_ev": 1
+  }
+ ]
+}

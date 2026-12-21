@@ -146,3 +146,28 @@ probability checks and the 50% profit reserve still apply. Decisions use decisio
   the gap (e.g. gap 0.05, order 0.10) and flipped the heavy side; in 1 (08:45Z) holdings were equalised
   and a later add under protected profit made them unequal again.
 - Not checked: fill-model parity with live; partial fills never occur in this fill model (unit control only).
+
+## Where B loses to stop in windows that stop settles positive (#251 7927254596)
+
+From the existing traces of 33d283959 (no new replay). Retrospective groups, never decision inputs.
+`winning_attr.py`, `winning_attr_B_vs_stop.json`. Modeled, not fill evidence.
+
+- 42 windows, B minus stop -0.7023 (3 better, 39 worse) = completed extra pairs +0.0836, terminal unmatched
+  cost -0.7859, unmatched payoff 0, fees 0 (maker).
+- 39 windows end with an unmatched leg; the unmatched side won in 0 of 39.
+- Origin of the 115 extra fills: 71 selector adds from equal holdings (the older selector logic, under
+  protected profit), 14 selector adds that reduced a gap, 30 fallback-B fills. Every re-opening was a
+  selector add, none a fallback.
+- Unfilled admissions: 55 selector adds, 26 fallback bids.
+- In the 39 unmatched windows a light-side bid was resting on 943 of 1,041 unequal decisions and did not
+  fill (median 204 s from the first unequal decision to the end). Fallback could not fire on 34 decisions
+  (reserve or risk) and 3 (not ready).
+- Baseline arm, same 42 windows: a light-side complement was refused on the standalone test in 38 windows
+  (257 decisions).
+- Completed extra pairs (23 windows): pair cost 0.80 to 1.03, median 0.98, 3 above 1.
+- First fallback fill (21 windows): median floor gain locked 0.021. HINDSIGHT: a lower recorded ask came
+  later, before 270 s, in 9 (sum 0.2543 after taker fee); not a decision rule.
+- Campaign 8, authenticated fills: 05:50 nine post-pair fills, 0.48 matched at pair cost 0.8435
+  (+0.0751), 0.12 unmatched (-0.0319); 06:00 one add and its complement, pair cost 0.90 (+0.0500).
+- `portfolio_gap.py`: a capped bid now keeps the full fee bound (no proration). Modeled maker fee is zero,
+  so replay results are unchanged.
