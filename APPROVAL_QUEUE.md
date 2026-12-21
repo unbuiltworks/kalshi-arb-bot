@@ -1,5 +1,17 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 19:05Z) — no approval item pending; no live proposal advanced; lane DISARMED
+- Watchdog 19:04Z: open_orders 0, no halt, all three registries OK.
+- Recorder 19:04Z: free 56.4 GB, calibration 2,315,367,280 bytes (2.156 GiB of the 4 GiB cap), written 522452 rising, refused 0; raw parts 98, none deleted (18:39Z).
+  - Correction: the "2.25 / 2.278 / 2.294 of 4 GiB" figures in earlier entries were decimal GB, not GiB. Usage is lower than stated, not higher.
+- Portfolio selector and allowance sensitivity (research 9fbae2185, signed, verified; no src change vs 757ab0d33). #251 7922969794 and 7923277577. All figures modeled replay, not realized, and the fill model is not at parity with live.
+  - The first three-arm figures (#251 7922654300, commit a4e73d32c) are SUPERSEDED: the wrapper passed a negative peak to the selector, and ladder-rung orders bypassed the filter. Both corrected; negative-floor tests added.
+  - 239 windows, settled sum, default / at bid: unchanged -12.16 / -9.78; stop after initial purchases -8.88 / -6.44; selector at $0 -9.04 / -6.93; $0.01 same as $0; $0.02 -9.10 / -6.97; $0.04 -10.14 / -7.84.
+  - No allowance improves on stopping after the initial purchases. At $0.04, 3 of 114 (default) and 6 of 117 (at bid) initially losing pairs end positive on both outcomes; 85 / 84 repairs fail.
+  - Allowances are simulation sensitivity values only, not approved live limits. Exploratory on 239 windows; no tuning.
+- Not checked: fill-model parity with live fills (needs 14 Dec 05-07Z calibration hours from the recorder volume); why each repair failed; executor restart inside replay.
+- Regression 904756d38 vs 757ab0d33 (separate session, relayed, not re-run here): full run 29 failed / 14 errors / 146 skipped on both trees with identical ids; candidate has one extra pass matching the one new test; 2 of 4 repeat runs clean at last report (18:34Z), rest unreported. Final report and the 7491a6e64 comparison requested again at 19:05Z; pending.
+
 ## Update (2026-12-21 18:45Z) — no approval item pending; lane DISARMED
 - Watchdog 18:16Z: open_orders 0, no halt, all three registries OK.
 - Recorder 18:15Z: free 56.2 GB, calibration 2.294 of 4 GiB, written 441482 rising, refused 0; raw parts 97, none deleted (17:38Z).
