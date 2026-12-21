@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 14:45Z) — combined-mode research candidate bbeea31e1 posted; no approval item; lane DISARMED
+- Watchdog 14:44Z: open_orders 0, no halt, all three registries OK.
+- Recorder 14:44Z: free 56.49 GB, written 91050 rising, refused 0; raw parts 94, none deleted (14:38Z).
+- Regression ef453ada7 vs 2e848c484: identical failing ids on the confirming run; the 99 data-dependent tests pass with the original datasets.
+- Combined accumulation + recovery (owner directive #251 7915271829): research/l5-btc5m-combined-1797863049 bbeea31e1 (signed, parent ef453ada7), flag L5_BTC5M_WW_COMBINED_ACCUM_RECOVERY default OFF. New tests 26 passed; neighbouring suites 329 passed. Report: #251 comment 7915678764.
+- Modeled only: benefit on one scripted reversal path at zero fee; UP payoff below recovery alone under a flat simulated fee; worse worst case without reversal; no difference on the three recorded windows.
+- Full regression bbeea31e1 vs ef453ada7 running in a separate cloud session (started 14:36Z); result pending.
+- Still open: off-volume archive; fill-model calibration against recorded trades.
+
 ## Update (2026-12-21 13:45Z) — recorder volume 50 -> 100 GB APPLIED (owner approved); no approval item; lane DISARMED
 - Cause of the free-space fall: the raw websocket tape (uncompressed hourly parts gzipped ~3 h later). Its sweeper deletes oldest parts below 7 GiB free; it deleted 8 parts of 17 Dec on 20 Dec.
 - Resize applied 13:37Z. Deviation: the recorder restarted (7f6330db removed, cb1ce2cd SUCCESS, same commit 0622700a0); capture gap about 36 s.
