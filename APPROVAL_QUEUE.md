@@ -1,6 +1,8 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
-## Update (2026-12-21 23:20Z) — APPROVAL ITEM: recorder-only redeploy for the Campaign 8 calibration export; lane DISARMED
+## Update (2026-12-21 22:50Z) — APPROVAL ITEM: recorder-only redeploy for the Campaign 8 calibration export; lane DISARMED
+- Watchdog 22:49Z: open_orders 0, no halt, all three registries OK.
+- Recorder 22:48Z: free 56.4 GB, calibration 2.248 GiB of 4 GiB, written 900412 rising, refused 0.
 - Item: one recorder redeploy pinned to 56b4d5c9fd546ac61f8cb58aa38c85b0aa9197ad (dev/l5-recorder-export-c8, signed, verified; parent = deployed 0622700a0), plus one non-secret variable (the export window). Package: #251 7929276260.
   - Patch: 9 source lines; accepts exactly 2026-12-14T05Z/08Z with sources ["calib"]; every other new window or source refused; unset flag unchanged.
   - Recorder regression: baseline 348 passed / 3 failed; candidate 363 passed / 3 failed (same 3 ids; cause not investigated).
