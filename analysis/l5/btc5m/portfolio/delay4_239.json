@@ -1,0 +1,79 @@
+{
+ "windows": 239,
+ "errors": 0,
+ "arms": {
+  "stop": {
+   "both_payoffs_positive": 86,
+   "post_pair_fills": 0,
+   "fills_outside_admission": 0,
+   "two_sided_ending_unequal": 5,
+   "unmatched_side_won": 5,
+   "settled": "-6.437400",
+   "fees": "2.92",
+   "unmatched_cost": "0.2607977753058954393770856507",
+   "worst_window": "-0.395000"
+  },
+  "altB@0.04": {
+   "both_payoffs_positive": 119,
+   "post_pair_fills": 333,
+   "fills_outside_admission": 0,
+   "two_sided_ending_unequal": 92,
+   "unmatched_side_lost": 90,
+   "unmatched_side_won": 2,
+   "settled": "-7.653100",
+   "fees": "2.92",
+   "unmatched_cost": "3.511651861720535906644183726",
+   "unmatched_lost_cost": "3.439594092296977009401075956",
+   "worst_window": "-0.395000"
+  },
+  "altB@0.04+delay4": {
+   "both_payoffs_positive": 119,
+   "post_pair_fills": 331,
+   "fills_outside_admission": 0,
+   "two_sided_ending_unequal": 94,
+   "unmatched_side_lost": 92,
+   "unmatched_side_won": 2,
+   "settled": "-7.471300",
+   "fees": "2.92",
+   "unmatched_cost": "3.554462835410999786404114578",
+   "unmatched_lost_cost": "3.482405065987440889161006809",
+   "worst_window": "-0.395000"
+  }
+ },
+ "delay4_vs_stop": {
+  "sum": "-1.033900",
+  "better": 51,
+  "worse": 94,
+  "same": 94,
+  "sum_better": "1.197200",
+  "sum_worse": "-2.231100",
+  "worst_delta": "-0.061200",
+  "best_delta": "0.055000",
+  "top5_gain_share_of_gains": "0.206",
+  "top5_loss_share_of_losses": "0.099"
+ },
+ "delay4_vs_altB@0.04": {
+  "sum": "0.181800",
+  "better": 24,
+  "worse": 9,
+  "same": 206,
+  "sum_better": "0.240500",
+  "sum_worse": "-0.058700",
+  "worst_delta": "-0.021700",
+  "best_delta": "0.035700",
+  "top5_gain_share_of_gains": "0.626",
+  "top5_loss_share_of_losses": "0.925"
+ },
+ "waits": {
+  "served": 217,
+  "never_eligible_before_window_end": 0,
+  "elapsed_s_median": 7.600002288818359,
+  "elapsed_s_min": 5.0,
+  "elapsed_s_max": 9.900004863739014,
+  "fresh_quotes_withheld": 334
+ },
+ "completion": {
+  "windows_equal_in_B_but_unequal_with_delay": 2,
+  "windows_equal_with_delay_but_unequal_in_B": 0
+ }
+}

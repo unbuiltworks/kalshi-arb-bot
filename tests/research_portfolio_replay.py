@@ -26,6 +26,7 @@ import pytest
 from research import portfolio_accum as PA
 from research import portfolio_gap as PG
 from research.portfolio_ledger import Ledger
+from research.post_add_delay import PostAddDelay
 from src import l5_btc5m_dynamic_inventory as DI
 from src import l5_btc5m_execution as X
 from src import l5_btc5m_winwin_seed as WW
@@ -92,7 +93,10 @@ def install(mp, arm, log):
     real = DI.engine
     # "<arm>+adds|comps|both": post-pair quotes of that class are capped at (side best bid - BEHIND_TICKS)
     arm, _, beh = arm.partition("+")
-    assert beh in ("", "adds", "comps", "both"), beh
+    assert beh in ("", "adds", "comps", "both", "delay4"), beh
+    gate = PostAddDelay(4) if beh == "delay4" else None
+    if gate is not None:
+        beh = ""
     st = {"ok": None, "peak": None, "led": Ledger(arm.split("@")[1]) if "@" in arm else None, "cycle": False}
     rp = log.repair = {"balanced_negative_decisions": 0, "no_upstream_proposal": {}, "activations": 0,
                        "charged_submissions": 0, "completed_cycles": 0, "min_required_spend": None,
@@ -190,6 +194,12 @@ def install(mp, arm, log):
                 why.append("REPRICE_NOT_FRESH")
             else:
                 fresh.append(o)
+        if gate is not None:
+            okd = gate.observe(float(t), qty)
+            rec["delay"] = {"eligible": okd, "since": gate.since, "withheld": 0 if okd else len(fresh)}
+            if not okd:           # only fresh quotes wait; resting orders, cancels and cutoffs are untouched
+                why += ["POST_ADD_DELAY"] * len(fresh)
+                fresh = []
         resting = [bid(o["side"], o["qty"], o["price"]) for o in kept]
         # ready: nothing is being withdrawn on this decision and nothing is outstanding beyond the resting orders
         ready = all(any((k["side"], _d(k["price"])) == x for k in kept) for x in own_set) \

@@ -291,3 +291,36 @@ within the controller's own one-tick hysteresis of the cap stays; prices below o
 | B + both behind | -7.5207 | -1.0833 | +0.1324 | 88 | 45 | 2.15 | -0.3950 |
 
 No arm beats stopping after the opening. The unmatched side lost in 89 of 90, 54 of 57 and 45 of 45 windows.
+
+## Timing corrections and the fixed 4 s post-add delay (#251 7930286834)
+
+**Timing, corrected** (`cycle_timing.py`). Book reach and first print are now separate events.
+- Campaign 8, 19 cycles: a recorded book reach in 16, print only in 3, neither in 0. Fill price equals the
+  limit in 19 of 19; no partial fills in the fixture (84 of 84 filled orders at full quantity).
+- Sum below 1.00: at book reach 6 of 16; at first print 17 of 19; at logged fill 9 of 19; at complement
+  placement 9 of 19.
+- Book reach to logged fill, the 16 with both: stayed below 2, improved to below 4, deteriorated 4, stayed at or
+  above 6. Below 1.00 is 6 of 16 before and 6 of 16 after: no aggregate improvement over the interval.
+- The 4.2 s median from book reach to logged fill is not a notification latency. The fixture has no exchange
+  fill timestamps, and its lane timestamps are never closer than 5.35 s apart (38 of 137 gaps are about 6 s):
+  they are loop times of a lane that acted about every 5.5 s.
+- Replay complement matching is bounded to the same unequal run; counts are unchanged (162 of 208 cycles send a
+  complement, 44 below 1.00). The 168.9 s maximum is a late send inside one long cycle.
+
+**Fixed 4 s post-add delay** (`research/post_add_delay.py`, 5 tests; arm `altB@0.04+delay4`; `delay4.py`,
+`delay4_239.json`). After a fill leaves holdings unequal, fresh quotes wait for the first decision at least 4 s
+later. Fills and exposure are booked immediately; resting orders, cancels, cutoffs and risk checks are untouched.
+One value, no sweep. Controls reproduce exactly. Modeled, at bid, 239 windows, simulated $0.04.
+
+| arm | settled sum | vs stop | vs B | both positive | unequal two-sided | unmatched side lost | worst |
+|---|---|---|---|---|---|---|---|
+| stop | -6.4374 | 0 | +1.2157 | 86 | 5 | 0 of 5 | -0.3950 |
+| B | -7.6531 | -1.2157 | 0 | 119 | 92 | 90 of 92 | -0.3950 |
+| B + 4 s delay | -7.4713 | -1.0339 | +0.1818 | 119 | 94 | 92 of 94 | -0.3950 |
+
+- Versus B: 24 windows better (+0.2405), 9 worse (-0.0587), 206 same; top 5 gains are 63% of the gain.
+- Versus stop: 51 better (+1.1972), 94 worse (-2.2311).
+- Waits served 217, none unserved; realised wait 5.0 to 9.9 s, median 7.6 s, because decisions sit on a 5 s grid.
+  334 fresh quotes withheld. Two windows that B completed end unequal with the delay; none the other way.
+- Fees are identical in all three arms (2.92): post-pair fills are maker fills.
+The delay does not make accumulation beat stopping.
