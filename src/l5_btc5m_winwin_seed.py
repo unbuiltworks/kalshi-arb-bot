@@ -3881,3 +3881,82 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
                                                         for b_ in (t_.get("breach") or [t_.get("why")])}),
                                        "requested": str(_q(open_qty()))}
     return [], tr
+
+
+PREPAIR_ACCUM_ENV = "L5_BTC5M_WW_PREPAIR_ACCUM"
+# Offline research assumptions, independent of any taker loss allowance.
+PREPAIR_INCREMENT_USD = D("0.04")
+PREPAIR_CLIP = D("0.12")
+PREPAIR_OFFSET = 6 * TICK
+
+
+def prepair_add(*, want, qty, cost, fills, pending, own, book, cfg, limits, cap_usd, t):
+    """Optional maker extension *after* the ordinary complement. No fill credit
+    for either leg. Budget is cumulative per side across reprices/restarts,
+    using the same ordered, fee-inclusive ledger rows as high_water().
+    This is additional risk, never a guarantee of a profitable reversal.
+    """
+    if os.getenv(PREPAIR_ACCUM_ENV) != "ON" or not wholepos_sizing_on():
+        return None, "OFF"
+    if (not two_sided(cfg) or opening_established(qty, cfg) or qty[UP] == qty[DOWN]
+            or _d(t) is None or not ZERO <= _d(t) < cfg["last_add_s"]
+            or phase_of(_d(t), cfg) not in (EARLY, MIDDLE)):
+        return None, "OUTSIDE_OPENING"
+    h, l = (UP, DOWN) if qty[UP] > qty[DOWN] else (DOWN, UP)
+    gap = qty[h] - qty[l]
+    if (pending or limits is None or _d(cap_usd) is None or not fills
+            or len(want) != 1 or want[0].get("kind") != "COMPLEMENT"
+            or want[0]["side"] != l or want[0].get("post_only") is not True
+            or want[0]["qty"] != gap):
+        return None, "NEED_FULL_COMPLEMENT"
+    if any(sum(q for side, q, _ in fills if side == s) != qty[s]
+           or sum(c for side, _, c in fills if side == s) != cost[s] for s in SIDES):
+        return None, "LEDGER_MISMATCH"
+    lots = [(q, c) for side, q, c in fills if side == h]
+    if not lots or any(q <= ZERO or c <= ZERO for q, c in lots):
+        return None, "UNKNOWN_COST"
+    fee, ceiling = cfg["maker_fee_per_share"], wholepos_ceiling()
+    bid, opposite = bid_of(h, book), ask_of(l, book)
+    if bid is None or ceiling is None or fee < ZERO:
+        return None, "NO_PRICE"
+    # Require the incremental lot to fit even at the visible opposite ask.
+    # A maker plan is still indicative, and no taker permission is implied.
+    px = _cent(min(bid - PREPAIR_OFFSET, min(c/q for q, c in lots) - fee - TICK,
+                   ceiling - opposite - 2*fee, ONE - pair_margin(_d(t), cfg)
+                   - want[0]["price"] - 2*fee))
+    if px < TICK:
+        return None, "NO_DISCOUNT"
+    remaining = PREPAIR_INCREMENT_USD - sum(c for _, c in lots[1:])
+    budget = open_worstcase_usd()
+    if budget is INVALID:
+        return None, "INVALID_OPEN_BUDGET"
+    if budget is not None:
+        remaining = min(remaining, budget + floor(qty, cost))
+    q = _q(min(PREPAIR_CLIP, accum_lot(cfg), gap, cfg["max_imbalance_shares"] - gap,
+               remaining / (px + fee)))
+    if q < max(cfg["min_qty"], venue_min_qty(cfg, book)):
+        return None, "BUDGET_EXHAUSTED"
+    add = dict(side=h, qty=q, price=px, kind="EXTEND", post_only=True,
+               phase=want[0]["phase"], state=want[0]["state"], prepair=True)
+    # No new heavy bid while replacing another one. A resting partial may
+    # only survive if its price and remaining size still qualify.
+    for side, rem, p in own:
+        w = add if side == h else want[0]
+        if side not in SIDES or rem <= ZERO or rem > w["qty"] or p != w["price"]:
+            return None, "RECONCILE_RESTING"
+    if len({s for s, _, _ in own}) != len(own):
+        return None, "MULTIPLE_RESTING"
+
+    def fits(orders):
+        legs = [(w["side"], w["qty"], w["price"], fee*w["qty"]) for w in orders]
+        risk = subset_risk(qty, cost, legs, limits)
+        return (sum(cost.values()) + sum(n*p+f for _, n, p, f in legs) <= _d(cap_usd)
+                and risk["ok"] and (budget is None or D(risk["worst"]["loss"]) <= budget)
+                and set_reserve_ok(qty=qty, cost=cost, pending=legs, fills=fills, cfg=cfg))
+
+    if not fits([want[0], add]):
+        return None, "SET_RISK"
+    ok, why = _wholepos_add_ok(qty=qty, cost=cost, pending=[], side=h, px=px,
+                               q=q, fee=fee, book=book, fits=fits, others=want,
+                               ceiling=ceiling, stale_s=wholepos_stale_s())
+    return (add if ok else None), why

@@ -11256,6 +11256,11 @@ class Btc5mExecutor:
                     #: COMPLETION PAYOFF (default OFF): seconds each own
                     #: resting order has rested, for the re-price dwell
                     _ekw["own_age"] = self._winwin_own_age(mine, now)
+                if (dcfg.get("engine") and os.getenv(WW.PREPAIR_ACCUM_ENV) == "ON"
+                        and not _TO().on() and os.getenv(WW_OPEN_TAKER_ENV) != "ON"
+                        and len(_mine_rest) == len(mine)):
+                    # Maker only. No extension while withdrawing a leg.
+                    _ekw["prepair"] = True
                 want, ptr = (DI.engine if dcfg.get("engine") else DI.propose)(
                     qty=st_["qty"], cost=st_["cost"], pending=_pend,
                     fills=st_["fills"],

@@ -549,7 +549,7 @@ def choose(cands, own, dcfg):
 
 
 def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=None, own=None, cap_usd=None,
-           prob_fn=None, fast_move=None, p_up=None, own_age=None, p_age_s=None):
+           prob_fn=None, fast_move=None, p_up=None, own_age=None, p_age_s=None, prepair=False):
     """(orders, trace): the single action list of the C6 integrated engine (see the block comment above).
     REST SCORING (param rest_scoring ON, default OFF): every resting own order is re-scored on each decision
     as HOLD vs CANCEL vs REPRICE, not by a blanket volatility rule. See `rest_value`. The move signal is the
@@ -701,6 +701,32 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
     # every admitted action, alone and together, passes the any-subset limits (both the C5 metric and the
     # separate floor/unmatched metric) and retention, over every fill combination incl. partial fills
     out = [picks[s] for s in SIDES if s in picks]
+    if (prepair and btr.get("initial_pair") == "PENDING" and not flat
+            and not gap_hit and t < dcfg["add_cutoff_s"]):
+        # Preserve the chosen complement. The extension may never win a
+        # single-leg fallback or displace a normal order.
+        extra, reason = WW.prepair_add(
+            want=out, qty=qty, cost=cost, fills=fills, pending=pending, own=own_l,
+            book=book, cfg=cfg, limits=limits, cap_usd=cap_usd, t=t)
+        audit = tr["prepair"] = {"reason": reason, "admitted": False}
+        if extra is not None:
+            light = out[0]
+            verdict = admit(qty=qty, cost=cost, fills=fills, book=book, fee=f,
+                            pending=[(light["side"], light["qty"], light["price"], light["qty"]*f)],
+                            side=extra["side"], price=extra["price"], q=extra["qty"],
+                            dcfg=dcfg, limits=limits, cap_usd=cap_usd, prob_fn=prob_fn)
+            ev, detail = action_ev(extra["side"], extra["price"], extra["qty"],
+                                   book, t, f, dcfg, prob_fn)
+            audit.update(detail, price=str(extra["price"]), qty=str(extra["qty"]),
+                         before=verdict["payoff_before"], after=verdict["payoff_after"])
+            if not verdict["ok"]:
+                audit["reason"] = verdict["why"]
+            elif ev is None or ev <= dcfg["ev_margin"] * extra["qty"]:
+                audit["reason"] = "FILL_ADJUSTED_EV"
+            else:
+                audit["admitted"] = True
+                extra.update(src="PREPAIR", ev=ev, atomic=True)
+                out.append(extra)
     sets = [out] + ([[o] for o in sorted(out, key=lambda o: -(o["ev"] or D("-9")))
                      if not o.get("atomic")] if len(out) > 1 else [])
     for ss in sets:
