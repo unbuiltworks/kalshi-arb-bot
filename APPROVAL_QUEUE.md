@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 17:45Z) — no approval item pending; export approved by owner; lane DISARMED
+- Watchdog 17:44Z: open_orders 0, no halt, all three registries OK.
+- Recorder 17:44Z: free 55.74 GB, calibration written 380314 rising, refused 0; raw parts 97, none deleted (17:38Z).
+- Calibration cap: 2.278 of 4 GiB used, growing about 27 MB/h measured over the last hour, so roughly 3 days to the cap at this rate.
+- Owner approved a one-time read-only export of public calibration data (no restart, deployment or config change). Not executable from the research environment (no SSH route); owner has Mac commands. Bucket l5-calib-export-tmp already holds a checksummed export for 12 Dec 19:00Z-13 Dec 15:00Z; download not yet done. Research environment network now allows t3.storageapi.dev (owner approved on the card).
+- Campaign 8 attribution from authenticated fills (1c700f2a1, analysis only): post-pair +0.1262 = 12 completed extra pairs +0.3152 locked, 7 unmatched adds -0.1890 (all lost); 3 one-sided openings -0.4510.
+- Regressions (relayed, not re-run here): 8a3994e32 vs bbeea31e1 and 757ab0d33 vs 8a3994e32 each show only the two simultaneous-opening tests failing intermittently under parallel runs; all other ids identical.
+- Owner's test-only patch integrated unchanged as 904756d38 (signed, verified; no src change vs 757ab0d33). Targeted suites 51 passed, 1 xfailed, serial and 4x parallel. Full regression vs 757ab0d33 running in a separate session; pending.
+- Next offline: download the 12-13 Dec export; fill-opportunity frequency for add-then-complete; same split on Campaign F.
+
 ## Update (2026-12-21 16:50Z) — ONE approval item: read-only copy of recorder calibration files; feature freeze; lane DISARMED
 - Watchdog 16:49Z: open_orders 0, no halt, all three registries OK.
 - Recorder 16:45Z: free 55.91 GB, calibration written 274964 rising, refused 0, 2.25 of 4 GiB cap used; raw parts 96, none deleted (16:38Z).
