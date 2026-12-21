@@ -1,0 +1,150 @@
+{
+ "default": {
+  "recovery": {
+   "net": "-12.111300",
+   "pos": 76,
+   "neg": 163,
+   "flat": 0,
+   "two_sided": [
+    197,
+    "-3.811300"
+   ],
+   "one_sided": [
+    42,
+    "-8.300000"
+   ],
+   "crossed": 155,
+   "fees": "3.01",
+   "worst": "-0.3000",
+   "floor_pos": 76
+  },
+  "all": {
+   "net": "-12.163900",
+   "pos": 82,
+   "neg": 157,
+   "flat": 0,
+   "two_sided": [
+    197,
+    "-3.104900"
+   ],
+   "one_sided": [
+    42,
+    "-9.059000"
+   ],
+   "crossed": 155,
+   "fees": "3.02",
+   "worst": "-0.3236",
+   "floor_pos": 82
+  },
+  "combined_minus_recovery": {
+   "differ": 69,
+   "better": [
+    36,
+    "0.818200"
+   ],
+   "worse": [
+    33,
+    "-0.870800"
+   ],
+   "net": "-0.052600"
+  },
+  "vs_backdated": {
+   "settled_changed": {
+    "recovery": 212,
+    "all": 213
+   },
+   "inventory_changed": {
+    "recovery": 218,
+    "all": 218
+   },
+   "net_delta": {
+    "recovery": "-1.590300",
+    "all": "-1.949400"
+   }
+  },
+  "recovery_crossed_combined_not": [],
+  "combined_crossed_recovery_not": []
+ },
+ "atbid": {
+  "recovery": {
+   "net": "-10.189100",
+   "pos": 83,
+   "neg": 156,
+   "flat": 0,
+   "two_sided": [
+    206,
+    "-2.724100"
+   ],
+   "one_sided": [
+    33,
+    "-7.465000"
+   ],
+   "crossed": 151,
+   "fees": "2.93",
+   "worst": "-0.395000",
+   "floor_pos": 82
+  },
+  "all": {
+   "net": "-9.783800",
+   "pos": 94,
+   "neg": 145,
+   "flat": 0,
+   "two_sided": [
+    206,
+    "-1.776400"
+   ],
+   "one_sided": [
+    33,
+    "-8.007400"
+   ],
+   "crossed": 150,
+   "fees": "2.90",
+   "worst": "-0.395000",
+   "floor_pos": 93
+  },
+  "combined_minus_recovery": {
+   "differ": 82,
+   "better": [
+    45,
+    "1.088800"
+   ],
+   "worse": [
+    37,
+    "-0.683500"
+   ],
+   "net": "0.405300"
+  },
+  "vs_backdated": {
+   "settled_changed": {
+    "recovery": 222,
+    "all": 227
+   },
+   "inventory_changed": {
+    "recovery": 231,
+    "all": 232
+   },
+   "net_delta": {
+    "recovery": "-2.343500",
+    "all": "-1.846300"
+   }
+  },
+  "recovery_crossed_combined_not": [
+   [
+    "2026-12-13-0925z",
+    "-0.050000",
+    "0.138400",
+    {
+     "UP": [
+      "0.62",
+      "0.264600"
+     ],
+     "DOWN": [
+      "0.62",
+      "0.2170"
+     ]
+    }
+   ]
+  ],
+  "combined_crossed_recovery_not": []
+ }
+}

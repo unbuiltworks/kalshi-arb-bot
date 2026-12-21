@@ -35,3 +35,8 @@ Combined minus recovery:
 
 What would make this usable: a parity check. Replaying 14 Dec (Campaign 8) and 20 Dec (Campaigns E/F) against
 our actual fills needs the public tape for those days, which is not in the bucket.
+
+## Superseded 2026-12-21
+
+`tape_replay_239.json` and `tape_replay_239_summary.json` moved the first quote of every window to t=0.
+Corrected outputs: `tape_replay_239_receipt.json`, `tape_replay_239_receipt_summary.json`. See `TRACE.md`.

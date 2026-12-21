@@ -29,8 +29,14 @@ OUT = []
 def test_window(tmp_path, monkeypatch, slug, opening, capsys):
     w = TAPE[slug]
     rows = [(float(t), b, a) for t, b, a in w["rows"]]
-    rows = [(0.0, rows[0][1], rows[0][2])] + [r for r in rows if r[0] > 0]
-    rec = {"slug": slug, "opening": opening, "winner": w["winner"]}
+    if os.environ.get("L5_TAPE_BACKDATE", "0") == "1":  # superseded: moved the first quote to t=0
+        rows = [(0.0, rows[0][1], rows[0][2])] + [r for r in rows if r[0] > 0]
+    rec0 = rows[0][0]  # actual first in-window receipt
+    if rec0 > 0 and os.environ.get("L5_TAPE_BACKDATE", "0") != "1":
+        # the simulator would otherwise serve the first row for every earlier instant: give it an explicit
+        # NO-BOOK row from t=0 until the first recorded receipt
+        rows = [(0.0, None, None)] + rows
+    rec = {"slug": slug, "opening": opening, "winner": w["winner"], "first_receipt_s": rec0}
     for arm in ("recovery", "all"):
         try:
             sim, seen = R.run(tmp_path, monkeypatch, rows, R.OPENINGS[opening], arm)
