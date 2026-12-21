@@ -222,3 +222,29 @@ holdings observed at decisions give 42 closed and 35 unfinished. 37 windows agre
 then reopens (1 closed, 1 unfinished). 35 + 7 = 42 closed; 39 - 4 = 35 unfinished.
 
 14 Dec data: the export bucket holds no 14 Dec object (152 keys scanned). Order alignment not started.
+
+## Campaign 8 orders against the recorded book (#251 7928985664; owner-approved export)
+
+`c8_fill_align.py`, `c8_fill_align_summary.json`. Export `recorder-export/20261214T0500Z_20261214T0800Z`:
+309,759 calib records, three hourly files, sha256 equal to the manifest and to the source files. Raw recorder
+data is private and not committed. All 24 windows have depth and trades.
+
+145 placements: 84 filled, 41 canceled, 20 rejected. 120 rested (5 crossed at placement).
+- Filled, resting (76): the recorded top of book reached our price by the logged fill time in 60 (THROUGH);
+  in 16 only a public print at or below our price did (TOUCH); neither in 0.
+- Replay fill rule on those 76: fills by the actual time 60, later in the window 12, never 4.
+- Canceled, resting (44): the rule would have filled 12 inside the upper-bound live interval; 32 not.
+  Cancel times are not in the fixture, so those 12 are an upper bound.
+- The lane logged a fill a median 3.8 s after the book reached the price (fixture fill times are lane-observed).
+- Rejected (20): the book reached the price within 1 s of placement in 18 (post-only would have crossed).
+
+05:50 and 06:00: every add and every complement was placed behind its side's best bid (adds 4, 2, 3 ticks;
+complements 6, 3, 2 ticks at 05:50) and filled when the market traded back through it. At complement
+placement the add price plus the light side's best bid was 0.96, 0.91, 0.96 (below 1.00).
+Filled resting orders across the campaign were a median 3 to 4 ticks behind the bid at placement; 9 of 76 at
+the bid.
+
+14 Dec was not more volatile than the replay days: mean 15 s mid move 0.061 vs 0.072 on 12-13 Dec.
+
+Not shown: that placing behind the bid is profitable (7 of 7 unmatched adds lost in this campaign); queue
+position; partial fills; the lane-to-recorder clock offset (1 s tolerance applied).
