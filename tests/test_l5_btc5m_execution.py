@@ -1132,7 +1132,12 @@ class TestIsolationOfTheModule:
                                   "positions", "account"}
         assert 'getattr(type(transport), "buying_power", None)' in src
         assert "cancel_all" not in src and "setattr(" not in src
-        assert src.count("getattr(self.transport") == 1      # reads `armed`
+        #: reads `armed`; and LOST-ACK RECOVERY (default off) looks up the
+        #: optional read-only `recent_activities` -- a seventh method, GET
+        #: only, reached solely from `_recover_uncertain`
+        assert src.count("getattr(self.transport") == 2
+        assert src.count('getattr(self.transport, "recent_activities", None)') == 1
+        assert src.count("recent_activities") == 1
 
     def test_the_transport_is_not_mutated(self, rig, armed):
         before = set(vars(rig.venue))

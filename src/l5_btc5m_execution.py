@@ -485,6 +485,55 @@ def _parse_utc(raw: Any) -> Optional[dt.datetime]:
     return _utc(got)
 
 
+#: LOST-ACK RECOVERY (exact "ON"; default OFF: one env read and `_locate`
+#: is unchanged). See `Btc5mExecutor._recover_uncertain`.
+UNCERTAIN_RECOVER_ENV = "L5_BTC5M_UNCERTAIN_RECOVER"
+UNCERTAIN_RECOVER_MAX_READS = 8
+#: the venue's insert time may precede our ledger clock by clock skew and
+#: follow it by the POST round trip; outside this it is not our order
+UNCERTAIN_RECOVER_EARLY_S = 5.0
+UNCERTAIN_RECOVER_LATE_S = 60.0
+_OUTCOME_WORDS = {"OUTCOME_SIDE_YES": "UP", "OUTCOME_SIDE_NO": "DOWN",
+                  "ORDER_INTENT_BUY_LONG": "UP", "ORDER_INTENT_BUY_SHORT": "DOWN"}
+
+
+def uncertain_recover_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get(UNCERTAIN_RECOVER_ENV) or "") == "ON"
+
+
+def uncertain_order_matches(row: Mapping[str, Any], made: dt.datetime,
+                            vid: str, got: Any) -> bool:
+    """Is the venue order `got` (read by exact id `vid`) the order this
+    id-less ledger row sent? Every field must be present, readable and
+    equal; a missing or unreadable field is a non-match."""
+    if not isinstance(got, Mapping) or str(got.get("id") or "") != str(vid):
+        return False
+    if got.get("marketSlug") != row.get("market"):
+        return False
+    side = _OUTCOME_WORDS.get(str(_first(got, ("outcomeSide", "intent")) or ""))
+    if side is None or side != row.get("side"):
+        return False
+    if str(got.get("action") or "ORDER_ACTION_BUY") != "ORDER_ACTION_BUY":
+        return False
+    qty, want_q = _dec(got.get("quantity")), _dec(row.get("qty"))
+    if qty is None or want_q is None or qty != want_q:
+        return False
+    px = got.get("price")
+    own = venue_own_avg_price(side, px.get("value") if isinstance(px, Mapping) else px)
+    want_p = _dec(row.get("price"))
+    if own is None or want_p is None or own != want_p:
+        return False
+    pdi = got.get("participateDontInitiate")
+    if not isinstance(pdi, bool) or pdi != (row.get("post_only") is not False):
+        return False
+    t = _parse_utc(_first(got, ("insertTime", "createTime")))
+    if t is None:
+        return False
+    d = (t - made).total_seconds()
+    return -UNCERTAIN_RECOVER_EARLY_S <= d <= UNCERTAIN_RECOVER_LATE_S
+
+
 def _first(row: Mapping[str, Any], keys) -> Any:
     for k in keys:
         if row.get(k) is not None:
@@ -5142,6 +5191,84 @@ class Btc5mExecutor:
                 if vid:
                     self._ledger["orders"][coid]["venue_order_id"] = str(vid)
                 return
+        if uncertain_recover_on():
+            self._recover_uncertain(coid, rows)
+
+    def _recover_uncertain(self, coid: str, open_rows: Any) -> None:
+        """LOST-ACK RECOVERY (UNCERTAIN_RECOVER_ENV exactly ON; default off).
+
+        Reads only. The venue takes and echoes no client order id, so the
+        order is identified by its attributes: candidates are venue order
+        ids in this market (the open list, and OUR side of recent trade
+        activity) that no ledger row owns; each is read by exact id and
+        must equal the uncertain row in market, outcome side, price,
+        quantity, post-only flag and insert time. The venue id is recorded
+        ONLY when exactly one candidate matches and no other id-less row
+        shares those attributes; fills are then booked by the ordinary
+        exact-id read. Anything else leaves the row, the halt and the
+        reservation exactly as they were. Never submits or cancels."""
+        row = self._ledger["orders"][coid]
+        note: Dict[str, Any] = {"candidates": 0, "matched": 0, "why": None}
+        try:
+            key = (row["market"], row["side"], D(row["price"]), D(row["qty"]))
+            twins = [c for c, r in self._ledger["orders"].items()
+                     if c != coid and not r.get("venue_order_id")
+                     and r.get("state") in OPEN
+                     and (r["market"], r["side"], D(r["price"]),
+                          D(r["qty"])) == key]
+            made = _parse_utc(row.get("created_at"))
+            if twins:
+                note["why"] = "TWIN_ROW"
+            elif made is None:
+                note["why"] = "NO_SEND_TIME"
+            else:
+                owned = {r.get("venue_order_id")
+                         for r in self._ledger["orders"].values()}
+                cand: List[str] = []
+                for o in open_rows if isinstance(open_rows, (list, tuple)) else ():
+                    if isinstance(o, Mapping) and o.get("marketSlug") == row["market"]:
+                        cand.append(str(_first(o, ("id", "order_id", "orderId")) or ""))
+                fn = getattr(self.transport, "recent_activities", None)
+                if not callable(fn):
+                    note["why"] = "NO_ACTIVITY_READ"
+                    raise LookupError
+                acts = fn(row["market"])
+                if not isinstance(acts, (list, tuple)):
+                    note["why"] = "ACTIVITY_UNREADABLE"
+                    raise LookupError
+                for a in acts:
+                    tr = a.get("trade") if isinstance(a, Mapping) else None
+                    if not isinstance(tr, Mapping) or tr.get("marketSlug") != row["market"]:
+                        continue
+                    agg = tr.get("isAggressor")
+                    ex = tr.get("aggressorExecution" if agg is True else
+                                "passiveExecution" if agg is False else "")
+                    od = ex.get("order") if isinstance(ex, Mapping) else None
+                    vid = (od.get("id") if isinstance(od, Mapping) else od) or (
+                        ex.get("orderId") if isinstance(ex, Mapping) else None)
+                    if vid:
+                        cand.append(str(vid))
+                cand = sorted({v for v in cand if v and v not in owned})
+                note["candidates"] = len(cand)
+                if len(cand) > UNCERTAIN_RECOVER_MAX_READS:
+                    note["why"] = "TOO_MANY_CANDIDATES"
+                    raise LookupError
+                hits = []
+                for vid in cand:
+                    got = self.transport.order(vid)
+                    if uncertain_order_matches(row, made, vid, got):
+                        hits.append(vid)
+                note["matched"] = len(hits)
+                if len(hits) == 1:
+                    row["venue_order_id"] = hits[0]
+                    row["recovered_by"] = "ATTRIBUTE_MATCH"
+                else:
+                    note["why"] = "NO_MATCH" if not hits else "AMBIGUOUS"
+        except LookupError:
+            pass
+        except Exception as exc:                               # noqa: BLE001
+            note["why"] = "ERROR:%s" % type(exc).__name__
+        row["recover_note"] = note
 
     def poll(self) -> Dict[str, Any]:
         """Read every one of OUR open orders and book new fills."""

@@ -1215,6 +1215,16 @@ class PmusTransport:
             return r.get("orders") or r.get("openOrders") or []
         return r or []
 
+    def recent_activities(self, market_slug: str) -> List[dict]:
+        """The newest TRADE activities of this account in one market: one
+        page, GET only. Used solely to find the venue id of an order whose
+        submit went unanswered (never to book a fill)."""
+        from urllib.parse import quote
+        r = self._get("/v1/portfolio/activities?marketSlug=%s"
+                      "&types=ACTIVITY_TYPE_TRADE" % quote(str(market_slug), safe="")) or {}
+        rows = r.get("activities") if isinstance(r, Mapping) else None
+        return [dict(x) for x in rows or [] if isinstance(x, Mapping)]
+
     # ------------------------------------------------------------ preflight
 
     def preflight(self, *, expect_account: Optional[str] = None,
