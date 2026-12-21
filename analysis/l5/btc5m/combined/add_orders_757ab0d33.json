@@ -1,0 +1,2968 @@
+[
+ {
+  "path": "late_reversal",
+  "opening": "atbid",
+  "cross_t": null,
+  "cross_timing": "none",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 12.1,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 12.0
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.41",
+    "qty": "0.50",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 210.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.19",
+    "qty": "0.12",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 35.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.10",
+    "qty": "0.12",
+    "t": 35.0,
+    "s_left": 265.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 65.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.02",
+    "qty": "0.12",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 125.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 215.0,
+    "s_left": 85.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 220.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 225.0,
+    "s_left": 75.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 230.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 235.0,
+    "s_left": 65.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 240.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 245.0,
+    "s_left": 55.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 250.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 255.0,
+    "s_left": 45.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 260.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 265.0,
+    "s_left": 35.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.2450"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "add:LIGHT_ABOVE_CAP:no_cross": {
+    "UP": [
+     "0.24",
+     "0.0348"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.74",
+    "0.2798"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.2450"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "fees": "0",
+  "d_up": "0.2052",
+  "d_down": "-0.0348",
+  "d_outlay": "0.0348"
+ },
+ {
+  "path": "late_reversal",
+  "opening": "default",
+  "cross_t": null,
+  "cross_timing": "none",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 150.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.45",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 12.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.19",
+    "qty": "0.12",
+    "t": 15.0,
+    "s_left": 285.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 35.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.10",
+    "qty": "0.12",
+    "t": 35.0,
+    "s_left": 265.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 65.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.02",
+    "qty": "0.12",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 125.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.42",
+    "qty": "0.74",
+    "t": 155.0,
+    "s_left": 145.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 210.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 215.0,
+    "s_left": 85.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 220.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 225.0,
+    "s_left": 75.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 230.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 235.0,
+    "s_left": 65.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 240.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 245.0,
+    "s_left": 55.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 250.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 255.0,
+    "s_left": 45.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 260.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.74",
+    "t": 265.0,
+    "s_left": 35.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.2250"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "add:LIGHT_ABOVE_CAP:no_cross": {
+    "UP": [
+     "0.24",
+     "0.0348"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.74",
+    "0.2598"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.2250"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "fees": "0",
+  "d_up": "0.2052",
+  "d_down": "-0.0348",
+  "d_outlay": "0.0348"
+ },
+ {
+  "path": "no_reversal",
+  "opening": "atbid",
+  "cross_t": null,
+  "cross_timing": "none",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 12.1,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 12.0
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.41",
+    "qty": "0.50",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 210.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.19",
+    "qty": "0.12",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 35.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.10",
+    "qty": "0.12",
+    "t": 35.0,
+    "s_left": 265.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 65.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.02",
+    "qty": "0.12",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 95.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.60",
+    "qty": "0.74",
+    "t": 215.0,
+    "s_left": 85.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.2450"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "add:LIGHT_ABOVE_CAP:no_cross": {
+    "UP": [
+     "0.24",
+     "0.0348"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.74",
+    "0.2798"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.2450"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "fees": "0",
+  "d_up": "0.2052",
+  "d_down": "-0.0348",
+  "d_outlay": "0.0348"
+ },
+ {
+  "path": "no_reversal",
+  "opening": "default",
+  "cross_t": null,
+  "cross_timing": "none",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 210.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.45",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 12.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.19",
+    "qty": "0.12",
+    "t": 15.0,
+    "s_left": 285.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 35.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.10",
+    "qty": "0.12",
+    "t": 35.0,
+    "s_left": 265.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 65.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.02",
+    "qty": "0.12",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 95.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.62",
+    "qty": "0.74",
+    "t": 215.0,
+    "s_left": 85.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.2250"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "add:LIGHT_ABOVE_CAP:no_cross": {
+    "UP": [
+     "0.24",
+     "0.0348"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.74",
+    "0.2598"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.2250"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "fees": "0",
+  "d_up": "0.2052",
+  "d_down": "-0.0348",
+  "d_outlay": "0.0348"
+ },
+ {
+  "path": "partial_reversal",
+  "opening": "atbid",
+  "cross_t": 95.0,
+  "cross_timing": "timely",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 12.1,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 300.0,
+    "through_t": 12.0
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.41",
+    "qty": "0.50",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 95.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.19",
+    "qty": "0.12",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 300.0,
+    "through_t": 35.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.10",
+    "qty": "0.12",
+    "t": 35.0,
+    "s_left": 265.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 65.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.18",
+    "qty": "0.09",
+    "t": 70.0,
+    "s_left": 230.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LOSS_ABOVE_MAX",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 95.0,
+    "through_t": null
+   },
+   {
+    "role": "crossing",
+    "side": "DOWN",
+    "px": "0.56",
+    "qty": "0.62",
+    "t": 95.0,
+    "s_left": 205.0,
+    "filled": "0.62",
+    "class": "due_other",
+    "reason": null,
+    "proposal": null,
+    "phase": "cross",
+    "rest_until": 300.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.2450"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "add:LIGHT_ABOVE_CAP:pre_cross": {
+    "UP": [
+     "0.12",
+     "0.0228"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "crossing": {
+    "UP": [
+     "0",
+     "0"
+    ],
+    "DOWN": [
+     "0.62",
+     "0.3472"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.62",
+    "0.2678"
+   ],
+   "DOWN": [
+    "0.62",
+    "0.3472"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.2450"
+   ],
+   "DOWN": [
+    "0.50",
+    "0.2800"
+   ]
+  },
+  "fees": "0.02",
+  "d_up": "0.0300",
+  "d_down": "0.0300",
+  "d_outlay": "0.0900"
+ },
+ {
+  "path": "partial_reversal",
+  "opening": "default",
+  "cross_t": 65.0,
+  "cross_timing": "timely",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 65.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.45",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 300.0,
+    "through_t": 12.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.19",
+    "qty": "0.12",
+    "t": 15.0,
+    "s_left": 285.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 300.0,
+    "through_t": 35.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.10",
+    "qty": "0.12",
+    "t": 35.0,
+    "s_left": 265.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 65.0,
+    "through_t": null
+   },
+   {
+    "role": "crossing",
+    "side": "DOWN",
+    "px": "0.61",
+    "qty": "0.62",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0.62",
+    "class": "due_other",
+    "reason": null,
+    "proposal": null,
+    "phase": "cross",
+    "rest_until": 300.0,
+    "through_t": 95.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.36",
+    "qty": "0.12",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0",
+    "class": "due_other",
+    "reason": null,
+    "proposal": null,
+    "phase": "cross",
+    "rest_until": 210.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.2250"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "add:LIGHT_ABOVE_CAP:pre_cross": {
+    "UP": [
+     "0.12",
+     "0.0228"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "crossing": {
+    "UP": [
+     "0",
+     "0"
+    ],
+    "DOWN": [
+     "0.62",
+     "0.3782"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.62",
+    "0.2478"
+   ],
+   "DOWN": [
+    "0.62",
+    "0.3782"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.2250"
+   ],
+   "DOWN": [
+    "0.50",
+    "0.3050"
+   ]
+  },
+  "fees": "0.02",
+  "d_up": "0.0240",
+  "d_down": "0.0240",
+  "d_outlay": "0.0960"
+ },
+ {
+  "path": "recorded_1500",
+  "opening": "atbid",
+  "cross_t": null,
+  "cross_timing": "none",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.5900",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.3900",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.6200",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 15.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.3600",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 15.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.6600",
+    "qty": "0.50",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 23.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.3200",
+    "qty": "0.50",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.59",
+    "qty": "0.50",
+    "t": 30.0,
+    "s_left": 270.0,
+    "filled": "0.50",
+    "class": "wait_ok",
+    "reason": null,
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 30.78
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.25",
+    "qty": "0.12",
+    "t": 30.0,
+    "s_left": 270.0,
+    "filled": "0",
+    "class": "wait_ok",
+    "reason": null,
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 31.1,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.19",
+    "qty": "0.05",
+    "t": 40.0,
+    "s_left": 260.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 80.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.24",
+    "qty": "0.05",
+    "t": 40.0,
+    "s_left": 260.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 80.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.2700",
+    "qty": "0.08",
+    "t": 85.0,
+    "s_left": 215.0,
+    "filled": "0.08",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 95.52
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.73",
+    "qty": "0.08",
+    "t": 96.1,
+    "s_left": 203.9,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 270.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.0100",
+    "qty": "0.09",
+    "t": 205.0,
+    "s_left": 95.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 210.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.160000"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "light_maker": {
+    "UP": [
+     "0",
+     "0"
+    ],
+    "DOWN": [
+     "0.58",
+     "0.316600"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.50",
+    "0.160000"
+   ],
+   "DOWN": [
+    "0.58",
+    "0.316600"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.160000"
+   ],
+   "DOWN": [
+    "0.58",
+    "0.316600"
+   ]
+  },
+  "fees": "0",
+  "d_up": "0.000000",
+  "d_down": "0.000000",
+  "d_outlay": "0.000000"
+ },
+ {
+  "path": "recorded_1500",
+  "opening": "default",
+  "cross_t": null,
+  "cross_timing": "none",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.54",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 57.75
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.35",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 16.27
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.27",
+    "qty": "0.12",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0",
+    "class": "wait_ok",
+    "reason": null,
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 25.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.25",
+    "qty": "0.12",
+    "t": 30.0,
+    "s_left": 270.0,
+    "filled": "0",
+    "class": "wait_ok",
+    "reason": null,
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 35.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.24",
+    "qty": "0.05",
+    "t": 40.0,
+    "s_left": 260.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 80.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.29",
+    "qty": "0.05",
+    "t": 40.0,
+    "s_left": 260.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 80.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.2200",
+    "qty": "0.05",
+    "t": 85.0,
+    "s_left": 215.0,
+    "filled": "0.05",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 110.26
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.2700",
+    "qty": "0.05",
+    "t": 85.0,
+    "s_left": 215.0,
+    "filled": "0.05",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 95.52
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.75",
+    "qty": "0.10",
+    "t": 100.0,
+    "s_left": 200.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 165.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.0600",
+    "qty": "0.05",
+    "t": 150.0,
+    "s_left": 150.0,
+    "filled": "0.05",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 162.01
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.81",
+    "qty": "0.15",
+    "t": 170.0,
+    "s_left": 130.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.1750"
+    ],
+    "DOWN": [
+     "0.50",
+     "0.2700"
+    ]
+   },
+   "light_maker": {
+    "UP": [
+     "0",
+     "0"
+    ],
+    "DOWN": [
+     "0.15",
+     "0.027500"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.50",
+    "0.1750"
+   ],
+   "DOWN": [
+    "0.65",
+    "0.297500"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.1750"
+   ],
+   "DOWN": [
+    "0.65",
+    "0.297500"
+   ]
+  },
+  "fees": "0",
+  "d_up": "0.000000",
+  "d_down": "0.000000",
+  "d_outlay": "0.000000"
+ },
+ {
+  "path": "recorded_1515",
+  "opening": "atbid",
+  "cross_t": null,
+  "cross_timing": "none",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.2900",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.6900",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.2900",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 15.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.6900",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 15.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.2900",
+    "qty": "0.50",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 25.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.6900",
+    "qty": "0.50",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 25.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.2900",
+    "qty": "0.50",
+    "t": 30.0,
+    "s_left": 270.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 32.48
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.6900",
+    "qty": "0.50",
+    "t": 30.0,
+    "s_left": 270.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 32.5,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.15",
+    "qty": "0.12",
+    "t": 40.0,
+    "s_left": 260.0,
+    "filled": "0",
+    "class": "wait_blocked",
+    "reason": "LOSS_ABOVE_MAX",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 50.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "UP",
+    "px": "0.62",
+    "qty": "0.50",
+    "t": 40.0,
+    "s_left": 260.0,
+    "filled": "0",
+    "class": "wait_blocked",
+    "reason": "LOSS_ABOVE_MAX",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 210.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.10",
+    "qty": "0.12",
+    "t": 55.0,
+    "s_left": 245.0,
+    "filled": "0",
+    "class": "wait_blocked",
+    "reason": "PAIR_ABOVE_CEILING_ALL_IN",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 65.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.04",
+    "qty": "0.12",
+    "t": 70.0,
+    "s_left": 230.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 75.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.05",
+    "qty": "0.12",
+    "t": 80.0,
+    "s_left": 220.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 90.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.05",
+    "qty": "0.12",
+    "t": 95.0,
+    "s_left": 205.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 100.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.08",
+    "qty": "0.12",
+    "t": 105.0,
+    "s_left": 195.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "PAIR_ABOVE_CEILING_ALL_IN",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 110.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.06",
+    "qty": "0.12",
+    "t": 115.0,
+    "s_left": 185.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 120.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "UP",
+    "px": "0.69",
+    "qty": "0.50",
+    "t": 215.0,
+    "s_left": 85.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0",
+     "0"
+    ],
+    "DOWN": [
+     "0.50",
+     "0.145000"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0",
+    "0"
+   ],
+   "DOWN": [
+    "0.50",
+    "0.145000"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0",
+    "0"
+   ],
+   "DOWN": [
+    "0.50",
+    "0.145000"
+   ]
+  },
+  "fees": "0",
+  "d_up": "0.000000",
+  "d_down": "0.000000",
+  "d_outlay": "0.000000"
+ },
+ {
+  "path": "recorded_1515",
+  "opening": "default",
+  "cross_t": null,
+  "cross_timing": "none",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.24",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 38.38
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.65",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 210.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.15",
+    "qty": "0.12",
+    "t": 40.0,
+    "s_left": 260.0,
+    "filled": "0",
+    "class": "wait_ok",
+    "reason": null,
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 50.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.10",
+    "qty": "0.12",
+    "t": 55.0,
+    "s_left": 245.0,
+    "filled": "0",
+    "class": "wait_blocked",
+    "reason": "LOSS_ABOVE_MAX",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 65.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.04",
+    "qty": "0.12",
+    "t": 70.0,
+    "s_left": 230.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LOSS_ABOVE_MAX",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 75.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.05",
+    "qty": "0.12",
+    "t": 80.0,
+    "s_left": 220.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "PAIR_ABOVE_CEILING_ALL_IN",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 90.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.05",
+    "qty": "0.12",
+    "t": 95.0,
+    "s_left": 205.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "PAIR_ABOVE_CEILING_ALL_IN",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 100.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.08",
+    "qty": "0.12",
+    "t": 105.0,
+    "s_left": 195.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LOSS_ABOVE_MAX",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 110.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "DOWN",
+    "px": "0.06",
+    "qty": "0.12",
+    "t": 115.0,
+    "s_left": 185.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LOSS_ABOVE_MAX",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 120.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "UP",
+    "px": "0.74",
+    "qty": "0.50",
+    "t": 215.0,
+    "s_left": 85.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0",
+     "0"
+    ],
+    "DOWN": [
+     "0.50",
+     "0.1200"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0",
+    "0"
+   ],
+   "DOWN": [
+    "0.50",
+    "0.1200"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0",
+    "0"
+   ],
+   "DOWN": [
+    "0.50",
+    "0.1200"
+   ]
+  },
+  "fees": "0",
+  "d_up": "0.0000",
+  "d_down": "0.0000",
+  "d_outlay": "0.0000"
+ },
+ {
+  "path": "recorded_1520",
+  "opening": "atbid",
+  "cross_t": null,
+  "cross_timing": "none",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.5200",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.4600",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.5200",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 12.3,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.4600",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 12.22
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.50",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0",
+    "class": "wait_blocked",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 210.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.22",
+    "qty": "0.12",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0",
+    "class": "wait_blocked",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 30.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.14",
+    "qty": "0.12",
+    "t": 35.0,
+    "s_left": 265.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 40.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.11",
+    "qty": "0.12",
+    "t": 45.0,
+    "s_left": 255.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 60.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.05",
+    "qty": "0.12",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 75.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.02",
+    "qty": "0.12",
+    "t": 80.0,
+    "s_left": 220.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 85.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.03",
+    "qty": "0.12",
+    "t": 90.0,
+    "s_left": 210.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 100.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.52",
+    "qty": "0.50",
+    "t": 215.0,
+    "s_left": 85.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.230000"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.50",
+    "0.230000"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.230000"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "fees": "0",
+  "d_up": "0.000000",
+  "d_down": "0.000000",
+  "d_outlay": "0.000000"
+ },
+ {
+  "path": "recorded_1520",
+  "opening": "default",
+  "cross_t": null,
+  "cross_timing": "none",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.47",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 210.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.42",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 300.0,
+    "through_t": 12.22
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.26",
+    "qty": "0.12",
+    "t": 15.0,
+    "s_left": 285.0,
+    "filled": "0",
+    "class": "wait_blocked",
+    "reason": "LOSS_ABOVE_MAX",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 20.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.22",
+    "qty": "0.12",
+    "t": 25.0,
+    "s_left": 275.0,
+    "filled": "0",
+    "class": "wait_blocked",
+    "reason": "PAIR_ABOVE_CEILING_ALL_IN",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 30.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.14",
+    "qty": "0.12",
+    "t": 35.0,
+    "s_left": 265.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 40.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.11",
+    "qty": "0.12",
+    "t": 45.0,
+    "s_left": 255.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 60.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.05",
+    "qty": "0.12",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 75.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.02",
+    "qty": "0.12",
+    "t": 80.0,
+    "s_left": 220.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 85.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.03",
+    "qty": "0.12",
+    "t": 90.0,
+    "s_left": 210.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": null,
+    "rest_until": 100.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.56",
+    "qty": "0.50",
+    "t": 215.0,
+    "s_left": 85.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": null,
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.2100"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.50",
+    "0.2100"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.2100"
+   ],
+   "DOWN": [
+    "0",
+    "0"
+   ]
+  },
+  "fees": "0",
+  "d_up": "0.0000",
+  "d_down": "0.0000",
+  "d_outlay": "0.0000"
+ },
+ {
+  "path": "reversal",
+  "opening": "atbid",
+  "cross_t": 65.0,
+  "cross_timing": "timely",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 5.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 12.1,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.49",
+    "qty": "0.50",
+    "t": 10.0,
+    "s_left": 290.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 300.0,
+    "through_t": 12.0
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.41",
+    "qty": "0.50",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 65.0,
+    "through_t": null
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.19",
+    "qty": "0.12",
+    "t": 20.0,
+    "s_left": 280.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 300.0,
+    "through_t": 35.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.10",
+    "qty": "0.12",
+    "t": 35.0,
+    "s_left": 265.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 65.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.39",
+    "qty": "0.06",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0.06",
+    "class": "due_other",
+    "reason": null,
+    "proposal": null,
+    "phase": "cross",
+    "rest_until": 300.0,
+    "through_t": 95.0
+   },
+   {
+    "role": "crossing",
+    "side": "DOWN",
+    "px": "0.46",
+    "qty": "0.62",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0.62",
+    "class": "due_other",
+    "reason": null,
+    "proposal": null,
+    "phase": "cross",
+    "rest_until": 300.0,
+    "through_t": 95.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.61",
+    "qty": "0.06",
+    "t": 95.0,
+    "s_left": 205.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "post_cross",
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.2450"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "add:LIGHT_ABOVE_CAP:pre_cross": {
+    "UP": [
+     "0.12",
+     "0.0228"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "light_maker": {
+    "UP": [
+     "0",
+     "0"
+    ],
+    "DOWN": [
+     "0.06",
+     "0.0234"
+    ]
+   },
+   "crossing": {
+    "UP": [
+     "0",
+     "0"
+    ],
+    "DOWN": [
+     "0.62",
+     "0.2852"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.62",
+    "0.2678"
+   ],
+   "DOWN": [
+    "0.68",
+    "0.3086"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.2450"
+   ],
+   "DOWN": [
+    "0.50",
+    "0.2300"
+   ]
+  },
+  "fees": "0.02",
+  "d_up": "0.0186",
+  "d_down": "0.0786",
+  "d_outlay": "0.1014"
+ },
+ {
+  "path": "reversal",
+  "opening": "default",
+  "cross_t": 65.0,
+  "cross_timing": "timely",
+  "orders": [
+   {
+    "role": "opening",
+    "side": "DOWN",
+    "px": "0.44",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 65.0,
+    "through_t": null
+   },
+   {
+    "role": "opening",
+    "side": "UP",
+    "px": "0.45",
+    "qty": "0.50",
+    "t": 0.0,
+    "s_left": 300.0,
+    "filled": "0.50",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "pre_cross",
+    "rest_until": 300.0,
+    "through_t": 12.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.19",
+    "qty": "0.12",
+    "t": 15.0,
+    "s_left": 285.0,
+    "filled": "0.12",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 300.0,
+    "through_t": 35.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.10",
+    "qty": "0.12",
+    "t": 35.0,
+    "s_left": 265.0,
+    "filled": "0",
+    "class": "due_price_cap",
+    "reason": "LIGHT_ABOVE_CAP",
+    "proposal": "INDICATIVE_MAKER_COMPLETION",
+    "phase": "pre_cross",
+    "rest_until": 65.0,
+    "through_t": null
+   },
+   {
+    "role": "light_maker",
+    "side": "DOWN",
+    "px": "0.43",
+    "qty": "0.07",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0.07",
+    "class": "due_other",
+    "reason": null,
+    "proposal": null,
+    "phase": "cross",
+    "rest_until": 300.0,
+    "through_t": 95.0
+   },
+   {
+    "role": "crossing",
+    "side": "DOWN",
+    "px": "0.46",
+    "qty": "0.62",
+    "t": 65.0,
+    "s_left": 235.0,
+    "filled": "0.62",
+    "class": "due_other",
+    "reason": null,
+    "proposal": null,
+    "phase": "cross",
+    "rest_until": 300.0,
+    "through_t": 95.0
+   },
+   {
+    "role": "add",
+    "side": "UP",
+    "px": "0.57",
+    "qty": "0.07",
+    "t": 95.0,
+    "s_left": 205.0,
+    "filled": "0",
+    "class": "unclassified",
+    "reason": null,
+    "proposal": null,
+    "phase": "post_cross",
+    "rest_until": 270.0,
+    "through_t": null
+   }
+  ],
+  "inventory_by_source": {
+   "opening": {
+    "UP": [
+     "0.50",
+     "0.2250"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "add:LIGHT_ABOVE_CAP:pre_cross": {
+    "UP": [
+     "0.12",
+     "0.0228"
+    ],
+    "DOWN": [
+     "0",
+     "0"
+    ]
+   },
+   "light_maker": {
+    "UP": [
+     "0",
+     "0"
+    ],
+    "DOWN": [
+     "0.07",
+     "0.0301"
+    ]
+   },
+   "crossing": {
+    "UP": [
+     "0",
+     "0"
+    ],
+    "DOWN": [
+     "0.62",
+     "0.2852"
+    ]
+   }
+  },
+  "final_inv": {
+   "UP": [
+    "0.62",
+    "0.2478"
+   ],
+   "DOWN": [
+    "0.69",
+    "0.3153"
+   ]
+  },
+  "recovery_inv": {
+   "UP": [
+    "0.50",
+    "0.2250"
+   ],
+   "DOWN": [
+    "0.50",
+    "0.2300"
+   ]
+  },
+  "fees": "0.02",
+  "d_up": "0.0119",
+  "d_down": "0.0819",
+  "d_outlay": "0.1081"
+ }
+]
