@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-21 04:45Z) — recorder restore package awaiting owner approval; lane DISARMED
+- Watchdog 04:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
+- PENDING OWNER APPROVAL (recorder only, not trading): set PMUS_BTC5M_CALIB_MAX_BYTES=4294967296 on pmus-ws-evidence-recorder. This redeploys the same SHA 0622700a0. About +2.15 GB, ~1.3 days at 1.67 GB/day; the 5 GiB free-space floor is kept. Package: #251 comment 7901130232.
+- C8 trace validation: reproducible (24 windows x 4 runs identical), but the replay does not reproduce historical economics (-2.21 floor vs +0.97 settled). The three-window divergence points to fill modelling. Further simulator tuning was stopped by owner direction.
+- Full regression still pending (disk).
+
 ## Update (2026-12-21 03:45Z) — C8 audit work; lane DISARMED
 - Watchdog 03:44Z: open_orders 0, no halt, all registries OK. No live action, deployment or limit change.
 - Signed test-only research commits:
