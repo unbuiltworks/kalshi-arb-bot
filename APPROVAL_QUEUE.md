@@ -1,7 +1,7 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
 ## Update (2026-12-22 13:01Z) — journal loading fix ready, not deployed
-- 6f9e293962a26c4eb57a4623c90132339efad9df (signed; branch dev/l5-publisher-journal-stream-1797944400; parent c1b19c264).
+- SUPERSEDED by bdba9630f1cbef30c36d7df6271f292e1966fa47 (atomic tail repair + benchmark; old peak 1,570 MB vs new 61 MB on a 286 MB input). Was 6f9e29396 (signed; branch dev/l5-publisher-journal-stream-1797944400; parent c1b19c264).
 - 496 related tests pass; full regression vs parent requested from the regression session.
 - OPEN, owner: approve deploying l5-pmus-live on this exact SHA, paused, after regression parity. Until then no BTC5m campaign can pass its headroom check.
 
