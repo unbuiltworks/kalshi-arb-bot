@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 00:35Z) — no approval item pending; nothing deployed; lane DISARMED
+- Owner patches applied unchanged on isolated signed research branches (diff checksums match the posted ones):
+  - BTC5m finish-gap: 9141487bd on research/l5-btc5m-finish-gap-1797898200 (parent 5e13a8e2c). New tests 15 of 15; seven related suites 341 passed, 1 xfailed on both trees. Full regression running in a separate session; parity not yet confirmed.
+  - Sports account audit: 63deb4f3f on research/sports-audit-integrity-1797898300 (parent a6d32227b). New tests 11 of 11; 60 sports files serial 1663 passed, 1 failed vs base 1652 passed, 1 failed, same id.
+    - With exactly 3 parallel workers two loop-liveness tests fail on the patch only; cause not identified (ordering sensitivity is my inference).
+- Not started: Dec 16 Patient reconstruction, C8 / Campaign F economics reconciliation, bounded validation proposal (#251 7930704226, 7930941081).
+
 ## Update (2026-12-21 23:45Z) — no approval item pending; no live proposal advanced; lane DISARMED
 - Watchdog 23:44Z: open_orders 0, no halt, all three registries OK.
 - Recorder 23:43Z (deployment e0897fd9 on 56b4d5c9f): free 56.6 GB, calibration 2.273 GiB of 4 GiB, written 96493 since the 22:53Z restart and rising, refused 0.
