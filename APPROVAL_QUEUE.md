@@ -1,5 +1,9 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 06:41Z) — cccd66662 full regression clean
+- 30923 passed; failing ids identical to the 43 known. Venue verification also done (11 of 11).
+- OPEN, owner: start time for the 12-window test, then exact-SHA live approval. Nothing staged or armed.
+
 ## Update (2026-12-22 06:37Z) — venue verification done, 11 of 11 windows pass
 - Read-only recovery run approved and CONSUMED (one run, exited, start command restored). All required fields stated on filled, cancelled and rejected orders.
 - 7b9786fe7 full regression: no failures outside the 43 known. cccd66662 outstanding.
