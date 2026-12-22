@@ -163,3 +163,25 @@ Fields in recorded single-order lookups:
 "Unknown" means the saved copy left the field out, not that the venue does. The live order stream carries all of these
 fields today, but it is a different feed. The five position rows parse under the strict reader; the position list's
 end-of-list flag was seen on 2026-09-25 and 2026-12-07, both times on an empty list.
+
+## 8. Venue verification, 2026-12-22 06:33-06:36Z (supersedes the unknowns in section 7)
+
+One owner-approved run of the read-only recovery service at `67f19705f`, 1.2 s between requests. All 100 orders with a
+venue id in the 11 windows were read, none unreadable. Evaluated with the code at `cccd66662`.
+
+| order group | orders | id, market, outcome, side, intent, state, price, quantity, filled, remaining, average price, commission |
+|---|---|---|
+| filled UP / DOWN | 31 / 35 | all stated |
+| cancelled UP / DOWN, nothing filled | 11 / 19 | all stated |
+| rejected UP / DOWN, nothing filled | 1 / 3 | all stated |
+
+- Order proof (identity, side, terms, fill per order, totals): **11 of 11 windows**.
+- Previous-window check: passes for the 6 matched windows; refuses the 5 unmatched ones, as designed.
+- Finished-window loss proof: **11 of 11** (6 matched with no position row, 5 by the position row recorded at close).
+- Venue cost equals our recorded cost in all 11 windows.
+- 55 spoiled copies of these real records (id, market, intent, price or fill altered): all refused.
+- Position list: complete, end flag true, empty. Open-order list: complete, empty.
+
+Limits: the lists are today's, after settlement, not those at each close. Per-order ledger cost is not in the session
+reports, so cost was compared per window. A position page with rows in it has not been seen with its end flag. A further
+66 ledger rows have no venue id: the session reports do not count them as submitted and list no uncertain submission.
