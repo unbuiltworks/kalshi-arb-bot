@@ -1,5 +1,10 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 01:45Z) — STAGING WITHHELD pending owner decision; nothing deployed; lane DISARMED
+- Watchdog 01:44Z: open_orders 0, no halt, registries OK; hard expiry still the expired 2026-12-20T15:30Z value. Recorder 01:44Z: writing (278842 since restart), refused 0, 2.318 of 4 GiB, free 56.9 GB.
+- The four extra failures in the confirming run fail in isolation on BASELINE 5e13a8e2c too (4 of 4, 3 runs) and on 631b6c9a6: pre-existing order-dependent tests in tests/test_l5_live_oneshot.py (#251 7933413934). Run 1's single extra (accum_measure) remains an unexplained non-reproducing one-off. Second full baseline run in progress.
+- DECISION NEEDED FROM OWNER: does this meet the condition "no additional failures or errors against baseline" for disarmed staging of 631b6c9a6407b14f495bbc6b0cba2d438138ce6e? Staging must begin by about 02:05Z for 02:30Z, 02:20Z for 02:45Z. Package ready for both.
+
 ## Update (2026-12-22 01:44Z) — STAGING NOT DONE: owner's regression condition not met; nothing deployed; lane DISARMED
 - Owner authorized disarmed staging of 631b6c9a6407b14f495bbc6b0cba2d438138ce6e conditional on a confirming regression with no additional failures or errors against baseline.
 - Run 1: 43 baseline ids + 1 (accum_measure, opening send order). Run 2: 43 + 4 different ids, all in tests/test_l5_live_oneshot.py. Neither set reproduces alone (66 of 66 here, serial and 4 workers); files untouched by the patches. Baseline has only one full run, so its own flake rate is unmeasured.
