@@ -196,6 +196,13 @@ class Venue:
                              "netPositionDecimal": str(up - dn)})
         return rows + list(self.extra_positions)
 
+    def positions_body(self):
+        """The raw response the runner reads: the same rows, whole."""
+        return {"positions": self.positions(), "nextCursor": "", "eof": True}
+
+    def open_orders_body(self):
+        return {"orders": self.open_orders()}
+
     def cancelled_ids(self):
         return [oid for oid, _slug in self.cancelled]
 

@@ -184,6 +184,13 @@ class _T:
             raise RuntimeError("venue")
         return list(self.rows or [])
 
+    def positions_body(self):
+        """The raw response the runner reads: the same rows, whole."""
+        return {"positions": self.positions(), "nextCursor": "", "eof": True}
+
+    def open_orders_body(self):
+        return {"orders": self.open_orders()}
+
     def settlement(self, m):
         return {"terminal": self.terminal, "settlement_px": "1"}
 

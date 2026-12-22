@@ -40,7 +40,8 @@ import os
 from decimal import Decimal
 from typing import Any, Callable, Dict, Mapping, Optional
 
-from src.l5_matched_verification import _dec, _first, venue_state_terminal
+from src.l5_matched_verification import (MARKET_KEYS, _dec, checked_orders,
+                                         complete_rows, stated)
 
 ENV = "L5_BTC5M_FINISHED_WINDOW_WORST_CASE"
 #: how long one proof stands. Terminal orders in a closed market cannot change,
@@ -49,14 +50,6 @@ MAX_AGE_S = 300.0
 ZERO = Decimal(0)
 #: per share, as the executor's own fill-price tolerance
 PX_TOL = Decimal("0.0001")
-_ID_KEYS = ("id", "orderId", "order_id")
-_MARKET_KEYS = ("marketSlug", "market_slug", "market", "slug")
-#: (outcomeSide, side, intent) exactly as this venue states a BUY of each
-#: outcome (`l5_live_execution.VENUE_SIDE_WORDS`): buying DOWN is a SELL of
-#: YES. Any other combination, a sale included, proves nothing.
-_BUY_WORDS = {
-    ("OUTCOME_SIDE_YES", "ORDER_SIDE_BUY", "ORDER_INTENT_BUY_LONG"): "UP",
-    ("OUTCOME_SIDE_NO", "ORDER_SIDE_SELL", "ORDER_INTENT_BUY_SHORT"): "DOWN"}
 _ROW_KEYS = ("market", "venue_order_id", "side", "state", "qty", "price",
              "filled_qty", "filled_cost", "venue_fees", "post_only")
 
@@ -69,52 +62,6 @@ def fingerprint(rows: Mapping[str, Mapping[str, Any]]) -> tuple:
     """Every ledger fact the proof rests on; any change voids it."""
     return tuple(sorted((str(k),) + tuple(str(r.get(f)) for f in _ROW_KEYS)
                         for k, r in rows.items()))
-
-
-def _stated(row: Mapping[str, Any], keys: Any) -> Optional[str]:
-    """The one non-empty value `row` states under `keys`; None when it states
-    none, or two different ones."""
-    got = {str(row[k]).strip() for k in keys if row.get(k) is not None}
-    return got.pop() or None if len(got) == 1 else None
-
-
-def complete_rows(body: Any, keys: Any, *, need_eof: bool) -> Optional[list]:
-    """The rows of a venue list response, or None unless the response is whole:
-    exactly one of `keys` is a list or an object keyed by market, every entry
-    is a row naming one market, and nothing says more pages follow.
-    `need_eof`: the venue's end-of-list flag must be there and true."""
-    if not isinstance(body, Mapping):
-        return None
-    if body.get("nextCursor") or body.get("eof", not need_eof) is not True:
-        return None
-    named = [body[k] for k in keys if k in body]
-    if len(named) != 1:
-        return None
-    if isinstance(named[0], Mapping):
-        rows = []
-        for k, v in named[0].items():
-            if not isinstance(v, Mapping):
-                return None
-            rows.append(dict(v, slug=k) if v.get("slug") is None else dict(v))
-            if _stated(dict(v, _k=k), _MARKET_KEYS + ("_k",)) is None:
-                return None
-    elif isinstance(named[0], (list, tuple)):
-        rows = list(named[0])
-    else:
-        return None
-    if any(not isinstance(r, Mapping) or _stated(r, _MARKET_KEYS) is None
-           for r in rows):
-        return None
-    return rows
-
-
-def bought_side(got: Mapping[str, Any]) -> Optional[str]:
-    """The outcome this venue record says was BOUGHT; None when any of its
-    three statements is missing, unknown or contradicts the others."""
-    if got.get("action") not in (None, "ORDER_ACTION_BUY"):
-        return None
-    return _BUY_WORDS.get(tuple(got.get(k) for k in
-                                ("outcomeSide", "side", "intent")))
 
 
 def prove(*, market: str, closed: bool, rows: Mapping[str, Mapping[str, Any]],
@@ -144,13 +91,13 @@ def prove(*, market: str, closed: bool, rows: Mapping[str, Mapping[str, Any]],
                                 need_eof=False)
         if working is None:
             return no("OPEN_ORDERS_INCOMPLETE")
-        if any(_stated(r, _MARKET_KEYS) == market for r in working):
+        if any(stated(r, MARKET_KEYS) == market for r in working):
             return no("OPEN_ORDER_IN_MARKET")
         positions = complete_rows(positions_body, ("positions",),
                                   need_eof=True)
         if positions is None:
             return no("POSITIONS_INCOMPLETE")
-        held = [r for r in positions if _stated(r, _MARKET_KEYS) == market]
+        held = [r for r in positions if stated(r, MARKET_KEYS) == market]
         if len(held) == 1:
             if (_dec(held[0].get("qtyBoughtDecimal")) != up
                     or _dec(held[0].get("qtySoldDecimal")) != dn):
@@ -165,67 +112,26 @@ def prove(*, market: str, closed: bool, rows: Mapping[str, Mapping[str, Any]],
         else:
             return no("RESIDUAL_WITHOUT_POSITION_ROW")
 
-        sums = {"UP": ZERO, "DOWN": ZERO}
+        got = checked_orders(market=market, rows=rows, read_order=read_order,
+                             open_states=open_states)
+        if not got["ok"]:
+            return no(got["reason"])
+        sums = got["sums"]
         gross: Dict[str, Decimal] = {}
-        seen = set()
-        for coid, r in rows.items():
-            if str(r.get("market")) != market:
-                return no("FOREIGN_ROW")
-            if r.get("state") in open_states:
-                return no("ORDER_STILL_OPEN_IN_LEDGER")
-            side, filled = str(r.get("side")), _dec(r.get("filled_qty"))
-            if side not in sums or filled is None or filled < 0:
-                return no("ORDER_ROW_UNREADABLE")
-            vid = r.get("venue_order_id")
-            if not vid:
-                #: refused by the venue before it had an id: nothing filled
-                if str(r.get("state")) == "CANCELLED" and filled == 0:
-                    continue
-                return no("ORDER_ID_UNKNOWN")
-            vid = str(vid).strip()
-            if not vid or vid.upper() in seen:
-                return no("ORDER_ID_REPEATED")
-            seen.add(vid.upper())
-            got = read_order(vid)
-            if not isinstance(got, Mapping) or not got:
-                return no("ORDER_RECORD_UNREADABLE")
-            rid, rm = _stated(got, _ID_KEYS), _stated(got, _MARKET_KEYS)
-            if rid is None or rm is None:
-                return no("ORDER_IDENTITY_UNSTATED")
-            if rid != vid or rm != market:
-                return no("ORDER_RECORD_FOREIGN")
-            leaves = got.get("leavesQuantity")
-            if not venue_state_terminal(got.get("state")) or (
-                    leaves is not None and _dec(leaves) != 0):
-                return no("ORDER_NOT_TERMINAL")
-            cum = _dec(_first(got, ("cumQuantity", "cum_quantity",
-                                    "filledQuantity")))
-            if cum is None or cum != filled:
-                return no("ORDER_FILL_DISAGREES")
+        for o in got["orders"]:
+            cum, rec, r = o["filled"], o["record"], rows[o["key"]]
             if cum == 0:
                 continue
-            said = bought_side(got)
-            if said is None:
-                return no("ORDER_SIDE_UNPROVEN")
-            if said != side:
-                return no("ORDER_SIDE_DISAGREES")
-            if leaves is None:
-                return no("ORDER_NOT_TERMINAL")
-            limit = own_avg(said, got.get("price"))
-            if (_dec(got.get("quantity")) != _dec(r.get("qty"))
-                    or limit is None or limit != _dec(r.get("price"))):
-                return no("ORDER_TERMS_DISAGREE")
-            avg = own_avg(said, got.get("avgPx"))
+            avg = own_avg(o["side"], rec.get("avgPx"))
             cost = _dec(r.get("filled_cost"))
             if avg is None or cost is None or cost <= 0:
                 return no("ORDER_COST_UNREADABLE")
             if abs(cum * avg - cost) > cum * PX_TOL:
                 return no("ORDER_COST_DISAGREES")
-            fee = _dec(got.get("commissionNotionalTotalCollected"))
+            fee = _dec(rec.get("commissionNotionalTotalCollected"))
             if fee is None or fee < 0:
                 return no("ORDER_FEE_UNREADABLE")
-            sums[said] += cum
-            gross[str(coid)] = max(cost, cum * avg) + max(
+            gross[str(o["key"])] = max(cost, cum * avg) + max(
                 fee, order_fee(r, cum))
         if sums["UP"] != up or sums["DOWN"] != dn:
             return no("FILLS_DO_NOT_EQUAL_LEGS")

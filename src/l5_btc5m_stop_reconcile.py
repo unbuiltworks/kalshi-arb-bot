@@ -91,9 +91,11 @@ def venue_reconciliation(ex: Any, session_cls: Any, *, now: dt.datetime,
     shim.ex, shim.t = ex, t
     shim.clock = lambda: now.timestamp()
     shim._matched_evidence = (
-        lambda m, legs: session_cls._matched_evidence(shim, m, legs))
+        lambda m, legs, body=None:
+        session_cls._matched_evidence(shim, m, legs, body))
     shim._matched_no_row = (
-        lambda m, legs: session_cls._matched_no_row(shim, m, legs))
+        lambda m, legs, body=None:
+        session_cls._matched_no_row(shim, m, legs, body))
     for m in held:
         try:
             v = session_cls._verify_unsettled(shim, m)

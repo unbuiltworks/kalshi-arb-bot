@@ -11,12 +11,19 @@ window was unverifiable and the next window sat out
 THE EVIDENCE THAT REPLACES THE ROW. A no-row state is accepted only when
 ALL of these hold, and anything else refuses:
   * our ledger legs are equal (net zero) -- a residual must show a row;
-  * every order our ledger holds for the market has a venue order id, and
-    the venue's own record for it was read, names that same id (and the
-    market, where it says), is in a terminal state (FILLED, CANCELED,
-    REJECTED, EXPIRED), and states a readable filled quantity;
-  * those venue filled quantities, summed per side, equal our legs exactly;
-  * the venue lists no open order in the market -- ours or anyone's.
+  * every order our ledger holds for the market has a venue order id no
+    other row of ours names, and the venue's own record for it was read,
+    STATES that same id and this market, is in a terminal state (FILLED,
+    CANCELED, REJECTED, EXPIRED), and filled exactly what our row says;
+  * every fill's record also states what was bought (outcome, side and intent
+    agreeing with each other and our row), our quantity and our limit;
+  * those venue filled quantities, summed per VENUE-stated side, equal our
+    legs exactly;
+  * the venue's complete open-order list has none in the market -- ours or
+    anyone's -- and its complete position list has no row for it: one fill
+    booked on both our sides would have left a row.
+(Until 2026-12-22 a missing id or market passed, two rows could name one
+venue order, and the side was our own: owner review on #251.)
 The order ids and fill quantities are stored with the verdict, and a later
 use re-reads the venue and must get the same set back.
 
@@ -35,7 +42,7 @@ a record field:
   * `read_order` must be the AUTHENTICATED account endpoint
     (`PmusTransport.order` -> GET /v1/order/{id}, signed with this
     account's key), so the record is the one the venue serves this account;
-  * the record must name the same id and, where it says, the same market.
+  * the record must name the same id and the same market.
 A record whose fields cannot be tied to the id asked for refuses. Callers
 must not pass an unauthenticated or cached reader.
 
@@ -46,6 +53,14 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
 
+ID_KEYS = ("id", "orderId", "order_id")
+MARKET_KEYS = ("marketSlug", "market_slug", "market", "slug")
+#: (outcomeSide, side, intent) exactly as this venue states a BUY of each
+#: outcome (`l5_live_execution.VENUE_SIDE_WORDS`): buying DOWN is a SELL of
+#: YES. Any other combination, a sale included, proves nothing.
+_BUY_WORDS = {
+    ("OUTCOME_SIDE_YES", "ORDER_SIDE_BUY", "ORDER_INTENT_BUY_LONG"): "UP",
+    ("OUTCOME_SIDE_NO", "ORDER_SIDE_SELL", "ORDER_INTENT_BUY_SHORT"): "DOWN"}
 TERMINAL_WORDS = ("FILLED", "CANCELED", "CANCELLED", "REJECTED", "EXPIRED")
 
 
@@ -75,16 +90,151 @@ def venue_state_terminal(state: Any) -> bool:
     return any(t in w for t in TERMINAL_WORDS)
 
 
+def stated(row: Mapping[str, Any], keys: Any) -> Optional[str]:
+    """The one non-empty value `row` states under `keys`; None when it states
+    none, or two different ones."""
+    got = {str(row[k]).strip() for k in keys if row.get(k) is not None}
+    return got.pop() or None if len(got) == 1 else None
+
+
+def complete_rows(body: Any, keys: Any, *, need_eof: bool) -> Optional[list]:
+    """The rows of a venue list response, or None unless the response is whole:
+    exactly one of `keys` is a list or an object keyed by market, every entry
+    is a row naming one market, and nothing says more pages follow.
+    `need_eof`: the venue's end-of-list flag must be there and true."""
+    if not isinstance(body, Mapping):
+        return None
+    if body.get("nextCursor") or body.get("eof", not need_eof) is not True:
+        return None
+    named = [body[k] for k in keys if k in body]
+    if len(named) != 1:
+        return None
+    if isinstance(named[0], Mapping):
+        rows = []
+        for k, v in named[0].items():
+            if not isinstance(v, Mapping):
+                return None
+            rows.append(dict(v, slug=k) if v.get("slug") is None else dict(v))
+            if stated(dict(v, _k=k), MARKET_KEYS + ("_k",)) is None:
+                return None
+    elif isinstance(named[0], (list, tuple)):
+        rows = list(named[0])
+    else:
+        return None
+    if any(not isinstance(r, Mapping) or stated(r, MARKET_KEYS) is None
+           for r in rows):
+        return None
+    return rows
+
+
+def bought_side(got: Mapping[str, Any]) -> Optional[str]:
+    """The outcome this venue record says was BOUGHT; None when any of its
+    three statements is missing, unknown or contradicts the others."""
+    if got.get("action") not in (None, "ORDER_ACTION_BUY"):
+        return None
+    return _BUY_WORDS.get(tuple(got.get(k) for k in
+                                ("outcomeSide", "side", "intent")))
+
+
+def own_price(side: str, wire: Any) -> Optional[Decimal]:
+    """A venue price (always the YES side's) in the bought outcome's terms."""
+    p = _dec(wire)
+    if p is None or not (0 < p < 1):
+        return None
+    return p if side == "UP" else 1 - p
+
+
+def checked_orders(*, market: str, rows: Mapping[Any, Mapping[str, Any]],
+                   read_order: Callable[[str], Any],
+                   open_states: Iterable[Any] = ()) -> Dict[str, Any]:
+    """Every order of ours in `market`, each proved by the venue's own record.
+
+    `rows`: our ledger rows. {"ok": True, "orders": [{key, venue_order_id,
+    side, filled, record}], "sums"} or {"ok": False, "reason", ...}. One
+    venue order backs one row only, and counts once at its CUMULATIVE filled
+    quantity however many executions made it. `side` and `sums` of a filled
+    order are the VENUE's statement, never our row's. The record must state
+    the id asked for and this market, be terminal, and fill exactly what our
+    row says; a fill must also state its side three ways, our quantity and our
+    limit. May raise only what `read_order` raises."""
+    def no(reason: str, **kw: Any) -> Dict[str, Any]:
+        return dict(kw, ok=False, reason=reason)
+
+    sums = {"UP": Decimal(0), "DOWN": Decimal(0)}
+    out: List[Dict[str, Any]] = []
+    seen = set()
+    for key, r in rows.items():
+        if not isinstance(r, Mapping):
+            return no("ORDER_RECORDS_UNREADABLE")
+        if str(r.get("market")) != market:
+            return no("FOREIGN_ROW")
+        if r.get("state") in tuple(open_states):
+            return no("ORDER_STILL_OPEN_IN_LEDGER")
+        side, filled = str(r.get("side") or ""), _dec(r.get("filled_qty"))
+        if side not in sums:
+            return no("ORDER_SIDE_UNREADABLE")
+        if filled is None or filled < 0:
+            return no("ORDER_ROW_UNREADABLE")
+        vid = str(r.get("venue_order_id") or "").strip()
+        if not vid:
+            #: a submission the venue definitively refused never got an
+            #: id: ended locally, nothing filled. Anything else without
+            #: an id (sent, uncertain) cannot be checked and refuses.
+            if str(r.get("state")) == "CANCELLED" and filled == 0:
+                continue
+            return no("ORDER_ID_UNKNOWN")
+        if vid.upper() in seen:
+            return no("ORDER_ID_REPEATED", venue_order_id=vid)
+        seen.add(vid.upper())
+        got = read_order(vid)
+        if not isinstance(got, Mapping) or not got:
+            return no("ORDER_RECORD_UNREADABLE", venue_order_id=vid)
+        rid, rm = stated(got, ID_KEYS), stated(got, MARKET_KEYS)
+        if rid is None or rm is None:
+            return no("ORDER_IDENTITY_UNSTATED", venue_order_id=vid)
+        if rid != vid or rm != market:
+            return no("ORDER_RECORD_FOREIGN", venue_order_id=vid)
+        leaves = got.get("leavesQuantity")
+        if not venue_state_terminal(got.get("state")) or (
+                leaves is not None and _dec(leaves) != 0):
+            return no("ORDER_NOT_TERMINAL", venue_order_id=vid,
+                      venue_state=str(got.get("state")))
+        cum = _dec(_first(got, ("cumQuantity", "cum_quantity",
+                                "filledQuantity")))
+        if cum is None or cum < 0:
+            return no("ORDER_FILL_UNREADABLE", venue_order_id=vid)
+        if cum != filled:
+            return no("ORDER_FILL_DISAGREES", venue_order_id=vid)
+        if cum > 0:
+            said = bought_side(got)
+            if said is None:
+                return no("ORDER_SIDE_UNPROVEN", venue_order_id=vid)
+            if said != side:
+                return no("ORDER_SIDE_DISAGREES", venue_order_id=vid)
+            if leaves is None:
+                return no("ORDER_NOT_TERMINAL", venue_order_id=vid)
+            limit, qty = own_price(said, got.get("price")), _dec(r.get("qty"))
+            if (qty is None or cum > qty or _dec(got.get("quantity")) != qty
+                    or limit is None or limit != _dec(r.get("price"))):
+                return no("ORDER_TERMS_DISAGREE", venue_order_id=vid)
+            sums[said] += cum
+        out.append({"key": key, "venue_order_id": vid, "side": side,
+                    "filled": cum, "record": got})
+    return {"ok": True, "reason": None, "orders": out, "sums": sums}
+
+
 def matched_no_row_evidence(*, market: str, up_qty: Any, down_qty: Any,
                             our_orders: Iterable[Mapping[str, Any]],
                             read_order: Callable[[str], Any],
-                            open_order_rows: Any) -> Dict[str, Any]:
+                            open_orders_body: Any, positions_body: Any,
+                            open_states: Iterable[Any] = ()
+                            ) -> Dict[str, Any]:
     """The verdict on a matched position with no venue row.
 
-    `our_orders`: this lane's ledger records for `market` (each with
-    `venue_order_id` and `side` UP/DOWN). `read_order(vid)`: the venue's
-    own record for one order id. `open_order_rows`: the venue's open-orders
-    list for the account (every market; filtered here).
+    `our_orders`: this lane's ledger records for `market`. `read_order(vid)`:
+    the venue's own record for one order id. The two bodies: the venue's raw
+    open-order and position responses for the account, so an incomplete one
+    cannot pass for an empty list.
     """
     def no(reason: str, **kw: Any) -> Dict[str, Any]:
         return dict(kw, ok=False, reason=reason)
@@ -97,61 +247,33 @@ def matched_no_row_evidence(*, market: str, up_qty: Any, down_qty: Any,
             return no("NOT_MATCHED_RESIDUAL", up=str(up), down=str(dn))
         if up == 0:
             return no("NOTHING_HELD")
-        if not isinstance(open_order_rows, (list, tuple)):
-            return no("OPEN_ORDERS_UNREADABLE")
-        for row in open_order_rows:
-            if not isinstance(row, Mapping):
-                return no("OPEN_ORDERS_UNREADABLE")
-            m = _first(row, ("marketSlug", "market_slug", "market", "slug"))
-            if m is None:
-                return no("OPEN_ORDER_MARKET_UNREADABLE")
-            if str(m) == market:
+        working = complete_rows(open_orders_body, ("orders", "openOrders"),
+                                need_eof=False)
+        if working is None:
+            return no("OPEN_ORDERS_INCOMPLETE")
+        for row in working:
+            if stated(row, MARKET_KEYS) == market:
                 return no("OPEN_ORDER_IN_MARKET",
-                          venue_order_id=str(_first(
-                              row, ("id", "order_id", "orderId"))))
-        mine = [r for r in our_orders]
-        if any(not isinstance(r, Mapping) for r in mine):
-            return no("ORDER_RECORDS_UNREADABLE")
+                          venue_order_id=str(_first(row, ID_KEYS)))
+        positions = complete_rows(positions_body, ("positions",),
+                                  need_eof=True)
+        if positions is None:
+            return no("POSITIONS_INCOMPLETE")
+        if any(stated(r, MARKET_KEYS) == market for r in positions):
+            return no("POSITION_ROW_PRESENT")
+        mine = list(our_orders)
         if not mine:
             return no("NO_ORDER_RECORDS")
-        sums = {"UP": Decimal(0), "DOWN": Decimal(0)}
-        recs: List[Dict[str, str]] = []
-        for r in mine:
-            vid, side = r.get("venue_order_id"), str(r.get("side") or "")
-            if not vid:
-                #: a submission the venue definitively refused never got an
-                #: id: ended locally, nothing filled. Anything else without
-                #: an id (sent, uncertain) cannot be checked and refuses.
-                if (str(r.get("state")) == "CANCELLED"
-                        and _dec(r.get("filled_qty")) == 0):
-                    continue
-                return no("ORDER_ID_UNKNOWN")
-            if side not in sums:
-                return no("ORDER_SIDE_UNREADABLE", venue_order_id=str(vid))
-            got = read_order(str(vid))
-            if not isinstance(got, Mapping) or not got:
-                return no("ORDER_RECORD_UNREADABLE", venue_order_id=str(vid))
-            rid = _first(got, ("id", "orderId", "order_id"))
-            if rid is not None and str(rid) != str(vid):
-                return no("ORDER_RECORD_FOREIGN", venue_order_id=str(vid))
-            rm = _first(got, ("marketSlug", "market_slug", "market"))
-            if rm is not None and str(rm) != market:
-                return no("ORDER_RECORD_FOREIGN", venue_order_id=str(vid),
-                          venue_market=str(rm))
-            if not venue_state_terminal(got.get("state")):
-                return no("ORDER_NOT_TERMINAL", venue_order_id=str(vid),
-                          venue_state=str(got.get("state")))
-            cum = _dec(_first(got, ("cumQuantity", "cum_quantity",
-                                    "filledQuantity")))
-            if cum is None or cum < 0:
-                return no("ORDER_FILL_UNREADABLE", venue_order_id=str(vid))
-            leaves = _dec(got.get("leavesQuantity"))
-            if leaves is not None and leaves != 0:
-                return no("ORDER_NOT_TERMINAL", venue_order_id=str(vid),
-                          leaves=str(leaves))
-            sums[side] += cum
-            recs.append({"venue_order_id": str(vid), "side": side,
-                         "filled": str(cum)})
+        got = checked_orders(market=market, rows=dict(enumerate(mine)),
+                             read_order=read_order, open_states=open_states)
+        if not got["ok"]:
+            return got
+        sums = got["sums"]
+        recs: List[Dict[str, str]] = [
+            {"venue_order_id": o["venue_order_id"], "side": o["side"],
+             #: 0, 0.0 and "0" are one quantity
+             "filled": format(o["filled"].normalize(), "f")}
+            for o in got["orders"]]
         if not recs:
             return no("NO_ORDER_RECORDS")
         if sums["UP"] != up or sums["DOWN"] != dn:

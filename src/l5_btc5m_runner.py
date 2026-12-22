@@ -7132,10 +7132,16 @@ class Session:
                    for r in self.ex.live_orders().values()):
                 return {"reason": "CAMPAIGN_PREVIOUS_WINDOW_HAS_OPEN_ORDERS"}
             legs = self.ex.inventory(m)
-            rows = [r for r in (_prev_window_read(
-                        self, "positions", self.t.positions) or ())
-                    if isinstance(r, Mapping) and str(
-                        r.get("marketSlug") or r.get("market")) == m]
+            body = _prev_window_read(self, "positions",
+                                     self.t.positions_body)
+            listed = MV.complete_rows(body, ("positions",), need_eof=True)
+            if listed is None:
+                #: a partial or unrecognised list says nothing about this
+                #: market, and nothing weaker is used in its place
+                return {"reason": "CAMPAIGN_PREVIOUS_WINDOW_NOT_VERIFIABLE",
+                        "positions": "INCOMPLETE"}
+            rows = [r for r in listed
+                    if MV.stated(r, MV.MARKET_KEYS) == m]
             if len(rows) == 1:
                 up = _dec(rows[0].get("qtyBoughtDecimal"))
                 dn = _dec(rows[0].get("qtySoldDecimal"))
@@ -7177,7 +7183,7 @@ class Session:
                     if not close_verified(m, legs, self.clock()):
                         #: ...or a MATCHED pair the venue nets to no row,
                         #: proved from its own terminal order records
-                        mv = self._matched_no_row(m, legs)
+                        mv = self._matched_no_row(m, legs, body)
                         if not mv.get("ok"):
                             return {"reason":
                                     "CAMPAIGN_PREVIOUS_WINDOW_NOT_VERIFIABLE",
@@ -7196,7 +7202,8 @@ class Session:
         seen.add(m)
         return None
 
-    def _matched_evidence(self, m: str, legs: Any) -> Dict[str, Any]:
+    def _matched_evidence(self, m: str, legs: Any,
+                          positions_body: Any = None) -> Dict[str, Any]:
         """Fresh `MV.matched_no_row_evidence` for market `m`. Never raises."""
         try:
             mine = [r for r in self.ex.orders().values()
@@ -7205,20 +7212,25 @@ class Session:
                 market=m, up_qty=legs[C.UP]["qty"],
                 down_qty=legs[C.DOWN]["qty"], our_orders=mine,
                 read_order=self.t.order,
-                open_order_rows=self.t.open_orders())
+                open_orders_body=self.t.open_orders_body(),
+                positions_body=(self.t.positions_body()
+                                if positions_body is None
+                                else positions_body),
+                open_states=X.OPEN)
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
             return {"ok": False,
                     "reason": "EVIDENCE_READ_FAILED:%s" % type(exc).__name__}
 
-    def _matched_no_row(self, m: str, legs: Any) -> Dict[str, Any]:
+    def _matched_no_row(self, m: str, legs: Any,
+                        positions_body: Any = None) -> Dict[str, Any]:
         """Is `m` a matched pair the venue nets to no row? Re-read every
         time it is used. A record stored at close must be reproduced
         exactly (same orders, same fills, same legs); with none stored --
         after a restart, say -- the fresh evidence alone decides and is
         then stored."""
-        fresh = self._matched_evidence(m, legs)
+        fresh = self._matched_evidence(m, legs, positions_body)
         if not fresh.get("ok"):
             return fresh
         rec = CLOSE_VERIFIED.get(str(m)) or {}
@@ -8143,9 +8155,13 @@ class Session:
         market. Agreement is stated, never assumed."""
         inv = self.ex.inventory(self.market)
         try:
-            rows = [r for r in (self.t.positions() or ())
-                    if isinstance(r, Mapping) and str(
-                        r.get("marketSlug") or r.get("market")) == self.market]
+            listed = MV.complete_rows(self.t.positions_body(),
+                                      ("positions",), need_eof=True)
+            if listed is None:
+                #: never read as "no position": see `note_close_verification`
+                return {"read": False, "error": "POSITIONS_INCOMPLETE"}
+            rows = [r for r in listed
+                    if MV.stated(r, MV.MARKET_KEYS) == self.market]
         except BaseException as exc:                           # noqa: BLE001
             return {"read": False, "error": type(exc).__name__}
         net_ours = inv[C.UP]["qty"] - inv[C.DOWN]["qty"]

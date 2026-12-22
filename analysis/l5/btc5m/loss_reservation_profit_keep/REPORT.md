@@ -124,18 +124,42 @@ limit price. The position list must carry the venue's end-of-list flag and no fu
 have a recognised shape: the previous readers turned an unrecognised reply into an empty list. Otherwise: gross.
 
 **Withdrawn claim.** An earlier version of this report said the proof passed on the real records of all 11 windows.
-That check filled in quantities from our own rows, so it proved nothing independent. Without them:
+That check filled in quantities from our own rows. Section 7 states what venue data alone shows.
 
-| evidence, 11 windows | verified from logged venue data | unknown |
-|---|---|---|
-| full proof | **0** | **11** |
-| order ids unique (100 of 100, all from venue acknowledgements) | 11 | 0 |
-| every order in a final venue state, commission stated | 11 | 0 |
-| order id and market stated by the record itself | 0 | 11 |
-| venue-stated quantity and side | 0 | 11 |
-| complete position list after close | 0 | 11 |
+## 6. Previous-window check: the same gap (fixed, always on)
 
-The lane logs a trimmed copy of each record without those fields. Nothing contradicts the ledger: the average price fits
-only the recorded side for 65 of 66 fills (the other is ambiguous), and each window's profit matches the account
-snapshot. That is consistency, not proof. The live venue order stream shows that the fields exist; a live reading must
-show that the single-order endpoint states them. If it does not, the switch gives no relief.
+`matched_no_row_evidence` lets the next window trade after a matched pair that has no position row. It accepted 21 of 23
+bad cases, including one fill named by two rows. Both checks now use one parser (`l5_matched_verification`):
+`checked_orders` for orders, `complete_rows` for lists. The previous-window check also requires a complete position list
+without a row for that market. An incomplete list ends the check: a close-time record or a settlement reading no longer
+stands in for it. It applies at close, in the next window, after a restart and in the durable-stop reconciliation, with
+the read retry on or off. It has no switch and does not depend on the loss discount.
+
+Several executions of one order count once, at the venue's cumulative quantity.
+
+**Cost.** If the venue omits any required field, the next window sits out until the earlier one settles.
+
+## 7. What venue data alone shows for the 11 windows
+
+No venue reading was made for this section: this session has no venue access, and running the read-only recovery service
+would be a deployment. Sources: the session reports, and order lookups recorded in September.
+
+| evidence from the venue | windows |
+|---|---|
+| position row at close states both quantities, equal to the ledger | 5 (0230z, 0415z, 0425z, 0435z, 0455z) |
+| no row, and the venue's filled quantity for every order equals the ledger (56 orders) | 6 (0235z, 0240z, 0255z, 0420z, 0445z, 0505z) |
+| order id, market and side stated by each order record | unknown for all 11: not logged |
+| the full new proof | **0 verified, 11 unknown** |
+
+Fields in recorded single-order lookups:
+
+| field | filled UP | filled DOWN | cancelled |
+|---|---|---|---|
+| id, outcome, side, quantity, filled, remaining, price | seen | seen | unknown |
+| intent | seen | seen | unknown |
+| market | seen (2) | unknown | unknown |
+| state, average price, commission | seen | seen | seen |
+
+"Unknown" means the saved copy left the field out, not that the venue does. The live order stream carries all of these
+fields today, but it is a different feed. The five position rows parse under the strict reader; the position list's
+end-of-list flag was seen on 2026-09-25 and 2026-12-07, both times on an empty list.

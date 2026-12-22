@@ -185,7 +185,7 @@ for _name, _f in {
     "ORDER_NOT_TERMINAL": lambda e, v: v.orders["v3"].update(state="ORDER_STATE_PARTIALLY_FILLED"),
     "ORDER_NOT_TERMINAL ": lambda e, v: v.orders["v3"].update(leavesQuantity="0.01"),
     "ORDER_FILL_DISAGREES": lambda e, v: v.orders["v3"].update(cumQuantity="0.08"),
-    "ORDER_FILL_DISAGREES ": lambda e, v: v.orders["v3"].pop("cumQuantity"),
+    "ORDER_FILL_UNREADABLE": lambda e, v: v.orders["v3"].pop("cumQuantity"),
     "ORDER_COST_DISAGREES": lambda e, v: v.orders["v3"].update(avgPx="0.69"),
     "ORDER_COST_UNREADABLE": lambda e, v: v.orders["v3"].pop("avgPx"),
     "ORDER_FEE_UNREADABLE": lambda e, v: v.orders["v3"].pop("commissionNotionalTotalCollected"),
