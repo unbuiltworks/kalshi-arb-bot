@@ -3253,6 +3253,7 @@ def presend_refresh_on(env: Optional[Mapping[str, str]] = None) -> bool:
 OPEN_PRESEND_REDECIDE_ENV = "L5_BTC5M_OPEN_PRESEND_REDECIDE"
 OPEN_REDECIDE_STABLE_ENV = "L5_BTC5M_OPEN_REDECIDE_STABLE"
 OPEN_REDECIDE_UNSTABLE = "OPEN_REDECIDE_UNSTABLE"
+OPEN_PRECLAIM_ENV = "L5_BTC5M_OPEN_PRECLAIM_RECHECK"
 OPEN_REDECIDE_WHYS = frozenset((
     "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS", "PRESEND_SIBLING_STALE"))
 OPEN_REDECIDE_PRIMARY_WHYS = frozenset((
@@ -12174,6 +12175,32 @@ class Btc5mExecutor:
             tr["mh_init_prevalidate"] = {"deferred": True}
         if _pv:
             tr["open_pair_prevalidate"] = {"deferred": _simul is not None}
+        # An obsolete quote can already be visible BEFORE any per-leg
+        # claims. Only a flat, post-only opening may consult the in-memory
+        # feed early. Never handle a repair, hedge or the retry itself.
+        if (_pv and _simul is not None and len(left) == 2
+                and os.environ.get(OPEN_PRECLAIM_ENV) == "ON"
+                and os.environ.get(OPEN_REDECIDE_STABLE_ENV) == "ON"
+                and presend_refresh_on() and open_presend_redecide_on()
+                and not getattr(self, "_open_redecide_inner", False)
+                and "open_redecide" not in report
+                and self.arming_refusal(market, now) is None
+                and not any(report.get(k) for k in (
+                    "placed", "cancelled", "fills", "presend_aborted"))
+                and {w["side"] for w in left} == {C.UP, C.DOWN}
+                and all(w.get("post_only") is True
+                        and w.get("kind") == "OPEN_2S" for w in left)):
+            early = self._open_before_claim(market, report, left)
+            if early is not None:
+                tr.update(placed=False, placed_kinds=[])
+                if early.get("why") is None:
+                    self._open_redecide(market, now, t_in_window_s, report,
+                                        tr, cfg, early)
+                else:
+                    tr.update(why="OPEN_PRECLAIM_REFUSED",
+                              open_redecide=dict(early, taken=False))
+                tr["open_redecide"]["before_claim"] = True
+                return
         #: MH_INIT PARTIAL RECOVERY (flag only; never inside its own replan)
         _rec = (mh_init_recovery_on() and _MH().on() and is_mh_init_pair(left)
                 and getattr(self, "_mh_recovery_replan", None) is None)
@@ -12477,6 +12504,33 @@ class Btc5mExecutor:
             row.pop("presend_abort", None)
         return False
 
+    def _open_before_claim(self, market: str, report: Dict[str, Any],
+                           legs: List[Any]) -> Optional[Dict[str, Any]]:
+        """None continues with the ordinary pair, including the final checks.
+        No ledger row exists for a discarded proposal. Never fabricate an
+        abort or give back a ticket. A reprice uses the same window budget,
+        full book, stability test and complete second pass as a late abort.
+        """
+        reads, faults = [], []
+        try:
+            read = getattr(self, "presend_quote", None)
+            tol = presend_touch_tol()
+            for leg in legs:
+                q = read()
+                if not isinstance(q, Mapping) or q.get("ok") is not True:
+                    return {"why": "PRECLAIM_BOOK_UNREADABLE"}
+                b, a = _dec(q.get("bid")), _dec(q.get("ask"))
+                if b is None or a is None or not ZERO < b < a < D("1"):
+                    return {"why": "PRECLAIM_BOOK_UNREADABLE"}
+                reads.append(dict(q))
+                faults.append(presend_book_fault(
+                    leg["side"], leg["price"], self._step_book, q, tol=tol))
+        except Exception:
+            return {"why": "PRECLAIM_BOOK_UNREADABLE"}
+        if not any(faults):
+            return None
+        return self._open_redecide_check(market, report, faults, reads, 0)
+
     def _open_redecide_check(self, market: str, report: Dict[str, Any],
                              faults: List[Any], fresh_reads: List[Any],
                              n0: int) -> Dict[str, Any]:
@@ -12678,7 +12732,7 @@ class Btc5mExecutor:
         tr["placed"] = bool(tr2.get("placed"))
         if tr2.get("why") is not None:
             tr["why"] = tr2.get("why")
-        if (tr["placed"]
+        if (tr["placed"] and n_ab > rd["n0"]
                 and len(report.get("presend_aborted") or ()) == n_ab):
             #: the set was re-priced and sent: the first attempt's aborts
             #: are kept as evidence under their own key, so no recompute is
