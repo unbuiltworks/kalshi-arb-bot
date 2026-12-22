@@ -2091,6 +2091,53 @@ def payoff_slots_config(env=None):
     return out
 
 
+# Research only. Applied to the payoff-ranked ladder's final proposal, before
+# reconciliation of own orders. Existing orders of this mode are replaced by
+# the proposal, so only OTHER pending orders consume its gap here.
+FINISH_GAP_ENV = "L5_BTC5M_WW_FINISH_GAP"
+
+
+def finish_gap(*, orders, qty, cost, pending, cfg, fee, fits):
+    """Cap aggregate light-side buys to filled inventory still available to pair.
+
+    A profitable position can continue laddering under its existing reserve.
+    With no positive floor and a gap, take no further heavy-side risk. Once
+    balanced, the usual admission checks govern the next cycle. Never infer
+    future fills or enlarge, raise or create a quote.
+    """
+    delta = qty[UP] - qty[DOWN]
+    if not delta or not opening_established(qty, cfg):
+        return orders, {"why": "BALANCED_OR_OPENING"}
+    light = DOWN if delta > ZERO else UP
+    held = sum((q for s, q, _, _ in pending if s == light), ZERO)
+    left = max(ZERO, _q(abs(delta) - held))
+    before = floor(qty, cost)
+    tr = {"light": light, "gap": str(abs(delta)), "pending_light": str(held),
+          "room": str(left), "floor": str(before), "actions": []}
+    chosen = []
+    for w in orders:
+        if w["side"] != light:
+            if before <= ZERO:
+                tr["actions"].append("DEFER_HEAVY")
+                continue
+        else:
+            q = min(left, w["qty"])
+            if q < cfg["min_qty"] or w["price"] + fee >= ONE:
+                tr["actions"].append("NO_PAIR_ROOM_OR_GAIN")
+                continue
+            if q < w["qty"]:
+                w = dict(w, qty=q)
+                tr["actions"].append("CLIP_TO_GAP")
+            left -= q
+        chosen.append(w)
+    if chosen and not fits(chosen):
+        return [], dict(tr, why="RECHECK_REFUSED", admitted=[])
+    after = all_fill(qty, cost, list(pending) + [
+        (w["side"], w["qty"], w["price"], w["qty"] * fee) for w in chosen])
+    return chosen, dict(tr, why="CHECKED", payoff_all_fill={s: str(v) for s, v in after.items()}, admitted=[
+        [w["side"], str(w["price"]), str(w["qty"])] for w in chosen])
+
+
 def payoff_slots(*, want, out, qty, cost, pending, own, book, t_in_window_s, cfg, fee, slots, open_lots,
                  pairs, fits, ps, lot_ceiling=None):
     """(orders, trace). `want` = the controller's proposal before the ladder; `out` = the ladder's result

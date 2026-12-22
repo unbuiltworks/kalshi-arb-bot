@@ -12953,6 +12953,19 @@ class Btc5mExecutor:
                 #: fail to the ladder's own result, never to something new
                 out2, ptr = out, {"on": True, "why": "ERROR_UNCHANGED",
                                   "error": type(exc).__name__}
+            if os.environ.get(WW.FINISH_GAP_ENV) == "ON":
+                try:
+                    if WW.keep_valid_resting_ticks() is None:
+                        # Without retention the scorer may repeatedly withdraw
+                        # a valid full complement and send it again next step.
+                        ptr["finish_gap"] = {"why": "INACTIVE_NEEDS_KEEP_VALID_RESTING"}
+                    else:
+                        out2, ptr["finish_gap"] = WW.finish_gap(
+                            orders=out2, qty=qty, cost=cost, pending=pend,
+                            cfg=cfg, fee=f, fits=fits)
+                except Exception as exc:                       # noqa: BLE001
+                    out2, ptr["finish_gap"] = [], {
+                        "why": "GAP_CHECK_REFUSED", "error": type(exc).__name__}
             return out2, dict(ltr, payoff_slots=ptr)
         _psm = WW.payoff_slots_measure_config()
         if _psm is not None:
