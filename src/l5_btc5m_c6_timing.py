@@ -19,8 +19,11 @@ FLAGS (exact spelling ON, unless a number; unset = behaviour unchanged):
       decision (local clock): mixed clocks, see ``clock`` in the record;
     - ``cancel_confirm_to_replace_submit_s``: cancel confirmed terminal by
       re-read to the next submit being sent in that market (local clock);
-    - ``decision_to_ack_s``: decision to the venue's submit ack returning
-      (local clock); ``decision_to_venue_create_s`` when the ack carries a
+    - ``decision_to_ack_s``: decision to local ACK processing. For deferred
+      pairs, both sends return before ordered processing starts. Legacy
+      submit_rtt_s also includes this queue time. With DETAIL enabled,
+      deferred_us splits worker time from the wait to be processed.
+      ``decision_to_venue_create_s`` when the ack carries a
       venue createTime (mixed clocks).
 
 * ``L5_BTC5M_EVENT_LOOP=ON``: the wait between loop iterations becomes
@@ -486,6 +489,66 @@ def note_prepare(ex: Any, phase: str, side: Any = None) -> None:
                 "elapsed_s": offset})
     except Exception:  # telemetry must not interrupt any decision
         return
+
+
+def cost_clock() -> Optional[int]:
+    """Independent of the wall clock used for authorization and trading."""
+    try:
+        return time.monotonic_ns()
+    except Exception:
+        return None
+
+
+def note_worker(ex: Any, side: str, start: Any, returned: Any) -> None:
+    """Called on the executor thread, before it handles the worker result."""
+    try:
+        finish = cost_clock()
+        rec = (vars(ex).get("_lat") or {}).get("step")
+        if (rec is not None and "submit_legs" in rec and side in ("UP", "DOWN")
+                and len(rec.get("deferred_us", ())) < 8 and start <= returned <= finish):
+            rec.setdefault("deferred_us", []).append({
+                "side": side, "worker": (returned - start) // 1000,
+                "await_finish": (finish - returned) // 1000})
+    except Exception:
+        pass
+
+
+def save_meter(ex: Any) -> Any:
+    """DETAIL only. Record successful changed ledger saves and skip no-ops.
+    'after' counts prepare markers already recorded. A save after dispatch
+    must not be charged to pre-send latency. CPU is the whole save's local
+    thread time, not a further duration to add to wall time.
+    """
+    try:
+        rec = (vars(ex).get("_lat") or {}).get("step")
+        if (not rec or "submit_legs" not in rec or not rec.get("prepare")
+                or len(rec.get("ledger_us", ())) >= 16):
+            return None
+        start = cost_clock()
+        cpu = time.thread_time_ns()
+        if start is None:
+            return None
+    except Exception:
+        return None
+    row = {"after": len(rec["prepare"])}
+    previous = start
+
+    def mark(name, size=None):
+        nonlocal previous
+        try:
+            now = cost_clock()
+            if previous is None or now is None or now < previous:
+                previous = None
+                return
+            row[name] = (now - previous) // 1000
+            previous = now
+            if size is not None:
+                row["bytes"] = size  # ASCII json.dumps(..., ensure_ascii=True)
+                row["cpu"] = (time.thread_time_ns() - cpu) // 1000
+                rec.setdefault("ledger_us", []).append(row)
+        except Exception:
+            previous = None
+    return mark
 
 
 def end_step(ex: Any) -> Optional[Dict[str, Any]]:

@@ -4210,17 +4210,26 @@ class Btc5mExecutor:
         Nothing is written when the text on disk is already this text."""
         if not self._ledger_ok:
             raise OSError("ledger was unreadable and is never overwritten")
+        meter = _LAT().save_meter(self) if getattr(self, "_lat", None) else None
         text = json.dumps(self._ledger, sort_keys=True)
         if text == self._on_disk:
             return
+        if meter:
+            meter("encode")
         folder = os.path.dirname(os.path.abspath(self.ledger_path))
         os.makedirs(folder, exist_ok=True)
         tmp = "%s.tmp.%d" % (self.ledger_path, os.getpid())
         with open(tmp, "w", encoding="utf-8") as fh:
             fh.write(text)
             fh.flush()
+            if meter:
+                meter("write_flush")
             os.fsync(fh.fileno())
+            if meter:
+                meter("file_sync")
         os.replace(tmp, self.ledger_path)
+        if meter:
+            meter("close_replace")
         # the RENAME has to be durable too: the row written before a submit
         # is what says an order may exist, and a rename that a crash undoes
         # would leave a resting order this ledger never heard of
@@ -4233,6 +4242,8 @@ class Btc5mExecutor:
         except OSError:
             pass                    # the file itself is already fsynced
         self._on_disk = text
+        if meter:
+            meter("directory", len(text))
         self._ensure_history_marker()
 
     def _history_marker_path(self) -> str:
@@ -6445,6 +6456,8 @@ class Btc5mExecutor:
             _sent["t_send"] = (dt.datetime.now(dt.timezone.utc).timestamp()
                                if _ev_on else 0.0)
             _sent["lat_t0"] = _LAT().wall() if _lat_on else 0.0
+            if trace_deferred:
+                _sent["worker_start"] = _LAT().cost_clock()
             token = HX.ORDER_CHECK.set(_order_check)
             try:
                 _order_check(market, intent["market"])
@@ -6453,9 +6466,14 @@ class Btc5mExecutor:
                 return None, exc
             finally:
                 HX.ORDER_CHECK.reset(token)
+                if trace_deferred:
+                    _sent["worker_return"] = _LAT().cost_clock()
 
         def _finish(ack: Any, exc: Any) -> None:
             nonlocal _t_send
+            if trace_deferred:
+                _LAT().note_worker(self, side, _sent.get("worker_start"),
+                                   _sent.get("worker_return"))
             if exc is not None and exc is _sent.get("veto"):
                 return _presend_abort({"why": str(exc)}, "ORDER_CHECK:" + str(exc))
             _t_send = _sent.get("t_send", _t_send)
