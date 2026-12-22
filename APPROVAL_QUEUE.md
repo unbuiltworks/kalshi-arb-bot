@@ -1,6 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
-## Update (2026-12-22 01:10Z) — no approval item ready yet; nothing deployed; lane DISARMED
+## Update (2026-12-22 01:03Z) — APPROVAL ITEMS BEING PREPARED, NOT READY; nothing deployed; lane DISARMED
+- Candidate pinned: 631b6c9a6407b14f495bbc6b0cba2d438138ce6e (signed, verified). No Railway staged changes; lane on 2e76f9333, source branch dev/l5-btc5m-firstfill-fix, so the candidate branch cannot auto-deploy.
+- Fee check: the enabled-path trace was fee-free. With the taker commission booked once (0.01 or 0.02), the controller floor after opening is -0.015 or -0.025 and the scripted repair finds no proven quote. Harness payoff helper excludes commission.
+- L5_BTC5M_WW_FINISH_GAP is not yet a lane variable name. No in-service match/mismatch check exists; REPAIR vs ON cannot be told apart from the disarmed trace.
+- Proposed (pending regression on 631b6c9a6): six windows 02:30-02:55Z, watchdog expiry 03:00Z; fallback 02:45-03:15Z. Needs two separate owner approvals for the exact SHA: (a) disarmed staging with the listed configuration, by about 02:00Z; (b) arming, including one opening taker order per window.
+- Previous entry's time corrected from 01:10Z to 00:57Z.
+
+## Update (2026-12-22 00:57Z) — no approval item ready yet; nothing deployed; lane DISARMED
 - Depth fix applied unchanged: 631b6c9a6 on research/l5-btc5m-finish-gap-1797898200 (parent 0719894fd), signed, verified. 54 of 54 new-file tests; 395 passed, 1 xfailed with related suites. This is the proposed release candidate.
 - Full regression: 0719894fd running, 631b6c9a6 queued. Exact-release parity not confirmed.
 - Enabled-path trace (scripted, not live) posted on #251: losing opening, repair, partial fill, complement, repeat, ending +0.0020 on both outcomes.
