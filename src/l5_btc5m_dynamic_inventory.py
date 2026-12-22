@@ -701,6 +701,19 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
     # every admitted action, alone and together, passes the any-subset limits (both the C5 metric and the
     # separate floor/unmatched metric) and retention, over every fill combination incl. partial fills
     out = [picks[s] for s in SIDES if s in picks]
+    if WW.position_build_on() and btr.get("initial_pair") == "PENDING" and qty[UP] != qty[DOWN]:
+        proposal, tr["position_build"] = WW.position_bid(
+            orders=out, qty=qty, cost=cost, fills=fills, pending=pending, own=own_l,
+            own_age=own_age, book=book, fee=f, cfg=cfg, cap_usd=cap_usd, limits=limits,
+            completion=btr.get("completion_payoff") or {}, t=t)
+        if proposal is not None:
+            p, q, s = proposal["price"], proposal["qty"], proposal["side"]
+            new = [(s, q, p, q*f)]
+            if set_ok(qty, cost, new, fills, dcfg, limits)["ok"]:
+                proposal["ev"], proposal["ev_detail"] = action_ev(s, p, q, book, t, f, dcfg, prob_fn)
+                out = [proposal]
+            else:
+                tr["position_build"]["why"] = "SET_REFUSED"
     if (prepair and btr.get("initial_pair") == "PENDING" and not flat
             and not gap_hit and t < dcfg["add_cutoff_s"]):
         # Preserve the chosen complement. The extension may never win a
@@ -711,6 +724,8 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
         audit = tr["prepair"] = {"reason": reason, "admitted": False}
         if extra is not None:
             light = out[0]
+            if "build" in extra:
+                audit["build"] = extra["build"]
             verdict = admit(qty=qty, cost=cost, fills=fills, book=book, fee=f,
                             pending=[(light["side"], light["qty"], light["price"], light["qty"]*f)],
                             side=extra["side"], price=extra["price"], q=extra["qty"],
@@ -735,6 +750,8 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
             tr["why"] = "OK" if ss else "HOLD"
             return [{"side": o["side"], "price": o["price"], "qty": o["qty"], "post_only": True,
                      "kind": o["kind"], "state": o.get("state", "C6_ENGINE"), "phase": o.get("phase", "C6"),
+                     **({"position_bid": True} if o.get("position_bid") else {}),
+                     **({"build_clip": True} if o.get("build") else {}),
                      "class": o.get("class", o["src"]), "ev": None if o["ev"] is None else str(o["ev"])}
                     for o in ss], tr
     if any(o.get("src") in C7_SRCS for o in out):

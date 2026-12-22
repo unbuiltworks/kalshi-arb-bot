@@ -9095,6 +9095,35 @@ class Btc5mExecutor:
                 out.append((float(t), la))
         return out
 
+    def _build_clip_ready(self, market, now, original, state, w):
+        """Recheck before the extra maker. A failed or filled complement
+        must not leave a speculative order as the sole new action."""
+        if (state["fills"] != original["fills"] or state["qty"] != original["qty"]
+                or state["cost"] != original["cost"] or len(state["pending"]) != 1):
+            return "BUILD_STATE_CHANGED"
+        h = w["side"]
+        l, rem, price, _ = state["pending"][0]
+        gap = state["qty"][h] - state["qty"][l]
+        live = [r for r in self.live_orders().values() if r.get("market") == market]
+        if (l == h or rem != gap or len(live) != 1 or live[0].get("side") != l
+                or live[0].get("state") != LIVE or live[0].get("cancel_requested")
+                or not live[0].get("venue_order_id") or live[0].get("post_only") is not True
+                or _dec(live[0].get("price")) != price):
+            return "BUILD_NEEDS_LIVE_COMPLEMENT"
+        if not (self.size_scaled() and ww_combined_on()):
+            return None
+        # The extra clip must not use the room needed for the bounded taker
+        # fee on the new full gap. No discount or change to atomic holds.
+        exposure = {}
+        _, err = self._reservation_cap(market, now, exposure)
+        budget = _dec(exposure.get("scaled_campaign_loss_budget_usd"))
+        buf = self._resv_fee(gap + w["qty"], D("0.50"), False)
+        if err is not None or budget is None or buf is None:
+            return "BUILD_FEE_ROOM_UNKNOWN"
+        exposure["scaled_campaign_loss_budget_usd"] = _s(budget - buf)
+        fault = self._scaled_loss_fault(market, [(h, w["qty"], w["price"])], now, exposure)
+        return "BUILD_FEE_ROOM" if fault is not None else None
+
     def _ww_combined_adds_ok(self, market: str, tr: Dict[str, Any]) -> bool:
         """COMBINED mode only: may the set step propose a pre-pair add?
 
@@ -11756,6 +11785,11 @@ class Btc5mExecutor:
             if hit is not None and hit.get("balanced_repair") and (
                     rem != hit["qty"] or _dec(r.get("price")) != hit["price"]):
                 hit = None
+            # A missing-leg bid earned an earlier maker reprice inside the
+            # existing profit cap. Keep the usual exact-ID withdrawal barrier.
+            if hit is not None and hit.get("position_bid") and (
+                    rem != hit["qty"] or _dec(r.get("price")) != hit["price"]):
+                hit = None
             if _rsync is not None and coid == _rsync.get("withdraw"):
                 hit = None                   # withdrawn, re-proposed together
             if hit is None and coid in _kp:
@@ -11994,6 +12028,12 @@ class Btc5mExecutor:
             if not st2.get("ok"):
                 tr["why"] = "STATE_RECHECK"
                 break
+            if w.get("build_clip"):
+                reason = self._build_clip_ready(market, now, st_, st2, w)
+                if reason:
+                    tr["why"] = reason
+                    report["refused"].append({"order": dict(w), "reason": reason})
+                    break
             if dcfg is not None:
                 from src import l5_btc5m_dynamic_inventory as DI
                 rk = DI.set_ok(st2["qty"], st2["cost"],

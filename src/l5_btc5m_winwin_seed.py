@@ -2166,7 +2166,39 @@ def repair_balanced(*, orders, qty, cost, pending, cfg, fee, fits, book, stale_s
                    and os.environ.get(FINISH_GAP_ENV) == "REPAIR"
                    and before < ZERO and t is not None
                    and ZERO <= t <= cfg["last_add_s"] - D("30"))
-    for w in orders:
+    # Only after the original priced set has produced no valid plan,
+    # try a strictly cheaper version of a ranked order. With the opposite
+    # bid stressed to its ask, gain >= spend requires 2*px + 3*fee <= bid.
+    # No new side, no extra size, at most one cent of additional loss.
+    candidates = [(w, None) for w in orders]
+    if incremental and position_build_on() and wholepos_sizing_on() and fee >= ZERO:
+        allowance = min(D("0.01"), before - required)
+        primary, cheaper = [], []
+        for w in orders:
+            s, original = w["side"], w["price"]
+            bid = bid_of(s, book) if s in SIDES else None
+            if bid is None or w.get("post_only") is not True or not TICK <= original <= bid:
+                continue
+            stress = _cent((bid - 3 * fee) / 2)
+            prices = [original]
+            if max(TICK, bid - PREPAIR_OFFSET) <= stress < original:
+                prices.append(stress)
+            for px in prices:
+                # Apply the same cap on the next step when the resting
+                # quote becomes the base proposal. Never ratchet its size.
+                limit = _q(min(w["qty"], D("0.12"), allowance / (px + fee)))
+                if limit < venue_min_qty(cfg, book):
+                    continue
+                order = dict(w, price=px, qty=limit)
+                if px == original:
+                    primary.append((order, None))
+                else:
+                    cheaper.append((order, original))
+        candidates = primary + cheaper
+    for w, old_price in candidates:
+        if old_price is not None and (options or steps):
+            break
+        note = tr if old_price is None else dict(tr, repriced_from=str(old_price))
         s, px = w["side"], w["price"]
         if s not in SIDES or w.get("post_only") is not True or px < TICK:
             continue
@@ -2206,7 +2238,7 @@ def repair_balanced(*, orders, qty, cost, pending, cfg, fee, fits, book, stale_s
                 future = dict(side=other, price=opp, qty=clip)
                 if fits([small]) and future_fits(small, future):
                     steps.append((spend, -gain, small, dict(
-                        tr, why="CONDITIONAL_REPAIR_STEP", side=s, price=str(px),
+                        note, why="CONDITIONAL_REPAIR_STEP", side=s, price=str(px),
                         qty=str(clip), floor_add_only=str(before - spend),
                         opposite_bid=str(opp), if_paired=str(before + gain),
                         stressed_pair_gain=str(stress_gain))))
@@ -2217,7 +2249,7 @@ def repair_balanced(*, orders, qty, cost, pending, cfg, fee, fits, book, stale_s
         small = dict(w, qty=q)
         future = dict(side=other, price=opp, qty=q)
         if fits([small]) and future_fits(small, future):
-            options.append((paid, small, dict(tr, why="CONDITIONAL_REPAIR", side=s, price=str(px),
+            options.append((paid, small, dict(note, why="CONDITIONAL_REPAIR", side=s, price=str(px),
                                              qty=str(q), floor_add_only=str(before - paid),
                                              opposite_bid=str(opp), if_paired=str(projected))))
     if not options and steps:
@@ -4047,6 +4079,99 @@ PREPAIR_CLIP = D("0.12")
 PREPAIR_OFFSET = 6 * TICK
 
 
+POSITION_BUILD_ENV = "L5_BTC5M_WW_POSITION_BUILD"
+
+
+def position_build_on():
+    return os.environ.get(POSITION_BUILD_ENV) == "ON"
+
+
+def _build_depth(side, book):
+    """Same-side displayed bid depth. DOWN bids are the UP asks."""
+    if bid_of(side, book) is None:
+        return ZERO
+    age = _d(book.get("age_s"))
+    if age is None or not ZERO <= age <= wholepos_stale_s():
+        return ZERO
+    return _d(book.get("bid_shares" if side == UP else "ask_shares")) or ZERO
+
+
+def position_bid(*, orders, qty, cost, fills, pending, own, own_age, book, fee, cfg,
+                 cap_usd, limits, completion, t):
+    """Re-price only the full missing opening leg. Return a proposal, never a fill.
+    Keep the controller's existing accumulation cap including its margin and locks.
+    No directional prediction or unconfirmed quantity contributes to the floor.
+    """
+    if (not position_build_on() or not completion_payoff_on() or not wholepos_sizing_on()
+            or not two_sided(cfg) or opening_established(qty, cfg) or pending
+            or len(orders) != 1 or len(own) > 1 or not 0 <= t < cfg["complete_until_s"]
+            or not fills or limits is None or _d(cap_usd) is None or fee < ZERO):
+        return None, {"why": "INELIGIBLE"}
+    w = orders[0]
+    h, l = (UP, DOWN) if qty[UP] > qty[DOWN] else (DOWN, UP)
+    g = qty[h] - qty[l]
+    before = floor(qty, cost)
+    tr = {"side": l, "gap": str(g), "floor": str(before)}
+    if (g < venue_min_qty(cfg, book) or g != _q(g) or w["side"] != l or w["qty"] != g
+            or w.get("kind") != "COMPLEMENT" or w.get("post_only") is not True
+            or w.get("src") != "BASE" or before > ZERO or completion.get("side") != l
+            or _d(completion.get("qty")) != g):
+        return None, dict(tr, why="NO_BASE_GAP")
+    if (any(s not in SIDES or q <= ZERO or c < ZERO for s, q, c in fills)
+            or any(sum(q for sd, q, c in fills if sd == s) != qty[s] or
+                   sum(c for sd, q, c in fills if sd == s) != cost[s] for s in SIDES)):
+        return None, dict(tr, why="LEDGER_MISMATCH")
+    bid, limit = bid_of(l, book), _d(completion.get("cap_accumulation"))
+    ceiling = wholepos_ceiling()
+    if (bid is None or limit is None or ceiling is None or _build_depth(l, book) < g
+            or bid != _cent(bid)):
+        return None, dict(tr, why="NO_DEPTH_OR_CAP")
+    px = _cent(min(bid, limit, ceiling - cost[h] / qty[h] - fee))
+    tr.update(bid=str(bid), target=str(px), original=str(w["price"]))
+    if own:
+        side, left, old = own[0]
+        age = _d((own_age or {}).get(l))
+        if (side != l or not ZERO < left <= g or old is None or age is None or age < D("10")
+                or px - old < 2 * TICK):
+            return None, dict(tr, why="KEEP_QUEUE")
+    if px < TICK or px < w["price"] or (px == w["price"] and not own):
+        return None, dict(tr, why="NO_IMPROVEMENT")
+    legs = [(l, g, px, g * fee)]
+    after = min(all_fill(qty, cost, legs).values())
+    if (after < PAYOFF_MIN_IMPROVE or after <= before
+            or sum(cost.values()) + g * (px + fee) > _d(cap_usd)
+            or not subset_risk(qty, cost, legs, limits)["ok"]
+            or not set_reserve_ok(qty=qty, cost=cost, pending=legs, fills=fills, cfg=cfg)):
+        return None, dict(tr, why="RISK_OR_FLOOR")
+    return dict(w, price=px, position_bid=True), dict(
+        tr, why="MISSING_SIDE", floor_if_filled=str(after))
+
+
+def _build_clip(qty, cost, h, l, gap, book, fee, px, q_max, cfg, lots):
+    """One discounted clip only when it can repair the whole position at
+    the current opposite bid. Repricing is not another risk allowance.
+    The bid is a conditional scenario and may disappear before either fill.
+    """
+    bid = bid_of(l, book)
+    if (not completion_payoff_on() or len(lots) != 1 or qty[h] > open_threshold(cfg)
+            or floor(qty, cost) > ZERO or bid is None or bid != _cent(bid)):
+        return None, "NO_FRESH_CLIP"
+    original = qty[h] - sum(cost.values()) - gap * (bid + fee)
+    if original >= ZERO:
+        return None, "COMPLETE_WITHOUT_ADD"
+    edge = ONE - px - bid - 2 * fee
+    if edge <= ZERO:
+        return None, "NO_PAIR_EDGE"
+    step = VENUE_QTY_STEP
+    units = (PAYOFF_MIN_IMPROVE - original) / edge / step
+    q = max(venue_min_qty(cfg, book), units.to_integral_value(rounding="ROUND_CEILING") * step)
+    if q > q_max or original + q * edge < PAYOFF_MIN_IMPROVE:
+        return None, "CANNOT_REPAIR_FULL_GAP"
+    if _build_depth(l, book) < gap + q:
+        return None, "FULL_GAP_DEPTH"
+    return q, "CONDITIONAL_FULL_GAP"
+
+
 def prepair_add(*, want, qty, cost, fills, pending, own, book, cfg, limits, cap_usd, t):
     """Optional maker extension *after* the ordinary complement. No fill credit
     for either leg. Budget is cumulative per side across reprices/restarts,
@@ -4079,8 +4204,8 @@ def prepair_add(*, want, qty, cost, fills, pending, own, book, cfg, limits, cap_
     # Require the incremental lot to fit even at the visible opposite ask.
     # A maker plan is still indicative, and no taker permission is implied.
     px = _cent(min(bid - PREPAIR_OFFSET, min(c/q for q, c in lots) - fee - TICK,
-                   ceiling - opposite - 2*fee, ONE - pair_margin(_d(t), cfg)
-                   - want[0]["price"] - 2*fee))
+                   ceiling - opposite - 2 * fee, ONE - pair_margin(_d(t), cfg)
+                   - want[0]["price"] - 2 * fee))
     if px < TICK:
         return None, "NO_DISCOUNT"
     remaining = PREPAIR_INCREMENT_USD - sum(c for _, c in lots[1:])
@@ -4093,6 +4218,11 @@ def prepair_add(*, want, qty, cost, fills, pending, own, book, cfg, limits, cap_
                remaining / (px + fee)))
     if q < max(cfg["min_qty"], venue_min_qty(cfg, book)):
         return None, "BUDGET_EXHAUSTED"
+    building = position_build_on()
+    if building:
+        q, why = _build_clip(qty, cost, h, l, gap, book, fee, px, q, cfg, lots)
+        if q is None:
+            return None, why
     add = dict(side=h, qty=q, price=px, kind="EXTEND", post_only=True,
                phase=want[0]["phase"], state=want[0]["state"], prepair=True)
     # No new heavy bid while replacing another one. A resting partial may
@@ -4111,6 +4241,34 @@ def prepair_add(*, want, qty, cost, fills, pending, own, book, cfg, limits, cap_
                 and risk["ok"] and (budget is None or D(risk["worst"]["loss"]) <= budget)
                 and set_reserve_ok(qty=qty, cost=cost, pending=legs, fills=fills, cfg=cfg))
 
+    if building:
+        # Test the entire conditional maker completion, not just the new clip.
+        # It is never submitted here. Recompute from ledger after every fill.
+        # The bid used for screening can exceed the actual maker limit.
+        # Price the real conditional leg under both existing caps. Require
+        # at least one additional affordable tick vs the unextended position.
+        future_qty = dict(qty, **{h: qty[h] + q})
+        future_cost = dict(cost, **{h: cost[h] + q * (px + fee)})
+
+        def affordable(qs, cs):
+            cap, _ = payoff_completion_cap(
+                side=l, qty=qs, cost=cs, g=qs[h] - qs[l], fee=fee,
+                T=ONE - pair_margin(_d(t), cfg), budget=ZERO, locked=high_water(fills))
+            lot = _cent(ceiling - cs[h] / qs[h] - fee)
+            return min(cap or ZERO, lot, bid_of(l, book))
+
+        current, future = affordable(qty, cost), affordable(future_qty, future_cost)
+        if current < TICK or future < current + TICK:
+            return None, "NO_NEW_AFFORDABLE_TICK"
+        comp = dict(want[0], qty=gap + q, price=future)
+        if not fits([add, comp]):
+            return None, "CONDITIONAL_FULL_GAP_RISK"
+        add["build"] = {
+            "floor_no_completion": str(floor(qty, cost) - q * (px + fee)),
+            "floor_if_paired": str(qty[h] + q - sum(cost.values()) - q * (px + fee)
+                                   - (gap + q) * (comp["price"] + fee)),
+            "old_cap": str(current), "opposite_bid": str(bid_of(l, book)),
+            "conditional_bid": str(comp["price"]), "conditional_qty": str(gap + q)}
     if not fits([want[0], add]):
         return None, "SET_RISK"
     ok, why = _wholepos_add_ok(qty=qty, cost=cost, pending=[], side=h, px=px,

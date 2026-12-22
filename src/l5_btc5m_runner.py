@@ -370,7 +370,8 @@ def _q4(v: Any) -> Optional[str]:
         d.quantize(Decimal("0.0001")).normalize(), "f")
 
 
-WW_SET_LOG_KEYS = ("prepair", "combined_adds", "set_legs", "set_precheck", "rollback", "completion_reprice",
+WW_SET_LOG_KEYS = ("position_build", "prepair", "combined_adds", "set_legs", "set_precheck", "rollback",
+                   "completion_reprice",
                    "kept_prices", "why", "placed_kinds", "losscap",
                    "losscap_config", "size_aware", "open_room_shrink")
 
@@ -387,7 +388,7 @@ def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
     try:
         tr = rep.get("winwin") if isinstance(rep, Mapping) else None
         if not isinstance(tr, Mapping) or not any(
-                k in tr for k in ("prepair", "combined_adds", "set_legs", "set_precheck", "rollback",
+                k in tr for k in ("position_build", "prepair", "combined_adds", "set_legs", "set_precheck", "rollback",
                                   "completion_reprice", "losscap_config",
                                   "open_room_shrink")):
             return {}
@@ -413,14 +414,14 @@ def execution_resolution_doc(env: Optional[Mapping[str, str]] = None
     e = os.environ if env is None else env
     if not any((e.get(k) or "").strip() for k in (
             X.RACED_FILL_RECOVERY_ENV, X.OPEN_ROOM_SHRINK_ENV,
-            _WS.PROGRESSIVE_OPEN_ENV, _WS.INCREMENTAL_REPAIR_ENV, *X.OPEN_EXPERIMENTS)):
+            _WS.PROGRESSIVE_OPEN_ENV, _WS.INCREMENTAL_REPAIR_ENV, _WS.POSITION_BUILD_ENV, *X.OPEN_EXPERIMENTS)):
         return {}
     try:
         pg = _WS.progressive_stages(e)
         er = _MHM.early_recovery_cfg(e)
         return {"execution_resolved": {
             **{key: e.get(key) == "ON" for key in (
-                *X.OPEN_EXPERIMENTS, _WS.INCREMENTAL_REPAIR_ENV) if key in e},
+                *X.OPEN_EXPERIMENTS, _WS.INCREMENTAL_REPAIR_ENV, _WS.POSITION_BUILD_ENV) if key in e},
             "raced_fill_recovery": X.raced_fill_recovery_on(e),
             "open_room_shrink": X.open_room_shrink_on(e),
             "progressive_open": (None if pg is None else "INVALID"
