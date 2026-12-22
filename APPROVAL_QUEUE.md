@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 03:22Z) — campaign SETTLED in ledger; retry patch built; 12-window package prepared; lane DISARMED
+- Owner-authorized disarmed redeploy of 631b6c9a6407b14f495bbc6b0cba2d438138ce6e booted 03:15:46Z and recorded the 02:55Z settlement. Four traded windows ledger-settled +0.2464 in total. 0 open orders, lane cannot submit. Independent fee/account cross-check outstanding.
+- Retry patch: dev/l5-btc5m-prev-window-retry-1797908600 @ 10f19aa2c5ed550540e0df106a4696303fdb127c (signed), switch L5_BTC5M_PREV_WINDOW_READ_RETRY default OFF. 22 new tests; 147 passed with related suites. Full regression requested. NOT deployed.
+- 12-window package prepared offline (pkg/live_12w, not committed): window count 6 -> 12 and envelope expiry +15 min for settlement only; all limits and the seven switches unchanged. Readiness READY for first/last window, refused after the campaign end; admission PASS.
+- AWAITING OWNER: start time; release choice (631b6c9a6 as run, or 10f19aa2c with retry ON after regression, exact-SHA approval); then staging and live authorization as before.
+
 ## Update (2026-12-22 03:05Z) — CAMPAIGN COMPLETE; lane DISARMED; 0 open orders; results FILLED, NOT SETTLED
 - Owner authorized in chat (own words, exact SHA) one six-window campaign on 631b6c9a6407b14f495bbc6b0cba2d438138ce6e. Armed by exact-commit deploy, booted 02:20Z; watchdog expiry 03:00Z.
 - Four of six windows traded (02:30, 02:35, 02:40, 02:55Z), each closing positive on both outcomes on a filled basis; sum of worst-case figures +0.2464. Two windows (02:45, 02:50Z) sat out fail-closed because the previous window's venue settlement could not be read. One opening taker used (02:35Z). REPAIR not exercised.
