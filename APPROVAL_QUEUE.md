@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 04:46Z) — hourly check: BTC5m twelve-window campaign in progress on 631b6c9a6
+- Seven windows started, all with preflight PASSED and transport armed; no previous-window sit-outs.
+- Ledger-settled so far: 04:15Z +0.0402, 04:20Z +0.0350, 04:25Z +0.0224, 04:35Z +0.0152 (total +0.1128). 04:30Z no fills; 04:40Z no orders counted on the submission budget (reasons not yet established).
+- Watchdog 04:44Z: 0 open orders, no halt, hard expiry 05:15Z. Disarm and verification scheduled 05:16Z. No rearm.
+- Retry patch 10f19aa2c: full regression clean on one run (no id outside the 43 baseline). Not deployed.
+
 ## Update (2026-12-22 03:44Z) — BTC5m ARMED, twelve windows 04:15Z-05:10Z on 631b6c9a6
 - Owner authorized in chat (own words, exact SHA). Staged disarmed 03:26Z, checks passed, armed 03:35Z. Trading hard expiry 05:15Z (lane + watchdog); envelope 05:30Z settlement only.
 - Config and limits identical to the 02:30Z campaign; window count 12. Retry patch 10f19aa2c not included.
