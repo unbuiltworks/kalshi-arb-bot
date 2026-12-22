@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 14:32Z) — account service fixed; BTC5m armed for 14:45–15:40Z
+- l5-pmus-live on bdba9630f1cbef30c36d7df6271f292e1966fa47 since 13:37Z, paused (owner-approved). No restart since; memory about 11.5 GB of 32 GB, flat; first full journal pass done 14:18Z; snapshot reconciliation back to its pre-outage status.
+- BTC5m armed on cccd666620f31c641f82be6f417abce5ca827802 for twelve windows (owner-approved in chat). Staged disarmed 14:19Z, checks passed, armed 14:26Z. Hard expiry 15:45Z on lane and watchdog; settlement-only to 16:00Z. No automatic rearm.
+- CLOSED: the two open items below (journal fix deployment; 13:00Z campaign replacement).
+- Not addressed: each full journal pass still appends several thousand revisions on disk.
+
 ## Update (2026-12-22 13:01Z) — journal loading fix ready, not deployed
 - SUPERSEDED by bdba9630f1cbef30c36d7df6271f292e1966fa47 (atomic tail repair + benchmark; old peak 1,570 MB vs new 61 MB on a 286 MB input). Was 6f9e29396 (signed; branch dev/l5-publisher-journal-stream-1797944400; parent c1b19c264).
 - 496 related tests pass; full regression vs parent requested from the regression session.
