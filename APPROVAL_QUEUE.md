@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 01:13Z) — DRAFT approval package posted (#251 7932645464 reply); NOT VALID until regression on 631b6c9a6 is clean; nothing deployed; lane DISARMED
+- Regression on 0719894fd: same 43 baseline ids plus one new: a 900 s hang in tests/test_l5_shared_reservation.py::TestConcurrentLanes (forked pool join). Not touched by the diff; passed 5 of 5 alone and with 3 workers here on 631b6c9a6. Not dismissed; 631b6c9a6 full run in progress since 01:10:57Z.
+- Draft package: exact SHA 631b6c9a6; options A 02:00-02:25Z (expiry 02:30Z, staging approval by 01:30Z), B 02:15-02:40Z (02:45Z), C 02:30-02:55Z (03:00Z).
+- Existing limits from the lane's 20 Dec boot echo, unchanged: open 0.50 per side, exposure 2.00, side 1.20, unmatched 0.80, window loss 0.80, account cap 7.50. Estimated maximum loss 4.80 for six windows (3.00 if the owner chooses the tighter 0.50 window cap).
+- Taker scope: one opening-recovery order per window, pair cap 1.15, max loss 0.08. Separate approval.
+- REPAIR vs ON cannot be attested by the running code before a balanced loss; proposed operator check: owner reads that one variable in the Railway dashboard after staging.
+- Two separate owner approvals required (staging, then arming). Neither requested yet.
+
 ## Update (2026-12-22 01:03Z) — APPROVAL ITEMS BEING PREPARED, NOT READY; nothing deployed; lane DISARMED
 - Candidate pinned: 631b6c9a6407b14f495bbc6b0cba2d438138ce6e (signed, verified). No Railway staged changes; lane on 2e76f9333, source branch dev/l5-btc5m-firstfill-fix, so the candidate branch cannot auto-deploy.
 - Fee check: the enabled-path trace was fee-free. With the taker commission booked once (0.01 or 0.02), the controller floor after opening is -0.015 or -0.025 and the scripted repair finds no proven quote. Harness payoff helper excludes commission.
