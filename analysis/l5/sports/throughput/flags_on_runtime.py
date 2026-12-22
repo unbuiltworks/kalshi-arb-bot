@@ -550,7 +550,11 @@ class Transport(T):
             return {"earnings": [], "rows": []}
         if "activities" in path:
             if not LOTS:
-                return {"activities": []}
+                # An explicitly complete empty page exercises the loss stop.
+                # The negative control omits the terminal marker.
+                if os.getenv("AB_INCOMPLETE_ACTIVITIES") == "1":
+                    return {"activities": []}
+                return {"activities": [], "eof": True}
             # AB_STRESS_LOTS: the venue's trade rows for every fill (so the
             # pilot meter reconciles; a fill the book has not read yet is a
             # mismatch -> fills_unconfirmed, as live)
@@ -1659,6 +1663,9 @@ def main() -> int:
             "slate": M.slate(), "adaptive_size": M.RN1_ADAPTIVE_SIZE,
             "kinds_seen": {k: kinds[k] for k in sorted(kinds)}}
     if STRESS:
+        summ["incomplete_activity_reads"] = sum(
+            1 for ln in out.splitlines() if '"kind":"ACCOUNT_AUDIT"' in ln
+            and '"reason":"ACTIVITY_HISTORY_INCOMPLETE"' in ln)
         refused = sum(1 for ln in out.splitlines()
                       if "campaign_loss_stop" in ln or "pilot_loss" in ln)
         lim = M.PILOT_LOSS_USD + ST["max_open_notional"]

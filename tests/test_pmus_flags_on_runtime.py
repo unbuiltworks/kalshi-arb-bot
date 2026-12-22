@@ -4,6 +4,7 @@ subprocess). Fails on any *_error log kind, any AttributeError / TypeError /
 NameError raised in src/ (caught or not), or an exception escaping run().
 Caught the reward-allocation advisory's ``self.total_unmatched_all()`` on
 2400c6cdc. Fake venue and feeds only: no network, no orders, no money."""
+import json
 import os
 import subprocess
 import sys
@@ -42,8 +43,29 @@ def test_stress_campaign_stop_holds_in_the_real_loop(adaptive):
     worst case never passes the stop by more than one opening, nothing
     opens while it is breached, and the stop's refusal is logged."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("PMUS_")}
-    env.update(AB_STRESS="1", AB_ADAPTIVE_SIZE=adaptive, AB_STEPS="250")
+    env.update(AB_STRESS="1", AB_ADAPTIVE_SIZE=adaptive, AB_STEPS="250",
+               AB_INCOMPLETE_ACTIVITIES="0")
     r = subprocess.run([sys.executable, str(HARNESS)], cwd=ROOT, env=env,
                        capture_output=True, text=True, timeout=600)
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
     assert '"stress"' in r.stdout and '"stop_refusal_lines": 0' not in r.stdout
+    summary, _ = json.JSONDecoder().raw_decode(r.stdout.lstrip())
+    assert summary["orders"] > 0 and summary["filled"] > 0
+    assert summary["incomplete_activity_reads"] == 0
+    assert summary["stress"]["stop_refusal_lines"] > 0
+    assert summary["stress"]["openings_after_breach"] == 0
+
+
+@pytest.mark.parametrize("adaptive", ["0", "1"])
+def test_incomplete_history_blocks_stress_openings(adaptive):
+    """Keep incomplete evidence separate from a genuine campaign loss stop."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PMUS_")}
+    env.update(AB_STRESS="1", AB_ADAPTIVE_SIZE=adaptive, AB_STEPS="35",
+               AB_INCOMPLETE_ACTIVITIES="1")
+    r = subprocess.run([sys.executable, str(HARNESS)], cwd=ROOT, env=env,
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
+    summary, _ = json.JSONDecoder().raw_decode(r.stdout.lstrip())
+    assert summary["incomplete_activity_reads"] > 0
+    assert summary["orders"] == summary["filled"] == 0
+    assert summary["stress"]["stop_refusal_lines"] == 0
