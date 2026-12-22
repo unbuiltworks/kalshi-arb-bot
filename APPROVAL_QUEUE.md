@@ -1,5 +1,9 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 05:58Z) — f694adf53 WITHDRAWN, replaced by d29090405
+- Full regression on f694adf53: 5 new failures. The live image lacked the two new modules (startup crash); the proof call was reached with its switch off. Both fixed in d290904056d494237134240ba442da81d6696a90 (signed).
+- Sample package rebuilt on d29090405: offline readiness and admission pass. Full regression running. Nothing deployed or armed.
+
 ## Update (2026-12-22 05:46Z) — hourly check
 - Watchdog 05:46Z: 0 open orders, no halt, nothing submitted after expiry. BTC5m lane 05:41Z: cannot submit, transport disarmed, nothing pending settlement.
 - Recorder: logging at 05:46Z. Full regression on f694adf53 still running. No new approval items.
