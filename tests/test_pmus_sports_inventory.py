@@ -196,7 +196,8 @@ def test_audit_open_figure_is_venue_confirmed_not_lifetime(tmp_path,
              done=True, settle_px="0")
     monkeypatch.setattr(SA, "activity_pages",
                         lambda t, since=None, max_pages=0:
-                        {"rows": [], "ended": "eof"})
+                        {"rows": [], "ended": "eof", "since": since,
+                         "complete_to_since": True, "pages_intact": True})
     monkeypatch.setattr(M, "SETTLE_LOOKUPS_PER_AUDIT", 0)
     e.account_audit()
     out = capsys.readouterr().out
@@ -220,7 +221,8 @@ def test_audit_falls_back_to_open_book_figure_when_venue_unreadable(
              done=True)
     monkeypatch.setattr(SA, "activity_pages",
                         lambda t, since=None, max_pages=0:
-                        {"rows": [], "ended": "eof"})
+                        {"rows": [], "ended": "eof", "since": since,
+                         "complete_to_since": True, "pages_intact": True})
     monkeypatch.setattr(M, "SETTLE_LOOKUPS_PER_AUDIT", 0)
     e.account_audit()
     body = capsys.readouterr().out.split("ACCOUNT_AUDIT")[-1]

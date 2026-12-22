@@ -5804,24 +5804,57 @@ class Venue:
         cursor and says whether the walk was complete."""
         from src import pmus_sports_inventory as INV
         get = self.q1.base._get_with_retry
-        resp = get(self.t, "/v1/portfolio/positions")
-        rows = INV.rows_of(resp)
-        pages, complete = 1, True
-        while isinstance(resp, Mapping) and not resp.get("eof") and \
-                resp.get("nextCursor"):
-            if pages >= max_pages:
-                complete = False
-                break
-            resp = get(self.t, "/v1/portfolio/positions?cursor="
-                       + str(resp["nextCursor"]))
-            page = INV.rows_of(resp)
-            if not page:
-                break
-            rows.extend(page)
+        from urllib.parse import quote
+        path = "/v1/portfolio/positions"
+        rows, slugs, seen, pages, complete = [], set(), set(), 0, False
+        # INV.rows_of drops malformed entries. Check the raw collection,
+        # pagination and identities before claiming this is the whole book.
+        while pages < max_pages:
+            resp = get(self.t, path)
             pages += 1
+            raw = resp.get("positions") if isinstance(resp, Mapping) else None
+            if not isinstance(raw, (Mapping, list)):
+                break
+            if isinstance(raw, Mapping) and any(
+                    not isinstance(k, str) or not k.strip() or not isinstance(v, Mapping)
+                    or v.get("marketSlug", k) != k or v.get("market", k) != k
+                    for k, v in raw.items()):
+                break
+            page = INV.rows_of(resp)
+            if len(page) != len(raw):
+                break
+            for row in page:
+                key = row.get("marketSlug") or row.get("market")
+                if (not isinstance(key, str) or not key.strip() or key in slugs
+                        or row.get("market", key) != key):
+                    break
+                pr = INV.parse_row(row)
+                if pr["net"] is None or not pr["net"].is_finite() or pr["sign_conflict"]:
+                    break
+                slugs.add(key)
+                rows.append(row)
+            else:
+                cursor = resp.get("nextCursor")
+                if resp.get("eof") is True:
+                    complete = cursor in (None, "")
+                    break
+                if (("eof" in resp and resp.get("eof") is not False)
+                        or not page or not isinstance(cursor, str) or not cursor.strip()
+                        or cursor in seen):
+                    break
+                seen.add(cursor)
+                path = "/v1/portfolio/positions?cursor=" + quote(cursor, safe="")
+                continue
+            break
         oo = get(self.t, "/v1/orders/open")
-        orders = [o for o in (oo.get("orders") or []) if isinstance(o, Mapping)] \
-            if isinstance(oo, Mapping) else []
+        raw = oo.get("orders") if isinstance(oo, Mapping) else None
+        orders = [o for o in raw if isinstance(o, Mapping)] if isinstance(raw, list) else []
+        if (not isinstance(raw, list) or len(orders) != len(raw)
+                or oo.get("nextCursor") not in (None, "") or oo.get("eof", True) is not True
+                or any(not isinstance(o.get(k), str) or not o[k].strip()
+                       for o in orders for k in ("id", "marketSlug"))
+                or len({o["id"] for o in orders}) != len(orders)):
+            complete = False
         return {"rows": rows, "open_orders": orders, "pages": pages,
                 "complete": complete}
 
@@ -10442,6 +10475,8 @@ class Engine:
         """Fail closed: no current venue-reconciled result, no complete
         venue positions walk behind it, or fills / positions the venue does
         not confirm, stop NEW crypto quotes."""
+        if getattr(self, "_account_walk_incomplete", False):
+            return "account_audit_incomplete"
         r = getattr(self, "_crypto_meter", None)
         at = getattr(self, "_crypto_meter_at", None)
         if r is None or at is None or \
@@ -11734,6 +11769,20 @@ class Engine:
         built the order. Unknown or unreadable figures refuse."""
         if self.book_load_failed():
             return "book_load_failed"
+        # A cached good meter may still be young after the latest walk
+        # failed. Recheck here even for paths outside RN1. A label alone
+        # is no proof that a completion cannot add exposure.
+        if getattr(self, "_account_walk_incomplete", False) and action != "SELL":
+            if (action != "BUY" or not is_completion_stage(stage)
+                    or side not in ("YES", "NO")):
+                return "account_audit_incomplete"
+            try:
+                room = self.completion_room(slug, side)
+                q = D(str(qty))
+                if room is None or not q.is_finite() or not (0 < q <= room):
+                    return "account_audit_incomplete"
+            except Exception:
+                return "account_audit_incomplete"
         if not FINAL_GATE:
             return None
         try:
@@ -25132,6 +25181,8 @@ class Engine:
         st = getattr(self, "_audit_strikes", None)
         if st:
             return "audit_failed:" + ",".join(sorted(st))
+        if getattr(self, "_account_walk_incomplete", False):
+            return "account_audit_incomplete"
         return "audit_stale" if self.audit_stale() else None
 
     def safety_reads(self) -> Any:
@@ -25143,11 +25194,12 @@ class Engine:
 
     def audit_round(self) -> bool:
         """The periodic reward read and account audit. False = one of them
-        did not complete; the loop then retries after AUDIT_RETRY_S."""
+        did not complete. Page caps wait for the regular history interval;
+        transient failures retry after AUDIT_RETRY_S."""
         r_ok = self.reward_check()
         a_ok = self.account_audit()
         ok = bool(r_ok) and bool(a_ok)
-        if ECONOMICS_REPORT:
+        if ECONOMICS_REPORT and a_ok:
             try:
                 self.economics_report(bool(r_ok), bool(a_ok))
             except Exception as exc:                      # noqa: BLE001
@@ -25156,6 +25208,12 @@ class Engine:
         if not ok:
             self._audit_incomplete = int(getattr(
                 self, "_audit_incomplete", 0)) + 1
+            # A capped history walk will hit the same page again. Avoid
+            # turning 200 calls per normal interval into 200 per retry.
+            # Keep earlier safety rechecks and reward retries intact.
+            if r_ok and time.monotonic() < getattr(self, "_history_limited_until", 0):
+                log("AUDIT_HISTORY_LIMITED", audit_ok=False, retry="regular_interval")
+                return False
             # never later than a re-check an audit failure already asked for
             self._last_reward = min(
                 self._last_reward,
@@ -25164,7 +25222,7 @@ class Engine:
                 retry_in_s=AUDIT_RETRY_S,
                 incomplete_in_a_row=self._audit_incomplete,
                 audit_age_s=self.audit_age_s(),
-                blocks_new_exposure=self.audit_stale())
+                blocks_new_exposure=bool(self.audit_blocks()))
         else:
             self._audit_incomplete = 0
         return ok
@@ -25424,14 +25482,43 @@ class Engine:
         realizedPnl summed per market and per sport (trades + resolutions),
         and the commissions on OUR side of our trades (taker fees charged,
         maker rebates credited). Owner 2026-11-15: P&L from one source."""
+        started = time.monotonic()
+        if started < getattr(self, "_history_limited_until", 0):
+            # A reward retry still checks inventory. It cannot refresh history.
+            with self.safety_reads():
+                self.inventory_reconcile()
+            return False
         try:
             from src import pmus_settlement_auditor as SA
             from src import pmus_incentive_audit as IA
             walk = SA.activity_pages(self.audit_transport(),
                                      since=self.AUDIT_SINCE, max_pages=200)
         except Exception as exc:                          # noqa: BLE001
-            log("ACCOUNT_AUDIT", ok=False,
-                err=f"{type(exc).__name__}:{str(exc)[:160]}")
+            self._account_walk_incomplete = True
+            with self.safety_reads():
+                self.inventory_reconcile()
+            log("ACCOUNT_AUDIT", ok=False, err=type(exc).__name__)
+            return False
+        if not isinstance(walk, Mapping):
+            walk = {}
+        ended = walk.get("ended")
+        if (walk.get("complete_to_since") is not True or walk.get("pages_intact") is not True
+                or ended not in ("eof", "older_than_since")
+                or walk.get("truncated_by_page_cap") or walk.get("truncated_by_error")
+                or walk.get("errors") or walk.get("since") != self.AUDIT_SINCE
+                or not isinstance(walk.get("rows"), list)
+                or any(not isinstance(r, Mapping) or not r for r in walk["rows"])):
+            self._account_walk_incomplete = True
+            if ended == "max_pages":
+                self._history_limited_until = started + max(0., REWARD_CHECK_S)
+            # Never replace a prior loss signal, refresh its timestamp or
+            # report zero income from a partial walk. Still check positions.
+            with self.safety_reads():
+                inv = self.inventory_reconcile()
+            self.settle_lookups(SETTLE_LOOKUPS_PER_AUDIT)
+            log("ACCOUNT_AUDIT", ok=False, since=self.AUDIT_SINCE, walk_ended=ended,
+                pages=walk.get("pages"), reason="ACTIVITY_HISTORY_INCOMPLETE",
+                positions_complete=isinstance(inv, Mapping) and inv.get("walk_complete") is True)
             return False
         ours = set(self.b.d.get("markets") or {})
         types: Dict[str, int] = {}
@@ -25478,16 +25565,17 @@ class Engine:
         # the venue's PUBLIC final settlement price per market (bounded)
         self.settle_lookups(SETTLE_LOOKUPS_PER_AUDIT)
         bs = PNL.book_settled(mk_all)
-        self.pilot_meter(mine, mk_all,
-                         venue_net=getattr(self, "_venue_net", None))
-        self.crypto_meter(mine, mk_all,
-                          venue_net=getattr(self, "_venue_net", None))
+        positions_ok = (isinstance(inv, Mapping) and inv.get("walk_complete") is True
+                        and inv.get("reconciled") is True)
+        if positions_ok:
+            self.pilot_meter(mine, mk_all, venue_net=getattr(self, "_venue_net", None))
+            self.crypto_meter(mine, mk_all, venue_net=getattr(self, "_venue_net", None))
         since = self.b.d.get("recovery_since")
         bs_new = PNL.book_settled(mk_all, since=since) if since else None
         settled_margin = D(PNL.book_economics(
             {s: mk_all[s] for s in vr["settled_slugs"]
              if s in mk_all})["gross_pair_margin_usd"])
-        log("ACCOUNT_AUDIT", ok=True, since=self.AUDIT_SINCE,
+        log("ACCOUNT_AUDIT", ok=positions_ok, since=self.AUDIT_SINCE,
             walk_ended=walk.get("ended"), rows_ours=len(mine), types=types,
             report={
                 "1_orders_submitted": book["orders_submitted"],
@@ -25539,7 +25627,8 @@ class Engine:
                   "unmatched cost are the bot's own book. Rewards are "
                   "separate (REWARD_CHECK).")
         # complete = the venue walk AND the position reconciliation read
-        if inv is None:
+        self._account_walk_incomplete = not positions_ok
+        if not positions_ok:
             return False
         self._audit_ok_at = time.monotonic()
         return True
@@ -25635,7 +25724,7 @@ class Engine:
         # rows are kept: a closed game's unpaired leg is still held until
         # the venue resolves it, and must not read as "position missing".
         self._venue_net = None
-        if snap.get("complete"):
+        if snap.get("complete") is True:
             self._venue_net = {}
             for row_ in snap["rows"]:
                 pr_ = INV.parse_row(row_)
@@ -25644,12 +25733,13 @@ class Engine:
         rep = INV.reconcile(snap["rows"], snap["open_orders"],
                             self.b.d.get("markets") or {},
                             self.own(), walk_complete=snap["complete"])
-        log("INVENTORY_RECONCILE", ok=True, pages=snap["pages"],
+        log("INVENTORY_RECONCILE", ok=snap.get("complete") is True, pages=snap["pages"],
             book_open_unmatched_usd=str(self.b.total_unmatched()), **rep)
         # only a COMPLETE walk can show a real difference
         bad = bool(snap.get("complete")) and bool(rep.get("mismatches"))
-        self.audit_result("position_mismatch", bad,
-                          mismatches=(rep.get("mismatches") or [])[:5])
+        if snap.get("complete") is True:
+            self.audit_result("position_mismatch", bad,
+                                  mismatches=(rep.get("mismatches") or [])[:5])
         return rep
 
     def orphan_sweep(self, orders: Optional[list] = None) -> None:

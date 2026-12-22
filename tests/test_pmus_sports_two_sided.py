@@ -784,7 +784,8 @@ def test_account_audit_sums_venue_realized_per_market_and_sport(eng, monkeypatch
             # the venue's real shape: settlement P&L is afterPosition.realized
             {"type": "ACTIVITY_TYPE_POSITION_RESOLUTION", "positionResolution": {"marketSlug": "aec-atp-c-d-2026-11-14", "beforePosition": {"realized": "0"}, "afterPosition": {"realized": "0.05"}}},
             {"type": "ACTIVITY_TYPE_TRADE", "trade": {"marketSlug": "cpc-btc-x", "realizedPnl": "9"}}]
-    monkeypatch.setattr(SA, "activity_pages", lambda t, since=None, max_pages=0: {"rows": rows, "ended": "eof"})
+    monkeypatch.setattr(SA, "activity_pages", lambda t, since=None, max_pages=0: {
+        "rows": rows, "ended": "eof", "since": since, "complete_to_since": True, "pages_intact": True})
     e.account_audit()
     out = capsys.readouterr().out
     body = out.split("ACCOUNT_AUDIT")[1].split("label")[0]

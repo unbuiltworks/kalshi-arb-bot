@@ -100,19 +100,43 @@ def activity_pages(t: q1.Transport, since: Optional[str] = None,
     # than absorb it. That is a real change to this module's shape and is not
     # what tonight's blocker needs.)
     walk_errors: list[str] = []
+    # Report malformed/ambiguous raw replies separately. Keep this shared
+    # reader's historical row selection and request budget unchanged.
+    intact = True
+    seen_cursors = set()
     resp = q1.base._get_with_retry(t, "/v1/portfolio/activities")
     pages, ended, cursor_param = 1, "single_page", _cursor_param["name"]
     while True:
         page = resp.get("activities") if isinstance(resp, Mapping) else None
-        page = [r for r in (page or []) if isinstance(r, Mapping)]
+        if (not isinstance(page, list) or any(not isinstance(r, Mapping) or not r for r in page)
+                or ("eof" in resp and type(resp["eof"]) is not bool)):
+            intact = False
+        page = [r for r in page if isinstance(r, Mapping)] if isinstance(page, list) else []
         rows.extend(dict(r) for r in page)
         eof = bool(resp.get("eof")) if isinstance(resp, Mapping) else True
         cursor = resp.get("nextCursor") if isinstance(resp, Mapping) else None
+        if cursor not in (None, ""):
+            if (not isinstance(cursor, str) or not cursor.strip() or cursor in seen_cursors
+                    or eof or not page):
+                intact = False
+            elif isinstance(cursor, str):
+                seen_cursors.add(cursor)
+        elif isinstance(resp, Mapping) and resp.get("eof") is False:
+            intact = False
         oldest = _row_time_iso(page[-1]) if page else None
         if eof or not cursor or not page:
             ended = "eof" if eof else ("no_cursor" if not cursor else "empty_page")
             break
         if since and oldest and oldest < since:
+            # String ordering can invert offsets or a fractional second.
+            # A boundary reached only that way cannot certify coverage.
+            try:
+                last = datetime.fromisoformat(oldest.replace("Z", "+00:00"))
+                start = datetime.fromisoformat(since.replace("Z", "+00:00"))
+                if last.tzinfo is None or start.tzinfo is None or last >= start:
+                    intact = False
+            except (TypeError, ValueError, OverflowError):
+                intact = False
             ended = "older_than_since"
             break
         if pages >= max_pages:
@@ -151,6 +175,7 @@ def activity_pages(t: q1.Transport, since: Optional[str] = None,
             # the walk read the whole requested window, so "no row for this
             # market" is a fact about the market and not about the read
             "complete_to_since": ended in COMPLETE_ENDINGS,
+            "pages_intact": intact,
             "since": since,
             # stopped on the PAGE CAP, not on reaching `since`: same class
             # of incompleteness as truncated_by_error, different cause
