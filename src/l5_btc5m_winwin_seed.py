@@ -2163,8 +2163,15 @@ def repair_balanced(*, orders, qty, cost, pending, cfg, fee, fits, book, stale_s
             continue
         other = DOWN if s == UP else UP
         opp = bid_of(other, book)
-        depth = _d(book.get("ask_shares" if other == UP else "bid_shares"))
-        if (opp is None or depth is None or not depth.is_finite() or opp < TICK or opp % TICK
+        # UP bid and DOWN bid use the native bid and ask respectively.
+        # Check queue depth at the indicative maker price AND retain the
+        # old opposite-ask liquidity guard. Neither promises a fill.
+        bid_depth = _d(book.get("bid_shares" if other == UP else "ask_shares"))
+        ask_depth = _d(book.get("ask_shares" if other == UP else "bid_shares"))
+        if bid_depth is None or ask_depth is None:
+            continue
+        depth = min(bid_depth, ask_depth)
+        if (opp is None or opp < TICK or opp % TICK
                 or px > bid_of(s, book) or px + opp + 2 * fee > ceiling):
             continue
         margin = ONE - px - opp - 2 * fee

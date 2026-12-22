@@ -131,3 +131,15 @@ def test_costlier_completion_still_leaves_debt_until_another_cycle_fills(
         assert A.payoff(sim) == {s: D(".0026") for s in W.SIDES}
     else:
         assert A.payoff(sim) == {s: D("-.0030") for s in W.SIDES}
+
+
+@pytest.mark.parametrize("side", [UP, DOWN])
+@pytest.mark.parametrize("bid_size,ask_size,expected", [
+    (".09", "1", False), ("1", ".09", False), (".10", "1", True),
+    ("1", ".10", True), (None, "1", False), ("1", None, False),
+])
+def test_repair_requires_both_touches(monkeypatch, side, bid_size, ask_size, expected):
+    book = dict(bid=".10" if side == UP else ".88", ask=".12" if side == UP else ".90",
+                bid_shares=bid_size, ask_shares=ask_size, age_s=".05")
+    orders, _ = evaluate(monkeypatch, side, book=book)
+    assert bool(orders) == expected
