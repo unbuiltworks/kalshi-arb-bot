@@ -127,8 +127,9 @@ def test_unset_record_is_identical(monkeypatch):
 def _transport(monkeypatch):
     cls = next(v for v in vars(T).values() if isinstance(v, type)
                and "submit" in vars(v) and "_require_armed" in dir(v))
-    t = object.__new__(cls)
-    t.market_slug = "m"
+    # Exercise the real constructor. The stubbed _request below tests
+    # timing only. Actual BTC5M wire checks live in test_*_order_boundary.
+    t = cls(market_slug="m", http=object())
     calls = []
     monkeypatch.setattr(cls, "_require_armed", lambda self: None)
 

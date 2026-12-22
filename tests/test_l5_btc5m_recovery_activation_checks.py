@@ -406,6 +406,29 @@ def test_random_paths_and_random_fills_end_to_end(rig, maker_then_taker,
 
 # ========= 4 + 5. MAKER / TAKER ATTRIBUTION; COST vs WORST-CASE, APART
 
+def test_recovery_switch_without_envelope_does_not_grant_a_cross(
+        rig, maker_then_taker, monkeypatch):
+    monkeypatch.delenv(X.PMODE.ENVELOPE_ENV, raising=False)
+    partial_episode(rig)
+    assert not [o for o in rig.venue.sent if o.get("post_only") is False]
+    veto, = [r for r in recovery_orders(rig) if r["post_only"] is False]
+    assert veto["presend_abort"]["why"] == "TAKER_GRANT_EXPIRED"
+    assert veto["state"] == X.CANCELLED and not veto.get("venue_order_id")
+    assert D(veto["filled_qty"]) == 0
+
+
+def test_maker_only_envelope_still_blocks_a_recovery_cross(
+        rig, maker_then_taker, monkeypatch):
+    import os
+    env = X.PMODE.ENVELOPE_ENV
+    doc = json.loads(os.environ[env])
+    monkeypatch.setenv(env, json.dumps(dict(doc, taker_allowed=False)))
+    partial_episode(rig)
+    assert any(r["post_only"] for r in recovery_orders(rig))
+    assert not [o for o in rig.venue.sent if o.get("post_only") is False]
+    assert not [r for r in recovery_orders(rig) if r["post_only"] is False]
+
+
 def test_maker_and_taker_are_attributed_separately(rig, maker_then_taker):
     partial_episode(rig)
     rows = recovery_orders(rig)

@@ -72,9 +72,21 @@ def maker(production, monkeypatch):
 
 
 @pytest.fixture
-def maker_then_taker(maker, monkeypatch):
+def maker_then_taker(maker, tmp_path, monkeypatch):
     monkeypatch.setenv(X.STRADDLE_RECOVERY_MODE_ENV, "MAKER_THEN_TAKER")
     monkeypatch.setenv(X.RECOVERY_TAKER_ENV, "YES")
+    # The recovery flag requests the path. Exercise its actual standing
+    # permission separately, including paths that decline a permitted cross.
+    pm = X.PMODE
+    monkeypatch.setenv(pm.DEPLOYMENT_ENV, "unit-test-recovery")
+    monkeypatch.setenv(pm.ENVELOPE_ENV, json.dumps({
+        "approved": True, "mode": "PERSISTENT", "deployment": "unit-test-recovery",
+        "series": ["cpc-btc-updown-5m-"], "strategies": ["STRADDLE"],
+        "expires_utc": W_1205.isoformat(), "nonce": "unit-test-recovery-1",
+        "taker_allowed": True, "max_aggregate_usd": "5",
+        "max_per_market_usd": "5", "max_daily_loss_usd": "5"}))
+    monkeypatch.setenv(pm.STATE_PATH_ENV, str(tmp_path / "recovery-state.json"))
+    pm.write_state(pm.ARMED, why="unit-test", now=T0)
 
 
 def _rig(tmp_path, monkeypatch=None):
