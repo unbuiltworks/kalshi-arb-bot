@@ -1,5 +1,9 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 05:46Z) — hourly check
+- Watchdog 05:46Z: 0 open orders, no halt, nothing submitted after expiry. BTC5m lane 05:41Z: cannot submit, transport disarmed, nothing pending settlement.
+- Recorder: logging at 05:46Z. Full regression on f694adf53 still running. No new approval items.
+
 ## Update (2026-12-22 05:46Z) — loss-reservation study, accumulation attribution, next package (offline)
 - Release under test f694adf53 (signed, on 10f19aa2c), branch dev/l5-btc5m-finished-loss-profit-keep-1797918000. Two new default-off switches. Not deployed. Lane stays DISARMED.
 - Both campaigns match venue accounting exactly: +0.2464 and +0.2139, total +0.4603 over 11 windows.
