@@ -2440,6 +2440,63 @@ def note_close_verification(market: str, recon: Any, legs: Any,
         return None
 
 
+#: PREVIOUS-WINDOW VERIFICATION READ RETRY (default OFF; exactly "ON").
+#: Observed 2026-12-22 (campaign btc5m-wwrepair 02:30Z): the venue read for
+#: the 02:40Z window raised an HTTP error at 02:45:12Z and at 02:50:05Z,
+#: `_verify_unsettled` returned CAMPAIGN_PREVIOUS_WINDOW_READ_FAILED on the
+#: first step of each next window, and two of six windows sat out. The
+#: window then settled 16 s after the second refusal.
+#: ON changes two things and nothing else:
+#:   * each venue read in that verification is tried up to
+#:     PREV_WINDOW_READ_ATTEMPTS times inside the SAME gate call;
+#:   * if the SETTLEMENT read still fails, the venue's answer is treated as
+#:     "not known to be terminal", so the evidence the guard already demands
+#:     for an unsettled window is still demanded in full (close-verified
+#:     legs, or a matched pair proved from terminal order records). A failed
+#:     POSITIONS read still refuses: there is no other source for the legs.
+#: It accepts no new kind of evidence, raises no limit, and does not touch
+#: CAMPAIGN_WINDOW_SAT_OUT: a window that is refused is still sat out to its
+#: end and is never joined part-way.
+PREV_WINDOW_READ_RETRY_ENV = "L5_BTC5M_PREV_WINDOW_READ_RETRY"
+PREV_WINDOW_READ_ATTEMPTS = 3
+PREV_WINDOW_READ_BACKOFF_S = 0.25
+
+
+def prev_window_read_retry(env: Optional[Mapping[str, str]] = None) -> bool:
+    e = os.environ if env is None else env
+    return (e.get(PREV_WINDOW_READ_RETRY_ENV) or "").strip() == "ON"
+
+
+class _PrevWindowReadError(Exception):
+    """A previous-window venue read that failed every attempt."""
+
+    def __init__(self, stage: str, attempts: int, cause: BaseException):
+        super().__init__(stage)
+        self.stage, self.attempts, self.cause = stage, attempts, cause
+
+
+def _prev_window_read(owner: Any, stage: str, fn: Callable[[], Any]) -> Any:
+    """One previous-window venue read. With the retry OFF this is just
+    `fn()`. ON: up to PREV_WINDOW_READ_ATTEMPTS tries with a short backoff,
+    then `_PrevWindowReadError` naming the stage. A plain function, not a
+    method: `_verify_unsettled` is also run against stand-in objects (the
+    durable stop's reconciliation) that are not a Session."""
+    if not prev_window_read_retry():
+        return fn()
+    sleep = getattr(owner, "sleep", None) or time.sleep
+    last: Optional[BaseException] = None
+    for i in range(PREV_WINDOW_READ_ATTEMPTS):
+        try:
+            return fn()
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            last = exc
+            if i + 1 < PREV_WINDOW_READ_ATTEMPTS:
+                sleep(PREV_WINDOW_READ_BACKOFF_S * (i + 1))
+    raise _PrevWindowReadError(stage, PREV_WINDOW_READ_ATTEMPTS, last)
+
+
 def close_verified(market: str, legs: Any, now: float) -> bool:
     """Was `market` verified at its close, recently, at the SAME legs the
     ledger holds now?"""
@@ -7054,7 +7111,8 @@ class Session:
                    for r in self.ex.live_orders().values()):
                 return {"reason": "CAMPAIGN_PREVIOUS_WINDOW_HAS_OPEN_ORDERS"}
             legs = self.ex.inventory(m)
-            rows = [r for r in (self.t.positions() or ())
+            rows = [r for r in (_prev_window_read(
+                        self, "positions", self.t.positions) or ())
                     if isinstance(r, Mapping) and str(
                         r.get("marketSlug") or r.get("market")) == m]
             if len(rows) == 1:
@@ -7073,7 +7131,21 @@ class Session:
                 #: no row (or more than one): only acceptable when the
                 #: venue itself says the market has settled, in which case
                 #: the mid-window read below records it
-                v = self.t.settlement(m)
+                try:
+                    v = _prev_window_read(
+                        self, "settlement", lambda: self.t.settlement(m))
+                except _PrevWindowReadError as _pe:
+                    #: only raised with the retry ON. The venue did not
+                    #: say settled, so nothing is taken from it: the
+                    #: evidence below is still required in full.
+                    v = None
+                    _lg = getattr(self, "_log", None) or (lambda k, d: None)
+                    _lg("L5_BTC5M_PREV_WINDOW_READ", {
+                        "market": m, "stage": _pe.stage,
+                        "attempts": _pe.attempts,
+                        "error": type(_pe.cause).__name__,
+                        "status": getattr(_pe.cause, "code", None),
+                        "action": "TREATED_AS_NOT_TERMINAL"})
                 if not (isinstance(v, Mapping) and v.get("terminal")):
                     #: ...or when this process verified both legs against
                     #: the venue as that window closed, moments ago
@@ -7093,6 +7165,11 @@ class Session:
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
+            if isinstance(exc, _PrevWindowReadError):
+                return {"reason": "CAMPAIGN_PREVIOUS_WINDOW_READ_FAILED",
+                        "error": type(exc.cause).__name__,
+                        "stage": exc.stage, "attempts": exc.attempts,
+                        "status": getattr(exc.cause, "code", None)}
             return {"reason": "CAMPAIGN_PREVIOUS_WINDOW_READ_FAILED",
                     "error": type(exc).__name__}
         seen.add(m)
