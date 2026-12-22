@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 22:50Z) — latency research chain integrated; stability patch held pending repeat runs
+
+- Signed research chain on the safety commit `1b678bb5a`: `fafb74ae1` (opening stability) → `ed0737fa3` (faster scans) → `8e90f60e1` (parity test) → `1ac50e972` (simulator fix) → `7338dad8e` → `860c71e5d` → `bcb32b6e6` → `e1c10bd66` (timing detail, optional joint abort, optional pre-claim recheck). All switches default off; none is in any package.
+- `fafb74ae1`: two of two full runs each had one switch-off parity failure (different tests); not reproduced in 40 file-level repeats per commit. Owner reproduced the mechanism on the parent (test simulator race). **Held** until full regressions of the simulator fix and repeat full runs report.
+- Sports correction `23c27c89d`: clean on second full run. Admission tooling `259a9bb13`: clean. Safety `1b678bb5a`: clean on second run.
+- 0.50 research copy (zero slippage, $0.40 window loss, reference stage): validator, readiness and admission pass offline; at one tick the 14:55 analogue stays stranded.
+- Open: cause of the 32–34 s live decision-to-send delay is not established; benchmark tops out near 1.3 s.
+- **Awaiting owner:** any live authorization (none exists); a recorder-only deployment would need its own approval.
+- Nothing is armed or staged. Trading service is disarmed on `cccd66662`.
+
 ## Update (2026-12-22 20:45Z) — research regressions reported; nothing armed
 
 - BTC5m safety branch `1b678bb5a` (order boundary, shutdown reconcile, fixture correction; on `d3724c98b`): second full run clean (known 43 only); first run had two extra intermittent failures that pass 10/10 alone on branch and parent.
