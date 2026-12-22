@@ -2138,6 +2138,55 @@ def finish_gap(*, orders, qty, cost, pending, cfg, fee, fits):
         [w["side"], str(w["price"]), str(w["qty"])] for w in chosen])
 
 
+def repair_balanced(*, orders, qty, cost, pending, cfg, fee, fits, book, stale_s,
+                    ceiling, fills, future_fits):
+    """After a balanced loss, admit at most one existing maker proposal.
+    Target a positive floor on BOTH outcomes if it subsequently pairs at
+    the opposite bid. Reserve against no completion. No future order here.
+    """
+    before = floor(qty, cost)
+    if before > ZERO or qty[UP] != qty[DOWN] or not opening_established(qty, cfg):
+        return orders, {"why": "OUTSIDE_BALANCED_REPAIR"}
+    tr = {"floor_now": str(before), "target": str(PAYOFF_MIN_IMPROVE)}
+    required = loss_open_required(qty, cost, fills)
+    if required is None or required >= before or pending:
+        return [], dict(tr, why="NO_UNCOMMITTED_BUDGET")
+    age = _d(book.get("age_s")) if isinstance(book, dict) else None
+    limit = _d(stale_s)
+    if (age is None or limit is None or not age.is_finite() or not limit.is_finite()
+            or not ZERO <= age <= limit or ceiling is None or not ZERO < ceiling < ONE):
+        return [], dict(tr, why="BOOK_OR_CEILING_UNPROVEN")
+    options = []
+    for w in orders:
+        s, px = w["side"], w["price"]
+        if s not in SIDES or w.get("post_only") is not True or px < TICK:
+            continue
+        other = DOWN if s == UP else UP
+        opp = bid_of(other, book)
+        depth = _d(book.get("ask_shares" if other == UP else "bid_shares"))
+        if (opp is None or depth is None or not depth.is_finite() or opp < TICK or opp % TICK
+                or px > bid_of(s, book) or px + opp + 2 * fee > ceiling):
+            continue
+        margin = ONE - px - opp - 2 * fee
+        # Round up to the venue grid, never beyond the existing approved proposal.
+        q = max(venue_min_qty(cfg, book), ((PAYOFF_MIN_IMPROVE - before) / margin).quantize(
+            VENUE_QTY_STEP, rounding="ROUND_CEILING"))
+        paid = q * (px + fee)
+        projected = before + q * margin
+        if (q > min(w["qty"], depth) or projected < PAYOFF_MIN_IMPROVE or before - paid < required):
+            continue
+        small = dict(w, qty=q)
+        future = dict(side=other, price=opp, qty=q)
+        if fits([small]) and future_fits(small, future):
+            options.append((paid, small, dict(tr, why="CONDITIONAL_REPAIR", side=s, price=str(px),
+                                             qty=str(q), floor_add_only=str(before - paid),
+                                             opposite_bid=str(opp), if_paired=str(projected))))
+    if not options:
+        return [], dict(tr, why="NO_PROVEN_REPAIR_QUOTE")
+    _, pick, detail = min(options, key=lambda x: x[0])
+    return [dict(pick, balanced_repair=True)], detail
+
+
 def payoff_slots(*, want, out, qty, cost, pending, own, book, t_in_window_s, cfg, fee, slots, open_lots,
                  pairs, fits, ps, lot_ceiling=None):
     """(orders, trace). `want` = the controller's proposal before the ladder; `out` = the ladder's result

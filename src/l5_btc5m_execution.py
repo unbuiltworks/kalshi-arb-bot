@@ -11641,6 +11641,11 @@ class Btc5mExecutor:
                     hit = None
                     tr.setdefault("keep_valid_resting_error", []).append(
                         type(exc).__name__)
+            # A smaller or more expensive resting substitute can miss the
+            # positive target. Keep only the price and size actually checked.
+            if hit is not None and hit.get("balanced_repair") and (
+                    rem != hit["qty"] or _dec(r.get("price")) != hit["price"]):
+                hit = None
             if _rsync is not None and coid == _rsync.get("withdraw"):
                 hit = None                   # withdrawn, re-proposed together
             if hit is None and coid in _kp:
@@ -12953,7 +12958,8 @@ class Btc5mExecutor:
                 #: fail to the ladder's own result, never to something new
                 out2, ptr = out, {"on": True, "why": "ERROR_UNCHANGED",
                                   "error": type(exc).__name__}
-            if os.environ.get(WW.FINISH_GAP_ENV) == "ON":
+            _gap_mode = os.environ.get(WW.FINISH_GAP_ENV)
+            if _gap_mode in ("ON", "REPAIR"):
                 try:
                     if WW.keep_valid_resting_ticks() is None:
                         # Without retention the scorer may repeatedly withdraw
@@ -12963,6 +12969,32 @@ class Btc5mExecutor:
                         out2, ptr["finish_gap"] = WW.finish_gap(
                             orders=out2, qty=qty, cost=cost, pending=pend,
                             cfg=cfg, fee=f, fits=fits)
+                        if (_gap_mode == "REPAIR" and qty["UP"] == qty["DOWN"]
+                                and WW.floor(qty, cost) <= ZERO and WW.opening_established(qty, cfg)):
+                            if ptr.get("why") not in ("OK", "UNCHANGED"):
+                                ptr["repair"] = {"why": "NO_RANKED_ORDER"}
+                                return [], dict(ltr, payoff_slots=ptr)
+
+                            def future_fits(add, comp):
+                                # The conditional complement is checked AFTER the add fills.
+                                # Never put its extra quantity on the current proposal.
+                                side, q = add["side"], add["qty"]
+                                paid = q * (add["price"] + f)
+                                debt = comp["qty"] * (comp["price"] + f)
+                                if cap is not None and committed + paid + debt > cap:
+                                    return False
+                                fq = dict(qty, **{side: qty[side] + q})
+                                fc = dict(cost, **{side: cost[side] + paid})
+                                state = dict(qty=fq, cost=fc, fills=list(st_["fills"]) + [(side, q, paid)])
+                                future = [(comp["side"], comp["qty"], comp["price"], comp["qty"] * f)]
+                                return (WW.subset_risk(fq, fc, future, lims)["ok"]
+                                        and self._winwin_reserve_ok(state, future, cfg, dcfg, lims))
+
+                            out2, ptr["repair"] = WW.repair_balanced(
+                                orders=out2, qty=qty, cost=cost, pending=pend,
+                                cfg=cfg, fee=f, fits=fits, book=_bk, stale_s=self.params.stale_book_s,
+                                ceiling=lot_ceiling, fills=st_["fills"],
+                                future_fits=future_fits)
                 except Exception as exc:                       # noqa: BLE001
                     out2, ptr["finish_gap"] = [], {
                         "why": "GAP_CHECK_REFUSED", "error": type(exc).__name__}
