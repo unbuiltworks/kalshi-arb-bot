@@ -413,13 +413,14 @@ def execution_resolution_doc(env: Optional[Mapping[str, str]] = None
     e = os.environ if env is None else env
     if not any((e.get(k) or "").strip() for k in (
             X.RACED_FILL_RECOVERY_ENV, X.OPEN_ROOM_SHRINK_ENV,
-            _WS.PROGRESSIVE_OPEN_ENV, *X.OPEN_EXPERIMENTS)):
+            _WS.PROGRESSIVE_OPEN_ENV, _WS.INCREMENTAL_REPAIR_ENV, *X.OPEN_EXPERIMENTS)):
         return {}
     try:
         pg = _WS.progressive_stages(e)
         er = _MHM.early_recovery_cfg(e)
         return {"execution_resolved": {
-            **{key: e.get(key) == "ON" for key in X.OPEN_EXPERIMENTS if key in e},
+            **{key: e.get(key) == "ON" for key in (
+                *X.OPEN_EXPERIMENTS, _WS.INCREMENTAL_REPAIR_ENV) if key in e},
             "raced_fill_recovery": X.raced_fill_recovery_on(e),
             "open_room_shrink": X.open_room_shrink_on(e),
             "progressive_open": (None if pg is None else "INVALID"

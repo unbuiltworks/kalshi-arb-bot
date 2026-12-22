@@ -13205,7 +13205,7 @@ class Btc5mExecutor:
                                 orders=out2, qty=qty, cost=cost, pending=pend,
                                 cfg=cfg, fee=f, fits=fits, book=_bk, stale_s=self.params.stale_book_s,
                                 ceiling=lot_ceiling, fills=st_["fills"],
-                                future_fits=future_fits)
+                                future_fits=future_fits, t_in_window_s=t_in_window_s)
                 except Exception as exc:                       # noqa: BLE001
                     out2, ptr["finish_gap"] = [], {
                         "why": "GAP_CHECK_REFUSED", "error": type(exc).__name__}

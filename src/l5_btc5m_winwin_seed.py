@@ -2095,6 +2095,7 @@ def payoff_slots_config(env=None):
 # reconciliation of own orders. Existing orders of this mode are replaced by
 # the proposal, so only OTHER pending orders consume its gap here.
 FINISH_GAP_ENV = "L5_BTC5M_WW_FINISH_GAP"
+INCREMENTAL_REPAIR_ENV = "L5_BTC5M_WW_INCREMENTAL_REPAIR"
 
 
 def finish_gap(*, orders, qty, cost, pending, cfg, fee, fits):
@@ -2139,7 +2140,7 @@ def finish_gap(*, orders, qty, cost, pending, cfg, fee, fits):
 
 
 def repair_balanced(*, orders, qty, cost, pending, cfg, fee, fits, book, stale_s,
-                    ceiling, fills, future_fits):
+                    ceiling, fills, future_fits, t_in_window_s=None):
     """After a balanced loss, admit at most one existing maker proposal.
     Target a positive floor on BOTH outcomes if it subsequently pairs at
     the opposite bid. Reserve against no completion. No future order here.
@@ -2156,7 +2157,15 @@ def repair_balanced(*, orders, qty, cost, pending, cfg, fee, fits, book, stale_s
     if (age is None or limit is None or not age.is_finite() or not limit.is_finite()
             or not ZERO <= age <= limit or ceiling is None or not ZERO < ceiling < ONE):
         return [], dict(tr, why="BOOK_OR_CEILING_UNPROVEN")
-    options = []
+    options, steps = [], []
+    # Optional fallback only if NO ordinary one-cycle repair qualifies.
+    # No credit for future fills. Only the real fill ledger can start the
+    # next cycle. The original losing-opening budget remains binding.
+    t = _d(t_in_window_s)
+    incremental = (os.environ.get(INCREMENTAL_REPAIR_ENV) == "ON"
+                   and os.environ.get(FINISH_GAP_ENV) == "REPAIR"
+                   and before < ZERO and t is not None
+                   and ZERO <= t <= cfg["last_add_s"] - D("30"))
     for w in orders:
         s, px = w["side"], w["price"]
         if s not in SIDES or w.get("post_only") is not True or px < TICK:
@@ -2178,6 +2187,29 @@ def repair_balanced(*, orders, qty, cost, pending, cfg, fee, fits, book, stale_s
         # Round up to the venue grid, never beyond the existing approved proposal.
         q = max(venue_min_qty(cfg, book), ((PAYOFF_MIN_IMPROVE - before) / margin).quantize(
             VENUE_QTY_STEP, rounding="ROUND_CEILING"))
+        if incremental and q > w["qty"] and fee >= ZERO:
+            # One small existing maker proposal. If only the add fills,
+            # allow at most 1 cent additional loss AND respect the floor.
+            # Require a conditional gain covering at least a quarter of
+            # the distance to target. Stress the second maker price to
+            # today's opposite ask. This does not authorize a crossing.
+            allowance = min(D("0.01"), before - required)
+            clip = _q(min(w["qty"], depth, D("0.12"), allowance / (px + fee)))
+            stress_px = ONE - bid_of(s, book)
+            gain = clip * margin
+            spend = clip * (px + fee)
+            stress_gain = clip * (ONE - px - stress_px - 2 * fee)
+            if (clip >= venue_min_qty(cfg, book) and spend <= allowance
+                    and gain >= max(PAYOFF_MIN_IMPROVE, (PAYOFF_MIN_IMPROVE - before) / 4)
+                    and stress_gain >= spend and stress_gain >= PAYOFF_MIN_IMPROVE):
+                small = dict(w, qty=clip)
+                future = dict(side=other, price=opp, qty=clip)
+                if fits([small]) and future_fits(small, future):
+                    steps.append((spend, -gain, small, dict(
+                        tr, why="CONDITIONAL_REPAIR_STEP", side=s, price=str(px),
+                        qty=str(clip), floor_add_only=str(before - spend),
+                        opposite_bid=str(opp), if_paired=str(before + gain),
+                        stressed_pair_gain=str(stress_gain))))
         paid = q * (px + fee)
         projected = before + q * margin
         if (q > min(w["qty"], depth) or projected < PAYOFF_MIN_IMPROVE or before - paid < required):
@@ -2188,6 +2220,9 @@ def repair_balanced(*, orders, qty, cost, pending, cfg, fee, fits, book, stale_s
             options.append((paid, small, dict(tr, why="CONDITIONAL_REPAIR", side=s, price=str(px),
                                              qty=str(q), floor_add_only=str(before - paid),
                                              opposite_bid=str(opp), if_paired=str(projected))))
+    if not options and steps:
+        _, _, pick, detail = min(steps, key=lambda x: x[:2])
+        return [dict(pick, balanced_repair=True)], detail
     if not options:
         return [], dict(tr, why="NO_PROVEN_REPAIR_QUOTE")
     _, pick, detail = min(options, key=lambda x: x[0])
