@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 06:07Z) — d29090405 WITHDRAWN after owner review, replaced by 7b9786fe7
+- Confirmed: one venue fill named by two ledger rows was charged zero loss. Fixed in 7b9786fe768957c10c5d83a750f3f071a7b2aae1 (signed); incomplete or contradictory evidence stays at gross.
+- 11 historical windows on venue data alone: 0 verified, 11 unknown (logs keep a trimmed record).
+- OPEN, owner: the deployed previous-window check (matched_no_row_evidence) has the same gap. Not changed; needs a decision.
+- OPEN: full regression on 7b9786fe7. A 12-window test then needs exact-SHA approval and a start time. Nothing deployed or armed.
+
 ## Update (2026-12-22 05:58Z) — f694adf53 WITHDRAWN, replaced by d29090405
 - Full regression on f694adf53: 5 new failures. The live image lacked the two new modules (startup crash); the proof call was reached with its switch off. Both fixed in d290904056d494237134240ba442da81d6696a90 (signed).
 - Sample package rebuilt on d29090405: offline readiness and admission pass. Full regression running. Nothing deployed or armed.
