@@ -7257,8 +7257,8 @@ class Session:
                 rec = self.ex.prove_finished_loss(
                     m, closed=(window_start(m).timestamp() + WINDOW_S <= now),
                     read_order=self.t.order,
-                    open_order_rows=self.t.open_orders(),
-                    position_rows=self.t.positions(),
+                    open_orders_body=self.t.open_orders_body(),
+                    positions_body=self.t.positions_body(),
                     close_verified=close_verified(
                         m, self.ex.inventory(m), now))
                 #: no order ids: the counts and dollars only

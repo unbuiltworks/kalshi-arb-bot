@@ -1178,6 +1178,11 @@ class PmusTransport:
         """
         return rows_of(self._get("/v1/portfolio/positions"), "positions")
 
+    def positions_body(self) -> Any:
+        """The raw positions response, completeness flags included. GET only.
+        `positions()` turns a malformed or partial one into fewer rows."""
+        return self._get("/v1/portfolio/positions")
+
     def available_positions(self) -> List[dict]:
         """`availablePositions`, which the venue serves beside `positions`.
 
@@ -1214,6 +1219,11 @@ class PmusTransport:
         if isinstance(r, Mapping):
             return r.get("orders") or r.get("openOrders") or []
         return r or []
+
+    def open_orders_body(self) -> Any:
+        """The raw open-orders response. GET only. `open_orders()` turns an
+        unrecognised one into an empty list."""
+        return self._get("/v1/orders/open")
 
     def recent_activities(self, market_slug: str) -> List[dict]:
         """The newest TRADE activities of this account in one market: one

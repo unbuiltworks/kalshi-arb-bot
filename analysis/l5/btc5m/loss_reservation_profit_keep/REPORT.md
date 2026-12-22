@@ -112,6 +112,30 @@ mid prices, and the offline admission check fails its accumulation scenarios at 
 $0.02 buys 0.05 at up to 0.40. The next package therefore sets `L5_BTC5M_WW_PROFIT_KEEP={"retain": 0.60}`
 explicitly. That gives back more: the modeled 11-window floor is +.4845 at 60% against +.5051 at 75%.
 
-The finished-window proof was also run over the real venue order records of all 11 windows and passed on each, with
-a worst case of 0. The log keeps a trimmed copy of each record, so filled quantity, remaining quantity and commission
-were restored from our own rows; their agreement with a fresh venue reading is only shown by a live reading.
+## 5. Owner review of `d29090405`: one fill could count twice (fixed)
+
+**Confirmed.** Two opposite ledger rows naming one venue order (0.50 at 0.50, equal legs, no position row) were
+accepted as a matched pair and charged zero loss. The switch was never on in a deployed release.
+
+**The proof now also requires**, for every order: a venue order id used by only one of our rows; a record that states
+that id and this market; for every fill, `outcomeSide`, `side` and `intent` all present and together meaning a buy of our
+side (a DOWN buy is stated as `ORDER_SIDE_SELL` / `OUTCOME_SIDE_NO` / `ORDER_INTENT_BUY_SHORT`), and our quantity and
+limit price. The position list must carry the venue's end-of-list flag and no further page, and both list responses must
+have a recognised shape: the previous readers turned an unrecognised reply into an empty list. Otherwise: gross.
+
+**Withdrawn claim.** An earlier version of this report said the proof passed on the real records of all 11 windows.
+That check filled in quantities from our own rows, so it proved nothing independent. Without them:
+
+| evidence, 11 windows | verified from logged venue data | unknown |
+|---|---|---|
+| full proof | **0** | **11** |
+| order ids unique (100 of 100, all from venue acknowledgements) | 11 | 0 |
+| every order in a final venue state, commission stated | 11 | 0 |
+| order id and market stated by the record itself | 0 | 11 |
+| venue-stated quantity and side | 0 | 11 |
+| complete position list after close | 0 | 11 |
+
+The lane logs a trimmed copy of each record without those fields. Nothing contradicts the ledger: the average price fits
+only the recorded side for 65 of 66 fills (the other is ambiguous), and each window's profit matches the account
+snapshot. That is consistency, not proof. The live venue order stream shows that the fields exist; a live reading must
+show that the single-order endpoint states them. If it does not, the switch gives no relief.

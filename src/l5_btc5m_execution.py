@@ -12693,8 +12693,8 @@ class Btc5mExecutor:
             else None
 
     def prove_finished_loss(self, market: str, *, closed: bool,
-                            read_order: Any, open_order_rows: Any,
-                            position_rows: Any,
+                            read_order: Any, open_orders_body: Any,
+                            positions_body: Any,
                             close_verified: bool) -> Dict[str, Any]:
         """Take (or fail to take) the venue proof for one closed window. The
         result replaces any earlier one, so a failed proof also withdraws."""
@@ -12708,8 +12708,8 @@ class Btc5mExecutor:
             rec = _FL().prove(
                 market=market, closed=closed, rows=rows,
                 legs=self.inventory(market), open_states=OPEN,
-                read_order=read_order, open_order_rows=open_order_rows,
-                position_rows=position_rows, close_verified=close_verified,
+                read_order=read_order, open_orders_body=open_orders_body,
+                positions_body=positions_body, close_verified=close_verified,
                 own_avg=venue_own_avg_price,
                 order_fee=lambda r, q: booked_order_fee(r, q, coef),
                 at=self._now().timestamp())

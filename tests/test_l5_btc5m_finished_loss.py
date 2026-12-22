@@ -31,7 +31,13 @@ class Venue:
             self.orders[r["venue_order_id"]] = {
                 "id": r["venue_order_id"], "marketSlug": r["market"], "state": "ORDER_STATE_FILLED",
                 "cumQuantity": r["filled_qty"], "leavesQuantity": "0",
+                "outcomeSide": "OUTCOME_SIDE_YES" if r["side"] == "UP" else "OUTCOME_SIDE_NO",
+                "side": "ORDER_SIDE_BUY" if r["side"] == "UP" else "ORDER_SIDE_SELL",
+                "intent": "ORDER_INTENT_BUY_LONG" if r["side"] == "UP" else "ORDER_INTENT_BUY_SHORT",
+                "action": "ORDER_ACTION_BUY", "quantity": float(r["qty"]),
+                "price": {"value": str(own if r["side"] == "UP" else 1 - own), "currency": "USD"},
                 "avgPx": str(own if r["side"] == "UP" else 1 - own), "commissionNotionalTotalCollected": "0"}
+        self.page = {}
         self.open, self.pos = [], [{"marketSlug": OLD, "qtyBoughtDecimal": "0.80", "qtySoldDecimal": "0.62"}]
 
     def order(self, vid):
@@ -40,11 +46,11 @@ class Venue:
             raise self.fail
         return self.orders[vid]
 
-    def open_orders(self):
-        return self.open
+    def open_orders_body(self):
+        return {"orders": self.open}
 
-    def positions(self):
-        return self.pos
+    def positions_body(self):
+        return dict({"positions": self.pos, "availablePositions": [], "nextCursor": "", "eof": True}, **self.page)
 
 
 class Ex:
@@ -87,8 +93,8 @@ class Ex:
         return {}
 
     def prove(self, v, closed=True, close_verified=False):
-        return self.prove_finished_loss(OLD, closed=closed, read_order=v.order, open_order_rows=v.open,
-                                        position_rows=v.pos, close_verified=close_verified)
+        return self.prove_finished_loss(OLD, closed=closed, read_order=v.order, open_orders_body=v.open_orders_body(),
+                                        positions_body=v.positions_body(), close_verified=close_verified)
 
     def judge(self, legs=OPENING):
         """(refusal, exposure) of the opening set exactly as the pre-check and `_place` judge it."""
@@ -191,12 +197,38 @@ for _name, _f in {
     "ORDER_STILL_OPEN_IN_LEDGER": lambda e, v: e._ledger["orders"][P + "o3"].update(state=X.UNCERTAIN),
     "FILLS_DO_NOT_EQUAL_LEGS": lambda e, v: (e._ledger["orders"].pop(P + "o3")),
     "OPEN_ORDER_IN_MARKET": lambda e, v: v.open.append({"marketSlug": OLD}),
-    "OPEN_ORDER_MARKET_UNREADABLE": lambda e, v: v.open.append({}),
-    "OPEN_ORDERS_UNREADABLE": lambda e, v: setattr(v, "open", None),
-    "POSITIONS_UNREADABLE": lambda e, v: setattr(v, "pos", None),
+    "OPEN_ORDERS_INCOMPLETE ": lambda e, v: v.open.append({}),
+    "OPEN_ORDERS_INCOMPLETE": lambda e, v: setattr(v, "open", None),
+    "POSITIONS_INCOMPLETE": lambda e, v: setattr(v, "pos", None),
     "POSITION_DISAGREES": lambda e, v: v.pos[0].update(qtySoldDecimal="0.61"),
     "SEVERAL_POSITION_ROWS": lambda e, v: v.pos.append(dict(v.pos[0])),
     "RESIDUAL_WITHOUT_POSITION_ROW": lambda e, v: v.pos.clear(),
+    "ORDER_ID_REPEATED": lambda e, v: e._ledger["orders"][P + "o3"].update(venue_order_id="v2"),
+    "ORDER_ID_REPEATED ": lambda e, v: e._ledger["orders"][P + "o3"].update(venue_order_id=" V2"),
+    "ORDER_IDENTITY_UNSTATED": lambda e, v: v.orders["v3"].pop("id"),
+    "ORDER_IDENTITY_UNSTATED ": lambda e, v: v.orders["v3"].pop("marketSlug"),
+    "ORDER_IDENTITY_UNSTATED  ": lambda e, v: v.orders["v3"].update(orderId="zz"),
+    "ORDER_SIDE_UNPROVEN": lambda e, v: v.orders["v3"].pop("intent"),
+    "ORDER_SIDE_UNPROVEN ": lambda e, v: v.orders["v3"].pop("outcomeSide"),
+    "ORDER_SIDE_UNPROVEN  ": lambda e, v: v.orders["v3"].pop("side"),
+    "ORDER_SIDE_UNPROVEN   ": lambda e, v: v.orders["v3"].update(intent="ORDER_INTENT_BUY_SHORT"),
+    "ORDER_SIDE_UNPROVEN    ": lambda e, v: v.orders["v3"].update(intent="ORDER_INTENT_SELL_LONG",
+                                                                      side="ORDER_SIDE_SELL"),
+    "ORDER_SIDE_UNPROVEN     ": lambda e, v: v.orders["v3"].update(action="ORDER_ACTION_SELL"),
+    "ORDER_SIDE_DISAGREES": lambda e, v: v.orders["v3"].update(
+        outcomeSide="OUTCOME_SIDE_NO", side="ORDER_SIDE_SELL", intent="ORDER_INTENT_BUY_SHORT"),
+    "ORDER_TERMS_DISAGREE": lambda e, v: v.orders["v3"].update(quantity=0.08),
+    "ORDER_TERMS_DISAGREE ": lambda e, v: v.orders["v3"].pop("quantity"),
+    "ORDER_TERMS_DISAGREE  ": lambda e, v: v.orders["v3"].update(price={"value": "0.67"}),
+    "ORDER_TERMS_DISAGREE   ": lambda e, v: v.orders["v3"].pop("price"),
+    "ORDER_NOT_TERMINAL  ": lambda e, v: v.orders["v3"].pop("leavesQuantity"),
+    "POSITIONS_INCOMPLETE ": lambda e, v: v.page.update(eof=False),
+    "POSITIONS_INCOMPLETE  ": lambda e, v: v.page.update(eof=None),
+    "POSITIONS_INCOMPLETE   ": lambda e, v: v.page.update(nextCursor="abc"),
+    "POSITIONS_INCOMPLETE    ": lambda e, v: v.pos.append({"qtyBoughtDecimal": "1"}),
+    "POSITIONS_INCOMPLETE     ": lambda e, v: v.pos.append("x"),
+    "POSITIONS_INCOMPLETE      ": lambda e, v: setattr(v, "pos", {OLD: None}),
+    "POSITIONS_INCOMPLETE       ": lambda e, v: setattr(v, "pos", {OLD: {"marketSlug": NEW}}),
     "PROOF_READ_FAILED:TimeoutError": lambda e, v: setattr(v, "fail", TimeoutError()),
 }.items():
     BAD[_name] = _f
@@ -270,6 +302,64 @@ def test_outside_the_gross_loss_split_nothing_changes(ex, monkeypatch):
     ex.prove(Venue(ex))
     monkeypatch.delenv(X.RESV_GROSS_LOSS_SPLIT_ENV)
     assert ex._finished_loss(NEW) == []
+
+
+# ------------------------------------------- one venue fill must never count twice (owner review of d29090405, #251)
+def two_rows(monkeypatch, tmp_path, name):
+    monkeypatch.setenv(RESV.PATH_ENV, str(tmp_path / name))
+    e = Ex([("UP", ".5", ".50"), ("DOWN", ".5", ".50")])
+    for k in e._ledger["orders"]:
+        assert RESV.reserve(lane=X.STRATEGY, key=k, usd="0.25", now="t", cap_usd=D("2"))["ok"]
+    return e
+
+
+def test_the_reviewers_counterexample_one_fill_on_both_sides_stays_at_gross(ex, monkeypatch, tmp_path):
+    """Opposite rows naming ONE terminal order, 0.50 at 0.50, no position row, no close verification. At .50 the
+    price reads the same from both sides, so only identity and side can tell. On d29090405 this proved zero loss."""
+    e = two_rows(monkeypatch, tmp_path, "one.json")
+    v = Venue(e)
+    v.pos = []
+    e._ledger["orders"][P + "o1"]["venue_order_id"] = "v0"
+    assert e.prove(v)["reason"] == "ORDER_ID_REPEATED" and v.reads == 1
+    assert e._finished_loss(NEW) == [] and e.judge()[0][0] == LOSS
+
+
+def test_two_ids_served_the_same_fill_are_caught_by_the_stated_id_and_side(ex, monkeypatch, tmp_path):
+    e = two_rows(monkeypatch, tmp_path, "two.json")
+    v = Venue(e)
+    v.pos, v.orders["v1"] = [], dict(v.orders["v0"])
+    assert e.prove(v)["reason"] == "ORDER_RECORD_FOREIGN"
+    v.orders["v1"]["id"] = "v1"
+    assert e.prove(v)["reason"] == "ORDER_SIDE_DISAGREES"
+
+
+def test_two_distinct_fills_with_a_complete_empty_position_list_are_proven(ex, monkeypatch, tmp_path):
+    e = two_rows(monkeypatch, tmp_path, "ok.json")
+    v = Venue(e)
+    v.pos = {}                                                             # the shape the venue served 2026-09-25
+    rec = e.prove(v)
+    assert rec["ok"] and rec["holdings_source"] == "MATCHED_NO_ROW" and rec["worst_loss_usd"] == 0
+    v.page = {"eof": False}
+    assert e.prove(v)["reason"] == "POSITIONS_INCOMPLETE" and e._finished_loss(NEW) == []
+    v.page, v.pos = {}, {OLD: {"qtyBoughtDecimal": "0.5", "qtySoldDecimal": "0"}}      # what one fill would leave
+    assert e.prove(v)["reason"] == "POSITION_DISAGREES"
+
+
+@pytest.mark.parametrize("body", [None, [], "x", {}, {"error": "x"}, {"orders": None}, {"orders": [None]},
+                                  {"orders": [], "openOrders": []}, {"orders": [], "nextCursor": "c"},
+                                  {"orders": [], "eof": False}])
+def test_an_unrecognised_open_order_response_is_not_an_empty_one(ex, body):
+    v = Venue(ex)
+    v.open_orders_body = lambda: body
+    assert ex.prove(v)["reason"] == "OPEN_ORDERS_INCOMPLETE"
+
+
+def test_the_real_transport_hands_over_the_raw_bodies():
+    from src import l5_pmus_transport as T
+    t = T.PmusTransport.__new__(T.PmusTransport)
+    t._get = lambda path: {"path": path, "eof": True}
+    assert t.positions_body() == {"path": "/v1/portfolio/positions", "eof": True}
+    assert t.open_orders_body() == {"path": "/v1/orders/open", "eof": True}
 
 
 # ---------------------------------------------------------------- the runner's reads
