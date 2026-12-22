@@ -584,8 +584,7 @@ class TestRestartRecovery:
         again.emitted, again.t = [], lad.t
         again.book, again.venue, again._seq = lad.book, lad.venue, lad._seq
         monkeypatch.setattr(R, "emit", lambda *a, **k: None)
-        again.r = R.Runner(root=str(tmp_path / "live"), book=lad.book,
-                           feed=lambda: [])
+        again.r = T.scripted_runner(str(tmp_path / "live"), lad.book)
         again.attach()
         apply_limits(again)
         return again

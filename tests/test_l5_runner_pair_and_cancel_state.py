@@ -219,6 +219,17 @@ STAGES = ("maybe_acc_deadline", "maybe_ts_completion", "maybe_book_completion",
           "maybe_ts_deadline")
 
 
+def scripted_runner(root, book):
+    # A scripted feed still runs the constructor's public source audit.
+    # Exercise per-source error handling without live network calls.
+    def offline(*args, **kwargs):
+        raise OSError("scripted feed is offline")
+
+    with pytest.MonkeyPatch.context() as audit:
+        audit.setattr(R.OBS, "_get", offline)
+        return R.Runner(root=root, book=book, feed=lambda: [])
+
+
 class Harness:
     """One real Runner, one scripted venue, one clock."""
 
@@ -231,8 +242,7 @@ class Harness:
         self.t = float(WS) + 6.0
         self.book = Book(bid, ask)
         self.venue = Venue()
-        self.r = R.Runner(root=str(tmp_path / root), book=self.book,
-                          feed=lambda: [])
+        self.r = scripted_runner(str(tmp_path / root), self.book)
         self.attach()
         self._seq = 0
 
@@ -371,6 +381,22 @@ def test_the_stages_are_called_in_the_order_runner_tick_calls_them():
                                    "self.resolve_pending_terminal(now)",
                                    "self.reconcile_if_needed(now)")]
     assert at[-1] < tail[0] and tail == sorted(tail), tail
+
+
+def test_scripted_boot_does_not_fetch_real_feed_sources(tmp_path, monkeypatch):
+    calls = []
+
+    def record(*args, **kwargs):
+        calls.append(True)
+        return []
+
+    monkeypatch.setattr(R.OBS, "_get", record)
+    harness = Harness(tmp_path, monkeypatch)
+    assert not calls and R.OBS._get is record
+    audit, = [r for label, r in harness.emitted if label == "L5_FEED_SOURCE_AUDIT"]
+    for section in ("activity", "identity"):
+        assert audit[section]
+        assert all(v.get("error") == "OSError" for v in audit[section].values())
 
 
 def test_the_harness_runs_production_wiring(h):
@@ -724,8 +750,7 @@ class TestItClearsOnlyWhatItCanProve:
         again = Harness.__new__(Harness)
         again.emitted, again.t = [], h.t
         again.book, again.venue, again._seq = h.book, h.venue, h._seq
-        again.r = R.Runner(root=str(tmp_path / "live"), book=h.book,
-                           feed=lambda: [])
+        again.r = scripted_runner(str(tmp_path / "live"), h.book)
         again.attach()
         assert again.r.store.orders_uncertain() is not None
         assert again.r.store.state[E.UNCERTAIN_CAUSE]["venue_order_id"] == up

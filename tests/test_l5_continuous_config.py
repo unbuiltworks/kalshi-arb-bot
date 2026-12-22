@@ -531,8 +531,7 @@ class TestRestart:
         again.emitted, again.t = [], h.t
         again.book, again.venue, again._seq = h.book, h.venue, h._seq
         monkeypatch.setattr(R, "emit", lambda *a, **k: None)
-        again.r = R.Runner(root=str(tmp_path / "live"), book=h.book,
-                           feed=lambda: [])
+        again.r = T.scripted_runner(str(tmp_path / "live"), h.book)
         again.attach()
         return limits(again)
 

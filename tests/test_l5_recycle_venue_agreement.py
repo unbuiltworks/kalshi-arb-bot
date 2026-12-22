@@ -245,8 +245,7 @@ class TestRestart:
         again.book, again.venue, again._seq = h.book, h.venue, h._seq
         monkeypatch.setattr(R, "emit",
                             lambda *a, **k: again.emitted.append(a))
-        again.r = R.Runner(root=str(tmp_path / "live"), book=h.book,
-                           feed=lambda: [])
+        again.r = T.scripted_runner(str(tmp_path / "live"), h.book)
         again.attach()
         LAD.apply_limits(again)
         again.cash = h.cash
