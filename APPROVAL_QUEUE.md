@@ -1,6 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
-## Update (2026-12-22 00:50Z) — no approval item pending; nothing deployed; lane DISARMED
+## Update (2026-12-22 00:55Z) — no approval item pending; nothing deployed; lane DISARMED
+- Watchdog 00:45Z: open_orders 0, no halt, registries OK. Recorder 00:44Z: writing (191160 since restart), refused 0, 2.296 of 4 GiB, free 56.8 GB.
+- Full regression, finish-gap 9141487bd vs 5e13a8e2c: 30606 passed / 29 failed / 14 errors vs 30591 / 29 / 14; identical 43 failing ids, +15 passes = the new tests (#251 7932034171). REPAIR 0719894fd full run in progress.
+- Patient package: Dec 16 19:10Z logs still readable. Recovered so far from step and session records: accumulation arm ALL over 24 windows, adaptive completion arm B (budget 0.05, margin 0.002, dwell 20 s), max window loss 0.50, binding exposure 2.00, entry cap 2.00, submission budgets 960 each. Full environment not echoed in logs; searching the repository for the campaign document.
+- Previous entry's time corrected from 00:50Z to 00:42Z.
+
+## Update (2026-12-22 00:42Z) — no approval item pending; nothing deployed; lane DISARMED
 - REPAIR follow-up applied unchanged: 0719894fd on research/l5-btc5m-finish-gap-1797898200 (parent 9141487bd), signed, verified. New tests 27 of 27; with related suites 383 passed, 1 xfailed.
 - Full regression: 9141487bd vs 5e13a8e2c running in a separate session; 0719894fd queued behind it. Parity not confirmed yet.
 - Guard question raised on #251 (7931955516): repair depth field pairs the opposite bid price with the opposite ask size.
