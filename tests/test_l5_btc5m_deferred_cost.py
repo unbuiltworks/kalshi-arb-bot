@@ -14,6 +14,7 @@ def run_pair(tmp_path, mp, *, detail=True, retry=True, link=False):
     mp.setenv(LAT.MEASURE_ENV, "ON")
     mp.setenv(LAT.DETAIL_ENV, "ON" if detail else "OFF")
     mp.setenv(X.OPEN_PAIR_LINK_ENV, "ON" if link else "OFF")
+    mp.delenv(X.OPEN_PAIR_ABORT_ENV, raising=False)
     initial, fresh = RD.e2e_books()[0]
     sim, sc, _ = RD.run(tmp_path, mp, flag="ON", decisions=[initial],
                         presend=[fresh if retry else initial] * 4)

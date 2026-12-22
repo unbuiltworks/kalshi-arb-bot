@@ -3803,6 +3803,7 @@ def open_pair_or_skip_on(env: Optional[Mapping[str, str]] = None) -> bool:
 OPEN_PAIR_PREVALIDATE_ENV = "L5_BTC5M_OPEN_PAIR_PREVALIDATE"
 OPEN_PAIR_UNSENT_REASON = "OPEN_PAIR_SIBLING_NOT_DEFERRED"
 OPEN_PAIR_LINK_ENV = "L5_BTC5M_OPEN_PAIR_LINK_ON_SECOND"
+OPEN_PAIR_ABORT_ENV = "L5_BTC5M_OPEN_PAIR_ABORT_ONCE"
 
 
 class _LinkOnSecond(list):
@@ -6517,6 +6518,10 @@ class Btc5mExecutor:
                 row["state"] = CANCELLED
                 row["presend_abort"] = dict(fault)
                 self._save_or_halt()
+            return _report_abort(fault, reason)
+
+        def _report_abort(fault: Mapping[str, Any],
+                          reason: str = PRESEND_ABORT_REASON) -> None:
             report.setdefault("presend_aborted", []).append(
                 dict(fault, client_order_id=coid, side=side, price=_s(price)))
             return refuse(reason, client_order_id=coid,
@@ -6525,6 +6530,9 @@ class Btc5mExecutor:
         _finish.presend_fault = _presend_fault             # type: ignore
         _finish.presend_abort = _presend_abort             # type: ignore
         _finish.presend_fresh = lambda: _pf_seen.get("fresh")  # type: ignore
+        if isinstance(defer, _LinkOnSecond):
+            _finish.unsent_id = lambda: None if _sent else coid  # type: ignore
+            _finish.report_abort = _report_abort                 # type: ignore
         if defer is not None:
             defer.append((_send, _finish))
             return None
@@ -12299,10 +12307,15 @@ class Btc5mExecutor:
                 _rd_fresh = [getattr(fin, "presend_fresh", lambda: None)()
                              for _snd, fin in _simul]
                 _rd_n0 = len(report.get("presend_aborted") or ())
-                for (w_, (_snd, fin), x) in zip(_simul_w, _simul, _pfs):
-                    getattr(fin, "presend_abort")(
-                        x if x is not None else
-                        {"why": "PRESEND_SIBLING_STALE"})
+                _joint = (isinstance(_simul, _LinkOnSecond)
+                          and os.environ.get(OPEN_PAIR_ABORT_ENV) == "ON")
+                _faults = [x if x is not None else {"why": "PRESEND_SIBLING_STALE"}
+                           for x in _pfs]
+                if _joint and not self._save_unsent_pair_abort(market, _simul, _faults):
+                    tr.update(why="OPEN_PAIR_ABORT_FAILED", placed=False, placed_kinds=[])
+                    return
+                for (w_, (_snd, fin), x) in zip(_simul_w, _simul, _faults):
+                    getattr(fin, "report_abort" if _joint else "presend_abort")(x)
                     legs.append({"side": w_["side"], "kind": w_.get("kind"),
                                  "outcome": "refused",
                                  "why": PRESEND_ABORT_REASON})
@@ -12436,6 +12449,33 @@ class Btc5mExecutor:
             #: abort above, one re-decision on the fresh verified quote
             self._open_redecide(market, now, t_in_window_s, report, tr, cfg,
                                 _redecide)
+
+    def _save_unsent_pair_abort(self, market: str, pair: _LinkOnSecond,
+                                faults: List[Any]) -> bool:
+        """Commit two stale, never-dispatched rows in one atomic replace.
+        Neither claim is refunded. No report, release or retry before save.
+        """
+        ids = [fin.unsent_id() for _, fin in pair]
+        rows = [self._ledger["orders"].get(i) for i in ids]
+        if (not isinstance(pair, _LinkOnSecond) or len(ids) != 2 or len(faults) != 2
+                or not all(ids) or ids[0] == ids[1] or pair.first_id != ids[0]
+                or any(not r or r.get("client_order_id") != i or r.get("market") != market
+                       or r.get("state") != NEW or r.get("venue_order_id") is not None
+                       or r.get("open_pair") != sorted(ids) or r.get("post_only") is not True
+                       or _dec(r.get("filled_qty")) != ZERO or _dec(r.get("filled_cost")) != ZERO
+                       or "presend_abort" in r for i, r in zip(ids, rows))
+                or {r.get("side") for r in rows} != {"UP", "DOWN"}):
+            self._fail_ledger("OPEN_PAIR_ABORT_UNVERIFIED")
+            return False
+        for row, fault in zip(rows, faults):
+            row.update(state=CANCELLED, presend_abort=dict(fault))
+        if self._save_or_halt():
+            return True
+        # Leave the original rows charged if persistence failed.
+        for row in rows:
+            row["state"] = NEW
+            row.pop("presend_abort", None)
+        return False
 
     def _open_redecide_check(self, market: str, report: Dict[str, Any],
                              faults: List[Any], fresh_reads: List[Any],
