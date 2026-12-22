@@ -7696,7 +7696,8 @@ class Session:
                 #: verdicts read off-loop; no I/O here (settle_retry)
                 if SRETRY.ACTIVE is not None:
                     SRETRY.ACTIVE.apply(self.ex)
-                self.prove_finished_windows(now)
+                if FL.on():
+                    self.prove_finished_windows(now)
             g = self.gates()
             if not g["ok"]:
                 rep = self.ex.end_of_window(self.market)
