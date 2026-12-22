@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 20:45Z) — research regressions reported; nothing armed
+
+- BTC5m safety branch `1b678bb5a` (order boundary, shutdown reconcile, fixture correction; on `d3724c98b`): second full run clean (known 43 only); first run had two extra intermittent failures that pass 10/10 alone on branch and parent.
+- Admission tooling `259a9bb13` (tests only; on `b83f334c3`): clean.
+- Sports audit completeness `c171c71a7` (on `a6d32227b`): **not clean** — two stress campaign-stop test IDs fail; needs an owner correction.
+- Sports journal coverage tool `80d1f27d3` (on `bdba9630f`): 45 tests pass; no frozen journal snapshot available locally, so not run on real data.
+- 0.50 draft finding: taker slippage setting is absent, so it inherits one tick; the zero-tick recovery shown in the isolated test would not occur as drafted.
+- **Awaiting owner:** sports audit correction; slippage decision; window loss $0.40 or $0.50; the inert `SIZE_S1_LIMITS` variable; explicit live authorization for an exact SHA. No slot is held.
+- Nothing is armed or staged. Trading service is disarmed on `cccd66662`.
+
 ## Update (2026-12-22 19:00Z) — seven owner research patches integrated; regressions queued
 
 - Signed, verified, separate research branches (none is a release): recorder taker side `232457c63`; fill-evidence tools `69a729d09`; settled attribution `a75d0861c`; BTC5m safety `d8050238b` → `ada7a6704` (on `d3724c98b`); admission tooling `2a56a501e` (on `b83f334c3`); sports audit completeness `c171c71a7` (on `a6d32227b`).
