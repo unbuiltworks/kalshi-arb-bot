@@ -30,6 +30,7 @@ from src import l5_btc5m_maker_hybrid as MH
 from src import l5_btc5m_order_stream as OS
 from src import l5_btc5m_runner as RUN
 from src import pmus_auth as PA
+from tests.btc5m_opening_trace import opening_trace
 from tests import test_l5_btc5m_completion_payoff as P
 from tests import test_l5_btc5m_open_candidate as OC
 from tests import test_l5_btc5m_runner as TR
@@ -233,8 +234,72 @@ class TestProdParityWithTheDeployedBase:
             _N[0] += 1
             sim = P.IncidentSim(tmp_path / ("%s_%d" % (name, _N[0])), m, name, e)
             sim.ex._ev_waiver_fn = lambda **k: {"ok": True}
+            # Observe the real threaded dispatch. Only accept a reordered
+            # opening if the first two events came from one two-leg batch.
+            dispatch = X.simul_send
+            sim.parity_batches = []
+
+            def observe(sends):
+                before = len(sim.ev)
+                out = dispatch(sends)
+                sim.parity_batches.append((before, len(sim.ev), len(sends)))
+                return out
+
+            m.setattr(X, "simul_send", observe)
             sim.session.run()
             return sim
+
+    @staticmethod
+    def assert_trace(sim, expected):
+        assert sim.parity_batches[:1] == [(0, 2, 2)]
+        # The executor must still process acknowledgments in proposal order,
+        # each bound to the correct simulated venue ID.
+        placed = sim.steps()[0]["placed"]
+        assert len(placed) == len({row[3] for row in placed}) == 2
+        for (side, price, qty, oid), event in zip(placed, expected[:2]):
+            assert [side, str(D(price).normalize()), qty] == event[2:5]
+            intent = sim.venue.by_oid[oid]
+            assert intent["side"] == side and D(intent["price"]) == D(price)
+            assert D(intent["qty"]) == D(qty) and intent["post_only"] is True
+        assert opening_trace(sim.ev) == expected
+
+    @pytest.mark.parametrize("name", ["g_flat_wait", "g_late"])
+    @pytest.mark.parametrize("first", [0, 1])
+    def test_unreadable_wait_both_worker_orders(self, tmp_path, monkeypatch, name, first):
+        # Keep both production worker threads. Control only the order in
+        # which their first pair reaches the simulated venue.
+        import threading
+        dispatch = X.simul_send
+        seen = []
+
+        def scheduled(sends):
+            if seen:
+                return dispatch(sends)
+            assert len(sends) == 2
+            ready = threading.Barrier(2, timeout=5)
+            done = threading.Event()
+
+            def call(i):
+                ready.wait()
+                if i != first:
+                    assert done.wait(5)
+                seen.append(i)
+                try:
+                    return sends[i]()
+                finally:
+                    if i == first:
+                        done.set()
+
+            return dispatch([lambda: call(0), lambda: call(1)])
+
+        monkeypatch.setattr(X, "simul_send", scheduled)
+        sim = self.run(tmp_path, monkeypatch, name, {WAIT: "\u0663\u0660"})
+        expected = FX["golden"][name]
+        assert seen == [first, 1 - first]
+        assert sim.ev == [expected[first], expected[1 - first], *expected[2:]]
+        self.assert_trace(sim, expected)
+        assert not sim.ex.halted_reason and sim.ex.live_orders() == {}
+        assert sim.ex.sync_reservation()["ok"] and X.RESV.aggregate()["holds"] == 0
 
     def test_the_fixture_names_the_deployed_commit(self):
         assert FX["base_sha"] == "c7559a1258779a7dfb8e33b33f5047bb115f9be9"
@@ -251,7 +316,7 @@ class TestProdParityWithTheDeployedBase:
     @pytest.mark.parametrize("name", sorted(FX["golden"]))
     def test_unset_equals_the_deployed_base(self, tmp_path, monkeypatch, name):
         sim = self.run(tmp_path, monkeypatch, name)
-        assert sim.ev == FX["golden"][name]
+        self.assert_trace(sim, FX["golden"][name])
         for s in sim.steps():
             assert "open_gate" not in s and "open_attr" not in s and "open_patient_kept" not in s
         assert all("oc_fill_ref" not in r for r in sim.ex._ledger["orders"].values())
@@ -262,14 +327,14 @@ class TestProdParityWithTheDeployedBase:
         {OC.DELAY: "-1", OC.SPREAD: "0", OC.AGE: "١"}, {ATTR: "ON"}])
     def test_off_or_unreadable_values_change_no_order(self, tmp_path, monkeypatch, env):
         for name in ("g_flat_wait", "g_late"):
-            assert self.run(tmp_path, monkeypatch, name, env).ev == FX["golden"][name]
+            self.assert_trace(self.run(tmp_path, monkeypatch, name, env), FX["golden"][name])
 
     def test_a_patient_wait_at_or_below_the_configured_wait_never_moves_the_taker_earlier(
             self, tmp_path, monkeypatch):
         """(S3) production waits 30 s; a patient wait of 1..30 s leaves the taker exactly where it is."""
         for w in ("1", "10", "30"):
             sim = self.run(tmp_path, monkeypatch, "g_flat_wait", {WAIT: w})
-            assert sim.ev == FX["golden"]["g_flat_wait"], w
+            self.assert_trace(sim, FX["golden"]["g_flat_wait"])
         later = self.run(tmp_path, monkeypatch, "g_flat_wait", {WAIT: "45"})
         t_base = next(e[1] for e in FX["golden"]["g_flat_wait"] if e[0] == "SEND" and e[5] is False)
         t_late = next(e[1] for e in later.ev if e[0] == "SEND" and e[5] is False)
@@ -281,7 +346,7 @@ class TestProdParityWithTheDeployedBase:
         fills after the taker deadline, every accumulation order (ladder rungs, lot complements,
         replenishment) and every late completion is placed exactly as with the hold off."""
         sim = self.run(tmp_path, monkeypatch, name, {WAIT: "30", MOVE: "ON"})
-        assert sim.ev == FX["golden"][name]
+        self.assert_trace(sim, FX["golden"][name])
         assert [s for s in sim.steps() if s.get("open_patient_kept")] == []
 
 
