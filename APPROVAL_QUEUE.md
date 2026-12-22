@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 17:45Z) — research chain regression-clean; 0.50 draft for a next campaign awaits owner decisions
+
+- Signed chain on `cccd66662`: `edfafb78a` (opening recovery, fee room, rung edge, incremental repair, parity fix) → `d3724c98b1b44201b73c2a1bf51040bf521e1d52` (position build) → `b83f334c3` (packaging validator, settlement-grace mode). Full suite clean on all three: only new tests added, failing set identical to the baseline 43.
+- Draft package (local only) on the full 14:45Z settings: at 0.40 contracts admission fails four of six scenarios (post-pair accumulation not admitted; cause untraced). At 0.50 with the same tighter limits it passes all six and all 12 readiness checks. Details on #251 (comments 7960433086, 7960931856).
+- **Awaiting owner:** (1) window loss $0.40 (stock table) or $0.50; (2) whether to remove the inert `SIZE_S1_LIMITS` variable so the exact set validates; (3) explicit live authorization for an exact SHA, switch list, size and limits. No slot is held.
+- Nothing is armed or staged. Trading service is disarmed on `cccd66662`.
+
 ## Update (2026-12-22 16:45Z) — owner's recovery/accumulation patches integrated; regression rerun in progress
 
 - Research branch `dev/l5-btc5m-open-recovery-research-1797954882` on `cccd66662`: `fd8e941b3` (patch 1), `12eb080a8` (patch 2), `edfafb78ab897202703305364e5818a6b4fd5e83` (parity fix). All verified signed.
