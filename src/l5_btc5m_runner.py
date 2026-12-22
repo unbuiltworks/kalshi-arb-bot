@@ -413,12 +413,13 @@ def execution_resolution_doc(env: Optional[Mapping[str, str]] = None
     e = os.environ if env is None else env
     if not any((e.get(k) or "").strip() for k in (
             X.RACED_FILL_RECOVERY_ENV, X.OPEN_ROOM_SHRINK_ENV,
-            _WS.PROGRESSIVE_OPEN_ENV)):
+            _WS.PROGRESSIVE_OPEN_ENV, *X.OPEN_EXPERIMENTS)):
         return {}
     try:
         pg = _WS.progressive_stages(e)
         er = _MHM.early_recovery_cfg(e)
         return {"execution_resolved": {
+            **{key: e.get(key) == "ON" for key in X.OPEN_EXPERIMENTS if key in e},
             "raced_fill_recovery": X.raced_fill_recovery_on(e),
             "open_room_shrink": X.open_room_shrink_on(e),
             "progressive_open": (None if pg is None else "INVALID"
@@ -5728,8 +5729,37 @@ def step_wait_s(sess) -> float:
     return max(0.0, period - max(0.0, sess.clock() - t0))
 
 
+def cancel_reconcile_due(sess, rep, g, now, due, stop_at):
+    """Advance one existing full reconciliation per market, only after
+    an affordable opening cross is waiting for exact-id cancellation.
+    No extra order reads here. Never turn a stop into another step."""
+    if (os.environ.get(X.CANCEL_RECONCILE_ENV) != "ON" or due >= stop_at
+            or not isinstance(g, Mapping) or not g.get("ok")
+            or not isinstance(rep, Mapping) or rep.get("halted_reason")):
+        return due
+    mh = rep.get("maker_hybrid")
+    fb = mh.get("fallback") if isinstance(mh, Mapping) else None
+    if (not isinstance(fb, Mapping) or fb.get("outcome") != "CANCEL_PENDING"
+            or fb.get("open_state") != "OPENING_RECOVERY"
+            or not isinstance(fb.get("eval"), Mapping)
+            or fb["eval"].get("verdict") != "CROSS"
+            or not isinstance(fb.get("light_cancel"), Mapping)
+            or "PENDING" not in fb["light_cancel"].values()
+            or set(fb["light_cancel"].values()) - {"PENDING", "CONFIRMED_TERMINAL"}
+            or getattr(sess, "_cancel_reconcile_market", None) == sess.market):
+        return due
+    st = getattr(sess, "_wake", None)
+    gap = max(1.0, float(st["cfg"]["min_interval_s"])) if st else 1.0
+    if now + gap >= due:
+        return due
+    sess._cancel_reconcile_market = sess.market
+    sess._log("L5_BTC5M_OPEN_CANCEL_RECONCILE", {
+        "market": sess.market, "delay_s": gap, "saved_wait_s": due - now - gap})
+    return now + gap
+
+
 def wake_wait(sess, stop_at: float, prev: Any = None,
-               g: Any = None) -> Optional[Dict[str, Any]]:
+               g: Any = None, rep: Any = None) -> Optional[Dict[str, Any]]:
     """Wait for the next step. Returns None when the RECONCILIATION step
     is due (always, with the flag off, after the original sleep), or a
     record naming the early wake that should run the loop body now.
@@ -5744,7 +5774,13 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
         return LAT.event_wait(sess, stop_at, STEP_S, drain=OSTREAM.drain)
     st = getattr(sess, "_wake", None)
     if st is None:
-        sess.sleep(max(0.0, min(step_wait_s(sess), stop_at - sess.clock())))
+        wait = step_wait_s(sess)
+        now = sess.clock()
+        wait = min(wait, stop_at - now)
+        if prev is None and os.environ.get(X.CANCEL_RECONCILE_ENV) == "ON":
+            due = cancel_reconcile_due(sess, rep, g, now, now + wait, stop_at)
+            wait = min(wait, due - now)
+        sess.sleep(max(0.0, wait))
         return None
     cfg = st["cfg"]
     fl = st["fill"]
@@ -5753,8 +5789,10 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
     st["stop_at"] = stop_at
     if prev is None:
         #: a reconciliation step just ended. Its deadline is where the
-        #: original sleep would have ended, and nothing moves it.
+        #: original sleep would have ended unless the optional exact-id
+        #: pending cancellation below qualifies for an earlier poll.
         early = None if fl is None else fl["early"]
+        can_advance = early is None and not (fl or {}).get("debt")
         if fl is None or not fl["cfg"].get("repay"):
             if early is None:
                 st["deadline"] = now + max(0.0, min(STEP_S, stop_at - now))
@@ -5793,6 +5831,9 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
             if fl["pending"] is not None:
                 fl["superseded"] += 1         # that step's poll covered it
             fl["pending"], fl["halt_due"] = None, None
+        if can_advance and st["deadline_is_step"]:
+            st["deadline"] = cancel_reconcile_due(
+                sess, rep, g, now, st["deadline"], stop_at)
         st["cadence_steps"] += 1
         st["blocked_latch"] = False
         st["events_reconciled"] = st["events_marked"]
@@ -6356,7 +6397,7 @@ def stale_recompute_wait(sess, stop_at: float, prev: Any = None,
     otherwise the wait is the one `wake_wait` gives."""
     st = getattr(sess, "_srr", None)
     if st is None:
-        return wake_wait(sess, stop_at, prev, g)
+        return wake_wait(sess, stop_at, prev, g, rep)
     if not is_stale_recompute(prev):
         st["chain"], st["origin_prev"], st["resume_at"] = 0, prev, None
     aborts = stale_refusals(rep)
@@ -6407,7 +6448,7 @@ def stale_recompute_wait(sess, stop_at: float, prev: Any = None,
                         sess.clock() - st["public_t"], 3)}
         st["held"][why] = st["held"].get(why, 0) + 1
     if not is_stale_recompute(prev):
-        return wake_wait(sess, stop_at, prev, g)
+        return wake_wait(sess, stop_at, prev, g, rep)
     #: after a recompute: the wait the step that started this chain would
     #: have had. A recompute is never a reconciliation step and moves none
     #: earlier. Plain loop: the original wait's end, kept. With an event

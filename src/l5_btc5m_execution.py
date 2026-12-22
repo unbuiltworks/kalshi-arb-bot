@@ -3399,6 +3399,62 @@ OPEN_ROOM_SHRINK_ENV = "L5_BTC5M_OPEN_ROOM_SHRINK"
 OPEN_ROOM_SHRINK_MARGIN = D("0.98")
 
 
+# Independent research options. Exact ON only. No option grants a taker.
+REBOUND_ENV = "L5_BTC5M_OPEN_REBOUND"
+CANCEL_RECONCILE_ENV = "L5_BTC5M_OPEN_CANCEL_RECONCILE"
+FEE_ROOM_ENV = "L5_BTC5M_OPEN_FEE_ROOM"
+RUNG_EDGE_ENV = "L5_BTC5M_WW_RUNG_EDGE"
+OPEN_EXPERIMENTS = (REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV)
+
+
+def rebound_ok(plan, elapsed, ticks, age):
+    """Missing bid has fallen from the first-fill reference. Only a
+    whole-gap plan with conservative, unrounded charge qualifies."""
+    if not plan.get("ok") or type(ticks) is not int or ticks > -2:
+        return False
+    q, gap, charge, elapsed, age = map(_dec, (
+        plan.get("qty"), plan.get("gap"), plan.get("charge_usd"), elapsed, age))
+    return (None not in (q, gap, charge, elapsed, age) and q == gap and q > ZERO
+            and elapsed >= 10 and ZERO <= age <= D(str(TAKER_BOOK_MAX_AGE_S))
+            and ZERO <= charge <= min(D("0.04"), q * D("0.06")))
+
+
+def screen_rungs(orders, qty, cost, book, ceiling, fee, max_age):
+    """Veto only. One rung from profitable balanced holdings, requiring
+    room at the opposite maker bid. The bid is not an executable hedge.
+    Never filter the completion, the opening or a balanced loss repair."""
+    from src import l5_btc5m_winwin_seed as WW
+    if min(qty.values()) <= sum(cost.values()):
+        return orders, []
+    kept, dropped = [], []
+    used = False
+    age = _dec(book.get("age_s")) if isinstance(book, dict) else None
+    ceiling, fee, max_age = map(_dec, (ceiling, fee, max_age))
+    for w in orders:
+        if (w.get("kind") != "LADDER_RUNG"
+                or qty[w["side"]] < max(qty.values())):
+            kept.append(w)
+            continue
+        px = _dec(w.get("price"))
+        opposite = WW.bid_of("DOWN" if w["side"] == "UP" else "UP", book)
+        if qty["UP"] != qty["DOWN"]:
+            # Never remove a light-side buy already capped by Finish Gap.
+            reason = "FINISH_FIRST"
+        elif used:
+            reason = "ONE_RUNG"
+        elif (None in (px, opposite, ceiling, age, fee, max_age)
+              or fee < ZERO or not ZERO <= age <= max_age or not ZERO < ceiling < 1):
+            reason = "NO_FRESH_REFERENCE"
+        elif px + opposite + 2 * fee > ceiling:
+            reason = "ABOVE_LOT_CEILING"
+        else:
+            used = True
+            kept.append(w)
+            continue
+        dropped.append(dict(side=w["side"], price=str(px), why=reason))
+    return kept, dropped
+
+
 def open_room_shrink_on(env: Optional[Mapping[str, str]] = None) -> bool:
     env = os.environ if env is None else env
     return (env.get(OPEN_ROOM_SHRINK_ENV) or "") == "ON"
@@ -9576,6 +9632,19 @@ class Btc5mExecutor:
             if _lt:
                 trig = True
                 ev["by_lockin"] = True
+        # Additional Patient trigger only, evaluated again on fresh data
+        # after withdrawal. No pre-pair adds or partially resting heavy leg.
+        if (not trig and os.environ.get(REBOUND_ENV) == "ON" and not fb
+                and mcfg.get("open_states") and _pw == 30 and _mff
+                and _frb is not None and ZERO < _frb < 1
+                and mcfg.get("seed_open_recovery") and not inv_on
+                and resv_gross_loss_split_on() and self.size_scaled()
+                and TO.partial_recovery_on() and q[lt] == ZERO
+                and not any(r.get("side") == h and r.get("state") in OPEN
+                            for _, r in rows)
+                and rebound_ok(plan, elapsed, tdoc.get("moved_ticks"), bk.get("age_s"))):
+            trig = True
+            ev["by_rebound"] = True
         # A durable prior fallback row consumes this experiment even after
         # a no-fill or restart. Normal recovery keeps its original priority.
         protect_pct = 0
@@ -9695,6 +9764,13 @@ class Btc5mExecutor:
                                                      q=_q2["DOWN" if lt == "UP" else "UP"])
                     tr["first_fill_taker_after_withdraw"] = _fd2
                     trig2 = _fo2 is not None
+                if ev.get("by_rebound"):
+                    rechecked_plan = price()
+                    trig2 = rebound_ok(rechecked_plan, elapsed,
+                                       _td2.get("moved_ticks"), bk.get("age_s"))
+                    tr["rebound_after_withdraw"] = dict(
+                        ok=trig2, why=rechecked_plan.get("why"),
+                        moved_ticks=_td2.get("moved_ticks"))
                 if not trig2 and ev.get("by_inventory"):
                     #: INVENTORY RECOVERY: its decision stands; the re-priced
                     #: plan below passes every check again
@@ -9741,6 +9817,14 @@ class Btc5mExecutor:
             tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
             if not plan.get("ok"):
                 return out("HANDED_OVER_AFTER_CANCEL:%s" % plan.get("why"))
+        if ev.get("by_rebound"):
+            fresh_now = self._now()
+            ws = HX.slug_window_start(market)
+            if (fresh_now is None or ws is None or now is None or fresh_now < now
+                    or not ZERO <= D(str((fresh_now - ws).total_seconds())) <= _dl
+                    or not self._taker_open_granted(fresh_now)):
+                return out("REFUSED:REBOUND_TIME_OR_GRANT", hold=True)
+            now = fresh_now
         (s_, q_, lim, _fee), = plan["legs"]
         self._mh_fb_ctx = {"market": market,
                            "max_px": {s_: _dec(plan.get("cap_px")) or ZERO},
@@ -13125,6 +13209,10 @@ class Btc5mExecutor:
                 except Exception as exc:                       # noqa: BLE001
                     out2, ptr["finish_gap"] = [], {
                         "why": "GAP_CHECK_REFUSED", "error": type(exc).__name__}
+            if (os.environ.get(RUNG_EDGE_ENV) == "ON"
+                    and WW.opening_established(qty, cfg)):
+                out2, ptr["rung_vetoes"] = screen_rungs(
+                    out2, qty, cost, _bk, lot_ceiling, f, self.params.stale_book_s)
             return out2, dict(ltr, payoff_slots=ptr)
         _psm = WW.payoff_slots_measure_config()
         if _psm is not None:
@@ -13326,10 +13414,34 @@ class Btc5mExecutor:
             return {"ok": False, "why": "SHARED_RESERVATION",
                     "reason": why[0]}
         if self.size_scaled():
+            # Leave slack for the same rounded-up taker fee the reservation
+            # would add to the no-fill scenario. q*p*(1-p) peaks at p=0.50.
+            # Tighten only this precheck, never change or credit a hold.
+            _buf = None
+            if (os.environ.get(FEE_ROOM_ENV) == "ON"
+                    and os.environ.get(WW_OPEN_TAKER_ENV) == "ON"
+                    and resv_gross_loss_split_on() and open_pair_or_skip_on()
+                    and len(legs) == 2 and {w["side"] for w in legs} == {"UP", "DOWN"}
+                    and all(w.get("kind") == "OPEN_2S" and w.get("post_only") is True
+                            for w in legs)
+                    and not st2["pending"] and not any(st2["qty"].values())):
+                _budget = _dec(_rx.get("scaled_campaign_loss_budget_usd"))
+                _buf = self._resv_fee(max(w["qty"] for w in legs), D("0.5"), False)
+                if _budget is None or _buf is None:
+                    return {"ok": False, "why": "OPEN_FEE_ROOM_UNREADABLE"}
             _f = self._scaled_loss_fault(
                 market, [(w["side"], w["qty"], w["price"]) for w in legs],
-                now, _rx)
+                now, _rx if _buf is None else dict(
+                    _rx, scaled_campaign_loss_budget_usd=_s(_budget - _buf)))
             if _f is not None:
+                if _buf is not None and _f[0] == "CAMPAIGN_LOSS_HALT:WORST_CASE_EXCEEDS_ROOM":
+                    need = D(_f[1]["worst_case_loss_usd"]) + D(_f[1]["other_holds_usd"])
+                    if need <= _budget:
+                        return {"ok": False, "why": "OPEN_RECOVERY_FEE_ROOM",
+                                "detail": dict(_f[1], fee_buffer_usd=_s(_buf),
+                                               unbuffered_budget_usd=_s(_budget))}
+                    return {"ok": False, "why": _f[0],
+                            "detail": dict(_f[1], budget_usd=_s(_budget))}
                 return {"ok": False, "why": _f[0], "detail": _f[1]}
         _pkr = None if _PK().config() is None else self._profit_keep_refusal(
             market, [(w["side"], w["qty"], w["price"], True) for w in legs],

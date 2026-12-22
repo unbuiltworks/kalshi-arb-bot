@@ -17,7 +17,7 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
              sync=True, depth="400", spent="0", grant=True, reverse=False,
              pct=None, prior=False, minimum=".01", working="0",
              per_contract=".08", risk_fault=None, split=True, wait=30,
-             recorded=None, attempts=1, simulated_fill=None):
+             recorded=None, attempts=1, simulated_fill=None, setup=None):
     env = {X.WW_OPEN_TAKER_ENV: "ON", X.WW_OPEN_TAKER_CAP_ENV: "1.15",
            X.WW_OPEN_TAKER_LOSS_ENV: "0.04", X.WW_OPEN_TAKER_WAIT_ENV: str(wait),
            X.WW_OPEN_TAKER_MOVE_ENV: "20", X.WW_OPEN_TAKER_DEADLINE_ENV: "170",
@@ -113,10 +113,11 @@ def exercise(*, switch="ON", threshold="0.00", first=".66", fresh=".66",
     ex._cancel.return_value = {"terminal": terminal}
     ex._read.side_effect = read
     report = dict(fills=[], cancelled=[], refused=[])
+    now = setup(ex, env) if setup else None
     with patch.dict(os.environ, env, clear=True), patch.object(
             X.RESV, "aggregate", return_value=dict(ok=True, usd=D("0"))):
         ex.recovery_pending = X.Btc5mExecutor._open_recovery_pending(ex, "fixture", D(when))
-        trace = X.Btc5mExecutor._mh_fallback_step(ex, "fixture", None, when, report)
+        trace = X.Btc5mExecutor._mh_fallback_step(ex, "fixture", now, when, report)
         if simulated_fill is not None:
             ex.followup = X.Btc5mExecutor._mh_fallback_step(
                 ex, "fixture", None, "65", dict(fills=[], cancelled=[], refused=[]))
