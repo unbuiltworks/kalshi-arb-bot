@@ -1,5 +1,10 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 12:20Z) — 13:00Z campaign staged disarmed on cccd66662, NOT armed
+- Owner authorized the 13:00Z-14:00Z twelve-window campaign in chat. Staged disarmed; watchdog expiry 14:00Z.
+- BLOCKED: pre-arm headroom check failed. Account service l5-pmus-live restarts every ~3.6 min since 08:51Z (host move 08:40Z), unreachable ~25% of the time.
+- OPEN, owner: redeploy the account service on its current commit c1b19c264, arm anyway, or stand down.
+
 ## Update (2026-12-22 06:41Z) — cccd66662 full regression clean
 - 30923 passed; failing ids identical to the 43 known. Venue verification also done (11 of 11).
 - OPEN, owner: start time for the 12-window test, then exact-SHA live approval. Nothing staged or armed.
