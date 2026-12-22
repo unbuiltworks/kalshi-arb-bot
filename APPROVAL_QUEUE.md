@@ -1,5 +1,10 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 06:37Z) — venue verification done, 11 of 11 windows pass
+- Read-only recovery run approved and CONSUMED (one run, exited, start command restored). All required fields stated on filled, cancelled and rejected orders.
+- 7b9786fe7 full regression: no failures outside the 43 known. cccd66662 outstanding.
+- OPEN: 12-window test needs exact-SHA approval and a start time. Nothing armed.
+
 ## Update (2026-12-22 06:27Z) — previous-window check fixed; release under test cccd66662
 - cccd666620f31c641f82be6f417abce5ca827802 (signed): the previous-window check and the loss proof share one strict venue parser, always on. Limits unchanged. Replaces 7b9786fe7.
 - d29090405 full regression: no failures outside the 43 known. 7b9786fe7 and cccd66662 runs outstanding.
