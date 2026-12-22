@@ -19,6 +19,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 from decimal import Decimal as D
 
 import pytest
@@ -105,6 +106,7 @@ class Venue:
     def __init__(self):
         self.armed = True
         self.sent, self.cancelled = [], []
+        self._insert_lock = threading.Lock()
         self.by_oid, self.cum = {}, {}
         self.retired, self.full = set(), set()
         self.lag = collections.Counter()
@@ -120,17 +122,25 @@ class Venue:
     def __getattr__(self, name):
         raise AssertionError("the adapter reached for transport.%s" % name)
 
+    def accepted_snapshot(self):
+        """An opening worker may insert its order while its peer is observing."""
+        with self._insert_lock:
+            return self.by_oid.copy()
+
     def submit(self, intent):
         if self.before_submit is not None:
             self.before_submit(intent)
         if self.submit_error is not None:
             raise self.submit_error
         coid = intent["client_order_id"]
-        if any(s["client_order_id"] == coid for s in self.sent):
-            raise RuntimeError("DUPLICATE_CLIENT_ORDER_ID")
-        self.sent.append(dict(intent))
-        oid = "v%d" % len(self.sent)
-        self.by_oid[oid], self.cum[oid] = dict(intent), "0"
+        # Only the fake venue's acceptance is atomic. Keep callbacks and
+        # worker scheduling outside the lock. No duplicate vN on overlap.
+        with self._insert_lock:
+            if any(s["client_order_id"] == coid for s in self.sent):
+                raise RuntimeError("DUPLICATE_CLIENT_ORDER_ID")
+            self.sent.append(dict(intent))
+            oid = "v%d" % len(self.sent)
+            self.by_oid[oid], self.cum[oid] = dict(intent), "0"
         if self.ack is not None:
             return self.ack
         return {"order_id": oid, "filled_qty": "0",

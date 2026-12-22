@@ -104,7 +104,8 @@ def prod_run(tmp_path, mp, rows, env=None, *, fill_at=(), cancel_lag=0, restart_
         rs = v.submit
         def submit(intent):
             #: BEFORE the venue accepts it: what is already live
-            live0 = [v.by_oid[o] for o in v.by_oid if o not in v.full and o not in v.retired]
+            seen = v.accepted_snapshot()
+            live0 = [seen[o] for o in seen if o not in v.full and o not in v.retired]
             inv = sim.ex.inventory(F.M0)
             if min(inv[UP]["qty"], inv[DOWN]["qty"]) == 0 and intent.get("post_only") is True:
                 #: OPENING PHASE (one side still empty): a maker order for a side that already has a live one
@@ -112,11 +113,12 @@ def prod_run(tmp_path, mp, rows, env=None, *, fill_at=(), cancel_lag=0, restart_
             if intent.get("post_only") is not True:
                 #: A TAKER: any maker order of that side the venue would still show OPEN (never cancelled, or
                 #: cancelled but not yet confirmed terminal by the venue) = a cross before confirmation
-                sim.unconfirmed_cross += [o for o in v.by_oid if o not in v.full
-                                          and v.by_oid[o]["side"] == intent["side"]
+                sim.unconfirmed_cross += [o for o in seen if o not in v.full
+                                          and seen[o]["side"] == intent["side"]
                                           and (o not in v.retired or v.lag[o] > 0)]
             ack = rs(intent)
-            live = [v.by_oid[o]["side"] for o in v.by_oid if o not in v.full and o not in v.retired]
+            seen = v.accepted_snapshot()
+            live = [seen[o]["side"] for o in seen if o not in v.full and o not in v.retired]
             sim.live_max[0] = max(sim.live_max[0], len(live))
             sim.side_live_max[0] = max(sim.side_live_max[0], live.count(UP), live.count(DOWN))
             #: every live order is covered by a reservation hold taken BEFORE its POST

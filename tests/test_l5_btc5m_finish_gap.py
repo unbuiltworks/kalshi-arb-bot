@@ -126,3 +126,49 @@ def test_control_also_keeps_valid_quotes_but_oversubscribes_the_gap(tmp_path, mo
         bids = [(p, q) for t, s, p, q in sim.posts if s == DOWN and 120 <= t < 150]
         assert (D(".38"), D(".24")) in bids
         assert sum(q for _, q in bids) == D(expected)
+
+
+@pytest.mark.parametrize("first", [UP, DOWN])
+def test_sibling_ack_during_live_count_never_loses_an_ack(tmp_path, monkeypatch, first):
+    """Let worker two insert while worker one counts live orders after acceptance.
+    The real dictionary iterator used to raise RuntimeError, losing the ACK.
+    """
+    import threading
+    from tests import test_l5_btc5m_execution as T
+
+    reading, inserted = threading.Event(), threading.Event()
+    worker = threading.local()
+    init, submit = T.Venue.__init__, T.Venue.submit
+
+    class PauseAtMembership(set):
+        def __contains__(self, key):
+            if getattr(worker, "accepted", False) and not reading.is_set():
+                reading.set()
+                assert inserted.wait(5)
+            return super().__contains__(key)
+
+    def setup(v):
+        init(v)
+        v.full = PauseAtMembership()
+
+    def overlap(v, intent):
+        if intent["side"] != first:
+            assert reading.wait(5)
+        ack = submit(v, intent)
+        if intent["side"] != first:
+            inserted.set()
+        else:
+            worker.accepted = True
+        return ack
+
+    with monkeypatch.context() as mp:
+        mp.setattr(T.Venue, "__init__", setup)
+        mp.setattr(T.Venue, "submit", overlap)
+        old = run(tmp_path, mp, A.TWO_RUNGS, A.REVERSAL, "", "")
+    assert reading.is_set() and inserted.is_set()
+    assert not old.steps()[0]["refused"] and not old.steps()[0]["cancelled"]
+    ids = {r[3] for r in old.steps()[0]["placed"]}
+    assert len(ids) == 2 and {old.venue.by_oid[k]["side"] for k in ids} == {UP, DOWN}
+    new = run(tmp_path, monkeypatch, A.TWO_RUNGS, A.REVERSAL, "ON", "")
+    assert sorted(old.posts[:2]) == sorted(new.posts[:2])
+    assert old.posts[2:] == new.posts[2:] and old.inv == new.inv
