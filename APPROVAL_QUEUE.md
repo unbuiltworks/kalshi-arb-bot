@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 15:55Z) — 14:45Z BTC5m campaign closed, disarmed; settled −$0.4456
+
+- Campaign on release `cccd666620f31c641f82be6f417abce5ca827802` ran 14:45–15:45Z and is disarmed. Zero open orders, nothing submitted after expiry, all traded windows settled. Closeout on #251 (comment 7957576749).
+- Settled net −$0.4456: opening −$0.5500, accumulation +$0.1044, completion recovery $0. Three one-sided openings (14:55, 15:00, 15:30) lost −$0.22, −$0.24, −$0.225.
+- Day total across three campaigns: +$0.0147 settled, 14 profitable windows of 17 traded. Profitability is not demonstrated.
+- Nothing is armed and nothing is awaiting approval. No rearm without a new owner approval for an exact SHA.
+- Next (offline only): timing tests on the three stranded-opening cases — Patient trigger timing, cancellation-confirmation delay, and the loss reservation refusing the recovery leg at 15:32Z.
+
 ## Update (2026-12-22 14:32Z) — account service fixed; BTC5m armed for 14:45–15:40Z
 - l5-pmus-live on bdba9630f1cbef30c36d7df6271f292e1966fa47 since 13:37Z, paused (owner-approved). No restart since; memory about 11.5 GB of 32 GB, flat; first full journal pass done 14:18Z; snapshot reconciliation back to its pre-outage status.
 - BTC5m armed on cccd666620f31c641f82be6f417abce5ca827802 for twelve windows (owner-approved in chat). Staged disarmed 14:19Z, checks passed, armed 14:26Z. Hard expiry 15:45Z on lane and watchdog; settlement-only to 16:00Z. No automatic rearm.
