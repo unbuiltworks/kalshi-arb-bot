@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 05:18Z) — twelve-window campaign COMPLETE; lane DISARMED
+- 631b6c9a6: 7 of 12 windows traded, all 7 ledger-settled positive, +0.2139 net of fees. Account cross-check outstanding. Watchdog 05:17Z: 0 open orders, no halt, no late submissions. No rearm.
+- Five windows without trades: mainly the 0.70 campaign loss room, because an unsettled earlier window is counted at gross cost. No previous-window sit-outs; retry patch 10f19aa2c would not have helped.
+- Accumulation changed the result by -0.0511 against openings alone (+0.2650).
+- Settlement-only grace worked (05:05Z settled after trading ended).
+- AWAITING OWNER: whether to study, offline, counting a finished matched window at its proven worst case. Live use would need exact-SHA approval. No arming authority remains.
+
 ## Update (2026-12-22 04:46Z) — hourly check: BTC5m twelve-window campaign in progress on 631b6c9a6
 - Seven windows started, all with preflight PASSED and transport armed; no previous-window sit-outs.
 - Ledger-settled so far: 04:15Z +0.0402, 04:20Z +0.0350, 04:25Z +0.0224, 04:35Z +0.0152 (total +0.1128). 04:30Z no fills; 04:40Z no orders counted on the submission budget (reasons not yet established).
