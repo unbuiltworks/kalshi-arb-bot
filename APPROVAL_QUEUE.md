@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 00:50Z) — no approval item pending; nothing deployed; lane DISARMED
+- REPAIR follow-up applied unchanged: 0719894fd on research/l5-btc5m-finish-gap-1797898200 (parent 9141487bd), signed, verified. New tests 27 of 27; with related suites 383 passed, 1 xfailed.
+- Full regression: 9141487bd vs 5e13a8e2c running in a separate session; 0719894fd queued behind it. Parity not confirmed yet.
+- Guard question raised on #251 (7931955516): repair depth field pairs the opposite bid price with the opposite ask size.
+- Six-window Patient-equivalent package (#251 7931848614): started. c7559a125 is an ancestor of deployed 2e76f9333, 100 commits and 26 src files behind (+8404/-213 lines). Effective Patient config not yet recovered.
+
 ## Update (2026-12-22 00:35Z) — no approval item pending; nothing deployed; lane DISARMED
 - Owner patches applied unchanged on isolated signed research branches (diff checksums match the posted ones):
   - BTC5m finish-gap: 9141487bd on research/l5-btc5m-finish-gap-1797898200 (parent 5e13a8e2c). New tests 15 of 15; seven related suites 341 passed, 1 xfailed on both trees. Full regression running in a separate session; parity not yet confirmed.
