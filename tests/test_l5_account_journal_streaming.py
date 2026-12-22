@@ -174,18 +174,49 @@ def test_an_intact_file_is_not_rewritten(tmp_path):
     assert not os.path.exists(path + ".tmp")
 
 
-def test_a_torn_tail_is_cut_in_place(tmp_path):
+def test_a_torn_tail_is_repaired_by_atomic_replace(tmp_path, monkeypatch):
     d, path = _build(tmp_path)
     with open(path, "rb") as fh:
         raw = fh.read()
     with open(path, "ab") as fh:
         fh.write(b'{"torn":')
-    ino = os.stat(path).st_ino
+    torn = raw + b'{"torn":'
+    #: a crash before the replace leaves the original untouched
+    real = os.replace
+
+    def crash(a, b):
+        raise OSError("crash before replace")
+    monkeypatch.setattr(os, "replace", crash)
+    with pytest.raises(OSError):
+        AJ.Journal(d)
+    with open(path, "rb") as fh:
+        assert fh.read() == torn
+    monkeypatch.setattr(os, "replace", real)
     j = AJ.Journal(d)
     assert j.torn_tail and j.corrupt is None
-    assert os.stat(path).st_ino == ino
     with open(path, "rb") as fh:
         assert fh.read() == raw
+    assert not os.path.exists(path + ".tmp")
+
+
+def test_no_repair_until_both_chains_verify(tmp_path):
+    """A torn events tail is left alone when the corrections file is
+    damaged: nothing is rewritten on a journal that will refuse."""
+    d, path = _build(tmp_path)
+    with open(path, "ab") as fh:
+        fh.write(b'{"torn":')
+    with open(path, "rb") as fh:
+        torn = fh.read()
+    cpath = os.path.join(d, AJ.CORRECTIONS_FILE)
+    bad = b'{"bad": 1}\n{"bad": 2}\n'
+    with open(cpath, "wb") as fh:
+        fh.write(bad)
+    j = AJ.Journal(d)
+    assert j.corrupt
+    with open(path, "rb") as fh:
+        assert fh.read() == torn
+    with open(cpath, "rb") as fh:
+        assert fh.read() == bad
 
 
 def test_corrections_damage_keeps_the_events_view(tmp_path):

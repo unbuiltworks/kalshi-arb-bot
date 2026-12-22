@@ -439,7 +439,10 @@ def _has_tail(path: str, end: int) -> bool:
 def _trim_to(path: str, end: int) -> None:
     """Drop everything after byte `end` (a torn tail), and make sure the
     kept part ends in a newline, so the next append continues a valid
-    chain. Touches only the tail: the verified entries are never rewritten."""
+    chain. A file that needs neither is not opened for writing. A repair
+    copies the kept bytes to a temporary file in fixed-size pieces and
+    replaces the original in one step, so a crash leaves either the old
+    file or the repaired one."""
     if not os.path.exists(path):
         return
     size = os.path.getsize(path)
@@ -450,13 +453,20 @@ def _trim_to(path: str, end: int) -> None:
             need_nl = fh.read(1) != b"\n"
     if size == end and not need_nl:
         return
-    with open(path, "r+b") as fh:
-        fh.truncate(end)
+    tmp = path + ".tmp"
+    with open(path, "rb") as src, open(tmp, "wb") as dst:
+        left = end
+        while left > 0:
+            buf = src.read(min(left, 1 << 20))
+            if not buf:
+                break
+            dst.write(buf)
+            left -= len(buf)
         if need_nl:
-            fh.seek(end)
-            fh.write(b"\n")
-        fh.flush()
-        os.fsync(fh.fileno())
+            dst.write(b"\n")
+        dst.flush()
+        os.fsync(dst.fileno())
+    os.replace(tmp, path)
 
 
 class _EventLog:
