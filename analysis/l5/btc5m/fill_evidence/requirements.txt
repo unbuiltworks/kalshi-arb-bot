@@ -1,0 +1,5 @@
+# Offline only. Do not install these in a service image.
+# https://github.com/Polymarket/polymarket-us-python
+polymarket-us==2.4.1
+# https://github.com/nkaz001/hftbacktest
+hftbacktest==2.4.4

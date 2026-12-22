@@ -1,0 +1,3 @@
+{"recv_t": 1, "frame": {"marketData": {"marketSlug": "synthetic-book", "bids": [{"px": {"value": ".45"}, "qty": ".4"}, {"px": {"value": ".44"}, "qty": "2"}], "offers": [{"px": {"value": ".46"}, "qty": "1"}, {"px": {"value": ".47"}, "qty": "3"}]}}}
+{"recv_t": 1.2, "frame": {"trade": {"marketSlug": "synthetic-book", "price": {"value": ".45"}, "quantity": {"value": ".60"}, "taker": {"side": "ORDER_SIDE_SELL"}, "maker": {"side": "ORDER_SIDE_BUY"}}}}
+{"recv_t": 2.3, "frame": {"marketData": {"marketSlug": "synthetic-book", "bids": [{"px": {"value": ".45"}, "qty": ".2"}, {"px": {"value": ".44"}, "qty": "2"}], "offers": [{"px": {"value": ".46"}, "qty": "1"}, {"px": {"value": ".47"}, "qty": "3"}]}}}
