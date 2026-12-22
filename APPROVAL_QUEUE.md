@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 05:46Z) — loss-reservation study, accumulation attribution, next package (offline)
+- Release under test f694adf53 (signed, on 10f19aa2c), branch dev/l5-btc5m-finished-loss-profit-keep-1797918000. Two new default-off switches. Not deployed. Lane stays DISARMED.
+- Both campaigns match venue accounting exactly: +0.2464 and +0.2139, total +0.4603 over 11 windows.
+- 221 steps in 8 windows were refused only because a finished window counted at gross. Limits unchanged by the fix.
+- Accumulation net -0.0559. The profit-keep switch limits give-back; it is not evidence that accumulation is profitable.
+- Sample 12-window package passes offline readiness and admission at unchanged size, with retained share 60% (75% fails admission: too small for a minimum purchase).
+- OPEN: full regression on f694adf53 (running). A live test needs the owner's approval for the exact SHA and a start time.
+
 ## Update (2026-12-22 05:18Z) — twelve-window campaign COMPLETE; lane DISARMED
 - 631b6c9a6: 7 of 12 windows traded, all 7 ledger-settled positive, +0.2139 net of fees. Account cross-check outstanding. Watchdog 05:17Z: 0 open orders, no halt, no late submissions. No rearm.
 - Five windows without trades: mainly the 0.70 campaign loss room, because an unsettled earlier window is counted at gross cost. No previous-window sit-outs; retry patch 10f19aa2c would not have helped.
