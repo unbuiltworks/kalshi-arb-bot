@@ -1,5 +1,10 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 13:01Z) — journal loading fix ready, not deployed
+- 6f9e293962a26c4eb57a4623c90132339efad9df (signed; branch dev/l5-publisher-journal-stream-1797944400; parent c1b19c264).
+- 496 related tests pass; full regression vs parent requested from the regression session.
+- OPEN, owner: approve deploying l5-pmus-live on this exact SHA, paused, after regression parity. Until then no BTC5m campaign can pass its headroom check.
+
 ## Update (2026-12-22 12:57Z) — 13:00Z campaign did not run; account service cannot start
 - One approved redeploy of l5-pmus-live on c1b19c264 done 12:44Z; restart cycle continued. BTC5m stays disarmed on cccd66662.
 - Likely cause: account journal (328,844 events) loaded whole into memory at boot, exceeding the 32 GB limit. No journal lines since 08:48Z.
