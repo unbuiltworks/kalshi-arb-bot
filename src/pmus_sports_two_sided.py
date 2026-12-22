@@ -944,6 +944,34 @@ def order_service_stalled(now: Optional[float] = None) -> bool:
         idle > ORDER_SERVICE_STALL_S
 
 
+class _SportsActivityReader:
+    """Request a bounded page size only on the sports account walk.
+
+    Keep the existing safety transport, retry budget and interleaved service
+    pass. Reject malformed pages before activity_pages can treat them as EOF.
+    """
+    def __init__(self, transport):
+        self.transport = transport
+        self.seen = set()
+
+    def request(self, method, path, **kwargs):
+        if method != "GET" or path.partition("?")[0] != "/v1/portfolio/activities":
+            raise ValueError("unexpected activity request")
+        path += ("&" if "?" in path else "?") + "limit=100"
+        page = self.transport.request(method, path, **kwargs)
+        if not isinstance(page, Mapping):
+            raise ValueError("invalid activity response")
+        rows, cursor = page.get("activities"), page.get("nextCursor")
+        if (not isinstance(rows, list) or any(not isinstance(r, Mapping) for r in rows)
+                or not isinstance(page.get("eof", False), bool)):
+            raise ValueError("invalid activity page")
+        if not page.get("eof"):
+            if not rows or not isinstance(cursor, str) or not cursor or cursor in self.seen:
+                raise ValueError("unproven activity end or repeated cursor")
+            self.seen.add(cursor)
+        return page
+
+
 class ServicedTransport:
     """A transport that runs `service` after every request it makes, so a
     long read-only job cannot hold order management still. Everything else
@@ -25145,6 +25173,7 @@ class Engine:
         """The periodic reward read and account audit. False = one of them
         did not complete; the loop then retries after AUDIT_RETRY_S."""
         r_ok = self.reward_check()
+        self._activity_capped = False
         a_ok = self.account_audit()
         ok = bool(r_ok) and bool(a_ok)
         if ECONOMICS_REPORT:
@@ -25156,6 +25185,12 @@ class Engine:
         if not ok:
             self._audit_incomplete = int(getattr(
                 self, "_audit_incomplete", 0)) + 1
+            # An immediate replay of the same 200 pages cannot reach further
+            # back. Keep the ordinary schedule and any earlier safety recheck.
+            if self._activity_capped and r_ok:
+                log("AUDIT_CAPPED", incomplete_in_a_row=self._audit_incomplete,
+                    blocks_new_exposure=self.audit_stale())
+                return False
             # never later than a re-check an audit failure already asked for
             self._last_reward = min(
                 self._last_reward,
@@ -25183,7 +25218,7 @@ class Engine:
         if not reward_ok or rr is None or not rr[1]:
             return None              # no reward rows read: nothing to join
         self._econ_at = nowm
-        pilot = getattr(self, "_pilot", None)
+        pilot = getattr(self, "_pilot", None) if audit_ok else None
         pat = getattr(self, "_pilot_at", None)
         win = self.b.d.get("campaign_window") or None
         camp = (self.b.d.get("campaign_auth") or {}).get("active") or {}
@@ -25427,12 +25462,10 @@ class Engine:
         try:
             from src import pmus_settlement_auditor as SA
             from src import pmus_incentive_audit as IA
-            walk = SA.activity_pages(self.audit_transport(),
+            walk = SA.activity_pages(_SportsActivityReader(self.audit_transport()),
                                      since=self.AUDIT_SINCE, max_pages=200)
         except Exception as exc:                          # noqa: BLE001
-            log("ACCOUNT_AUDIT", ok=False,
-                err=f"{type(exc).__name__}:{str(exc)[:160]}")
-            return False
+            walk = {"ended": "error", "error_type": type(exc).__name__}
         ours = set(self.b.d.get("markets") or {})
         types: Dict[str, int] = {}
         mine = []
@@ -25447,6 +25480,31 @@ class Engine:
             mine.append(r)
             t = str(r.get("type") or "?")
             types[t] = types.get(t, 0) + 1
+        # A partial history cannot certify zero fees, settlement or available
+        # loss capacity. Do not pass its rows to either campaign meter.
+        ended = walk.get("ended")
+        missing_trades = (not any(r.get("trade") for r in mine) and any(
+            D(str(order.get("filled") or 0)) > 0
+            for mk in (self.b.d.get("markets") or {}).values()
+            for order in (mk.get("orders") or {}).values()))
+        if (missing_trades or ended not in ("eof", "older_than_since")
+                or not walk.get("complete_to_since", True)
+                or walk.get("truncated_by_error") or walk.get("truncated_by_page_cap")
+                or walk.get("errors")):
+            self._activity_capped = ended == "max_pages"
+            # Preserve unconfirmed order identities and prior loss evidence.
+            # Invalidate freshness only.
+            self._pilot_at = self._crypto_meter_at = None
+            log("ACCOUNT_AUDIT", ok=False, since=self.AUDIT_SINCE,
+                walk_ended=ended, pages=walk.get("pages"), oldest_time=walk.get("oldest_time"),
+                rows_ours=len(mine), error_type=walk.get("error_type"),
+                missing_trades=missing_trades,
+                report=None, label="incomplete activity history; venue economics unavailable")
+            if ended in ("max_pages", "older_than_since", "eof"):
+                with self.safety_reads():
+                    self.inventory_reconcile()
+                self.settle_lookups(SETTLE_LOOKUPS_PER_AUDIT)
+            return False
         try:
             # OWNER 2026-11-18: study the owner's MANUAL sports fills from
             # this same walk -- read-only, no extra venue call
@@ -25487,7 +25545,9 @@ class Engine:
         settled_margin = D(PNL.book_economics(
             {s: mk_all[s] for s in vr["settled_slugs"]
              if s in mk_all})["gross_pair_margin_usd"])
-        log("ACCOUNT_AUDIT", ok=True, since=self.AUDIT_SINCE,
+        inventory_ok = bool(inv and inv.get("reconciled"))
+        log("ACCOUNT_AUDIT", ok=inventory_ok, since=self.AUDIT_SINCE,
+            pages=walk.get("pages"), oldest_time=walk.get("oldest_time"),
             walk_ended=walk.get("ended"), rows_ours=len(mine), types=types,
             report={
                 "1_orders_submitted": book["orders_submitted"],
@@ -25539,7 +25599,7 @@ class Engine:
                   "unmatched cost are the bot's own book. Rewards are "
                   "separate (REWARD_CHECK).")
         # complete = the venue walk AND the position reconciliation read
-        if inv is None:
+        if not inventory_ok:
             return False
         self._audit_ok_at = time.monotonic()
         return True
