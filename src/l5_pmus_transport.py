@@ -897,6 +897,16 @@ class PmusTransport:
                 "cancel-only object")
         write = str(method).upper() != "GET"
         self.limiter.before(write=write)
+        # After preview AND any limiter wait, immediately before handing an
+        # order to HTTP. Never gate a read or an exact-id cancellation here.
+        if write and path == "/v1/orders" and self.series == "BTC5M":
+            from src import l5_btc5m_hard_expiry as HX
+            check = HX.ORDER_CHECK.get()
+            if check is None:
+                raise NotArmed("BTC5M_ORDER_CHECK_MISSING")
+            self._require_armed()
+            check(self.market_slug, body["marketSlug"])
+            self.order_post_attempted = True
         _t0 = time.monotonic()
         try:
             out = (http or self.http).request(method, path, body, base)
@@ -1794,7 +1804,8 @@ class PmusTransport:
         self.last_preview = {"body": body, "response": pv,
                              "echo": PG.require_echo(body, pv)}
         self.submit_stage = "ORDER_POST"
-        self.order_post_attempted = True
+        if self.series != "BTC5M":
+            self.order_post_attempted = True
         if _ld:
             _t2 = time.time()
             ack = self._request("POST", "/v1/orders", body, Q1.API) or {}

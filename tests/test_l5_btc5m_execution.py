@@ -1356,7 +1356,11 @@ class TestTheClaimGatesEverySubmit:
     def test_the_only_claim_this_module_can_spend_is_the_5m_one(self):
         src = inspect.getsource(X)
         assert set(re.findall(r"AUTH\.(\w+)", src)) == {
-            "claim_btc5m_submission", "Refused"}
+            "claim_btc5m_submission", "Refused", "SUBMIT_PAUSE_ENV"}
+        # The extra reference is the name of the existing drain switch.
+        assert AUTH.SUBMIT_PAUSE_ENV == "L5_SUBMIT_PAUSE"
+        assert src.count("AUTH.SUBMIT_PAUSE_ENV") == 1
+        assert "os.getenv(AUTH.SUBMIT_PAUSE_ENV)" in src
         i = src.index("AUTH.claim_btc5m_submission(")
         assert i < src.index("self.transport.submit(")
         # nothing between the claim and the wire can skip the wire's gate

@@ -30,6 +30,7 @@ arming package and must not widen any import closure.
 """
 from __future__ import annotations
 
+from contextvars import ContextVar
 import datetime as dt
 import json
 import os
@@ -37,6 +38,11 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 HARD_EXPIRY_ENV = "L5_BTC5M_HARD_EXPIRY_UTC"
 WINDOW_S = 300
+
+# One synchronous submit, scoped to the worker sending that leg. Never
+# put a callback in a serialized order, a credential, or a shared field
+# on the transport. This is an additional veto, never a grant.
+ORDER_CHECK = ContextVar("l5_5m_order_check", default=None)
 
 #: refusal reasons
 EXPIRED = "CAMPAIGN_HARD_EXPIRY"

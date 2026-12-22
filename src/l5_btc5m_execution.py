@@ -2413,15 +2413,19 @@ WW_OPEN_TAKER_LOSS_MAX = D("0.10")
 def _opening_attempts(rows: List[Any], cfg: Mapping[str, Any]) -> int:
     """Count persisted seed recovery orders even if a restart lost the tag."""
     recoveries = [r for _, r in rows if r.get("reason") == TAKER_OPEN_COMPLETE_REASON]
-    tagged = max([int((r.get("mh_fallback") or {}).get("attempt") or 0)
-                  for r in recoveries] or [0])
-    # _place writes the order before _mh_fallback_step adds its attempt
-    # metadata. A terminal row without that metadata may still have traded.
-    if cfg.get("seed_open_recovery") and (
-            os.environ.get(FB_PROTECT_PCT_ENV) in ("25", "50", "75")
-            or os.environ.get(FB_LOCKIN_RECHECK_ENV) == "ON"):
-        return max(tagged, len(recoveries))
-    return tagged
+    # Each opening recovery is one leg. A crash after the durable order
+    # write, including a venue ACK, may precede the mh_fallback tag. Never
+    # let an optional pricing switch decide whether that attempt counted.
+    used = len(recoveries)
+    for row in recoveries:
+        tag = row.get("mh_fallback")
+        if tag is None:
+            continue
+        n = tag.get("attempt") if isinstance(tag, Mapping) else None
+        if type(n) is not int or n < 1:
+            return max(used, 1 + int(cfg["fallback_retries"]))
+        used = max(used, n)
+    return used
 
 
 def ww_open_taker_cfg(env: Optional[Mapping[str, str]] = None) -> Any:
@@ -5962,6 +5966,13 @@ class Btc5mExecutor:
         if blocked:
             report["would_submit"].append(dict(intent, blocked_by=blocked))
             return None
+        # Pin the original upper bound. A later configuration change may
+        # shorten a deadline during preview but must never extend this one.
+        cutoff = HX.effective()["expiry"]
+        start = HX.slug_window_start(market)
+        recovery_end = None
+        if intent["reason"] == TAKER_OPEN_COMPLETE_REASON:
+            recovery_end = _dec((getattr(self, "_mh_fb_ctx", None) or {}).get("deadline_s"))
         cap = account_cap()
         if cap is None:
             return refuse("ACCOUNT_CAP_UNSET_OR_UNREADABLE")
@@ -6315,18 +6326,58 @@ class Btc5mExecutor:
         _lat_on = _LAT().measure_on()
         _sent: Dict[str, Any] = {}
 
+        def _order_check(slug: str, body_slug: str) -> None:
+            # Runs on the sending thread. Only the owning thread changes
+            # ledger state, via _finish after all concurrent sends return.
+            why = None
+            try:
+                at = self._now()
+                if slug != market or body_slug != market or start is None:
+                    why = "MARKET_MISMATCH"
+                elif at is None or now is None or at < _sent.get("checked_at", now):
+                    why = "CLOCK_UNREADABLE_OR_REVERSED"
+                elif (cutoff is None or at >= cutoff or
+                      at >= start + dt.timedelta(seconds=HX.WINDOW_S)):
+                    why = HX.EXPIRED
+                elif (intent["reason"] == TAKER_OPEN_COMPLETE_REASON and
+                      (recovery_end is None or
+                       D(str((at - start).total_seconds())) > recovery_end)):
+                    why = "OPEN_RECOVERY_DEADLINE"
+                elif (os.getenv(AUTH.SUBMIT_PAUSE_ENV) or "").strip().lower() not in (
+                        "", "0", "false", "no", "off"):
+                    why = "SUBMISSION_PAUSED_FOR_DEPLOY"
+                else:
+                    why = self.arming_refusal(market, at)
+                    if not why and taker_ok and not self._taker_open_granted(at):
+                        why = "TAKER_GRANT_EXPIRED"
+                _sent["checked_at"] = at
+            except Exception:
+                why = "ORDER_CHECK_UNREADABLE"
+            if why:
+                # Only this exact local refusal proves nothing went on the
+                # wire. A timeout or an identically worded exception from
+                # the HTTP layer MUST remain uncertain.
+                _sent["veto"] = RuntimeError(str(why))
+                raise _sent["veto"]
+
         def _send() -> Tuple[Any, Any]:
             #: THE ONLY PART THAT MAY RUN ON ANOTHER THREAD: one POST.
             _sent["t_send"] = (dt.datetime.now(dt.timezone.utc).timestamp()
                                if _ev_on else 0.0)
             _sent["lat_t0"] = _LAT().wall() if _lat_on else 0.0
+            token = HX.ORDER_CHECK.set(_order_check)
             try:
+                _order_check(market, intent["market"])
                 return self.transport.submit(dict(intent)), None
             except Exception as exc:                           # noqa: BLE001
                 return None, exc
+            finally:
+                HX.ORDER_CHECK.reset(token)
 
         def _finish(ack: Any, exc: Any) -> None:
             nonlocal _t_send
+            if exc is not None and exc is _sent.get("veto"):
+                return _presend_abort({"why": str(exc)}, "ORDER_CHECK:" + str(exc))
             _t_send = _sent.get("t_send", _t_send)
             _lat_t0 = _sent.get("lat_t0", 0.0)
             return _finish_inner(ack, exc, _lat_t0)
@@ -9856,6 +9907,8 @@ class Btc5mExecutor:
             now = fresh_now
         (s_, q_, lim, _fee), = plan["legs"]
         self._mh_fb_ctx = {"market": market,
+                           "deadline_s": (_dl if mcfg.get("open_states")
+                                          else mcfg["fallback_deadline_s"]),
                            "max_px": {s_: _dec(plan.get("cap_px")) or ZERO},
                            "legs": [(s_, lim, q_)]}
         keys0 = set(self._ledger["orders"])
