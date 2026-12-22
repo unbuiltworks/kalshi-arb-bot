@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 19:00Z) — seven owner research patches integrated; regressions queued
+
+- Signed, verified, separate research branches (none is a release): recorder taker side `232457c63`; fill-evidence tools `69a729d09`; settled attribution `a75d0861c`; BTC5m safety `d8050238b` → `ada7a6704` (on `d3724c98b`); admission tooling `2a56a501e` (on `b83f334c3`); sports audit completeness `c171c71a7` (on `a6d32227b`).
+- Full regressions by test ID queued for `ada7a6704`, `2a56a501e`, `c171c71a7`. Recorder suites: 118 passed, same 3 failures as parent. Fill-evidence checks: 30 passed.
+- Findings: the 20-hour local calibration archive has no trade direction on any of 1.29M public trades; the 0.40 accumulation stop reproduces from the inherited post-pair sizing input alone (#251 comment for details).
+- **Awaiting owner (unchanged):** window loss $0.40 or $0.50; the inert `SIZE_S1_LIMITS` variable; explicit live authorization for an exact SHA. A recorder-only deployment of the taker-side fix would need its own approval. No slot is held; the 18:15Z slot passed unused.
+- Nothing is armed or staged. Trading service is disarmed on `cccd66662`.
+
 ## Update (2026-12-22 17:45Z) — research chain regression-clean; 0.50 draft for a next campaign awaits owner decisions
 
 - Signed chain on `cccd66662`: `edfafb78a` (opening recovery, fee room, rung edge, incremental repair, parity fix) → `d3724c98b1b44201b73c2a1bf51040bf521e1d52` (position build) → `b83f334c3` (packaging validator, settlement-grace mode). Full suite clean on all three: only new tests added, failing set identical to the baseline 43.
