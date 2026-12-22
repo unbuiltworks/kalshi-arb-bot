@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 03:05Z) — CAMPAIGN COMPLETE; lane DISARMED; 0 open orders; results FILLED, NOT SETTLED
+- Owner authorized in chat (own words, exact SHA) one six-window campaign on 631b6c9a6407b14f495bbc6b0cba2d438138ce6e. Armed by exact-commit deploy, booted 02:20Z; watchdog expiry 03:00Z.
+- Four of six windows traded (02:30, 02:35, 02:40, 02:55Z), each closing positive on both outcomes on a filled basis; sum of worst-case figures +0.2464. Two windows (02:45, 02:50Z) sat out fail-closed because the previous window's venue settlement could not be read. One opening taker used (02:35Z). REPAIR not exercised.
+- Disarmed at expiry: lane cannot submit, disarmed variables written, watchdog shows 0 open orders and no late submissions. No rearm.
+- OPEN: settlement confirmation for all four traded windows; taker fee confirmation.
+
 ## Update (2026-12-22 02:08Z) — STAGED DISARMED on 631b6c9a6407b14f495bbc6b0cba2d438138ce6e; NOT ARMED
 - Owner approved disarmed staging in chat with an explicit exception for the four pre-existing order-dependent test failures. Deployment 3deebbd9, booted 01:51Z, submission paused, shadow-only.
 - Verified: effective config (move-from-fill on, patient wait 30, limits unchanged), six-window plan 02:30Z-02:55Z, preflight attempt PASSED with only disarmed/timing blockers, headroom 2.0395 (admission PASS), reservations, book feed (two windows passing), watchdog clean, recorder writing.
