@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 02:08Z) — STAGED DISARMED on 631b6c9a6407b14f495bbc6b0cba2d438138ce6e; NOT ARMED
+- Owner approved disarmed staging in chat with an explicit exception for the four pre-existing order-dependent test failures. Deployment 3deebbd9, booted 01:51Z, submission paused, shadow-only.
+- Verified: effective config (move-from-fill on, patient wait 30, limits unchanged), six-window plan 02:30Z-02:55Z, preflight attempt PASSED with only disarmed/timing blockers, headroom 2.0395 (admission PASS), reservations, book feed (two windows passing), watchdog clean, recorder writing.
+- Second full baseline run: exactly the 43 ids. Third candidate run in progress.
+- AWAITING OWNER: live authorization for the six-window campaign (arming, watchdog hard expiry 03:00Z). No arming without it.
+
 ## Update (2026-12-22 01:45Z) — STAGING WITHHELD pending owner decision; nothing deployed; lane DISARMED
 - Watchdog 01:44Z: open_orders 0, no halt, registries OK; hard expiry still the expired 2026-12-20T15:30Z value. Recorder 01:44Z: writing (278842 since restart), refused 0, 2.318 of 4 GiB, free 56.9 GB.
 - The four extra failures in the confirming run fail in isolation on BASELINE 5e13a8e2c too (4 of 4, 3 runs) and on 631b6c9a6: pre-existing order-dependent tests in tests/test_l5_live_oneshot.py (#251 7933413934). Run 1's single extra (accum_measure) remains an unexplained non-reproducing one-off. Second full baseline run in progress.
