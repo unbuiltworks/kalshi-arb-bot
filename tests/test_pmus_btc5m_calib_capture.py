@@ -211,3 +211,26 @@ def test_depth_throttle_scoped_to_calib_depth_only(monkeypatch, tmp_path):
     cap.clock = lambda: WE + 200
     cap.poll_market(SLUG)
     assert any(r["kind"] == "settle" for r in _rows(tmp_path))
+
+
+@pytest.mark.parametrize("fields,expected", [
+    ({"taker": {"side": "ORDER_SIDE_SELL"}}, "SELL"),
+    ({"taker": {"side": "BUY"}}, "BUY"),
+    ({"side": "SELL"}, "SELL"),
+    ({"takerSide": "ORDER_SIDE_BUY", "taker": {"side": "BUY"}}, "BUY"),
+    ({"taker": {"intent": "ORDER_INTENT_BUY_SHORT"}}, None),
+    ({"side": "BUY", "taker": {"side": "ORDER_SIDE_SELL"}}, None),
+    ({"side": "BUY", "maker": {"side": "BUY"}}, None),
+    ({"maker": {"side": "BUY"}}, None),
+    ({"taker": {"side": "UNKNOWN"}}, None),
+    ({"taker": {"side": {"value": "BUY"}}}, None),
+])
+def test_calib_only_explicit_aggressor(fields, expected):
+    rows = []
+    cap = C.Capture(types.SimpleNamespace(write=rows.append))
+    trade = {"marketSlug": SLUG, "price": {"value": "0.45"},
+             "quantity": {"value": "0.50"}, **fields}
+    cap.observe({"trade": trade}, 1.0, base._walk_market_events)
+    assert len(rows) == 1 and rows[0]["public"] is True
+    assert rows[0]["taker_side"] == expected
+    assert not {"maker", "taker", "intent"} & rows[0].keys()

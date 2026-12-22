@@ -98,6 +98,28 @@ def is_btc5m(slug: Any) -> bool:
 
 
 # ------------------------------------------------------------------ pure
+def public_taker_side(ev: Mapping[str, Any]) -> Optional[str]:
+    """Only an explicit aggressor on the YES book. Never infer from price or intent."""
+    def side(v: Any) -> Optional[str]:
+        if isinstance(v, str):
+            return {"BUY": "BUY", "SELL": "SELL", "ORDER_SIDE_BUY": "BUY",
+                    "ORDER_SIDE_SELL": "SELL"}.get(v.strip().upper())
+        return None
+
+    def nested(key: str) -> Any:
+        row = ev.get(key)
+        return row.get("side") if isinstance(row, Mapping) else None
+
+    stated = {side(v) for v in (ev.get("side"), nested("taker")) if v is not None}
+    if len(stated) != 1 or None in stated:
+        return None
+    taker = stated.pop()
+    maker = nested("maker")
+    if maker is not None and side(maker) != ("SELL" if taker == "BUY" else "BUY"):
+        return None
+    return taker
+
+
 def top_levels(levels: Any, n: int = DEPTH_LEVELS) -> List[List[str]]:
     out: List[List[str]] = []
     if not isinstance(levels, list):
@@ -345,7 +367,7 @@ class Capture:
                 self.sink.write({"kind": "trade", "public": True,
                                  "slug": slug, "price": ev.get("price"),
                                  "qty": ev.get("qty"),
-                                 "taker_side": ev.get("side"),
+                                 "taker_side": public_taker_side(ev),
                                  "event_time": ev.get("trade_time"),
                                  "recv_t": now,
                                  "label": "PUBLIC market trade, not our fill"})
