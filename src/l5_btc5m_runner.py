@@ -6346,6 +6346,12 @@ def stale_recompute_refusal(sess, st: Dict[str, Any], stop_at: float,
                             delay: float) -> Optional[str]:
     """Why no recompute may follow now, or None. Every doubt is a no."""
     cfg = st["cfg"]
+    # An unstable opening must wait for an ordinary new decision. Do
+    # not route the same aborted set through either immediate retry loop.
+    ww = rep.get("winwin") if isinstance(rep, Mapping) else None
+    rd = ww.get("open_redecide") if isinstance(ww, Mapping) else None
+    if isinstance(rd, Mapping) and rd.get("why") == X.OPEN_REDECIDE_UNSTABLE:
+        return X.OPEN_REDECIDE_UNSTABLE
     whys = {a.get("why") for a in aborts}
     if not whys <= STALE_RECOMPUTE_WHYS or not (
             whys & STALE_RECOMPUTE_PRIMARY_WHYS):

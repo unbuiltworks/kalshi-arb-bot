@@ -3251,6 +3251,8 @@ def presend_refresh_on(env: Optional[Mapping[str, str]] = None) -> bool:
 #: `open_redecide_take` (unwired -> never taken). Refusals are traced by
 #: name in `winwin.open_redecide`.
 OPEN_PRESEND_REDECIDE_ENV = "L5_BTC5M_OPEN_PRESEND_REDECIDE"
+OPEN_REDECIDE_STABLE_ENV = "L5_BTC5M_OPEN_REDECIDE_STABLE"
+OPEN_REDECIDE_UNSTABLE = "OPEN_REDECIDE_UNSTABLE"
 OPEN_REDECIDE_WHYS = frozenset((
     "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS", "PRESEND_SIBLING_STALE"))
 OPEN_REDECIDE_PRIMARY_WHYS = frozenset((
@@ -3262,6 +3264,40 @@ def open_presend_redecide_on(env: Optional[Mapping[str, str]] = None
     """Exactly "ON" (no other spelling, no whitespace)."""
     env = os.environ if env is None else env
     return env.get(OPEN_PRESEND_REDECIDE_ENV) == "ON"
+
+
+def _opening_motion_fault(reads: List[Any], full: Mapping[str, Any],
+                          count: int) -> Optional[Dict[str, Any]]:
+    """Only for an already aborted, flat opening. Do not immediately chase
+    another move. Compare the pre-send reads and the new full book, not the
+    original decision (whose movement is why we are here). Check each own
+    bid in its direction versus EVERY earlier sample, catching round trips
+    and drift in several small steps. No price, size or tolerance override.
+    """
+    def fault(detail, **fields):
+        return dict(why=OPEN_REDECIDE_UNSTABLE, detail=detail, **fields)
+
+    if count < 2 or len(reads) != count:
+        return fault("MISSING_READ")
+    down, up = presend_touch_tol()
+    bids = []
+    for i, quote in enumerate([*reads, full]):
+        if not isinstance(quote, Mapping) or (
+                i < count and quote.get("ok") is not True):
+            return fault("UNVERIFIED_READ", sample=i)
+        b, a = _dec(quote.get("bid")), _dec(quote.get("ask"))
+        if b is None or a is None or not ZERO < b < a < D("1"):
+            return fault("UNUSABLE_READ", sample=i)
+        current = {C.UP: b, C.DOWN: D("1") - a}
+        for j, prev in enumerate(bids):
+            for side in (C.UP, C.DOWN):
+                ticks = (current[side] - prev[side]) / PRESEND_TICK
+                if not -down <= ticks <= up:
+                    return fault("TOUCH_MOVED_AGAIN", side=side,
+                                 from_sample=j, sample=i, ticks=_s(ticks),
+                                 down_ticks=down, up_ticks=up)
+        bids.append(current)
+    return None
 
 
 def _own_side_bid_ask(side: Any, bid: Any, ask: Any
@@ -5740,6 +5776,11 @@ class Btc5mExecutor:
         always; only the venue POST and its post-processing are handed back
         as (send, finish) so the opening legs can be sent concurrently.
         None (always, unless that flag) is the original single path."""
+        # Timing only. No order data or identifiers are handed to the clock.
+        trace_deferred = defer is not None and _LAT().detail_on()
+        if trace_deferred:
+            _LAT().note_prepare(self, "start", order.get("side"))
+
         def refuse(why: str, **more: Any) -> None:
             report["refused"].append(dict(more, order=dict(order), reason=why))
             if why in CAMPAIGN_TERMINAL_REFUSALS \
@@ -5981,6 +6022,8 @@ class Btc5mExecutor:
         if lanes is None or lcap is None:
             return refuse("ACCOUNT_LANES_UNREADABLE",
                           lanes_raw=str(os.environ.get(ACCOUNT_LANES_ENV, "")))
+        if trace_deferred:
+            _LAT().note_prepare(self, "account_start", side)
         acct = self.account_exposure()
         report["exposure"]["account"] = acct
         if acct["unknown"]:
@@ -6033,6 +6076,8 @@ class Btc5mExecutor:
         # single-use lock -- created and fsynced before anything is sent,
         # and never returned by a cancel, a fill, a restart or a rejection.
         # A refusal sends nothing and writes no order row.
+        if trace_deferred:
+            _LAT().note_prepare(self, "account_done", side)
         klass, reducing = self._order_class(market, side, qty)
         #: THE ACCOUNT-LEVEL AGGREGATE (owner direction 2026-12-07), OFF
         #: unless L5_ACCOUNT_AGGREGATE_RESERVATION=1. Every other lane on
@@ -6135,6 +6180,8 @@ class Btc5mExecutor:
         #: enforces, where it is evaluated under the same exclusive hold
         #: as the aggregate. Only then is "$5 daily loss" a ceiling on
         #: worst-case loss rather than a statement about settled losses.
+        if trace_deferred:
+            _LAT().note_prepare(self, "loss_checks", side)
         _cap, _why = self._reservation_cap(market, now, report["exposure"])
         if _why is not None:
             return refuse(_why[0], client_order_id=coid,
@@ -6203,6 +6250,8 @@ class Btc5mExecutor:
         #: envelope, daily-loss and campaign checks above have no side
         #: effect, so a refusal there now spends no ticket. The claim still
         #: precedes the reservation, the ledger row and the POST.
+        if trace_deferred:
+            _LAT().note_prepare(self, "claim", side)
         try:
             claim = AUTH.claim_btc5m_submission(
                 market, coid,
@@ -6218,6 +6267,8 @@ class Btc5mExecutor:
         except Exception as exc:                               # noqa: BLE001
             return refuse("AUTHORIZATION_UNAVAILABLE", client_order_id=coid,
                           detail=type(exc).__name__)
+        if trace_deferred:
+            _LAT().note_prepare(self, "reserve", side)
         resv = RESV.reserve(lane=STRATEGY, key=coid, usd=_resv_usd,
                             now=now, cap_usd=_cap, **_resv_kw)
         report["exposure"]["reservation"] = {
@@ -6227,6 +6278,8 @@ class Btc5mExecutor:
                           client_order_id=coid,
                           detail={k: v for k, v in resv.items()
                                   if k not in ("ok", "reason")})
+        if trace_deferred:
+            _LAT().note_prepare(self, "ledger", side)
         # THE LEDGER NEXT. If this write fails nothing is sent.
         self._ledger["orders"][coid] = {
             "client_order_id": coid, "market": market, "side": side,
@@ -6262,6 +6315,8 @@ class Btc5mExecutor:
         if not self._save_or_halt():
             del self._ledger["orders"][coid]
             return refuse("LEDGER_WRITE_FAILED")
+        if trace_deferred:
+            _LAT().note_prepare(self, "saved", side)
         _ev_on = submit_evidence_log_on()
         _t_send = dt.datetime.now(dt.timezone.utc).timestamp() if _ev_on else 0.0
 
@@ -12171,6 +12226,8 @@ class Btc5mExecutor:
             tr["mh_init_prevalidate" if _ipv else "open_pair_prevalidate"][
                 "unsent"] = len(_simul)
             _simul = []
+        if _simul and _LAT().detail_on():
+            _LAT().note_prepare(self, "pair_ready")
         if _simul and presend_refresh_on():
             #: PRE-SEND BOOK REFRESH for the deferred opening set: every leg
             #: is re-checked on one fresh read just before the concurrent
@@ -12203,6 +12260,8 @@ class Btc5mExecutor:
             #: reserved; the POSTs go out together, then each result is
             #: processed in order through the unchanged post-POST path (an
             #: ambiguous POST -> UNCERTAIN -> re-entry halts as always)
+            if _LAT().detail_on():
+                _LAT().note_prepare(self, "pair_dispatch")
             res = simul_send([snd for snd, _f in _simul])
             tr["simul_open"] = {"legs": len(_simul)}
             for (w_, (_snd, fin), (ack_, exc_)) in zip(_simul_w, _simul, res):
@@ -12369,9 +12428,15 @@ class Btc5mExecutor:
         #: THE FULL FRESH BOOK (prices, depth / sizes, stream age, sequence,
         #: liveness evidence), re-read now through the runner's unchanged
         #: decision-book pipeline; refused here, before any budget is taken
+        if _LAT().detail_on():
+            _LAT().note_prepare(self, "repricing")
         full = self._open_redecide_full_book()
         if full.get("why") is not None:
             return {"why": full["why"]}
+        if os.environ.get(OPEN_REDECIDE_STABLE_ENV) == "ON":
+            motion = _opening_motion_fault(fresh_reads, full["book"], len(faults))
+            if motion is not None:
+                return motion
         take = getattr(self, "open_redecide_take", None)
         if not callable(take):
             return {"why": "BUDGET_NOT_WIRED"}

@@ -467,6 +467,27 @@ def note_submit(ex: Any, market: Any, t_sent: float, t_ack: float,
                 round(vc - rec["decision_t"], 3))
 
 
+def note_prepare(ex: Any, phase: str, side: Any = None) -> None:
+    """Elapsed offsets on the same local clock as decision_to_submit_s.
+    Deferred legs are prepared serially. A fresh pair after an abort gets
+    new entries relative to the same decision. No I/O or order identifiers.
+    """
+    try:
+        rec = (vars(ex).get("_lat") or {}).get("step")
+        if not rec or "submit_legs" not in rec or rec.get("decision_t") is None:
+            return
+        if len(rec.get("prepare", ())) >= 64:
+            return
+        offset = round(wall() - rec["decision_t"], 3)
+        if 0 <= offset < 3600:
+            rec.setdefault("prepare", []).append({
+                "decision": rec["decisions"], "phase": phase,
+                "side": side if side in ("UP", "DOWN") else None,
+                "elapsed_s": offset})
+    except Exception:  # telemetry must not interrupt any decision
+        return
+
+
 def end_step(ex: Any) -> Optional[Dict[str, Any]]:
     """Close the step's record and return it (JSON-ready), or None."""
     st = vars(ex).get("_lat")
