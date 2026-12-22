@@ -6398,6 +6398,9 @@ def stale_recompute_wait(sess, stop_at: float, prev: Any = None,
     otherwise the wait is the one `wake_wait` gives."""
     st = getattr(sess, "_srr", None)
     if st is None:
+        # Flag off: the original four-argument call, unchanged.
+        if os.environ.get(X.CANCEL_RECONCILE_ENV) != "ON":
+            return wake_wait(sess, stop_at, prev, g)
         return wake_wait(sess, stop_at, prev, g, rep)
     if not is_stale_recompute(prev):
         st["chain"], st["origin_prev"], st["resume_at"] = 0, prev, None
@@ -6449,6 +6452,9 @@ def stale_recompute_wait(sess, stop_at: float, prev: Any = None,
                         sess.clock() - st["public_t"], 3)}
         st["held"][why] = st["held"].get(why, 0) + 1
     if not is_stale_recompute(prev):
+        # Flag off: the original four-argument call, unchanged.
+        if os.environ.get(X.CANCEL_RECONCILE_ENV) != "ON":
+            return wake_wait(sess, stop_at, prev, g)
         return wake_wait(sess, stop_at, prev, g, rep)
     #: after a recompute: the wait the step that started this chain would
     #: have had. A recompute is never a reconciliation step and moves none
