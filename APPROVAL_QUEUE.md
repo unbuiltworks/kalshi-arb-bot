@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 01:10Z) — no approval item ready yet; nothing deployed; lane DISARMED
+- Depth fix applied unchanged: 631b6c9a6 on research/l5-btc5m-finish-gap-1797898200 (parent 0719894fd), signed, verified. 54 of 54 new-file tests; 395 passed, 1 xfailed with related suites. This is the proposed release candidate.
+- Full regression: 0719894fd running, 631b6c9a6 queued. Exact-release parity not confirmed.
+- Enabled-path trace (scripted, not live) posted on #251: losing opening, repair, partial fill, complement, repeat, ending +0.0020 on both outcomes.
+- Blockers before an approval item for the six-window test: regression on 631b6c9a6; effective flags verifiable only by a disarmed staging that itself needs approval; separate opening-taker permission; watchdog expiry reset; fresh headroom; loss-opening budget, lot ceiling and cheap-ladder values not yet enumerated.
+- Earliest realistic first window about 02:30Z if parity is clean and approval is prompt.
+
 ## Update (2026-12-22 00:55Z) — no approval item pending; nothing deployed; lane DISARMED
 - Watchdog 00:45Z: open_orders 0, no halt, registries OK. Recorder 00:44Z: writing (191160 since restart), refused 0, 2.296 of 4 GiB, free 56.8 GB.
 - Full regression, finish-gap 9141487bd vs 5e13a8e2c: 30606 passed / 29 failed / 14 errors vs 30591 / 29 / 14; identical 43 failing ids, +15 passes = the new tests (#251 7932034171). REPAIR 0719894fd full run in progress.
