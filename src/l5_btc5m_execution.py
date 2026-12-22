@@ -2500,6 +2500,18 @@ def _CPM() -> Any:
     return _m
 
 
+def _FL() -> Any:
+    #: FINISHED-WINDOW WORST CASE (src/l5_btc5m_finished_loss.py; default OFF)
+    from src import l5_btc5m_finished_loss as _m
+    return _m
+
+
+def _PK() -> Any:
+    #: PROFIT KEEP (src/l5_btc5m_profit_keep.py; default OFF)
+    from src import l5_btc5m_profit_keep as _m
+    return _m
+
+
 def _CYG() -> Any:
     #: LATE-CYCLE PROFIT GUARD (src/l5_btc5m_cycle_profit_guard.py;
     #: L5_BTC5M_CYCLE_PROFIT_GUARD, default OFF)
@@ -6086,6 +6098,12 @@ class Btc5mExecutor:
                     return refuse(_sl[0], client_order_id=coid,
                                   detail=_sl[1])
                 _resv_usd, _resv_kw = _sl[1]["usd"], _sl[1]["kw"]
+        _pkr = None if _PK().config() is None else self._profit_keep_refusal(
+            market, [(side, qty, price, intent.get("post_only"))],
+            report["exposure"])
+        if _pkr is not None:
+            return refuse(_pkr, client_order_id=coid,
+                          detail=report["exposure"].get("profit_keep"))
         if _CPM().any_on():
             #: COMPLETION PRIORITY / EXTEND PROFIT GUARD / PRE-CHECK (each
             #: default OFF; src/l5_btc5m_completion_priority.py). Side-effect
@@ -11510,6 +11528,14 @@ class Btc5mExecutor:
                     t_in_window_s, cfg, dcfg, lims, f, cap, _cl,
                     (lambda v: None if v == WW.INVALID else v)(
                         WW.lot_complement_ceiling()))
+            _pk = _PK().config()
+            if _pk is not None and want:
+                #: PROFIT KEEP rule 1 (default unset): cut or drop, never
+                #: add; `_place` checks every surviving order again
+                want, tr["profit_keep"] = _PK().shape(
+                    _pk, want, pending=_pend, fee=f,
+                    min_qty=max(cfg["min_qty"], _PK().MIN_QTY),
+                    **self._profit_keep_state(st_))
             #: protected floor, judged on the set the controller WANTS
             #: (every other outstanding order + the wanted set), not on the
             #: orders it is about to replace: a set that would breach is
@@ -12509,9 +12535,11 @@ class Btc5mExecutor:
                 if r.get("market") == market]
         exposure["reservation_loss_terms"] = {
             "worst_case_loss_usd": _s(after), "loss_cap_usd": _s(lc)}
-        return None, {"usd": usd, "kw": {"loss_usd": after,
-                                         "loss_cap_usd": lc,
-                                         "loss_own_keys": mine}}
+        kw = {"loss_usd": after, "loss_cap_usd": lc, "loss_own_keys": mine}
+        _fin = (self._finished_loss(market) if _FL().on() else None)
+        if _fin:
+            kw["loss_finished"] = _fin
+        return None, {"usd": usd, "kw": kw}
 
     def _resv_after_withdraw(self, market: str, ids: Any,
                              report: Dict[str, Any], tr: Dict[str, Any]
@@ -12652,6 +12680,59 @@ class Btc5mExecutor:
         except Exception:                                      # noqa: BLE001
             return None
 
+    def finished_loss_record(self, market: str) -> Optional[Dict[str, Any]]:
+        """The stored proof for `market` if it still stands, else None."""
+        rec = (getattr(self, "_finished_proofs", None) or {}).get(market)
+        if rec is None:
+            return None
+        rows = {k: r for k, r in self._ledger["orders"].items()
+                if r.get("market") == market}
+        if any(r.get("state") in OPEN for r in rows.values()):
+            return None
+        return rec if _FL().stands(rec, rows, self._now().timestamp()) \
+            else None
+
+    def prove_finished_loss(self, market: str, *, closed: bool,
+                            read_order: Any, open_order_rows: Any,
+                            position_rows: Any,
+                            close_verified: bool) -> Dict[str, Any]:
+        """Take (or fail to take) the venue proof for one closed window. The
+        result replaces any earlier one, so a failed proof also withdraws."""
+        rows = {k: dict(r) for k, r in self._ledger["orders"].items()
+                if r.get("market") == market}
+        coef = max(taker_fee_coef_floor() or D("0.11"), D("0.11"))
+        if not self._ledger_ok:
+            rec = {"ok": False, "reason": "LEDGER_UNREADABLE",
+                   "market": market}
+        else:
+            rec = _FL().prove(
+                market=market, closed=closed, rows=rows,
+                legs=self.inventory(market), open_states=OPEN,
+                read_order=read_order, open_order_rows=open_order_rows,
+                position_rows=position_rows, close_verified=close_verified,
+                own_avg=venue_own_avg_price,
+                order_fee=lambda r, q: booked_order_fee(r, q, coef),
+                at=self._now().timestamp())
+        held = self.__dict__.setdefault("_finished_proofs", {})
+        held.pop(market, None)
+        if rec["ok"]:
+            held[market] = rec
+        return rec
+
+    def _finished_loss(self, market: str) -> List[Dict[str, Any]]:
+        """Standing proofs of OTHER unsettled markets, for the loss checks.
+        Empty with the switch off, outside the size-scaled gross/loss split,
+        or on any doubt: those holds then count at gross."""
+        if not _FL().on() or not resv_gross_loss_split_on() \
+                or not self.size_scaled():
+            return []
+        try:
+            return [r for r in (self.finished_loss_record(m)
+                                for m in self.pending_settlement()
+                                if m != market) if r is not None]
+        except Exception:                                      # noqa: BLE001
+            return []
+
     def _scaled_loss_fault(self, market: str, legs: Any,
                            now: Optional[dt.datetime],
                            exposure: Dict[str, Any]) -> Optional[Tuple[str, Any]]:
@@ -12690,6 +12771,15 @@ class Btc5mExecutor:
         others = sum(((h.get("usd") or ZERO)
                       for k, h in snap["holds"].items()
                       if not (k in mine and h.get("lane") == STRATEGY)), ZERO)
+        _fin = self._finished_loss(market) if _FL().on() else None
+        if _fin:
+            #: FINISHED-WINDOW WORST CASE (default OFF): evidence kept; an
+            #: unreadable hold leaves the gross figure standing
+            exposure["other_holds_gross_usd"] = _s(others)
+            _oc = RESV.loss_charge(snap["holds"], lane=STRATEGY, own=mine,
+                                   finished=_fin)
+            others = others if _oc is None else _oc
+            exposure["other_holds_loss_usd"] = _s(others)
         if after + others > budget:
             return "CAMPAIGN_LOSS_HALT:WORST_CASE_EXCEEDS_ROOM", {
                 "worst_case_loss_usd": _s(after),
@@ -12845,6 +12935,43 @@ class Btc5mExecutor:
                   headroom_usd=_s(headroom), cap_usd=_s(cap),
                   others_held_usd=None if others is None else _s(others))
         return cap, None, ev
+
+    def _profit_keep_state(self, st_: Dict[str, Any]) -> Dict[str, Any]:
+        """What the PROFIT KEEP rules need from one ledger state."""
+        from src import l5_btc5m_winwin_seed as WW
+        cfg = WW.config()
+        return {"established": (WW.opening_established(st_["qty"], cfg)
+                                if isinstance(cfg, dict)
+                                else all(st_["qty"][s] > 0 for s in C.SIDES)),
+                "hw": WW.high_water(st_["fills"]),
+                "qty": st_["qty"], "cost": st_["cost"]}
+
+    def _profit_keep_refusal(self, market: str, legs: List[Any],
+                             evidence: Dict[str, Any]) -> Optional[str]:
+        """PROFIT KEEP rule 1 on BUY legs [(side, qty, price, post_only)],
+        every outstanding order counted; None = allowed or switch unset.
+        Side-effect free. An unreadable state refuses."""
+        PK = _PK()
+        pk = PK.config()
+        if pk is None:
+            return None
+        from src import l5_btc5m_profit_lock as PL
+        st_ = self._profit_lock_state(market)
+        try:
+            if not st_.get("ok"):
+                raise ValueError("STATE")
+            cand = [(sd, _dec(q), _dec(px),
+                     PL.order_fee(_dec(q), _dec(px), po, st_["cfg"]))
+                    for sd, q, px, po in legs]
+            if any(x is None for c in cand for x in c):
+                raise ValueError("CANDIDATE")
+            v = PK.verdict(pk, pending=st_["pending"], cand=cand,
+                           **self._profit_keep_state(st_))
+        except Exception as exc:                               # noqa: BLE001
+            evidence["profit_keep"] = {"error": type(exc).__name__}
+            return PK.UNREADABLE
+        evidence["profit_keep"] = v["detail"]
+        return v["reason"]
 
     def _accum_split(self, market: str, up_won: Any) -> Any:
         """ACCUMULATION SPLIT for the settlement record (ACCUM_SPLIT_ENV=ON
@@ -13204,6 +13331,11 @@ class Btc5mExecutor:
                 now, _rx)
             if _f is not None:
                 return {"ok": False, "why": _f[0], "detail": _f[1]}
+        _pkr = None if _PK().config() is None else self._profit_keep_refusal(
+            market, [(w["side"], w["qty"], w["price"], True) for w in legs],
+            _rx)
+        if _pkr is not None:
+            return {"ok": False, "why": "PROFIT_KEEP", "reason": _pkr}
         if _CPM().priority_on() or _CPM().guard_on():
             #: completion priority (default OFF): the SAME cap `_place`
             #: would compute for this whole set

@@ -3237,6 +3237,20 @@ def payoff_completion_quote(*, side, qty, cost, g, fee, T, budget, bid, base_px,
     return px, cls, tr
 
 
+def _completion_locked(*, side, qty, cost, g, fee, T, budget, bid, rest_px, fills, cfg, t):
+    """The floor the completion must restore: the filled high water (unchanged), or with PROFIT KEEP on
+    (l5_btc5m_profit_keep, default unset) its retained share once the uneven position has waited."""
+    from src import l5_btc5m_profit_keep as PK
+    hw = high_water(fills)
+    pk = PK.config()
+    if pk is None:
+        return hw
+    strict, _ = payoff_completion_cap(side=side, qty=qty, cost=cost, g=g, fee=fee, T=T, budget=budget, bid=bid,
+                                      rest_px=rest_px, locked=hw)
+    return PK.completion_lock(pk, established=opening_established(qty, cfg), hw=hw, strict_cap=strict, bid=bid,
+                              rest_px=rest_px, waited_s=PK.waited(tuple(fills), t))
+
+
 def _payoff_late(o, tr, *, qty, cost, pending, fills, book, t, cfg, cap_usd, own, own_age, ph):
     """the late single order with the COMPLETION PAYOFF quote applied to the light-side completion (or `o`)."""
     f = cfg["maker_fee_per_share"]
@@ -3252,7 +3266,9 @@ def _payoff_late(o, tr, *, qty, cost, pending, fills, book, t, cfg, cap_usd, own
             side=s, qty=qty, cost=cost, g=g, fee=f, T=ONE - pair_margin(t, cfg),
             budget=ZERO if est0 else completion_payoff_budget(), bid=bid_of(s, book),
             base_px=ZERO if o is None else o["price"], rest_px=rest_px, rest_age_s=(own_age or {}).get(s),
-            locked=high_water(fills))
+            locked=_completion_locked(side=s, qty=qty, cost=cost, g=g, fee=f, T=ONE - pair_margin(t, cfg),
+                                      budget=ZERO if est0 else completion_payoff_budget(), bid=bid_of(s, book),
+                                      rest_px=rest_px, fills=fills, cfg=cfg, t=t))
         if px is None:
             continue
         committed = cost[UP] + cost[DOWN] + sum(q_ * p_ + fe for _, q_, p_, fe in pending)
@@ -3813,7 +3829,10 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
             _px, _cls, tr["completion_payoff"] = payoff_completion_quote(
                 side=s, qty=qty, cost=cost, g=q0[s], fee=f, T=T, budget=ZERO if est0 else completion_payoff_budget(),
                 bid=b[s], base_px=px[s], base_cap=min(b[s], lim_px[s]), rest_px=rest.get(s),
-                rest_age_s=(own_age or {}).get(s), locked=high_water(fills))
+                rest_age_s=(own_age or {}).get(s), locked=_completion_locked(
+                    side=s, qty=qty, cost=cost, g=q0[s], fee=f, T=T,
+                    budget=ZERO if est0 else completion_payoff_budget(), bid=b[s], rest_px=rest.get(s),
+                    fills=fills, cfg=cfg, t=t))
             if _px is not None:
                 px[s] = _px
                 _pc[s] = _cls

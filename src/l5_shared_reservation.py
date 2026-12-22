@@ -184,11 +184,49 @@ def _total(holds: Dict[str, Any]) -> Optional[Decimal]:
     return out
 
 
+def loss_charge(holds: Mapping[str, Any], *, lane: str, own: Iterable[Any],
+                finished: Iterable[Mapping[str, Any]] = ()
+                ) -> Optional[Decimal]:
+    """What every hold except this lane's `own` keys counts against a LOSS
+    room: its gross dollars -- except that a FINISHED market of this lane
+    (`src/l5_btc5m_finished_loss.py`, default off: `finished` is empty) counts
+    once at its proven worst-case loss. That needs every one of its proven
+    holds present, this lane's, and no larger than the proof covers;
+    otherwise the market stays at gross. None when anything is unreadable."""
+    mine = {str(k) for k in own}
+    out, covered = ZERO, set()
+    for f in finished or ():
+        worst, keys = _dec(f.get("worst_loss_usd")), f.get("holds") or {}
+        if worst is None or worst < ZERO or not keys:
+            continue
+        good = True
+        for k, most in keys.items():
+            h, m = holds.get(k) or {}, _dec(most)
+            u = _dec(h.get("usd"))
+            if (k in mine or k in covered or str(h.get("lane")) != lane
+                    or u is None or m is None or not ZERO <= u <= m):
+                good = False
+                break
+        if good:
+            covered |= set(keys)
+            out += worst
+    for k, h in holds.items():
+        if k in covered or (k in mine and str((h or {}).get("lane")) == lane):
+            continue
+        u = _dec((h or {}).get("usd"))
+        if u is None:
+            return None
+        out += u
+    return out
+
+
 def reserve(*, lane: Any, key: Any, usd: Any, now: Any,
             cap_usd: Any = MAX_AGGREGATE_USD,
             file_path: Optional[str] = None,
             loss_usd: Any = None, loss_cap_usd: Any = None,
-            loss_own_keys: Iterable[Any] = ()) -> Dict[str, Any]:
+            loss_own_keys: Iterable[Any] = (),
+            loss_finished: Iterable[Mapping[str, Any]] = ()
+            ) -> Dict[str, Any]:
     """Hold `usd` of the shared budget for `key`, or say why not.
 
     Read, decide and write happen inside ONE lock hold: two lanes cannot
@@ -200,7 +238,8 @@ def reserve(*, lane: Any, key: Any, usd: Any, now: Any,
     gross -- every hold except this lane's `loss_own_keys`, which that loss
     already covers -- must fit `loss_cap_usd`, judged on the holds read
     under the same lock as the gross check. An unreadable loss or cap
-    refuses.
+    refuses. `loss_finished` (default none): see `loss_charge`. It changes
+    the loss check only; the gross check counts every hold in full.
     """
     def no(reason: str, **kw: Any) -> Dict[str, Any]:
         return dict(kw, ok=False, reason=reason)
@@ -250,15 +289,11 @@ def reserve(*, lane: Any, key: Any, usd: Any, now: Any,
                 return no("RESERVATION_LOSS_UNREADABLE")
             if lc is None:
                 return no("RESERVATION_LOSS_CAP_UNREADABLE")
-            own = {str(k) for k in (loss_own_keys or ())}
-            others = ZERO
-            for k, h in holds.items():
-                if k in own and str((h or {}).get("lane")) == lane_s:
-                    continue
-                u = _dec((h or {}).get("usd"))
-                if u is None:
-                    return no("RESERVATION_FILE_UNREADABLE")
-                others += u
+            others = loss_charge(holds, lane=lane_s,
+                                 own=loss_own_keys or (),
+                                 finished=loss_finished)
+            if others is None:
+                return no("RESERVATION_FILE_UNREADABLE")
             if lu + others > lc:
                 return no("RESERVATION_WOULD_EXCEED_LOSS_ROOM",
                           worst_case_loss_usd=str(lu),

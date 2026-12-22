@@ -1,0 +1,106 @@
+# Loss reservation and accumulation: 11 traded windows, 2026-12-22
+
+Release traded: `631b6c9a6`. Campaign 1 = 02:30-02:55Z (4 traded windows). Campaign 2 = 04:15-05:10Z (7).
+Prices and fills are the venue's. Settled results are ledger-settled and match the account snapshot (section 3).
+Anything called modeled is not a fill.
+
+## 1. Loss reservation
+
+**Defect.** A closed window's fills stay in the shared reservation at gross cost until the venue settles it, about
+100-190 s into the next window. The campaign loss check added that gross cost to the next opening's worst case. A
+finished pair that could not lose anything used $0.47-0.94 of the $0.70 room. When the finished market has a
+residual loss, that loss was also already taken off the room by `pending_worst_case_usd`.
+
+**Effect.** 221 decision steps in 8 of 12 windows had a complete opening set refused with
+`WORST_CASE_EXCEEDS_ROOM`. In all 8 the earlier window's proven worst case was a gain, so its charge would have been 0.
+
+| window | refused steps | first / last (s) | outcome |
+|---|---|---|---|
+| 0420z | 21 | 4 / 121 | opened after settlement |
+| 0425z | 14 | 7 / 90 | opened after settlement |
+| 0430z | 33 | 4 / 188 | no trade |
+| 0440z | 29 | 5 / 195 | no trade |
+| 0450z | 32 | 14 / 203 | no trade |
+| 0500z | 36 | 4 / 209 | no trade |
+| 0505z | 27 | 4 / 153 | opened after settlement |
+| 0510z | 29 | 6 / 190 | no trade (book already 0.79+ at the first step) |
+
+This shows the loss check would have passed. It does not show that those openings would have filled or paid.
+
+**Switch** `L5_BTC5M_FINISHED_WINDOW_WORST_CASE=ON` (default off; `src/l5_btc5m_finished_loss.py`). A closed window is
+charged at its fee-inclusive worst case, never below 0, only while a full venue proof stands: every order read by id
+and terminal, filled quantity, price and commission readable and equal to the ledger, holdings equal to the venue
+position (or its close-time reading, or no row for equal legs), no open order in the market, reading under 300 s old,
+ledger unchanged since. Otherwise the charge is gross, as today. Unchanged: the $0.70 halt, the $2.00 gross cap (it
+still counts the finished window in full), side, account and daily limits, and what the reservation holds. A residual
+loss is still charged twice, which is conservative.
+
+## 2. Accumulation
+
+`+` = the purchase was paired; gain = quantity x (1 - purchase - completion).
+
+| window | purchase | completion | result |
+|---|---|---|---|
+| 0230z | DOWN .07@.21, .07@.16 | UP .14@.81 | +.0007 |
+| 0230z | DOWN .12@.13, .12@.08 | none | -.0252 |
+| 0240z | DOWN .06@.35; UP .08@.26 | .65; .74 | .0000 |
+| 0255z | UP .11@.13; .08@.13 | .61-.86 | +.0197 |
+| 0415z | UP .07@.19 | .81 | .0000 |
+| 0415z | UP .07@.14 | none | -.0098 |
+| 0420z | UP .12@.09 | .91 | .0000 |
+| 0425z | DOWN .07@.24; .05@.22 | .68; .73 | +.0081 |
+| 0425z | UP .09@.14, .09@.09 | none | -.0207 |
+| 0435z | UP .06@.20 | .78 | +.0012 |
+| 0435z | UP .05@.22 | none | -.0110 |
+| 0445z | seven DOWN purchases, five round trips | .71-.90 | +.0011 |
+| 0455z | UP .08@.25 | none | -.0200 |
+
+0235z and 0505z made no accumulation purchase. Paired +.0308, unpaired -.0867, net **-.0559**. Openings locked
++.5162; the windows settled +.4603.
+
+**Why the completions failed.** The completion price is capped where it restores the locked profit, about a $1.00
+pair. In every failure the market had passed that cap before or just as the completion went out:
+
+| window | cap | other side's bid when placed | then |
+|---|---|---|---|
+| 0230z | .89 | .92 | unusable book by 244 s |
+| 0415z | .85 | .87-.91 | .98 |
+| 0425z | .88 | .90, first send refused as stale | .98 |
+| 0435z | .77 | .82 | .97 |
+| 0455z | .75 | .74 on the refused stale send, .77 when placed | .98 |
+
+So a purchase could earn roughly nothing when it worked and lost its whole cost when it did not. The ranking also
+prices a failed completion as a one-tick loss instead of the full cost.
+
+**Switch** `L5_BTC5M_WW_PROFIT_KEEP=ON` (default off; `src/l5_btc5m_profit_keep.py`).
+1. Keep: after a profitable opening, no purchase may take the worst case, all outstanding orders counted, below 75% of
+   the best floor reached. Oversized purchases are cut, or dropped under 0.05. Completed round trips raise the budget.
+2. Recover: when an uneven position has stood 20 s and the bid is above the cap, the maker completion may follow the
+   bid, provided the position still ends at or above 75% and better than it is now. The added pair may cost over
+   $1.00; the whole position still settles positive on both outcomes. `{"recover": false}` keeps rule 1 only.
+
+**Modeled** on the actual fills, rule 1 only, assuming the same completions fill:
+
+| retained share | final floor, 11 windows |
+|---|---|
+| actual | +.4603 |
+| 60% | +.4845 |
+| 75% | +.5051 |
+| 90% | +.5114 |
+| 100% (no purchase that spends profit) | +.5162 |
+
+Read this carefully: on these windows less accumulation was always better. The switch bounds what accumulation can
+give back. It does not show that accumulation adds profit. The 75% value was chosen as a bound, not fitted.
+
+## 3. Venue reconciliation
+
+The account service builds its figures from the venue's trade journal, separately from the lane ledger.
+
+| | lane ledger | account snapshot change | equity-headroom change | fees |
+|---|---|---|---|---|
+| campaign 1 | +.2464 | +.2464 | +.2464 | .00 |
+| campaign 2 | +.2139 | +.2139 | +.2139 | .02 |
+| total | **+.4603** | **+.4603** | **+.4603** | .02 |
+
+No booking lacks a venue result, no unresolved item was added, and the .02 is the two opening takers. Rewards and
+rebates: none credited, none counted.

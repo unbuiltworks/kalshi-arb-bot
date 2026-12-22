@@ -68,6 +68,7 @@ from src import l5_btc5m_settle_retry as SRETRY
 from src import l5_btc5m_boundary_stop as BSTOP
 from src import l5_btc5m_stop_request as SREQ
 from src import l5_btc5m_stop_reconcile as SRECON
+from src import l5_btc5m_finished_loss as FL
 
 D = Decimal
 UTC = dt.timezone.utc
@@ -2396,6 +2397,9 @@ MIDWINDOW_SETTLE_S = 15.0
 #: this lane's ledger.
 CLOSE_VERIFIED: Dict[str, Dict[str, Any]] = {}
 CLOSE_VERIFIED_MAX_AGE_S = 300.0
+#: FINISHED-WINDOW WORST CASE: seconds between failed proof attempts
+FINISHED_RETRY_S = 5.0
+FINISHED_RETRY_BUSY_S = 30.0
 
 
 def note_close_verification(market: str, recon: Any, legs: Any,
@@ -2460,6 +2464,23 @@ def note_close_verification(market: str, recon: Any, legs: Any,
 PREV_WINDOW_READ_RETRY_ENV = "L5_BTC5M_PREV_WINDOW_READ_RETRY"
 PREV_WINDOW_READ_ATTEMPTS = 3
 PREV_WINDOW_READ_BACKOFF_S = 0.25
+
+
+def newest_switches_doc() -> Dict[str, Any]:
+    """Reporting only: the finished-window charge, profit keep and the
+    previous-window read retry as the code resolves them; {} when none is
+    set, so an unset lane's boot line is unchanged."""
+    from src import l5_btc5m_profit_keep as PK
+    if not any((os.environ.get(k) or "").strip()
+               for k in (FL.ENV, PK.ENV, PREV_WINDOW_READ_RETRY_ENV)):
+        return {}
+    pk = PK.config()
+    return {"newest_switches": {
+        "finished_window_worst_case": FL.on(),
+        "prev_window_read_retry": prev_window_read_retry(),
+        "profit_keep": ({k: v if isinstance(v, bool) else str(v)
+                         for k, v in pk.items()}
+                        if isinstance(pk, dict) else pk)}}
 
 
 def prev_window_read_retry(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -7211,6 +7232,53 @@ class Session:
                                       "matched": dict(fresh)}
         return fresh
 
+    def prove_finished_windows(self, now: float) -> None:
+        """FINISHED-WINDOW WORST CASE (src/l5_btc5m_finished_loss.py, default
+        OFF: one env read). For each closed, unsettled earlier window without
+        a standing proof: one set of authenticated venue reads. Reads only;
+        places, cancels and releases nothing. A failed proof leaves the
+        window charged at gross and is tried again after FINISHED_RETRY_S
+        (FINISHED_RETRY_BUSY_S while this window has an order working, so it
+        never keeps holding up live order management). Never raises."""
+        if not FL.on():
+            return
+        try:
+            tried = self.__dict__.setdefault("_finished_tried", {})
+            busy = any(str(r.get("market")) == self.market
+                       for r in self.ex.live_orders().values())
+            wait = FINISHED_RETRY_BUSY_S if busy else FINISHED_RETRY_S
+            for m in self.ex.pending_settlement():
+                if m == self.market \
+                        or self.ex.finished_loss_record(m) is not None \
+                        or now - tried.get(m, float("-inf")) < wait:
+                    continue
+                tried[m] = now
+                t0 = time.monotonic()
+                rec = self.ex.prove_finished_loss(
+                    m, closed=(window_start(m).timestamp() + WINDOW_S <= now),
+                    read_order=self.t.order,
+                    open_order_rows=self.t.open_orders(),
+                    position_rows=self.t.positions(),
+                    close_verified=close_verified(
+                        m, self.ex.inventory(m), now))
+                #: no order ids: the counts and dollars only
+                self._log("L5_BTC5M_FINISHED_WINDOW_PROOF", {
+                    "earlier_market": m, "ok": rec["ok"],
+                    "reason": rec["reason"],
+                    "holdings_source": rec.get("holdings_source"),
+                    "orders": len(rec.get("holds") or ()),
+                    "gross_usd": None if not rec["ok"]
+                    else str(rec["gross_usd"]),
+                    "worst_loss_usd": None if not rec["ok"]
+                    else str(rec["worst_loss_usd"]),
+                    "read_s": round(time.monotonic() - t0, 3)})
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            self._log("L5_BTC5M_FINISHED_WINDOW_PROOF", {
+                "ok": False, "reason": "READ_FAILED",
+                "error": type(exc).__name__})
+
     def settle_earlier_windows(self, now: float) -> Optional[Dict[str, Any]]:
         """Under a campaign with overlap on: one settlement attempt for each
         earlier window, at most every MIDWINDOW_SETTLE_S. Reads only, and
@@ -7628,6 +7696,7 @@ class Session:
                 #: verdicts read off-loop; no I/O here (settle_retry)
                 if SRETRY.ACTIVE is not None:
                     SRETRY.ACTIVE.apply(self.ex)
+                self.prove_finished_windows(now)
             g = self.gates()
             if not g["ok"]:
                 rep = self.ex.end_of_window(self.market)
@@ -8922,6 +8991,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             #: EXECUTION CORRECTIONS as RESOLVED by the code (key absent
             #: unless one of the three newest switches is set)
             **execution_resolution_doc(),
+            #: the newest default-off switches AS RESOLVED (absent unset)
+            **newest_switches_doc(),
             "labels": ("what the executor WOULD resolve this window, "
                        "emitted before the arming gate so it is on the "
                        "record even when the lane exits at boot. "
