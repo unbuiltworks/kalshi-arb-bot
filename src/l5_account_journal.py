@@ -392,35 +392,115 @@ class JournalCorrupt(Exception):
     """A line that is not the torn tail of an interrupted append."""
 
 
-def _read_chain(path: str) -> Tuple[List[Dict[str, Any]], bool]:
-    """Every entry of a hash-chained file, verified. Returns (entries,
-    torn): `torn` is True when the LAST line was an incomplete append (a
-    crash mid-write), which is dropped. Any other damage raises."""
+def _scan_chain(path: str):
+    """Yield (entry, end_offset) for every verified entry of a hash-chained
+    file, one line at a time, so memory is bounded by one line and not by
+    the file. `end_offset` is the byte offset just past the entry's line.
+    A final line that does not verify is the torn tail of an interrupted
+    append: it ends the scan silently. Any other damage raises."""
     if not os.path.exists(path):
-        return [], False
-    with open(path, "r", encoding="utf-8") as fh:
-        lines = fh.read().split("\n")
-    if lines and lines[-1] == "":
-        lines.pop()
-    out: List[Dict[str, Any]] = []
-    prev, torn = GENESIS, False
-    for i, line in enumerate(lines):
-        last = i == len(lines) - 1
-        try:
-            e = json.loads(line)
-            body = {k: v for k, v in e.items() if k != "hash"}
-            ok = (isinstance(e, dict) and e.get("prev") == prev
-                  and e.get("hash") == _sha(prev + SNAP.canonical_json(body)))
-        except (ValueError, AttributeError, TypeError):
-            ok, e = False, None
-        if not ok:
-            if last:
-                torn = True
-                break
-            raise JournalCorrupt("%s line %d" % (os.path.basename(path), i + 1))
-        out.append(e)
-        prev = e["hash"]
-    return out, torn
+        return
+    prev, i, end = GENESIS, 0, 0
+    with open(path, "rb") as fh:
+        raw = fh.readline()
+        while raw:
+            nxt = fh.readline()
+            i += 1
+            #: the last line is the one nothing follows; a file ending in a
+            #: newline has no further (empty) line to count
+            last = not nxt
+            try:
+                e = json.loads(raw.decode("utf-8").rstrip("\n"))
+                body = {k: v for k, v in e.items() if k != "hash"}
+                ok = (isinstance(e, dict) and e.get("prev") == prev
+                      and e.get("hash")
+                      == _sha(prev + SNAP.canonical_json(body)))
+            except (ValueError, AttributeError, TypeError):
+                ok, e = False, None
+            if not ok:
+                if last:
+                    return
+                raise JournalCorrupt(
+                    "%s line %d" % (os.path.basename(path), i))
+            end += len(raw)
+            prev = e["hash"]
+            yield e, end
+            raw = nxt
+
+
+def _has_tail(path: str, end: int) -> bool:
+    """True when bytes follow the last verified entry: a torn append."""
+    try:
+        return os.path.getsize(path) > end
+    except OSError:
+        return False
+
+
+def _trim_to(path: str, end: int) -> None:
+    """Drop everything after byte `end` (a torn tail), and make sure the
+    kept part ends in a newline, so the next append continues a valid
+    chain. Touches only the tail: the verified entries are never rewritten."""
+    if not os.path.exists(path):
+        return
+    size = os.path.getsize(path)
+    need_nl = False
+    if end > 0:
+        with open(path, "rb") as fh:
+            fh.seek(end - 1)
+            need_nl = fh.read(1) != b"\n"
+    if size == end and not need_nl:
+        return
+    with open(path, "r+b") as fh:
+        fh.truncate(end)
+        if need_nl:
+            fh.seek(end)
+            fh.write(b"\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+
+
+class _EventLog:
+    """The events file as the journal needs it in memory: how many entries
+    it holds and the last one. The entries themselves stay on disk; the
+    journal keeps only the latest version of each key (`by_key`). Iterating
+    re-reads and re-verifies the file one line at a time."""
+
+    def __init__(self, path: str) -> None:
+        self._path = path
+        self._n = 0
+        self._last: Optional[Dict[str, Any]] = None
+
+    def __len__(self) -> int:
+        return self._n
+
+    def __bool__(self) -> bool:
+        return self._n > 0
+
+    def __iter__(self):
+        #: only the entries this log counted: a file held as empty because
+        #: it is damaged yields nothing
+        left = self._n
+        if left <= 0:
+            return
+        for e, _end in _scan_chain(self._path):
+            yield e
+            left -= 1
+            if left <= 0:
+                return
+
+    def __getitem__(self, i: int) -> Dict[str, Any]:
+        if i in (-1, self._n - 1) and self._last is not None:
+            return self._last
+        if isinstance(i, int):
+            want = i + self._n if i < 0 else i
+            for k, e in enumerate(self):
+                if k == want:
+                    return e
+        raise IndexError(i)
+
+    def append(self, e: Dict[str, Any]) -> None:
+        self._n += 1
+        self._last = e
 
 
 def _append(path: str, prev: str, body: Mapping[str, Any]) -> Dict[str, Any]:
@@ -441,23 +521,37 @@ class Journal:
         self.dir = directory
         os.makedirs(directory, exist_ok=True)
         self.corrupt: Optional[str] = None
-        self.events: List[Dict[str, Any]] = []
+        #: count and last entry only; see `_EventLog`
+        self.events = _EventLog(self._p(EVENTS_FILE))
         self.corrections: List[Dict[str, Any]] = []
         self.torn_tail = False
-        try:
-            self.events, torn_e = _read_chain(self._p(EVENTS_FILE))
-            self.corrections, torn_c = _read_chain(self._p(CORRECTIONS_FILE))
-            self.torn_tail = torn_e or torn_c
-            for name, n in ((EVENTS_FILE, len(self.events)),
-                            (CORRECTIONS_FILE, len(self.corrections))):
-                self._truncate_to(name, n)
-        except JournalCorrupt as exc:
-            self.corrupt = str(exc)
         #: key -> the latest event for it (a REVISION replaces the view,
         #: never the record)
         self.by_key: Dict[str, Dict[str, Any]] = {}
-        for e in self.events:
-            self.by_key[e["key"]] = e
+        try:
+            end_e = 0
+            try:
+                for e, end_e in _scan_chain(self._p(EVENTS_FILE)):
+                    self.events.append(e)
+                    self.by_key[e["key"]] = e
+            except JournalCorrupt:
+                #: a damaged events file is held as empty, never as the
+                #: part that happened to verify
+                self.events = _EventLog(self._p(EVENTS_FILE))
+                self.by_key = {}
+                raise
+            torn_e = _has_tail(self._p(EVENTS_FILE), end_e)
+            end_c = 0
+            held: List[Dict[str, Any]] = []
+            for e, end_c in _scan_chain(self._p(CORRECTIONS_FILE)):
+                held.append(e)
+            self.corrections = held
+            torn_c = _has_tail(self._p(CORRECTIONS_FILE), end_c)
+            self.torn_tail = torn_e or torn_c
+            _trim_to(self._p(EVENTS_FILE), end_e)
+            _trim_to(self._p(CORRECTIONS_FILE), end_c)
+        except JournalCorrupt as exc:
+            self.corrupt = str(exc)
         self.cursor = self._read_cursor()
         self.cursor["boots"] = int(self.cursor.get("boots") or 0) + 1
         if self.corrupt is None:
@@ -465,22 +559,6 @@ class Journal:
 
     def _p(self, name: str) -> str:
         return os.path.join(self.dir, name)
-
-    def _truncate_to(self, name: str, n: int) -> None:
-        """Drop a torn tail so the next append continues a valid chain."""
-        path = self._p(name)
-        if not os.path.exists(path):
-            return
-        with open(path, "r", encoding="utf-8") as fh:
-            lines = fh.read().split("\n")
-        keep = "".join(l + "\n" for l in lines[:n])
-        if keep != "\n".join(lines):
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
-                fh.write(keep)
-                fh.flush()
-                os.fsync(fh.fileno())
-            os.replace(tmp, path)
 
     def _read_cursor(self) -> Dict[str, Any]:
         try:
