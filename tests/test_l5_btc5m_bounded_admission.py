@@ -98,7 +98,7 @@ def fixture(q):
         "WW_LOT_COMPLEMENT_CEILING": "0.98", "WW_LOSS_OPEN_RETAIN_BUDGET_USD": "0.05",
         "WW_PROFIT_KEEP": '{"retain":0.60}', "KEEP_VALID_RESTING": "1",
         "WW_FINISH_GAP": "REPAIR", "OPEN_PATIENT_WAIT_S": "30",
-        "TAKER_COMPLETION": "NO",
+        "TAKER_COMPLETION": "NO", "TAKER_SLIPPAGE_TICKS": "0",
     }.items()})
     e[P.X.ACCOUNT_CAP_ENV] = "7.50"
     with patch.object(P, "STAGE_TABLE", reference(q)):
@@ -108,6 +108,7 @@ def fixture(q):
 
 
 def wiring(e):
+    require(e.get(K+"TAKER_SLIPPAGE_TICKS") == "0", "explicit offer limit")
     require(K+"SIZE_S1_LIMITS" not in e, "stale S1")
     require(D(e[P.X.ACCOUNT_CAP_ENV]) == D("7.50"), "account")
     require(D(e[K+"STRADDLE_MAX_SIDE_USD"]) == D("1.20"), "side")
@@ -182,6 +183,7 @@ def test_bounded_fixture(q):
 
 
 @pytest.mark.parametrize("key,val", [
+    ("TAKER_SLIPPAGE_TICKS", "1"), ("TAKER_SLIPPAGE_TICKS", ""),
     ("SIZE_S1_LIMITS", "{}"), ("WW_FINISH_GAP", "ON"), ("WW_PREPAIR_ACCUM", "ON"),
     ("WW_PROFIT_KEEP", '{"retain":0.50}'), ("STRADDLE_MAX_SIDE_USD", "1.21"),
     ("WW_OPEN_TAKER_MAX_LOSS_USD", "0.04"), ("TAKER_COMPLETION", "YES")])
@@ -350,3 +352,136 @@ def test_rebound_with_three_cent_allowance(monkeypatch, reverse, charge, fill, o
                   dict(prior=True), dict(race=".50")):
         _, blocked = T.trade(monkeypatch, reverse=reverse, simulated_fill=fill, **fault)
         blocked._place.assert_not_called()
+
+
+# Offline mechanism check. The early quotes come from Dec 22. Timing, depth,
+# cancellation and the filled-at-limit response are controlled test inputs.
+@pytest.mark.parametrize("up_first", [False, True], ids=["1455", "1500"])
+@pytest.mark.parametrize("variant", ["at_offer", "one_tick", "late", "no_rebound", "no_fast_read"])
+def test_recovery_reaches_transport_after_confirmed_cancel(tmp_path, up_first, variant):
+    from tests import test_l5_btc5m_winwin_live_fix2 as F
+
+    e = fixture("0.50")
+    wiring(e)
+    if variant == "one_tick":
+        e[K+"TAKER_SLIPPAGE_TICKS"] = "1"
+    if variant == "no_rebound":
+        e[K+"OPEN_REBOUND"] = "OFF"
+    if variant == "no_fast_read":
+        e[K+"OPEN_CANCEL_RECONCILE"] = "OFF"
+
+    def book(t):
+        if t < 7.4:
+            pair = (".53", ".54") if up_first else (".50", ".51")
+        elif t < 21:
+            pair = (".43", ".44") if up_first else (".68", ".69")
+        elif t < (25.8 if variant == "late" else 29):
+            pair = (".46", ".47") if up_first else (".58", ".59")
+        else:
+            pair = (".34", ".35") if up_first else (".63", ".64")
+        return dict(bid=D(pair[0]), ask=D(pair[1]), age_s=.05)
+
+    def prepare(sim):
+        v = sim.venue
+        cancel, read = v.cancel, v.order
+
+        def delayed(oid, market_slug=None):
+            ack = cancel(oid, market_slug)
+            if len(v.cancelled) == 1:
+                v.lag[oid] = 3  # first cancel pending for three venue reads
+            return ack
+
+        def report(oid):
+            row = read(oid)
+            if oid in v.full and v.by_oid[oid]["post_only"] is False:
+                row["commissionNotionalTotalCollected"] = {"value": ".01"}
+            return row
+
+        v.cancel, v.order = delayed, report
+
+    crossed = []
+
+    def after(sim, oid, intent):
+        if intent["post_only"] is False:
+            v = sim.venue
+            q = book(sim.clock() - F.T0.timestamp())
+            crossed.append(all(o in v.retired and v.lag[o] <= 0 for o in v.by_oid
+                               if o != oid and o not in v.full))
+            offer = q["ask"] if intent["side"] == "UP" else 1 - q["bid"]
+            if offer <= D(intent["price"]):
+                v.fill(oid)
+
+    def trace(sim, out):
+        out["decisions"] = {s["t_in_window_s"]: (s.get("maker_hybrid") or {}).get("fallback")
+                            for s in sim.steps()}
+
+    r = A.run_scenario(e, "rebound", book, conservative=D(".70"), venue=D(".70"),
+                       workdir=str(tmp_path), prepare=prepare, inspect=trace, post_submit=after)
+    assert r["preflight"] == "PASSED" and not r.get("error") and not r["halted"]
+    assert not r["working_at_close"] and not r["blocked"]
+    rec = r["reconcile"]
+    assert rec["qty_match"] and rec["cost_match"]
+    assert {(o["side"], D(o["price"]), D(o["qty"])) for o in r["orders"][:2]} == {
+        ("UP", D(".48" if up_first else ".45"), D(".50")),
+        ("DOWN", D(".41" if up_first else ".44"), D(".50"))}
+    attempts = [o for o in r["orders"] if o["post_only"] is False]
+    step = r["decisions"][25]
+    assert D(step["plan"]["max_open_loss_usd"]) == D(".03")
+    if variant == "one_tick" and not up_first:
+        assert D(step["plan"]["limit"]) == D(".60")
+        assert D(step["plan"]["qty"]) == D(".45") < D(step["plan"]["gap"])
+        assert step["outcome"] == "WAITING_MAKER"
+    if variant == "at_offer" or (variant == "one_tick" and up_first):
+        assert step["outcome"] == "CANCEL_PENDING" and step["eval"]["by_rebound"]
+        assert crossed == [True] and len(attempts) == 1
+        o, = attempts
+        assert o["side"] == ("DOWN" if up_first else "UP") and o["t"] == 26
+        price = D(".54" if up_first else ".59") + (D(".01") if variant == "one_tick" else 0)
+        assert D(o["price"]) == price and D(o["qty"]) == D(".50")
+        assert D(rec["fees_usd"]) == D(".01")
+        pnl = D(".50") * (1 - price - D(".48" if up_first else ".44")) - D(".01")
+        assert D(rec["payoff_if_up_usd"]) == D(rec["payoff_if_down_usd"]) == pnl
+    else:
+        assert not crossed and not attempts
+        assert D(rec["rows_qty"]["DOWN" if up_first else "UP"]) == 0
+        if variant in ("late", "no_fast_read"):
+            assert step["outcome"] == "CANCEL_PENDING"
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_recovery_fee_room_in_session(tmp_path, enabled):
+    from tests import test_l5_btc5m_winwin_live_fix2 as F
+
+    # 15:30 analogue. Keep the five earlier results on both ledgers.
+    # The synthetic .46/.43 opening has the same .23 single-leg risk
+    # as the observed .46/.45. No claim about a subsequent fill.
+    e = fixture("0.50")
+    if not enabled:
+        e[K+"OPEN_FEE_ROOM"] = "OFF"
+    history = {"test-%d" % i: x for i, x in enumerate(
+        [".0350", ".1654", "-.2200", "-.2400", ".0390"])}
+    original = A._account_doc
+
+    def prepare(sim):
+        for i, (key, net) in enumerate(history.items()):
+            sim.ex._ledger["settled"][key] = dict(
+                settled_at=(F.T0 - (6-i)*MINUTE).isoformat(), settlement_pnl=net)
+
+    def snapshot(now, conservative, venue):
+        doc = original(now, conservative, venue)
+        risk = doc["account_risk"]
+        risk["retired_results_utc_day"] = dict(utc_day=risk["utc_day"], results=history)
+        return doc
+
+    with patch.object(A, "_account_doc", snapshot):
+        r = A.run_scenario(e, "fee_room", lambda t: dict(bid=D(".51"), ask=D(".52"), age_s=.05),
+                           conservative=D(".70"), venue=D(".70"), workdir=str(tmp_path),
+                           prepare=prepare)
+    assert r["preflight"] == "PASSED" and not r.get("error") and not r["halted"]
+    assert not r["working_at_close"] and not r["blocked"]
+    if enabled:
+        assert not r["orders"]
+        assert r["refusals"]["OPEN_PAIR_OR_SKIP:SET_PRECHECK:OPEN_RECOVERY_FEE_ROOM"] > 0
+    else:
+        assert {(o["side"], D(o["price"]), D(o["qty"])) for o in r["orders"][:2]} == {
+            ("UP", D(".46"), D(".50")), ("DOWN", D(".43"), D(".50"))}
