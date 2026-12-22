@@ -567,6 +567,64 @@ def closeout_set() -> dict:
     return dict(CLOSEOUT_VARS)
 
 
+def _grace_inputs(minutes, end, hard_expiry, watchdog_expiry, release_sha):
+    """Opt in at packaging time only. Never read an approval from settings."""
+    if type(minutes) is not int or minutes not in (0, 15):
+        return "GRACE_MUST_BE_ZERO_OR_15"
+    if minutes == 0:
+        return None if watchdog_expiry is None else "UNEXPECTED_GRACE_WATCHDOG"
+    if not (isinstance(release_sha, str) and len(release_sha) == 40
+            and release_sha != "0" * 40 and all(c in "0123456789abcdef" for c in release_sha)):
+        return "GRACE_REQUIRES_EXACT_RELEASE"
+    if HX.parse_utc(hard_expiry) != end:
+        return "GRACE_REQUIRES_EXPLICIT_HARD_EXPIRY"
+    if HX.parse_utc(watchdog_expiry) != end:
+        return "GRACE_WATCHDOG_EXPIRY_MISMATCH"
+    return None
+
+
+def _deadline_failures(pkg, starts, *, minutes, hard_expiry, watchdog_expiry, release_sha):
+    """Validate the actual documents. No clock substitution or runtime changes."""
+    end = starts[-1] + WINDOW
+    why = _grace_inputs(minutes, end, hard_expiry, watchdog_expiry, release_sha)
+    if why:
+        return [("settlement_grace", None, why)]
+    stock = HX.package_failures(pkg)
+    if minutes == 0:
+        return stock
+
+    # An explicitly requested split must produce exactly one known difference
+    # under the old all-deadlines-equal rule. All other findings are fatal.
+    envelope_clock = "L5_PERSISTENT_ENVELOPE.expires_utc"
+    if stock != [("hard_expiry", envelope_clock, "DEADLINE_DIFFERS_FROM_HARD_EXPIRY")]:
+        return stock or [("settlement_grace", None, "GRACE_NOT_PRESENT")]
+    required = {
+        HX.HARD_EXPIRY_ENV, "L5_LIVE_AUTH_NOT_AFTER", "L5_BTC5M_NOT_AFTER",
+        "L5_CAMPAIGN_APPROVAL_BTC5M.expires_utc", "L5_CAMPAIGN_APPROVAL_BTC5M.hard_expiry_utc",
+        "L5_CAMPAIGN_APPROVAL_BTC5M.last_open_utc+5m",
+        "L5_CAMPAIGN_APPROVAL_BTC5M.window_starts[-1]+5m",
+        "L5_BTC5M_CAMPAIGN_LOSS_HALT.expires_utc",
+        "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN.expires_utc",
+        "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN.markets[-1]+5m",
+    }
+    clocks = {name: end for name in required}
+    clocks[envelope_clock] = end + dt.timedelta(minutes=15)
+    if dict(HX.sources(pkg)) != clocks or HX.effective(pkg)["expiry"] != end:
+        return [("settlement_grace", None, "UNEXPECTED_DEADLINES")]
+    a = json.loads(pkg["L5_CAMPAIGN_APPROVAL_BTC5M"])
+    probe = json.loads(pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"])
+    if ("L5_CAMPAIGN_APPROVAL" in pkg and
+            pkg["L5_CAMPAIGN_APPROVAL"] != pkg["L5_CAMPAIGN_APPROVAL_BTC5M"]):
+        return [("settlement_grace", None, "CONFLICTING_APPROVAL")]
+    if a.get("release_sha") != release_sha:
+        return [("settlement_grace", None, "UNEXPECTED_RELEASE")]
+    if (a.get("starts_utc") != _z(starts[0])
+            or a.get("window_starts") != [_z(t) for t in starts]
+            or probe.get("markets") != [slug(t) for t in starts]):
+        return [("settlement_grace", None, "UNEXPECTED_SCHEDULE")]
+    return []
+
+
 def build(t0: dt.datetime, campaign_id: str, deployment: str,
           issued: dt.datetime, n: int = N_WINDOWS,
           completion: bool = True, accumulation: bool = False,
@@ -588,7 +646,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           mh_last_resort: bool = False, mh_ld_max_adds=None,
           ww_open_taker_pair_cap=None, ww_open_taker_max_loss_usd=None,
           ww_open_taker_wait_s=None, ww_open_taker_move_ticks=None,
-          ww_completion_payoff=None) -> dict:
+          ww_completion_payoff=None, *, settlement_grace_minutes=0,
+          grace_watchdog_expiry=None) -> dict:
     if ww_completion_payoff not in (None, "ON", "ACCUMULATION"):
         raise SystemExit("--ww-completion-payoff is ON or ACCUMULATION")
     _wwt_vars = ww_open_taker_vars(ww_open_taker_pair_cap,
@@ -666,6 +725,11 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
                 "OWNER_HARD_EXPIRY_DIFFERS_FROM_PACKAGE_END: owner %s, last "
                 "window ends %s; get a new owner approval for the new start"
                 % (_z(hx), _z(end)))
+    why = _grace_inputs(settlement_grace_minutes, end, hard_expiry,
+                        grace_watchdog_expiry, release_sha)
+    if why:
+        raise SystemExit(why)
+    envelope_end = end + dt.timedelta(minutes=settlement_grace_minutes)
     tag = campaign_id.strip()
     nonce = lambda k: "%s-%s-%s" % (tag, k, secrets.token_hex(4))  # noqa: E731
     envelope = {
@@ -677,7 +741,7 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         "max_aggregate_usd": expo,
         "max_per_market_usd": expo,
         "max_daily_loss_usd": daily,
-        "expires_utc": _z(end), "nonce": nonce("env")}
+        "expires_utc": _z(envelope_end), "nonce": nonce("env")}
     approval = {
         "approved": True, "nonce": nonce("appr"), "series": SERIES,
         "issued_utc": _z(issued), "expires_utc": _z(end),
@@ -879,7 +943,8 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
              selective_taker: bool = False, loss_usd=None,
              maker_only: bool = False, recorder_url: str = None,
              window_loss_usd=None, exposure_usd=None, daily_loss_usd=None,
-             stop_k=None, stop_usd=None) -> list:
+             stop_k=None, stop_usd=None, settlement_grace_minutes=0,
+             grace_watchdog_expiry=None, hard_expiry=None, release_sha=None) -> list:
     loss, wloss = loss_limits(loss_usd, window_loss_usd)
     expo = exposure_limit(exposure_usd)
     daily = daily_limit(daily_loss_usd, loss, expo)
@@ -938,6 +1003,13 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
                 pkg.get(k) != v for k, v in TAKER_COMPLETION_VARS.items()):
             bad.append(("taker_open_h2", None, "COMPLETION_VARS_DIFFER"))
     starts = [t0 + i * WINDOW for i in range(n)]
+    # Trading always ends with the last window. Only the persistent
+    # envelope can remain valid for an explicit post-trade settlement period.
+    bad += _deadline_failures(pkg, starts, minutes=settlement_grace_minutes,
+                              hard_expiry=hard_expiry, watchdog_expiry=grace_watchdog_expiry,
+                              release_sha=release_sha)
+    if settlement_grace_minutes and bad:
+        return bad
     env = {PROBE.CAMPAIGN_DOC_ENV: pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"],
            PROBE.LOSS_HALT_ENV: pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"]}
     if pkg.get(STAGE.ENV):
@@ -1017,9 +1089,6 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
     na = X._parse_utc(pkg["L5_BTC5M_NOT_AFTER"])
     if na != starts[-1] + WINDOW:
         bad.append(("not_after", None, "NOT_THE_LAST_WINDOW_END"))
-    #: one campaign, one end: every document's deadline, the owner's hard
-    #: expiry and the last window end must agree
-    bad += HX.package_failures(pkg)
     # the durable arming transition, against a throwaway state file
     with tempfile.TemporaryDirectory() as d, _stage_env(pkg):
         r = PMODE.enter_armed(
@@ -1359,6 +1428,11 @@ def main(argv=None) -> int:
                     help="the OWNER-AUTHORIZED campaign end, UTC; the "
                          "package is refused unless the last window ends "
                          "exactly then")
+    ap.add_argument("--settlement-grace-minutes", type=int, choices=(0, 15), default=0,
+                    help="Extend only the settlement envelope. Requires explicit hard expiry, "
+                         "matching watchdog expiry and a full release SHA.")
+    ap.add_argument("--grace-watchdog-expiry", default=None,
+                    help="Expected watchdog cutoff for grace mode. Verify it independently before arming.")
     ap.add_argument("--live-max-windows", default=None,
                     help="the L5_LIVE_AUTH_MAX_WINDOWS value currently set "
                          "on the lane, as the operator reports it; the "
@@ -1598,7 +1672,9 @@ def main(argv=None) -> int:
                 ww_open_taker_max_loss_usd=a.ww_open_taker_max_loss_usd,
                 ww_open_taker_wait_s=a.ww_open_taker_wait_s,
                 ww_open_taker_move_ticks=a.ww_open_taker_move_ticks,
-                ww_completion_payoff=a.ww_completion_payoff)
+                ww_completion_payoff=a.ww_completion_payoff,
+                settlement_grace_minutes=a.settlement_grace_minutes,
+                grace_watchdog_expiry=a.grace_watchdog_expiry)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
@@ -1608,7 +1684,10 @@ def main(argv=None) -> int:
                    exposure_usd=a.exposure_usd,
                    daily_loss_usd=a.daily_loss_usd,
                    stop_k=a.stop_consecutive_losses,
-                   stop_usd=a.stop_loss_per_window_usd)
+                   stop_usd=a.stop_loss_per_window_usd,
+                   settlement_grace_minutes=a.settlement_grace_minutes,
+                   grace_watchdog_expiry=a.grace_watchdog_expiry,
+                   hard_expiry=a.hard_expiry, release_sha=a.release_sha)
     bad += daily_headroom_failures(pkg, a.day_realized_usd,
                                    worst_case=a.daily_loss_usd is not None)
     if a.live_max_windows not in (None, "unset"):
@@ -1619,6 +1698,10 @@ def main(argv=None) -> int:
         **({"stage": STAGE_TABLE, "approval_summary": approval_summary(pkg)}
            if STAGE_TABLE is not None else {}),
         "hard_expiry_utc": pkg[HX.HARD_EXPIRY_ENV],
+        **({"settlement_grace_minutes": a.settlement_grace_minutes,
+            "settlement_envelope_end_utc": json.loads(pkg["L5_PERSISTENT_ENVELOPE"])["expires_utc"],
+            "watchdog_expiry_expected_utc": pkg[HX.HARD_EXPIRY_ENV],
+            "watchdog_verified": False} if a.settlement_grace_minutes else {}),
         "hard_expiry_source": ("OWNER (--hard-expiry)" if a.hard_expiry
                                else "DERIVED FROM T0 -- NOT OWNER-CONFIRMED; "
                                     "pass --hard-expiry"),
@@ -1659,6 +1742,10 @@ def main(argv=None) -> int:
                          "--stage %s. Synthetic campaign id; no account data; "
                          "nothing approved or armed.\n\n```\n" % a.stage)
                 fh.write("\n".join(approval_summary(pkg)) + "\n```\n\n")
+                if a.settlement_grace_minutes:
+                    fh.write("Trading ends at %s. Settlement envelope expires at %s. "
+                             "Verify the independent watchdog before arming.\n" %
+                             (out_doc["hard_expiry_utc"], out_doc["settlement_envelope_end_utc"]))
                 fh.write("Validation: %s\n" % ("OK" if not bad else bad))
     return 0 if not bad else 2
 
