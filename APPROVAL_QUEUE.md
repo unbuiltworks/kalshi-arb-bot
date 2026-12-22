@@ -1,5 +1,10 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 03:44Z) — BTC5m ARMED, twelve windows 04:15Z-05:10Z on 631b6c9a6
+- Owner authorized in chat (own words, exact SHA). Staged disarmed 03:26Z, checks passed, armed 03:35Z. Trading hard expiry 05:15Z (lane + watchdog); envelope 05:30Z settlement only.
+- Config and limits identical to the 02:30Z campaign; window count 12. Retry patch 10f19aa2c not included.
+- AT EXPIRY: disarm variables, verify 0 open orders, settlements, no rearm.
+
 ## Update (2026-12-22 03:22Z) — campaign SETTLED in ledger; retry patch built; 12-window package prepared; lane DISARMED
 - Owner-authorized disarmed redeploy of 631b6c9a6407b14f495bbc6b0cba2d438138ce6e booted 03:15:46Z and recorded the 02:55Z settlement. Four traded windows ledger-settled +0.2464 in total. 0 open orders, lane cannot submit. Independent fee/account cross-check outstanding.
 - Retry patch: dev/l5-btc5m-prev-window-retry-1797908600 @ 10f19aa2c5ed550540e0df106a4696303fdb127c (signed), switch L5_BTC5M_PREV_WINDOW_READ_RETRY default OFF. 22 new tests; 147 passed with related suites. Full regression requested. NOT deployed.
