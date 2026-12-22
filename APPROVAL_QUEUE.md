@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 16:45Z) — owner's recovery/accumulation patches integrated; regression rerun in progress
+
+- Research branch `dev/l5-btc5m-open-recovery-research-1797954882` on `cccd66662`: `fd8e941b3` (patch 1), `12eb080a8` (patch 2), `edfafb78ab897202703305364e5818a6b4fd5e83` (parity fix). All verified signed.
+- Full regression of `12eb080a8` was not clean: 47 switches-off parity tests failed from one changed call in patch 1. Fixed in `edfafb78a`; full-suite rerun against `cccd66662` is pending. Details on #251 (comment 7959114964).
+- Nothing is armed, staged or awaiting approval. A live test of this candidate needs a clean regression first, then owner approval for the exact SHA naming which switches are on (opening rebound changes taker timing; incremental repair adds up to $0.01 worst-case loss per add).
+
 ## Update (2026-12-22 15:55Z) — 14:45Z BTC5m campaign closed, disarmed; settled −$0.4456
 
 - Campaign on release `cccd666620f31c641f82be6f417abce5ca827802` ran 14:45–15:45Z and is disarmed. Zero open orders, nothing submitted after expiry, all traded windows settled. Closeout on #251 (comment 7957576749).
