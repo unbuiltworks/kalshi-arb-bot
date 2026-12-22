@@ -470,7 +470,8 @@ def note_submit(ex: Any, market: Any, t_sent: float, t_ack: float,
                 round(vc - rec["decision_t"], 3))
 
 
-def note_prepare(ex: Any, phase: str, side: Any = None) -> None:
+def note_prepare(ex: Any, phase: str, side: Any = None, *,
+                 reused: Optional[bool] = None) -> None:
     """Elapsed offsets on the same local clock as decision_to_submit_s.
     Deferred legs are prepared serially. A fresh pair after an abort gets
     new entries relative to the same decision. No I/O or order identifiers.
@@ -481,14 +482,61 @@ def note_prepare(ex: Any, phase: str, side: Any = None) -> None:
             return
         if len(rec.get("prepare", ())) >= 64:
             return
-        offset = round(wall() - rec["decision_t"], 3)
+        timestamp = wall()
+        offset = round(timestamp - rec["decision_t"], 3)
         if 0 <= offset < 3600:
             rec.setdefault("prepare", []).append({
                 "decision": rec["decisions"], "phase": phase,
                 "side": side if side in ("UP", "DOWN") else None,
                 "elapsed_s": offset})
+            _prepare_detail(ex, rec, timestamp, phase, reused)
     except Exception:  # telemetry must not interrupt any decision
         return
+
+
+def _prepare_detail(ex: Any, rec: dict, timestamp: float, phase: str,
+                    reused: Optional[bool]) -> None:
+    """DETAIL only. Pair adjacent marks, using their 1-based ending index.
+    Each value in work_us is [wall, current thread CPU]. For account_done
+    append [step rows reused, process limiter scheduled wait delta]. The
+    latter can include concurrent users and is neither additive nor proof
+    the current request waited. No transport method or trading clock read.
+    """
+    if phase == "pair_dispatch":
+        rows = vars(ex).get("_step_acct_rows")
+        if isinstance(rows, tuple) and rows:
+            age = timestamp - rows[0]
+            if 0 <= age < 3600:
+                rec.setdefault("dispatch_rows_age_ms", []).append(round(age * 1000))
+        return
+    if phase not in ("account_start", "account_done", "claim", "reserve", "ledger"):
+        return
+    i = len(rec["prepare"])
+    wall_ns, cpu_ns = time.monotonic_ns(), time.thread_time_ns()
+    wait = None
+    if phase.startswith("account_"):
+        try:
+            limiter = vars(vars(ex)["transport"])["limiter"]
+            wait = round(vars(limiter)["total_wait_s"] * 1000000)
+        except Exception:
+            pass
+    prev = rec.pop("_prep_start", None)
+    if phase in ("account_start", "claim", "reserve"):
+        rec["_prep_start"] = (i, wall_ns, cpu_ns, wait)
+    if prev is None or prev[0] != i-1:
+        return
+    a, b = rec["prepare"][-2:]
+    if (a["decision"] != b["decision"] or a["side"] != b["side"]
+            or (a["phase"], phase) not in (("account_start", "account_done"),
+                ("claim", "reserve"), ("reserve", "ledger"))):
+        return
+    if wall_ns < prev[1] or cpu_ns < prev[2]:
+        return
+    sample = [(wall_ns - prev[1]) // 1000, (cpu_ns - prev[2]) // 1000]
+    if phase == "account_done":
+        sample.extend([reused, wait - prev[3] if wait is not None
+                       and prev[3] is not None and wait >= prev[3] else None])
+    rec.setdefault("work_us", {})[str(i)] = sample
 
 
 def cost_clock() -> Optional[int]:
@@ -557,6 +605,7 @@ def end_step(ex: Any) -> Optional[Dict[str, Any]]:
     if st is None or st.get("step") is None:
         return None
     rec = dict(st["step"])
+    rec.pop("_prep_start", None)
     st["step"] = None
     t = rec.pop("decision_t", None)
     rec["decision_utc"] = (None if t is None else dt.datetime.fromtimestamp(

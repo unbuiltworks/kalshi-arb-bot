@@ -6096,7 +6096,8 @@ class Btc5mExecutor:
         # and never returned by a cancel, a fill, a restart or a rejection.
         # A refusal sends nothing and writes no order row.
         if trace_deferred:
-            _LAT().note_prepare(self, "account_done", side)
+            _LAT().note_prepare(self, "account_done", side,
+                                reused=acct.get("rows_source") == "STEP_SNAPSHOT")
         klass, reducing = self._order_class(market, side, qty)
         #: THE ACCOUNT-LEVEL AGGREGATE (owner direction 2026-12-07), OFF
         #: unless L5_ACCOUNT_AGGREGATE_RESERVATION=1. Every other lane on
