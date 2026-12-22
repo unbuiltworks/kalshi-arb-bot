@@ -8710,6 +8710,10 @@ def boundary_stop_step(ex: Any, emit: Callable[[str, Any], None], *,
         "inventory": recon.get("inventory"),
         "venue_reconciliation": vrec}, now,
         unreconciled=vrec["unreconciled"])
+    # A locally empty order ledger alone cannot certify a clean stop.
+    out["ledger_orders_clear"] = out["clean"]
+    out["clean"] = (out["ledger_orders_clear"] and not why and not vrec["unreconciled"]
+                    and vrec["read"] is True and out["stop_state"] == SREQ.STOPPED_CLEAN)
     out["exit"] = bool(req.get("source") == BSTOP.SOURCE_SIGTERM
                        or not disarmed or not resident_when_disarmed())
     out["utc"] = now.isoformat()

@@ -563,7 +563,7 @@ def test_the_reconciliation_module_only_reads():
         assert forbidden not in code, forbidden
     calls = {ln.split("t.")[1].split("(")[0] for ln in code.splitlines()
              if " t." in ln and "(" in ln.split("t.")[1]}
-    assert calls == {"open_orders", "positions"}
+    assert calls == {"open_orders_body", "positions_body"}
     src = open(RUN.__file__).read()
     assert "session_cls._verify_unsettled(shim, m)" in code
     assert "def _verify_unsettled(self, m: str)" in src
@@ -654,3 +654,103 @@ def test_the_stop_modules_name_no_arming_or_limit_surface():
                           "os.environ[", "putenv",
                           "MAX_USD", "LOSS_LIMIT"):
             assert forbidden not in code, (mod.__name__, forbidden)
+
+
+def raw_replies(rig, orders, positions):
+    """Real GET decoders, fake endpoint. No network or credentials."""
+    from src.l5_pmus_transport import PmusTransport
+    from types import SimpleNamespace
+
+    def get(path):
+        return {"/v1/orders/open": orders, "/v1/portfolio/positions": positions}[path]
+
+    client = SimpleNamespace(_get=get)
+    for name in ("positions", "positions_body", "open_orders", "open_orders_body"):
+        setattr(rig.venue, name, getattr(PmusTransport, name).__get__(client))
+
+
+_EMPTY_POS = {"positions": {}, "eof": True, "nextCursor": ""}
+_EMPTY_ORDERS = {"orders": []}
+
+
+@pytest.mark.parametrize("orders", [
+    None, {}, {"orders": None}, {"orders": [], "nextCursor": "next"},
+    {"orders": [], "eof": False}, {"orders": [], "openOrders": []},
+    {"orders": [{"marketSlug": M}]}, {"orders": [{"marketSlug": M, "id": " "}]},
+    {"orders": [{"marketSlug": M, "id": "other", "orderId": "another"}]},
+    {"orders": [{"id": "other"}]}, {"orders": [{"marketSlug": M, "id": 42}]},
+    {"orders": [{"id":"other", "marketSlug":M}, {"id":"other", "marketSlug":M}]},
+    {"orders": [], "nextCursor": 0}])
+def test_no_clean_stop_on_bad_open_list(tmp_path, monkeypatch, lane, orders):
+    rig, _ = stored_stop(tmp_path, monkeypatch, *lane, finish=False)
+    raw_replies(rig, orders, _EMPTY_POS)
+    got = step(rig)
+    assert got["ledger_orders_clear"] is True
+    assert got["clean"] is False
+    assert got["stop_state"] == SREQ.STOPPED_UNRECONCILED
+    assert got["disarmed"] and not got["latched"]
+    assert not got["venue_reconciliation"]["read"]
+    assert got["venue_reconciliation"]["own_open_at_venue"] is None
+    new_process(lane[1])
+    SREQ.boot(lane_latched=False)
+    assert SREQ.status()["state"] == SREQ.STOPPED_UNRECONCILED
+
+
+@pytest.mark.parametrize("positions", [
+    None, {}, {"positions": {}}, {"eof": True, "positions": None},
+    {"positions": [], "eof": False}, {"positions": {}, "eof": True, "nextCursor": "more"},
+    {"positions": [], "eof": True, "nextCursor": False},
+    {"positions": {M: None}, "eof": True}, {"positions": [{}], "eof": True},
+    {"positions": {M: {"marketSlug": "elsewhere"}}, "eof": True},
+    {"positions": [{"slug": M, "qtyBoughtDecimal": ".1", "qtySoldDecimal": "0"}], "eof": True},
+    {"positions": [{"market_slug": M, "qtyBoughtDecimal": ".1", "qtySoldDecimal": "0"}], "eof": True},
+    {"positions": {M: {"qtyBoughtDecimal": "0", "qtySoldDecimal": "0", "netPositionDecimal": ".1"}}, "eof": True},
+    {"positions": {M: {"qtyBoughtDecimal": "1e-500", "qtySoldDecimal": "0"}}, "eof": True}])
+def test_no_clean_stop_on_bad_or_unexplained_positions(tmp_path, monkeypatch, lane, positions):
+    rig, _ = stored_stop(tmp_path, monkeypatch, *lane, finish=False)
+    raw_replies(rig, _EMPTY_ORDERS, positions)
+    got = step(rig)
+    assert got["ledger_orders_clear"] is True
+    assert got["clean"] is False
+    assert got["stop_state"] == SREQ.STOPPED_UNRECONCILED
+    assert got["disarmed"] and not got["latched"]
+    assert got["venue_reconciliation"]["unreconciled"]
+
+
+@pytest.mark.parametrize("broken", ["cursor", "alias", "two_lists", "missing_market", "malformed_sibling"])
+def test_known_open_order_still_latches_on_damaged_page(tmp_path, monkeypatch, lane, broken):
+    rig, legs = held_then_stop(tmp_path, monkeypatch, *lane)
+    mine = next(r["venue_order_id"] for r in rig.ex.orders().values() if r.get("venue_order_id"))
+    row = {"id": mine, "marketSlug": M}
+    body = {"orders": [row]}
+    if broken == "cursor":
+        body["nextCursor"] = "more"
+    elif broken == "alias":
+        row.update(id="not-ours", orderId=mine)
+    elif broken == "two_lists":
+        body = {"orders": [{"id": "other", "marketSlug": M}], "openOrders": [row]}
+    elif broken == "missing_market":
+        del row["marketSlug"]
+    else:
+        body["orders"].insert(0, None)
+    raw_replies(rig, body, {"positions": [venue_row(legs)], "eof": True})
+    got = step(rig)
+    assert got["ledger_orders_clear"] is True
+    assert got["clean"] is False
+    assert got["stop_state"] == SREQ.STOPPED_UNCLEAN
+    assert got["latched"] and got["disarmed"]
+    assert got["venue_reconciliation"]["unreconciled"]
+    assert not got["venue_reconciliation"]["read"]
+
+
+@pytest.mark.parametrize("positions", [_EMPTY_POS, {"positions": [], "eof":True},
+    {"positions": {M: {"qtyBoughtDecimal":"0", "qtySoldDecimal":"0", "netPositionDecimal":"0"}}, "eof":True}])
+def test_whole_pages_and_foreign_order_clean(tmp_path, monkeypatch, lane, positions):
+    rig, _ = stored_stop(tmp_path, monkeypatch, *lane, finish=False)
+    raw_replies(rig, {"openOrders": [{"id": "other", "marketSlug": "foreign"}]}, positions)
+    got = step(rig)
+    assert got["ledger_orders_clear"] is True
+    assert got["clean"] is True
+    assert got["stop_state"] == SREQ.STOPPED_CLEAN
+    assert got["venue_reconciliation"]["foreign_open_at_venue"] == 1
+    assert not rig.venue.sent
