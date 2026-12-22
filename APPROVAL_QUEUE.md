@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 06:27Z) — previous-window check fixed; release under test cccd66662
+- cccd666620f31c641f82be6f417abce5ca827802 (signed): the previous-window check and the loss proof share one strict venue parser, always on. Limits unchanged. Replaces 7b9786fe7.
+- d29090405 full regression: no failures outside the 43 known. 7b9786fe7 and cccd66662 runs outstanding.
+- OPEN, owner: whether to run the existing read-only recovery service once, to see if order lookups (cancelled ones above all) state id and market. It is a deployment, so not done.
+- OPEN: 12-window test needs exact-SHA approval and a start time. Nothing deployed or armed.
+
 ## Update (2026-12-22 06:07Z) — d29090405 WITHDRAWN after owner review, replaced by 7b9786fe7
 - Confirmed: one venue fill named by two ledger rows was charged zero loss. Fixed in 7b9786fe768957c10c5d83a750f3f071a7b2aae1 (signed); incomplete or contradictory evidence stays at gross.
 - 11 historical windows on venue data alone: 0 verified, 11 unknown (logs keep a trimmed record).
