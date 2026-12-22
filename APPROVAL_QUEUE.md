@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-22 01:44Z) — STAGING NOT DONE: owner's regression condition not met; nothing deployed; lane DISARMED
+- Owner authorized disarmed staging of 631b6c9a6407b14f495bbc6b0cba2d438138ce6e conditional on a confirming regression with no additional failures or errors against baseline.
+- Run 1: 43 baseline ids + 1 (accum_measure, opening send order). Run 2: 43 + 4 different ids, all in tests/test_l5_live_oneshot.py. Neither set reproduces alone (66 of 66 here, serial and 4 workers); files untouched by the patches. Baseline has only one full run, so its own flake rate is unmeasured.
+- Package ready offline for 02:30Z and 02:45Z (pkg/live_631b, not committed): Campaign F lane set + 12 campaign-scoped keys + seven switches (payoff slots, keep-valid-resting, fill reassess, finish gap REPAIR, simul open, patient wait 30, move from fill). Readiness READY, admission PASS, limits unchanged (campaign halt 0.70, opening taker max loss 0.04, pair cap 1.15).
+- Fee-inclusive exact-config trace: with the reference taker fee the opening starts at -0.015 to -0.025 and REPAIR finds no proven quote after the taker step.
+- DECISION NEEDED FROM OWNER: wait for a clean run, or explicitly accept non-reproducing failures in untouched test files for disarmed staging of this exact SHA. Staging must begin by about 02:05Z for 02:30Z, 02:20Z for 02:45Z.
+
 ## Update (2026-12-22 01:13Z) — DRAFT approval package posted (#251 7932645464 reply); NOT VALID until regression on 631b6c9a6 is clean; nothing deployed; lane DISARMED
 - Regression on 0719894fd: same 43 baseline ids plus one new: a 900 s hang in tests/test_l5_shared_reservation.py::TestConcurrentLanes (forked pool join). Not touched by the diff; passed 5 of 5 alone and with 3 workers here on 631b6c9a6. Not dismissed; 631b6c9a6 full run in progress since 01:10:57Z.
 - Draft package: exact SHA 631b6c9a6; options A 02:00-02:25Z (expiry 02:30Z, staging approval by 01:30Z), B 02:15-02:40Z (02:45Z), C 02:30-02:55Z (03:00Z).
