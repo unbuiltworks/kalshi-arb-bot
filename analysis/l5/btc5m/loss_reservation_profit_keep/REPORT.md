@@ -104,3 +104,14 @@ The account service builds its figures from the venue's trade journal, separatel
 
 No booking lacks a venue result, no unresolved item was added, and the .02 is the two opening takers. Rewards and
 rebates: none credited, none counted.
+
+## 4. Correction after the admission check
+
+The code default keeps 75%. From a $0.05 opening that leaves $0.0125, less than one minimum-size (0.05) purchase at
+mid prices, and the offline admission check fails its accumulation scenarios at 0.75, 0.70 and 0.65. At 0.60 it passes:
+$0.02 buys 0.05 at up to 0.40. The next package therefore sets `L5_BTC5M_WW_PROFIT_KEEP={"retain": 0.60}`
+explicitly. That gives back more: the modeled 11-window floor is +.4845 at 60% against +.5051 at 75%.
+
+The finished-window proof was also run over the real venue order records of all 11 windows and passed on each, with
+a worst case of 0. The log keeps a trimmed copy of each record, so filled quantity, remaining quantity and commission
+were restored from our own rows; their agreement with a fresh venue reading is only shown by a live reading.
