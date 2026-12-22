@@ -16,10 +16,9 @@ pre-check, `_scaled_loss_fault` (size-scaled stage) and `RESV.reserve`. An order
 it reached the (fake) transport.
 
 Capabilities, each judged on the orders that reached the transport, classified by the inventory held when
-the step began:
+the simulated transport was called:
   a OPEN          both opening legs (flat window, one order per side)
-  b RECOVERY      one side filled, the other not: an order on the empty side (maker reprice or taker
-                  recovery within the configured allowance)
+  b RECOVERY      one side filled, the other not: a taker recovery on the empty side
   c ACCUMULATE    an add on the falling side (a side already held, at a price under its average cost)
   d COMPLEMENT    an add on the underweight side once both sides are held
   e PIVOT         a complement after the heavy side flipped at least once (reversal)
@@ -35,6 +34,7 @@ import datetime as dt
 import json
 import os
 import tempfile
+from collections import Counter
 from decimal import Decimal as D
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
@@ -262,14 +262,45 @@ def _classify(sends: List[Dict[str, Any]], q0: D) -> Dict[str, Any]:
                     got.setdefault("e2_pivot_after_second_reversal", []).append(s)
             elif mine["qty"] > 0 and px < mine["cost"] / mine["qty"]:
                 got.setdefault("c_falling_accumulation", []).append(s)
-            if complement_filled and abs(qu - qd) < q0:
+            if complement_filled and mine["qty"] >= oth["qty"] and abs(qu - qd) < q0:
                 got.setdefault("f_reaccumulate_after_rebalance", []).append(s)
     return got
 
 
+def _complement_fills(sends, rows, seeded):
+    """Join simulated transport to durable rows by local ID. No venue identity inference."""
+    ids = {}
+    for s in sends:
+        key = s.get("client_order_id")
+        if not isinstance(key, str) or not key.strip() or key in ids or key in seeded:
+            raise ValueError("missing or duplicate simulated send identity")
+        ids[key] = s
+    seen = set()
+    for key, row in rows.items():
+        if key in seeded:
+            continue
+        filled = D(str(row.get("filled_qty") or 0))
+        if not filled.is_finite() or filled < 0:
+            raise ValueError("invalid simulated fill quantity")
+        if not filled:
+            continue
+        s = ids.get(key)
+        if (s is None or key != row.get("client_order_id") or s["side"] not in (UP, DOWN)
+                or s["side"] != row.get("side") or s["qty"] != D(str(row.get("qty")))
+                or s["price"] != D(str(row.get("price"))) or filled > s["qty"]):
+            raise ValueError("unmatched simulated fill identity or terms")
+        inv = s["inv_before"]
+        other = DOWN if s["side"] == UP else UP
+        if 0 < inv[s["side"]]["qty"] < inv[other]["qty"]:
+            seen.add(key)
+    return seen
+
+
 def _two_opening_legs(sends: List[Dict[str, Any]]) -> bool:
     op = [s for s in sends if s["inv_before"][UP]["qty"] == 0 and s["inv_before"][DOWN]["qty"] == 0]
-    return {s["side"] for s in op} == {UP, DOWN}
+    # Concurrent calls can finish in either order. Never merge unrelated attempts.
+    return bool({s["step"] for s in op if s["side"] == UP}
+                & {s["step"] for s in op if s["side"] == DOWN})
 
 
 #: SERVICE-LEVEL variables the lane overlay does not carry (set on the BTC5m service itself). ASSUMED here and
@@ -277,6 +308,44 @@ def _two_opening_legs(sends: List[Dict[str, Any]]) -> bool:
 SERVICE_ENV = {"L5_BTC5M_ENTRY_MODE": "STRADDLE", "L5_BTC5M_STRADDLE_BOOK_RELATIVE": "YES",
                "L5_BTC5M_STRADDLE_REQUOTE_TICKS": "2", "L5_BTC5M_STRADDLE_LEG_MAX_AGE_S": "240",
                "L5_BTC5M_STRADDLE_PAIR_CEILING": "0.96"}
+
+
+def _decision_counts(steps):
+    """Aggregate controller vetoes from their original branches. No raw steps or IDs."""
+    counts = Counter()
+
+    def count(key, value):
+        if value is not None:
+            tag = str(value)
+            if not (tag.isascii() and tag.replace("_", "").isalnum() and tag.isupper() and len(tag) <= 60):
+                tag = "OTHER"
+            counts[key + "." + tag] += 1
+
+    for step in steps:
+        for field in ("winwin_set", "winwin_dyn"):
+            branch = step.get(field) or {}
+            if not isinstance(branch, Mapping):
+                continue
+            count(field, branch.get("why"))
+            size = branch.get("size_aware") or {}
+            if size:
+                count(field + ".opening", "ESTABLISHED" if size.get("established") is True else "INCOMPLETE")
+            ladder = branch.get("cheap_ladder") or {}
+            slots = ladder.get("payoff_slots") or {}
+            count("ladder", ladder.get("why"))
+            count("slot", slots.get("why"))
+            count("finish", (slots.get("finish_gap") or {}).get("why"))
+            count("build", (branch.get("position_build") or {}).get("why"))
+            for v in slots.get("rung_vetoes") or []:
+                count("rung", v.get("why"))
+            for v in (branch.get("profit_keep") or {}).get("changed") or []:
+                count("retention", v.get("why"))
+    return dict(sorted(counts.items()))
+
+
+def _reasons(items):
+    # The verdict consumes these maps. Never truncate them for display.
+    return dict(Counter(items).most_common())
 
 
 def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, conservative: D, venue: D,
@@ -304,7 +373,8 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
         arm = dict(arm)
         lane_halt = json.loads(env["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
         halt = json.loads(arm["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
-        for k in ("max_loss_usd", "stop_consecutive_losses", "stop_loss_per_window_usd"):
+        from src import l5_btc5m_stage_limits as STAGE
+        for k in ("max_loss_usd", "stop_consecutive_losses", "stop_loss_per_window_usd", STAGE.DOC_FIELD):
             if k in lane_halt:
                 halt[k] = lane_halt[k]
         arm["L5_BTC5M_CAMPAIGN_LOSS_HALT"] = json.dumps(halt)
@@ -345,6 +415,7 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
                                   fetch=lambda u: _account_doc(now, conservative, venue))
         sim.session.risk_fn = risk_fn
         rows_comp: set = set()
+        step_id = 0
         sends: List[Dict[str, Any]] = []
         real_step = sim.ex.step
 
@@ -368,7 +439,8 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
                     peaks["worst_loss_usd"] = max(peaks["worst_loss_usd"], wl)
             except Exception:                                  # noqa: BLE001
                 pass
-            sends.append({"t": round(sim.clock() - t0, 2), "side": o.get("side"),
+            sends.append({"client_order_id": o.get("client_order_id"), "step": step_id,
+                          "t": round(sim.clock() - t0, 2), "side": o.get("side"),
                           "price": D(str(o.get("price"))), "qty": D(str(o.get("qty"))),
                           "reason": o.get("reason"), "post_only": o.get("post_only"),
                           "inv_before": {s: {"qty": D(str(inv[s]["qty"])), "cost": D(str(inv[s]["cost"]))}
@@ -387,6 +459,8 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
         recov: List[str] = []
 
         def step(**k):
+            nonlocal step_id
+            step_id += 1
             rep = real_step(**k)
             fb = ((rep.get("maker_hybrid") or {}).get("fallback") or {}) if isinstance(rep, Mapping) else {}
             oc = str(fb.get("outcome") or "")
@@ -397,24 +471,16 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
                 refusals.append({"t": float(k.get("t_in_window_s") or 0),
                                  "reason": (r.get("reason") if isinstance(r, Mapping) else str(r)),
                                  "detail": (r.get("detail") if isinstance(r, Mapping) else None)})
-            #: complements that filled (the light side bought while both held)
-            for c, row in sim.ex._ledger["orders"].items():                    # noqa: SLF001
-                if c in rows_comp or D(str(row.get("filled_qty") or 0)) <= 0:
-                    continue
-                s_ = next((x for x in sends if x["side"] == row.get("side")
-                           and x["price"] == D(str(row.get("price")))), None)
-                if s_ is not None:
-                    ib = s_["inv_before"]
-                    o_ = DOWN if s_["side"] == UP else UP
-                    if ib[UP]["qty"] > 0 and ib[DOWN]["qty"] > 0 and ib[s_["side"]]["qty"] < ib[o_]["qty"]:
-                        rows_comp.add(c)
+            rows_comp.update(_complement_fills(sends, sim.ex.orders(), seeded))
             return rep
         sim.ex.step = step
         if prepare is not None:
             prepare(sim)
+        seeded = set(sim.ex.orders())
         start = None
         try:
             sim.session.run()
+            _complement_fills(sends, sim.ex.orders(), seeded)
         except Exception as exc:                               # noqa: BLE001
             out["error"] = "%s: %s" % (type(exc).__name__, str(exc)[:200])
         events = list(sim.session.events)
@@ -430,13 +496,15 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
                 precheck.append(ops["precheck"])
         inv = sim.ex.inventory(F.M0)
         out["reconcile"] = _reconcile(sim.ex, F.M0)
+        out["decision_counts"] = _decision_counts(sim.steps())
+        out["working_at_close"] = len(sim.ex.live_orders())
+        out["halted"] = bool(sim.ex.halted_reason)
         if inspect is not None:
             inspect(sim, out)
     q0 = D(env.get("L5_BTC5M_OPEN_QTY") or "1")
     got = _classify(sends, q0)
     if "a_open" in got and not _two_opening_legs(sends):
         got.pop("a_open")
-    from collections import Counter
     out.update(
         preflight=None if start is None else start.get("preflight"),
         preflight_failed=None if start is None else start.get("preflight_failed"),
@@ -448,10 +516,10 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
         capabilities={c: len(got.get(c) or []) for c in CAPS + ("b0_maker_reprice_of_stranded_leg",
                                                                "e2_pivot_after_second_reversal")},
         blocked=dict(Counter(str(e.get("reason")) for e in events if e.get("kind") == "L5_BTC5M_BLOCKED")),
-        recovery_outcomes=dict(Counter(recov).most_common(6)),
+        recovery_outcomes=_reasons(recov),
         peak_reserved_gross_usd=str(peaks["gross_usd"]),
         peak_worst_case_loss_usd=str(peaks["worst_loss_usd"]),
-        refusals=dict(Counter(str(r["reason"]) for r in refusals).most_common(8)),
+        refusals=_reasons(str(r["reason"]) for r in refusals),
         first_reservation_refusal=next(({"t": r["t"], "reason": r["reason"], "detail": r["detail"]}
                                         for r in refusals if "RESERVATION" in str(r["reason"])), None),
         final_inventory={s: {"qty": str(inv[s]["qty"]), "cost": str(inv[s]["cost"])} for s in (UP, DOWN)},
@@ -492,6 +560,7 @@ def _reconcile(ex: Any, market: str) -> Dict[str, Any]:
     q = {UP: D("0"), DOWN: D("0")}
     c = {UP: D("0"), DOWN: D("0")}
     fees = D("0")
+    principal = dict(c)
     for r in ex._ledger["orders"].values():                                     # noqa: SLF001
         if r.get("market") != market or r.get("side") not in (UP, DOWN):
             continue
@@ -500,14 +569,18 @@ def _reconcile(ex: Any, market: str) -> Dict[str, Any]:
             continue
         fe = X.booked_order_fee(r, fq, coef)
         q[r["side"]] += fq
-        c[r["side"]] += D(str(r.get("filled_cost") or 0)) + fe
+        paid = D(str(r.get("filled_cost") or 0))
+        principal[r["side"]] += paid
+        c[r["side"]] += paid + fe
         fees += fe
     inv = ex.inventory(market)
     tot = c[UP] + c[DOWN]
+    expected = c if X.straddle_payoff_sizing() else principal
     return {"rows_qty": {k: str(v) for k, v in q.items()}, "rows_cost_incl_fees": {k: str(v) for k, v in c.items()},
             "fees_usd": str(fees),
             "ledger_qty": {k: str(inv[k]["qty"]) for k in (UP, DOWN)},
             "ledger_cost": {k: str(inv[k]["cost"]) for k in (UP, DOWN)},
+            "cost_match": all(expected[k] == D(str(inv[k]["cost"])) for k in (UP, DOWN)),
             "qty_match": all(q[k] == D(str(inv[k]["qty"])) for k in (UP, DOWN)),
             "payoff_if_up_usd": str(q[UP] - tot), "payoff_if_down_usd": str(q[DOWN] - tot)}
 
@@ -557,6 +630,11 @@ def simulate_admission(env: Mapping[str, str], scenarios: Optional[Mapping[str, 
         failures.append("CAMPAIGN_CAP_EXCEEDS_CONSERVATIVE_HEADROOM" if cap is not None
                         else "CAMPAIGN_CAP_UNREADABLE")
     for n, r in runs.items():
+        rec = r.get("reconcile") or {}
+        if rec.get("qty_match") is not True or rec.get("cost_match") is not True:
+            failures.append("LEDGER_MISMATCH:" + n)
+        if r.get("working_at_close") != 0 or r.get("halted") is not False:
+            failures.append("UNCLEAN_CLOSE:" + n)
         if r.get("error") or r.get("preflight") != "PASSED":
             failures.append("RUN_FAILED:%s:%s" % (n, r.get("error") or r.get("preflight_failed")))
     if not all(r.get("maker_only", True) for r in runs.values()):
