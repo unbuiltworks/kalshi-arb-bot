@@ -3802,6 +3802,12 @@ def open_pair_or_skip_on(env: Optional[Mapping[str, str]] = None) -> bool:
 #: the opening nothing changes. No price, size or limit changes.
 OPEN_PAIR_PREVALIDATE_ENV = "L5_BTC5M_OPEN_PAIR_PREVALIDATE"
 OPEN_PAIR_UNSENT_REASON = "OPEN_PAIR_SIBLING_NOT_DEFERRED"
+OPEN_PAIR_LINK_ENV = "L5_BTC5M_OPEN_PAIR_LINK_ON_SECOND"
+
+
+class _LinkOnSecond(list):
+    """A two-leg flat prevalidated dispatch. Never shared across attempts."""
+    first_id: Optional[str] = None
 
 
 def open_pair_prevalidate_on(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -6312,9 +6318,28 @@ class Btc5mExecutor:
             #: improvement. Only on recovery rows, so OFF is unchanged.
             self._ledger["orders"][coid]["recovery"] = {
                 str(k): str(v) for k, v in order["recovery"].items()}
+        # Leg one has already been claimed, reserved and fsynced on its
+        # own. Include both sibling links in the durable write for leg two
+        # instead of serializing and fsyncing the full ledger a third time.
+        sibling = None
+        if isinstance(defer, _LinkOnSecond) and defer:
+            first = self._ledger["orders"].get(defer.first_id)
+            if (len(defer) != 1 or not first or first.get("market") != market
+                    or first.get("state") != NEW or first.get("side") == side
+                    or first.get("venue_order_id") or "open_pair" in first):
+                del self._ledger["orders"][coid]
+                return refuse("OPEN_PAIR_LINK_INVALID")
+            sibling = first
+            pair_ids = sorted((defer.first_id, coid))
+            first["open_pair"] = pair_ids
+            self._ledger["orders"][coid]["open_pair"] = list(pair_ids)
         if not self._save_or_halt():
+            if sibling is not None:
+                sibling.pop("open_pair", None)
             del self._ledger["orders"][coid]
             return refuse("LEDGER_WRITE_FAILED")
+        if isinstance(defer, _LinkOnSecond) and not defer:
+            defer.first_id = coid
         if trace_deferred:
             _LAT().note_prepare(self, "saved", side)
         _ev_on = submit_evidence_log_on()
@@ -6828,8 +6853,12 @@ class Btc5mExecutor:
         settled = self._ledger["settled"]
         out = set()
         for r in self._ledger["orders"].values():
-            q = _dec(r.get("filled_qty")) or ZERO
+            # Historical rows dominate a long-running lane. Test the
+            # same membership first so settled rows need no decimal parse.
             m = r.get("market")
+            if isinstance(m, str) and m in settled:
+                continue
+            q = _dec(r.get("filled_qty")) or ZERO
             if q > 0 and m and m not in settled:
                 out.add(str(m))
         return sorted(out)
@@ -12111,6 +12140,9 @@ class Btc5mExecutor:
             if all((_dec((_inv0.get(s_) or {}).get("qty", "0")) or ZERO) == 0
                    for s_ in C.SIDES):
                 _simul = []
+                if (_pv and len(left) == 2
+                        and os.environ.get(OPEN_PAIR_LINK_ENV) == "ON"):
+                    _simul = _LinkOnSecond()
         if _ipv:
             _simul = []
             tr["mh_init_prevalidate"] = {"deferred": True}
@@ -12208,7 +12240,16 @@ class Btc5mExecutor:
             #: post-only guard on a moved book) is detected on later steps
             _new = sorted(c_ for c_ in set(self._ledger["orders"]) - _keys0
                           if self._ledger["orders"][c_].get("market") == market)
-            if len(_new) == len(_simul):
+            if isinstance(_simul, _LinkOnSecond):
+                if len(_new) != 2 or any(
+                        self._ledger["orders"][c_].get("open_pair") != _new
+                        for c_ in _new):
+                    for _snd, fin in _simul:
+                        getattr(fin, "presend_abort")(
+                            {"why": "OPEN_PAIR_LINK_INVALID"}, "OPEN_PAIR_LINK_INVALID")
+                    tr.update(why="OPEN_PAIR_LINK_INVALID", placed=False, placed_kinds=[])
+                    return
+            elif len(_new) == len(_simul):
                 for c_ in _new:
                     self._ledger["orders"][c_]["open_pair"] = list(_new)
                 self._save_or_halt()

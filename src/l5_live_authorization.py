@@ -929,6 +929,20 @@ def max_submissions() -> Optional[int]:
     return max(0, v)
 
 
+def _claim_names(path: str) -> List[str]:
+    """One fresh listing per budget check, including all other writers.
+
+    Keep names only. No stat per file, Path object per ticket, or reuse
+    between checks. Missing/non-directory paths retain the old is_dir()
+    behavior. A blocked path still fails at exclusive ticket creation.
+    A directory read error propagates to the existing refusal path.
+    """
+    try:
+        return os.listdir(pathlib.Path(path).parent)
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+
+
 def submissions_spent(path: str, experiment: str) -> List[str]:
     """Every submission claim this experiment holds, across BOTH strategies.
 
@@ -937,20 +951,12 @@ def submissions_spent(path: str, experiment: str) -> List[str]:
     independently of which strategy chose the order.
     """
     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", str(experiment))[:120]
-    d = pathlib.Path(path).parent
-    if not d.is_dir():
-        return []
-    out = []
-    for p in d.glob("l5_auth_claim_*.lock"):
-        # `b5m1.` is the 5-minute strategy's per-order claim. Counted here so
-        # the SAME total binds it; adding a kind can only count more.
-        for kind in ("sub1.", "acc1.", "b5m1."):
-            pre = "l5_auth_claim_%s%s" % (
-                re.sub(r"[^A-Za-z0-9_.-]", "_", kind), safe)
-            if p.name.startswith(pre):
-                out.append(p.name)
-                break
-    return sorted(out)
+    # Keep the original prefix semantics, including campaign descendants.
+    # The three literal kinds already consist of safe filename characters.
+    starts = tuple("l5_auth_claim_" + kind + safe
+                   for kind in ("sub1.", "acc1.", "b5m1."))
+    return sorted(n for n in _claim_names(path)
+                  if n.startswith(starts) and n.endswith(".lock"))
 
 
 def submission_budget_refusal(path: str, experiment: str
@@ -1199,18 +1205,14 @@ def class_spent(path: str, experiment: str, klass: str) -> List[str]:
     the same files; it sees its own spend, never a clean budget.
     """
     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", str(experiment))[:120]
-    d = pathlib.Path(path).parent
-    if not d.is_dir():
-        return []
     k = str(klass).upper()
     # the trailing dot matters: without it `<exp>` would also match the
     # tickets of any id it is a textual prefix of, which is a DIFFERENT
     # experiment rather than a campaign of this one.
     head = "l5_auth_claim_cls1.%s." % (safe,)
     out = []
-    for p in d.glob("l5_auth_claim_cls1.*.lock"):
-        n = p.name
-        if not n.startswith(head):
+    for n in _claim_names(path):
+        if not (n.startswith(head) and n.endswith(".lock")):
             continue
         parts = n[len(head):-len(".lock")].split(".")
         if len(parts) >= 2 and parts[-2] == k:
