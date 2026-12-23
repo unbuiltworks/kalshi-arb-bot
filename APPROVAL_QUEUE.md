@@ -3,7 +3,7 @@
 ## Update (2026-12-23 10:25Z) — regression batch exact; second integrated research candidate assembled; nothing staged or armed
 
 - Regression, all exact against parents: `2dc9c59c8` (two runs), `9dc3e7c1d` (two runs), sports `0e8b8e13c` (same 10 failures as `23c27c89d`), `0ab7cd79e` (one run).
-- Second integrated research candidate: `c53eb23824e43b14b28c5369ec9e7dda535dae24` = `9dc3e7c1d` plus four signed tests-only commits (`860a2344d`, `b4384ca3d`, `0ab7cd79e`, `3f55ca07d`). `src/` and `scripts/` identical to `9dc3e7c1d`. Two full runs requested. Not a release.
+- Second integrated research candidate: `c53eb23824e43b14b28c5369ec9e7dda535dae24` = `9dc3e7c1d` plus four signed tests-only commits (`860a2344d`, `b4384ca3d`, `0ab7cd79e`, `3f55ca07d`). `src/` and `scripts/` identical to `9dc3e7c1d`. Two full runs, both exactly the known 43; 33 new tests pass. Not a release.
 - At that tip the rebuilt reduced-cap maker-only set validates, is ready on its three slots only, and simulated admission is **5 of 6 (failed, fail-closed)** with no taker.
 - Sports correction: under the corrected accounting, the edge-taker lane takes no new entry on an overlapping game after a closing sale until that market has a final price and a resolution. Asserted by the new test; duration of such holds on real data not measured.
 - **Awaiting owner:** adding `1c1720494` to the candidate; how to close the remaining opening-order swap sites in tests; any live authorization (none exists).
