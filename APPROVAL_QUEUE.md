@@ -5,7 +5,7 @@
 - `c53eb2382` (second integrated research candidate): two full runs, both exactly the known 43.
 - New separate line on `9dc3e7c1d`: tip `4157c7f59e4644d6046d2012305cf1d396e78a0e`, seven owner patches applied unchanged; all four joint checksums match. Local 538 passed. Two full runs, both exactly the known 43; 70 new tests pass.
 - That line changes trading code with no switch (observed reserve, ordinary-recovery book age, resting-time hold). Simulated admission on the rebuilt set and the 22 Dec control is unchanged against `9dc3e7c1d`; maker-only stays **5 of 6 (failed)**.
-- Reach trace on our settings (11:55Z): the observed reserve runs and refuses sizing proposals but changes no order in the six admission scenarios; the resting-time hold, the booking-floor correction and the book-age aborts are not exercised there.
+- Reach trace on our settings (11:47Z): the observed reserve runs and refuses sizing proposals but changes no order in the six admission scenarios; the resting-time hold, the booking-floor correction and the book-age aborts are not exercised there.
 - The three-window fixture uses two settings (`TAKER_FEE_BOOKING_FLOOR`, `STRADDLE_PAYOFF_SIZING`) that are absent from the rebuilt set, the 22 Dec control and the 14:45Z set.
 - **Awaiting owner:** which line is the candidate (`c53eb2382` or the Bosona line); whether those two settings enter any set; `1c1720494`; any live authorization (none exists).
 
