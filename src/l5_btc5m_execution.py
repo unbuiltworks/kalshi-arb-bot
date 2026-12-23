@@ -3466,7 +3466,11 @@ CANCEL_RECONCILE_ENV = "L5_BTC5M_OPEN_CANCEL_RECONCILE"
 FEE_ROOM_ENV = "L5_BTC5M_OPEN_FEE_ROOM"
 RUNG_EDGE_ENV = "L5_BTC5M_WW_RUNG_EDGE"
 OPEN_FEE_FIT_ENV = "L5_BTC5M_OPEN_FEE_FIT"
-OPEN_EXPERIMENTS = (REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV, OPEN_FEE_FIT_ENV)
+# Keep the seed controller lazily loaded. Policy tests pin both seed keys.
+OPEN_EXPERIMENTS = (
+    REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV, OPEN_FEE_FIT_ENV,
+    "L5_BTC5M_WW_INCREMENTAL_REPAIR", "L5_BTC5M_WW_POSITION_BUILD",
+)
 EXPERIMENT_REFUSAL = "BTC5M_RESEARCH_ONLY"
 
 
@@ -6064,9 +6068,11 @@ class Btc5mExecutor:
         # shorten a deadline during preview but must never extend this one.
         cutoff = HX.effective()["expiry"]
         start = HX.slug_window_start(market)
-        recovery_end = None
+        recovery_end = recovery_age = None
         if intent["reason"] == TAKER_OPEN_COMPLETE_REASON:
-            recovery_end = _dec((getattr(self, "_mh_fb_ctx", None) or {}).get("deadline_s"))
+            recovery = getattr(self, "_mh_fb_ctx", None) or {}
+            recovery_end = _dec(recovery.get("deadline_s"))
+            recovery_age = recovery.get("book_age_at_check_s")
         cap = account_cap()
         if cap is None:
             return refuse("ACCOUNT_CAP_UNSET_OR_UNREADABLE")
@@ -6471,6 +6477,9 @@ class Btc5mExecutor:
                       (recovery_end is None or
                        D(str((at - start).total_seconds())) > recovery_end)):
                     why = "OPEN_RECOVERY_DEADLINE"
+                elif (recovery_age is not None and
+                      recovery_age + D(str((at - now).total_seconds())) > D(str(TAKER_BOOK_MAX_AGE_S))):
+                    why = "OPEN_RECOVERY_BOOK_STALE"
                 elif (os.getenv(AUTH.SUBMIT_PAUSE_ENV) or "").strip().lower() not in (
                         "", "0", "false", "no", "off"):
                     why = "SUBMISSION_PAUSED_FOR_DEPLOY"
@@ -10115,6 +10124,7 @@ class Btc5mExecutor:
                 plan = smaller
                 tr["fee_fit"]["selected"] = _s(qty)
                 tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
+        recovery_age = None
         if ev.get("by_rebound") or tr.get("fee_fit"):
             fresh_now = self._now()
             ws = HX.slug_window_start(market)
@@ -10123,11 +10133,15 @@ class Btc5mExecutor:
                     or not self._taker_open_granted(fresh_now)):
                 return out("REFUSED:FEE_FIT_TIME_OR_GRANT" if tr.get("fee_fit")
                            else "REFUSED:REBOUND_TIME_OR_GRANT", hold=True)
-            if tr.get("fee_fit"):
-                age_s = _dec(bk.get("age_s"))
-                lag = D(str((fresh_now - now).total_seconds()))
-                if age_s is None or age_s < ZERO or age_s + lag > D(str(TAKER_BOOK_MAX_AGE_S)):
-                    return out("REFUSED:FEE_FIT_STALE", hold=True)
+            # Conservatively charge the entire decision delay even if a
+            # withdrawal refreshed the quote. Preserve its age through the
+            # reservation, ledger write and the final post-preview check.
+            age_s = _dec(bk.get("age_s"))
+            lag = D(str((fresh_now - now).total_seconds()))
+            if age_s is None or age_s < ZERO or age_s + lag > D(str(TAKER_BOOK_MAX_AGE_S)):
+                return out("REFUSED:FEE_FIT_STALE" if tr.get("fee_fit")
+                           else "REFUSED:REBOUND_STALE", hold=True)
+            recovery_age = age_s + lag
             now = fresh_now
         (s_, q_, lim, _fee), = plan["legs"]
         self._mh_fb_ctx = {"market": market,
@@ -10135,6 +10149,8 @@ class Btc5mExecutor:
                                           else mcfg["fallback_deadline_s"]),
                            "max_px": {s_: _dec(plan.get("cap_px")) or ZERO},
                            "legs": [(s_, lim, q_)]}
+        if recovery_age is not None:
+            self._mh_fb_ctx["book_age_at_check_s"] = recovery_age
         keys0 = set(self._ledger["orders"])
         nref = len(report["refused"])
         t_send = dt.datetime.now(dt.timezone.utc).timestamp()

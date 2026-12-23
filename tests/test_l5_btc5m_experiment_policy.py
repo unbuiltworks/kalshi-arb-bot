@@ -8,6 +8,7 @@ from scripts import l5_btc5m_arming_package as P
 from src import l5_btc5m_execution as X
 from src import l5_btc5m_readiness as READY
 from src import l5_btc5m_runner as RUN
+from src import l5_btc5m_winwin_seed as WW
 from tests import test_l5_btc5m_runtime_arm as RT
 from tests import test_l5_btc5m_winwin_live_fix2 as F
 
@@ -24,7 +25,8 @@ def package(maker):
 def test_coverage():
     assert set(X.OPEN_EXPERIMENTS) >= {
         "L5_BTC5M_OPEN_REBOUND", "L5_BTC5M_OPEN_CANCEL_RECONCILE",
-        "L5_BTC5M_OPEN_FEE_ROOM", "L5_BTC5M_WW_RUNG_EDGE", "L5_BTC5M_OPEN_FEE_FIT"}
+        "L5_BTC5M_OPEN_FEE_ROOM", "L5_BTC5M_WW_RUNG_EDGE", "L5_BTC5M_OPEN_FEE_FIT",
+        WW.INCREMENTAL_REPAIR_ENV, WW.POSITION_BUILD_ENV}
 
 
 @pytest.mark.parametrize("key", X.OPEN_EXPERIMENTS)
@@ -41,10 +43,10 @@ def test_reject_package_and_extra_settings(key, maker):
 
 @pytest.mark.parametrize("v", ["on", " ON", "ON ", "YES", "0", "1", "off", " ", None, 1, False])
 def test_malformed_is_not_a_disable(v):
-    key = X.OPEN_FEE_FIT_ENV
-    assert X.blocked_open_experiments({key: v}) == (key,)
-    with pytest.raises(ValueError, match=key):
-        P.arm_set({}, {key: v})
+    for key in (X.OPEN_FEE_FIT_ENV, WW.POSITION_BUILD_ENV, WW.INCREMENTAL_REPAIR_ENV):
+        assert X.blocked_open_experiments({key: v}) == (key,)
+        with pytest.raises(ValueError, match=key):
+            P.arm_set({}, {key: v})
 
 
 @pytest.mark.parametrize("v", ["", "OFF"])

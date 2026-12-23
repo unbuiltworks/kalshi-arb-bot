@@ -71,6 +71,52 @@ def test_no_send(monkeypatch, kw):
     ex._place.assert_not_called()
 
 
+@pytest.mark.parametrize("reverse", [True, False])
+@pytest.mark.parametrize("lag,allowed", [(2.992, True), (2.993, False), (4, False)])
+def test_rebound_age_includes_pricing_delay(monkeypatch, reverse, lag, allowed):
+    # The second quote was 8 ms old at read. The bound is inclusive at 3 s.
+    tr, ex = trade(monkeypatch, reverse=reverse, new_time=40 + lag)
+    assert tr["rebound_after_withdraw"]["ok"]
+    assert ex._place.called is allowed
+    if not allowed:
+        assert tr["outcome"] == "REFUSED:REBOUND_STALE" and tr["hold_maker"]
+
+
+def test_rebound_preview_delay(tmp_path):
+    from src import l5_pmus_transport as T
+    from tests.test_l5_btc5m_order_boundary import Wire
+    from tests.test_l5_btc5m_r10_admission import A, LANE
+
+    env = A.proposed(LANE, "0.5", scaled=True)
+    env.update({IP.WAIT: "30", IP.MOVE: "ON", X.REBOUND_ENV: "ON", X.TAKER_SLIPPAGE_TICKS_ENV: "0"})
+    wire = Wire()
+
+    def setup(sim):
+        submit = sim.venue.submit
+        transport = T.PmusTransport(market_slug=IP.F.M0, series="BTC5M", http=wire,
+                                    limiter=T.RateLimiter())
+        transport.armed = True
+        wire.after_preview = lambda: sim.clock.sleep(4)
+        sim.venue.submit = lambda it: submit(it) if it["post_only"] else transport.submit(it)
+
+    def inspect(sim, out):
+        out["traces"] = [(s.get("maker_hybrid") or {}).get("fallback") or {} for s in sim.steps()]
+        out["working"] = list(sim.ex.live_orders())
+
+    def book(t):
+        bid = D(".49") if t < 10 else D(".62") if t < 24 else D(".51")
+        return dict(bid=bid, ask=bid + D(".02"), age_s=.05, bid_shares=500, ask_shares=500)
+
+    r = A.run_scenario(env, "rebound", book, conservative=D(".7604"), venue=D("20"),
+                       workdir=str(tmp_path), prepare=setup, inspect=inspect)
+    assert not r.get("error"), r.get("error")
+    assert any(f.get("eval", {}).get("by_rebound") for f in r["traces"]), r["traces"][:6]
+    assert wire.paths == ["/v1/order/preview"]
+    assert r["refusals"]["ORDER_CHECK:OPEN_RECOVERY_BOOK_STALE"] == 1
+    assert not r["working"] and r["reconcile"]["qty_match"]
+    assert X.HX.ORDER_CHECK.get() is None
+
+
 def test_raced_partial_reduces_qty(monkeypatch):
     tr, ex = trade(monkeypatch, race=".20", fresh=".58")
     assert tr["rebound_after_withdraw"]["ok"]

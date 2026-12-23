@@ -16,7 +16,7 @@ from tests.test_l5_btc5m_r10_admission import A, LANE
 
 def run(path, mp, *, switch="ON", ask=".49", losses=(".22", ".24"), stop=".70",
         depth="0", reverse=False, bounce=None, late_hold=False, grant=True,
-        lockin=False, cancel_fill=False, slip="0", stale=False, minimum=".01", buffer=False):
+        lockin=False, cancel_fill=False, slip="0", stale=False, minimum=".01", buffer=False, delay_reservation=False):
     env = A.proposed(LANE, "0.5", scaled=True)
     if switch is not None:
         env[X.OPEN_FEE_FIT_ENV] = switch
@@ -60,6 +60,13 @@ def run(path, mp, *, switch="ON", ask=".49", losses=(".22", ".24"), stop=".70",
     mp.setattr(X.RESV, "reserve", compete)
 
     def prep(sim):
+        if delay_reservation:
+            def delayed(**kw):
+                result = compete(**kw)
+                if kw.get("usd") == D(".1864"):
+                    sim.clock.sleep(4)
+                return result
+            mp.setattr(X.RESV, "reserve", delayed)
         for i, (m, x) in enumerate(prior.items()):
             sim.ex._ledger["settled"][m] = dict(
                 settlement_pnl=x, settled_at=(F.T0-dt.timedelta(seconds=300*i+1)).isoformat())
@@ -171,6 +178,15 @@ def test_late_hold_still_blocks(tmp_path, monkeypatch):
 def test_no_cross(tmp_path, monkeypatch, case, expected):
     r = run(tmp_path, monkeypatch, **case)
     assert not r["crosses"] and r["recovery_outcomes"][expected]
+
+
+def test_slow_reservation_cannot_send_stale_quote(tmp_path, monkeypatch):
+    r = run(tmp_path, monkeypatch, depth=".36", delay_reservation=True)
+    assert D(r["trace"][0]["fee_fit"]["selected"]) == D(".36")
+    assert r["refusals"]["ORDER_CHECK:OPEN_RECOVERY_BOOK_STALE"] == 1
+    assert not r["crosses"] and not r["working"]
+    assert D(r["reconcile"]["fees_usd"]) == 0
+    assert D(r["reconcile"]["payoff_if_up_usd"]) == D("-.225")
 
 
 def test_cancel_race(tmp_path, monkeypatch):

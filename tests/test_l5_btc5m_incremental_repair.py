@@ -3,6 +3,8 @@ from decimal import Decimal as D
 
 import pytest
 
+from tests.l5_btc5m_research_session import research_session  # noqa: F401
+
 from src import l5_btc5m_execution as X
 from src import l5_btc5m_winwin_seed as W
 from src import l5_btc5m_profit_keep as PK
