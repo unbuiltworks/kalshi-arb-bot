@@ -179,6 +179,9 @@ def _gates(market: str, now: dt.datetime, *, executor: Any,
                              "ERROR:%s" % type(exc).__name__))
 
     e = os.environ
+    # Check the effective environment, including settings inherited at boot.
+    for key in X.blocked_open_experiments(e):
+        rows.append(_row("open_experiment", False, key, X.EXPERIMENT_REFUSAL + ":" + key))
     # 1. deploy pause
     pause = (e.get(AUTH.SUBMIT_PAUSE_ENV) or "").strip()
     rows.append(_row("submit_pause", not pause, AUTH.SUBMIT_PAUSE_ENV,

@@ -3467,6 +3467,16 @@ FEE_ROOM_ENV = "L5_BTC5M_OPEN_FEE_ROOM"
 RUNG_EDGE_ENV = "L5_BTC5M_WW_RUNG_EDGE"
 OPEN_FEE_FIT_ENV = "L5_BTC5M_OPEN_FEE_FIT"
 OPEN_EXPERIMENTS = (REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV, OPEN_FEE_FIT_ENV)
+EXPERIMENT_REFUSAL = "BTC5M_RESEARCH_ONLY"
+
+
+def blocked_open_experiments(env: Mapping[str, str]) -> Tuple[str, ...]:
+    """A live configuration may only omit, clear or explicitly disable
+    research switches. Report names only. Never infer a grant from syntax.
+    """
+    return tuple(key for key in OPEN_EXPERIMENTS
+                 if key in env and env[key] not in ("", "OFF"))
+
 
 
 def rebound_ok(plan, elapsed, ticks, age):

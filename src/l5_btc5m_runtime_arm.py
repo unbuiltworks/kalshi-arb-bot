@@ -515,6 +515,10 @@ def run_ceremony(*, claims: Mapping[str, Any], now: Callable[[], dt.datetime],
         return no("STATE", "STATE:%s" % st.get("reason"))
     if st.get("state") != "MONITOR":
         return no("STATE", "STATE_%s" % st.get("state"))
+    from src import l5_btc5m_execution as X
+    blocked = X.blocked_open_experiments(env)
+    if blocked:
+        return no("OPEN_EXPERIMENT", X.EXPERIMENT_REFUSAL, keys=list(blocked))
     # 1. pre-arm watchdog, bounded by the token's remaining life
     left = max(0.0, (na - now()).total_seconds())
     wd = dict(watchdog_gate(min(float(watchdog_wait_s), left)))

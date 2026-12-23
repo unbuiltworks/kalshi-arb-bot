@@ -552,6 +552,11 @@ CLOSEOUT_VARS = {"L5_BTC5M_LIVE": "", "PMUS_Q1_ARM": "",
 def arm_set(pkg: dict, also: dict) -> dict:
     """ONE complete arm variable set: the package, its mode variables, the
     executor arm, the lock release and the PMUS arm reference."""
+    # Neither input may introduce or mask an experimental setting.
+    for source in (pkg, also):
+        blocked = X.blocked_open_experiments(source)
+        if blocked:
+            raise ValueError(X.EXPERIMENT_REFUSAL + ":" + ",".join(blocked))
     out = dict(pkg)
     out.update({k: v for k, v in also.items() if k not in ("note",
                                                            "PMUS_Q1_ARM")})
@@ -1170,7 +1175,9 @@ def stage_failures(pkg: dict) -> list:
     table, each document must carry the table, and the readiness rows
     (campaign preflight `stage_rows`) must pass. Without a stage: no
     document may carry one and no stage variable may be printed."""
-    bad = []
+    # validate() always calls this check, including for unstaged sets.
+    bad = [("open_experiment", key, X.EXPERIMENT_REFUSAL)
+           for key in X.blocked_open_experiments(pkg)]
     docs = {k: json.loads(pkg[k]) for k in STAGE.AUTHORIZING_DOCS}
     if STAGE_TABLE is None:
         if pkg.get(STAGE.ENV) is not None:
@@ -1234,6 +1241,8 @@ def stage_failures(pkg: dict) -> list:
                           _WWS.OPEN_QTY_ENV: pkg.get(_WWS.OPEN_QTY_ENV) or ""})
         if not isinstance(_c, dict) or D(str(_c.get("max_imbalance_shares"))) < D(st["contracts"]):
             bad.append(("stage", "L5_BTC5M_WINWIN_SEED_PARAMS", "MAX_IMBALANCE_BELOW_STAGE_CONTRACTS"))
+    if X.blocked_open_experiments(pkg):
+        return bad  # never construct an arm set from rejected inputs
     arm = arm_set(pkg, {})
     if D(arm["L5_BTC5M_STRADDLE_MAX_SIDE_USD"]) != D(st["side_usd"]):
         bad.append(("stage", "L5_BTC5M_STRADDLE_MAX_SIDE_USD", "NOT_THE_STAGE_SIDE"))

@@ -1,5 +1,7 @@
 """Crash after saving the recovery acknowledgement, before attempt tagging."""
 import pytest
+
+from tests.l5_btc5m_research_session import research_session  # noqa: F401
 from src import l5_btc5m_execution as X
 from tests import test_l5_btc5m_integrated_prod as IP
 from tests.test_l5_btc5m_integrated_prod import clean  # noqa: F401

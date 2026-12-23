@@ -7,6 +7,8 @@ from decimal import Decimal as D
 
 import pytest
 
+from tests.l5_btc5m_research_session import research_session  # noqa: F401
+
 from src import l5_btc5m_execution as X
 from tests import test_l5_btc5m_winwin_live_fix2 as F
 from tests.test_l5_btc5m_r10_admission import A, LANE

@@ -4148,6 +4148,10 @@ def arm_through_boundary(session: "Session") -> Dict[str, Any]:
     A refusal raises `ArmingRefusal` and the transport stays disarmed."""
     from src import l5_campaign_approval as CA
     from src import pmus_auth as Q1
+    # Recheck before any claim even if the readiness snapshot was clean.
+    blocked = X.blocked_open_experiments(os.environ)
+    if blocked:
+        raise AUTH.ArmingRefusal(X.EXPERIMENT_REFUSAL, {"keys": list(blocked)})
     market = session.market
     h = session.halt_fn()
     scope = session.approved_scope()
@@ -9156,6 +9160,15 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                      "token for a new campaign id. Then redeploy through "
                      "every gate"),
             "resident": resident_when_disarmed()})
+        if not resident_when_disarmed():
+            return 0
+        _prearm_refused = True
+    # Do not enter persistent ARMED or standby with research switches.
+    _blocked = X.blocked_open_experiments(os.environ)
+    if _blocked and not _prearm_refused:
+        emit("L5_BTC5M_NOT_ARMED", {
+            "reason": X.EXPERIMENT_REFUSAL, "keys": list(_blocked),
+            "latch_written": False, "resident": resident_when_disarmed()})
         if not resident_when_disarmed():
             return 0
         _prearm_refused = True
