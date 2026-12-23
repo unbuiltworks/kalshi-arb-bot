@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 05:45Z) — regression batch complete; nothing staged or armed
+
+- `c77ca1493` (`L5_BTC5M_OPEN_FEE_FIT`, default off, research only): two full runs, both exactly the known 43; default-off parity holds. Switched on with ample loss room, orders are identical to off in all six admission scenarios on the taker and maker-only sets. Not reviewed line by line; not approved for live use.
+- `860a2344d` (fee-aware screen tests): one full run, exactly the known 43.
+- `3f55ca07d` (whole-position parity test fix): target test passes; the same opening-order swap appeared in another untouched parity file in that run. Seen in seven parity files across full runs, never alone. A 30-run loaded loop passed on both the fix and its parent, so it gives no before/after evidence.
+- Process-pool hang: seven occurrences in full runs, none alone. Signed fix `1c1720494` is not in the integrated candidate.
+- **Awaiting owner:** whether to add `1c1720494` and `3f55ca07d` to the integrated candidate `bbbfa850d`; whether the opening-order swap is closed per test file or in the test simulator; whether fee fit enters any future candidate; any live authorization (none exists).
+- Open before any live test: admission 5 of 6 (failed, fail-closed); recovery fills unproven; account headroom not cross-checked against the venue; exact release.
+- No regression runs in progress. Trading service is disarmed on `cccd66662`.
+
 ## Update (2026-12-23 04:55Z) — regressions reported; fee-fit research patch signed; nothing staged or armed
 
 - Integrated research candidate `bbbfa850d`: three full runs, two exact, one with a single unreproduced opening-order intermittent in an untouched test. No deterministic pass → fail. Owner's tests-only fix signed as `3f55ca07d` (child of `bbbfa850d`); regression requested.
