@@ -788,7 +788,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
                                               "window_loss_usd": s1})
     #: explicit and independent: a quantity sets no limit, a limit no quantity
     if wall is not None:
-        extra["L5_BTC5M_SIZE_ALL_LIMITS"] = c({"unmatched_usd": wall,
+        unmatched = STAGE_TABLE["unmatched_usd"] if STAGE_TABLE is not None else wall
+        extra["L5_BTC5M_SIZE_ALL_LIMITS"] = c({"unmatched_usd": unmatched,
                                                "window_loss_usd": wall})
     if open_qty is not None:
         extra["L5_BTC5M_OPEN_QTY"] = str(open_qty)
