@@ -1349,6 +1349,26 @@ def _accum_evidence_fields(order: Any) -> Dict[str, Any]:
         return {}
 
 
+def _reservation_loss_evidence(why, detail, exposure, step_room):
+    """Numeric evidence only. Use the original locked verdict, never reread holds."""
+    if why != "SHARED_RESERVATION:RESERVATION_WOULD_EXCEED_LOSS_ROOM":
+        return {}
+    try:
+        values = {k: detail.get(k) for k in (
+            "worst_case_loss_usd", "other_holds_usd", "loss_cap_usd")}
+        values.update({k: exposure.get(k) for k in (
+            "reservation_fee_usd", "scaled_campaign_loss_budget_usd", "daily_loss_room_usd")})
+        values["step_loss_room_usd"] = step_room
+        clean = {}
+        for key, raw in values.items():
+            value = _dec(raw)
+            if value is not None:
+                clean[key] = str(value)
+        return {"reservation_loss": clean} if clean else {}
+    except Exception:
+        return {}
+
+
 def emit_submit_evidence(outcome: str, doc: Mapping[str, Any],
                          step_id: Any, arm: Any = None) -> None:
     """Print one L5_BTC5M_SUBMIT_EVIDENCE line. Never raises. `arm` (the
@@ -5826,6 +5846,9 @@ class Btc5mExecutor:
                         "qty": str(order.get("qty")),
                         "post_only": order.get("post_only"),
                         "refusal": why,
+                        **_reservation_loss_evidence(
+                            why, more.get("detail"), report.get("exposure", {}),
+                            getattr(self, "_step_loss_room", None)),
                         **_accum_evidence_fields(order)},
                         getattr(self, "_step_id", None),
                         getattr(self, "_accum_arm", None))
