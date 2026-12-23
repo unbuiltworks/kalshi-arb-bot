@@ -29,6 +29,8 @@ def watchdog_exempts(doc, now):
 
 @pytest.fixture
 def eng(tmp_path, monkeypatch):
+    # Give this fake account its own registry, including the closing grace cache.
+    monkeypatch.setattr(M, "_REGISTRY_SEEN", {})
     monkeypatch.setattr(R, "ON", True)
     monkeypatch.setattr(M, "TOTAL_CAP", D("20"))
     monkeypatch.setenv(M.ENABLED_ENV, "YES")

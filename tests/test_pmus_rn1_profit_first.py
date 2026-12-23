@@ -676,6 +676,8 @@ def test_a_drill_holds_the_loop_still_and_the_watchdog_sees_it(
     """Inside the window the loop neither acts nor reports progress, the
     registry says so, and it still claims the resting orders -- which is
     what lets the watchdog cancel them."""
+    # Give this fake account its own registry, including the closing grace cache.
+    monkeypatch.setattr(M, "_REGISTRY_SEEN", {})
     e, v = eng
     e.b.m("aec-x")
     e.step_market("aec-x")
