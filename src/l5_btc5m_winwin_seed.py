@@ -1526,6 +1526,18 @@ def lot_complement(*, want, qty, own, book, cfg, fee, open_lots, fits, ceiling, 
     (every outstanding order [(side, q_left, px, fee)]), `wpr` and `slots_free` are passed only with the
     whole-position rebalance switch on; without them the behaviour is exactly the earlier one."""
     tr = {"on": True, "ceiling": str(ceiling)}
+    # The controller already chose a live maker at its real remainder.
+    # A later lot-price improvement must not undo that decision on this
+    # same tick. Recheck the final ladder, including other resting risk.
+    for w in want:
+        if w.get("payoff_dwell") is not True or w.get("kind") not in LOT_COMPLEMENT_KINDS:
+            continue
+        s, q, px = w["side"], w["qty"], w["price"]
+        other = DOWN if s == UP else UP
+        if (w.get("post_only") is True and ZERO < q <= qty[other] - qty[s]
+                and [(sd, rem, p) for sd, rem, p in (own or []) if sd == s] == [(s, q, px)]
+                and ZERO < px <= (bid_of(s, book) or ZERO) and fits(want)):
+            return want, dict(tr, why="KEEP_PAYOFF_DWELL", side=s, price=str(px), qty=str(q))
     if wpr and cost is not None and pending is not None:
         got = _wpr_lot_complement(want=want, qty=qty, cost=cost, pending=pending, book=book, cfg=cfg, fee=fee,
                                   open_lots=open_lots, fits=fits, ceiling=ceiling, slots_free=slots_free)

@@ -668,6 +668,18 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
                 #: COMPLETION PAYOFF (default OFF): priced on the whole-inventory settlement payoff, so it is
                 #: not withdrawn on the directional edge of the single order
                 d_["decision"] = "HOLD_PAYOFF_COMPLETION"
+                # Carry the existing maker hold through lot repricing only
+                # for an established, profitable position. Never infer a
+                # hold from a missing age, a different size or another side.
+                cp = btr.get("completion_payoff") or {}
+                age = WW._d((own_age or {}).get(s_))
+                if (cp.get("why") == "KEEP_DWELL" and cp.get("side") == s_
+                        and pk["payoff_completion"] == "ACCUMULATION" and pk["src"] == "BASE"
+                        and WW._d(cp.get("price")) == rp and WW._d(cp.get("qty")) == rq == pk["qty"]
+                        and age is not None and ZERO <= age < WW.completion_payoff_dwell()
+                        and WW.opening_established(qty, cfg) and WW.floor(qty, cost) > ZERO
+                        and t < cfg["last_add_s"] and WW.phase_of(t, cfg) in (WW.EARLY, WW.MIDDLE)):
+                    pk["payoff_dwell"] = True
                 continue
             if keeping and hv is not None and hv < -dcfg["min_improve_usd"] and _kvr \
                     and pk.get("src") == "BASE" and not pk.get("hysteresis") and rq <= pk["qty"] \
@@ -750,6 +762,7 @@ def engine(*, qty, cost, pending, fills, book, t_in_window_s, cfg, dcfg, limits=
             tr["why"] = "OK" if ss else "HOLD"
             return [{"side": o["side"], "price": o["price"], "qty": o["qty"], "post_only": True,
                      "kind": o["kind"], "state": o.get("state", "C6_ENGINE"), "phase": o.get("phase", "C6"),
+                     **({"payoff_dwell": True} if o.get("payoff_dwell") else {}),
                      **({"position_bid": True} if o.get("position_bid") else {}),
                      **({"build_clip": True} if o.get("build") else {}),
                      "class": o.get("class", o["src"]), "ev": None if o["ev"] is None else str(o["ev"])}
