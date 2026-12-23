@@ -5884,11 +5884,12 @@ class Venue:
                 "open": is_open, "state": state, "t": order_time(o)}
 
     def place(self, slug: str, side: str, px: D, qty: D, stage: str,
-              post_only: bool = True, action: str = "BUY") -> str:
+              post_only: bool = True, action: str = "BUY",
+              before_post: Optional[Callable[[], Optional[str]]] = None) -> str:
         if action != "BUY" or stage == "edge_taker_open":
             # PMUS_EDGE_TAKER's two legs (BUY entry, SELL exit): always
             # previewed, never batched, immediate-or-cancel
-            self.last_order_post = OrderPostWatch(self.t)
+            self.last_order_post = OrderPostWatch(self.t, before_post)
             return self.micro.place_limit_buy(
                 self.last_order_post, slug, side, px, qty, stage,
                 post_only=False, action=action)
@@ -5902,7 +5903,7 @@ class Venue:
             # holds a normal order
             with b.safety(max_wait_s=getattr(b, "normal_wait_s", 3.0)):
                 return self._place(slug, side, px, qty, stage, post_only)
-        return self._place(slug, side, px, qty, stage, post_only)
+        return self._place(slug, side, px, qty, stage, post_only, before_post)
 
     def place_tokens(self) -> int:
         """Signed requests one placement makes inside its budget
@@ -5965,11 +5966,12 @@ class Venue:
             stage, why, oid))
 
     def _place(self, slug: str, side: str, px: D, qty: D, stage: str,
-               post_only: bool = True) -> str:
+               post_only: bool = True,
+               before_post: Optional[Callable[[], Optional[str]]] = None) -> str:
         gt = order_good_till()
         # records whether the order itself was handed to the venue, so a
         # failure BEFORE that point is known to have left nothing behind
-        t = self.last_order_post = OrderPostWatch(self.t)
+        t = self.last_order_post = OrderPostWatch(self.t, before_post)
         if SKIP_PREVIEW and post_only and \
                 not getattr(self, "_preview_required", False):
             return self._place_no_preview(t, slug, side, px, qty, stage, gt)
@@ -6002,18 +6004,27 @@ class Venue:
         return last                # still open after ~1.2s: caller sees open
 
 
+class RewardBidRefused(Exception):
+    """Local rejection before dispatching an order to the signed transport."""
+
+
 class OrderPostWatch:
     """Pass-through for the signed transport that notes when the ORDER
     itself (POST /v1/orders) is handed on. Everything before that -- the
     venue's preview, the local post-only check -- sends no order."""
 
-    def __init__(self, inner: Any):
+    def __init__(self, inner: Any, before_post: Optional[Callable] = None):
         self._inner = inner
+        self.before_post = before_post
         self.attempted = False
 
     def request(self, method: str, path: str, *a: Any, **kw: Any) -> Any:
         if str(method).upper() == "POST" and \
                 str(path).split("?", 1)[0].rstrip("/") == "/v1/orders":
+            if self.before_post is not None:
+                why = self.before_post()
+                if why:
+                    raise RewardBidRefused(why)
             self.attempted = True
         return self._inner.request(method, path, *a, **kw)
 
@@ -6543,6 +6554,11 @@ class Engine:
             pm = R.build_program_map(found)
             for s in stale:
                 self._prog[s] = (now, pm.get(s))
+                # A newer active-market read can revoke the slower slate
+                # cache. Do not renew its lifetime or mix clock domains.
+                disc = getattr(self, "_rl_disc", None) if RL.ON else None
+                if disc is not None and s in disc.seen:
+                    disc.prog[s] = pm.get(s)
             log("reward_discovery", queried=len(stale), rewarded=len(pm),
                 requests=diag["requests"], errors=diag["errors"][:3],
                 label=R.LABEL)
@@ -6624,22 +6640,60 @@ class Engine:
         except Exception:                                 # noqa: BLE001
             return False
 
+    @staticmethod
+    def _rl_openings(mk: Mapping[str, Any]) -> list:
+        return [(oid, o) for oid, o in mk["orders"].items()
+                if o.get("open") and o.get("action") != "SELL"
+                and not is_completion_stage(o.get("stage"))]
+
+    def rl_period(self, slug: str) -> Optional[dict]:
+        """A cached paying period for selection, or the held tag's own period.
+
+        No gateway request in the order path. An absent discovery cache on
+        restart cannot be replaced by persisted estimates.
+        """
+        disc = getattr(self, "_rl_disc", None)
+        if disc is None or not reward_allowed(slug) or not RL.is_reward_led_league(slug):
+            return None
+        try:
+            per = disc.current_period(slug, self.event_live(slug))
+            tag = (self.b.d["markets"].get(slug) or {}).get("reward_led")
+            if tag and (not per or any(tag.get(k) != per[k]
+                                       for k in ("programId", "period", "start"))):
+                return None
+            return per
+        except Exception:
+            return None
+
+    def rl_period_block(self, slug: str) -> Optional[str]:
+        if RL.ON and self.rl_is(slug) and not self.rl_period(slug):
+            return "reward_led_period_unverified"
+        return None
+
+    def _rl_cached_score(self, slug: str, per: Mapping[str, Any]) -> Optional[dict]:
+        """The book read budget and ranking must agree on cache hits."""
+        hit = self.__dict__.get("_rl_scores", {}).get(slug)
+        if (hit and len(hit) == 4 and 0 <= time.monotonic() - hit[0] < RL.SCORE_TTL_S
+                and hit[2] == per and hit[3] == self.event_live(slug)):
+            return hit[1]
+        return None
+
     def rl_score(self, slug: str, per: Mapping[str, Any]) -> Dict[str, Any]:
         """Re-estimated NOW from the current public book (competing depth);
         cached RL.SCORE_TTL_S."""
         cache = self.__dict__.setdefault("_rl_scores", {})
-        hit = cache.get(slug)
+        hit = self._rl_cached_score(slug, per)
+        if hit is not None:
+            return hit
         now = time.monotonic()
-        if hit and now - hit[0] < RL.SCORE_TTL_S:
-            return hit[1]
         spec = self.v.spec(slug)
         if not spec:
             return {"why": "no_spec"}
         book = (self._reward_get()(f"/v1/markets/{slug}/book") or {}
                 ).get("marketData") or {}
-        sc = RL.score(book, per, RL.QTY, float(spec["tick"]),
-                      self.event_live(slug))
-        cache[slug] = (now, sc)
+        live = self.event_live(slug)
+        sc = RL.score(book, per, RL.QTY, float(spec["tick"]), live)
+        cache[slug] = (now, sc, dict(per), live)
         return sc
 
     def rl_qualify(self, slug: str, per: Mapping[str, Any]
@@ -6719,22 +6773,16 @@ class Engine:
         if key != getattr(self, "_rl_cov_logged", None):
             self._rl_cov_logged = key
             log("REWARD_LED_DISCOVERY", **cov, step=st, label=RL.LABEL)
-        from src import pmus_sports_rewards as R
         pers: Dict[str, Any] = {}
         for s in sorted(disc.universe):
-            if not RL.is_reward_led_league(s) or not reward_allowed(s):
-                continue
-            prog = disc.prog.get(s)
-            if not prog:
-                continue
-            per = R.paying_period(prog, now, event_live=self.event_live(s))
+            per = self.rl_period(s)
             if per:
                 pers[s] = per
         # rotate away: a held reward-led market whose fresh estimate is no
         # longer acceptable frees its capital after RL.ROTATE_S
         for s in self.rl_active():
             mk = self.b.m(s)
-            per = pers.get(s) or mk.get("reward")
+            per = pers.get(s)
             q = self.rl_qualify(s, per) if per else {"why": "no_paying_period"}
             if "why" not in q:
                 mk.pop("rl_bad_since", None)
@@ -6742,15 +6790,13 @@ class Engine:
             since = float(mk.setdefault("rl_bad_since", now))
             if now - since < RL.ROTATE_S:
                 continue
-            opn = [(oid, o) for oid, o in mk["orders"].items()
-                   if o.get("open") and not is_completion_stage(
-                       o.get("stage"))]
+            opn = self._rl_openings(mk)
             if opn:
                 self._cancel_legs(s, opn)
             flat = D(str(mk["pos"]["YES"])) == 0 and \
                 D(str(mk["pos"]["NO"])) == 0
-            if flat and not any(o.get("open")
-                                for o in mk["orders"].values()):
+            if flat and not self.reserved_orders(s) and not any(
+                    o.get("open") for o in mk["orders"].values()):
                 mk["done"] = True
                 mk["released_flat"] = now
                 # the live tag goes (reward_led_tags keep it for the
@@ -6771,7 +6817,6 @@ class Engine:
         # league's markets first, so their books are read first too
         cands.sort(key=lambda s: (RL.league_rank(s),
                                   -pers[s]["pool_rate_usd_s"], s))
-        cache = self.__dict__.setdefault("_rl_scores", {})
         fresh_left = RL.BOOKS_PER_CYCLE
         ranked = []
         rejected: Dict[str, int] = {}
@@ -6785,8 +6830,7 @@ class Engine:
                     self.fair_quarantine_block(s) else "no_independent_fair"
                 rejected[w_] = rejected.get(w_, 0) + 1
                 continue
-            hit = cache.get(s)
-            if not (hit and time.monotonic() - hit[0] < RL.SCORE_TTL_S):
+            if self._rl_cached_score(s, pers[s]) is None:
                 if fresh_left <= 0:
                     continue
                 fresh_left -= 1
@@ -6826,6 +6870,8 @@ class Engine:
             n_rl = len(self.rl_active())
             if n_rl >= RL.MARKETS:
                 break
+            if self.rl_period(s) != pers[s]:
+                continue
             reserved = n_rl < RL.RESERVE
             if self.full():
                 if not reserved:
@@ -6843,6 +6889,8 @@ class Engine:
                               if x not in held), default=0.0)
                 if -ns <= best_t:
                     continue
+            if self.rl_period(s) != pers[s]:
+                continue
             if self._try_select(s, acct, pers[s]):
                 mk = self.b.m(s)
                 tg = RL.tag(s, pers[s], q, now)
@@ -7123,8 +7171,11 @@ class Engine:
         independent fair. No fair = no quote. Reward never enters."""
         if not (RL.ON and self.rl_is(slug)):
             return None
+        block = self.rl_period_block(slug)
+        if block:
+            return block
         ev = RL.side_ev(self.rl_band(slug), side, px, qty)
-        if ev is None:
+        if ev is None or not ev.is_finite():
             return "reward_led_no_fair"
         if ev < 0:
             return "reward_led_trading_ev_negative:%s" % ev.quantize(
@@ -7900,38 +7951,76 @@ class Engine:
         Engine._hs_risk_dirty(self, "fill")
         mk = self.b.m(slug)
         o = mk["orders"][oid]
-        new = st["qty"] - D(o.get("filled", "0"))
-        if new > 0 and st["px"] is not None and o.get("action") == "SELL":
+        # Venue.status_from returns cumulative quantity and the average
+        # price of ALL fills in outcome units. Work from the difference
+        # of notionals. Only analytics need a price for the new slice.
+        try:
+            had = D(str(o.get("filled", "0")))
+            filled = D(str(st["qty"]))
+            if not (had.is_finite() and filled.is_finite() and 0 <= had <= filled):
+                raise ValueError
+            if not filled:
+                return
+            if side not in ("YES", "NO") or o.get("side") != side:
+                raise ValueError
+            if o.get("qty") is not None:
+                ordered = D(str(o["qty"]))
+                if not ordered.is_finite() or filled > ordered:
+                    raise ValueError
+            avg = D(str(st["px"]))
+            if not avg.is_finite() or not 0 < avg < 1:
+                raise ValueError
+            total = filled * avg
+            if o.get("fill_cost") is not None:
+                prior = D(str(o["fill_cost"]))
+            elif not had:
+                prior = D(0)
+            else:
+                # A legacy partial has no individual basis. The limit
+                # only identifies that basis if the new average equals it.
+                if avg != D(str(o["px"])):
+                    raise ValueError
+                prior = had * avg
+            if not prior.is_finite() or not 0 <= prior <= had:
+                raise ValueError
+            new, change = filled - had, total - prior
+            if not new and not change:
+                return
+            if not 0 < change < new:
+                raise ValueError
+            if o.get("action") == "SELL":
+                held = D(str(mk["pos"][side]))
+                if not held.is_finite() or new > held:
+                    raise ValueError
+            slice_px = change / new
+        except (KeyError, TypeError, ArithmeticError, ValueError) as exc:
+            self.latch("unverified_cumulative_fill", slug=slug, order_id=oid)
+            # Callers must not mark this order terminal on bad evidence.
+            raise ValueError("unverified_cumulative_fill") from exc
+        if o.get("action") == "SELL":
             # PMUS_EDGE_TAKER exit: a SELL reduces the held side; its
             # proceeds come off the side's cost, so cost - pos x payout
             # stays the market's true worst case (a closed position keeps
             # its realised loss as cost, or a gain as negative cost)
             mk["pos"][side] = str(D(mk["pos"][side]) - new)
-            mk["cost"][side] = str(D(mk["cost"][side]) - new * st["px"])
-            o["fill_cost"] = str(D(str(o.get("fill_cost") or 0)) +
-                                 new * st["px"])
-            o["filled"] = str(st["qty"])
+            mk["cost"][side] = str(D(mk["cost"][side]) - change)
+            o["fill_cost"] = str(total)
+            o["filled"] = str(filled)
             mk.setdefault("last_fill_t", {})[side] = time.time()
-            log("FILL", slug=slug, side=side, px=st["px"], qty=new,
+            log("FILL", slug=slug, side=side, px=slice_px, qty=new,
                 order_id=oid, pos=mk["pos"], action="SELL",
                 label="venue-reported SELL fill (position reduced); "
                       "realized only after settlement reconciliation")
-        elif new > 0 and st["px"] is not None:
+        else:
             mk["pos"][side] = str(D(mk["pos"][side]) + new)
-            mk["cost"][side] = str(D(mk["cost"][side]) + new * st["px"])
-            # PER-ORDER COST, for the ownership feed (`fills_doc`). An order
-            # that already held fills from before this field existed starts
-            # from its limit price for that earlier quantity.
-            _had = D(o.get("filled", "0"))
-            _base = (D(str(o["fill_cost"])) if o.get("fill_cost") is not None
-                     else _had * D(str(o["px"])))
-            o["fill_cost"] = str(_base + new * st["px"])
-            o["filled"] = str(st["qty"])
-            self._markout_open(slug, mk, side, oid, st["px"], new,
+            mk["cost"][side] = str(D(mk["cost"][side]) + change)
+            o["fill_cost"] = str(total)
+            o["filled"] = str(filled)
+            self._markout_open(slug, mk, side, oid, slice_px, new,
                                st.get("t"), o.get("stage"))
             mk.setdefault("last_fill_t", {})[side] = time.time()
             if CR.is_crypto_market(slug, mk):
-                CR.record_fill(mk, side, st["px"], new, mk.get("crypto_mid"),
+                CR.record_fill(mk, side, slice_px, new, mk.get("crypto_mid"),
                                time.time())
                 # adaptive inventory: a fill is evidence the price is
                 # moving -- no new opening here until the cool-down ends
@@ -7947,7 +8036,7 @@ class Engine:
             if o.get("phase"):
                 self._phase_count(mk, o["phase"], "fills", 1)
                 self._phase_count(mk, o["phase"], "filled_contracts", new)
-            log("FILL", slug=slug, side=side, px=st["px"], qty=new,
+            log("FILL", slug=slug, side=side, px=slice_px, qty=new,
                 order_id=oid, pos=mk["pos"], seen_late_s=late,
                 phase=o.get("phase"),
                 label="venue-reported fill; not realized until settlement",
@@ -10287,13 +10376,32 @@ class Engine:
                               else "opening", slug,
                               n=getattr(self.v, "place_tokens",
                                         lambda: 2)()):
-                oid = (self.v.place(slug, side, px, qty, stage) if post_only
+                # Spec refresh, durability and pacing may cross a period end.
+                kwargs = {}
+                if (RL.ON and self.rl_is(slug) and not sell
+                        and not is_completion_stage(stage)):
+                    def recheck():
+                        return self.rl_gate(slug, side, px, qty)
+                    why = recheck()
+                    if why:
+                        self.release_reservation(rid)
+                        self.b.save()
+                        log("ORDER_NOT_SENT", slug=slug, side=side, stage=stage, why=why)
+                        return
+                    if isinstance(self.v, Venue):
+                        kwargs["before_post"] = recheck
+                oid = (self.v.place(slug, side, px, qty, stage, **kwargs) if post_only
                        else self.v.place(slug, side, px, qty, stage,
-                                         post_only=False) if not sell
+                                         post_only=False, **kwargs) if not sell
                        else self.v.place(slug, side, px, qty, stage,
                                          post_only=False, action="SELL"))
         except BaseException as exc:
             why = send_never_left(self.v, exc)
+            if isinstance(exc, RewardBidRefused) and why:
+                self.release_reservation(rid)
+                self.b.save()
+                log("ORDER_NOT_SENT", slug=slug, side=side, stage=stage, why=str(exc))
+                return
             if type(exc).__name__ == "RejectedNoFill":
                 self.release_reservation(rid)    # the venue said no
             elif why:
@@ -14513,6 +14621,8 @@ class Engine:
             new_block = "late:" + str(late)
         if not new_block and self.scope_block(slug):
             new_block = self.scope_block(slug)
+        if not new_block and RL.ON:
+            new_block = self.rl_period_block(slug)
         if not new_block and OPEN_EV_GATE and not self.open_gate(slug)["allow"]:
             new_block = "open_ev_gate"
         if not new_block and self.ws is not None and \
@@ -15132,6 +15242,13 @@ class Engine:
             if not o.get("open"):
                 continue
             left = D(o["qty"]) - D(o.get("filled") or "0")
+            # A stale opening may match the next target or be kept during
+            # cooldown. Re-evaluate the actual resting bid before either.
+            if (RL.ON and not is_completion_stage(o.get("stage"))
+                    and o.get("action") != "SELL"
+                    and self.rl_gate(slug, o["side"], D(o["px"]), left)):
+                stale.append((oid, o))
+                continue
             if o["side"] in cooling and \
                     not is_completion_stage(o.get("stage")) and \
                     not o.pop("_hold_drop", False):
@@ -22433,6 +22550,14 @@ class Engine:
                           "orders; position rides to settlement")
             self.b.save()
             return
+        if RL.ON and self.rl_period_block(slug):
+            # A missing book must not leave withdrawn opening bids resting.
+            # Reconcile by exact ID before acting on the new position.
+            stale = self._rl_openings(mk)
+            if stale:
+                self._cancel_legs(slug, stale)
+                self.b.save()
+                return
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug)
         if FAIR_QUARANTINE:

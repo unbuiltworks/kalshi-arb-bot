@@ -325,6 +325,29 @@ def flush(engine: Any, log: Any) -> int:
         kind = "completion" if all(_is_completion(c["stage"])
                                    for c in sent) else "opening"
         with lane(getattr(v, "t", None), kind, sent[0]["slug"]):
+            # Filter again after durability, preserving child/ack order.
+            # Each retry removes at least one child. Never POST between
+            # saving a changed reservation set and rechecking the lease.
+            while True:
+                keep = []
+                for body, c in zip(bodies, sent):
+                    why = (None if _is_completion(c["stage"]) else
+                           engine.rl_gate(c["slug"], c["side"], c["px"], c["qty"]))
+                    if why:
+                        engine.release_reservation(c["rid"])
+                        log("ORDER_NOT_SENT", slug=c["slug"], side=c["side"],
+                            stage=c["stage"], why=why)
+                    else:
+                        keep.append((body, c))
+                if len(keep) == len(sent):
+                    break
+                sent = [c for _, c in keep]
+                bodies = [b for b, _ in keep]
+                engine.b.save()
+                if not sent:
+                    return 0
+                if ls is not None and not _lease_confirms(ls):
+                    raise BatchRefused("writer_lease_not_confirmed_pre_send")
             ids = create_many(v.t, bodies)
     except BatchRefused as exc:
         for c in sent:

@@ -148,10 +148,12 @@ def book_settled(markets: Mapping[str, Mapping[str, Any]],
         if since is not None and _first_order_t(mk) < since:
             continue
         y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
-        if y == 0 and n == 0:
+        # A completed SELL reduces the position and subtracts sale
+        # proceeds from cost. Flat inventory can still have realized cash.
+        cost = D(mk["cost"]["YES"]) + D(mk["cost"]["NO"])
+        if y == 0 and n == 0 and cost == 0:
             continue
-        pnl = y * D(px) + n * (D(1) - D(px)) - D(mk["cost"]["YES"]) \
-            - D(mk["cost"]["NO"])
+        pnl = y * D(px) + n * (D(1) - D(px)) - cost
         per[slug] = pnl
         tot += pnl
     worst = min(per.items(), key=lambda kv: kv[1]) if per else None

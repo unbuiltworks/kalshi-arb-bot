@@ -49,8 +49,8 @@ separately, never mixed:
   fees / rebates          ours only; rebates never netted into P&L
 
 `venue_net` (slug -> signed venue position) makes the netting a checked
-fact rather than an assumption: an unresolved market whose venue position
-is not |YES - NO| is `position_unconfirmed` and fails closed like
+fact rather than an assumption: an unresolved market whose signed venue
+position differs from YES - NO is `position_unconfirmed` and fails closed like
 unreconciled fills.
 
 Labels: realized = paired cash + settled residuals. Nothing here places,
@@ -169,7 +169,7 @@ def venue_side(rows: Iterable[Mapping[str, Any]], slugs) -> Dict[str, Any]:
             continue
         m["trades"] += 1
         q = _d(tr.get("qtyDecimal"))
-        if q is None:
+        if q is None or not q.is_finite() or q == 0:
             m["qty_unreadable"] += 1
         else:
             m["qty"] += abs(q)
@@ -214,22 +214,31 @@ def market_result(mk: Mapping[str, Any], v: Optional[Mapping[str, Any]],
     if v["qty_unreadable"] or abs(book_qty - v["qty"]) > _TOL:
         out["status"] = "fills_unconfirmed"
         return out
-    if book_qty == 0:
-        out["status"] = "no_fills"
+    # Missing slug on a complete walk means flat. An explicit unreadable
+    # row is never evidence of zero. Check the sign even before no_fills.
+    if not v["resolved"] and check_position and (
+            venue_net is None or not venue_net.is_finite()
+            or (venue_net < 0 < y - n) or (venue_net > 0 > y - n)
+            or abs(venue_net - (y - n)) > _TOL):
+        out.update(status="position_unconfirmed",
+                   venue_net=str(venue_net) if venue_net is not None else None)
         return out
     px = mk.get("settle_px")
+    # A SELL can leave a debit or credit on an emptied side. Pair cash
+    # and residual average cost both exclude that amount. Aggregate trade
+    # quantity does not identify the proceeds. Refuse a partial result.
+    if (not v["resolved"] or px is None) and (
+            (y == 0 and cy != 0) or (n == 0 and cn != 0)):
+        out.update(status="fills_unconfirmed", why="closed_side_cash_unresolved")
+        return out
+    if book_qty == 0:
+        out["status"] = "fills_unconfirmed" if any((y, n, cy, cn)) else "no_fills"
+        return out
     pair_edge = matched * (1 - cy / y - cn / n) if matched > 0 else D(0)
     # cash basis: completed pairs are paid by the venue at pairing
     paired_cash = pair_edge - v["charged"]
     out.update(matched=str(matched), pair_edge=str(pair_edge),
                realized_pair_cash=str(paired_cash))
-    if not v["resolved"] and check_position and \
-            abs(abs(venue_net or D(0)) - res_q) > _TOL:
-        # the venue does not hold what the book says is unpaired: the
-        # netting (and so the realized cash) is not proven for this market
-        out.update(status="position_unconfirmed",
-                   venue_net=str(venue_net or D(0)))
-        return out
     if not v["resolved"] or px is None:
         # the unpaired leg is not realized yet: its WORST settled outcome
         # counts toward the campaign stop (owner 2026-11-21: never
@@ -288,8 +297,10 @@ def meter(markets: Mapping[str, Mapping[str, Any]],
     slugs = pilot_slugs(markets, since, stages)
     vs = venue_side(rows, slugs)
     chk = venue_net is not None
+    if chk and not isinstance(venue_net, Mapping):
+        raise ValueError("venue_net must map market slugs to signed positions")
     per = {s: market_result(markets[s], vs.get(s),
-                            _d((venue_net or {}).get(s)), chk)
+                            _d((venue_net or {}).get(s, 0)), chk)
            for s in slugs}
     tot = {k: D(0) for k in ("net", "gross", "pair_edge", "residual",
                              "fees_charged", "rebates_credited")}

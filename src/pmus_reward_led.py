@@ -35,6 +35,7 @@ WHAT (all THEORETICAL; reward is never booked as realized):
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import time
@@ -212,6 +213,39 @@ class Discovery:
         self.stats["last_step"] = now
         return {"queried": len(want), "requests": diag["requests"],
                 "rewarded": len(pm), "errors": diag["errors"][:3]}
+
+    def current_period(self, slug: str, live: bool) -> Optional[dict]:
+        """Check a discovery result without fetching or renewing its age.
+
+        The persisted book tag describes which period earned our selection.
+        Only a fresh, active venue period can support another bid.
+        """
+        from src import pmus_sports_rewards as R
+        try:
+            now = self.clock()
+            age = now - self.seen[slug]
+            prog = self.prog[slug]
+            if not (prog and 0 <= age <= self.refresh_s < math.inf):
+                return None
+            if prog.get("instrumentState") not in (None, "INSTRUMENT_STATE_OPEN"):
+                return None
+            valid = []
+            for p in prog["periods"]:
+                pid = p.get("programId")
+                if (not isinstance(pid, str) or not pid.strip()
+                        or p.get("status") != "active" or p.get("unknown_terms")
+                        or R._ts(p.get("start")) is None
+                        or (p.get("end") is not None and R._ts(p["end"]) is None)
+                        or not 0 < p["pool"] < math.inf
+                        or not 0 < p["target"] < math.inf
+                        or not 0 <= p["df"] <= 1
+                        or (p.get("maxSpread_raw") is not None
+                            and not p.get("maxSpread"))):
+                    continue
+                valid.append(p)
+            return R.paying_period(dict(prog, periods=valid), now, event_live=live)
+        except (KeyError, TypeError, ValueError, AttributeError, ArithmeticError, OSError):
+            return None
 
     def coverage(self) -> Dict[str, Any]:
         now = self.clock()
