@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 20:50Z) — opening repair signed and regressed; package ready for 21:45Z; NOT approved
+
+- **Commit:** `f15a991ade15d4835b6cd0dc5b034f9fba72910b` (owner patch from #251 comment 8007376028, applied unmodified on `cb344fcba`; signed, verified).
+- **Regression:** 31,683 passed; the same 43 failing/error IDs as the parent; 87 new tests pass. Details: #251 comment 8008304179.
+- **Admission:** PASS with `L5_BTC5M_OPEN_FAST_PAIR` and `L5_BTC5M_OPEN_REJECT_RETRY` ON (digest `57db0773…badc648`); OFF digest unchanged (`c31ce930…da28c49`).
+- **Speed:** local 417 → 268 ms; estimated live pair preparation about 5.1 s against 6.2 s measured. Remaining: 1.6 s before the first leg, sequential reservations, full 11.5 MB ledger rewrite per save, retry cap of 3 per window.
+- **Approval item (owner, exact SHA):** disarmed staging and conditional arming of `f15a991ad` for 21:45/21:50/21:55Z, expiry 22:00Z, limits unchanged, including one latch clear if the watchdog restart latches the lane. Needed by about 21:10Z or the package is rebuilt for a later slot.
+- **State:** production disarmed on `cb344fcba`, 0 open orders.
+
 ## Update (2026-12-23 19:18Z) — Package 1 finished: 2 orders, 0 fills, lane DISARMED
 
 - **Result:** windows 19:00/19:05/19:10Z on `cb344fcba0cd63776b43899e233cea3e9df8e2c8`: two orders sent (window 3 only), no fills, no exposure, fees 0, nothing to settle. Campaign loss used $0.00 of $0.50.
