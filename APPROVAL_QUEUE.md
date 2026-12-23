@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 17:22Z) — B0K candidate moved to cb344fcba; awaiting owner
+
+- **Owner (chat):** integrate the retention and order-read evidence patch, regress, repeat exact B0K admission; earliest three-window test today; remain disarmed.
+- **Signed:** `cb344fcba0cd63776b43899e233cea3e9df8e2c8` on `f358ea2b2` (owner patch unchanged; GitHub-verified).
+- **Full regression exact:** 31,596 / 29 / 14 against 31,565 / 29 / 14; 33 new tests pass, two replaced; known 43 unchanged.
+- **B0K digest** `c31ce930f82d9f68a5bcee189312500ab10bef07f7369e7a780157434da28c49`; validation clean; admission 6 of 6 at both headrooms.
+- **Package** rebuilt locally for 18:30–18:45Z (three windows). The f358ea2b2 package is retired. Lead time 45 minutes from approval.
+- **Open:** late-confirmation recovery miss (unchanged); live resting-order readback unverified; fresh preflight and headroom at approval time.
+- Report: #251 comment posted 17:22Z. **No live authorization exists.**
+
 ## Update (2026-12-23 16:50Z) — B0K prepared on f358ea2b2; awaiting owner
 
 - **Owner (chat):** prioritize B0K three-window test on `f358ea2b22f2abec0cb45a3a6fab18473bb0019b`; hold Package A; preparation only.
