@@ -4,7 +4,8 @@ The three switches added on dev/l5-btc5m-completion-priority (exact "ON" each) m
 set to a non-enabling value: the SAME driver as the F1234 / pre-decision parity tests (production runner +
 controller + executor against the maker-hybrid simulated venue, seven scenarios) on (a) this tree with every
 switch unset, (b) non-enabling values, and (c) base 64a31756 via `git archive`, requiring every venue send (minus
-the client order id), every exact-id cancel and every per-step open-order set to be identical. A further run with
+the client order id), every exact-id cancel and every per-step open-order set to be identical.
+Only within a proven concurrent maker pair, express the two venue IDs in proposal order. Never reorder cancels. A further run with
 ALL switches ON checks (SIMULATED) that every send stays inside the sim's caps.
 
 Offline; mechanism only, not venue evidence."""
@@ -72,6 +73,51 @@ def _stale_down_init(mp, sim):
     sim.ex.step = step
 
 
+def _capture_pairs(mp, venue):
+    # The simulator numbers orders in arrival order. simul_send returns
+    # acknowledgements in proposal order, regardless of worker scheduling.
+    original = X.simul_send
+    pairs = []
+
+    def dispatch(sends):
+        start = len(venue.sent)
+        result = original(sends)
+        if len(sends) == 2 and len(venue.sent) == start + 2:
+            batch = venue.sent[start:]
+            if (all(s.get("post_only") is True for s in batch)
+                    and {s["side"] for s in batch} == {"UP", "DOWN"}
+                    and len({s["market"] for s in batch}) == 1):
+                assert len(result) == 2
+                assert all(exc is None for ack, exc in result)
+                pairs.append((start, [ack["order_id"] for ack, exc in result]))
+        return result
+
+    mp.setattr(X, "simul_send", dispatch)
+    return pairs
+
+
+def _trace(venue, pairs, open_sets):
+    # Verify a one-to-one map before relabelling anything. Use the actual
+    # cancel list, with duplicates and the original sequence intact.
+    ids = ["v" + str(i + 1) for i in range(len(venue.sent))]
+    assert set(venue.by_oid) == set(ids)
+    assert all(venue.by_oid[oid] == s for oid, s in zip(ids, venue.sent))
+    order = ids.copy()
+    starts = []
+    for start, proposals in pairs:
+        assert not starts or start >= starts[-1] + 2
+        assert start >= 0 and len(proposals) == 2
+        assert set(proposals) == set(ids[start:start+2])
+        order[start:start+2] = proposals
+        starts.append(start)
+    aliases = dict(zip(order, ids))
+    sends = [{k: v for k, v in venue.by_oid[oid].items() if k != "client_order_id"}
+             for oid in order]
+    return json.loads(json.dumps({"sends": sends, "pairs": starts,
+                                  "cancelled": [aliases[x] for x in venue.cancelled_ids()],
+                                  "open_sets": open_sets}, default=str, sort_keys=True))
+
+
 def run_all(tmp_path, monkeypatch, extra_env=None):
     out = {}
     for name, path, fb, params, fault, completion in SCENARIOS:
@@ -85,10 +131,12 @@ def run_all(tmp_path, monkeypatch, extra_env=None):
                           params=None if params is None else json.dumps(params))
             if fault:
                 _stale_down_init(mp, sim)
+            pairs = _capture_pairs(mp, sim.venue)
             sim.session.run()
-            sends = [{k: v for k, v in s.items() if k != "client_order_id"} for s in sim.venue.sent]
-            out[name] = json.loads(json.dumps({"sends": sends, "cancelled": sim.venue.cancelled_ids(),
-                                               "open_sets": sim.open_sets}, default=str, sort_keys=True))
+            ledger = sim.ex.orders()
+            for oid, intent in sim.venue.by_oid.items():
+                assert ledger[intent["client_order_id"]]["venue_order_id"] == oid
+            out[name] = _trace(sim.venue, pairs, sim.open_sets)
     return out
 
 
@@ -167,3 +215,68 @@ def test_all_on_stays_inside_the_sim_caps(tmp_path, monkeypatch):
         tot_on += len(on[name]["sends"])
         tot_off += len(off[name]["sends"])
     assert tot_on > 0
+
+
+def test_flat_completion_both_worker_orders(tmp_path, monkeypatch):
+    """Replay the cancel-ID swap on the real driver, with both workers."""
+    import threading
+    ns = _driver_ns()
+    ns["SCENARIOS"] = [s for s in ns["SCENARIOS"] if s[0] == "FLAT_COMPLETION"]
+    original = ns["X"].simul_send
+    capture = ns["_trace"]
+    receipts = []
+
+    def observe(venue, pairs, open_sets):
+        receipts.append((venue.cancelled_ids(), [venue.by_oid[i]["side"]
+                                                for i in venue.cancelled_ids()]))
+        return capture(venue, pairs, open_sets)
+
+    ns["_trace"] = observe
+    runs = []
+    for first in (0, 1):
+        with monkeypatch.context() as mp:
+            def ordered(sends):
+                assert len(sends) == 2
+                accepted = threading.Event()
+
+                def wrap(i, submit):
+                    def worker():
+                        if i != first:
+                            assert accepted.wait(5)
+                        try:
+                            return submit()
+                        finally:
+                            accepted.set()
+                    return worker
+
+                return original([wrap(i, f) for i, f in enumerate(sends)])
+
+            mp.setattr(ns["X"], "simul_send", ordered)
+            runs.append(ns["run_all"](tmp_path / str(first), mp))
+    assert receipts == [(["v2", "v1"], ["DOWN", "UP"]),
+                        (["v1", "v2"], ["DOWN", "UP"])]
+    assert runs[0] == runs[1]
+
+
+def test_trace_keeps_exact_cancels_prices_and_serial_order():
+    from types import SimpleNamespace
+    trace = _driver_ns()["_trace"]
+
+    def record(ids=("v2", "v1"), cancel=("v1", "v2"), px=".48", paired=True):
+        rows = [{"side": "DOWN", "price": ".48"}, {"side": "UP", "price": px}]
+        venue = SimpleNamespace(sent=rows, by_oid=dict(zip(["v1","v2"], rows)),
+                                cancelled_ids=lambda: cancel)
+        return trace(venue, [(0, list(ids))] if paired else [], [])
+
+    expected = record()
+    assert expected["cancelled"] == ["v2", "v1"]
+    assert record(cancel=("v2", "v1")) != expected
+    assert record(cancel=("v1", "v1")) != expected
+    assert record(cancel=("v1",)) != expected
+    assert record(px=".49") != expected
+    assert record(paired=False)["sends"] != expected["sends"]
+    assert record(ids=("v1", "v2")) != expected
+    with pytest.raises(AssertionError):
+        record(ids=("v1", "v1"))
+    with pytest.raises(KeyError):
+        record(cancel=("v99",))
