@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 10:55Z) — separate Bosona research line signed; nothing staged or armed
+
+- `c53eb2382` (second integrated research candidate): two full runs, both exactly the known 43.
+- New separate line on `9dc3e7c1d`: tip `4157c7f59e4644d6046d2012305cf1d396e78a0e`, seven owner patches applied unchanged; all four joint checksums match. Local 538 passed. Full regression requested (two runs).
+- That line changes trading code with no switch (observed reserve, ordinary-recovery book age, resting-time hold). Simulated admission on the rebuilt set and the 22 Dec control is unchanged against `9dc3e7c1d`; maker-only stays **5 of 6 (failed)**.
+- The three-window fixture uses two settings (`TAKER_FEE_BOOKING_FLOOR`, `STRADDLE_PAYOFF_SIZING`) that are absent from the rebuilt set, the 22 Dec control and the 14:45Z set.
+- **Awaiting owner:** which line is the candidate (`c53eb2382` or the Bosona line); whether those two settings enter any set; `1c1720494`; any live authorization (none exists).
+
 ## Update (2026-12-23 10:25Z) — regression batch exact; second integrated research candidate assembled; nothing staged or armed
 
 - Regression, all exact against parents: `2dc9c59c8` (two runs), `9dc3e7c1d` (two runs), sports `0e8b8e13c` (same 10 failures as `23c27c89d`), `0ab7cd79e` (one run).
