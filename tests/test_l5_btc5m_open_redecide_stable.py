@@ -59,8 +59,18 @@ def test_all_samples_must_agree(monkeypatch):
 
 @pytest.mark.parametrize("flag", [None, "OFF", "on", " ON", "ON"])
 @pytest.mark.parametrize("up", [True, False])
-def test_flat_reprice_runner_no_immediate_retry(tmp_path, monkeypatch, flag, up):
-    # Production runner/executor, synthetic books. Force an initial abort,
+@pytest.mark.parametrize("early", [False, True])
+def test_flat_reprice_runner_no_immediate_retry(tmp_path, monkeypatch, flag, up, early):
+    monkeypatch.setenv(X.OPEN_PRECLAIM_ENV, "ON" if early else "OFF")
+    claims = []
+    claim = X.AUTH.claim_btc5m_submission
+
+    def track(*args, **kwargs):
+        claims.append(True)
+        return claim(*args, **kwargs)
+
+    monkeypatch.setattr(X.AUTH, "claim_btc5m_submission", track)
+    # Production runner/executor, synthetic books. Force an initial move,
     # then a second move while the executor obtains its replacement book.
     if flag is None:
         monkeypatch.delenv(SW, raising=False)
@@ -77,11 +87,19 @@ def test_flat_reprice_runner_no_immediate_retry(tmp_path, monkeypatch, flag, up)
     sent = [e for e in sc.events if e[0] == "submit" and e[1] == t]
     if flag == "ON":
         assert r["why"] == VETO and not sent and not first.get("placed")
-        assert srr["held"].get(VETO) == 1
+        # The step records either veto. The stale-refusal counter only
+        # sees actual aborts. An early veto has no ticket or ledger row.
+        assert bool(r.get("before_claim")) is early
+        assert len(claims) == (2 if early else 4)  # includes next ordinary pair
+        if early:
+            assert VETO not in srr["held"]
+            assert not first.get("presend_aborted_set")
+        else:
+            assert srr["held"].get(VETO) == 1
         assert not srr["open_redecides"] and not srr["n"]
         assert not any(step.get("stale_recompute") for step in sim.steps())
         assert RD.first_submit(sc)[1] == t + 5  # ordinary decision, no stale retry
-        assert len(RD.aborted(sim)) == 2
+        assert len(RD.aborted(sim)) == (0 if early else 2)
         assert all(row["state"] == X.CANCELLED and not row.get("venue_order_id")
                    and D(row["filled_qty"]) == 0 for row in RD.aborted(sim))
     else:
