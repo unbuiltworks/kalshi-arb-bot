@@ -4216,6 +4216,10 @@ class Btc5mExecutor:
                     # execution price, which a buy never pays above its limit
                     or nums[3] != nums[2] * _booked_fill_price(r, nums[0])):
                 raise ValueError("order row %r is unreadable" % (coid,))
+            if "ww_observed_peak" in r:
+                peak = _dec(r["ww_observed_peak"])
+                if peak is None or peak <= 0 or nums[2] <= 0:
+                    raise ValueError("unreadable observed Win-Win floor")
             if r.get("venue_order_id") is not None and not r["venue_order_id"]:
                 raise ValueError("order row %r has a blank venue id" % (coid,))
             got = booked.setdefault((r["market"], r["side"]), [ZERO, ZERO])
@@ -5186,6 +5190,11 @@ class Btc5mExecutor:
                  if r["state"] == UNCERTAIN]
         if not still:
             self._ledger["halt_kind"] = self._ledger["halted_reason"] = None
+            # An exact-id read can clear the final uncertainty before this
+            # existing halt check runs. Only now is the ledger usable again.
+            for row in self._ledger["orders"].values():
+                if row.get("ww_peak_pending"):
+                    self._note_ww_peak(row)
         else:
             r = self._ledger["orders"][still[0]]
             self._ledger["halted_reason"] = "%s:%s:%s" % (
@@ -5266,6 +5275,7 @@ class Btc5mExecutor:
         # THE VENUE'S OWN COMMISSION ON THIS ORDER, when it states one.
         # Recorded as reported (cumulative per order) and never estimated.
         _fee = _dec(got.get("commissionNotionalTotalCollected"))
+        fee_changed = _fee is not None and _fee >= 0 and _fee != _dec(row.get("venue_fees"))
         if _fee is not None and _fee >= 0:
             _prev = row.get("venue_fees")
             if _prev is not None and _dec(_prev) != _fee:
@@ -5360,7 +5370,23 @@ class Btc5mExecutor:
         else:
             row.pop("venue_fees_terminal", None)
         row.pop("uncertain_reason", None)
+        # A resting bid can fill after a newer order. Preserve the strongest
+        # fee-inclusive floor actually observed, including partial fills. Only
+        # the existing ledger write persists it. No additional venue request.
+        if cum > 0 and (delta > 0 or fee_changed) and self._winwin_two_sided_on():
+            self._note_ww_peak(row)
         return {"ok": True, "terminal": terminal, "filled": delta, "error": None}
+
+    def _note_ww_peak(self, row):
+        if self._ledger.get("halt_kind") == HALT_ORDER:
+            row["ww_peak_pending"] = True
+            return
+        observed = self._profit_lock_state(row["market"])
+        if observed.get("ok"):
+            row.pop("ww_peak_pending", None)
+            floor = min(observed["qty"].values()) - sum(observed["cost"].values())
+            if floor > observed.get("ww_observed_peak", ZERO):
+                row["ww_observed_peak"] = _s(floor)
 
     def _locate(self, coid: str) -> None:
         """Find the venue id of an order whose submit gave none, by OUR
@@ -7707,6 +7733,7 @@ class Btc5mExecutor:
             if any(r.get("state") == UNCERTAIN for r in rows):
                 return no(PL.R_STATE, "ORDER_UNCERTAIN")
             coef = taker_fee_coef_floor() or D("0.11")
+            peak = ZERO
             fills, rq = [], {s_: ZERO for s_ in C.SIDES}
             fee_side = {s_: ZERO for s_ in C.SIDES}
             pending = []
@@ -7714,6 +7741,11 @@ class Btc5mExecutor:
                 side = r.get("side")
                 if side not in C.SIDES:
                     return no(PL.R_STATE, "ROW_SIDE_UNREADABLE")
+                if "ww_observed_peak" in r:
+                    observed = _dec(r["ww_observed_peak"])
+                    if observed is None or observed <= 0:
+                        return no(PL.R_STATE, "OBSERVED_FLOOR_UNREADABLE")
+                    peak = max(peak, observed)
                 q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
                 px = _dec(r.get("price"))
                 if q is None or px is None:
@@ -7739,7 +7771,8 @@ class Btc5mExecutor:
                     return no(PL.R_STATE, "INVENTORY_MISMATCH")
                 qty[s_], cost[s_] = lq, lc + fee_side[s_]
             return {"ok": True, "qty": qty, "cost": cost, "fills": fills,
-                    "pending": pending, "cfg": cfg}
+                    "pending": pending, "cfg": cfg,
+                    **({"ww_observed_peak": peak} if peak > 0 else {})}
         except Exception as exc:                               # noqa: BLE001
             return no(PL.R_STATE, "ERROR:%s" % type(exc).__name__)
 
@@ -11625,10 +11658,34 @@ class Btc5mExecutor:
         return "INVALID" if dcfg == DI.INVALID else dcfg
 
     @staticmethod
+    def _ww_observed_ok(st_, pending, cfg, dcfg):
+        """Additional veto only. Creation-order retention still runs.
+        Never treat an earlier floor as current funds, a position or a fill.
+        A true reduction remains possible below the protected threshold.
+        """
+        peak = st_.get("ww_observed_peak")
+        if peak is None:
+            return True
+        if dcfg is None:
+            if cfg.get("mode") != "PCT":
+                return True
+            fraction = cfg["retain_frac"]
+        else:
+            if dcfg.get("retention") != "STRICT":
+                return True
+            fraction = dcfg["retain_frac"]
+        from src import l5_btc5m_winwin_seed as WW
+        qty, cost = st_["qty"], st_["cost"]
+        need = min(peak * fraction, WW.floor(qty, cost))
+        return min(WW.reserved(qty, cost, pending).values()) >= need
+
+    @staticmethod
     def _winwin_reserve_ok(st_: Dict[str, Any], pending: List[Any],
                            cfg: Dict[str, Any], dcfg: Any,
                            lims: Dict[str, Any]) -> bool:
         from src import l5_btc5m_winwin_seed as WW
+        if not Btc5mExecutor._ww_observed_ok(st_, pending, cfg, dcfg):
+            return False
         if dcfg is None:
             return WW.set_reserve_ok(qty=st_["qty"], cost=st_["cost"],
                                      pending=pending, fills=st_["fills"],
@@ -12376,6 +12433,10 @@ class Btc5mExecutor:
                                                      w["qty"] * f)],
                     fills=st2["fills"], cfg=cfg):
                 rk = dict(rk, ok=False, breach=list(rk["breach"]) + ["RESERVE"])
+            if rk["ok"] and not self._ww_observed_ok(
+                    st2, list(st2["pending"]) + [(w["side"], w["qty"], w["price"], w["qty"] * f)],
+                    cfg, dcfg):
+                rk = dict(rk, ok=False, breach=list(rk["breach"]) + ["OBSERVED_RESERVE"])
             if not rk["ok"]:
                 tr["why"] = "SUBSET_RISK_REFUSED"
                 tr["recheck"] = rk
@@ -13471,10 +13532,13 @@ class Btc5mExecutor:
         """What the PROFIT KEEP rules need from one ledger state."""
         from src import l5_btc5m_winwin_seed as WW
         cfg = WW.config()
+        hw = WW.high_water(st_["fills"])
+        if "ww_observed_peak" in st_:
+            hw = max(hw or ZERO, st_["ww_observed_peak"])
         return {"established": (WW.opening_established(st_["qty"], cfg)
                                 if isinstance(cfg, dict)
                                 else all(st_["qty"][s] > 0 for s in C.SIDES)),
-                "hw": WW.high_water(st_["fills"]),
+                "hw": hw,
                 "qty": st_["qty"], "cost": st_["cost"]}
 
     def _profit_keep_refusal(self, market: str, legs: List[Any],
@@ -13567,6 +13631,8 @@ class Btc5mExecutor:
                 return False
             allo = list(pend) + add
             if not WW.subset_risk(qty, cost, allo, lims)["ok"]:
+                return False
+            if not self._ww_observed_ok(st_, allo, cfg, dcfg):
                 return False
             if _CPM().guard_on():
                 #: the existing extend profit guard `_place` applies, on
@@ -13822,6 +13888,8 @@ class Btc5mExecutor:
         if not st2.get("ok"):
             return {"ok": False, "why": "STATE_RECHECK"}
         add = [(w["side"], w["qty"], w["price"], w["qty"] * f) for w in legs]
+        if not self._ww_observed_ok(st2, list(st2["pending"]) + add, cfg, dcfg):
+            return {"ok": False, "why": "OBSERVED_RESERVE"}
         if dcfg is not None:
             from src import l5_btc5m_dynamic_inventory as DI
             dk = DI.set_ok(st2["qty"], st2["cost"], list(st2["pending"]) + add,
