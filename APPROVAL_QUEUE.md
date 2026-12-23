@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 14:58Z) — opening bid retention signed for offline review; Package A still awaiting approval
+
+- Owner comment 7995842667 (bid retention patch, default off). Signed as `669ab69550549acca731e8482b746c96a57fc903` on `dev/l5-btc5m-open-keep-bid-research-1798037137` (parent `ab7b3bbf5`, tree matches the owner's, GitHub-verified). Report on #251: 7997237172.
+- Local: 6 new tests pass; 339 pass across ten related files. **Full regression against the parent is running.**
+- On the exact Package B settings: the standard six are unchanged in outcome (still 5 of 6); a rebound inside the 30 s wait completes the pair from the two original orders (+0.01); a later rebound does not; a 0.98 first pair leaves no room for later accumulation (+0.010 against +0.045 in a swings scenario).
+- Open flags: the remaining-quantity field on a live resting order is unverified, and the hold's own stale-book check is not reached by any scenario.
+- Not in any package. Packages A and B unchanged.
+- **Package A:** the 15:30Z slot lapsed. Prepared slots: 16:00Z (approval by 15:15Z) and 16:30Z (approval by 15:45Z). No live authorization exists.
+
 ## Update (2026-12-23 14:17Z) — Package A approval terms; Package B re-bid explained; nothing staged or armed
 
 - Owner (chat) chose Package A for final approval with no limit change. Terms on #251: 7995887367.
