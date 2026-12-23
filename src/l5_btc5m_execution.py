@@ -12067,6 +12067,42 @@ class Btc5mExecutor:
                     cfg, dcfg, lims):
                 tr["why"] = "RESERVE_BREACH_CANCEL"
                 want = []
+            # At-bid opening only. The runner checked this snapshot before the
+            # exact-ID polls. Count their elapsed time before keeping bids.
+            if (os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON"
+                    and WW.wholepos_surplus_on() and not _pend
+                    and min(st_["qty"].values()) == ZERO):
+                flat = not st_["fills"] and not any(st_["qty"].values())
+                if flat and any(r.get("market") == market and r.get("open_keep_bid_stop")
+                                for r in self._ledger["orders"].values()):
+                    tr["why"] = "OPEN_KEEP_BID_REOPEN_BLOCKED"
+                    want = []
+                # A stale-on-arrival book that already removed the entire
+                # proposal follows the ordinary cancellation/fresh retry path.
+                elif want and any(r.get("open_pair") for _, r in mine):
+                    from src import l5_live_safety as _SAFE
+                    age = _dec(_bk.get("age_s")) if isinstance(_bk, Mapping) else None
+                    checked = self._now()
+                    limit = min(_SAFE.AUTH_PRICING_MAX_STREAM_AGE_S, WW.wholepos_stale_s())
+                    stop = None
+                    if (age is None or age < ZERO or WW.bid_of("UP", _bk) is None
+                            or now is None or checked is None or checked < now
+                            or age + D(str((checked - now).total_seconds())) > limit):
+                        stop = "OPEN_KEEP_BID_BOOK_STALE"
+                    elif (flat and len(mine) == 2
+                          and not all(self._prepair_confirmed(r)
+                                      and r.get("venue_state") == "ORDER_STATE_NEW"
+                                      for _, r in mine)):
+                        stop = "OPEN_KEEP_BID_PAIR_UNCONFIRMED"
+                    if stop:
+                        tr["why"] = stop
+                        want = []
+                        if flat:
+                            # These orders were sent. Preserve their states and
+                            # persist the flat-only stop before exact-ID cancels.
+                            for _, r in mine:
+                                r["open_keep_bid_stop"] = stop
+                            self._save_or_halt()
         _orph = (open_pair_orphan(mine, self._ledger["orders"], st_)
                  if open_pair_or_skip_on() and open_pair_prevalidate_on()
                  else None)
