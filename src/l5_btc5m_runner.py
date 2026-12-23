@@ -1543,6 +1543,8 @@ def order_table(mine: Mapping[str, Mapping[str, Any]]) -> List[Dict[str, Any]]:
                                    else intent.get("post_only")),
                 "venue_fees": r.get("venue_fees"),
                 "venue": r.get("venue_evidence") or {}})
+            if counts := X.opening_read_counts(r):
+                rows[-1]["opening_reads"] = counts
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise

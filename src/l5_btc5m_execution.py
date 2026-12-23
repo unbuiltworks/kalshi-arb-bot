@@ -375,6 +375,7 @@ STATES = (NEW, LIVE, FILLED, CANCELLED, UNCERTAIN)
 TERMINAL = (FILLED, CANCELLED)
 OPEN = (NEW, LIVE, UNCERTAIN)
 
+BAD_OPEN_LEAVES = "ORDER_ROW_INCOHERENT:OPEN_KEEP_BID_LEAVES"
 HALT_ORDER = "ORDER_UNCERTAIN"      # cleared by a clean read of every such order
 HALT_WRITE = "LEDGER_WRITE"         # cleared by the next write that succeeds
 HALT_LEDGER = "LEDGER"              # unreadable at load: never cleared here
@@ -562,6 +563,56 @@ def _first(row: Mapping[str, Any], keys) -> Any:
         if row.get(k) is not None:
             return row.get(k)
     return None
+
+
+# Read-only evidence. Keep counts separate from the transient working-size
+# check and last venue row. Never copy a wire value or identifier into it.
+_OPEN_READ_KEYS = frozenset(
+    prefix + reason for prefix in ("new_", "partial_")
+    for reason in ("confirmed", "missing", "zero", "mismatch", "wrong_id", "invalid"))
+
+
+def opening_read_counts(row):
+    raw = row.get("opening_reads")
+    if not isinstance(raw, dict):
+        return {}
+    return {k: v for k, v in raw.items()
+            if k in _OPEN_READ_KEYS and type(v) is int and 0 < v <= 65535}
+
+
+def _note_opening_read(row, got, vid, qty, booked, cum):
+    """One classification per NEW or PARTIALLY_FILLED exact order poll.
+    A match confirms only the working-size fields, never trading permission.
+    """
+    try:
+        state = str(got.get("state") or "").upper()
+        prefix = {"ORDER_STATE_NEW": "new_",
+                  "ORDER_STATE_PARTIALLY_FILLED": "partial_"}.get(state)
+        if not prefix:
+            return
+        echo = _first(got, ("id", "orderId", "order_id"))
+        leaves = _dec(got.get("leavesQuantity"))
+        if echo is None or str(echo) != str(vid):
+            reason = "wrong_id"
+        elif cum is None or not booked <= cum < qty:
+            reason = "invalid"
+        elif got.get("leavesQuantity") is None:
+            reason = "missing"
+        elif leaves is None or leaves < ZERO:
+            reason = "invalid"
+        elif leaves == ZERO:
+            reason = "zero"
+        elif leaves != qty - cum or ("quantity" in got and _dec(got["quantity"]) != qty):
+            reason = "mismatch"
+        else:
+            reason = "confirmed"
+        counts = opening_read_counts(row)
+        key = prefix + reason
+        counts[key] = min(65535, counts.get(key, 0) + 1)
+        row["opening_reads"] = counts
+    except Exception:                                          # noqa: BLE001
+        # Diagnostics must not change the handling of any order read.
+        pass
 
 
 #: WHAT THE VENUE SAYS ABOUT ONE OF OUR ORDERS, kept as it was said.
@@ -5255,8 +5306,14 @@ class Btc5mExecutor:
             return bad("ORDER_READ_FAILED:%s" % type(exc).__name__)
         if not isinstance(got, Mapping):
             return bad("ORDER_ROW_UNREADABLE")
+        if (row.get("open_keep_bid_stop") == BAD_OPEN_LEAVES
+                and str(_first(got, ("id", "orderId", "order_id"))) != str(vid)):
+            return bad("ORDER_ROW_INCOHERENT:OPEN_KEEP_BID_ID")
         qty, booked = D(row["qty"]), D(row["filled_qty"])
         cum = _dec(got.get("cumQuantity"))
+        if row.get("open_pair") and os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON":
+            # Observe before the incoherence exit, including NEW with zero leaves.
+            _note_opening_read(row, got, vid, qty, booked, cum)
         if cum is None or cum < booked or cum > qty:
             return bad("ORDER_ROW_INCOHERENT")
         word = str(got.get("state") or "").upper()
@@ -5266,6 +5323,12 @@ class Btc5mExecutor:
             or ("FILLED" in word and "PARTIAL" not in word))
         if got.get("leavesQuantity") is not None:
             leaves = _dec(got.get("leavesQuantity"))
+            if ((leaves is None or leaves <= ZERO) and word == "ORDER_STATE_NEW"
+                    and cum == ZERO and row.get("open_pair") and row.get("post_only") is True
+                    and os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON"):
+                # An explicit contradiction cannot establish terminal status.
+                # Preserve uncertainty and flag the pair for withdrawal.
+                return bad(BAD_OPEN_LEAVES)
             if leaves is None or leaves < 0:
                 return bad("ORDER_ROW_INCOHERENT")
             if leaves == 0 and not (ended or cum == qty):
@@ -5569,6 +5632,45 @@ class Btc5mExecutor:
         #: C6 LATENCY (default off): the confirmation is timed inside
         #: `_read` (note_terminal), the exact-id re-read that proves it
         return out
+
+    def _withdraw_bad_flat_pair(self, market, now, report):
+        """A halt blocks new submits but cannot stop old bids from filling."""
+        rows = [(c, r) for c, r in self._ledger["orders"].items()
+                if r["market"] == market and r["state"] in OPEN]
+        todo = [(c, r) for c, r in rows if r.get("open_keep_bid_stop") == BAD_OPEN_LEAVES]
+        if not todo:
+            if not any(r.get("uncertain_reason") == BAD_OPEN_LEAVES for _, r in rows):
+                return False
+            from src import l5_btc5m_winwin_seed as WW
+            params = WW.surplus_params()
+            pair = sorted(c for c, _ in rows)
+            if (not WW.wholepos_surplus_on() or not self._winwin_two_sided_on()
+                    or params == WW.INVALID or params["open_pair_ceiling"] <= ZERO
+                    or WW.open_touch_ticks() is not None
+                    or len(rows) != 2 or {r["side"] for _, r in rows} != set(C.SIDES)
+                    or rows[0][1].get("venue_order_id") == rows[1][1].get("venue_order_id")
+                    or any(v["qty"] for v in self.inventory(market).values())
+                    or not all(r.get("open_pair") == pair and r.get("reason") == WW.REASON
+                               and r.get("post_only") is True and _dec(r.get("filled_qty")) == ZERO
+                               and self.owns(c) and self.owns_venue_order_id(r.get("venue_order_id"))
+                               for c, r in rows)):
+                return False
+            todo = rows
+            for _, r in todo:
+                r["open_keep_bid_stop"] = BAD_OPEN_LEAVES
+            self._save_or_halt()
+        # Finish the withdrawal even if a fill races it. A later step can
+        # manage actual inventory, but the flat opening must not restart.
+        for c, _ in todo:
+            result = self._cancel(c, now, report["fills"])
+            if result.get("refused"):
+                report["refused"].append({"order": {"op": "CANCEL", "id": c},
+                                          "reason": result["refused"]})
+            else:
+                report["cancelled"].append(result)
+        self._refresh_halt()
+        self._save_or_halt()
+        return True
 
     def _cancel_pending(self, market: str) -> List[str]:
         """Our orders in `market` asked to cancel and not yet read terminal."""
@@ -7204,6 +7306,10 @@ class Btc5mExecutor:
             report["action"], report["why"] = "CAMPAIGN_TERMINAL", \
                 self._campaign_terminal.get("reason")
             self._campaign_terminal_unwind(now, report)
+            return done()
+        if (os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON"
+                and self._withdraw_bad_flat_pair(market, now, report)):
+            report["action"], report["why"] = "CANCEL", BAD_OPEN_LEAVES
             return done()
         # 2. the pure decision, on the ledger's inventory and resting orders
         try:

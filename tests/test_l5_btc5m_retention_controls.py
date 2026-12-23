@@ -59,14 +59,24 @@ def run(tmp_path, settings, fault, flat=False, mirror=False, restart=False):
                     row["leavesQuantity"] = ".25"
                 elif fault == "zero":
                     row["leavesQuantity"] = "0"
+                elif fault in ("negative", "invalid", "nested", "lag", "race", "foreign_terminal"):
+                    if v.by_oid[oid]["side"] == "UP":
+                        row["leavesQuantity"] = {"negative": "-1", "invalid": "NaN",
+                                                 "nested": {"value": "0"}}.get(fault, "0")
                 elif fault == "wrong_id":
                     row["id"] = "different"
                 elif fault == "slow" and (restart or not delays):
                     delays.append((now(), oid))
                     s.clock.sleep(4)
+            if fault == "foreign_terminal" and row["state"] == "ORDER_STATE_CANCELED" and now() < 9:
+                row["id"] = "other"
             return row
 
         def withdraw(oid, market_slug=None):
+            if fault == "race" and v.by_oid[oid]["side"] == "UP":
+                v.fill_on_cancel.add(oid)
+            if fault == "lag" and v.by_oid[oid]["side"] == "UP" and not v.lag[oid]:
+                v.lag[oid] = 1
             cancels.append((now(), oid))
             return cancel(oid, market_slug)
 
@@ -150,9 +160,8 @@ def test_unusable_auth_book_withdraws_at_next_step(tmp_path, settings, flat, fau
     assert withdrawn == expected and len(r["orders"]) == 2
 
 
-@pytest.mark.parametrize("flat", [True, False])
-def test_new_with_zero_leaves_preserves_uncertainty(tmp_path, settings, flat):
-    r, at, expected, withdrawn = run(tmp_path, settings, "zero", flat)
+def test_new_with_zero_leaves_preserves_uncertainty_after_fill(tmp_path, settings):
+    r, at, expected, withdrawn = run(tmp_path, settings, "zero", False)
     assert "ORDER_ROW_INCOHERENT" in at["halted"]
     assert {o["venue_order_id"] for o in at["live"].values() if o["state"] == X.UNCERTAIN} == expected
     assert all("prepair_working_qty" not in o for o in at["live"].values())
@@ -205,3 +214,43 @@ def test_already_stale_on_arrival_keeps_ordinary_fresh_retry(tmp_path, settings,
     assert r["reboot"]["decision"] != "OPEN_KEEP_BID_REOPEN_BLOCKED"
     assert len(r["orders"]) == 4
     assert all(order["t"] >= 40 for order in r["orders"][2:])
+
+
+@pytest.mark.parametrize("fault", ["zero", "negative", "invalid", "nested"])
+@pytest.mark.parametrize("mirror", [False, True])
+def test_flat_zero_withdraws_both_before_later_fill(tmp_path, settings, fault, mirror):
+    r, at, expected, withdrawn = run(tmp_path, settings, fault, flat=True, mirror=mirror)
+    assert withdrawn == expected and not at["live"] and not at["halted"]
+    assert len(r["orders"]) == 2
+    assert not any(map(D, r["reconcile"]["ledger_qty"].values()))
+
+
+@pytest.mark.parametrize("fault", ["lag", "foreign_terminal"])
+def test_unverified_cancel_keeps_uncertainty(tmp_path, settings, fault):
+    r, at, expected, withdrawn = run(tmp_path, settings, fault, flat=True)
+    assert withdrawn == expected and at["live"] and at["halted"]
+    assert all(row["state"] == X.UNCERTAIN and row["cancel_requested"]
+               and row["open_keep_bid_stop"] == X.BAD_OPEN_LEAVES for row in at["live"].values())
+    assert len(r["orders"]) == 2
+
+
+def test_flat_zero_stop_survives_restart(tmp_path, settings):
+    r, at, expected, withdrawn = run(tmp_path, settings, "zero", flat=True, restart=True)
+    assert expected == withdrawn and not at["live"]
+    assert len(r["orders"]) == 2
+    assert r["reboot"]["saved"] == [X.BAD_OPEN_LEAVES] * 2
+    assert r["reboot"]["decision"] == "OPEN_KEEP_BID_REOPEN_BLOCKED"
+
+
+def test_cancel_race_books_real_fill(tmp_path, settings):
+    r, at, expected, withdrawn = run(tmp_path, settings, "race", flat=True)
+    assert expected == withdrawn and not at["live"] and not at["halted"]
+    assert at["sent"] == 2
+    assert D(r["reconcile"]["ledger_qty"]["UP"]) == D(".50")
+
+
+def test_disabled_switch_preserves_ordinary_uncertainty(tmp_path, settings):
+    env = dict(settings, L5_BTC5M_OPEN_KEEP_BID="OFF")
+    _, at, expected, withdrawn = run(tmp_path, env, "zero", flat=True)
+    assert not withdrawn and "ORDER_ROW_INCOHERENT" in at["halted"]
+    assert {o["venue_order_id"] for o in at["live"].values() if o["state"] == X.UNCERTAIN} == expected
