@@ -17,6 +17,7 @@ from tests import test_l5_btc5m_benchmark_windows as B
 from tests import test_l5_btc5m_integrated_accumulation as A
 from tests import test_l5_btc5m_integrated_prod as IP
 from tests import test_l5_btc5m_prepair_accum as PP
+from tests.btc5m_opening_trace import opening_trace
 from tests.test_l5_btc5m_first_fill_trace import F_WAKE
 from tests.test_l5_btc5m_integrated_prod import clean  # noqa: F401
 
@@ -289,7 +290,9 @@ def test_restart(tmp_path, monkeypatch, at, lag):
     assert len(IP.W.takers(sim)) == 1
     tk = lambda s: [(e[2], e[3], e[4]) for e in sends(s) if e[5] is False]
     assert tk(sim) == tk(one) == [(DOWN, "0.46", "0.62")]
-    upto = lambda s: [e[:1] + e[2:] for e in s.ev if e[1] <= 80 and not (e[0] == "SEND" and e[5] is False)]
+    def upto(s):
+        return [e[:1] + e[2:] for e in opening_trace(s.ev)
+                if e[1] <= 80 and not (e[0] == "SEND" and e[5] is False)]
     assert upto(sim) == upto(one)
     t_tk = next(e[1] for e in sends(sim) if e[5] is False)
     assert [g for g in gates(sim) if g[0] >= t_tk and (g[2].get("admitted") or (g[1] and g[1]["ok"]))] == []

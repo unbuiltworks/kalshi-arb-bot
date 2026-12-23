@@ -216,10 +216,31 @@ def test_flags_off_send_exactly_what_the_release_candidate_sends(tmp_path, monke
             if setup == "yes_lower":
                 mp.setenv(TO.ENV, "yes")                                  # not exact YES: OFF
                 mp.setenv(TO.PARAMS_ENV, json.dumps({"pair_cap": "1.02", "max_open_loss_usd": "0.10"}))
+            # Only the first two submissions within ONE simultaneous opening
+            # may trade places. Observe the real dispatch and compare every
+            # later submission in its original order.
+            dispatch = X.simul_send
+            opening = []
+
+            def observe(sends):
+                if opening or sim.venue.sent:
+                    return dispatch(sends)
+                assert len(sends) == 2 and sim.clock() == F.T0.timestamp()
+                result = dispatch(sends)
+                assert len(sim.venue.sent) == 2
+                opening.extend(sim.venue.sent)
+                return result
+
+            mp.setattr(X, "simul_send", observe)
             sim.session.run()
             assert not taker_sent(sim)
             assert not to_traces(sim) and not to_lines(sim)
-            out.append([{k: v for k, v in s.items() if k != "client_order_id"} for s in sim.venue.sent])
+            assert {s["side"] for s in opening} == {UP, DN}
+            assert all(s["post_only"] is True and s["mode"] == "MAKER"
+                       and s["reason"] == WW.REASON and s["market"] == F.M0
+                       for s in opening)
+            ordered = sorted(opening, key=lambda s: s["side"]) + sim.venue.sent[2:]
+            out.append([{k: v for k, v in s.items() if k != "client_order_id"} for s in ordered])
     assert out[0] == out[1] and len(out[0]) >= 2
 
 

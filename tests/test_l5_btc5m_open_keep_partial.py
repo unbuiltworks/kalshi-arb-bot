@@ -24,6 +24,7 @@ from tests import test_l5_btc5m_completion_payoff as P
 from tests import test_l5_btc5m_size_aware as SA
 from tests import test_l5_btc5m_winwin_live_fix2 as F
 from tests import test_l5_btc5m_ww_open_taker as T
+from tests.btc5m_opening_trace import opening_trace
 
 UP, DOWN = "UP", "DOWN"
 KP = X.OPEN_KEEP_PARTIAL_ENV
@@ -305,7 +306,8 @@ def test_a_risk_breach_still_cancels_exactly_as_with_the_switch_off_SIMULATED(tm
             return real(st_, pending, *a, **k)
         ln.sim.ex._winwin_reserve_ok = reserve
         ln.run()
-    assert ln.ev == off.ev and ln.inv() == off.inv()
+    assert opening_trace(ln.sim.ev) == opening_trace(off.sim.ev)
+    assert ln.inv() == off.inv()
     k = [k_ for _t, k_ in ln.kp() if k_["why"] != "NO_GAP"]
     assert k and k[0]["why"] == "RISK_RECHECK_REFUSED" and k[0]["risk"] == {"why": "RESERVE"}
     with monkeypatch.context() as m:
@@ -319,7 +321,7 @@ def test_a_risk_breach_still_cancels_exactly_as_with_the_switch_off_SIMULATED(tm
             return rk
         m.setattr(WW, "subset_risk", subset)
         ln2.run()
-    assert ln2.ev == off.ev
+    assert opening_trace(ln2.sim.ev) == opening_trace(off.sim.ev)
     k = [k_ for _t, k_ in ln2.kp() if k_["why"] != "NO_GAP"]
     assert k[0]["risk"] == {"why": "SUBSET_RISK", "breach": ["UNMATCHED"]}
 

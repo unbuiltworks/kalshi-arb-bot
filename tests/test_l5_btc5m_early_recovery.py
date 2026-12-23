@@ -28,6 +28,7 @@ from src import l5_btc5m_taker_open as TO
 from tests import test_l5_btc5m_completion_payoff as P
 from tests import test_l5_btc5m_integration_5fix as I5
 from tests import test_l5_btc5m_ww_open_taker as W
+from tests.btc5m_opening_trace import opening_trace
 
 ON, DELAY = MH.EARLY_RECOVERY_ENV, MH.EARLY_RECOVERY_DELAY_ENV
 MOVE = MH.EARLY_RECOVERY_MOVE_ENV
@@ -207,10 +208,12 @@ def test_flag_off_and_invalid_are_byte_identical_SIMULATED(tmp_path,
     base = _run(tmp_path, monkeypatch, name)
     for extra in ({DELAY: "0"}, {ON: "on"}, {ON: "ON", DELAY: "11"}):
         sim = _run(tmp_path, monkeypatch, name, extra)
-        assert sim.ev == base.ev and _fb(sim) == _fb(base)
+        assert opening_trace(sim.ev) == opening_trace(base.ev)
+        assert _fb(sim) == _fb(base)
     if name in P.FX["golden_switch_unset_a6ab5825"]:
-        assert W.run(tmp_path, monkeypatch, name).ev == \
-            P.FX["golden_switch_unset_a6ab5825"][name]
+        events = W.run(tmp_path, monkeypatch, name).ev
+        assert opening_trace(events) == opening_trace(
+            P.FX["golden_switch_unset_a6ab5825"][name])
 
 
 @pytest.mark.parametrize("name", ["0115z", "0140z"])
