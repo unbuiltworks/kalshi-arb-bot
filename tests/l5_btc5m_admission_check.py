@@ -18,8 +18,8 @@ it reached the (fake) transport.
 Capabilities, each judged on the orders that reached the transport, classified by the inventory held when
 the step began:
   a OPEN          both opening legs (flat window, one order per side)
-  b RECOVERY      one side filled, the other not: an order on the empty side (maker reprice or taker
-                  recovery within the configured allowance)
+  b RECOVERY      one side filled, the other not: a taker submission on the empty side. Maker reprices
+                  are counted separately. Neither proves a fill.
   c ACCUMULATE    an add on the falling side (a side already held, at a price under its average cost)
   d COMPLEMENT    an add on the underweight side once both sides are held
   e PIVOT         a complement after the heavy side flipped at least once (reversal)
@@ -267,6 +267,40 @@ def _classify(sends: List[Dict[str, Any]], q0: D) -> Dict[str, Any]:
     return got
 
 
+def recovery_check(got, orders, market, rec):
+    """Separate simulated fill evidence for the stranded scenario.
+    Conservative: one exact recovery must cover the original imbalance,
+    and the scenario must close balanced with reconciled quantities.
+    """
+    attempts = got.get("b_stranded_recovery", [])
+    result = {"attempts": len(attempts), "matched_full_fill": False,
+              "balanced": False, "ok": False}
+    try:
+        q = rec["ledger_qty"]
+        result["balanced"] = bool(rec.get("qty_match") is True
+                                  and D(q[UP]) == D(q[DOWN]) > 0)
+        for s in attempts:
+            cid = s["cid"]
+            row = orders.get(cid) or {}
+            side = s["side"]
+            other = DOWN if side == UP else UP
+            qty = s["qty"]
+            if (cid and row.get("client_order_id") == cid and row.get("venue_order_id")
+                    and row.get("market") == market and row.get("side") == side
+                    and row.get("mode") == "TAKER" and s["post_only"] is False
+                    and row.get("reason") == s["reason"] == "TAKER_OPEN_COMPLETE"
+                    and D(row["price"]) == s["price"]
+                    and D(row["filled_qty"]) == D(row["qty"]) == qty > 0
+                    and s["inv_before"][side]["qty"] == 0
+                    and s["inv_before"][other]["qty"] == qty
+                    and D(q[side]) >= qty):
+                result["matched_full_fill"] = True
+        result["ok"] = result["balanced"] and result["matched_full_fill"]
+    except (KeyError, TypeError, ArithmeticError, ValueError):
+        result["ok"] = False
+    return result
+
+
 def _two_opening_legs(sends: List[Dict[str, Any]]) -> bool:
     op = [s for s in sends if s["inv_before"][UP]["qty"] == 0 and s["inv_before"][DOWN]["qty"] == 0]
     return {s["side"] for s in op} == {UP, DOWN}
@@ -368,7 +402,7 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
                     peaks["worst_loss_usd"] = max(peaks["worst_loss_usd"], wl)
             except Exception:                                  # noqa: BLE001
                 pass
-            sends.append({"t": round(sim.clock() - t0, 2), "side": o.get("side"),
+            sends.append({"cid": o.get("client_order_id"), "t": round(sim.clock() - t0, 2), "side": o.get("side"),
                           "price": D(str(o.get("price"))), "qty": D(str(o.get("qty"))),
                           "reason": o.get("reason"), "post_only": o.get("post_only"),
                           "inv_before": {s: {"qty": D(str(inv[s]["qty"])), "cost": D(str(inv[s]["cost"]))}
@@ -434,6 +468,8 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
             inspect(sim, out)
     q0 = D(env.get("L5_BTC5M_OPEN_QTY") or "1")
     got = _classify(sends, q0)
+    out["recovery_check"] = recovery_check(got, sim.ex._ledger["orders"], F.M0,
+                                            out["reconcile"])
     if "a_open" in got and not _two_opening_legs(sends):
         got.pop("a_open")
     from collections import Counter

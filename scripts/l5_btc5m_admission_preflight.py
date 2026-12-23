@@ -27,6 +27,8 @@ from tests import l5_btc5m_admission_check as A  # noqa: E402
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="BTC5m admission preflight (offline)")
+    ap.add_argument("--require-recovery-fill", action="store_true",
+                    help="additionally require reconciled simulated stranded recovery")
     ap.add_argument("lane_vars")
     ap.add_argument("--conservative-headroom", required=True)
     ap.add_argument("--venue-headroom", default="20.7")
@@ -53,6 +55,10 @@ def main(argv=None) -> int:
                 json.dump(env, fh, indent=1, sort_keys=True)
     rep = A.simulate_admission(env, conservative_headroom=a.conservative_headroom,
                                venue_headroom=a.venue_headroom)
+    recovery = rep["runs"].get("stranded_mild", {}).get("recovery_check", {})
+    if a.require_recovery_fill and recovery.get("ok") is not True:
+        rep["failures"].append("STRANDED_RECOVERY_FILL_UNPROVEN")
+        rep["ok"] = False
     if a.json:
         print(json.dumps(rep, default=str, indent=1))
     else:
@@ -62,6 +68,8 @@ def main(argv=None) -> int:
             print("  %-34s %s" % (c, v))
         for n, v in rep["reservation_refusals"].items():
             print("  reservation refusals in %-16s %s" % (n, v))
+        print("SIMULATED_STRANDED_RECOVERY_FILL=%s" % (
+            "VERIFIED" if recovery.get("ok") is True else "UNPROVEN"))
         print("ADMISSION_PREFLIGHT=%s%s" % ("PASS" if rep["ok"] else "FAIL",
                                             "" if rep["ok"] else " " + ",".join(rep["failures"])))
     return 0 if rep["ok"] else 1
