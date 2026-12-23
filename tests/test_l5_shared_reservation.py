@@ -82,15 +82,40 @@ class TestTheCapIsAccountWideNotPerLane:
             == "RESERVATION_CAP_ABOVE_CEILING"
 
 
+def _init_worker(gate):
+    global _start_gate
+    _start_gate = gate
+
+
 def _worker(args):
     p, lane, n = args
-    ok = 0
+    # Hold each worker on its first task until all four are present.
+    _start_gate.wait(timeout=30)
+    granted = []
     for i in range(n):
-        r = R.reserve(lane=lane, key="%s-%d" % (lane, i), usd="1.00",
-                      now=NOW, file_path=p)
+        key = "%s-%d" % (lane, i)
+        r = R.reserve(lane=lane, key=key, usd="1.00", now=NOW, file_path=p)
         if r.get("ok"):
-            ok += 1
-    return ok
+            granted.append(key)
+        else:
+            assert r.get("reason") == "RESERVATION_WOULD_EXCEED_CAP", r
+    return os.getpid(), granted
+
+
+def _race(p, lanes, n):
+    # A full-suite worker may have other threads. Start clean interpreters
+    # and race on the same file with the real cross-process lock.
+    ctx = mp.get_context("spawn")
+    assert len(lanes) == 4
+    with ctx.Pool(4, initializer=_init_worker, initargs=(ctx.Barrier(4),)) as pool:
+        jobs = [(p, lane, n) for lane in lanes]
+        result = pool.map_async(_worker, jobs, chunksize=1).get(timeout=60)
+    assert len({pid for pid, _ in result}) == 4
+    keys = [key for _, grants in result for key in grants]
+    with open(p) as f:
+        holds = json.load(f)["holds"]
+    assert sorted(holds) == sorted(keys)
+    return [len(grants) for _, grants in result]
 
 
 class TestConcurrentLanes:
@@ -100,8 +125,7 @@ class TestConcurrentLanes:
     def test_real_processes_never_overdraw_the_cap(self, tmp_path):
         p = str(tmp_path / "race.json")
         lanes = ["BTC5M", "ETH5M", "SOL5M", "XRP5M"]
-        with mp.get_context("fork").Pool(4) as pool:
-            granted = pool.map(_worker, [(p, l, 8) for l in lanes])
+        granted = _race(p, lanes, 8)
         total = R.aggregate(p)
         #: 32 attempts of $1 against a $10 cap: exactly 10 may succeed
         assert sum(granted) == 10, (granted, total)
@@ -110,11 +134,10 @@ class TestConcurrentLanes:
 
     def test_every_grant_is_recorded_exactly_once(self, tmp_path):
         p = str(tmp_path / "race2.json")
-        with mp.get_context("fork").Pool(4) as pool:
-            pool.map(_worker, [(p, l, 5) for l in ("A", "B", "C", "D")])
+        granted = _race(p, ("A", "B", "C", "D"), 5)
         doc = json.loads(open(p).read())
         keys = list(doc["holds"])
-        assert len(keys) == len(set(keys))
+        assert len(keys) == len(set(keys)) == sum(granted) == 10
         assert sum(D(h["usd"]) for h in doc["holds"].values()) <= D("10.00")
 
 
