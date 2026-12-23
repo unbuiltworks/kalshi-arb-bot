@@ -3700,12 +3700,42 @@ def open_keep_partial_on(env: Optional[Mapping[str, str]] = None) -> bool:
 #: the ledger; the cross is then checked on the real aggregate.
 FB_PROTECT_PCT_ENV = "L5_BTC5M_FB_PROTECT_PCT"
 FB_LOCKIN_RECHECK_ENV = "L5_BTC5M_FB_LOCKIN_RECHECK"
+FB_TIMED_LOCKIN_ENV = "L5_BTC5M_FB_TIMED_LOCKIN"
 RESV_GROSS_LOSS_SPLIT_ENV = "L5_BTC5M_RESV_GROSS_LOSS_SPLIT"
 
 
 def resv_gross_loss_split_on(env: Optional[Mapping[str, str]] = None) -> bool:
     env = os.environ if env is None else env
     return (env.get(RESV_GROSS_LOSS_SPLIT_ENV) or "") == "ON"
+
+
+def _timed_lockin_ok(plan, book, light, elapsed, *, ceiling=None):
+    """Additional trigger only. Full 0.50 gap at the authenticated offer,
+    no slip, max $0.005 all-in loss using the higher of exact and booked
+    fees. Re-run on the reconciled inventory and book after withdrawal.
+    """
+    if (not isinstance(plan, Mapping) or plan.get("ok") is not True
+            or not isinstance(book, Mapping) or book.get("price_source") != "AUTH_WS"
+            or plan.get("side") != light or light not in C.SIDES):
+        return False
+    qty, gap, avg, limit, fee, exact, loss = (
+        _dec(plan.get(k)) for k in ("qty", "gap", "heavy_avg", "limit", "fee",
+                                     "fee_exact", "marginal_loss_usd"))
+    b, a, nb, na, age = (_dec(book.get(k)) for k in (
+        "bid", "ask", "bid_shares", "ask_shares", "age_s"))
+    age_fill = _dec(elapsed)
+    if None in (qty, gap, avg, limit, fee, exact, loss, b, a, nb, na, age, age_fill):
+        return False
+    return (12 <= age_fill < 30 and ZERO <= age <= D(str(TAKER_BOOK_MAX_AGE_S))
+            and ZERO < b < a < 1 and b == _dec(book.get("auth_bid"))
+            and a == _dec(book.get("auth_ask")) and min(na, nb) > ZERO
+            and qty == gap == D("0.50") and ZERO < avg < 1
+            and (na if light == C.UP else nb) * TAKER_DEPTH_HAIRCUT >= qty
+            and limit == (a if light == C.UP else D(1) - b)
+            and (ceiling is None or limit <= ceiling)
+            and min(fee, exact) >= ZERO
+            and loss == qty * (avg + limit - 1) + max(fee, exact)
+            and loss <= CENT * qty)
 
 
 def open_keep_partial(mine: Any, want: Any, qty: Any, pend: Any, state: Any,
@@ -3893,6 +3923,46 @@ OPEN_PAIR_UNSENT_REASON = "OPEN_PAIR_SIBLING_NOT_DEFERRED"
 OPEN_PAIR_LINK_ENV = "L5_BTC5M_OPEN_PAIR_LINK_ON_SECOND"
 OPEN_PAIR_ABORT_ENV = "L5_BTC5M_OPEN_PAIR_ABORT_ONCE"
 OPEN_FAST_PAIR_ENV = "L5_BTC5M_OPEN_FAST_PAIR"
+FIRST_RUNG_ENV = "L5_BTC5M_FIRST_RUNG_FALLBACK"
+OPEN_FAST_HISTORY_ENV = "L5_BTC5M_OPEN_FAST_HISTORY"
+
+
+def _fast_history_on() -> bool:
+    return (STRATEGY == ORIGIN.BTC5M and os.getenv(OPEN_FAST_HISTORY_ENV) == "ON"
+            and os.getenv(OPEN_FAST_PAIR_ENV) == "ON")
+
+
+def _loss_comparison(ex: Any, market: str, now: Any, legs: Any) -> tuple:
+    """Compute before/after on one fresh view per synchronous comparison.
+    Never share a view between the pair precheck, either leg or reservation.
+    Preserve the two calls for test doubles and non-BTC executors."""
+    if (_fast_history_on() and type(ex) is Btc5mExecutor
+            and "market_worst_loss" not in vars(ex)):
+        before = []
+        after = ex.market_worst_loss(market, now, legs, _before=before)
+        return after, before[0] if before else None
+    return ex.market_worst_loss(market, now, legs), ex.market_worst_loss(market, now)
+
+
+def _settlement_values(rec: Any, cache: Any) -> tuple:
+    """Memoize only the parse of two exact JSON strings. Never cache an
+    order, hold, campaign verdict or aggregate. Every call visits every
+    settlement, even a historical one or one added after loading."""
+    if type(rec) is not dict and not isinstance(rec, Mapping):
+        return None, None
+    ts, raw = rec.get("settled_at"), rec.get("settlement_pnl")
+    if (cache is None or type(ts) is not str or type(raw) is not str
+            or len(ts) > 64 or len(raw) > 64):
+        return _parse_utc(ts), _dec(raw)
+    key = (ts, raw)
+    parsed = cache.get(key)
+    if parsed is None:
+        parsed = _parse_utc(ts), _dec(raw)
+        if None not in parsed:
+            if len(cache) >= 4096:
+                cache.clear()
+            cache[key] = parsed
+    return parsed
 
 
 class _LinkOnSecond(list):
@@ -4220,6 +4290,7 @@ class Btc5mExecutor:
         self._ledger_ok = True
         self._on_disk: Optional[str] = None      # the last text written
         self._order_json: Dict[str, Tuple[Any, str]] = {}
+        self._settlement_parses: Dict[tuple, tuple] = {}
         #: rows restated at load from recorded venue prices (see
         #: `_restate_fill_costs_from_venue`); reported, never re-applied
         self.fill_cost_restatements: List[Dict[str, Any]] = []
@@ -4558,11 +4629,9 @@ class Btc5mExecutor:
         if at is None or not self._ledger_ok:
             return None
         total = ZERO
+        cache = self._settlement_parses if _fast_history_on() else None
         for rec in self._ledger["settled"].values():
-            when = _parse_utc(rec.get("settled_at")) \
-                if isinstance(rec, Mapping) else None
-            pnl = _dec(rec.get("settlement_pnl")) \
-                if isinstance(rec, Mapping) else None
+            when, pnl = _settlement_values(rec, cache)
             if when is None or pnl is None:
                 return None
             if when.date() == at.date():
@@ -4577,11 +4646,9 @@ class Btc5mExecutor:
         if at is None or not self._ledger_ok:
             return None
         out: Dict[str, Decimal] = {}
+        cache = self._settlement_parses if _fast_history_on() else None
         for market, rec in self._ledger["settled"].items():
-            when = _parse_utc(rec.get("settled_at")) \
-                if isinstance(rec, Mapping) else None
-            pnl = _dec(rec.get("settlement_pnl")) \
-                if isinstance(rec, Mapping) else None
+            when, pnl = _settlement_values(rec, cache)
             if when is None or pnl is None:
                 return None
             if when.date() == at.date():
@@ -4596,11 +4663,9 @@ class Btc5mExecutor:
         if not self._ledger_ok:
             return None
         out: Dict[str, Dict[str, Any]] = {}
+        cache = self._settlement_parses if _fast_history_on() else None
         for market, rec in self._ledger["settled"].items():
-            when = _parse_utc(rec.get("settled_at")) \
-                if isinstance(rec, Mapping) else None
-            pnl = _dec(rec.get("settlement_pnl")) \
-                if isinstance(rec, Mapping) else None
+            when, pnl = _settlement_values(rec, cache)
             if when is None or pnl is None:
                 return None
             out[str(market)] = {"at": when, "pnl": pnl,
@@ -6257,6 +6322,16 @@ class Btc5mExecutor:
         fault = self._order_fault(order, taker_ok)
         if fault:
             return refuse(fault)
+        if (os.getenv(FIRST_RUNG_ENV) == "ON" and STRATEGY == ORIGIN.BTC5M
+                and order.get("post_only") is True and _dec(order["qty"]) == CENT
+                and order.get("reason") == "WINWIN_SEED"):
+            # Revalidate small maker orders, including a subsequent complement,
+            # on the current book. Missing venue terms never imply 0.01.
+            from src import l5_venue_constraints as VC
+            spec = VC.from_book(getattr(self, "_step_book", None))
+            reason = VC.check_order(order["price"], order["qty"], spec)
+            if reason:
+                return refuse(reason)
         #: POST-ONLY GUARD ON THE AUTHENTICATED BOOK; see
         #: `auth_post_only_guard`.
         _, _gref, _ = auth_post_only_guard(
@@ -6349,10 +6424,11 @@ class Btc5mExecutor:
         # shorten a deadline during preview but must never extend this one.
         cutoff = HX.effective()["expiry"]
         start = HX.slug_window_start(market)
-        recovery_end = recovery_age = None
+        recovery_end = recovery_age = timed_until = None
         if intent["reason"] == TAKER_OPEN_COMPLETE_REASON:
             recovery = getattr(self, "_mh_fb_ctx", None) or {}
             recovery_end = _dec(recovery.get("deadline_s"))
+            timed_until = _dec(recovery.get("timed_until_s"))
             recovery_age = _dec(recovery.get("book_age_at_check_s"))
             if recovery_age is None or not ZERO <= recovery_age <= D(str(TAKER_BOOK_MAX_AGE_S)):
                 return refuse("OPEN_RECOVERY_BOOK_STALE")
@@ -6759,7 +6835,9 @@ class Btc5mExecutor:
                     why = HX.EXPIRED
                 elif (intent["reason"] == TAKER_OPEN_COMPLETE_REASON and
                       (recovery_end is None or
-                       D(str((at - start).total_seconds())) > recovery_end)):
+                       D(str((at - start).total_seconds())) > recovery_end or
+                       (timed_until is not None and
+                        D(str((at - start).total_seconds())) >= timed_until))):
                     why = "OPEN_RECOVERY_DEADLINE"
                 elif (recovery_age is not None and
                       recovery_age + D(str((at - now).total_seconds())) > D(str(TAKER_BOOK_MAX_AGE_S))):
@@ -7181,7 +7259,17 @@ class Btc5mExecutor:
         filled worst case, and its market counts even before any fill. It
         can only lower the room."""
         open_by_m: Dict[str, Decimal] = {}
+        # Collect pending fills in the same scan as open orders. A working
+        # order is always charged even if its market is marked settled.
+        combine = (_fast_history_on() and type(self) is Btc5mExecutor
+                   and self._ledger_ok and "pending_settlement" not in vars(self))
+        settled = self._ledger["settled"] if combine else None
+        pending = set()
         for r in self._ledger["orders"].values():
+            if combine:
+                m = r.get("market")
+                if m and m not in settled and (_dec(r.get("filled_qty")) or ZERO) > 0:
+                    pending.add(str(m))
             if r.get("state") not in OPEN or not r.get("market"):
                 continue
             left = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty"))
@@ -7194,7 +7282,9 @@ class Btc5mExecutor:
             m = str(r["market"])
             open_by_m[m] = open_by_m.get(m, ZERO) + left * px
         total = ZERO
-        for m in sorted(set(self.pending_settlement()) | set(open_by_m)):
+        if not combine:
+            pending = set(self.pending_settlement())
+        for m in sorted(pending | set(open_by_m)):
             if exclude is not None and str(m) == str(exclude):
                 continue
             legs = self.inventory(m)
@@ -8335,6 +8425,9 @@ class Btc5mExecutor:
         return None
 
     def _taker_open_rows(self, market: str) -> List[Any]:
+        if _fast_history_on():
+            return sorted((c_, r) for c_, r in self._ledger["orders"].items()
+                          if r.get("market") == market)
         return [(c_, r) for c_, r in sorted(self._ledger["orders"].items())
                 if r.get("market") == market]
 
@@ -8859,7 +8952,9 @@ class Btc5mExecutor:
         FIFO pair ledger. Derived from the durable order rows only."""
         coef = taker_fee_coef_floor() or D("0.11")
         out = []
-        for c_, r in sorted(self._ledger["orders"].items()):
+        rows = (self._taker_open_rows(market) if _fast_history_on()
+                else sorted(self._ledger["orders"].items()))
+        for c_, r in rows:
             if r.get("market") != market or r.get("side") not in C.SIDES:
                 continue
             q = _dec(r.get("filled_qty")) or ZERO
@@ -10221,6 +10316,29 @@ class Btc5mExecutor:
             if _lt:
                 trig = True
                 ev["by_lockin"] = True
+        # Optional B0K early completion. Retain the existing break-even
+        # trigger, 30 s wait and 20-tick move trigger. No grant or cap changes.
+        if (not trig and os.getenv(FB_TIMED_LOCKIN_ENV) == "ON"
+                and STRATEGY == ORIGIN.BTC5M and not fb and not inv_on and not _comb
+                and mcfg.get("seed_open_recovery") and _pw == mcfg["fb_wait_s"] == 30
+                and _mff and ZERO < (_dec(_frb) or ZERO) < 1 and _lk == ZERO
+                and mcfg["fb_move_ticks"] == 20 and taker_slippage_ticks() == 0
+                and self.size_scaled() and resv_gross_loss_split_on() and TO.partial_recovery_on()
+                and q[lt] == ZERO and q[h] == D("0.50")
+                and not any(r.get("side") == h and r.get("state") in OPEN for _, r in rows)):
+            # Exact first observed fill time, before the tenths rounding
+            # used by the normal wait. Both clocks must be consistent.
+            seen = _dec(_fr.get("t"))
+            checked = self._now()
+            if (seen is not None and elapsed is not None and ZERO <= seen <= t
+                    and abs(t - seen - elapsed) <= D("0.05")
+                    and now is not None and checked is not None and checked >= now
+                    and age + D(str((checked - now).total_seconds())) <= D(str(TAKER_BOOK_MAX_AGE_S))
+                    and _timed_lockin_ok(plan, bk, lt, t - seen)):
+                trig = True
+                timed_limit = _dec(plan["limit"])
+                ev["by_timed_lockin"] = True
+                ev["timed_elapsed_s"] = str(t - seen)
         # Additional Patient trigger only, evaluated again on fresh data
         # after withdrawal. No pre-pair adds or partially resting heavy leg.
         if (not trig and os.environ.get(REBOUND_ENV) == "ON" and not fb
@@ -10360,6 +10478,17 @@ class Btc5mExecutor:
                                                      q=_q2["DOWN" if lt == "UP" else "UP"])
                     tr["first_fill_taker_after_withdraw"] = _fd2
                     trig2 = _fo2 is not None
+                if ev.get("by_timed_lockin"):
+                    # A race, missing depth, or deterioration invalidates
+                    # this early quote even when the ordinary move now fires.
+                    rechecked_plan = price()
+                    trig2 = (not tr.get("raced_fill")
+                             and _timed_lockin_ok(rechecked_plan, bk, lt, t - seen,
+                                                  ceiling=timed_limit))
+                    tr["timed_lockin_after_withdraw"] = {
+                        "ok": trig2, "limit": rechecked_plan.get("limit"),
+                        "loss": rechecked_plan.get("marginal_loss_usd"),
+                        "why": rechecked_plan.get("why")}
                 if ev.get("by_rebound"):
                     rechecked_plan = price()
                     trig2 = rebound_ok(rechecked_plan, elapsed,
@@ -10413,6 +10542,9 @@ class Btc5mExecutor:
             tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
             if not plan.get("ok"):
                 return out("HANDED_OVER_AFTER_CANCEL:%s" % plan.get("why"))
+        if ev.get("by_timed_lockin") and not _timed_lockin_ok(
+                plan, bk, lt, t - seen, ceiling=timed_limit):
+            return out("REFUSED:TIMED_LOCKIN_CHANGED", hold=True)
         if (fit_seed and not tr.get("raced_fill") and plan.get("partial")
                 and self.inventory(market)[lt]["qty"] == ZERO
                 and not any(r.get("market") == market and r.get("state") in OPEN
@@ -10426,6 +10558,8 @@ class Btc5mExecutor:
             if fee is None or available is None:
                 return out("REFUSED:FEE_ROOM_UNREADABLE", hold=True)
             if fee > available:
+                if ev.get("by_timed_lockin"):
+                    return out("REFUSED:FEE_ROOM", hold=True)
                 tr["fee_fit"] = {"requested": _s(requested), "required_usd": _s(fee),
                                  "available_usd": _s(available)}
                 allowance = TO.per_contract_loss()
@@ -10482,6 +10616,10 @@ class Btc5mExecutor:
             lag = D(str((fresh_now - origin).total_seconds()))
             if recovery_age is None or not ZERO <= recovery_age <= D(str(TAKER_BOOK_MAX_AGE_S)) - lag:
                 return out("REFUSED:RECOVERY_STALE", hold=True)
+            if ev.get("by_timed_lockin"):
+                decision_time = t + D(str((fresh_now - now).total_seconds()))
+                if (decision_time - seen >= 30 or not self._taker_open_granted(fresh_now)):
+                    return out("REFUSED:TIMED_LOCKIN_TIME_OR_GRANT", hold=True)
             recovery_age += lag
             now = fresh_now
         (s_, q_, lim, _fee), = plan["legs"]
@@ -10491,6 +10629,12 @@ class Btc5mExecutor:
                            "max_px": {s_: _dec(plan.get("cap_px")) or ZERO},
                            "legs": [(s_, lim, q_)],
                            "book_age_at_check_s": recovery_age}
+        if ev.get("by_timed_lockin"):
+            # Preserve the earlier of the existing deadline and this
+            # decision's expiry through reservation and order preview.
+            self._mh_fb_ctx["timed_until_s"] = seen + 30
+            self._mh_fb_ctx["deadline_s"] = min(
+                self._mh_fb_ctx["deadline_s"], seen + 30)
         keys0 = set(self._ledger["orders"])
         nref = len(report["refused"])
         t_send = dt.datetime.now(dt.timezone.utc).timestamp()
@@ -12434,7 +12578,7 @@ class Btc5mExecutor:
                     market, want, st_, _pend, _mine_rest, mine,
                     t_in_window_s, cfg, dcfg, lims, f, cap, _cl,
                     (lambda v: None if v == WW.INVALID else v)(
-                        WW.lot_complement_ceiling()))
+                        WW.lot_complement_ceiling()), book_at=now)
             _pk = _PK().config()
             if _pk is not None and want:
                 #: PROFIT KEEP rule 1 (default unset): cut or drop, never
@@ -13670,8 +13814,7 @@ class Btc5mExecutor:
             return "RESERVATION_FEE_UNREADABLE", None
         exposure["reservation_fee_usd"] = _s(fee)
         usd = q * p + fee
-        after = self.market_worst_loss(market, now, [(side, q, p)])
-        before = self.market_worst_loss(market, now)
+        after, before = _loss_comparison(self, market, now, [(side, q, p)])
         if after is None or before is None:
             return "BTC5M_WORST_LOSS_UNREADABLE", None
         after += fee
@@ -13807,7 +13950,7 @@ class Btc5mExecutor:
             return cap
 
     def market_worst_loss(self, market: str, now: Optional[dt.datetime],
-                          legs: Any = ()) -> Optional[Decimal]:
+                          legs: Any = (), *, _before: Any = None) -> Optional[Decimal]:
         """WORST-CASE SETTLEMENT LOSS of `market`: filled inventory (cost
         incl. booked fees), EVERY possibly-working order (UNCERTAIN and
         cancel-pending included) and `legs` [(side, qty, price)], for the
@@ -13824,19 +13967,25 @@ class Btc5mExecutor:
             if inv is None or rest is None:
                 return None
             outs = [(o["side"], o["qty"], o["price"]) for o in rest]
+
+            def worst_loss():
+                filled = inv[C.UP][1] + inv[C.DOWN][1]
+                worst = None
+                for o in C.SIDES:
+                    v = filled - inv[o][0] + sum(
+                        (q * px for sd, q, px in outs if sd != o), ZERO)
+                    worst = v if worst is None or v > worst else worst
+                return worst
+
+            if _before is not None:
+                _before.append(worst_loss())
             for sd, q, px in legs or ():
                 q, px = _dec(q), _dec(px)
                 if sd not in C.SIDES or q is None or px is None or q < 0 \
                         or px < 0:
                     return None
                 outs.append((sd, q, px))
-            filled = inv[C.UP][1] + inv[C.DOWN][1]
-            worst = None
-            for o in C.SIDES:
-                v = filled - inv[o][0] + sum(
-                    (q * px for sd, q, px in outs if sd != o), ZERO)
-                worst = v if worst is None or v > worst else worst
-            return worst
+            return worst_loss()
         except Exception:                                      # noqa: BLE001
             return None
 
@@ -13910,8 +14059,7 @@ class Btc5mExecutor:
         reservation, stage exposure) are unchanged and bind separately."""
         if fee_preview is not None:
             fee_preview.clear()
-        after = self.market_worst_loss(market, now, legs)
-        before = self.market_worst_loss(market, now)
+        after, before = _loss_comparison(self, market, now, legs)
         if after is None or before is None:
             return "BTC5M_WORST_LOSS_UNREADABLE", None
         exposure["worst_case_settlement_loss_usd"] = _s(after)
@@ -13929,8 +14077,15 @@ class Btc5mExecutor:
         snap = RESV.snapshot()
         if not snap.get("ok"):
             return "SHARED_RESERVATION:%s" % snap.get("reason"), None
-        mine = {k for k, r in self._ledger["orders"].items()
-                if r.get("market") == market}
+        if _fast_history_on():
+            # This comparison only uses keys from this specific snapshot.
+            # The separate locked reserve still gets the full set of own IDs.
+            orders = self._ledger["orders"]
+            mine = {k for k in snap["holds"]
+                    if k in orders and orders[k].get("market") == market}
+        else:
+            mine = {k for k, r in self._ledger["orders"].items()
+                    if r.get("market") == market}
         others = sum(((h.get("usd") or ZERO)
                       for k, h in snap["holds"].items()
                       if not (k in mine and h.get("lane") == STRATEGY)), ZERO)
@@ -14187,13 +14342,65 @@ class Btc5mExecutor:
         except Exception as exc:                               # noqa: BLE001
             return {"ok": False, "reason": type(exc).__name__}
 
+    def _first_rung_fallback(self, st, pend, own, book, t, cfg, dcfg, fee,
+                             slots, pl, fits, cl, wpk, book_at):
+        """A single minimum-sized maker only when the ordinary ladder was empty.
+        Never resize the ordinary ladder, an unmatched leg or a loss repair.
+        The usual ranking, profit-keep and per-order checks still follow.
+        """
+        from src import l5_btc5m_winwin_seed as WW, l5_venue_constraints as VC
+        from src import l5_live_safety as SAFE
+        qty, cost = st["qty"], st["cost"]
+        size, pk = WW.VENUE_QTY_STEP, _PK().config()
+        if (not st.get("ok") or pend or (st.get("pending") and not own)
+                or slots < 1 or len(own) > 1 or fee != ZERO
+                or not isinstance(book, dict) or not isinstance(dcfg, dict)
+                or not dcfg.get("engine") or dcfg.get("retention") != "STRICT"
+                or not isinstance(pk, dict) or pk["retain"] < D(".60")
+                or not WW.wholepos_surplus_on() or not WW.wholepos_sizing_on()
+                or "asym_ctx" in wpk or WW.size_lots() is not None
+                or WW.open_qty() != D(".50") or WW.open_threshold(cfg) != D(".50")
+                or qty["UP"] != qty["DOWN"] or qty["UP"] < D(".50")
+                or WW.floor(qty, cost) <= ZERO or cfg["min_qty"] > size
+                or WW.ladder_rung_qtys(cl, cfg)[1] <= size
+                or any(pl["open_lots"].values())):
+            return None, "INELIGIBLE"
+        spec = VC.from_book(book)
+        age = _dec(book.get("age_s"))
+        checked = self._now()
+        limit = min(SAFE.AUTH_PRICING_MAX_STREAM_AGE_S, WW.wholepos_stale_s())
+        if (not spec["ok"] or spec["min_qty"] != size or spec["tick"] != CENT
+                or book.get("price_source") != "AUTH_WS"
+                or age is None or age < ZERO or checked is None or book_at is None
+                or checked < book_at or age + D(str((checked - book_at).total_seconds())) > limit
+                or any(_dec(book.get("auth_" + k)) != _dec(book.get(k))
+                       or (_dec(book.get(k + "_shares")) or ZERO) < size for k in ("bid", "ask"))):
+            return None, "VENUE_OR_BOOK_UNVERIFIED"
+        # Try existing levels at a single lot. Do not introduce new prices.
+        micro, detail = WW.cheap_ladder(
+            want=[], qty=qty, cost=cost, own=own, book=book, t_in_window_s=t,
+            cfg=cfg, fee=fee, slots=slots, open_lots=pl["open_lots"], fits=fits,
+            cl=dict(cl, rung_qty=size, min_rung_qty=size), **wpk)
+        for w in micro:
+            if (w.get("kind") != "LADDER_RUNG" or w.get("post_only") is not True
+                    or w["qty"] != size or VC.check_order(w["price"], size, spec)
+                    or w["price"] >= (WW.ask_of(w["side"], book) or ZERO)
+                    or (own and own != [(w["side"], size, w["price"])])
+                    or not fits([w])):
+                continue
+            if _PK().verdict(pk, **self._profit_keep_state(st), pending=[],
+                             cand=[(w["side"], size, w["price"], ZERO)])["ok"]:
+                return [w], dict(detail, rungs=[{"price": str(w["price"]), "qty": str(size)}])
+        return None, "NO_PROTECTED_RUNG"
+
     def _winwin_cheap_ladder(self, market: str, want: List[Dict[str, Any]],
                              st_: Dict[str, Any], pend: List[Any],
                              own: List[Any], mine: List[Any],
                              t_in_window_s: Any, cfg: Dict[str, Any],
                              dcfg: Any, lims: Dict[str, Any], f: Any,
                              cap: Any, cl: Dict[str, Any],
-                             lot_ceiling: Any = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+                             lot_ceiling: Any = None, *, book_at=None
+                             ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         """The step's proposal with the cheap side quoted as a ladder (see
         WW.CHEAP_LADDER_ENV). Reuses the maker-hybrid FIFO pair ledger for
         the unmatched lots; the whole outstanding set (every order that is
@@ -14253,6 +14460,19 @@ class Btc5mExecutor:
                 want=want, qty=qty, cost=cost, own=own, book=_bk,
                 t_in_window_s=t_in_window_s, cfg=cfg, fee=f, slots=slots,
                 open_lots=pl["open_lots"], fits=fits, cl=cl, **_wpk)
+            if (not out and not want and ltr.get("why") == "NO_RUNG_FITS"
+                    and STRATEGY == ORIGIN.BTC5M and _ps != WW.INVALID
+                    and os.getenv(FIRST_RUNG_ENV) == "ON" and all(
+                        r.get("state") == LIVE and r.get("venue_order_id")
+                        and r.get("post_only") is True and not r.get("cancel_requested")
+                        and r.get("venue_state") == "ORDER_STATE_NEW" for _, r in mine)):
+                extra, check = self._first_rung_fallback(
+                    st_, pend, own, _bk, t_in_window_s, cfg, dcfg, f,
+                    slots, pl, fits, cl, _wpk, book_at)
+                if extra:
+                    out, ltr = extra, dict(check, first_rung="NO_RUNG_FITS_RETRY")
+                else:
+                    ltr["first_rung"] = check
             if lot_ceiling is not None:
                 out, ctr = WW.lot_complement(
                     want=out, qty=qty, own=own, book=_bk, cfg=cfg, fee=f,
