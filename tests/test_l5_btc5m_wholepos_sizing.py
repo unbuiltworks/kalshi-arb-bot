@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 from decimal import Decimal as D
 
 import pytest
 
+from src import l5_btc5m_execution as X
 from src import l5_btc5m_winwin_seed as WW
 from tests import l5_btc5m_admission_check as A
 from tests import test_l5_btc5m_cheap_ladder as CL
@@ -182,18 +184,61 @@ def test_all_matched_new_exposure_rungs_need_a_lock(monkeypatch):
 
 
 # ------------------------------------------------------------------ the whole session (simulated venue)
+def _opening_run(tmp_path, mp, name, settings, lead, through=False):
+    """Hold the arrival schedule fixed across each comparison. Only the
+    first simultaneous dispatch is controlled. Keep the actual workers,
+    send functions, result indices and exact event assertions.
+    """
+    real = X.simul_send
+    dispatched = False
+
+    def schedule(sends):
+        nonlocal dispatched
+        if dispatched:
+            return real(sends)
+        dispatched = True
+        assert len(sends) == 2
+        done = threading.Event()
+
+        def first():
+            try:
+                return sends[lead]()
+            finally:
+                done.set()
+
+        def second():
+            assert done.wait(timeout=5), "first simulated opening send stalled"
+            return sends[1 - lead]()
+
+        return real([first, second] if lead == 0 else [second, first])
+
+    with mp.context() as scoped:
+        scoped.setattr(X, "simul_send", schedule)
+        sim = CL.run(tmp_path, scoped, name, settings, through)
+    assert dispatched
+    assert [e[:3] for e in sim.ev[:2]] == [
+        ["SEND", 0.0, side] for side in ((UP, DOWN) if lead == 0 else (DOWN, UP))]
+    return sim
+
+
 @pytest.mark.parametrize("name", sorted(CL.TAKER))
 def test_session_switch_off_parity(tmp_path, monkeypatch, name):
-    a = CL.run(tmp_path, monkeypatch, name, CL.ON)
-    b = CL.run(tmp_path, monkeypatch, name, dict(CL.ON, **{WW.WHOLEPOS_SIZING_ENV: ""}))
-    assert a.ev == b.ev
+    for lead in (0, 1):
+        a = _opening_run(tmp_path, monkeypatch, name, CL.ON, lead)
+        b = _opening_run(tmp_path, monkeypatch, name, dict(CL.ON, **{WW.WHOLEPOS_SIZING_ENV: ""}), lead)
+        assert a.ev == b.ev
 
 
 @pytest.mark.parametrize("through", [False, True])
 @pytest.mark.parametrize("name", sorted(CL.TAKER))
 def test_session_opening_recovery_and_limits_unchanged(tmp_path, monkeypatch, name, through):
-    a = CL.run(tmp_path, monkeypatch, name, CL.ON, through)
-    b = CL.run(tmp_path, monkeypatch, name, dict(CL.ON, **ONE_), through)
+    for lead in (0, 1):
+        a = _opening_run(tmp_path, monkeypatch, name, CL.ON, lead, through)
+        b = _opening_run(tmp_path, monkeypatch, name, dict(CL.ON, **ONE_), lead, through)
+        _assert_recovery_unchanged(a, b, name)
+
+
+def _assert_recovery_unchanged(a, b, name):
     i = a.ev.index(CL.TAKER[name])
     #: everything through the one opening taker order (its 0.08/ct, 1.15 terms) is identical
     assert b.ev[:i + 1] == a.ev[:i + 1] and len(T.takers(b)) == len(T.takers(a)) == 1
