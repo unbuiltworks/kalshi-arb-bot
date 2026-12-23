@@ -1207,6 +1207,10 @@ def stage_failures(pkg: dict) -> list:
         "L5_LIVE_AUTH_MAX_WINDOWS": (pkg.get("L5_LIVE_AUTH_MAX_WINDOWS"), st["windows"]),
     }
     # Check explicit lane overrides after merging the strategy environment.
+    # A raw package is completed by arm_set. Never repair a missing limit
+    # on a final executor set before validating what was actually supplied.
+    if "L5_BTC5M_LIVE" in pkg and X.STRADDLE_MAX_SIDE_USD_ENV not in pkg:
+        bad.append(("stage", X.STRADDLE_MAX_SIDE_USD_ENV, "MISSING_EXECUTOR_SIDE_LIMIT"))
     if X.STRADDLE_MAX_SIDE_USD_ENV in pkg:
         want[X.STRADDLE_MAX_SIDE_USD_ENV] = (pkg[X.STRADDLE_MAX_SIDE_USD_ENV], st["side_usd"])
     _all = json.loads(pkg.get("L5_BTC5M_SIZE_ALL_LIMITS") or "{}")
