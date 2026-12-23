@@ -8,6 +8,7 @@
 - **Not seen:** any accumulation order (controller held after each opening).
 - **State:** lane stopped itself at 22:00Z (envelope expired), state MONITOR, not latched; watchdog healthy, nothing submitted after expiry, 0 open orders. Disarm switches written at about 22:32Z (late: session worker restarted at 22:00Z). No latch clear used.
 - **Details:** #251 comments 8009638699 (staging and arming) and 8011434020 (result).
+- **Review note (22:50Z, from the saved window rows, offline):** after both maker-matched openings (21:45Z, 21:55Z) every later step ended `NO_RUNG_FITS` — the ladder found no clip size that passes the whole-position fit check at 0.50 contracts with $0.49 of the $1.00 exposure already used, so nothing was proposed. In 21:50Z, after the taker recovery, the engine proposed 0.06-contract two-sided adds and refused them (`NO_PROVEN_REPAIR_QUOTE` / `NO_RUNG_ADMITTED`). No tuning was done; this is the limits and existing rules as configured. The 21:55Z settlement is still not recorded: the lane records settlements only while a window process runs, so it will appear at the next boot.
 - **Waiting on owner:** nothing further is authorized. The next step on the roadmap (12 windows) needs a review of these results and a separate approval for an exact SHA. Open items for that review: the 21:55Z settlement record, the 30 s recovery wait that passed on a cheaper quote in 21:50Z, the retry cap of 3, and why no accumulation rung fit.
 
 ## Update (2026-12-23 20:50Z) — opening repair signed and regressed; package ready for 21:45Z; NOT approved
