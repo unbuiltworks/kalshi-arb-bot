@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 00:50Z) — latency chain regressions, diagnostics signed, repeat runs re-ordered
+
+- Latency chain full runs (one each): `ed0737fa3` known 43 + one intermittent parity failure; `8e90f60e1` clean; `1ac50e972` known 43 + process-pool hang (also seen on parent `1b678bb5a`); tip `e1c10bd66` clean (31,261 passed).
+- Stability patch `fafb74ae1`: third full run clean; the two earlier parity failures are not reproduced. **Still held** until the remaining repeat runs report.
+- Signed on isolated branches off `e1c10bd66`, full regression running: `fa93defc9` (prepare I/O detail; touches shared transport, authorization and reservation code), `6439071f8` (parity test, tests only), `1c1720494` (reservation process tests, tests only). Also signed: `a379679dd` (test speed fix, tests only) and `e9bee1cab` (storage I/O probe, child of `7f3924664`).
+- Storage probe: owner ran it once on the research service; research storage did not reproduce the 32–34 s delay. Not to be rerun.
+- Open: the operation behind the live 32–34 s decision-to-send delay is not identified; slower local processing after the Dec 22 volume move is measured but not attributed.
+- **Awaiting owner:** any live authorization (none exists).
+- Nothing is armed or staged. Trading service is disarmed on `cccd66662`.
+
 ## Update (2026-12-22 22:50Z) — latency research chain integrated; stability patch held pending repeat runs
 
 - Signed research chain on the safety commit `1b678bb5a`: `fafb74ae1` (opening stability) → `ed0737fa3` (faster scans) → `8e90f60e1` (parity test) → `1ac50e972` (simulator fix) → `7338dad8e` → `860c71e5d` → `bcb32b6e6` → `e1c10bd66` (timing detail, optional joint abort, optional pre-claim recheck). All switches default off; none is in any package.
