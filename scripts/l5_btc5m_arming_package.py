@@ -1513,7 +1513,17 @@ def main(argv=None) -> int:
     ap.add_argument("--two-sided-open", action="store_true",
                     help="with --winwin-phased 2: add two_sided_open=true "
                          "to L5_BTC5M_WINWIN_SEED_PARAMS (default off)")
+    ap.add_argument("--short-maker-review", action="store_true",
+                    help="offline validation only, never emits arming variables")
     a = ap.parse_args(argv)
+    if a.short_maker_review and (
+            a.windows != 3 or a.live_max_windows != "3" or not a.hard_expiry
+            or not a.maker_only or a.selective_taker or a.stage or a.out_dir
+            or a.accumulation or a.accumulation_all or a.winwin_phased != "2"
+            or not a.two_sided_open or a.ww_open_taker_pair_cap is not None
+            or a.mh_taker_pair_last_resort or a.taker_open_pair_cap is not None
+            or a.maker_hybrid or a.mh_fallback or a.mh_completion or a.taker_open_h2):
+        raise SystemExit("short review requires exactly three maker-only windows")
     set_stage(a.stage)
     if a.two_sided_open and a.winwin_phased != "2":
         raise SystemExit("--two-sided-open needs --winwin-phased 2")
@@ -1555,7 +1565,7 @@ def main(argv=None) -> int:
         if a.windows != int(STAGE_TABLE["windows"]):
             raise SystemExit("--windows must equal the stage's %s"
                              % STAGE_TABLE["windows"])
-    elif a.windows != N_WINDOWS:
+    elif a.windows != N_WINDOWS and not a.short_maker_review:
         raise SystemExit("this package is fixed at %d windows" % N_WINDOWS)
     t0 = _parse_t(a.t0)
     issued = (_parse_t(a.issued) if a.issued
@@ -1645,6 +1655,10 @@ def main(argv=None) -> int:
         "closeout_set": closeout_set(),
         "validation": {"ok": not bad, "failures": bad},
     }
+    if a.short_maker_review:
+        print(json.dumps({k: out_doc[k] for k in (
+            "t0_utc", "windows", "hard_expiry_utc", "validation")}))
+        return 0 if not bad else 2
     print(json.dumps(out_doc, indent=2))
     if a.out_dir:
         os.makedirs(a.out_dir, exist_ok=True)
