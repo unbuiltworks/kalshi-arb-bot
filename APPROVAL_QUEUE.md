@@ -1,5 +1,17 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 03:50Z) — integrated research candidate assembled; reduced-cap maker-only set validated offline; admission still failed
+
+- Owner's selected test configuration (chat): 22 Dec accumulation strategy with the four latency switches, 3 windows, 0.50 contracts, $1.00 exposure, $0.50 campaign loss stop, maker-only. Roadmap 3 → 12 → 48 windows, each needing review and separate approval. No live authorization exists.
+- Integrated research candidate: `bbbfa850d9cd08eeaf1cb1fe5cc22be640190863` (branch `dev/l5-btc5m-integrated-research-1797996826`) = `fa93defc9` + seven signed tool/test patches; `src/` identical to `fa93defc9`. Full regression running; not back. Not a release.
+- Signed children, regression queued: `55a169760` (validator rejects a missing side limit), `c76c647ba` (numeric reservation figures on a loss-room refusal, evidence flag only; touches `src/l5_btc5m_execution.py`).
+- Rebuilt reduced-cap maker-only set (local only): unchanged validator passes; readiness ready on the three slots and refused otherwise; third-window loss stop refuses after two losses; scheduled expiry cancels at 270 s, nothing live at the end, settlement recorded read-only. All simulated.
+- **Admission remains 5 of 6 (failed, fail-closed).** Stranded recovery is unproven in simulation and live; the maker-only set sends no taker.
+- 15:30Z reservation refusal on 22 Dec: recorded campaign gross room 0.24 against a need of 0.245; the refusal follows from the guard as written, by $0.005. Reproduced offline on the 22 Dec settings. No guard changed.
+- 22 Dec 14:45Z campaign attribution (ledger, not independently confirmed): three stranded windows −0.685, three others +0.2394, total −0.4456.
+- Open: integrated regression; recovery economics; account headroom (not read); cause of the live 32–34 s delay; fee and credit cross-check of ledger settlements.
+- **Awaiting owner:** any live authorization (none exists). Nothing is armed or staged. Trading service is disarmed on `cccd66662`.
+
 ## Update (2026-12-23 00:50Z) — latency chain regressions, diagnostics signed, repeat runs re-ordered
 
 - Latency chain full runs (one each): `ed0737fa3` known 43 + one intermittent parity failure; `8e90f60e1` clean; `1ac50e972` known 43 + process-pool hang (also seen on parent `1b678bb5a`); tip `e1c10bd66` clean (31,261 passed).
