@@ -169,6 +169,22 @@ def run(tmp_path, mp, path, scale, settle_px="1", adaptive=False):
             ctx["why"].append("RESERVE")
         return r
 
+    # The observed-floor veto runs before the original reserve check.
+    # Without this observer, fits() mislabels those vetoes as exposure.
+    observed_ok = sim.ex._ww_observed_ok
+
+    def observed(st, pending, cfg, dcfg):
+        ok = observed_ok(st, pending, cfg, dcfg)
+        if ctx["on"] and not ok:
+            q, c = st["qty"], st["cost"]
+            fraction = (dcfg or cfg)["retain_frac"]
+            required = min(st["ww_observed_peak"] * fraction, WW.floor(q, c))
+            assert min(WW.reserved(q, c, pending).values()) < required
+            ctx["why"].extend(["RESERVE", "OBSERVED_RESERVE"])
+        return ok
+
+    mp.setattr(sim.ex, "_ww_observed_ok", observed)
+
     def cl(**kw):
         f0 = kw["fits"]
 
