@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 14:17Z) — Package A approval terms; Package B re-bid explained; nothing staged or armed
+
+- Owner (chat) chose Package A for final approval with no limit change. Terms on #251: 7995887367.
+- **Package A:** release `ab7b3bbf56a871b2dad3b5b646d059e45ec4f42f`; settings digest `b504ad3295fd7e5bb53af6bc6c6144add4b7483d0eb90aa906fa2eda00d8aed9`; 3 windows, 0.50 per side, $1.00 exposure, $0.50 campaign stop; capped opening recovery only (pair cap 1.15, $0.04). Standard admission passes 6 of 6.
+- **Prepared slots:** 15:30Z (approval by 14:45Z) or 16:00Z (approval by 15:15Z). No slot shifts without the owner.
+- **Package B re-bid:** after one at-bid leg fills, the other is capped by the 0.90 pair target (0.41). Keeping the bid did not improve completion in any simulated scenario and stops all later accumulation, because adds are funded from the first pair's locked margin. The simulation cannot measure at-bid fill frequency.
+- The per-window report tool now also records recovery evaluations and unfilled orders with the bid's closest approach.
+- **Awaiting owner:** approval of the exact commit and slot for disarmed staging and conditional arming, including taker permission for the capped recovery; fresh preflight follows. No live authorization exists.
+
 ## Update (2026-12-23 14:04Z) — final preparation: two packages on `ab7b3bbf5`; nothing staged or armed
 
 - Owner (chat) asked for an at-bid opening with capped recovery (pair cap 1.15, $0.04). Report on #251: 7995491804.
