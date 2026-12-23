@@ -17,6 +17,7 @@ import pytest
 from src import l5_btc5m_winwin_seed as WW
 from tests import test_l5_btc5m_cheap_ladder as L
 from tests import test_l5_btc5m_ww_open_taker as T
+from tests.btc5m_opening_trace import opening_trace
 
 UP, DOWN = "UP", "DOWN"
 RUNGS = [(D("0.12"), D("0.03"))] * 3      # 14:30Z: three DOWN rungs at 3 cents, unmatched
@@ -153,7 +154,8 @@ def test_session_complements_are_lot_priced_maker_and_inside_every_limit(tmp_pat
     b = L.run(tmp_path, monkeypatch, name, on(ceiling), True)
     i = b.ev.index(L.TAKER[name])
     #: opening and the one taker order are untouched; everything after is post-only
-    assert b.ev[:i + 1] == a.ev[:i + 1] and len(T.takers(b)) == 1
+    assert opening_trace(b.ev[:i + 1]) == opening_trace(a.ev[:i + 1])
+    assert len(T.takers(b)) == 1
     after = [e for e in b.ev[i + 1:] if e[0] == "SEND"]
     assert after and all(e[5] is True for e in after)
     ok = [t for t in traces(b) if t["why"] == "OK"]

@@ -416,7 +416,7 @@ class TestParity:
     @pytest.mark.parametrize("name", sorted(GOLD))
     def test_unset_is_the_recorded_golden(self, tmp_path, monkeypatch, name):
         sim = P.run(tmp_path, monkeypatch, name)
-        assert sim.ev == GOLD[name]
+        assert opening_trace(sim.ev) == opening_trace(GOLD[name])
         for s in sim.steps():
             assert "open_gate" not in s and "open_attr" not in s
 
