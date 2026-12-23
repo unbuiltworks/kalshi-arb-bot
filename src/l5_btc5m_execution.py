@@ -3465,7 +3465,8 @@ REBOUND_ENV = "L5_BTC5M_OPEN_REBOUND"
 CANCEL_RECONCILE_ENV = "L5_BTC5M_OPEN_CANCEL_RECONCILE"
 FEE_ROOM_ENV = "L5_BTC5M_OPEN_FEE_ROOM"
 RUNG_EDGE_ENV = "L5_BTC5M_WW_RUNG_EDGE"
-OPEN_EXPERIMENTS = (REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV)
+OPEN_FEE_FIT_ENV = "L5_BTC5M_OPEN_FEE_FIT"
+OPEN_EXPERIMENTS = (REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV, OPEN_FEE_FIT_ENV)
 
 
 def rebound_ok(plan, elapsed, ticks, age):
@@ -9662,6 +9663,14 @@ class Btc5mExecutor:
                                  else str(bk.get("fee_coefficient")))
         fcfg = MH.fallback_cfg_for(mcfg)
         skip = {c_ for c_, _r in wd_rest}
+        # Preview only for the first scaled seed recovery. No new trigger
+        # or grant. A smaller order still requires fresh post-cancel pricing.
+        fee_preview = None
+        if (os.environ.get(OPEN_FEE_FIT_ENV) == "ON" and not fb
+                and mcfg.get("seed_open_recovery") and resv_gross_loss_split_on()
+                and self.size_scaled() and TO.partial_recovery_on()
+                and q[lt] == ZERO and ZERO < q[h] <= D("0.50")):
+            fee_preview = {}
 
         def risk_ok(legs: List[Any]) -> Tuple[bool, Any]:
             #: on every outstanding order EXCEPT the light-side ones this
@@ -9696,7 +9705,8 @@ class Btc5mExecutor:
                 return False, "SHARED_RESERVATION:%s" % why_[0]
             if self.size_scaled():
                 f_ = self._scaled_loss_fault(
-                    market, [(l_[0], l_[1], l_[2]) for l_ in legs], now, ex_)
+                    market, [(l_[0], l_[1], l_[2]) for l_ in legs], now, ex_,
+                    fee_preview=fee_preview)
                 if f_ is not None:
                     return False, f_[0]
             agg = RESV.aggregate()
@@ -9717,7 +9727,7 @@ class Btc5mExecutor:
 
         _vr_box: List[Dict[str, Any]] = [{}]
 
-        def price(protect_pct: int = 0) -> Dict[str, Any]:
+        def price(protect_pct: int = 0, *, fee_limit=None) -> Dict[str, Any]:
             inv_ = self.inventory(market)
             qq = {s_: inv_[s_]["qty"] for s_ in C.SIDES}
             st0 = self._profit_lock_state(market)
@@ -9756,13 +9766,31 @@ class Btc5mExecutor:
                         return {"ok": False, "why": "PROTECTION_BELOW_MIN"}
                     if original_gap - gap < self._mh_min_qty():
                         return {"ok": False, "why": "PROTECTION_REMAINDER_BELOW_MIN"}
+
+                checked = False
+
+                def fee_risk(legs):
+                    # Scan fees in memory. A change in risk during the one
+                    # fresh check must not start a loop of expensive reads.
+                    nonlocal checked
+                    (_, qty, px, _), = legs
+                    if gap - qty < self._mh_min_qty():
+                        return False, "FEE_FIT_REMAINDER_BELOW_MIN"
+                    fee = self._resv_fee(qty, px, False)
+                    if fee is None or fee > fee_limit:
+                        return False, "RESERVATION_FEE_ROOM"
+                    if checked:
+                        return False, "RESERVATION_RISK_CHANGED"
+                    checked = True
+                    return risk_ok(legs)
+
                 priced = TO.plan_light_partial(
                     book=bk, cfg=fcfg, light=lt, gap=gap, heavy_avg=_ha,
                     room_usd=room, coef=coef,
                     slip_ticks=taker_slippage_ticks(),
                     haircut=TAKER_DEPTH_HAIRCUT,
-                    min_qty=self._mh_min_qty() if protect_pct else MIN_QTY,
-                    risk_ok=risk_ok, spent_usd=_sp["spent_usd"],
+                    min_qty=self._mh_min_qty() if protect_pct or fee_limit is not None else MIN_QTY,
+                    risk_ok=fee_risk if fee_limit is not None else risk_ok, spent_usd=_sp["spent_usd"],
                     working_light_qty=_sp["working_light_qty"],
                     **_vrkw)
                 if protect_pct and priced.get("ok"):
@@ -9891,6 +9919,13 @@ class Btc5mExecutor:
             #: re-evaluated every step until the deadline; meanwhile the
             #: light side is left to maker completion
             return out("NO_CROSS:%s" % plan.get("why"))
+        fit_seed = (fee_preview is not None and not protect_pct and not inv_on
+                    and not ev.get("by_rebound") and not ev.get("by_first_fill_taker")
+                    and plan.get("partial"))
+        if (fit_seed and wd_rest and fee_preview.get("available") is not None
+                and fee_preview["available"] < CENT):
+            # No possible crossing fee fits. Leave the maker to normal management.
+            return out("REFUSED:FEE_ROOM")
         if wd_rest:
             #: WITHDRAW FIRST, by exact id; cross only on confirmed terminal
             n_fill = len(report["fills"])
@@ -10032,13 +10067,57 @@ class Btc5mExecutor:
             tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
             if not plan.get("ok"):
                 return out("HANDED_OVER_AFTER_CANCEL:%s" % plan.get("why"))
-        if ev.get("by_rebound"):
+        if (fit_seed and not tr.get("raced_fill") and plan.get("partial")
+                and self.inventory(market)[lt]["qty"] == ZERO
+                and not any(r.get("market") == market and r.get("state") in OPEN
+                            for r in self._ledger["orders"].values())):
+            # With no working orders and only the heavy leg filled, a buy
+            # up to the gap leaves worst loss unchanged before fees. Never
+            # credit a hypothetical fill. _place still checks under lock.
+            (_, requested, limit, _), = plan["legs"]
+            fee = self._resv_fee(requested, limit, False)
+            available = fee_preview.get("available")
+            if fee is None or available is None:
+                return out("REFUSED:FEE_ROOM_UNREADABLE", hold=True)
+            if fee > available:
+                tr["fee_fit"] = {"requested": _s(requested), "required_usd": _s(fee),
+                                 "available_usd": _s(available)}
+                allowance = TO.per_contract_loss()
+                if (available < CENT or coef > max(D("0.11"), taker_fee_coef_floor() or ZERO)
+                        or not isinstance(allowance, D)
+                        or not ZERO < allowance <= D("0.08")
+                        or fcfg["max_open_loss_usd"] > D("0.04")):
+                    return out("REFUSED:FEE_ROOM")
+                smaller = price(fee_limit=available)
+                if not smaller.get("ok"):
+                    return out("REFUSED:FEE_FIT:%s" % smaller.get("why"))
+                (sd, qty, px, _), = smaller["legs"]
+                new_fee = self._resv_fee(qty, px, False)
+                if (sd != lt or px > limit or not ZERO < qty < requested
+                        or new_fee is None or fee_preview.get("available") is None
+                        or new_fee > fee_preview["available"]):
+                    return out("REFUSED:FEE_FIT_CHANGED", hold=True)
+                if ev.get("by_lockin"):
+                    loss = _dec(smaller.get("marginal_loss_usd"))
+                    if (_lk is None or loss is None or loss > _lk * qty
+                            or not MH.lockin_trigger(_lk, smaller)[0]):
+                        return out("REFUSED:FEE_FIT_LOCKIN")
+                plan = smaller
+                tr["fee_fit"]["selected"] = _s(qty)
+                tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
+        if ev.get("by_rebound") or tr.get("fee_fit"):
             fresh_now = self._now()
             ws = HX.slug_window_start(market)
             if (fresh_now is None or ws is None or now is None or fresh_now < now
                     or not ZERO <= D(str((fresh_now - ws).total_seconds())) <= _dl
                     or not self._taker_open_granted(fresh_now)):
-                return out("REFUSED:REBOUND_TIME_OR_GRANT", hold=True)
+                return out("REFUSED:FEE_FIT_TIME_OR_GRANT" if tr.get("fee_fit")
+                           else "REFUSED:REBOUND_TIME_OR_GRANT", hold=True)
+            if tr.get("fee_fit"):
+                age_s = _dec(bk.get("age_s"))
+                lag = D(str((fresh_now - now).total_seconds()))
+                if age_s is None or age_s < ZERO or age_s + lag > D(str(TAKER_BOOK_MAX_AGE_S)):
+                    return out("REFUSED:FEE_FIT_STALE", hold=True)
             now = fresh_now
         (s_, q_, lim, _fee), = plan["legs"]
         self._mh_fb_ctx = {"market": market,
@@ -13155,7 +13234,7 @@ class Btc5mExecutor:
 
     def _scaled_loss_fault(self, market: str, legs: Any,
                            now: Optional[dt.datetime],
-                           exposure: Dict[str, Any]) -> Optional[Tuple[str, Any]]:
+                           exposure: Dict[str, Any], *, fee_preview=None) -> Optional[Tuple[str, Any]]:
         """SIZE-SCALED STAGE ONLY: why `legs` may not be added, or None.
 
         (1) ACCOUNT LOSS ROOM: this market's worst-case settlement loss after
@@ -13167,6 +13246,8 @@ class Btc5mExecutor:
         other shared hold at gross must fit the campaign room less the
         unsettled worst cases. The gross caps (account, envelope aggregate,
         reservation, stage exposure) are unchanged and bind separately."""
+        if fee_preview is not None:
+            fee_preview.clear()
         after = self.market_worst_loss(market, now, legs)
         before = self.market_worst_loss(market, now)
         if after is None or before is None:
@@ -13204,6 +13285,10 @@ class Btc5mExecutor:
             return "CAMPAIGN_LOSS_HALT:WORST_CASE_EXCEEDS_ROOM", {
                 "worst_case_loss_usd": _s(after),
                 "other_holds_usd": _s(others), "budget_usd": _s(budget)}
+        if fee_preview is not None and after == before:
+            daily = _dec(exposure.get("daily_loss_room_usd"))
+            if daily is not None:
+                fee_preview["available"] = min(room, daily, budget) - others - after
         return None
 
     def _reservation_cap(self, market: str, now: Optional[dt.datetime],
