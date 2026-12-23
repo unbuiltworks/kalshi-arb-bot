@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 13:52Z) — three-window campaign prepared offline on `ab7b3bbf5`; nothing staged or armed
+
+- Owner (chat) selected signed commit `ab7b3bbf56a871b2dad3b5b646d059e45ec4f42f` as the release candidate and asked for a bounded three-window campaign. Report on #251: 7995092427.
+- Three setting sets built and validated locally (not committed): maker-only primary, primary with the existing capped taker recovery, and an experimental set with pre-pair accumulation. Limits in all three: 0.50 per side, $1.00 exposure, $0.50 campaign stop, 3 windows.
+- Admission: primary and experimental **fail** (5 of 6, stranded recovery); primary with capped recovery **passes 6 of 6** on the standard gate. The stricter recovery-fill check fails on every set and cannot pass offline.
+- Two differences from the owner's wording, left unchanged: the opening is priced to the 0.90 pair target (about four ticks behind each bid in a normal book), and the profit-keep rule holds 60%, not 50%.
+- Venue readbacks: field names and state words confirmed from 22 December evidence; the remaining-quantity value on a resting order is not confirmed.
+- **Awaiting owner:** taker permission for the capped recovery (or another admission decision); opening price and retention wording; approval of the exact commit for disarmed staging and conditional arming; fresh preflight. No live authorization exists.
+
 ## Update (2026-12-23 12:45Z) — pre-pair coverage patch signed and exercised on the rebuilt set; nothing staged or armed
 
 - Signed `0f7b2f54425714db886025bff0a251379c114ce5` on `4157c7f59` (owner comment 7992845894); both tree hashes match. Local 148 passed. Two full regression runs, both exactly the known 43; 21 new tests pass.
