@@ -1,5 +1,16 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 16:50Z) — B0K prepared on f358ea2b2; awaiting owner
+
+- **Owner (chat):** prioritize B0K three-window test on `f358ea2b22f2abec0cb45a3a6fab18473bb0019b`; hold Package A; preparation only.
+- **Signed chain on `0f25bd402`:** `1d8730d7f` (tests), `fb427ec7f` (retention controls), `f358ea2b2` (recovery-room precheck). Owner diffs applied unchanged; all GitHub-verified.
+- **Full regression exact:** 31,565 / 29 / 14 against 31,521 / 29 / 14; +44 are the new tests; known 43 unchanged.
+- **B0K settings digest** `c31ce930f82d9f68a5bcee189312500ab10bef07f7369e7a780157434da28c49`; validation clean; admission 6 of 6.
+- **Package** built locally for 18:00–18:15Z (three windows). Later slots need a rebuild; lead time 45 minutes from approval.
+- **Open blocker:** recovery is lost when the resting order's withdrawal is confirmed a step late (all three live cases on 22 December; unchanged here).
+- **Unverified:** remaining quantity on a live resting order; if absent, each window withdraws its opening and does not trade.
+- Report: #251 comment posted 16:50Z. **No live authorization exists.**
+
 ## Update (2026-12-23 15:54Z) — Package A on hold; B0K post-loss accumulation diagnosed
 
 - **Owner (chat):** hold Package A; focus on B0K; next problem is accumulation stopping after a recovery loss. No approval given.
