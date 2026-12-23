@@ -1,6 +1,6 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
-## Update (2026-12-23 19:25Z) — Package 1 finished: 2 orders, 0 fills, lane DISARMED
+## Update (2026-12-23 19:18Z) — Package 1 finished: 2 orders, 0 fills, lane DISARMED
 
 - **Result:** windows 19:00/19:05/19:10Z on `cb344fcba0cd63776b43899e233cea3e9df8e2c8`: two orders sent (window 3 only), no fills, no exposure, fees 0, nothing to settle. Campaign loss used $0.00 of $0.50.
 - **Why no trades:** opening pair takes 4–17 s to prepare (legs sequential); book moved before send in 8 of 9 attempts and pre-send guards aborted; per-window recompute cap then refused further attempts; in window 3 the venue rejected one post-only leg and the retention stop blocked reopening for the rest of the window.
