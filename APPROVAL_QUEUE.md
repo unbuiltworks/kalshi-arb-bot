@@ -5,6 +5,7 @@
 - Signed `0f7b2f54425714db886025bff0a251379c114ce5` on `4157c7f59` (owner comment 7992845894); both tree hashes match. Local 148 passed. Two full regression runs requested.
 - The owner's activity check passes on the rebuilt maker-only set once pre-pair accumulation and the speculative option are added (two new keys; the set has neither today).
 - In the unchanged six admission scenarios the opted-in profile improves none, makes the stranded case $0.038 worse and raises the per-window worst case from $0.225 to $0.263. Admission stays **5 of 6 (failed)**.
+- Three consecutive stranded windows: the $0.50 campaign stop holds either way; total −$0.450 unchanged against −$0.488 with the profile on (the add is refused in window 2, no opening in window 3).
 - **Awaiting owner:** whether pre-pair accumulation and the speculative option enter any set; which line is the candidate; any live authorization (none exists).
 
 ## Update (2026-12-23 10:37Z) — separate Bosona research line signed; nothing staged or armed
