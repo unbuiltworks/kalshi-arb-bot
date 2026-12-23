@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 17:45Z) — two B0K three-window packages prepared; awaiting owner
+
+- **Owner (chat):** keep the three-window package ready; prepare a second for follow-up under separate approval; full per-window trace; preserve limits; no automatic extension.
+- **Release** `cb344fcba0cd63776b43899e233cea3e9df8e2c8`; settings digest `c31ce930f82d9f68a5bcee189312500ab10bef07f7369e7a780157434da28c49`.
+- **Package 1:** built for 19:00–19:15Z (approval needed by 18:15Z; rebuilt for a later slot otherwise).
+- **Package 2:** placeholder 20:00–20:15Z; separate approval after reviewing Package 1; rebuilt for the approved slot.
+- Each package: exactly three windows, own hard expiry, same limits. Package 2 has its own $0.50 campaign loss limit (worst case $1.00 across both, inside $4 daily).
+- **Trace tool** ready (local): steps, resting quantities, fills, cancellations, missed recoveries, accumulation decisions, both payoffs, ledger-settled net.
+- **No live authorization exists.**
+
 ## Update (2026-12-23 17:22Z) — B0K candidate moved to cb344fcba; awaiting owner
 
 - **Owner (chat):** integrate the retention and order-read evidence patch, regress, repeat exact B0K admission; earliest three-window test today; remain disarmed.
