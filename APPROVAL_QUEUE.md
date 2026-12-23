@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 18:42Z) — Package 1 ARMED for 19:00–19:15Z under owner chat authorization
+
+- **Authorized by owner in chat:** disarmed staging and conditional arming of `l5-btc5m-live` on `cb344fcba0cd63776b43899e233cea3e9df8e2c8` for 19:00, 19:05, 19:10Z, hard expiry 19:15Z, exact B0K settings, limits unchanged.
+- **Incident during staging:** watchdog redeployed with the lane at 18:08Z; old lane process latched `STOPPED` (`halt_state_unavailable`) at 18:09:54Z. Reported; owner authorized clearing that one latch; cleared to `MONITOR` at 18:32Z. Watchdog not restarted again. **Lesson: do not redeploy the watchdog while a lane process is running; set its expiry and redeploy it only when the lane is down, or redeploy the lane first.**
+- **Checks passed before arming:** three-window plan, on-lane headroom `ARM_OK`, watchdog `ARM_OK`, venue preflight, offline admission at current headroom.
+- **Armed boot 18:40Z**; only window-timing blockers remain until 19:00Z.
+- **Next:** per-window execution trace after each window; disarm after 19:15Z. Package 2 NOT authorized (separate approval; combined $0.50 campaign loss allowance requested by owner). No automatic extension.
+
 ## Update (2026-12-23 17:45Z) — two B0K three-window packages prepared; awaiting owner
 
 - **Owner (chat):** keep the three-window package ready; prepare a second for follow-up under separate approval; full per-window trace; preserve limits; no automatic extension.
