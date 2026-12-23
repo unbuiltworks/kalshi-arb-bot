@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 15:30Z) — retention regression exact; zero-slippage copy of B evaluated; finding on Package A's recovery
+
+- **Retention commit `669ab6955`:** full regression exact against `ab7b3bbf5` (31,521 passed; known 43 unchanged; six new pass). #251: 7997785129.
+- **Owner comment 7997413658 (zero slippage on B, research only).** Report: 7998300856. Local copies B0 and B0K pass standard admission 6 of 6 with no allowance change. A .49 fill then recovers at an ask of .56; .57 and deep strands stay refused; a faded quote leaves one unfilled order, withdrawn at once.
+- **Finding that also applies to Package A:** when the recovery order fills, the pair closes at a small locked loss (about −0.02 to −0.04 with the fee) and accumulation stops. The earlier positive scenario results for A came from runs where the taker did not fill. Limits are not exceeded; three such windows are about −0.12 at most.
+- **Package A:** still awaiting the owner. 16:00Z lapsed; 16:30Z prepared (approval by 15:45Z); later slots are rebuilt on approval. No live authorization exists.
+
 ## Update (2026-12-23 14:58Z) — opening bid retention signed for offline review; Package A still awaiting approval
 
 - Owner comment 7995842667 (bid retention patch, default off). Signed as `669ab69550549acca731e8482b746c96a57fc903` on `dev/l5-btc5m-open-keep-bid-research-1798037137` (parent `ab7b3bbf5`, tree matches the owner's, GitHub-verified). Report on #251: 7997237172.
