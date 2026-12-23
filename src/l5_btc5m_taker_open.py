@@ -395,7 +395,8 @@ def plan_light_partial(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D,
                        room_usd: D, coef: D, slip_ticks: int, haircut: D, min_qty: D,
                        risk_ok: Callable[[List[Tuple[str, D, D, D]]], Tuple[bool, Any]],
                        spent_usd: D = ZERO, working_light_qty: D = ZERO,
-                       venue_rounding: bool = False, per_contract: Any = None) -> Dict[str, Any]:
+                       venue_rounding: bool = False, per_contract: Any = None,
+                       clip_booking_slip: bool = False) -> Dict[str, Any]:
     """PARTIAL light-side recovery: the LARGEST q (0.01 grid, min_qty <= q <= gap - working_light_qty) that
     passes every check, or the refusal at the smallest quantity tried.
 
@@ -423,7 +424,7 @@ def plan_light_partial(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D,
     pc = cfg.get("pair_ceiling_all_in")
     cap_px = floor_cent(cap - heavy_avg)
 
-    def at(q: D) -> Dict[str, Any]:
+    def at(q: D, *, slip=slip_ticks, venue=venue_rounding) -> Dict[str, Any]:
         w = walk(lv, q, haircut)
         if w is None:
             return dict(base, qty=str(q), ok=False, why="INSUFFICIENT_HAIRCUT_DEPTH")
@@ -431,8 +432,8 @@ def plan_light_partial(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D,
                    cap_px=str(cap_px), pair_cap=str(cap))
         if w["top"] > cap_px:
             return dict(doc, ok=False, why="LIGHT_ABOVE_CAP")
-        lim = min(w["top"] + CENT * slip_ticks, cap_px, D("0.99"))
-        fee = worst_fee(w["vwap"], lim, q, coef, venue_rounding)
+        lim = min(w["top"] + CENT * slip, cap_px, D("0.99"))
+        fee = worst_fee(w["vwap"], lim, q, coef, venue)
         #: the gates never charge less than the EXACT (unrounded) worst fee: rounding a small quantity's fee
         #: down to the cent must not turn a size that fails per contract into one that passes
         _pm = min(max(D("0.50"), w["vwap"]), lim)
@@ -443,7 +444,7 @@ def plan_light_partial(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D,
         cum = spent_usd + charge
         doc.update(limit=str(lim), fee=str(fee), fee_exact=str(exact), marginal_loss_usd=str(marg), charge_usd=str(charge),
                    cumulative_usd=str(cum), max_open_loss_usd=str(maxloss), room_usd=str(room_usd))
-        if venue_rounding:
+        if venue:
             doc["fee_rounding"] = "VENUE"
         if pc is not None:
             pair_all_in = heavy_avg + lim + fee_g / q
@@ -469,7 +470,18 @@ def plan_light_partial(*, book: Any, cfg: Mapping[str, Any], light: str, gap: D,
     n, lo = int(rem / CENT), int(min_qty / CENT)
     last = None
     for k in range(n, lo - 1, -1):
-        r = at(D(k) * CENT)
+        q = D(k) * CENT
+        r = at(q)
+        # Only when venue rounding passed for the full gap, but applying
+        # the booking floor would strand it, try dropping optional slip.
+        # Reprice at walked depth with the floor and every risk check.
+        if (clip_booking_slip and not venue_rounding and q == rem and slip_ticks > 0
+                and r["why"] in ("PAIR_ABOVE_CEILING_ALL_IN", "LOSS_ABOVE_PER_CONTRACT",
+                                 "LOSS_ABOVE_MAX", "LOSS_ABOVE_ROOM")
+                and D(r["limit"]) > D(r["ask"]) and at(q, venue=True)["ok"]):
+            clipped = at(q, slip=0)
+            if clipped["ok"]:
+                return dict(clipped, booking_floor_clipped_from=r["limit"])
         if r["ok"]:
             if k < n:
                 r["partial_of_gap"] = True

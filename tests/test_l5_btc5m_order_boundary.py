@@ -256,3 +256,98 @@ def test_opening_recovery_rechecked_after_preview(tmp_path, monkeypatch, case):
     assert any(x["why"] == expected for step in IP.steps(sim)
                for x in step.get("presend_aborted", []))
     IP.invariants(sim, takers=0)
+
+
+@pytest.mark.parametrize("location", ["initial", "after_cancel"])
+@pytest.mark.parametrize("age", [True, "NaN", "3.0000000000000001", "-1e-400"])
+def test_recovery_rejects_malformed_book_age(location, age):
+    from tests.test_l5_btc5m_lockin_recheck import exercise
+
+    def setup(ex, env):
+        if location == "initial":
+            ex._step_book["age_s"] = age
+
+    tr, ex = exercise(wait=0, threshold="", setup=setup,
+                      age=age if location == "after_cancel" else "0")
+    if location == "initial":
+        assert tr["outcome"] == "REFUSED:BOOK_STALE"
+        ex._cancel.assert_not_called()
+    else:
+        assert tr["after_withdraw_refusal"] == "BOOK_STALE_AFTER_WITHDRAW"
+    ex._place.assert_not_called()
+
+
+@pytest.mark.parametrize("side", ["UP", "DOWN"])
+@pytest.mark.parametrize("delay,allowed", [(2.992, True), (2.993, False)])
+def test_normal_recovery_after_preview(tmp_path, monkeypatch, side, delay, allowed):
+    import os
+    from tests import test_l5_btc5m_integrated_prod as IP
+
+    monkeypatch.setattr(IP.RUN, "emit", lambda *a, **k: None)
+    wire = Wire()
+
+    def setup(sim):
+        assert not X.blocked_open_experiments(os.environ)
+        submit, step = sim.venue.submit, sim.ex.step
+        transport = T.PmusTransport(market_slug=IP.F.M0, series="BTC5M", http=wire,
+                                    limiter=T.RateLimiter())
+        transport.armed = True
+        wire.after_preview = lambda: sim.clock.sleep(delay)
+
+        def with_age(**kw):
+            kw["book"]["age_s"] = ".008"
+            return step(**kw)
+
+        def send(it):
+            if it["post_only"]:
+                return submit(it)
+            # Hand the real HTTP order POST to the simulated venue for its ACK.
+            def http(method, path, body, base):
+                ack = Wire.request(wire, method, path, body, base)
+                return submit(it) if path == "/v1/orders" else ack
+            wire.request = http
+            return transport.submit(it)
+
+        sim.ex.step = with_age
+        sim.venue.submit = send
+
+    sim = IP.prod_run(tmp_path, monkeypatch, IP.FLAT, IP.CAND,
+                      fill_at=[(7.4, side)], setup=setup)
+    assert wire.paths == ["/v1/order/preview"] + (["/v1/orders"] if allowed else [])
+    aborts = [x["why"] for step in IP.steps(sim) for x in step.get("presend_aborted", [])]
+    assert aborts.count("OPEN_RECOVERY_BOOK_STALE") == int(not allowed)
+    assert X.HX.ORDER_CHECK.get() is None
+    IP.invariants(sim, takers=int(allowed))
+
+
+@pytest.mark.parametrize("during_read", [False, True])
+def test_recovery_resets_age_only_on_verified_reread(tmp_path, monkeypatch, during_read):
+    from tests.test_l5_btc5m_resv_1025z_real_place import Real
+
+    r = Real(tmp_path, monkeypatch)
+    cancel, read = r.ex._cancel, r.ex.book_reread_fn
+
+    def delayed_cancel(*a, **kw):
+        if not during_read:
+            r.sim.clock.sleep(4)
+        return cancel(*a, **kw)
+
+    def timed_book(market):
+        quote = read(market)
+        if during_read:
+            r.sim.clock.sleep(4)
+        return quote
+
+    r.ex._cancel = delayed_cancel
+    r.ex.book_reread_fn = timed_book
+    trace, rep = r.fallback()
+    assert trace["book_after_withdraw"]
+    if during_read:
+        assert trace["outcome"] == "REFUSED:RECOVERY_STALE" and not r.crosses()
+        assert not any(o.get("reason") == X.TAKER_OPEN_COMPLETE_REASON for o in r.ex.orders().values())
+        # No attempt consumed until the normal gates admit a new, fresh decision.
+        r.ex.book_reread_fn = read
+        r.now = r.ex._now()
+        r.ex._step_book = read(r.sim.session.market)
+        r.fallback()
+    assert len(r.crosses()) == 1

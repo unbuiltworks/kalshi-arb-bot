@@ -2402,7 +2402,8 @@ WW_OPEN_TAKER_ORDERS_ENV = "L5_BTC5M_WW_OPEN_TAKER_MAX_ORDERS"
 #: venue's documented rule, nearest cent half-to-even, which every taker fill
 #: on record matches or undercuts (6 of 7 equal, 1 charged $0.00). It changes
 #: only the fee the recovery's pair cap / loss allowance are judged with;
-#: booking uses the venue-charged fee and no cap, allowance or limit changes.
+#: booking uses the venue-charged fee unless its conservative floor is ON.
+#: That floor also applies to pricing and prior recovery charges.
 WW_OPEN_TAKER_FEE_ROUNDING_ENV = "L5_BTC5M_WW_OPEN_TAKER_FEE_ROUNDING"
 #: COMBINED PRE-PAIR ACCUMULATION + OPENING RECOVERY (exact "ON"; default OFF:
 #: one env read, and the two features stay mutually exclusive exactly as
@@ -6098,7 +6099,9 @@ class Btc5mExecutor:
         if intent["reason"] == TAKER_OPEN_COMPLETE_REASON:
             recovery = getattr(self, "_mh_fb_ctx", None) or {}
             recovery_end = _dec(recovery.get("deadline_s"))
-            recovery_age = recovery.get("book_age_at_check_s")
+            recovery_age = _dec(recovery.get("book_age_at_check_s"))
+            if recovery_age is None or not ZERO <= recovery_age <= D(str(TAKER_BOOK_MAX_AGE_S)):
+                return refuse("OPEN_RECOVERY_BOOK_STALE")
         cap = account_cap()
         if cap is None:
             return refuse("ACCOUNT_CAP_UNSET_OR_UNREADABLE")
@@ -9607,12 +9610,9 @@ class Btc5mExecutor:
             return out("REFUSED:UNRELATED_RESIDUAL:%s" % res_why)
         bk = getattr(self, "_step_book", None)
         bk = dict(bk) if isinstance(bk, Mapping) else None
-        try:
-            age = float((bk or {}).get("age_s"))
-        except (TypeError, ValueError):
-            age = None
-        tr["book_age_s"] = age
-        if age is None or age < 0 or age > TAKER_BOOK_MAX_AGE_S:
+        age = _dec((bk or {}).get("age_s"))
+        tr["book_age_s"] = float(age) if age is not None and ZERO <= age <= D(str(TAKER_BOOK_MAX_AGE_S)) else None
+        if tr["book_age_s"] is None:
             return out("REFUSED:BOOK_STALE")
         _b, _a = _dec(bk.get("bid")), _dec(bk.get("ask"))
         if (_b is None or _a is None or not ZERO < _b < _a < D("1")
@@ -9788,9 +9788,13 @@ class Btc5mExecutor:
             gap = (qq[h] - qq[lt]).quantize(CENT, rounding=ROUND_DOWN)
             if gap < MIN_QTY:
                 return {"ok": False, "why": "NO_GAP"}
+            # Never price new or prior attempts below the booked fee floor.
             _vrkw = ({"venue_rounding": True}
                      if mcfg.get("seed_open_recovery") and os.environ.get(
                          WW_OPEN_TAKER_FEE_ROUNDING_ENV) == "VENUE" else {})
+            _floor = bool(_vrkw) and taker_fee_booking_floor_on()
+            if _floor:
+                _vrkw = {}
             _vr = bool(_vrkw)
             _vr_box[0] = _vrkw
             if self.size_scaled() and TO.partial_recovery_on():
@@ -9844,6 +9848,7 @@ class Btc5mExecutor:
                     min_qty=self._mh_min_qty() if protect_pct or fee_limit is not None else MIN_QTY,
                     risk_ok=fee_risk if fee_limit is not None else risk_ok, spent_usd=_sp["spent_usd"],
                     working_light_qty=_sp["working_light_qty"],
+                    clip_booking_slip=_floor and not protect_pct and fee_limit is None,
                     **_vrkw)
                 if protect_pct and priced.get("ok"):
                     # Do not burn the sole attempt on a silently downsized
@@ -10157,7 +10162,7 @@ class Btc5mExecutor:
                 plan = smaller
                 tr["fee_fit"]["selected"] = _s(qty)
                 tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
-        recovery_age = None
+        recovery_age = _dec(bk.get("age_s"))
         if ev.get("by_rebound") or tr.get("fee_fit"):
             fresh_now = self._now()
             ws = HX.slug_window_start(market)
@@ -10176,14 +10181,27 @@ class Btc5mExecutor:
                            else "REFUSED:REBOUND_STALE", hold=True)
             recovery_age = age_s + lag
             now = fresh_now
+        elif now is not None:
+            # A confirmed withdrawal replaces the step snapshot. Only a
+            # successful reread may restart the quote clock. Check before
+            # claiming an attempt, then again at dispatch and after preview.
+            origin = (_parse_utc(tr.get("reread_started_utc"))
+                      if "book_after_withdraw" in tr else now)
+            fresh_now = self._now()
+            if origin is None or fresh_now is None or not now <= origin <= fresh_now:
+                return out("REFUSED:RECOVERY_CLOCK", hold=True)
+            lag = D(str((fresh_now - origin).total_seconds()))
+            if recovery_age is None or not ZERO <= recovery_age <= D(str(TAKER_BOOK_MAX_AGE_S)) - lag:
+                return out("REFUSED:RECOVERY_STALE", hold=True)
+            recovery_age += lag
+            now = fresh_now
         (s_, q_, lim, _fee), = plan["legs"]
         self._mh_fb_ctx = {"market": market,
                            "deadline_s": (_dl if mcfg.get("open_states")
                                           else mcfg["fallback_deadline_s"]),
                            "max_px": {s_: _dec(plan.get("cap_px")) or ZERO},
-                           "legs": [(s_, lim, q_)]}
-        if recovery_age is not None:
-            self._mh_fb_ctx["book_age_at_check_s"] = recovery_age
+                           "legs": [(s_, lim, q_)],
+                           "book_age_at_check_s": recovery_age}
         keys0 = set(self._ledger["orders"])
         nref = len(report["refused"])
         t_send = dt.datetime.now(dt.timezone.utc).timestamp()
@@ -13159,22 +13177,22 @@ class Btc5mExecutor:
         if fn is None:
             return "BOOK_REREAD_UNAVAILABLE", None
         try:
+            started = self._now()
+            if started is not None:
+                tr["reread_started_utc"] = started.isoformat()
             bk = fn(market)
         except Exception as exc:                               # noqa: BLE001
             return "BOOK_REREAD_FAILED:%s" % type(exc).__name__, None
         if not isinstance(bk, Mapping):
             return "BOOK_REREAD_FAILED:NOT_A_BOOK", None
         bk = dict(bk)
-        try:
-            age = float(bk.get("age_s"))
-        except (TypeError, ValueError):
-            age = None
+        age = _dec(bk.get("age_s"))
         _b, _a = _dec(bk.get("bid")), _dec(bk.get("ask"))
         tr["book_after_withdraw"] = {k: (None if bk.get(k) is None
                                          else str(bk.get(k)))
                                      for k in ("bid", "ask", "bid_shares",
                                                "ask_shares", "age_s")}
-        if age is None or age < 0 or age > TAKER_BOOK_MAX_AGE_S:
+        if age is None or not ZERO <= age <= D(str(TAKER_BOOK_MAX_AGE_S)):
             return "BOOK_STALE_AFTER_WITHDRAW", None
         if (_b is None or _a is None or not ZERO < _b < _a < D("1")
                 or _dec(bk.get("ask_shares")) is None
