@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 04:55Z) — regressions reported; fee-fit research patch signed; nothing staged or armed
+
+- Integrated research candidate `bbbfa850d`: three full runs, two exact, one with a single unreproduced opening-order intermittent in an untouched test. No deterministic pass → fail. Owner's tests-only fix signed as `3f55ca07d` (child of `bbbfa850d`); regression requested.
+- `55a169760` (missing side limit rejected): no deterministic pass → fail; the known process-pool hang occurred in both of its full runs. Signed fix `1c1720494` exists and is not in the candidate (owner decision).
+- `c76c647ba` (reservation figures on a loss-room refusal): one full run, clean against its parent.
+- Signed, regression requested: `860a2344d` (tests, fee-aware reservation screen) and `c77ca1493` (`L5_BTC5M_OPEN_FEE_FIT`, default off; **new trading behaviour, research only, not approved for live use**).
+- Fee-fit controls on the 22 Dec taker settings (simulated): with campaign room 0.24 the refused 0.50 recovery becomes a 0.37 order; outcomes depend entirely on scripted liquidity; racing maker fills shrink or cancel the taker; the reduced-cap maker-only set is unaffected.
+- **Admission remains 5 of 6 (failed, fail-closed).** Recovery fills unproven. Account headroom read once from the account service heartbeat, not cross-checked against the venue.
+- **Awaiting owner:** whether to add `1c1720494` and `3f55ca07d` to the integrated candidate; any live authorization (none exists). Trading service is disarmed on `cccd66662` (lane heartbeat 04:42Z: cannot submit, 0 pending).
+
 ## Update (2026-12-23 03:50Z) — integrated research candidate assembled; reduced-cap maker-only set validated offline; admission still failed
 
 - Owner's selected test configuration (chat): 22 Dec accumulation strategy with the four latency switches, 3 windows, 0.50 contracts, $1.00 exposure, $0.50 campaign loss stop, maker-only. Roadmap 3 → 12 → 48 windows, each needing review and separate approval. No live authorization exists.
