@@ -29,6 +29,10 @@ def test_short_maker_stage_with_tighter_unmatched_limit(monkeypatch):
     assert P.daily_headroom_failures(pkg, "-3.51")
     assert json.loads(pkg["L5_PERSISTENT_ENVELOPE"])["taker_allowed"] is False
     assert pkg.get(P.X.WW_OPEN_TAKER_ENV) != "ON"
+    side = "L5_BTC5M_STRADDLE_MAX_SIDE_USD"
+    assert not P.validate({**pkg, side: "1.0"}, **kw)
+    for bad in ("1.20", "0.90", "", "NaN", None):
+        assert ("stage", side) in [row[:2] for row in P.validate({**pkg, side: bad}, **kw)]
     key = "L5_BTC5M_SIZE_ALL_LIMITS"
     limits = json.loads(pkg[key])
     assert limits == dict(unmatched_usd="0.40", window_loss_usd="0.50")
