@@ -4184,6 +4184,38 @@ def _build_clip(qty, cost, h, l, gap, book, fee, px, q_max, cfg, lots):
     return q, "CONDITIONAL_FULL_GAP"
 
 
+def prepair_coverage(*, orders, qty, cfg, confirmed):
+    """Finish-gap mode before the opening pair is established. Only trim
+    existing proposals. A strict opening lot bounds each maker clip here.
+    Any remainder is recalculated from fills, never treated as paired.
+    """
+    heavy, light = (UP, DOWN) if qty[UP] > qty[DOWN] else (DOWN, UP)
+    gap = qty[heavy] - qty[light]
+    limit = min(gap, open_threshold(cfg)) if open_qty_strict() else gap
+    cover = [o for o in orders if o["side"] == light and o.get("post_only") is True]
+    tr = {"side": light, "gap": str(gap), "clip_limit": str(limit)}
+    if len(cover) != 1:
+        return [], dict(tr, why="NO_UNIQUE_COMPLEMENT")
+    leg = cover[0]
+    size = min(limit, leg["qty"])
+    if size < cfg["min_qty"]:
+        return [], dict(tr, why="BELOW_MINIMUM")
+    out = [dict(leg, qty=size, prepair_cover=True)]
+    tr.update(quoted=str(size), residual=str(gap - size))
+    if size < gap:
+        return out, dict(tr, why="FINISH_REMAINDER_FIRST")
+    # Only a confirmed resting partner can back a new or retained add.
+    # Reconsider on the next normal poll after a submit or replacement.
+    if (light, gap, leg["price"]) not in confirmed:
+        return out, dict(tr, why="AWAIT_CONFIRMED_COMPLEMENT")
+    if len(orders) == 2 and leg.get("kind") == "COMPLEMENT":
+        add = next((o for o in orders if o["side"] == heavy
+                    and o.get("class") == "PREPAIR" and o.get("post_only") is True), None)
+        if add is not None:
+            out.append(dict(add, prepair_add=True))
+    return out, dict(tr, why="FULL_GAP_PROPOSED")
+
+
 def prepair_add(*, want, qty, cost, fills, pending, own, book, cfg, limits, cap_usd, t):
     """Optional maker extension *after* the ordinary complement. No fill credit
     for either leg. Budget is cumulative per side across reprices/restarts,

@@ -5241,6 +5241,7 @@ class Btc5mExecutor:
         """
         row = self._ledger["orders"][coid]
         vid = row.get("venue_order_id")
+        row.pop("prepair_working_qty", None)
 
         def bad(why: str) -> Dict[str, Any]:
             self._uncertain(coid, why)
@@ -5359,6 +5360,15 @@ class Btc5mExecutor:
         row["venue_state"] = word or None
         row["venue_evidence"] = venue_order_evidence(got)
         row["state"] = ((FILLED if cum == qty else CANCELLED) if terminal else LIVE)
+        # Additional evidence for optional pre-pair adds only. Never infer
+        # working size from a submit, a prior poll, or a contradictory read.
+        # Booking, uncertainty and reservations use their usual rules.
+        if not terminal and os.getenv("L5_BTC5M_WW_PREPAIR_ACCUM") == "ON":
+            echo = _first(got, ("id", "orderId", "order_id"))
+            if (echo is not None and str(echo) == str(vid)
+                    and _dec(got.get("leavesQuantity")) == qty - cum > ZERO
+                    and ("quantity" not in got or _dec(got["quantity"]) == qty)):
+                row["prepair_working_qty"] = _s(qty - cum)
         # TERMINAL FEE EVIDENCE (start latency, 2026-12-04). The commission
         # stated by THIS read, when this read is the one that found the
         # order terminal -- the only value `Session.fees` may reuse without
@@ -9337,6 +9347,13 @@ class Btc5mExecutor:
                 out.append((float(t), la))
         return out
 
+    @staticmethod
+    def _prepair_confirmed(row):
+        return (row.get("state") == LIVE and row.get("venue_order_id")
+                and row.get("post_only") is True and not row.get("cancel_requested")
+                and _dec(row.get("prepair_working_qty")) == D(row["qty"]) - D(row["filled_qty"]) > ZERO
+                and row.get("venue_state") in ("ORDER_STATE_NEW", "ORDER_STATE_PARTIALLY_FILLED"))
+
     def _build_clip_ready(self, market, now, original, state, w):
         """Recheck before the extra maker. A failed or filled complement
         must not leave a speculative order as the sole new action."""
@@ -9352,6 +9369,8 @@ class Btc5mExecutor:
                 or not live[0].get("venue_order_id") or live[0].get("post_only") is not True
                 or _dec(live[0].get("price")) != price):
             return "BUILD_NEEDS_LIVE_COMPLEMENT"
+        if w.get("prepair_add") and not self._prepair_confirmed(live[0]):
+            return "PREPAIR_AWAIT_CONFIRMATION"
         if not (self.size_scaled() and ww_combined_on()):
             return None
         # The extra clip must not use the room needed for the bounded taker
@@ -12017,6 +12036,23 @@ class Btc5mExecutor:
                     _pk, want, pending=_pend, fee=f,
                     min_qty=max(cfg["min_qty"], _PK().MIN_QTY),
                     **self._profit_keep_state(st_))
+            # Pre-pair fills change the deficit before the ordinary post-pair
+            # ladder takes over. Apply the gap rule to the final proposal,
+            # including late completion-only steps and restarts.
+            if (dcfg and dcfg.get("engine") and dcfg.get("speculative") == "ON"
+                    and os.getenv(WW.PREPAIR_ACCUM_ENV) == "ON" and WW.wholepos_sizing_on()
+                    and os.getenv(WW.FINISH_GAP_ENV) in ("ON", "REPAIR")
+                    and not _pend and not WW.opening_established(st_["qty"], cfg)
+                    and st_["qty"]["UP"] != st_["qty"]["DOWN"]):
+                # An ID in the submission response is not confirmation.
+                # Use the normal exact-ID poll, including after a restart.
+                confirmed = [(r["side"], D(r["qty"]) - D(r["filled_qty"]), D(r["price"]))
+                             for _, r in mine if self._prepair_confirmed(r)]
+                want, tr["prepair_coverage"] = WW.prepair_coverage(
+                    orders=want, qty=st_["qty"], cfg=cfg, confirmed=confirmed)
+                if (tr.get("prepair") or {}).get("admitted") and not any(
+                        w.get("prepair_add") for w in want):
+                    tr["prepair"].update(admitted=False, reason=tr["prepair_coverage"]["why"])
             #: protected floor, judged on the set the controller WANTS
             #: (every other outstanding order + the wanted set), not on the
             #: orders it is about to replace: a set that would breach is
@@ -12157,6 +12193,13 @@ class Btc5mExecutor:
             # existing profit cap. Keep the usual exact-ID withdrawal barrier.
             if hit is not None and hit.get("position_bid") and (
                     rem != hit["qty"] or _dec(r.get("price")) != hit["price"]):
+                hit = None
+            # A smaller bid is not backing for another same-side add.
+            # Apply after every queue-preservation path. A partial opening
+            # protected by _kp is still retained, but cannot back an add.
+            if hit is not None and hit.get("prepair_cover") and (
+                    rem != hit["qty"] or r.get("state") != LIVE or r.get("cancel_requested")
+                    or not r.get("venue_order_id") or r.get("post_only") is not True):
                 hit = None
             if _rsync is not None and coid == _rsync.get("withdraw"):
                 hit = None                   # withdrawn, re-proposed together
@@ -12323,9 +12366,11 @@ class Btc5mExecutor:
                 if dcfg is None:
                     solo = [w for w in left if w.get("kind") == "COMPLEMENT"]
                 else:
-                    #: DYNAMIC INVENTORY: any single leg admissible alone
-                    solo = [w for w in left if self._winwin_set_precheck(
-                        market, now, [w], lims, f, cfg, dcfg)["ok"]]
+                    # A pre-pair add depends on the complement even if
+                    # its own notional would pass the solo check.
+                    solo = [w for w in left if w.get("class") != "PREPAIR"
+                            and self._winwin_set_precheck(
+                                market, now, [w], lims, f, cfg, dcfg)["ok"]]
                 if solo and self._winwin_set_precheck(
                         market, now, solo[:1], lims, f, cfg, dcfg)["ok"]:
                     dropped = [w for w in left if w is not solo[0]]
@@ -12425,7 +12470,7 @@ class Btc5mExecutor:
             if not st2.get("ok"):
                 tr["why"] = "STATE_RECHECK"
                 break
-            if w.get("build_clip"):
+            if w.get("build_clip") or w.get("prepair_add"):
                 reason = self._build_clip_ready(market, now, st_, st2, w)
                 if reason:
                     tr["why"] = reason

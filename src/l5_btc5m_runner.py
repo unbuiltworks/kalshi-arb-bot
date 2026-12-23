@@ -370,7 +370,7 @@ def _q4(v: Any) -> Optional[str]:
         d.quantize(Decimal("0.0001")).normalize(), "f")
 
 
-WW_SET_LOG_KEYS = ("position_build", "prepair", "combined_adds", "set_legs", "set_precheck", "rollback",
+WW_SET_LOG_KEYS = ("position_build", "prepair", "prepair_coverage", "combined_adds", "set_legs", "set_precheck", "rollback",
                    "completion_reprice",
                    "kept_prices", "why", "placed_kinds", "losscap",
                    "losscap_config", "size_aware", "open_room_shrink")
@@ -388,7 +388,7 @@ def winwin_set_step_fields(rep: Any) -> Dict[str, Any]:
     try:
         tr = rep.get("winwin") if isinstance(rep, Mapping) else None
         if not isinstance(tr, Mapping) or not any(
-                k in tr for k in ("position_build", "prepair", "combined_adds", "set_legs", "set_precheck", "rollback",
+                k in tr for k in ("position_build", "prepair", "prepair_coverage", "combined_adds", "set_legs", "set_precheck", "rollback",
                                   "completion_reprice", "losscap_config",
                                   "open_room_shrink")):
             return {}
