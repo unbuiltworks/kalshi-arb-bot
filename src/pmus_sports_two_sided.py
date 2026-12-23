@@ -25760,7 +25760,7 @@ class Engine:
 
     def settle_lookups(self, limit: int) -> Dict[str, int]:
         """Record the venue's PUBLIC final settlement price for closed
-        markets that still hold contracts, at most `limit` lookups. Only a
+        markets with holdings or residual cash, at most `limit` lookups. Only a
         final price of exactly 0 or 1 is recorded; anything else leaves the
         market counted as it was."""
         from src import pmus_settlement_public_px as SP
@@ -25781,8 +25781,13 @@ class Engine:
             if looked >= limit or self.stop:
                 break                       # shutdown: cancel first
             if mk_.get("settle_px") is not None or (
-                    not mk_.get("done") and not latched) or (
-                    D(mk_["pos"]["YES"]) == 0 and D(mk_["pos"]["NO"]) == 0):
+                    not mk_.get("done") and not latched):
+                continue
+            # A complete sale can leave cash on either side. The pilot
+            # requires final price AND resolution before clearing that hold.
+            if (all(D(mk_["pos"][sd]) == 0 for sd in ("YES", "NO"))
+                    and all(D(str((mk_.get("cost") or {}).get(sd, 0))) == 0
+                            for sd in ("YES", "NO"))):
                 continue
             looked += 1
             self._settle_cursor = slugs.index(s_) + 1

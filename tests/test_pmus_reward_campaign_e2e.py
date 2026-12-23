@@ -18,13 +18,13 @@ HARNESS = os.path.join(ROOT, "analysis", "l5", "sports", "throughput",
 _CACHE = {}
 
 
-def run(scenario="base", flags="1", edge="1", taker="1"):
-    key = (scenario, flags, edge, taker)
+def run(scenario="base", flags="1", edge="1", taker="1", overlap="0"):
+    key = (scenario, flags, edge, taker, overlap)
     if key not in _CACHE:
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("PMUS_", "E2E_", "L5_ACCOUNT"))}
         env.update(E2E_FLAGS=flags, E2E_SCENARIO=scenario, E2E_EDGE=edge,
-                   E2E_TAKER=taker)
+                   E2E_TAKER=taker, E2E_OVERLAP=overlap)
         r = subprocess.run([sys.executable, HARNESS], cwd=ROOT, env=env,
                            capture_output=True, text=True, timeout=900)
         assert r.stdout, r.stderr[-2000:]
@@ -182,3 +182,11 @@ def test_edge_taker_full_path_entry_and_three_exit_rules():
         ["exit_timer"]
     assert "t03" not in st
     assert on["error_kinds"] == [] and off["error_kinds"] == []
+
+
+def test_unresolved_sale_blocks_overlapping_entry_then_releases():
+    r = run("taker", overlap="1")
+    assert r["unconfirmed_at_second_start"] == [r["markets"][0]]
+    assert r["unconfirmed_at_end"] == []
+    assert r["taker_sends"] == 4
+    assert set(r["taker_trade_status"]) == {"t00", "t02"}

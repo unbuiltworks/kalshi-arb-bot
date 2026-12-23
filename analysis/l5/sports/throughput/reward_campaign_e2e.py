@@ -179,7 +179,11 @@ DECOY = "aec-atp-deca-decb-2026-12-02"    # a fair, no programme, all along
 N_MK = int(os.getenv("E2E_MARKETS", "4"))
 LIFE_S = 20 * 60.0
 MARKETS = [mk_slug(i) for i in range(N_MK)]
-STAGGER_S = 15 * 60.0
+# A flat sale can still have a cash balance awaiting resolution. Exercise
+# all three exit rules with settlement time between games, and keep the
+# original overlap as a separate refusal-and-resumption case.
+OVERLAP = os.getenv("E2E_OVERLAP") == "1"
+STAGGER_S = (25 if SCEN == "taker" and not OVERLAP else 15) * 60.0
 
 
 def programme(slug, start):
@@ -194,8 +198,7 @@ def programme(slug, start):
 
 class World:
     def __init__(self):
-        # each match starts 15 minutes after the previous one: two are live
-        # at once for 5 minutes, so the ranking chooses between them
+        # The 15-minute stagger leaves two games live for five minutes.
         self.start = {s: T0 + i * STAGGER_S for i, s in enumerate(MARKETS)}
         self.start[NOFAIR] = T0
         self.start[DECOY] = T0
@@ -684,6 +687,8 @@ def run():
         for k in range(steps):
             CL.t = T0 + k * DT
             script(e, v, k, fails, notes)
+            if SCEN == "taker" and len(MARKETS) > 1 and CL.t == W.start[MARKETS[1]]:
+                notes["unconfirmed_at_second_start"] = list(e._pilot["unconfirmed"])
             for i, s in enumerate(MARKETS):
                 if s not in W.ended and CL.t >= W.start[s] + LIFE_S:
                     settle(e, v, s, 1 if i != 2 else 0)
@@ -1148,14 +1153,23 @@ def check_taker(e, v, text, fails, notes, rep):
     if on:
         ent = {x[1] for x in tk if x[5] == "edge_taker_open"}
         ext = {x[1] for x in tk if x[5] == "edge_taker_exit"}
-        if ent != set(MARKETS[:3]):
-            fails.append("entries %s != markets 0-2" % sorted(ent))
-        if ext != set(MARKETS[:3]):
-            fails.append("exits %s != markets 0-2" % sorted(ext))
+        expected = {MARKETS[0], MARKETS[2]} if OVERLAP else set(MARKETS[:3])
+        if ent != expected:
+            fails.append("entries %s != %s" % (sorted(ent), sorted(expected)))
+        if ext != expected:
+            fails.append("exits %s != %s" % (sorted(ext), sorted(expected)))
+        rep["unconfirmed_at_second_start"] = notes.get("unconfirmed_at_second_start")
+        rep["unconfirmed_at_end"] = e._pilot["unconfirmed"]
+        if rep["unconfirmed_at_end"]:
+            fails.append("flat sales still unconfirmed after final price and resolution")
         why = {r["slug"]: r.get("why") for r in tt
                if r["status"] == "exit_submitted"}
         want = {MARKETS[0]: "max_hold", MARKETS[1]: "edge_gone",
                 MARKETS[2]: "exit_timer"}
+        if OVERLAP:
+            del want[MARKETS[1]]
+            if rep["unconfirmed_at_second_start"] != [MARKETS[0]]:
+                fails.append("missing first market cash hold at second start")
         for s_, w_ in want.items():
             if why.get(s_) != w_:
                 fails.append("%s exit why %s != %s" % (s_, why.get(s_), w_))
@@ -1165,7 +1179,7 @@ def check_taker(e, v, text, fails, notes, rep):
         nets = [D(r["net_usd"]) for r in tt
                 if r["status"] == "exit_filled"]
         rep["net_locked_usd_total_SIMULATED"] = str(sum(nets, D(0)))
-        if len(nets) < 3:
+        if len(nets) != len(expected):
             fails.append("not every exit filled: %s" % nets)
     elif tk:
         fails.append("a taker send with PMUS_EDGE_TAKER off")

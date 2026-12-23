@@ -61,7 +61,7 @@ from __future__ import annotations
 from decimal import Decimal as D
 from typing import Any, Dict, Iterable, Mapping, Optional, Sequence
 
-PILOT_STAGES = ("rn1_open", "rn1_extend")
+PILOT_STAGES = ("rn1_open", "rn1_extend", "edge_taker_open")
 _TOL = D("0.000001")
 
 

@@ -125,3 +125,29 @@ def test_zero_fills_with_book_inventory_is_unconfirmed():
     for o in m["orders"].values():
         o["filled"] = "0"
     assert P.meter({S: m}, [], venue_net={})["unconfirmed"] == [S]
+
+
+@pytest.mark.parametrize("cash", [".0178", "-.0178"])
+def test_taker_only_closed_cash_needs_resolution_and_verified_price(tmp_path, monkeypatch, cash):
+    from tests.test_pmus_sports_audit_starvation import _settles
+    _, e = _engine(tmp_path, monkeypatch)
+    e.v.t = object()
+    m = e.b.m(S)
+    m.update(done=True, orders={
+        "buy": dict(stage="edge_taker_open", side="YES", filled="1.78", open=False),
+        "sell": dict(stage="edge_taker_exit", side="YES", filled="1.78", action="SELL", open=False)})
+    m["cost"]["YES"] = cash
+    rows = [trade(S, "1.78", fee=".01"), trade(S, "1.78")]
+    table = {}
+    seen = _settles(monkeypatch, table)
+    assert P.book_worst_case({S: m}) == -D(cash)
+    assert e.settle_lookups(1) == {"looked": 1, "found": 0}
+    assert P.meter({S: m}, rows + [res(S)], venue_net={})["unconfirmed"] == [S]
+    table[S] = {"final": True, "px": "0"}
+    assert e.settle_lookups(1) == {"looked": 1, "found": 1}
+    assert P.meter({S: m}, rows, venue_net={})["unconfirmed"] == [S]
+    final = P.meter({S: m}, rows + [res(S)], venue_net={})
+    assert final["unconfirmed"] == []
+    assert D(final["settled_net_usd"]) == -D(cash) - D(".01")
+    assert e.settle_lookups(1)["looked"] == 0
+    assert seen == [S, S]
