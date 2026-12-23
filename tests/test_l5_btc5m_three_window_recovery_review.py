@@ -151,11 +151,23 @@ def test_third_opening_refused_after_two_stranded_losses(tmp_path, monkeypatch, 
     assert r["refusals"]["OPEN_PAIR_OR_SKIP:SET_PRECHECK:CAMPAIGN_LOSS_HALT:WORST_CASE_EXCEEDS_ROOM"]
 
 
-def test_exact_review_schedule_and_expiry(tmp_path, monkeypatch, lane):
+def test_exact_review_schedule_and_expiry_release_pin(tmp_path, monkeypatch, lane):
     from src import l5_btc5m_readiness as READY
     from tests import test_l5_btc5m_winwin_live_fix2 as F
     monkeypatch.setattr(F, "package", lambda: ({}, lane))
     sim = F.Sim(tmp_path, monkeypatch, F.oscillating)
+    # Run the real release-pin check, including when called under tests/conftest.py.
+    # This zero SHA belongs only to the synthetic package built above.
+    when = T0 + dt.timedelta(seconds=1)
+    monkeypatch.setenv(X.MARKET_ENV, F.M0)
+    for wrong, why in [(None, "RUNNING_SHA_UNKNOWN"), ("1" * 40, "RELEASE_SHA_MISMATCH")]:
+        if wrong is None:
+            monkeypatch.delenv(READY.RUNNING_SHA_ENV, raising=False)
+        else:
+            monkeypatch.setenv(READY.RUNNING_SHA_ENV, wrong)
+        v = READY.evaluate(market=F.M0, now=when)
+        assert not v["ready"] and "release_pin:" + why in v["blockers"]
+    monkeypatch.setenv(READY.RUNNING_SHA_ENV, "0" * 40)
     for i in (-1, 0, 1, 2, 3):
         when = T0 + dt.timedelta(minutes=i * 5, seconds=1)
         market = P.slug(T0+dt.timedelta(minutes=i * 5))
