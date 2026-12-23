@@ -30,6 +30,7 @@ to every error string that could carry a header or a signature.
 """
 from __future__ import annotations
 
+import contextvars
 import datetime as dt
 import json
 import os
@@ -811,6 +812,7 @@ class PmusTransport:
     """GET-only until armed. Mutations exist but are gated behind preflight."""
 
     name = "PMUS"
+    READ_TIMING = contextvars.ContextVar("pmus_read_timing", default=None)
 
     def __init__(self, *, market_slug: str, http: Optional[Any] = None,
                  now_fn=None, limiter: Optional["RateLimiter"] = None,
@@ -896,7 +898,13 @@ class PmusTransport:
                 "_request http override is limited to this transport's own "
                 "cancel-only object")
         write = str(method).upper() != "GET"
-        self.limiter.before(write=write)
+        meter = None if write else PmusTransport.READ_TIMING.get()
+        start = meter.start() if meter else None
+        try:
+            self.limiter.before(write=write)
+        finally:
+            if meter:
+                meter.stop("limiter", start)
         # After preview AND any limiter wait, immediately before handing an
         # order to HTTP. Never gate a read or an exact-id cancellation here.
         if write and path == "/v1/orders" and self.series == "BTC5M":
@@ -908,8 +916,13 @@ class PmusTransport:
             check(self.market_slug, body["marketSlug"])
             self.order_post_attempted = True
         _t0 = time.monotonic()
+        start = meter.start() if meter else None
         try:
-            out = (http or self.http).request(method, path, body, base)
+            try:
+                out = (http or self.http).request(method, path, body, base)
+            finally:
+                if meter:
+                    meter.stop("http", start)
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise

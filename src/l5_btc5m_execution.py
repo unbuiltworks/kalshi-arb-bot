@@ -12268,7 +12268,8 @@ class Btc5mExecutor:
             n = len(report["placed"])
             if _simul is not None:
                 k = len(_simul)
-                self._place(market, op, now, report, defer=_simul)
+                with _LAT().prepare_io(self, AUTH, RESV):
+                    self._place(market, op, now, report, defer=_simul)
                 if len(_simul) > k:
                     #: claimed, reserved and on the ledger (state NEW, so
                     #: the next leg's re-check counts it); POST deferred

@@ -36,6 +36,7 @@ one.
 """
 from __future__ import annotations
 
+import contextvars
 import datetime as dt
 import json
 import os
@@ -82,6 +83,9 @@ def path() -> Optional[str]:
     return p or None
 
 
+LOCK_TIMING = contextvars.ContextVar("lock_timing", default=None)
+
+
 class _Locked:
     """An exclusive hold on the reservation, or a refusal.
 
@@ -109,7 +113,13 @@ class _Locked:
             #: same inode for as long as the directory lives.
             self.fh = open(self.p + ".lock", "a", encoding="utf-8")
             if fcntl is not None:
-                fcntl.flock(self.fh.fileno(), fcntl.LOCK_EX)
+                meter = LOCK_TIMING.get()
+                start = meter.start() if meter else None
+                try:
+                    fcntl.flock(self.fh.fileno(), fcntl.LOCK_EX)
+                finally:
+                    if meter:
+                        meter.stop("lock", start)
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise

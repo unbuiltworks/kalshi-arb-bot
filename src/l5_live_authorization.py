@@ -32,6 +32,7 @@ for which market, when it was claimed, and how it ended.
 """
 from __future__ import annotations
 
+import contextvars
 import datetime as dt
 import json
 import os
@@ -929,6 +930,9 @@ def max_submissions() -> Optional[int]:
     return max(0, v)
 
 
+CLAIM_TIMING = contextvars.ContextVar("claim_timing", default=None)
+
+
 def _claim_names(path: str) -> List[str]:
     """One fresh listing per budget check, including all other writers.
 
@@ -937,10 +941,15 @@ def _claim_names(path: str) -> List[str]:
     behavior. A blocked path still fails at exclusive ticket creation.
     A directory read error propagates to the existing refusal path.
     """
+    meter = CLAIM_TIMING.get()
+    start = meter.start() if meter else None
     try:
         return os.listdir(pathlib.Path(path).parent)
     except (FileNotFoundError, NotADirectoryError):
         return []
+    finally:
+        if meter:
+            meter.stop("list", start)
 
 
 def submissions_spent(path: str, experiment: str) -> List[str]:

@@ -81,8 +81,10 @@ FLAGS (exact spelling ON, unless a number; unset = behaviour unchanged):
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import datetime as dt
 import os
+import threading
 import time
 from decimal import Decimal as D
 from typing import Any, Dict, List, Mapping, Optional
@@ -172,6 +174,7 @@ def event_loop_config(step_s: float = 5.0) -> Dict[str, float]:
 #:                              fill was booked here (LOCAL)
 #: No decision reads any of it.
 DETAIL_ENV = "L5_BTC5M_LATENCY_DETAIL"
+IO_DETAIL_ENV = "L5_BTC5M_PREPARE_IO_DETAIL"
 
 
 def detail_on() -> bool:
@@ -545,6 +548,66 @@ def cost_clock() -> Optional[int]:
         return time.monotonic_ns()
     except Exception:
         return None
+
+
+class _PrepareIO:
+    """Synchronous deferred leg only. io_us[N] measures work AFTER the
+    Nth prepare mark. Per operation [count, total us, max us], including
+    failed calls. These intervals overlap work_us and are not additive.
+    Limiter wall includes contention and oversleep. No scheduled counters,
+    paths, identifiers, responses, credentials or I/O in this recorder.
+    """
+
+    def __init__(self, rec):
+        self.rec = rec
+        self.owner = threading.get_ident()
+
+    start = staticmethod(cost_clock)
+
+    def stop(self, key, start):
+        try:
+            if self.owner != threading.get_ident():
+                return
+            end = cost_clock()
+            n = len(self.rec.get("prepare", ()))
+            if not 0 < n < 64 or start is None or end is None or end < start:
+                return
+            us = (end - start) // 1000
+            row = self.rec.setdefault("io_us", {}).setdefault(str(n), {})
+            count, total, peak = row.get(key, (0, 0, 0))
+            row[key] = [count + 1, total + us, max(peak, us)]
+        except Exception:
+            pass
+
+
+@contextmanager
+def prepare_io(ex, auth, resv):
+    """Attach only while preparing a deferred leg, never across dispatch.
+    Isolate setup/teardown failures without catching an execution error.
+    """
+    tokens = []
+    meter = None
+    try:
+        if os.environ.get(IO_DETAIL_ENV) == "ON" and detail_on():
+            rec = (vars(ex).get("_lat") or {}).get("step")
+            if rec and "submit_legs" in rec and rec.get("decision_t") is not None:
+                meter = _PrepareIO(rec)
+                reads = getattr(type(vars(ex).get("transport")), "READ_TIMING", None)
+                for slot in (auth.CLAIM_TIMING, resv.LOCK_TIMING, reads):
+                    if slot is not None:
+                        tokens.append((slot, slot.set(meter)))
+    except Exception:
+        pass
+    try:
+        yield
+    finally:
+        if meter is not None:
+            meter.owner = None
+        for slot, token in reversed(tokens):
+            try:
+                slot.reset(token)
+            except Exception:
+                pass
 
 
 def note_worker(ex: Any, side: str, start: Any, returned: Any) -> None:
