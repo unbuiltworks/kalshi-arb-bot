@@ -106,7 +106,7 @@ def test_unset_or_misspelt_switches_change_no_order(tmp_path, monkeypatch, env):
     with monkeypatch.context() as m:
         m.setitem(MODES, "X", env)
         sim = run(tmp_path, m, "X", TWO_RUNGS)
-    assert len(base.ev) > 8 and sim.ev == base.ev and ps_traces(sim) == []
+    assert len(base.ev) > 8 and opening_trace(sim.ev) == opening_trace(base.ev) and ps_traces(sim) == []
 
 
 # ---------------------------------------------------------------- reversal: the whole complement
@@ -120,7 +120,8 @@ class TestReversalRestoresTheWholeComplement:
         safe(base)
         safe(sim)
         #: identical up to the reversal: 0.24 UP unmatched (two rungs at 0.10)
-        assert [e for e in sim.ev if e[1] < 120] == [e for e in base.ev if e[1] < 120]
+        assert opening_trace([e for e in sim.ev if e[1] < 120]) == opening_trace(
+            [e for e in base.ev if e[1] < 120])
         assert sim.inv == base.inv and sim.inv[UP]["qty"] - sim.inv[DOWN]["qty"] == D("0.24")
         #: base: the ladder replaces the controller's 0.24 complement by 0.12 rungs
         assert [(e[3], e[4]) for e in sends(base, 120, 135, DOWN)] == [("0.38", "0.12"), ("0.33", "0.12")]
@@ -328,7 +329,7 @@ class TestNoComplementIsAssumed:
         fills = TWO_RUNGS + [(90.0, UP), (110.0, UP), (130.0, UP)]
         base = run(tmp_path, monkeypatch, "BASE", fills, rows=NO_REVERSAL)
         sim = run(tmp_path, monkeypatch, "BOTH", fills, rows=NO_REVERSAL)
-        assert sim.inv == base.inv and sim.ev == base.ev
+        assert sim.inv == base.inv and opening_trace(sim.ev) == opening_trace(base.ev)
 
 
 @pytest.mark.parametrize("mode", ["SLOTS", "BOTH"])

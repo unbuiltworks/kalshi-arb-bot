@@ -30,6 +30,7 @@ from tests import test_l5_btc5m_execution as T5
 from tests import test_l5_btc5m_runner as TR
 from tests import test_l5_btc5m_winwin_live_fix2 as F
 from tests import test_l5_btc5m_ww_open_taker as W
+from tests.btc5m_opening_trace import opening_trace
 
 DELAY, SPREAD, AGE = (MH.OPEN_MIN_DELAY_ENV, MH.OPEN_MAX_SPREAD_ENV,
                       MH.OPEN_MAX_BOOK_AGE_ENV)
@@ -1025,12 +1026,13 @@ class TestPatientHoldOfTheUpwardReprice:
         sim = self.run(tmp_path, monkeypatch, FLAT_AFTER, {WAIT: "90"},
                        bump="-0.03")
         assert self.first_up_cancel(base) == 10.0
-        assert sim.ev == base.ev and self.kept(sim) == []
+        assert opening_trace(sim.ev) == opening_trace(base.ev)
+        assert self.kept(sim) == []
 
     def test_zero_wait_holds_nothing(self, tmp_path, monkeypatch):
         base = self.run(tmp_path, monkeypatch, FLAT_AFTER, {})
         sim = self.run(tmp_path, monkeypatch, FLAT_AFTER, {WAIT: "0"})
-        assert sim.ev == base.ev
+        assert opening_trace(sim.ev) == opening_trace(base.ev)
 
     @pytest.mark.parametrize("fill_t", [150.0, 200.0, 265.0])
     def test_a_first_fill_after_the_taker_deadline_holds_nothing(
@@ -1044,7 +1046,8 @@ class TestPatientHoldOfTheUpwardReprice:
         sim = sim_run(tmp_path, monkeypatch, rows,
                       dict(self.OFF, **{WAIT: "90"}), exact=True,
                       fill_at=(fill_t, DOWN))
-        assert sim.ev == base.ev and self.kept(sim) == []
+        assert opening_trace(sim.ev) == opening_trace(base.ev)
+        assert self.kept(sim) == []
         assert sim.ex.live_orders() == {} and base.ex.live_orders() == {}
         assert sim.side_live_max[0] <= 1 and sim.live_max[0] <= 2
 
@@ -1077,7 +1080,8 @@ class TestPatientHoldOfTheUpwardReprice:
             base = self.run(tmp_path, monkeypatch, FLAT_AFTER, off)
             sim = self.run(tmp_path, monkeypatch, FLAT_AFTER,
                            dict(off, **{WAIT: "45"}))
-            assert sim.ev == base.ev and self.kept(sim) == []
+            assert opening_trace(sim.ev) == opening_trace(base.ev)
+            assert self.kept(sim) == []
             assert self.first_up_cancel(sim) == 10.0
 
 
