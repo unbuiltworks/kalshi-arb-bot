@@ -13454,7 +13454,8 @@ class Btc5mExecutor:
 
     def _scaled_loss_fault(self, market: str, legs: Any,
                            now: Optional[dt.datetime],
-                           exposure: Dict[str, Any], *, fee_preview=None) -> Optional[Tuple[str, Any]]:
+                           exposure: Dict[str, Any], *, fee_preview=None,
+                           recovery_qty=None) -> Optional[Tuple[str, Any]]:
         """SIZE-SCALED STAGE ONLY: why `legs` may not be added, or None.
 
         (1) ACCOUNT LOSS ROOM: this market's worst-case settlement loss after
@@ -13481,7 +13482,7 @@ class Btc5mExecutor:
                 "worst_case_loss_usd": _s(after), "loss_room_usd": _s(room)}
         budget = _dec(exposure.get("scaled_campaign_loss_budget_usd"))
         if budget is None:
-            if PMODE.envelope(now=now).get("ok"):
+            if recovery_qty is not None or PMODE.envelope(now=now).get("ok"):
                 return "CAMPAIGN_LOSS_BUDGET_UNREADABLE", None
             return None
         snap = RESV.snapshot()
@@ -13505,6 +13506,21 @@ class Btc5mExecutor:
             return "CAMPAIGN_LOSS_HALT:WORST_CASE_EXCEEDS_ROOM", {
                 "worst_case_loss_usd": _s(after),
                 "other_holds_usd": _s(others), "budget_usd": _s(budget)}
+        if recovery_qty is not None:
+            # Initial at-bid pair only. The reservation lock must be able to
+            # cover a single full recovery attempt EVEN IF IT DOES NOT FILL.
+            # Debit the same worst fee and other holds against all three
+            # rooms. This preview cannot reserve, relax a limit or grant a
+            # cross. The normal fresh locked check still runs for each order.
+            daily = _dec(exposure.get("daily_loss_room_usd"))
+            fee = self._resv_fee(recovery_qty, D("0.50"), False)
+            if daily is None or fee is None or fee <= ZERO:
+                return "OPEN_RECOVERY_ROOM_UNREADABLE", None
+            available = min(room, daily, budget)
+            if after + others + fee > available:
+                return "OPEN_RECOVERY_RESERVATION_ROOM", {
+                    "worst_case_loss_usd": _s(after), "other_holds_usd": _s(others),
+                    "fee_buffer_usd": _s(fee), "loss_cap_usd": _s(available)}
         if fee_preview is not None and after == before:
             daily = _dec(exposure.get("daily_loss_room_usd"))
             if daily is not None:
@@ -14077,10 +14093,21 @@ class Btc5mExecutor:
                 _buf = self._resv_fee(max(w["qty"] for w in legs), D("0.5"), False)
                 if _budget is None or _buf is None:
                     return {"ok": False, "why": "OPEN_FEE_ROOM_UNREADABLE"}
+            # Protect at-bid entries only, before either maker is sent.
+            # Existing research inputs and all their refusals stay intact.
+            _opening = {}
+            if (_buf is None and os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON"
+                    and WW.wholepos_surplus_on() and os.getenv(WW_OPEN_TAKER_ENV) == "ON"
+                    and resv_gross_loss_split_on() and open_pair_or_skip_on()
+                    and not st2["pending"] and not any(st2["qty"].values())
+                    and len(legs) == 2 and {w["side"] for w in legs} == {"UP", "DOWN"}
+                    and all(w.get("kind") == "OPEN_2S" and w.get("post_only") is True
+                            for w in legs)):
+                _opening["recovery_qty"] = max(w["qty"] for w in legs)
             _f = self._scaled_loss_fault(
                 market, [(w["side"], w["qty"], w["price"]) for w in legs],
                 now, _rx if _buf is None else dict(
-                    _rx, scaled_campaign_loss_budget_usd=_s(_budget - _buf)))
+                    _rx, scaled_campaign_loss_budget_usd=_s(_budget - _buf)), **_opening)
             if _f is not None:
                 if _buf is not None and _f[0] == "CAMPAIGN_LOSS_HALT:WORST_CASE_EXCEEDS_ROOM":
                     need = D(_f[1]["worst_case_loss_usd"]) + D(_f[1]["other_holds_usd"])
