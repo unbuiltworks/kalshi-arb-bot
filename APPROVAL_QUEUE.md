@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 14:04Z) — final preparation: two packages on `ab7b3bbf5`; nothing staged or armed
+
+- Owner (chat) asked for an at-bid opening with capped recovery (pair cap 1.15, $0.04). Report on #251: 7995491804.
+- **Package A** (22 December opening + capped recovery): admission **passes 6 of 6**, every limit unchanged. It does not open at the bid (about four ticks behind).
+- **Package B** (at-bid opening + capped recovery): admission **fails 5 of 6**. The dearer first leg leaves too little of the $0.04 allowance to recover a mild strand. Offline what-if only: it passes with $0.045 and $0.09 per contract, which is a limit change.
+- The fee counts inside the allowance. For 0.50 contracts the allowance stops recovery at a pair of about 1.05; the 1.15 cap never binds.
+- Prepared slot: 16:00Z, 16:05Z, 16:10Z, expiry 16:15Z; approval needed by about 15:10Z.
+- **Awaiting owner:** package A or B (with the allowance decision); taker permission; approval of the exact commit for disarmed staging and conditional arming. No live authorization exists.
+
 ## Update (2026-12-23 13:52Z) — three-window campaign prepared offline on `ab7b3bbf5`; nothing staged or armed
 
 - Owner (chat) selected signed commit `ab7b3bbf56a871b2dad3b5b646d059e45ec4f42f` as the release candidate and asked for a bounded three-window campaign. Report on #251: 7995092427.
