@@ -3628,6 +3628,7 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         elif qty[s] > qty[o] and qty[s] > 0:
             lim_px[s] = min(lim_px[s], _cent(cost[s] / qty[s] - f) - TICK)
         px[s] = min(px[s], lim_px[s])
+    keep_target = T
     if wholepos_surplus_on() and qty[UP] == 0 and qty[DOWN] == 0 and not fills and not pending \
             and _ot is None:
         # (2o) COMPETITIVE SYNCHRONIZED OPENING (WHOLEPOS_SURPLUS; default off): both post-only legs start one
@@ -3648,6 +3649,11 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         tr["opening_competitive"] = _op[1]
         if _op[0] is not None:
             px = dict(_op[0])
+            # A still-flat pair exactly matching the fresh competitive
+            # opening must not be split by the ordinary completion target.
+            if (os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON" and _oc > ZERO
+                    and len(own) == 2 and {sd: p for sd, _, p in own} == px):
+                keep_target = _To
     rest = {sd: p for sd, _, p in own if p is not None}
     kept = [s for s in SIDES if s in rest and rest[s] <= lim_px[s]]
     if exact:
@@ -3737,7 +3743,7 @@ def propose_set(*, qty, cost, pending, fills, book, t_in_window_s, cfg, cap_usd=
         if rest[_k] != px[_k]:
             tr["open_sync"] = {"side": _k, "rest": str(rest[_k]), "fresh": str(px[_k]), "partner": _o}
             kept = []
-    if len(kept) == 2 and rest[UP] + rest[DOWN] + 2 * f > T:
+    if len(kept) == 2 and rest[UP] + rest[DOWN] + 2 * f > keep_target:
         kept = [max(kept, key=lambda s: b[s] - rest[s])]      # keep the deeper one
     for s in kept:
         o = DOWN if s == UP else UP

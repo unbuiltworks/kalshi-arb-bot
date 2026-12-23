@@ -5360,10 +5360,11 @@ class Btc5mExecutor:
         row["venue_state"] = word or None
         row["venue_evidence"] = venue_order_evidence(got)
         row["state"] = ((FILLED if cum == qty else CANCELLED) if terminal else LIVE)
-        # Additional evidence for optional pre-pair adds only. Never infer
+        # Evidence for pre-pair adds and opening bid retention. Never infer
         # working size from a submit, a prior poll, or a contradictory read.
         # Booking, uncertainty and reservations use their usual rules.
-        if not terminal and os.getenv("L5_BTC5M_WW_PREPAIR_ACCUM") == "ON":
+        if not terminal and (os.getenv("L5_BTC5M_WW_PREPAIR_ACCUM") == "ON"
+                             or os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON"):
             echo = _first(got, ("id", "orderId", "order_id"))
             if (echo is not None and str(echo) == str(vid)
                     and _dec(got.get("leavesQuantity")) == qty - cum > ZERO
@@ -12165,6 +12166,39 @@ class Btc5mExecutor:
                             and _MH().patient_keep(
                                 r.get("price"), rem, w["price"], w["qty"],
                                 _pel, _pwait)), None)
+                # Optional queue protection for the original, fully sized
+                # sibling only. Never use its price for a new submission.
+                if (hit is None and os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON"
+                        and _pel is not None and ZERO <= _pel < _pwait
+                        and len(mine) == len(want) == len(left) == 1 and not _pend
+                        and self._prepair_confirmed(r) and r.get("venue_state") == "ORDER_STATE_NEW"
+                        and _dec(r.get("filled_qty")) == ZERO and rem > ZERO):
+                    w = left[0]
+                    side = r["side"]
+                    other = "DOWN" if side == "UP" else "UP"
+                    pair = r["open_pair"]
+                    sibling = next((self._ledger["orders"].get(k) for k in pair if k != coid),
+                                   None) if isinstance(pair, list) and len(pair) == 2 and coid in pair else None
+                    px = _dec(r.get("price"))
+                    ask = WW.ask_of(side, _bk)
+                    age = _dec(_bk.get("age_s")) if ask is not None else None
+                    params = WW.surplus_params()
+                    ceiling = WW.wholepos_ceiling()
+                    if (sibling and sibling.get("state") == FILLED
+                            and sibling.get("market") == market and sibling.get("side") == other
+                            and sibling.get("open_pair") == pair
+                            and _dec(sibling.get("filled_qty")) == rem == st_["qty"][other]
+                            and st_["qty"][side] == ZERO and w.get("side") == side
+                            and w.get("kind") == "COMPLEMENT" and w.get("post_only") is True
+                            and w["qty"] == rem and px is not None and w["price"] < px
+                            and age is not None and ZERO <= age <= WW.wholepos_stale_s()
+                            and px < ask and WW.wholepos_surplus_on() and params != WW.INVALID
+                            and ceiling is not None and sum(st_["cost"].values()) + rem * (px + f)
+                            <= rem * min(ceiling, params["open_pair_ceiling"])):
+                        actual = [(side, rem, px, rem * f)]
+                        if (WW.subset_risk(st_["qty"], st_["cost"], actual, lims)["ok"]
+                                and self._winwin_reserve_ok(st_, actual, cfg, dcfg, lims)):
+                            hit = w
                 if hit is not None:
                     tr.setdefault("patient_kept", []).append({
                         "side": r.get("side"), "resting_px": r.get("price"),
