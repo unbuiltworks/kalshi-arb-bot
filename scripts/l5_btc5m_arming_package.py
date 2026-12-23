@@ -1206,6 +1206,9 @@ def stage_failures(pkg: dict) -> list:
         "L5_BTC5M_OPEN_QTY": (pkg.get("L5_BTC5M_OPEN_QTY"), st["contracts"]),
         "L5_LIVE_AUTH_MAX_WINDOWS": (pkg.get("L5_LIVE_AUTH_MAX_WINDOWS"), st["windows"]),
     }
+    # Check explicit lane overrides after merging the strategy environment.
+    if X.STRADDLE_MAX_SIDE_USD_ENV in pkg:
+        want[X.STRADDLE_MAX_SIDE_USD_ENV] = (pkg[X.STRADDLE_MAX_SIDE_USD_ENV], st["side_usd"])
     _all = json.loads(pkg.get("L5_BTC5M_SIZE_ALL_LIMITS") or "{}")
     want["L5_BTC5M_SIZE_ALL_LIMITS.unmatched_usd"] = (_all.get("unmatched_usd"), st["unmatched_usd"])
     want["L5_BTC5M_SIZE_ALL_LIMITS.window_loss_usd"] = (_all.get("window_loss_usd"), st["window_loss_usd"])
