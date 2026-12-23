@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 22:40Z) — opening-repair campaign finished: 3 of 3 windows opened and matched; lane DISARMED
+
+- **Authorized by owner in chat (21:04Z):** disarmed staging and conditional arming of `f15a991ade15d4835b6cd0dc5b034f9fba72910b` for 21:45/21:50/21:55Z, hard expiry 22:00Z, limits and zero slippage unchanged. Consumed.
+- **Result:** 21:45Z pair UP 0.64 + DOWN 0.34 both filled as maker, ledger-settled +$0.01. 21:50Z UP 0.77 filled as maker, DOWN completed by capped taker recovery at 0.26 (fee $0.01), ledger-settled −$0.025. 21:55Z pair UP 0.37 + DOWN 0.61 both filled as maker, locked +$0.01, settlement not yet recorded. 8 orders sent, 6 filled. Not evidence of profitability.
+- **Opening:** pair preparation 1.65–4.14 s (median about 2.9 s) against 6.2 s before; 3 of 9 prepared pairs sent, 6 aborted by pre-send guards; retry cap refused 3 attempts in 21:50Z. No venue rejection, so the reject-retry switch was not exercised live.
+- **Not seen:** any accumulation order (controller held after each opening).
+- **State:** lane stopped itself at 22:00Z (envelope expired), state MONITOR, not latched; watchdog healthy, nothing submitted after expiry, 0 open orders. Disarm switches written at about 22:32Z (late: session worker restarted at 22:00Z). No latch clear used.
+- **Details:** #251 comments 8009638699 (staging and arming) and 8011434020 (result).
+- **Waiting on owner:** nothing further is authorized. The next step on the roadmap (12 windows) needs a review of these results and a separate approval for an exact SHA. Open items for that review: the 21:55Z settlement record, the 30 s recovery wait that passed on a cheaper quote in 21:50Z, the retry cap of 3, and why no accumulation rung fit.
+
 ## Update (2026-12-23 20:50Z) — opening repair signed and regressed; package ready for 21:45Z; NOT approved
 
 - **Commit:** `f15a991ade15d4835b6cd0dc5b034f9fba72910b` (owner patch from #251 comment 8007376028, applied unmodified on `cb344fcba`; signed, verified).
