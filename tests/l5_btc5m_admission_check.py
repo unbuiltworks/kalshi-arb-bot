@@ -435,7 +435,7 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
             for c, row in sim.ex._ledger["orders"].items():                    # noqa: SLF001
                 if c in rows_comp or D(str(row.get("filled_qty") or 0)) <= 0:
                     continue
-                s_ = next((x for x in sends if x["side"] == row.get("side")
+                s_ = next((x for x in sends if x.get("cid") == c and x["side"] == row.get("side")
                            and x["price"] == D(str(row.get("price")))), None)
                 if s_ is not None:
                     ib = s_["inv_before"]
