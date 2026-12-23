@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 10:25Z) — regression batch exact; second integrated research candidate assembled; nothing staged or armed
+
+- Regression, all exact against parents: `2dc9c59c8` (two runs), `9dc3e7c1d` (two runs), sports `0e8b8e13c` (same 10 failures as `23c27c89d`), `0ab7cd79e` (one run).
+- Second integrated research candidate: `c53eb23824e43b14b28c5369ec9e7dda535dae24` = `9dc3e7c1d` plus four signed tests-only commits (`860a2344d`, `b4384ca3d`, `0ab7cd79e`, `3f55ca07d`). `src/` and `scripts/` identical to `9dc3e7c1d`. Two full runs requested. Not a release.
+- At that tip the rebuilt reduced-cap maker-only set validates, is ready on its three slots only, and simulated admission is **5 of 6 (failed, fail-closed)** with no taker.
+- Sports correction: under the corrected accounting, the edge-taker lane takes no new entry on an overlapping game after a closing sale until that market has a final price and a resolution. Asserted by the new test; duration of such holds on real data not measured.
+- **Awaiting owner:** adding `1c1720494` to the candidate; how to close the remaining opening-order swap sites in tests; any live authorization (none exists).
+- Open before any live test: recovery fills unproven; account headroom not cross-checked against the venue; live timing of the new code unmeasured; exact release. Trading service is disarmed on `cccd66662`.
+
 ## Update (2026-12-23 09:50Z) — exclusion policy and follow-ups signed; sports correction signed; nothing staged or armed
 
 - Owner decision (chat): reject the experimental switches outright in live configurations. Signed `2dc9c59c8` (five switches; package, readiness, boot and arming) and follow-up `9dc3e7c1d` (adds position build and incremental repair; book-age limit includes the wait to dispatch). On the rebuilt reduced-cap set all seven are refused unless absent, empty or `OFF`; the unchanged set stays ready.
