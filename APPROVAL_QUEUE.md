@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 23:55Z) — 12-window candidate signed; offline checks pass; regression running; NOT approved
+
+- **Commit:** `1e5b1a19c741f18727abcdf6950e44ef5410c0de` (owner patch from #251 comment 8013229791, 59,211 bytes, applied unmodified on `f15a991ad`; signed, GitHub-verified). Three switches, all default off: `L5_BTC5M_FIRST_RUNG_FALLBACK`, `L5_BTC5M_OPEN_FAST_HISTORY`, `L5_BTC5M_FB_TIMED_LOCKIN`.
+- **Passed:** 92 new tests; admission on the exact settings unchanged and with each switch, the first two together and all three; the nine rejection scenarios unchanged. Details: #251 comment 8013635689.
+- **Pending:** full regression against the parent (regression session).
+- **12-window draft (local, not issued):** limits copied from the 0.50 × 3 table, only the window count changed; campaign loss stays $0.50 total.
+- **For the owner to decide:** which switches to turn on (draft default: first rung + fast history ON, timed lock-in OFF); whether to write `max_imbalance_shares` explicitly (the live package leaves it at the controller default of 2).
+- **Approval item (owner, exact SHA):** disarmed staging and conditional arming of the chosen release for 12 named windows and a hard expiry. About 40 minutes are needed from approval to the first window.
+- **State:** production disarmed on `f15a991ad`, 0 open orders. The 21:55Z window is matched but its ledger settlement is still pending.
+
 ## Update (2026-12-23 22:40Z) — opening-repair campaign finished: 3 of 3 windows opened and matched; lane DISARMED
 
 - **Authorized by owner in chat (21:04Z):** disarmed staging and conditional arming of `f15a991ade15d4835b6cd0dc5b034f9fba72910b` for 21:45/21:50/21:55Z, hard expiry 22:00Z, limits and zero slippage unchanged. Consumed.
