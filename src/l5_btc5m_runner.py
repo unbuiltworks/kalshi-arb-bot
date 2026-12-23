@@ -484,7 +484,8 @@ def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
                ("why", "sizing", "admission", "seed_set", "placed_kinds",
                 "engine", "base", "choice", "candidates", "be_candidate",
                 "rest_scoring", "would_cancel", "open_model_gap", "c7",
-                "completion_payoff", "cheap_ladder", "size_aware")
+                "completion_payoff", "cheap_ladder", "size_aware",
+                "open_reject_retry", "open_reject_stop", "open_fast_pair")
                if k in tr}
         return {"winwin_dyn": out}
     except Exception as exc:                            # noqa: BLE001
@@ -6109,9 +6110,10 @@ STALE_RECOMPUTE_BACKOFF_MAX_S = 2.0
 STALE_RECOMPUTE_KIND = "STALE_REFUSAL_RECOMPUTE"
 #: the pre-send refusals that mean "the book moved", and only those
 STALE_RECOMPUTE_WHYS = frozenset((
-    "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS", "PRESEND_SIBLING_STALE"))
+    "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS", "PRESEND_SIBLING_STALE",
+    "OPEN_PAIR_MOVED_DURING_PREVIEW"))
 STALE_RECOMPUTE_PRIMARY_WHYS = frozenset((
-    "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS"))
+    "PRESEND_TOUCH_MOVED", "PRESEND_WOULD_CROSS", "OPEN_PAIR_MOVED_DURING_PREVIEW"))
 
 
 def stale_recompute_on() -> bool:
@@ -6268,6 +6270,22 @@ def open_redecide_take(sess, stop_at: float) -> Optional[str]:
     st["n"] += 1
     st["open_redecides"] = st.get("open_redecides", 0) + 1
     return None
+
+
+def open_reject_account(sess, market: str):
+    """Complete, fresh lists for the rejected-pair retry only.
+
+    The convenience row readers can map a truncated reply to an empty
+    list. A missing page is never proof that the window is flat.
+    """
+    if market != sess.market:
+        return None
+    orders, positions = sess.t.open_orders_body(), sess.t.positions_body()
+    if any(not isinstance(b, Mapping) or b.get("nextCursor") not in (None, "")
+           for b in (orders, positions)):
+        return None
+    return (MV.complete_rows(orders, ("orders", "openOrders"), need_eof=False),
+            MV.complete_rows(positions, ("positions",), need_eof=True))
 
 
 def open_redecide_book(sess) -> Dict[str, Any]:
@@ -7739,6 +7757,8 @@ class Session:
                     lambda: open_redecide_take(self, stop_at)
                 self.ex.open_redecide_book = \
                     lambda: open_redecide_book(self)
+                if X._reject_retry_on():
+                    self.ex.open_reject_account = lambda m: open_reject_account(self, m)
         while self.clock() < stop_at:
             #: WINDOW-BOUNDARY STOP (default off: `requested()` is None and
             #: nothing else is evaluated). A stop requested while this

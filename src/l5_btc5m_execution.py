@@ -3892,11 +3892,74 @@ OPEN_PAIR_PREVALIDATE_ENV = "L5_BTC5M_OPEN_PAIR_PREVALIDATE"
 OPEN_PAIR_UNSENT_REASON = "OPEN_PAIR_SIBLING_NOT_DEFERRED"
 OPEN_PAIR_LINK_ENV = "L5_BTC5M_OPEN_PAIR_LINK_ON_SECOND"
 OPEN_PAIR_ABORT_ENV = "L5_BTC5M_OPEN_PAIR_ABORT_ONCE"
+OPEN_FAST_PAIR_ENV = "L5_BTC5M_OPEN_FAST_PAIR"
 
 
 class _LinkOnSecond(list):
     """A two-leg flat prevalidated dispatch. Never shared across attempts."""
     first_id: Optional[str] = None
+
+
+class _FastOpeningPair(_LinkOnSecond):
+    """Two immutable, individually authorized orders, one durable dispatch.
+
+    Check both orders on one authenticated quote before preview. At the
+    transport's final ORDER_CHECK, wait for BOTH previews and limiter slots,
+    then check a new shared quote. Never mutate an order after its claim.
+    """
+    def __init__(self, read: Any) -> None:
+        import threading
+        super().__init__()
+        self.read = read
+        self.sequence = ZERO
+        self.fault = None
+        self.before = None
+        self.last = None
+        self.barrier = threading.Barrier(2, action=self._last_quote, timeout=1.0)
+
+    def quote(self) -> Dict[str, Any]:
+        try:
+            from src import l5_live_safety as safety
+            q = dict(self.read())
+            b, a, seq = (_dec(q.get(k)) for k in ("bid", "ask", "book_updates"))
+            age = _dec(q.get("stream_age_s"))
+            if (q.get("ok") is True and q.get("source") == "authenticated_ws"
+                    and age is not None and ZERO <= age <= safety.AUTH_PRICING_MAX_STREAM_AGE_S
+                    and b is not None and a is not None and ZERO < b < a < D(1)
+                    and seq is not None and seq > ZERO and seq >= self.sequence
+                    and seq == seq.to_integral_value()):
+                self.sequence = seq
+                return q
+        except Exception:
+            pass
+        return {"ok": False, "reason": "OPEN_PAIR_BOOK_UNVERIFIED"}
+
+    def _last_quote(self) -> None:
+        fresh = self.last = self.quote()
+        if not fresh["ok"] or not self.before or not self.before["ok"]:
+            self.fault = "OPEN_PAIR_BOOK_UNVERIFIED"
+        elif any(_dec(fresh[k]) != _dec(self.before[k]) for k in ("bid", "ask")):
+            self.fault = "OPEN_PAIR_MOVED_DURING_PREVIEW"
+
+    def evidence(self) -> Dict[str, Any]:
+        def snapshot(q):
+            if q is None:
+                return None
+            return {k: str(q[k]) for k in ("bid", "ask", "book_updates", "stream_age_s",
+                                           "reason") if q.get(k) is not None}
+        return {"before_preview": snapshot(self.before), "after_preview": snapshot(self.last),
+                "veto": self.fault}
+
+    def rendezvous(self) -> Optional[str]:
+        import threading
+        try:
+            self.barrier.wait()
+        except threading.BrokenBarrierError:
+            # A worker seeing the common veto may abort the barrier before
+            # its sibling wakes. Keep the shared refusal on BOTH ledger rows
+            # so that the existing bounded recompute can classify the pair.
+            return self.fault or "OPEN_PAIR_PREVIEW_INCOMPLETE"
+        return self.fault
 
 
 def open_pair_prevalidate_on(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -4033,6 +4096,18 @@ def is_mh_init_pair(left: Any) -> bool:
         return False
 
 
+OPEN_REJECT_RETRY_ENV = "L5_BTC5M_OPEN_REJECT_RETRY"
+
+
+def _reject_retry_on() -> bool:
+    return (STRATEGY == ORIGIN.BTC5M and os.getenv(OPEN_REJECT_RETRY_ENV) == "ON"
+            and os.getenv(OPEN_FAST_PAIR_ENV) == "ON"
+            and os.getenv(OPEN_PAIR_LINK_ENV) == "ON"
+            and os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON"
+            and open_pair_or_skip_on() and open_pair_prevalidate_on()
+            and presend_refresh_on() and open_presend_redecide_on())
+
+
 def open_pair_orphan(mine: Any, rows: Any, st_: Any) -> Optional[Dict[str, Any]]:
     """The resting opening leg to withdraw, or None. Pure.
 
@@ -4080,6 +4155,30 @@ def open_pair_orphan(mine: Any, rows: Any, st_: Any) -> Optional[Dict[str, Any]]
         return None
 
 
+class _LedgerNumber:
+    """Cache comparison only. Python equates True, 1 and 1.0 (also ±0.0).
+    Reuse numeric JSON only while the exact immutable object is unchanged.
+    """
+    __slots__ = ("value",)
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+    def __eq__(self, other: Any) -> bool:
+        return self.value is other
+
+
+def _ledger_snapshot(v: Any) -> Any:
+    """Independent containers for a validated row loaded from JSON."""
+    if type(v) is dict:
+        return {k: _ledger_snapshot(x) for k, x in v.items()}
+    if type(v) is list:
+        return [_ledger_snapshot(x) for x in v]
+    if type(v) in (bool, int, float):
+        return _LedgerNumber(v)
+    return v  # str or None
+
+
 class Btc5mExecutor:
     """The controller's hands for one 5-minute market. See the module doc."""
 
@@ -4120,6 +4219,7 @@ class Btc5mExecutor:
         #: which orders are ours is exactly what could not be read.
         self._ledger_ok = True
         self._on_disk: Optional[str] = None      # the last text written
+        self._order_json: Dict[str, Tuple[Any, str]] = {}
         #: rows restated at load from recorded venue prices (see
         #: `_restate_fill_costs_from_venue`); reported, never re-applied
         self.fill_cost_restatements: List[Dict[str, Any]] = []
@@ -4183,6 +4283,13 @@ class Btc5mExecutor:
             self._uncertain(coid, "NEW_AT_RESTART_SUBMIT_OUTCOME_UNKNOWN")
         if found:
             self._save_or_halt()
+        if os.getenv(OPEN_FAST_PAIR_ENV) == "ON":
+            # Build once, off the order path. No new persistence format,
+            # history pruning, dirty flags or assumption of finality.
+            self._order_json = {
+                c: (_ledger_snapshot(r), json.dumps({c: r}, sort_keys=True)[1:-1])
+                for c, r in self._ledger["orders"].items() if r["state"] not in OPEN
+            }
 
     def _restate_fill_costs_from_venue(self) -> List[Dict[str, Any]]:
         """ONE-TIME REPAIR of rows booked at the limit before 2026-12-04.
@@ -4298,13 +4405,42 @@ class Btc5mExecutor:
                 "inventory": inventory, "settled": settled,
                 "halted_reason": reason, "halt_kind": doc.get("halt_kind")}
 
+    def _ledger_text(self) -> str:
+        """Same bytes as json.dumps(sort_keys=True), including all history.
+
+        Only reuse an order fragment if its entire snapshot still matches.
+        Always walk the current keys and re-encode all other sections.
+        """
+        cache = self._order_json
+        if not cache or os.getenv(OPEN_FAST_PAIR_ENV) != "ON":
+            return json.dumps(self._ledger, sort_keys=True)
+        parts = ["{"]
+        for i, name in enumerate(sorted(self._ledger)):
+            if i:
+                parts.append(", ")
+            value = self._ledger[name]
+            if name != "orders":
+                parts.append(json.dumps({name: value}, sort_keys=True)[1:-1])
+                continue
+            parts.append('"orders": {')
+            for j, coid in enumerate(sorted(value)):
+                if j:
+                    parts.append(", ")
+                row = value[coid]
+                old = cache.get(coid)
+                parts.append(old[1] if old and old[0] == row else
+                             json.dumps({coid: row}, sort_keys=True)[1:-1])
+            parts.append("}")
+        parts.append("}")
+        return "".join(parts)
+
     def _save(self) -> None:
         """Temp file, flush, then one atomic replace. Raises on failure.
         Nothing is written when the text on disk is already this text."""
         if not self._ledger_ok:
             raise OSError("ledger was unreadable and is never overwritten")
         meter = _LAT().save_meter(self) if getattr(self, "_lat", None) else None
-        text = json.dumps(self._ledger, sort_keys=True)
+        text = self._ledger_text()
         if text == self._on_disk:
             return
         if meter:
@@ -4333,6 +4469,11 @@ class Btc5mExecutor:
             finally:
                 os.close(dfd)
         except OSError:
+            if os.getenv(OPEN_FAST_PAIR_ENV) == "ON":
+                # The rename already occurred. A rollback to the previous
+                # in-memory state must not mistake that state for disk.
+                self._on_disk = None
+                raise
             pass                    # the file itself is already fsynced
         self._on_disk = text
         if meter:
@@ -4693,9 +4834,8 @@ class Btc5mExecutor:
         """Our possibly-working orders in `market`, as the controller reads
         them. An UNCERTAIN order is included: it may be resting."""
         out = []
-        for coid, r in sorted(self._ledger["orders"].items()):
-            if r["market"] != market or r["state"] not in OPEN:
-                continue
+        for coid, r in sorted((c, row) for c, row in self._ledger["orders"].items()
+                              if row["market"] == market and row["state"] in OPEN):
             left = D(r["qty"]) - D(r["filled_qty"])
             if left <= 0:
                 continue
@@ -5562,8 +5702,8 @@ class Btc5mExecutor:
         if not self._ledger_ok:
             out["error"] = self.halted_reason
             return out
-        open_now = [c for c, r in sorted(self._ledger["orders"].items())
-                    if r["state"] in OPEN]
+        open_now = sorted(c for c, r in self._ledger["orders"].items()
+                          if r["state"] in OPEN)
         if not open_now:
             return out
         if self.transport is None:
@@ -5674,9 +5814,9 @@ class Btc5mExecutor:
 
     def _cancel_pending(self, market: str) -> List[str]:
         """Our orders in `market` asked to cancel and not yet read terminal."""
-        return [c for c, r in sorted(self._ledger["orders"].items())
-                if r["market"] == market and r["state"] in OPEN
-                and r.get("cancel_requested")]
+        return sorted(c for c, r in self._ledger["orders"].items()
+                      if r["market"] == market and r["state"] in OPEN
+                      and r.get("cancel_requested"))
 
     # --------------------------------------------------------------- place
 
@@ -5966,8 +6106,9 @@ class Btc5mExecutor:
                now: Optional[dt.datetime], report: Dict[str, Any],
                defer: Optional[List[Any]] = None) -> None:
         """`defer` (L5_BTC5M_SIMUL_OPEN only): every check, the claim, the
-        reservation and the durable ledger row happen here exactly as
-        always; only the venue POST and its post-processing are handed back
+        reservation and ledger row happen here. A fast pair persists both
+        linked rows together before either preview. Only the venue POST and
+        its post-processing are handed back
         as (send, finish) so the opening legs can be sent concurrently.
         None (always, unless that flag) is the original single path."""
         # Timing only. No order data or identifiers are handed to the clock.
@@ -6514,9 +6655,9 @@ class Btc5mExecutor:
             #: improvement. Only on recovery rows, so OFF is unchanged.
             self._ledger["orders"][coid]["recovery"] = {
                 str(k): str(v) for k, v in order["recovery"].items()}
-        # Leg one has already been claimed, reserved and fsynced on its
-        # own. Include both sibling links in the durable write for leg two
-        # instead of serializing and fsyncing the full ledger a third time.
+        # The first leg already counts in every risk check, even if its
+        # ledger write is batched. Both single-use claims and reservations
+        # are separate and durable. No worker can run before the pair save.
         sibling = None
         if isinstance(defer, _LinkOnSecond) and defer:
             first = self._ledger["orders"].get(defer.first_id)
@@ -6529,7 +6670,8 @@ class Btc5mExecutor:
             pair_ids = sorted((defer.first_id, coid))
             first["open_pair"] = pair_ids
             self._ledger["orders"][coid]["open_pair"] = list(pair_ids)
-        if not self._save_or_halt():
+        staged = isinstance(defer, _FastOpeningPair) and not defer
+        if not staged and not self._save_or_halt():
             if sibling is not None:
                 sibling.pop("open_pair", None)
             del self._ledger["orders"][coid]
@@ -6537,7 +6679,7 @@ class Btc5mExecutor:
         if isinstance(defer, _LinkOnSecond) and not defer:
             defer.first_id = coid
         if trace_deferred:
-            _LAT().note_prepare(self, "saved", side)
+            _LAT().note_prepare(self, "staged" if staged else "saved", side)
         _ev_on = submit_evidence_log_on()
         _t_send = dt.datetime.now(dt.timezone.utc).timestamp() if _ev_on else 0.0
 
@@ -6639,6 +6781,15 @@ class Btc5mExecutor:
                 _sent["veto"] = RuntimeError(str(why))
                 raise _sent["veto"]
 
+        def _wire_check(slug: str, body_slug: str) -> None:
+            _order_check(slug, body_slug)
+            why = defer.rendezvous()
+            if why:
+                _sent["veto"] = RuntimeError(why)
+                raise _sent["veto"]
+            # Waiting for the sibling must never extend the deadline.
+            _order_check(slug, body_slug)
+
         def _send() -> Tuple[Any, Any]:
             #: THE ONLY PART THAT MAY RUN ON ANOTHER THREAD: one POST.
             _sent["t_send"] = (dt.datetime.now(dt.timezone.utc).timestamp()
@@ -6646,11 +6797,14 @@ class Btc5mExecutor:
             _sent["lat_t0"] = _LAT().wall() if _lat_on else 0.0
             if trace_deferred:
                 _sent["worker_start"] = _LAT().cost_clock()
-            token = HX.ORDER_CHECK.set(_order_check)
+            paired = isinstance(defer, _FastOpeningPair)
+            token = HX.ORDER_CHECK.set(_wire_check if paired else _order_check)
             try:
                 _order_check(market, intent["market"])
                 return self.transport.submit(dict(intent)), None
             except Exception as exc:                           # noqa: BLE001
+                if paired:
+                    defer.barrier.abort()
                 return None, exc
             finally:
                 HX.ORDER_CHECK.reset(token)
@@ -6681,6 +6835,11 @@ class Btc5mExecutor:
         def _presend_fault() -> Optional[Dict[str, Any]]:
             if not _pre_on:
                 return None
+            if isinstance(defer, _FastOpeningPair):
+                _pf_seen["fresh"] = defer.before
+                # A move on either side requires a new, independently
+                # claimed pair. Never chase by editing the claimed body.
+                return presend_book_fault(side, price, _dbook, defer.before)
             _fn = getattr(self, "presend_quote", None)
             try:
                 fresh = _fn() if callable(_fn) else {
@@ -7112,6 +7271,10 @@ class Btc5mExecutor:
         for c, r in self._ledger["orders"].items():
             if r.get("state") in OPEN:
                 keep[c] = None                       # may still fill
+                continue
+            # A still-open order always keeps its hold, even if marked
+            # settled. Avoid parsing historical fills only after this check.
+            if isinstance(r.get("market"), str) and r["market"] in settled:
                 continue
             filled = _dec(r.get("filled_qty")) or ZERO
             if filled > 0 and r.get("market") not in settled:
@@ -11235,9 +11398,9 @@ class Btc5mExecutor:
         from src import l5_btc5m_winwin_seed as WW
         tr: Dict[str, Any] = {}
         report["winwin"] = tr
-        mine = [(c_, r) for c_, r in sorted(self._ledger["orders"].items())
-                if r.get("market") == market and r.get("reason") == WW.REASON
-                and r.get("state") in OPEN]
+        mine = sorted((c_, r) for c_, r in self._ledger["orders"].items()
+                      if r.get("market") == market and r.get("reason") == WW.REASON
+                      and r.get("state") in OPEN)
         others = [r for r in self._ledger["orders"].values()
                   if r.get("market") == market and r.get("reason") != WW.REASON
                   and r.get("state") in OPEN]
@@ -11967,6 +12130,107 @@ class Btc5mExecutor:
                    why="WARMUP" if warm else "FAST_MOVE" if move > thr else "OK")
         return out
 
+    def _reject_retry_fault(self, market: str, withdrawn: str, st_: Mapping[str, Any],
+                            report: Mapping[str, Any], proof: Dict[str, Any]) -> Optional[str]:
+        """One new pair per market, never a resend. Both original IDs must
+        still read terminal and unfilled. The durable ledger itself is the
+        retry counter: any other attempted POST consumes the opportunity,
+        including across a restart. A proven unsent abort spent no POST.
+        """
+        from src import l5_btc5m_winwin_seed as WW
+        if (not self._ledger_ok or self.halted_reason or self.live_orders()
+                or market in self._ledger["settled"] or not st_.get("ok")
+                or st_["fills"] or st_["pending"]
+                or any(st_[field].get(side) != ZERO
+                       for field in ("qty", "cost") for side in C.SIDES)
+                or any(report.get(k) for k in ("placed", "cancelled", "fills"))):
+            return "NOT_FLAT"
+        rows = {c: r for c, r in self._ledger["orders"].items()
+                if r.get("market") == market and not (
+                    r.get("presend_abort") and r.get("venue_order_id") is None
+                    and r.get("state") == CANCELLED and _dec(r.get("filled_qty")) == ZERO)}
+        if len(rows) != 2:
+            return "PRIOR_SUBMISSIONS"
+        vids = {r.get("venue_order_id") for r in rows.values()}
+        if (withdrawn not in rows or {r.get("side") for r in rows.values()} != set(C.SIDES)
+                or len(vids) != 2):
+            return "PAIR_IDENTITY"
+        for c, r in rows.items():
+            vid = r.get("venue_order_id")
+            canceled = c == withdrawn
+            if (not self.owns(c) or r.get("client_order_id") != c
+                    or not self.owns_venue_order_id(vid) or r.get("open_pair") != sorted(rows)
+                    or r.get("reason") != WW.REASON or r.get("post_only") is not True
+                    or r.get("state") != CANCELLED or r.get("uncertain_reason")
+                    or r.get("presend_abort") or r.get("cancel_error")
+                    or r.get("cancel_requested", False) is not canceled
+                    or (canceled and _parse_utc(r.get("cancel_sent_at")) is None)
+                    or r.get("venue_state") != ("ORDER_STATE_CANCELED" if canceled
+                                                 else "ORDER_STATE_REJECTED")
+                    or _dec(r.get("filled_qty")) != ZERO or _dec(r.get("filled_cost")) != ZERO):
+                return "TERMINAL_PAIR_UNPROVEN"
+        # Do not use the pre-decision account snapshot to certify flatness.
+        # A net-zero position row may hide gross fills on both outcomes.
+        started = self._now()
+        try:
+            for r in rows.values():
+                vid = r["venue_order_id"]
+                got = self.transport.order(vid)
+                if (not isinstance(got, Mapping)
+                        or _first(got, ("id", "orderId", "order_id")) != vid
+                        or got.get("state") != r["venue_state"]
+                        or _dec(got.get("cumQuantity")) != ZERO
+                        or _dec(got.get("leavesQuantity")) != ZERO
+                        or ("quantity" in got and _dec(got["quantity"]) != _dec(r["qty"]))
+                        or _first(got, ("marketSlug", "market_slug", "market", "slug"))
+                        not in (None, market)):
+                    return "TERMINAL_READ_MISMATCH"
+            snapshot = self.open_reject_account(market)
+            if not snapshot:
+                return "ACCOUNT_UNREADABLE"
+            opened, positions = snapshot
+            for listing in (opened, positions):
+                if not isinstance(listing, (list, tuple)):
+                    return "ACCOUNT_UNREADABLE"
+                for row in listing:
+                    slug = _first(row, ("marketSlug", "market_slug", "market", "slug"))
+                    if not isinstance(slug, str) or slug.strip() in ("", market):
+                        return "ACCOUNT_NOT_FLAT"
+            if any(_first(r, ("id", "orderId", "order_id")) in vids
+                   or _first(r, ("clientOrderId", "client_order_id")) in rows for r in opened):
+                return "ACCOUNT_ORDER_MISMATCH"
+        except Exception:                                      # noqa: BLE001
+            return "RECONCILE_FAILED"
+        fresh = self._open_redecide_full_book()
+        if fresh.get("why") or fresh["sized"].get("ok") is not True:
+            return "FRESH_BOOK_UNVERIFIED"
+        book = fresh["book"]
+        from src import l5_live_safety as _SAFE
+        if (book.get("price_source") != "AUTH_WS"
+                or _dec(book["age_s"]) > _SAFE.AUTH_PRICING_MAX_STREAM_AGE_S):
+            return "FRESH_BOOK_UNVERIFIED"
+        # The four reconciliation reads may span many depth updates. Size
+        # the new proposal on this whole fresh book, never the old sizes.
+        for key in ("bid", "ask"):
+            if _dec(book.get("auth_" + key)) != _dec(book[key]):
+                return "AUTH_PRICE_MISMATCH"
+            if (getattr(self, "_open_redecide_inner", False)
+                    and _dec(self._step_book.get(key)) != _dec(book[key])):
+                return "QUOTE_MOVED_AGAIN"
+            if (_dec(book.get(key + "_shares")) or ZERO) <= ZERO:
+                return "MISSING_DEPTH"
+        checked = self._now()
+        if (started is None or checked is None
+                or not 0 <= (checked - started).total_seconds() <= STEP_ACCOUNT_SNAPSHOT_MAX_AGE_S):
+            return "RECONCILE_STALE"
+        fault = self.arming_refusal(market, checked)
+        if fault:
+            return fault
+        if self._step_acct_armed:
+            self._step_acct_rows = (started.timestamp(), tuple(opened), tuple(positions))
+        proof.update(book=book, checked=checked)
+        return None
+
     def _winwin_set_step(self, market: str, now: Optional[dt.datetime],
                          t_in_window_s: Any, report: Dict[str, Any],
                          tr: Dict[str, Any], mine: List[Any],
@@ -12012,6 +12276,42 @@ class Btc5mExecutor:
             tr["why"] = "DYNINV_PARAMS_INVALID"
             st_ = dict(st_, ok=False, detail={"why": "DYNINV_PARAMS_INVALID"})
             dcfg = None
+        reject_retry = False
+        stops = []
+        if (os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON"
+                and WW.wholepos_surplus_on() and st_.get("ok")
+                and not st_["fills"] and not any(st_["qty"].values())):
+            stops = [(c, r) for c, r in self._ledger["orders"].items()
+                     if r.get("market") == market and r.get("open_keep_bid_stop")]
+            if (len(stops) == 1 and _reject_retry_on()
+                    and stops[0][1].get("open_reject_orphan") is True
+                    and stops[0][1]["open_keep_bid_stop"] in (
+                        "OPEN_KEEP_BID_BOOK_STALE", "OPEN_PAIR_ORPHAN_WITHDRAWN")):
+                # Keep the original stop in the ledger. It cannot cancel
+                # a different linked retry already resting as a pair.
+                working = sorted(c for c, _ in mine)
+                if (len(working) == 2 and stops[0][0] not in working
+                        and all(r.get("open_pair") == working for _, r in mine)):
+                    stops = []
+                elif not mine and not others:
+                    proof: Dict[str, Any] = {}
+                    reason = self._reject_retry_fault(market, stops[0][0], st_, report, proof)
+                    if reason is None:
+                        checked = proof["checked"]
+                        elapsed = _dec(t_in_window_s)
+                        if now is None or checked < now or elapsed is None:
+                            reason = "CLOCK_UNVERIFIED"
+                        else:
+                            # Re-evaluate every opening gate, including time,
+                            # movement, sizing and reserve, AFTER reconciliation.
+                            t_in_window_s = float(elapsed) + (checked - now).total_seconds()
+                            now, self._step_book = checked, proof["book"]
+                            gate = _MH().open_gate_config()
+                            if gate is not None:
+                                self._open_gate = _MH().open_gate(gate, t_in_window_s, self._step_book)
+                                report["open_gate"] = self._open_gate
+                            reject_retry = True
+                    tr["open_reject_retry"] = reason or "VERIFIED"
         fm = self._open_fastmove(market, now, tr)
         if not st_.get("ok"):
             tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
@@ -12179,8 +12479,14 @@ class Btc5mExecutor:
                     and WW.wholepos_surplus_on() and not _pend
                     and min(st_["qty"].values()) == ZERO):
                 flat = not st_["fills"] and not any(st_["qty"].values())
-                if flat and any(r.get("market") == market and r.get("open_keep_bid_stop")
-                                for r in self._ledger["orders"].values()):
+                if reject_retry:
+                    reject_retry = (len(want) == 2 and {w.get("side") for w in want} == set(C.SIDES)
+                                    and all(w.get("kind") == "OPEN_2S" and w.get("post_only") is True
+                                            and ZERO < (_dec(w.get("qty")) or ZERO)
+                                            <= _dec(_bk["bid_shares" if w["side"] == C.UP
+                                                        else "ask_shares"]) for w in want))
+                    tr["open_reject_retry"] = "ELIGIBLE" if reject_retry else "NO_SIZED_MAKER_PAIR"
+                if stops and not reject_retry:
                     tr["why"] = "OPEN_KEEP_BID_REOPEN_BLOCKED"
                     want = []
                 # A stale-on-arrival book that already removed the entire
@@ -12218,7 +12524,21 @@ class Btc5mExecutor:
             #: after acceptance) while this leg still rests unfilled and the
             #: window is flat: withdraw it by exact id, place nothing now
             tr["open_pair_orphan"] = _orph
+            retry_source = (_reject_retry_on() and WW.wholepos_surplus_on()
+                            and _orph["sibling_venue_state"] == ["ORDER_STATE_REJECTED"])
+            if retry_source:
+                # The quote can age out during polling in the very step
+                # that finds the rejection. Never relax a contradictory
+                # leaves read, an unconfirmed pair, or another order's stop.
+                orphan = self._ledger["orders"][_orph["withdraw"]]
+                tr["open_reject_stop"] = orphan.get("open_keep_bid_stop")
+                orphan.setdefault("open_keep_bid_stop", "OPEN_PAIR_ORPHAN_WITHDRAWN")
+                if (self._prepair_confirmed(orphan)
+                        and orphan.get("venue_state") == "ORDER_STATE_NEW"):
+                    orphan["open_reject_orphan"] = True
             res = self._cancel(_orph["withdraw"], now, report["fills"])
+            if retry_source:
+                self._save_or_halt()
             if res.get("refused"):
                 report["refused"].append(
                     {"order": {"op": "CANCEL", "id": _orph["withdraw"]},
@@ -12594,7 +12914,17 @@ class Btc5mExecutor:
                 _simul = []
                 if (_pv and len(left) == 2
                         and os.environ.get(OPEN_PAIR_LINK_ENV) == "ON"):
-                    _simul = _LinkOnSecond()
+                    if (STRATEGY == ORIGIN.BTC5M and os.getenv(OPEN_FAST_PAIR_ENV) == "ON"
+                            and presend_refresh_on() and open_presend_redecide_on()
+                            and {w["side"] for w in left} == {C.UP, C.DOWN}
+                            and all(w.get("post_only") is True and
+                                    w.get("kind") == "OPEN_2S" for w in left)):
+                        _simul = _FastOpeningPair(getattr(self, "presend_quote", None))
+                    else:
+                        _simul = _LinkOnSecond()
+        if reject_retry and not isinstance(_simul, _FastOpeningPair):
+            tr.update(why="OPEN_REJECT_RETRY_NOT_SYNCHRONIZED", placed=False, placed_kinds=[])
+            return
         if _ipv:
             _simul = []
             tr["mh_init_prevalidate"] = {"deferred": True}
@@ -12699,8 +13029,8 @@ class Btc5mExecutor:
                 with _LAT().prepare_io(self, AUTH, RESV):
                     self._place(market, op, now, report, defer=_simul)
                 if len(_simul) > k:
-                    #: claimed, reserved and on the ledger (state NEW, so
-                    #: the next leg's re-check counts it); POST deferred
+                    #: NEW counts in the next leg's checks. The pair must
+                    #: be durable before either send can be dispatched.
                     _simul_w.append(w)
                     refused_after = False
                     continue
@@ -12757,6 +13087,9 @@ class Btc5mExecutor:
             #: is re-checked on one fresh read just before the concurrent
             #: POSTs; if ANY leg is stale, NO leg is sent (sending one leg
             #: alone is the one-sided opening this guard exists to avoid)
+            if isinstance(_simul, _FastOpeningPair):
+                _simul.before = _simul.quote()
+                tr["open_fast_pair"] = _simul.evidence()
             _pfs = [getattr(fin, "presend_fault", lambda: None)()
                     for _snd, fin in _simul]
             if any(x is not None for x in _pfs):
@@ -12792,6 +13125,8 @@ class Btc5mExecutor:
             if _LAT().detail_on():
                 _LAT().note_prepare(self, "pair_dispatch")
             res = simul_send([snd for snd, _f in _simul])
+            if isinstance(_simul, _FastOpeningPair):
+                tr["open_fast_pair"] = _simul.evidence()
             tr["simul_open"] = {"legs": len(_simul)}
             for (w_, (_snd, fin), (ack_, exc_)) in zip(_simul_w, _simul, res):
                 n = len(report["placed"])
@@ -13131,9 +13466,9 @@ class Btc5mExecutor:
             rec.update(why="RESERVATION_SYNC_FAILED", taken=False)
             self._step_book = old
             return
-        mine = [(c_, r) for c_, r in sorted(self._ledger["orders"].items())
-                if r.get("market") == market and r.get("reason") == WW.REASON
-                and r.get("state") in OPEN]
+        mine = sorted((c_, r) for c_, r in self._ledger["orders"].items()
+                      if r.get("market") == market and r.get("reason") == WW.REASON
+                      and r.get("state") in OPEN)
         others = [r for r in self._ledger["orders"].values()
                   if r.get("market") == market and r.get("reason") != WW.REASON
                   and r.get("state") in OPEN]
