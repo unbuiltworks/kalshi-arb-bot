@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 07:45Z) — fee-fit source reviewed; validator gap on experimental switches; nothing staged or armed
+
+- Fee fit `c77ca1493` reviewed line by line (#251 comment 7982725646): no default-off difference by reading; switched on it can only shrink the first recovery order and is fail-closed where stricter. Not verified in combination with the rebound or cancel-reconcile switches.
+- **Gap:** the package validator accepts a set carrying any of the five experimental switches as `ON` (`OPEN_FEE_FIT`, `OPEN_FEE_ROOM`, `OPEN_REBOUND`, `OPEN_CANCEL_RECONCILE`, `WW_RUNG_EDGE`). Keeping them out of live packages is held by procedure only. Readiness and the arming allowlist were not checked.
+- **Awaiting owner (unchanged plus one):** validator rule rejecting experimental switches; adding `1c1720494` and `3f55ca07d` to the integrated candidate `bbbfa850d`; how to close the opening-order swap in tests; whether fee fit enters any candidate; any live authorization (none exists).
+- No new owner comments since 04:11Z. No regression runs in progress. Trading service is disarmed on `cccd66662`.
+
 ## Update (2026-12-23 05:45Z) — regression batch complete; nothing staged or armed
 
 - `c77ca1493` (`L5_BTC5M_OPEN_FEE_FIT`, default off, research only): two full runs, both exactly the known 43; default-off parity holds. Switched on with ample loss room, orders are identical to off in all six admission scenarios on the taker and maker-only sets. Not reviewed line by line; not approved for live use.
