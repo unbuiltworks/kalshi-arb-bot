@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 10:05Z) — exclusion policy and follow-ups signed; sports patch has one deterministic test regression; nothing staged or armed
+
+- Owner decision (chat): reject the experimental switches outright in live configurations. Signed `2dc9c59c8` (five switches; package, readiness, boot and arming) and follow-up `9dc3e7c1d` (adds position build and incremental repair; book-age limit includes the wait to dispatch). On the rebuilt reduced-cap set all seven are refused unless absent, empty or `OFF`; the unchanged set stays ready.
+- Signed tests only: `b4384ca3d` and `0ab7cd79e` (three-window recovery review with release-pin assertion; 15 pass with and without the shared fixture).
+- Sports: signed `b4fcc2498` on `23c27c89d` (reward-led eligibility rechecks plus the cumulative-value and signed-position fixes). **Open exception:** `test_pmus_reward_campaign_e2e.py::test_edge_taker_full_path_entry_and_three_exit_rules` passes on the parent and fails on the patch, 5 of 5, caused by the new `closed_side_cash_unresolved` refusal in `src/pmus_pilot_pnl.py`. Not waived.
+- Full per-ID regression requested for `2dc9c59c8`, `9dc3e7c1d`, `b4fcc2498`, `0ab7cd79e`; not back.
+- **Awaiting owner:** how to resolve the sports exception; adding `1c1720494` and `3f55ca07d` to the integrated candidate; how to close the opening-order swap in tests; any live authorization (none exists).
+- Open before any live test: admission 5 of 6 (failed, fail-closed); recovery fills unproven; account headroom not cross-checked against the venue; exact release. Trading service is disarmed on `cccd66662`.
+
 ## Update (2026-12-23 07:45Z) — fee-fit source reviewed; validator gap on experimental switches; nothing staged or armed
 
 - Fee fit `c77ca1493` reviewed line by line (#251 comment 7982725646): no default-off difference by reading; switched on it can only shrink the first recovery order and is fail-closed where stricter. Not verified in combination with the rebound or cancel-reconcile switches.
