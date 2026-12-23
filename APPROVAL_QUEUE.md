@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 15:54Z) — Package A on hold; B0K post-loss accumulation diagnosed
+
+- **Owner (chat):** hold Package A; focus on B0K; next problem is accumulation stopping after a recovery loss. No approval given.
+- **Harness correction** (owner 7998419494): signed test-only `0f25bd40214b40d6a52fa543b3559879268dce09`; B0K and A still 6 of 6. Full regression running.
+- **Cause of the stop:** `L5_BTC5M_WW_FINISH_GAP=REPAIR` admits an add after a losing pair only if it repairs the loss at today's prices. Deliberate rule, in the set since 22 December.
+- **Existing alternative value `ON`** (research copy B0KG): accumulation continues inside all limits and passes admission, but recovers at most 1.2 cents of a 3.9 cent loss and ended 2.5 cents worse in one scenario.
+- **Underlying limit:** adds are 0.05–0.08 and are paired promptly at about 0.98–0.99, so accumulation earns about a cent per small lot.
+- Report: #251 comment posted 15:54Z. **Awaiting owner:** direction on post-loss behaviour. No live authorization exists.
+
 ## Update (2026-12-23 15:30Z) — retention regression exact; zero-slippage copy of B evaluated; finding on Package A's recovery
 
 - **Retention commit `669ab6955`:** full regression exact against `ab7b3bbf5` (31,521 passed; known 43 unchanged; six new pass). #251: 7997785129.
