@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-23 19:25Z) — Package 1 finished: 2 orders, 0 fills, lane DISARMED
+
+- **Result:** windows 19:00/19:05/19:10Z on `cb344fcba0cd63776b43899e233cea3e9df8e2c8`: two orders sent (window 3 only), no fills, no exposure, fees 0, nothing to settle. Campaign loss used $0.00 of $0.50.
+- **Why no trades:** opening pair takes 4–17 s to prepare (legs sequential); book moved before send in 8 of 9 attempts and pre-send guards aborted; per-window recompute cap then refused further attempts; in window 3 the venue rejected one post-only leg and the retention stop blocked reopening for the rest of the window.
+- **Evidence gained:** resting-quantity readback confirmed on one order (2 of 2 reads); one venue-timestamped cancel took 3.8 s; zero slippage held.
+- **Evidence NOT gained:** at-bid retention with a full pair, opening recovery, accumulation, settlement.
+- **State:** lane disarmed (switches reset 19:15:45Z, envelope expired), stored state MONITOR, 0 open orders, watchdog healthy.
+- **Waiting on owner:** Package 2 is NOT authorized. Recommendation recorded on #251: do not rerun the same release unchanged; decide first on opening latency, the retry cap and the reopen block (code changes need a new signed SHA, regression and a new approval).
+- **Staging procedure note:** the watchdog redeploy latched the running lane on 23 Dec; next staging must sequence the watchdog first and confirm its halt record is readable before touching the lane, or include a latch reset in the authorization.
+
 ## Update (2026-12-23 18:42Z) — Package 1 ARMED for 19:00–19:15Z under owner chat authorization
 
 - **Authorized by owner in chat:** disarmed staging and conditional arming of `l5-btc5m-live` on `cb344fcba0cd63776b43899e233cea3e9df8e2c8` for 19:00, 19:05, 19:10Z, hard expiry 19:15Z, exact B0K settings, limits unchanged.
