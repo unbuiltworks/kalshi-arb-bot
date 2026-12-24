@@ -1,5 +1,17 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 19:45Z) — three more signed commits; one decision open for the owner
+
+- **Signed and GitHub-verified since 18:50Z (none deployed):**
+  - `b475d2ee453f21e651fb0574d6ca7e63842448d3` fee-inclusive loss stops (parent `531349182`). **Full regression clean**: 32,106 passed, failing + error id set identical to the parent's 43, no existing test changed, 99 new tests pass, archive-parity tests 167 of 167. No switch: active in any build that contains it, stricter only.
+  - `3b85b5d5c7294fdeb57e83c169eb79132744faa6` package tool: explicit window list and the small 0.50 stage, tooling only (parent `77c14639`). Not yet through full regression.
+  - `0e76f5891102bb9f079012aad69fe4b2daaedeae` strategy-specific admission scenarios for the selector (parent `77c14639`). Selector not promoted. Not yet through full regression.
+- **In progress:** the four findings of review #251 8042368962 on the overlay (built; one lot-matching instruction of mine reversed, awaiting hand-back). Then one combined candidate, full regression and admission on that exact SHA.
+- **DECISION OPEN (asked in chat 19:26Z, unanswered):** admission with the selector ON fails even when promoted. The eight new strategy lines pass; the four official accumulation scenarios fail on the fast-reversal path, because a 0.99 completion locks 0.005 and the strict 50% retention leaves no room for a further add. Options: (1) keep the gate, so the selector is not admissible; (2) explicitly waive the fast-reversal requirement for this selector for a three-window execution test; (3) change the behaviour so a thin completion does not end accumulation (strategy change, new tests). No diff for (2) or (3) has been written.
+- **Window spacing with overlap off:** the account service's restatement delay is unmeasured; by the code's own figures 20 to 25 minutes between traded windows is the defensible spacing. To be measured from logs before a spacing is proposed.
+- **Live-test blockers unchanged:** shared halt latched; account drawdown rooms negative at last reading (18:42Z); selector research-only; no candidate SHA.
+- **State at 19:45Z:** lane disarmed, cannot submit; watchdog halt asserted, 1 open order (owner's manual trading). Nothing changed.
+
 ## Update (2026-12-24 18:50Z) — strict one-tick rule signed; review and admission work in progress; live-test blockers
 
 - **Signed:** `77c14639638ed30ab51ec4509ade5286d53523f1` (strict one-tick resting rule, 3 s rest timer, restored replay cases; parent `a0da3d086`; GitHub-verified). Full regression runs on the combined candidate. Status and evidence: #251 comment posted 18:50Z.
