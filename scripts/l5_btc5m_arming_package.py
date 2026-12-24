@@ -5,7 +5,9 @@ OFFLINE. Reads no environment variable, no credential, no venue; prints
 JSON documents only. It arms nothing: the owner sets the printed values
 by hand, for an exact SHA, under their own approval.
 
-Prints, for N consecutive 5-minute windows from T0:
+Prints, for N consecutive 5-minute windows from T0 (or, with
+--window-starts, for exactly the listed window starts, which need not be
+consecutive; the package then ends at the end of the last listed window):
   L5_PERSISTENT_ENVELOPE              (l5_persistent_mode.parse_envelope)
   L5_CAMPAIGN_APPROVAL_BTC5M          (l5_campaign_approval.ApprovalGate;
                                        the fleet maps it into the child as
@@ -86,12 +88,75 @@ SIDE_CAP_USD = "1.20"
 #: package is refused unless every document's limits EQUAL the table.
 STAGE_TABLE = None
 
+#: THE SMALL TEST STAGE (tooling only; no lane behaviour reads this name).
+#: `--stage 0.5`: 0.50 contracts per side over 1 to 3 windows, with the
+#: limits the 23 Dec "0.5x3" packages and the last live "0.5x12" package
+#: carried (values copied from those packages, none derived here). The
+#: table is named "0.5x<windows>" and states its own window count, exactly
+#: as those packages did, and must pass the stage module's own `parse()`.
+#: It lives here, not in STAGE.STAGES, because its window count is chosen
+#: per package (1..3) and that module is read by the lane.
+SMALL_STAGE = "0.5"
+SMALL_STAGE_MAX_WINDOWS = 3
+SMALL_STAGE_LIMITS = {
+    "contracts": "0.50", STAGE.SCALING_KEY: STAGE.SCALING_OPEN_QTY,
+    "exposure_usd": "1.00", "side_usd": "1.00",
+    "campaign_loss_usd": "0.50", "daily_loss_usd": "4",
+    "window_loss_usd": "0.50", "unmatched_usd": "0.40",
+    "taker_allowance_usd": "0.04",
+    "taker_allowance_per_contract_usd": "0.08"}
+STAGE_CHOICES = list(STAGE.STAGES) + [SMALL_STAGE]
+#: the lane's consecutive-window overlap switch (l5_btc5m_runner
+#: CAMPAIGN_OVERLAP_ENV). The small stage is approved with overlap
+#: DISABLED: a variable set that carries this key at all is refused.
+CAMPAIGN_OVERLAP_ENV = "L5_BTC5M_CAMPAIGN_OVERLAP"
+OVERLAP_NOTE = (
+    "overlap DISABLED for this stage: the package carries no %s and is "
+    "refused if a set adds it. NOT CHECKED HERE: the same variable must "
+    "also be unset on the lane service itself; this tool reads no service."
+    % CAMPAIGN_OVERLAP_ENV)
 
-def set_stage(stage) -> None:
-    """Select a stage (a key of STAGE.STAGES, or None for today's ceilings)."""
+
+def small_stage_table(windows) -> dict:
+    """The small stage's table for `windows` (1..SMALL_STAGE_MAX_WINDOWS)."""
+    try:
+        n = int(windows)
+    except (TypeError, ValueError):
+        n = 0
+    if n > SMALL_STAGE_MAX_WINDOWS:
+        raise SystemExit(
+            "TOO_MANY_WINDOWS_FOR_STAGE: stage %s allows at most %d windows, "
+            "got %d" % (SMALL_STAGE, SMALL_STAGE_MAX_WINDOWS, n))
+    if n < 1:
+        raise SystemExit("stage %s needs 1 to %d windows"
+                         % (SMALL_STAGE, SMALL_STAGE_MAX_WINDOWS))
+    table = dict(SMALL_STAGE_LIMITS, stage="%sx%d" % (SMALL_STAGE, n),
+                 windows=str(n))
+    if STAGE.parse(table) is None:
+        raise SystemExit("SMALL_STAGE_TABLE_REFUSED_BY_STAGE_PARSER")
+    return table
+
+
+def small_stage_selected() -> bool:
+    """True when the selected stage table IS the small stage's (also when
+    a caller set the same table directly)."""
+    st = STAGE_TABLE
+    if st is None or str(st.get("windows")) not in tuple(
+            str(i) for i in range(1, SMALL_STAGE_MAX_WINDOWS + 1)):
+        return False
+    return dict(st) == dict(SMALL_STAGE_LIMITS, windows=str(st["windows"]),
+                            stage="%sx%s" % (SMALL_STAGE, st["windows"]))
+
+
+def set_stage(stage, windows=None) -> None:
+    """Select a stage (a key of STAGE.STAGES, the small stage with its
+    window count, or None for today's ceilings)."""
     global STAGE_TABLE
     if stage is None:
         STAGE_TABLE = None
+        return
+    if str(stage) == SMALL_STAGE:
+        STAGE_TABLE = small_stage_table(windows)
         return
     if str(stage) not in STAGE.STAGES:
         raise SystemExit("--stage is one of %s" % "/".join(STAGE.STAGES))
@@ -131,6 +196,55 @@ def _parse_t(s: str) -> dt.datetime:
 
 def slug(t: dt.datetime) -> str:
     return "%s%s-%sz" % (SERIES, t.strftime("%Y-%m-%d"), t.strftime("%H%M"))
+
+
+def window_list(raw, issued: dt.datetime) -> list:
+    """AN EXPLICIT WINDOW LIST (`--window-starts`): the exact window starts
+    the owner authorizes, which need not be consecutive. Returned as UTC
+    datetimes, or a NAMED refusal. Every start is on the five-minute grid,
+    the list is strictly increasing with no duplicate, every start is after
+    the build clock (`issued`), and it stays inside the campaign document's
+    own maxima (window count and span)."""
+    if isinstance(raw, str):
+        raw = [s for s in raw.split(",") if s.strip()]
+    out = []
+    for item in list(raw or ()):
+        try:
+            t = item if isinstance(item, dt.datetime) \
+                else _parse_t(str(item))
+            if t.tzinfo is None:
+                raise ValueError("no zone")
+            t = t.astimezone(UTC)
+        except (SystemExit, ValueError, TypeError):
+            raise SystemExit("WINDOW_LIST_UNREADABLE: %s (use "
+                             "YYYY-MM-DDTHH:MM:SSZ)" % str(item)[:40])
+        out.append(t)
+    if not out:
+        raise SystemExit("WINDOW_LIST_EMPTY")
+    for t in out:
+        if t.minute % 5 or t.second or t.microsecond:
+            raise SystemExit("WINDOW_LIST_OFF_GRID: %s is not a 5-minute "
+                             "window start" % t.isoformat())
+    if len(set(out)) != len(out):
+        raise SystemExit("WINDOW_LIST_DUPLICATE: a window start is listed "
+                         "more than once")
+    if any(b <= a for a, b in zip(out, out[1:])):
+        raise SystemExit("WINDOW_LIST_NOT_INCREASING: list the window "
+                         "starts oldest first")
+    for t in out:
+        if t <= issued:
+            raise SystemExit(
+                "WINDOW_LIST_START_NOT_IN_THE_FUTURE: %s is not after the "
+                "build clock %s" % (_z(t), _z(issued)))
+    if len(out) > PROBE.MAX_CAMPAIGN_WINDOWS:
+        raise SystemExit("WINDOW_LIST_ABOVE_MAX_WINDOWS: %d listed, at most "
+                         "%d" % (len(out), PROBE.MAX_CAMPAIGN_WINDOWS))
+    if (out[-1] + WINDOW - out[0]).total_seconds() \
+            > PROBE.MAX_CAMPAIGN_SPAN_S:
+        raise SystemExit("WINDOW_LIST_SPAN_ABOVE_MAX: first start to last "
+                         "end is longer than %d s"
+                         % PROBE.MAX_CAMPAIGN_SPAN_S)
+    return out
 
 
 #: ACCUMULATION CAMPAIGN (owner #251 7541577569): 24 windows alternating
@@ -593,7 +707,24 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
           mh_last_resort: bool = False, mh_ld_max_adds=None,
           ww_open_taker_pair_cap=None, ww_open_taker_max_loss_usd=None,
           ww_open_taker_wait_s=None, ww_open_taker_move_ticks=None,
-          ww_completion_payoff=None) -> dict:
+          ww_completion_payoff=None, window_starts=None) -> dict:
+    #: EXPLICIT WINDOW LIST (default None: N consecutive windows from T0,
+    #: exactly as before). Given, every window field below is written from
+    #: the list and the package ends at the end of the LAST listed window.
+    listed = None
+    if window_starts is not None:
+        listed = window_list(window_starts, issued)
+        if STAGE_TABLE is not None \
+                and len(listed) > int(STAGE_TABLE["windows"]):
+            raise SystemExit(
+                "TOO_MANY_WINDOWS_FOR_STAGE: %d listed, stage %s allows %s"
+                % (len(listed), STAGE_TABLE["stage"], STAGE_TABLE["windows"]))
+        if t0 != listed[0]:
+            raise SystemExit("WINDOW_LIST_FIRST_DIFFERS_FROM_T0: T0 %s, "
+                             "first listed %s" % (_z(t0), _z(listed[0])))
+        if n != len(listed):
+            raise SystemExit("WINDOW_LIST_COUNT_DIFFERS_FROM_WINDOWS: %d "
+                             "listed, windows %d" % (len(listed), n))
     if ww_completion_payoff not in (None, "ON", "ACCUMULATION"):
         raise SystemExit("--ww-completion-payoff is ON or ACCUMULATION")
     _wwt_vars = ww_open_taker_vars(ww_open_taker_pair_cap,
@@ -657,7 +788,8 @@ def build(t0: dt.datetime, campaign_id: str, deployment: str,
         raise SystemExit("--hybrid is A or C (B is not packaged)")
     if t0.minute % 5 or t0.second or t0.microsecond:
         raise SystemExit("T0 must be a 5-minute window start")
-    starts = [t0 + i * WINDOW for i in range(n)]
+    starts = (listed if listed is not None
+              else [t0 + i * WINDOW for i in range(n)])
     end = starts[-1] + WINDOW
     #: HARD EXPIRY (incident 2026-12-11: owner end 01:00Z, package
     #: regenerated for a later T0 printed 01:25Z everywhere). The owner's
@@ -879,13 +1011,103 @@ def window_count_failures(pkg: dict, n: int,
     return bad
 
 
+def _instant(raw):
+    try:
+        return X._parse_utc(raw)
+    except Exception:                                      # noqa: BLE001
+        return None
+
+
+def window_list_failures(pkg: dict, window_starts, *, t0: dt.datetime,
+                         n: int, issued: dt.datetime, env: dict) -> tuple:
+    """(starts, failures): the package against its own STATED window list.
+
+    Every listed window is present and no other window is: the approval's
+    `window_starts`, `starts_utc`, `last_open_utc` and `max_windows`, the
+    campaign document's `markets` and L5_LIVE_AUTH_MAX_WINDOWS all state
+    exactly the list; every deadline is the end of the LAST listed window;
+    and each five-minute slot between two listed windows is refused by the
+    release's own approval rule and campaign-document parser."""
+    try:
+        starts = window_list(window_starts, issued)
+    except SystemExit as exc:
+        #: an unusable list cannot be walked; say so and let the remaining
+        #: checks run against consecutive starts (they then fail as well)
+        return ([t0 + i * WINDOW for i in range(n)],
+                [("window_list", None, str(exc).split(":")[0])])
+    bad = []
+    if starts[0] != t0:
+        bad.append(("window_list", "t0", "FIRST_LISTED_WINDOW_DIFFERS_FROM_T0"))
+    if len(starts) != n:
+        bad.append(("window_list", "n", "LISTED_COUNT_DIFFERS_FROM_WINDOWS"))
+    end = starts[-1] + WINDOW
+    appr = json.loads(pkg["L5_CAMPAIGN_APPROVAL_BTC5M"])
+    probe = json.loads(pkg["L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN"])
+    envl = json.loads(pkg["L5_PERSISTENT_ENVELOPE"])
+    halt = json.loads(pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
+    _ws = appr.get("window_starts")
+    stated = {
+        "approval.window_starts": (
+            [_instant(x) for x in _ws] if isinstance(_ws, list) else None,
+            starts),
+        "approval.starts_utc": (_instant(appr.get("starts_utc")), starts[0]),
+        "approval.last_open_utc": (_instant(appr.get("last_open_utc")),
+                                   starts[-1]),
+        "approval.max_windows": (appr.get("max_windows"), len(starts)),
+        "probe.markets": (probe.get("markets"), [slug(t) for t in starts]),
+        "L5_LIVE_AUTH_MAX_WINDOWS": (pkg.get("L5_LIVE_AUTH_MAX_WINDOWS"),
+                                     str(len(starts))),
+    }
+    for k, (got, exp) in stated.items():
+        if got != exp or isinstance(got, bool):
+            bad.append(("window_list", k, "DIFFERS_FROM_THE_STATED_LIST"))
+    ends = {
+        HX.HARD_EXPIRY_ENV: pkg.get(HX.HARD_EXPIRY_ENV),
+        "L5_BTC5M_NOT_AFTER": pkg.get("L5_BTC5M_NOT_AFTER"),
+        "L5_LIVE_AUTH_NOT_AFTER": pkg.get("L5_LIVE_AUTH_NOT_AFTER"),
+        "approval.hard_expiry_utc": appr.get("hard_expiry_utc"),
+        "approval.expires_utc": appr.get("expires_utc"),
+        "envelope.expires_utc": envl.get("expires_utc"),
+        "probe.expires_utc": probe.get("expires_utc"),
+        "halt.expires_utc": halt.get("expires_utc"),
+    }
+    for k, got in ends.items():
+        if _instant(got) != end:
+            bad.append(("window_list", k, "NOT_THE_LAST_LISTED_WINDOW_END"))
+
+    class _Store:
+        def get(self, key):
+            return (pkg["L5_CAMPAIGN_APPROVAL_BTC5M"].encode()
+                    if key == CA.APPROVAL_KEY else None)
+
+    listed = set(starts)
+    with _stage_env(pkg):
+        t = starts[0] + WINDOW
+        while t < starts[-1]:
+            if t not in listed:
+                at = t + dt.timedelta(seconds=1)
+                a = CA.ApprovalGate(_Store(), max_age_s=CA.MAX_CAMPAIGN_S,
+                                    now_fn=lambda at=at: at).state()
+                if a.get("approved") and (CA.opening_refusal(
+                        a["scope"], slug(t)) or {}).get("reason") \
+                        != "WINDOW_NOT_IN_AUTHORIZED_SET":
+                    bad.append(("window_list", _z(t),
+                                "APPROVAL_DOES_NOT_REFUSE_UNLISTED_WINDOW"))
+                p = PROBE.read_campaign_document(slug(t), at, env=env)
+                if p.get("ok") or p.get("reason") != "PROBE_OTHER_MARKET":
+                    bad.append(("window_list", _z(t),
+                                "DOCUMENT_DOES_NOT_REFUSE_UNLISTED_WINDOW"))
+            t += WINDOW
+    return starts, bad
+
+
 def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
              issued: dt.datetime, n: int = N_WINDOWS,
              accumulation: bool = False,
              selective_taker: bool = False, loss_usd=None,
              maker_only: bool = False, recorder_url: str = None,
              window_loss_usd=None, exposure_usd=None, daily_loss_usd=None,
-             stop_k=None, stop_usd=None) -> list:
+             stop_k=None, stop_usd=None, window_starts=None) -> list:
     loss, wloss = loss_limits(loss_usd, window_loss_usd)
     expo = exposure_limit(exposure_usd)
     daily = daily_limit(daily_loss_usd, loss, expo)
@@ -948,6 +1170,13 @@ def validate(pkg: dict, *, t0: dt.datetime, deployment: str,
            PROBE.LOSS_HALT_ENV: pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"]}
     if pkg.get(STAGE.ENV):
         env[STAGE.ENV] = pkg[STAGE.ENV]
+    if window_starts is not None:
+        #: THE PACKAGE AGAINST ITS OWN STATED LIST, not against consecutive
+        #: starts recomputed from T0: every check below that walks the
+        #: windows walks the list, and the list checks are added.
+        starts, _wl = window_list_failures(pkg, window_starts, t0=t0, n=n,
+                                           issued=issued, env=env)
+        bad += _wl
     halt = json.loads(pkg["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
     env_doc = json.loads(pkg["L5_PERSISTENT_ENVELOPE"])
     with _stage_env(pkg):
@@ -1187,6 +1416,11 @@ def stage_failures(pkg: dict) -> list:
                 bad.append(("stage", k, "DOCUMENT_CARRIES_STAGE_WITHOUT_STAGE"))
         return bad
     st = STAGE_TABLE
+    if small_stage_selected() and CAMPAIGN_OVERLAP_ENV in pkg:
+        #: approved with overlap DISABLED: the key may not be carried at
+        #: all (see OVERLAP_NOTE for what this tool cannot check)
+        bad.append(("overlap", CAMPAIGN_OVERLAP_ENV,
+                    "CAMPAIGN_OVERLAP_PRESENT_IN_PACKAGE"))
     if STAGE.parse(pkg.get(STAGE.ENV)) is None \
             or STAGE.parse(pkg.get(STAGE.ENV)) != STAGE.parse(st):
         bad.append(("stage", STAGE.ENV, "NOT_THE_STAGE_TABLE"))
@@ -1317,6 +1551,11 @@ def approval_summary(pkg: dict) -> list:
             "at its worst fill), not its gross outlay. Every gross cap still binds."
             % (STAGE.SCALING_KEY, STAGE.SCALING_OPEN_QTY, st["exposure_usd"], st["contracts"]),
         ]
+    if small_stage_selected():
+        _ws = json.loads(pkg["L5_CAMPAIGN_APPROVAL_BTC5M"]).get("window_starts") or []
+        lines += ["Windows (exactly these, no other): %s; campaign ends %s"
+                  % (", ".join(_ws), pkg.get(HX.HARD_EXPIRY_ENV)),
+                  "Overlap: " + OVERLAP_NOTE]
     return lines
 
 
@@ -1360,13 +1599,29 @@ def daily_headroom_failures(pkg: dict, day_realized_usd,
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--t0", required=True, help="first window start, UTC")
+    #: --t0 stays REQUIRED exactly as before unless a list is given
+    _argv = sys.argv[1:] if argv is None else list(argv)
+    _has_list = any(str(x).split("=")[0] == "--window-starts" for x in _argv)
+    ap.add_argument("--t0", required=not _has_list, default=None,
+                    help="first window start, UTC (required unless "
+                         "--window-starts is given)")
+    ap.add_argument("--window-starts", default=None,
+                    help="EXPLICIT WINDOW LIST: the exact window starts, UTC, "
+                         "comma-separated, oldest first (five-minute grid, "
+                         "strictly increasing, not necessarily consecutive, "
+                         "all after the issue time). Every window field is "
+                         "written from the list and the package ends at the "
+                         "end of the LAST listed window. 1 to %d windows "
+                         "only with --stage %s"
+                         % (SMALL_STAGE_MAX_WINDOWS, SMALL_STAGE))
     ap.add_argument("--campaign-id", required=True)
     ap.add_argument("--deployment", default="<L5_DEPLOYMENT_ID>",
                     help="the lane's L5_DEPLOYMENT_ID (not a secret)")
     ap.add_argument("--issued", default=None,
                     help="issue time (default now); must precede T0")
-    ap.add_argument("--windows", type=int, default=N_WINDOWS)
+    ap.add_argument("--windows", type=int, default=None,
+                    help="window count (default %d; with --window-starts "
+                         "the number listed)" % N_WINDOWS)
     ap.add_argument("--no-completion", action="store_true",
                     help="omit the probe's PAYOFF_AWARE_BOUNDED completion")
     ap.add_argument("--accumulation", action="store_true",
@@ -1518,7 +1773,7 @@ def main(argv=None) -> int:
     ap.add_argument("--ww-completion-payoff", default=None,
                     choices=["ON", "ACCUMULATION"],
                     help="L5_BTC5M_WW_COMPLETION_PAYOFF (maker-only)")
-    ap.add_argument("--stage", default=None, choices=list(STAGE.STAGES),
+    ap.add_argument("--stage", default=None, choices=STAGE_CHOICES,
                     help="SIZE-AWARE STAGE (engineering; not approved): "
                          "every ceiling of this script becomes the "
                          "LIMITS_BY_SIZE.md section-9 table for this many "
@@ -1533,6 +1788,27 @@ def main(argv=None) -> int:
     ap.add_argument("--short-maker-review", action="store_true",
                     help="offline validation only, never emits arming variables")
     a = ap.parse_args(argv)
+    #: EXPLICIT WINDOW LIST. Absent: --t0 and --windows exactly as before.
+    def _issued():
+        return (_parse_t(a.issued) if a.issued
+                else dt.datetime.now(UTC).replace(microsecond=0))
+
+    listed = issued = None
+    if a.window_starts is not None:
+        if a.short_maker_review:
+            raise SystemExit("--window-starts excludes --short-maker-review")
+        issued = _issued()
+        listed = window_list(a.window_starts, issued)
+        if a.t0 is not None and _parse_t(a.t0) != listed[0]:
+            raise SystemExit("WINDOW_LIST_FIRST_DIFFERS_FROM_T0: --t0 %s, "
+                             "first listed %s" % (a.t0, _z(listed[0])))
+        if a.windows is not None and a.windows != len(listed):
+            raise SystemExit("WINDOW_LIST_COUNT_DIFFERS_FROM_WINDOWS: %d "
+                             "listed, --windows %d"
+                             % (len(listed), a.windows))
+        a.t0, a.windows = _z(listed[0]), len(listed)
+    if a.windows is None:
+        a.windows = N_WINDOWS
     if a.short_maker_review and (
             a.windows != 3 or a.live_max_windows != "3" or not a.hard_expiry
             or not a.maker_only or a.selective_taker or a.stage or a.out_dir
@@ -1541,7 +1817,7 @@ def main(argv=None) -> int:
             or a.mh_taker_pair_last_resort or a.taker_open_pair_cap is not None
             or a.maker_hybrid or a.mh_fallback or a.mh_completion or a.taker_open_h2):
         raise SystemExit("short review requires exactly three maker-only windows")
-    set_stage(a.stage)
+    set_stage(a.stage, a.windows)
     if a.two_sided_open and a.winwin_phased != "2":
         raise SystemExit("--two-sided-open needs --winwin-phased 2")
     _ww_vars = winwin_phased_vars(a.winwin_phased is not None,
@@ -1585,8 +1861,8 @@ def main(argv=None) -> int:
     elif a.windows != N_WINDOWS and not a.short_maker_review:
         raise SystemExit("this package is fixed at %d windows" % N_WINDOWS)
     t0 = _parse_t(a.t0)
-    issued = (_parse_t(a.issued) if a.issued
-              else dt.datetime.now(UTC).replace(microsecond=0))
+    if issued is None:
+        issued = _issued()
     if issued >= t0:
         raise SystemExit("issue time must precede T0 (enter_armed refuses a "
                          "campaign whose first window has started)")
@@ -1625,7 +1901,8 @@ def main(argv=None) -> int:
                 ww_open_taker_max_loss_usd=a.ww_open_taker_max_loss_usd,
                 ww_open_taker_wait_s=a.ww_open_taker_wait_s,
                 ww_open_taker_move_ticks=a.ww_open_taker_move_ticks,
-                ww_completion_payoff=a.ww_completion_payoff)
+                ww_completion_payoff=a.ww_completion_payoff,
+                window_starts=listed)
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
@@ -1635,7 +1912,8 @@ def main(argv=None) -> int:
                    exposure_usd=a.exposure_usd,
                    daily_loss_usd=a.daily_loss_usd,
                    stop_k=a.stop_consecutive_losses,
-                   stop_usd=a.stop_loss_per_window_usd)
+                   stop_usd=a.stop_loss_per_window_usd,
+                   window_starts=listed)
     bad += daily_headroom_failures(pkg, a.day_realized_usd,
                                    worst_case=a.daily_loss_usd is not None)
     if a.live_max_windows not in (None, "unset"):
@@ -1643,6 +1921,15 @@ def main(argv=None) -> int:
                                      live_env_max_windows=a.live_max_windows)
     out_doc = {
         "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
+        **({"window_starts_utc": [_z(t) for t in listed],
+            "windows_not_listed_utc": [
+                _z(t0 + i * WINDOW) for i in range(
+                    int((listed[-1] - t0) / WINDOW) + 1)
+                if t0 + i * WINDOW not in listed]}
+           if listed is not None else {}),
+        **({"overlap": {"package_carries_%s" % CAMPAIGN_OVERLAP_ENV: False,
+                        "note": OVERLAP_NOTE}}
+           if small_stage_selected() else {}),
         **({"stage": STAGE_TABLE, "approval_summary": approval_summary(pkg)}
            if STAGE_TABLE is not None else {}),
         "hard_expiry_utc": pkg[HX.HARD_EXPIRY_ENV],
