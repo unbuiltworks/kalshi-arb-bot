@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 09:25Z) — recovery line tip `3e202dd97`; one decision for the owner
+
+- **Recovery line tip:** `3e202dd979dee723d6b23f15ff33b66bac04962f` (test-only on top of `a97628705`: pins the recorded cancelled-order response; 26 tests). Regression: run 2 exact (31,915 passed, same 43 failing ids); run 1 had three known intermittents in untouched files, each 10 of 10 alone on both commits.
+- **Decision for the owner (unanswered):** whether to prepare a promotion candidate making fresh pricing and the zero-fill retry eligible for a live package (new SHA, full regression, admission with the switches on). Not started.
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 08:45Z. No package built; nothing authorized.
+
 ## Update (2026-12-24 07:55Z) — response shapes confirmed from existing logs; one decision for the owner
 
 - **Response shapes:** the read-only run of 22 December logged full exact-id responses for 32 cancelled BTC5m limit orders. They carry every field the zero-fill retry requires (id, market, quantity, explicit zero filled and remaining quantity, side and intent echoes, YES-denominated price). The confirmation code on `a9762870552a7ee2720ea4e2ef65ac0481cb28fa` accepts that shape for both sides and refuses the controls. The proposed production lookup is withdrawn as unnecessary.
