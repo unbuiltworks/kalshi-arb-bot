@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 10:10Z) — queue-protection research patch signed; one decision for the owner
+
+- **New research commit:** `fdc3da07f10285325f9febc06c03ddf715ebaad1` (branch `dev/l5-btc5m-open-queue-research-1798105542`, parent `a97628705`): `L5_BTC5M_OPEN_PROTECT_QUEUE`, research-only, default off. Keeps the original opening complement resting instead of withdrawing it when the polls age the decision quote. Targeted 357 pass; admission with the 01:00Z live settings passes; full regression requested.
+- **01:40Z root cause, from the live trace:** after the DOWN fill the UP 0.36 order was withdrawn on `OPEN_KEEP_BID_BOOK_STALE` and replaced at 0.31. The recorded ask later fell to 0.35 and 0.33. On that quote path the original order would have been reached (pair 0.98). Counterfactual from one window, not a fill.
+- **Open items before any promotion of that switch:** a test for a persisted verification flag across a restart; a mirrored DOWN-complement test.
+- **Decision for the owner (unanswered):** whether to prepare a promotion candidate for fresh pricing and the zero-fill retry, and whether queue protection should be part of it.
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 09:45Z. No package built; nothing authorized.
+
 ## Update (2026-12-24 09:25Z) — recovery line tip `3e202dd97`; one decision for the owner
 
 - **Recovery line tip:** `3e202dd979dee723d6b23f15ff33b66bac04962f` (test-only on top of `a97628705`: pins the recorded cancelled-order response; 26 tests). Regression: run 2 exact (31,915 passed, same 43 failing ids); run 1 had three known intermittents in untouched files, each 10 of 10 alone on both commits.
