@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 06:55Z) — latency fix regressed clean; one open question; nothing pending approval
+
+- **Latency research:** `ff52d92e2a4583cb66194f291f99975ff7cd9e35` (fix on top of the failing `d14f34726`) regression clean against `196c0bdfb`: 31,991 passed, same 43 failing ids, all 65 earlier failures pass. Research-only; not proposed for promotion (departs from three in-code design rules when on; gain not measured in production).
+- **Recovery line:** unchanged at `a9762870552a7ee2720ea4e2ef65ac0481cb28fa`, regression clean, admission passes; promotion on hold.
+- **Open question for the owner (asked in chat, unanswered):** one authenticated read-only lookup of the cancelled 01:40Z recovery order to confirm the response fields the retry requires. Repository records do not show them for a cancelled order.
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 06:44Z. No package built.
+
 ## Update (2026-12-24 05:45Z) — recovery line regressed at `a97628705`; one open question; nothing pending approval
 
 - **Recovery line:** `a9762870552a7ee2720ea4e2ef65ac0481cb28fa` regression clean (31,889 passed, same 43 failing ids as every parent), admission with the 01:00Z live settings passes six of six. Both recovery switches research-only; promotion on hold.
