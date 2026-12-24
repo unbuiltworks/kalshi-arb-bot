@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 05:45Z) — recovery line regressed at `a97628705`; one open question; nothing pending approval
+
+- **Recovery line:** `a9762870552a7ee2720ea4e2ef65ac0481cb28fa` regression clean (31,889 passed, same 43 failing ids as every parent), admission with the 01:00Z live settings passes six of six. Both recovery switches research-only; promotion on hold.
+- **Latency research `d14f34726`: FAILED regression** (65 default-path failures in five existing test files). Do not use. Corrective follow-up in progress on the same research branch.
+- **Accumulation research `196c0bdfb`:** regression clean; sibling of the recovery tip, combination not regressed.
+- **Research diffs 02 to 05 (#251):** reviewed, none signed. The pair-entry controller in no-history mode equals the rejected freeze-at-first-Win-Win rule; findings in #251 comment 8021472138.
+- **Open question for the owner (asked in chat, unanswered):** one authenticated read-only lookup of the cancelled 01:40Z recovery order, to confirm the response fields the retry requires. It blocks promotion of the recovery switches.
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 05:44Z. No package built.
+
 ## Update (2026-12-24 04:50Z) — recovery line at `a97628705`; promotion on hold; nothing pending approval
 
 - **Recovery line** (`dev/l5-btc5m-recovery-proof-1798083454`): `91d95ae2b` (reproduction, fresh quote, zero-fill retry) -> `5f306520c` (corrective patch, regression clean, admission passes) -> `a9762870552a7ee2720ea4e2ef65ac0481cb28fa` (identity checks on every poll; targeted 312 pass; regression queued). Both recovery switches remain research-only. Promotion is on hold at the reviewer's request until real venue response shapes are confirmed.
