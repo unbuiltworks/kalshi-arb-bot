@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 16:55Z) — simple-rules overlay signed; sizing request blocked by the campaign stop; timing tests started
+
+- **Overlay signed:** `a0da3d086b8b20f542afa2e30870139edef51520` (branch `dev/l5-btc5m-simple-rules-1798120219`, parent `531349182`, GitHub-verified). Research-only, default off, one selector `L5_BTC5M_SIMPLE_RULES`. 99 new tests pass; 85 existing files touching the edited code: 2,548 passed, 2 failed (same on the parent). Official admission with the 01:00Z live settings: PASS 6 of 6. **Full regression running; not yet reported.** Details: #251 comment 8039410517.
+- **Sizing request (#251 8038003289: 5 per side / $10 / $4, three windows), read-only analysis, not yet run through the controller:** cannot run with the $0.50 campaign stop unchanged. The limits table is validated as a set (window loss ≥ unmatched, campaign loss ≥ window loss, daily ≥ campaign + exposure). One leg alone of a 5-contract opening risks 2.45 to 4.00 against 0.50. Largest opening passing every unchanged loss gate: about 0.95 contracts at 0.49, 0.60 at 0.80. Per-window reset already exists (per-market bounds recomputed from the durable ledger). Three-window runs through the controller are in progress offline.
+- **Decision for the owner (open):** at the larger size either the opening size or the loss stops gives way. Minimum values for 5 contracts are listed on #251 for review only; none is proposed.
+- **Timing request (#251 8039012826: rest 2 / 3 / 4 / 5 s, measured from venue confirmation):** second research commit in progress (every order one tick under the bid; competitive orders kept; correction when more than one tick behind, bounded by break-even). Note: the loop steps every 5 s by its constant, so shorter timers may be indistinguishable at the current cadence; being measured from the live traces.
+- **Open question to the owner:** whether "more than one tick behind" is measured from the bid or from the intended price. The written instruction reads as from the bid; both are being compared offline.
+- **Nothing pending approval.** No package built; nothing authorized. Any future arming request must include the halt latch clear and reconciliation of the owner's manual BTC5m positions.
+- **State at 15:45Z:** lane disarmed on `1e5b1a19c`, cannot submit; watchdog halt asserted, 2 open orders (owner's manual trading, confirmed in chat). Nothing changed.
+
 ## Update (2026-12-24 13:50Z) — owner direction: freeze the current system, build a simpler rule overlay
 
 - **Direction (#251 8034537759, 8034641536; confirmed by the owner in chat):** freeze the current BTC5m decision logic and build a simplified deterministic rule policy as a separate signed research branch, default off, behind one mutually exclusive strategy selector. If it does not work, revert to the current system.
