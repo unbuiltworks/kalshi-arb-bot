@@ -84,7 +84,7 @@ def live_settings(settings):
 
 
 def exercise(tmp_path, settings, *, extra=None, takes=(), reread=None, books=None,
-             case="live"):
+             case="live", confirmation=None):
     """`takes`: filled quantity per taker order in order sent (missing or
     None = nothing fills). `reread`: {step: (bid, ask[, stream age])} seen
     by that step's in-step re-reads instead of MOVED. `books`: {step:
@@ -149,6 +149,8 @@ def exercise(tmp_path, settings, *, extra=None, takes=(), reread=None, books=Non
                 s.clock.sleep(1.4)                 # the confirming read, as measured
             r = read(oid)
             if oid == state["first"] and state["later"]:
+                if confirmation is not None:
+                    r.update(confirmation)
                 if case in ("ORDER_STATE_CANCEL_REQUESTED", "ORDER_STATE_CANCEL_REJECTED"):
                     r["state"] = case
                 if case == "conflict_id":
@@ -683,3 +685,56 @@ def test_no_duplicate_proof():
     {"venue_state": "ORDER_STATE_CANCEL_REJECTED"}])
 def test_no_unproven_durable_cancel(change):
     assert X.zero_fill_retry_fault([row(**change)], 2) == "ATTEMPT_NOT_CONFIRMED_CANCELLED"
+
+
+@pytest.mark.parametrize("evidence", [
+    {"intent": "ORDER_INTENT_BUY_SHORT"},
+    {"outcomeSide": "OUTCOME_SIDE_NO"},
+    {"side": "ORDER_SIDE_SELL"},
+    {"action": "ORDER_ACTION_SELL"},
+    {"orderId": "v999"},
+    {"price": {"value": ".99"}},
+    {"avgPx": {"value": ".33"}},
+    {"commissionNotionalTotalCollected": {"value": ".01"}},
+    {"state": "ORDER_STATE_CANCEL_REJECTED"},
+    {"orderId": "v999", "cumQuantity": ".20"},
+    {"marketSlug": "different", "cumQuantity": ".20"},
+    {"quantity": ".40", "cumQuantity": ".20"},
+    {"outcomeSide": "OUTCOME_SIDE_NO", "cumQuantity": ".20"},
+])
+def test_contradictory_retry_cannot_clear_on_a_repeat_poll(tmp_path, settings, evidence):
+    # The session re-reads an uncertain taker on subsequent steps. Repeating
+    # a contradictory response must not book a foreign fill or resume makers.
+    out = exercise(tmp_path, settings, extra={Z: "2"}, confirmation=evidence)
+    assert not out.get("error") and out["preflight"] == "PASSED"
+    first = next(r for r in out["rows"] if r["reason"] == X.TAKER_OPEN_COMPLETE_REASON)
+    assert D(first["filled_qty"]) == D(first["filled_cost"]) == 0
+    assert first["state"] == X.UNCERTAIN and out["halted"]
+    assert not [o for o in out["orders"] if o["t"] >= 161]
+
+
+@pytest.mark.parametrize("side,intent,outcome,direction,wire", [
+    ("UP", "BUY_LONG", "YES", "BUY", ".33"),
+    ("DOWN", "BUY_SHORT", "NO", "SELL", ".67"),
+])
+def test_retry_evidence_uses_yes_denominated_price(side, intent, outcome, direction, wire):
+    r = row(side=side, price=".33", market="m", qty=".50")[1]
+    got = dict(id="v1", state="ORDER_STATE_CANCELED", cumQuantity="0", leavesQuantity="0",
+               intent="ORDER_INTENT_" + intent, outcomeSide="OUTCOME_SIDE_" + outcome,
+               side="ORDER_SIDE_" + direction, price={"value": wire}, avgPx={"value": "0"},
+               commissionNotionalTotalCollected={"value": "0"})
+    assert X._retry_read_fault(got, r) is None
+    got["price"] = {"value": ".50"}
+    assert X._retry_read_fault(got, r) is not None
+
+
+def test_repeated_bad_cancel_retains_matching_fill_once(tmp_path, settings):
+    evidence = {"state": "ORDER_STATE_CANCEL_REJECTED", "cumQuantity": ".25"}
+    out = exercise(tmp_path, settings, extra={Z: "2"}, confirmation=evidence)
+    assert not out.get("error") and out["preflight"] == "PASSED"
+    first = next(r for r in out["rows"] if r["reason"] == X.TAKER_OPEN_COMPLETE_REASON)
+    assert D(first["filled_qty"]) == D(".25")
+    assert D(first["filled_cost"]) == D(".0825")
+    assert D(out["reconcile"]["fees_usd"]) == D(".01")
+    assert first["state"] == X.UNCERTAIN and out["halted"]
+    assert not [o for o in out["orders"] if o["t"] >= 161]

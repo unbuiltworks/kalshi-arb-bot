@@ -2608,8 +2608,8 @@ def zero_fill_retry_fault(fb: List[Any], total: int) -> Optional[str]:
     return None
 
 
-def _retry_read_fault(got: Any, row: Mapping[str, Any]) -> Optional[str]:
-    """Only a coherent response about this exact order can support a retry."""
+def _retry_order_fault(got: Any, row: Mapping[str, Any]) -> Optional[str]:
+    """Check identity before trusting any cumulative quantity, including on re-poll."""
     if not isinstance(got, Mapping):
         return "UNREADABLE"
     ids = [got[k] for k in ("id", "orderId", "order_id") if k in got]
@@ -2623,6 +2623,32 @@ def _retry_read_fault(got: Any, row: Mapping[str, Any]) -> Optional[str]:
     if qty is None or qty <= ZERO or any(
             _dec(got[k]) != qty for k in ("quantity", "qty") if k in got):
         return "ORDER_QUANTITY_MISMATCH"
+    side = row.get("side")
+    # Venue side and limit are YES-denominated on both legs.
+    if side not in (C.UP, C.DOWN):
+        return "ORDER_SIDE_MISMATCH"
+    echo = {"action": "ORDER_ACTION_BUY",
+            "intent": "ORDER_INTENT_BUY_LONG" if side == C.UP else "ORDER_INTENT_BUY_SHORT",
+            "outcomeSide": "OUTCOME_SIDE_YES" if side == C.UP else "OUTCOME_SIDE_NO",
+            "side": "ORDER_SIDE_BUY" if side == C.UP else "ORDER_SIDE_SELL"}
+    if any(got[k] != expected for k, expected in echo.items() if k in got):
+        return "ORDER_SIDE_MISMATCH"
+    if "price" in got:
+        own = venue_own_avg_price(side, got["price"])
+        if own is None or own != _dec(row.get("price")):
+            return "ORDER_LIMIT_MISMATCH"
+    if _dec(got.get("cumQuantity")) == ZERO and any(
+            _dec(got[k]) != ZERO for k in ("avgPx", "commissionNotionalTotalCollected")
+            if k in got):
+        return "ZERO_FILL_CONTRADICTION"
+    return None
+
+
+def _retry_read_fault(got: Any, row: Mapping[str, Any]) -> Optional[str]:
+    """Only a coherent response about this exact order can support a retry."""
+    why = _retry_order_fault(got, row)
+    if why:
+        return why
     if got.get("state") != "ORDER_STATE_CANCELED":
         return "NOT_CANCELLED"
     if _dec(got.get("cumQuantity")) != ZERO:
@@ -5604,6 +5630,15 @@ class Btc5mExecutor:
             return bad("ORDER_READ_FAILED:%s" % type(exc).__name__)
         if not isinstance(got, Mapping):
             return bad("ORDER_ROW_UNREADABLE")
+        # The generic poll also reads uncertain recovery orders. The same
+        # conflicting reply cannot become evidence just because it recurs.
+        retry_proof = row.get("reason") == TAKER_OPEN_COMPLETE_REASON and (
+            row.get("zero_fill_retry_refused") is not None or ww_open_taker_retry_total())
+        if retry_proof:
+            fault = _retry_order_fault(got, row)
+            if fault:
+                row["zero_fill_retry_refused"] = fault
+                return bad("ZERO_FILL_RETRY:" + fault)
         if (row.get("open_keep_bid_stop") == BAD_OPEN_LEAVES
                 and str(_first(got, ("id", "orderId", "order_id"))) != str(vid)):
             return bad("ORDER_ROW_INCOHERENT:OPEN_KEEP_BID_ID")
@@ -5716,6 +5751,13 @@ class Btc5mExecutor:
                     _LAT().note_fill(self, got)
                 if row.get("cancel_requested"):
                     _LAT().note_fill_in_flight(self, coid, delta)
+        # Preserve an identity-checked fill above, but do not lift a halt
+        # on a cancel rejection or any other ambiguous terminal response.
+        if retry_proof and terminal and not (
+                got.get("state") == "ORDER_STATE_CANCELED" or
+                (got.get("state") == "ORDER_STATE_FILLED" and cum == qty)):
+            row["zero_fill_retry_refused"] = "NOT_CANCELLED"
+            return bad("ZERO_FILL_RETRY:NOT_CANCELLED")
         if terminal and _LAT().measure_on():
             _LAT().note_terminal(self, row["market"], coid)
         row["venue_state"] = word or None
@@ -14063,9 +14105,11 @@ class Btc5mExecutor:
                         self._uncertain(c_, "ZERO_FILL_RETRY:" + why)
                     self._refresh_halt()
                 elif why in ("NOT_CANCELLED", "ORDER_MARKET_MISMATCH",
-                             "ORDER_QUANTITY_MISMATCH"):
+                             "ORDER_QUANTITY_MISMATCH", "ORDER_SIDE_MISMATCH",
+                             "ORDER_LIMIT_MISMATCH", "ZERO_FILL_CONTRADICTION"):
                     self._uncertain(c_, "ZERO_FILL_RETRY:" + why)
-                elif why == "ORDER_ID_MISMATCH" and cum != ZERO:
+                elif why == "ORDER_ID_MISMATCH" and (cum != ZERO or any(
+                        got.get(k) == vid for k in ("id", "orderId", "order_id"))):
                     self._uncertain(c_, "ZERO_FILL_RETRY:" + why)
                 self._save_or_halt()
                 return "CONFIRM:%s" % why
