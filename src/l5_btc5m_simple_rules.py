@@ -10,19 +10,65 @@ it does for every other proposer.)
 The three rules, on the cent price grid and the 0.01 size grid:
 
 1. OPEN BOTH SIDES. With no unmatched lot (flat, or balanced after pairs):
-   one post-only bid a side, each one tick below that side's actual bid, both
-   together, only when the two prices plus fees are at or under 1.00.
+   one post-only bid a side, both together, only when the two prices plus
+   fees are at or under 1.00.
 2. COMPLETE PROFITABLE PAIRS. With unmatched lots on the heavy side: one bid
-   on the other side, priced per LOT (cheapest lot first), never above the
-   price that completes that lot at or under 0.99.
+   on the other side, priced per LOT (cheapest lot first), only when its
+   price completes that lot at or under 0.99.
 3. ACCUMULATE, BOUNDED. Only while no profitable completion is available: one
-   rung on the heavy side, one tick below its bid and at least LADDER_STEP
-   under the cheapest unmatched lot. A filled rung is the new cheapest lot, so
-   a reversal completes it first and the rule can act again.
+   rung on the heavy side, only when its price is at least LADDER_STEP under
+   the cheapest unmatched lot. A filled rung is the new cheapest lot, so a
+   reversal completes it first and the rule can act again.
 
-A resting completion bid keeps its place: it is priced again only when a
-cheaper lot exists. A rung is sized so that every open lot, the rung included,
-can still be completed inside the limits.
+PRICE: EXACTLY ONE TICK UNDER THE ACTUAL SAME-SIDE BID. Every new order of
+every rule is priced at that side's bid - TICK on the book the executor
+hands over. When that price breaks the rule's own bound (pair at or under
+1.00, completion at or under 0.99 less the lot, a ladder step under the lot),
+the retention rule, the reservation or a hard limit, NOTHING is sent on that
+side in that step. No deeper order is ever proposed.
+
+THE DISTANCE BOUND ON WORKING ORDERS (`assess`). A resting order of this mode
+may stand at most BEHIND_TICKS ticks under the fresh bid of its own side: at
+the bid or above it (the bid fell), or one tick under it, it keeps its price
+and its queue place for as long as it is otherwise eligible. A fall in the
+bid cancels nothing and the passing of time cancels nothing. Further behind,
+once the venue has confirmed it resting for REST_S seconds, it is cancelled,
+whatever kind of order it is; the replacement, at bid - TICK, is proposed
+only on a later step (the executor places nothing in a step that cancelled,
+and nothing while a cancel is unconfirmed) and only when that price is then
+eligible. When it is not, the order is withdrawn and nothing replaces it:
+no bid of this mode is left resting deep, "at its ceiling" or otherwise.
+
+THIS REPLACES two earlier rules of this module: "the opening's second leg is
+never re-priced or cancelled by the policy", and "re-quote when a bid has
+moved two ticks either way". Queue place is preserved only inside the bound.
+An unfilled opening pair: a leg outside the bound is replaced only when the
+pair (the replacement and the sibling at its resting price, if the sibling is
+inside the bound) is at or under 1.00; otherwise BOTH legs are withdrawn, as
+a lone unfilled opening leg must not rest. One leg filled and the other
+outside the bound with bid - TICK above 0.99 less the lot: the other leg is
+withdrawn, no completion bid rests until the price comes back, and only the
+existing opening recovery can act, on its own timing and allowance.
+
+NOT A CONTINUOUS GUARANTEE. The bound is applied when a step decides, on that
+step's book. Between steps, inside REST_S, before the venue has confirmed an
+order, while a cancel is unconfirmed and when the book is stale or missing
+(a distance is then unknown: nothing is sent and nothing is cancelled), an
+order can stand outside the bound. `resting` in the trace gives, per resting
+order and step, its distance, its confirmed rest and the reason it is still
+there, so the time outside the bound can be summed.
+
+"Otherwise eligible" is the rules as they already were, and it does not wait
+for a fresh book or for REST_S: an order the rules would not hold at any
+book is withdrawn at once (a rung in the completion-only phase or above the
+ladder step, a completion bid above 0.99 less its lot or larger than the
+lots it completes, an opening pair above 1.00). After a PARTIAL opening the
+light side's remainder is therefore re-sent for the open lot's quantity and
+the heavy side's remainder goes with it, even when both stand inside the
+bound.
+
+A rung is sized so that every open lot, the rung included, can still be
+completed inside the limits.
 
 Nothing here stops after a profit and nothing tests the sign of the floor.
 Sizes come from the existing limits and the existing retention rule through
@@ -50,7 +96,10 @@ ZERO = D("0")
 TICK = D("0.01")
 OPEN_PAIR_MAX = D("1.00")
 COMPLETE_PAIR_MAX = D("0.99")
-REQUOTE_TICKS = 2
+#: ticks the bid may stand above a resting order before it is corrected
+BEHIND_TICKS = 1
+#: seconds of venue-confirmed resting before a resting order is looked at again
+REST_S = 3
 LADDER_STEP = D("0.05")
 PRICE_MIN, PRICE_MAX = D("0.01"), D("0.99")
 
@@ -60,6 +109,12 @@ R1_OPEN, R1_HOLD = "R1_OPEN", "R1_HOLD"
 R2_COMPLETE, R2_KEEP = "R2_COMPLETE", "R2_KEEP"
 R3_RUNG, R3_HOLD = "R3_RUNG", "R3_HOLD"
 HOLD_OTHER_ORDER = "HOLD_OTHER_ORDER"
+#: one order of the wanted set against what rests on its side
+NEW, KEPT, REPLACEMENT = "NEW", "KEPT", "REPLACEMENT"
+#: one resting order against the fresh bid of its side (`assess`), and what became of it
+INSIDE, OUTSIDE, WITHIN_REST, UNCONFIRMED, BOOK_STALE, CANCEL_IN_FLIGHT = (
+    "INSIDE", "OUTSIDE", "WITHIN_REST", "UNCONFIRMED", "BOOK_STALE", "CANCEL_IN_FLIGHT")
+REPLACED, WITHDRAWN = "REPLACED", "WITHDRAWN"
 
 
 def _other(side):
@@ -107,13 +162,32 @@ def _leg(side, price, qty, kind):
     return {"side": side, "price": price, "qty": qty, "post_only": True, "kind": kind}
 
 
-def _near(bid, price):
-    """the bid has not moved REQUOTE_TICKS or more from where `price` was one tick under it."""
-    return bid is not None and abs(bid - (price + TICK)) < REQUOTE_TICKS * TICK
+def _behind(bid, price):
+    """whole ticks the bid stands above `price` (negative: the bid fell through it); None: no bid."""
+    return None if bid is None else int((bid - price) / TICK)
+
+
+def assess(bid, price, rested):
+    """One resting order against the fresh bid of its side -> (verdict, ticks behind or None).
+
+    BOOK_STALE   no fresh bid: the distance is unknown, nothing is decided on it
+    INSIDE       at most BEHIND_TICKS behind: at the bid, above it (the bid fell), or one tick under
+    UNCONFIRMED  further behind, the venue has not yet confirmed it resting (`rested` None)
+    WITHIN_REST  further behind, confirmed resting for less than REST_S
+    OUTSIDE      further behind, confirmed resting for REST_S or more: it is cancelled
+    Every verdict but OUTSIDE leaves the order where it is."""
+    d = _behind(bid, price)
+    if d is None:
+        return BOOK_STALE, None
+    if d <= BEHIND_TICKS:
+        return INSIDE, d
+    if rested is None:
+        return UNCONFIRMED, d
+    return (WITHIN_REST if rested < REST_S else OUTSIDE), d
 
 
 def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cfg, dcfg, limits,
-            cap_usd, fee, open_qty, recovery_open):
+            cap_usd, fee, open_qty, recovery_open, rested=None):
     """-> (want, {"simple_rules": trace}).
 
     qty, cost       {"UP","DOWN"} filled quantity and all-in cost (venue-confirmed)
@@ -127,15 +201,42 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
     fee             maker fee per share
     open_qty        the configured opening quantity per side (None: unreadable, nothing new is proposed)
     recovery_open   True while the opening taker recovery may still act for this window (no rung then)
+    rested          per entry of `own`, in the same order: seconds since the venue confirmed that order
+                    resting, or None while it has not (missing = None)
+
+    Trace: `legs` (the wanted set: rule and NEW / KEPT / REPLACEMENT per order) and `resting` (every
+    resting order of this mode, cancel requested or not: ticks behind its bid, confirmed rest, the
+    `assess` verdict and what this step wants of it: KEPT / REPLACED / WITHDRAWN / CANCEL_IN_FLIGHT).
     """
-    tr = {"on": True, "legs": [], "why": {}}
+    tr = {"on": True, "legs": [], "resting": [], "why": {}}
     out = {KEY: tr}
     why = tr["why"]
+    look = {}
 
     def done(want, rules):
-        tr["legs"] = [{"side": w["side"], "price": str(w["price"]), "qty": str(w["qty"]),
-                       "kind": w["kind"], "rule": r} for w, r in zip(want, rules)]
+        """the wanted set and, from it, what becomes of every resting order."""
+        tr["legs"], tr["resting"] = [], []
+        for w, r in zip(want, rules):
+            was = [px for _, px, _ in rest.get(w["side"], ())] if look is not None else []
+            tr["legs"].append({
+                "side": w["side"], "price": str(w["price"]), "qty": str(w["qty"]), "kind": w["kind"],
+                "rule": r, "action": KEPT if w["price"] in was else REPLACEMENT if was else NEW,
+                "behind_ticks": _behind(bid.get(w["side"]), w["price"])})
+        for s in SIDES:
+            for q, px, age in rest.get(s, ()):
+                verdict, d = look.get((s, px)) or assess(bid.get(s), px, age)
+                hit = [w for w in want if w["side"] == s]
+                tr["resting"].append({
+                    "side": s, "price": str(px), "qty": str(q), "behind_ticks": d,
+                    "rested_s": None if age is None else round(float(age), 3), "verdict": verdict,
+                    "then": KEPT if any(w["price"] == px for w in hit) else REPLACED if hit else WITHDRAWN})
+        for s, q, px, _fe in flying:
+            tr["resting"].append({"side": s, "price": str(px), "qty": str(q),
+                                  "behind_ticks": _behind(bid.get(s), px), "rested_s": None,
+                                  "verdict": CANCEL_IN_FLIGHT, "then": CANCEL_IN_FLIGHT})
         return want, out
+
+    rest, bid, flying = {}, {}, []
 
     t = W._d(t_in_window_s)
     fee = W._d(fee)
@@ -181,9 +282,10 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
     def largest(make, hi, also=None):
         """largest quantity on the 0.01 grid in [min_qty, hi] whose set fits, or None. Every limit and
         the retention rule only tighten as an order grows, so the search is a bisection; the result is
-        the set the executor will check. `also(quantity)`: one more condition of the same kind."""
+        the set the executor will check. `also(quantity)`: one more condition of the same kind, asked
+        only of a set the plain check passed."""
         def ok(x):
-            return (also is None or also(x)) and fits(make(x))
+            return fits(make(x)) and (also is None or also(x))
         if hi is None or hi < min_qty:
             last["breach"] = ["OPEN_QTY_UNREADABLE"]
             return None
@@ -211,18 +313,28 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
     if (net if heavy == UP else -net if heavy == DOWN else abs(net)) != lg["unmatched"]:
         why["ALL"] = "LOTS_DO_NOT_MATCH_INVENTORY"
         return done([], [])
-    rest = {s: [(W._d(q), W._d(px)) for sd, q, px in own if sd == s] for s in SIDES}
-    if any(q is None or px is None or q <= ZERO for s in SIDES for q, px in rest[s]):
+    ages = list(rested or ())
+    ages += [None] * (len(own) - len(ages))
+    mine = {s: [(W._d(q), W._d(px), age) for (sd, q, px), age in zip(own, ages) if sd == s]
+            for s in SIDES}
+    if any(q is None or px is None or q <= ZERO for s in SIDES for q, px, _ in mine[s]):
         why["ALL"] = "OWN_ORDER_UNREADABLE"
         return done([], [])
-    bid = {s: W.bid_of(s, book) for s in SIDES}
+    rest.update(mine)
+    flying.extend((s, q, px, fe) for s, q, px, fe in base[len(list(pending)):] if s in SIDES)
+    bid.update({s: W.bid_of(s, book) for s in SIDES})
     readable = bid[UP] is not None
-    ask = {s: DI.ask_of(s, book) for s in SIDES} if readable else {UP: None, DOWN: None}
+    for s in SIDES:
+        for q, px, age in rest[s]:
+            look[(s, px)] = assess(bid[s], px, age)
+
+    def outside(s):
+        """the one resting order of side `s` is outside the distance bound and goes."""
+        return bool(rest[s]) and look[(s, rest[s][0][1])][0] == OUTSIDE
     one_each = len(rest[UP]) == 1 and len(rest[DOWN]) == 1
-    #: a resting pair (opening legs, or what is left of them) is held as a pair
-    pair_held = (one_each and opening_phase
-                 and rest[UP][0][1] + rest[DOWN][0][1] + 2 * fee <= OPEN_PAIR_MAX
-                 and all(_near(bid[s], rest[s][0][1]) for s in SIDES))
+    #: a resting pair (opening legs, or what is left of them) at or under break-even
+    pair_ok = (one_each and opening_phase
+               and rest[UP][0][1] + rest[DOWN][0][1] + 2 * fee <= OPEN_PAIR_MAX)
 
     def checked(want):
         return last.get("passed") == [(w["side"], w["qty"], w["price"], w["qty"] * fee) for w in want]
@@ -243,11 +355,13 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
         for s in ([_other(heavy), heavy] if heavy else list(SIDES)):
             if not opening_phase and (heavy is None or s == heavy):
                 continue
-            for q, px in rest[s][:1]:
+            for q, px, age in rest[s][:1]:
+                if outside(s):
+                    continue                              # outside the bound: withdrawn like any other
                 want.append(_leg(s, px, q, COMPLEMENT if heavy and s != heavy
                                  else LADDER_RUNG if heavy else OPEN_2S))
                 rules.append(HOLD_OTHER_ORDER)
-        return settle(want, rules, heavy is None)
+        return settle(want, rules, heavy is None and len(want) == 2)
 
     if heavy is None:
         # ---------------------------------------------------------------- rule 1
@@ -256,12 +370,46 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
         if not opening_phase:
             why["R1"] = "COMPLETION_ONLY_PHASE"
             return done([], [])
+        if len(rest[UP]) > 1 or len(rest[DOWN]) > 1:
+            why["R1"] = "MORE_THAN_ONE_RESTING"
+            return done([], [])
         if rest[UP] or rest[DOWN]:
-            if not pair_held:
-                why["R1"] = "PAIR_REQUOTE" if one_each else "LONE_LEG"
+            #: an opening pair with no unmatched fill, or one leg of it. A leg outside the bound goes;
+            #: it (or a missing leg) is priced again at its bid - TICK only when the pair, with the
+            #: sibling at its resting price if the sibling is inside the bound, is at or under 1.00.
+            #: Otherwise both legs are withdrawn: one unfilled opening leg never rests alone
+            there = [s for s in SIDES if rest[s]]
+            px = {s: rest[s][0][1] for s in there}
+            stay = [s for s in there if not outside(s)]
+
+            def hold():
+                return settle([_leg(s, px[s], rest[s][0][0], kind) for s in there],
+                              [R1_HOLD] * len(there), True)
+            if one_each and not pair_ok:
+                why["R1"] = "PAIR_ABOVE_BREAK_EVEN"
                 return done([], [])
-            return settle([_leg(s, rest[s][0][1], rest[s][0][0], kind) for s in SIDES],
-                          [R1_HOLD, R1_HOLD], True)
+            if one_each and len(stay) == 2:
+                return hold()
+            if not readable:
+                why["R1"] = "BOOK_UNREADABLE"            # the distance is unknown: nothing changes
+                return hold()
+            if not one_each and inflight:
+                why["R1"] = "CANCEL_IN_FLIGHT"           # the other leg's cancel is not confirmed yet
+                return hold()
+            new = {s: px[s] if s in stay else W._cent(bid[s] - TICK) for s in SIDES}
+            if (min(new.values()) < PRICE_MIN or max(new.values()) > PRICE_MAX
+                    or new[UP] + new[DOWN] + 2 * fee > OPEN_PAIR_MAX):
+                tr["pair"] = "WITHDRAWN"
+                why["R1"] = "NO_PAIR_WITHIN_BOUND"
+                return done([], [])
+            tr["pair"] = "SIBLING_KEPT" if stay else "BOTH_REPLACED"
+            size = min(rest[s][0][0] for s in there)
+            want = [_leg(s, new[s], rest[s][0][0] if s in stay else size, kind) for s in SIDES]
+            got = settle(want, [R1_HOLD if s in stay else R1_OPEN for s in SIDES], True)
+            if not got[0]:
+                tr["pair"] = "WITHDRAWN"
+                why["R1"] = "LIMIT:%s" % ",".join(last["breach"])
+            return got
         if inflight:
             why["R1"] = "CANCEL_IN_FLIGHT"
             return done([], [])
@@ -294,17 +442,21 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
     light = _other(heavy)
     u_min = min(u for _, u in held)
     cap_px = W._cent(COMPLETE_PAIR_MAX - fee - u_min)
-    tr.update(u_min=str(u_min), completion_cap=str(cap_px))
+    rung_top = W._cent(u_min - LADDER_STEP)
+    tr.update(u_min=str(u_min), completion_cap=str(cap_px), rung_cap=str(rung_top))
     want, rules = [], []
 
     def completion():
-        """the fresh completion bid: the cheapest lot's price, never through the ask; sized to the lots
-        it completes at or under COMPLETE_PAIR_MAX. (leg, None) or (None, why)."""
+        """the completion bid: exactly one tick under the light side's bid, and only when that price
+        completes the cheapest lot at or under COMPLETE_PAIR_MAX; sized to the lots it completes.
+        (leg, None) or (None, why): never a deeper bid."""
         if not readable:
             return None, "BOOK_UNREADABLE"
-        price = min(cap_px, W._cent(ask[light] - TICK))
+        price = W._cent(bid[light] - TICK)
         if price < PRICE_MIN:
-            return None, "NO_PROFITABLE_PRICE"
+            return None, "PRICE_OFF_GRID"
+        if price > cap_px:
+            return None, "ABOVE_COMPLETION_CAP"
         q = W._q(_eligible(held, price, fee, COMPLETE_PAIR_MAX))
         if q < min_qty:
             return None, "BELOW_MIN_QTY"
@@ -313,35 +465,80 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
             return None, "LIMIT:%s" % ",".join(last["breach"])
         return _leg(light, price, got, COMPLEMENT), None
 
+    def rung():
+        """one rung on the heavy side, exactly one tick under its bid, only while no profitable
+        completion is available and only when that price is a ladder step under the cheapest lot.
+        Sized so that the hard limits and the gross cap still hold with the rung filled AND every
+        open lot, the rung included, completed: a lot the wanted completion bid covers at that bid's
+        own price when that is above the lot's completion price (a kept opening leg), every other
+        lot at its completion price. A rung never uses the room its completion needs. No fill is
+        assumed; this only reserves room. (leg, None) or (None, why): never a deeper bid."""
+        if inflight:
+            return None, "CANCEL_IN_FLIGHT"
+        if not readable:
+            return None, "BOOK_UNREADABLE"
+        if cap_px >= bid[light]:
+            return None, "COMPLETION_AVAILABLE"
+        r = W._cent(bid[heavy] - TICK)
+        if r < PRICE_MIN:
+            return None, "PRICE_OFF_GRID"
+        if r > rung_top:
+            return None, "NOT_A_STEP_BELOW_CHEAPEST_LOT"
+        cap_r = W._cent(COMPLETE_PAIR_MAX - fee - r)
+        bidq, bidpx = next(((w["qty"], w["price"]) for w in want if w["side"] == light), (ZERO, ZERO))
+        owed = ZERO
+        for q, u in sorted(held, key=lambda lot: lot[1]):
+            c = W._cent(COMPLETE_PAIR_MAX - fee - u)
+            covered = min(q, bidq)
+            bidq -= covered
+            owed += covered * max(c, bidpx) + (q - covered) * c
+
+        def completable(x):
+            need = owed + x * cap_r
+            total = lg["unmatched"] + x
+            hyp = [(heavy, x, r, x * fee), (light, total, need / total, total * fee)]
+            if cap is not None and spent + held_usd + x * r + need + (x + total) * fee > cap:
+                last["breach"] = ["EXPOSURE_CAP_AFTER_COMPLETION"]
+                return False
+            rk = DI.risk(qty, cost, base + hyp, limits)
+            if not rk["ok"]:
+                last["breach"] = ["%s_AFTER_COMPLETION" % b for b in rk["breach"]]
+            return rk["ok"]
+
+        got = largest(lambda x: want + [_leg(heavy, r, x, LADDER_RUNG)], oq, completable)
+        if got is None:
+            return None, "LIMIT:%s" % ",".join(last["breach"])
+        return _leg(heavy, r, got, LADDER_RUNG), None
+
     # rule 2: the completion bid on the light side
-    #: what is left of an opening pair still rests on both sides: held together, at the same prices
-    #: (a heavy order a full step under the cheapest lot is a rung, never a pair remainder)
-    hold_pair = (pair_held and u_min + rest[light][0][1] + fee <= OPEN_PAIR_MAX
-                 and rest[heavy][0][1] > u_min - LADDER_STEP)
+    #: what is left of an opening pair still rests on both sides, both inside the bound: held
+    #: together, at the same prices (a heavy order a full step under the cheapest lot is a rung,
+    #: never a pair remainder)
+    hold_pair = (pair_ok and u_min + rest[light][0][1] + fee <= OPEN_PAIR_MAX
+                 and rest[heavy][0][1] > rung_top and not outside(heavy))
+    light_stays = False
     if len(rest[light]) > 1:
         why["R2"] = "MORE_THAN_ONE_RESTING"
     elif rest[light]:
-        rem, p_own = rest[light][0]
+        rem, p_own, _age = rest[light][0]
         own_lots = _eligible(held, p_own, fee, OPEN_PAIR_MAX)
         if u_min + p_own + fee > OPEN_PAIR_MAX:
             why["R2"] = "RESTING_ABOVE_BREAK_EVEN"
         elif rem > own_lots + (rest[heavy][0][0] if hold_pair else ZERO):
             why["R2"] = "RESTING_LARGER_THAN_LOTS"
-        else:
-            leg = None
-            #: a resting completion bid keeps its place. It is priced again only when a cheaper lot
-            #: now exists (the cheapest lot's price is a full ladder step above it) and the new price
-            #: is a real move; the opening's second leg is therefore not re-priced after the first fill
-            if not hold_pair and not inflight and readable and cap_px - p_own >= LADDER_STEP \
-                    and min(cap_px, W._cent(ask[light] - TICK)) - p_own >= REQUOTE_TICKS * TICK:
-                leg, _ = completion()
-            if leg is not None:
-                tr["requote"] = {"side": light, "from": str(p_own), "to": str(leg["price"])}
+        elif outside(light):
+            #: the resting bid (the opening's second leg included) is outside the bound: it goes.
+            #: Its replacement is named only when bid - TICK is eligible now; else it is withdrawn
+            leg, reason = completion()
+            if leg is None:
+                why["R2"] = "WITHDRAWN:%s" % reason
+            else:
                 want.append(leg)
                 rules.append(R2_COMPLETE)
-            else:
-                want.append(_leg(light, p_own, rem, COMPLEMENT))
-                rules.append(R2_KEEP)
+        else:
+            want.append(_leg(light, p_own, rem, COMPLEMENT))
+            rules.append(R2_KEEP)
+            light_stays = True
     elif inflight:
         why["R2"] = "CANCEL_IN_FLIGHT"
     else:
@@ -357,8 +554,8 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
         why["R3"] = "COMPLETION_ONLY_PHASE"
     elif len(rest[heavy]) > 1:
         why["R3"] = "MORE_THAN_ONE_RESTING"
-    elif rest[heavy] and hold_pair and rules == [R2_KEEP]:
-        rem, p_own = rest[light][0]
+    elif rest[heavy] and hold_pair and light_stays:
+        rem, p_own, _age = rest[light][0]
         both = want + [_leg(heavy, rest[heavy][0][1], rest[heavy][0][0], LADDER_RUNG)]
         if fits(both):
             want, rules = both, rules + [R1_HOLD]
@@ -372,46 +569,22 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
     elif recovery_open:
         why["R3"] = "OPENING_RECOVERY_OPEN"
     elif rest[heavy]:
-        rem, r_own = rest[heavy][0]
-        if r_own <= u_min - LADDER_STEP and _near(bid[heavy], r_own):
+        rem, r_own, _age = rest[heavy][0]
+        if r_own > rung_top:
+            why["R3"] = "RUNG_REQUOTE"
+        elif outside(heavy):
+            leg, reason = rung()
+            if leg is None:
+                why["R3"] = "WITHDRAWN:%s" % reason
+            else:
+                want, rules = want + [leg], rules + [R3_RUNG]
+        else:
             want.append(_leg(heavy, r_own, rem, LADDER_RUNG))
             rules.append(R3_HOLD)
-        else:
-            why["R3"] = "RUNG_REQUOTE"
-    elif inflight:
-        why["R3"] = "CANCEL_IN_FLIGHT"
-    elif not readable:
-        why["R3"] = "BOOK_UNREADABLE"
-    elif cap_px >= bid[light]:
-        why["R3"] = "COMPLETION_AVAILABLE"
     else:
-        r = W._cent(bid[heavy] - TICK)
-        if r < PRICE_MIN:
-            why["R3"] = "PRICE_OFF_GRID"
-        elif r > u_min - LADDER_STEP:
-            why["R3"] = "NOT_A_STEP_BELOW_CHEAPEST_LOT"
+        leg, reason = rung()
+        if leg is None:
+            why["R3"] = reason
         else:
-            cap_r = W._cent(COMPLETE_PAIR_MAX - fee - r)
-
-            def completable(x):
-                """the hard limits and the gross cap still hold with the rung filled AND every open
-                lot, the rung included, completed at its own completion price: a rung never uses the
-                room its completion needs. One bid for all of it; no fill is assumed, this only
-                reserves room."""
-                need = sum((q * W._cent(COMPLETE_PAIR_MAX - fee - u) for q, u in held), ZERO) + x * cap_r
-                total = lg["unmatched"] + x
-                hyp = [(heavy, x, r, x * fee), (light, total, need / total, total * fee)]
-                if cap is not None and spent + held_usd + x * r + need + (x + total) * fee > cap:
-                    last["breach"] = ["EXPOSURE_CAP_AFTER_COMPLETION"]
-                    return False
-                rk = DI.risk(qty, cost, base + hyp, limits)
-                if not rk["ok"]:
-                    last["breach"] = ["%s_AFTER_COMPLETION" % b for b in rk["breach"]]
-                return rk["ok"]
-
-            got = largest(lambda x: want + [_leg(heavy, r, x, LADDER_RUNG)], oq, completable)
-            if got is None:
-                why["R3"] = "LIMIT:%s" % ",".join(last["breach"])
-            else:
-                want, rules = want + [_leg(heavy, r, got, LADDER_RUNG)], rules + [R3_RUNG]
+            want, rules = want + [leg], rules + [R3_RUNG]
     return settle(want, rules, False)

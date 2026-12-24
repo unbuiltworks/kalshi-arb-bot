@@ -163,13 +163,27 @@ is the frozen one.
 
 **Fixed behaviour.**
 
-- Opening: both sides sent together, each one tick below its actual bid, only when the two prices plus
-  fees are at most 1.00. An unfilled pair is priced again only when a bid has moved two ticks.
-- After one leg fills the other keeps its place and its price. Missing-side recovery is the existing
-  bounded taker step.
+- Resting rule for every working maker order of the overlay (owner, issue #251 comments 8038927370 and
+  8039012826, 2026-12-24): a new order is priced exactly one tick below the actual same-side bid, or it
+  is not sent. No deeper order is ever sent. A resting order at the bid, above it, or one tick behind it
+  is kept, however long it has rested. A resting order more than one tick behind, once it has rested
+  three seconds from the venue's own time for the order, is cancelled; its replacement at one tick below
+  the bid is sent only after the cancellation is confirmed and only if that price is allowed, otherwise
+  the order stays withdrawn. A book that is stale or unknown sends nothing and cancels nothing. This
+  replaces two rules of the first build: "an unfilled pair is priced again only when a bid has moved
+  two ticks" and "after one leg fills the other keeps its place and its price". Queue place is kept
+  only while the order is inside the bound and otherwise allowed. The bound is not continuous: market
+  moves, the rest timer, the step cadence and cancel latency leave an order outside it for a time, and
+  the step log records how far behind and why.
+- Opening: both sides sent together, only when the two prices plus fees are at most 1.00. When a leg
+  of an unfilled pair is cancelled for its distance, its sibling is kept if the replacement and the
+  sibling still sum to at most 1.00; otherwise both are withdrawn. Missing-side recovery is the
+  existing bounded taker step, unchanged, and it still acts after the overlay has withdrawn the second
+  leg.
 - Completion is per unmatched lot, at most 0.99 fee-inclusive. Lots pair cheapest-first. A matched
   contract is never priced against again (no double counting, no pair above 1.00 funded by matched
-  profit). A resting completion bid is priced again only when a cheaper lot exists.
+  profit). While one tick below the bid is above a lot's 0.99 price, that lot has no resting
+  completion bid.
 - Accumulation: one rung at a time on the fallen side, one tick below its bid and at least five ticks
   below the cheapest open lot, sized by the existing unmatched, exposure and loss limits, and never so
   large that the limits would no longer allow every open lot to be completed. Not while the opening
@@ -178,10 +192,16 @@ is the frozen one.
   so accumulation continues after a small opening loss within the limits. No profit test or ceiling in
   the code.
 - No predictive model, no second controller, no option beyond the selector. The constants (one tick,
-  1.00, 0.99, two ticks, five ticks) are fixed in the module.
+  1.00, 0.99, one tick behind, three seconds, five ticks) are fixed in the module.
 
 **Known consequences at the current limits (measured offline on scripted fills; not results).**
 
+- Under the strict resting rule the second opening leg is usually outside the bound at the first step
+  after the first fill and cannot be replaced under 0.99, so completion then depends on the price
+  coming back or on the existing taker recovery. In scripted replays a lot had no resting completion
+  bid in roughly four steps in ten.
+- Reassessment happens once per step (live median about six seconds between steps), so a rest timer
+  of two to five seconds only decides whether an order is examined at its first step or its second.
 - With unmatched cost capped at 0.40, a 0.50-contract first lot near 0.60 leaves about 0.09 for a rung.
 - After a thin first profit the 50% retention admits almost nothing more in that window, because every
   outstanding order is counted at its worst. A larger locked profit admits proportionally more.

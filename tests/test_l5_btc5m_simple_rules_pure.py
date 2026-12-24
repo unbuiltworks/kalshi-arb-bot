@@ -48,14 +48,17 @@ def inventory(fills):
 
 
 def ask(fills=(), own=(), book=(".50", ".51"), t=60, pending=(), inflight=(), recovery_open=False,
-        open_qty=".50", fee=Z, limits=LIMITS, cap="1.00"):
+        open_qty=".50", fee=Z, limits=LIMITS, cap="1.00", rested=60):
+    """`rested`: seconds every resting order has been venue-confirmed (None: not confirmed), or one
+    value per order. The default is long past REST_S, so a resting order is always looked at."""
     qty, cost, rows = inventory(fills)
+    rested = list(rested) if isinstance(rested, (list, tuple)) else [rested] * len(own)
     want, ptr = SR.propose(
         qty=qty, cost=cost, fills=rows, pending=list(pending),
         own=[(s, D(str(q)), D(str(p))) for s, q, p in own], inflight=list(inflight),
         book=None if book is None else {"bid": D(str(book[0])), "ask": D(str(book[1]))},
         t_in_window_s=t, cfg=CFG, dcfg=DCFG, limits=limits, cap_usd=D(cap), fee=fee,
-        open_qty=None if open_qty is None else D(open_qty), recovery_open=recovery_open)
+        open_qty=None if open_qty is None else D(open_qty), recovery_open=recovery_open, rested=rested)
     return want, ptr[SR.KEY]
 
 
@@ -158,17 +161,54 @@ def test_opening_needs_break_even_all_in_and_the_opening_phase():
     assert want == [] and tr["why"]["R1"] == "OPEN_QTY_UNREADABLE"
 
 
-def test_resting_pair_is_held_at_the_same_prices_until_a_bid_moves_two_ticks():
+def test_an_unfilled_pair_keeps_a_leg_only_inside_the_bound_and_never_rests_one_leg_alone():
+    """An opening pair with no unmatched fill, resting UP 0.49 / DOWN 0.48 (sent on 0.50 / 0.51)."""
     own = [(UP, ".50", ".49"), (DOWN, ".50", ".48")]
-    for book in ((".50", ".51"), (".51", ".52"), (".49", ".50")):   # each bid within one tick
-        want, tr = ask(own=own, book=book)
-        assert legs(want) == [(UP, "0.49", "0.50", "OPEN_2S"), (DOWN, "0.48", "0.50", "OPEN_2S")], book
-        assert [x["rule"] for x in tr["legs"]] == ["R1_HOLD"] * 2
-    for book in ((".52", ".53"), (".48", ".49")):                 # two ticks: both cancelled, priced later
-        want, tr = ask(own=own, book=book)
-        assert want == [] and tr["why"]["R1"] == "PAIR_REQUOTE"
-    want, tr = ask(own=own[:1])                                   # one leg alone, nothing filled
-    assert want == [] and tr["why"]["R1"] == "LONE_LEG"
+    hold = [(UP, "0.49", "0.50", "OPEN_2S"), (DOWN, "0.48", "0.50", "OPEN_2S")]
+    want, tr = ask(own=own)                                       # both one tick under their bids
+    assert legs(want) == hold and [x["rule"] for x in tr["legs"]] == ["R1_HOLD"] * 2 and "pair" not in tr
+    assert [(x["verdict"], x["behind_ticks"], x["rested_s"], x["then"]) for x in tr["resting"]] == [
+        ("INSIDE", 1, 60.0, "KEPT")] * 2
+    # the UP bid two ticks above the UP leg: that leg goes, to its bid - TICK; the sibling is inside
+    # the bound and 0.50 + 0.48 is at or under 1.00, so it keeps its price and its place
+    want, tr = ask(own=own, book=(".51", ".52"))
+    assert legs(want) == [(UP, "0.50", "0.50", "OPEN_2S"), (DOWN, "0.48", "0.50", "OPEN_2S")]
+    assert [(x["rule"], x["action"]) for x in tr["legs"]] == [("R1_OPEN", "REPLACEMENT"), ("R1_HOLD", "KEPT")]
+    assert tr["pair"] == "SIBLING_KEPT"
+    assert [(x["verdict"], x["behind_ticks"], x["then"]) for x in tr["resting"]] == [
+        ("OUTSIDE", 2, "REPLACED"), ("INSIDE", 0, "KEPT")]
+    for rested in (None, 0, 2.9):                                 # not before REST_S of confirmed rest
+        want, tr = ask(own=own, book=(".51", ".52"), rested=rested)
+        assert legs(want) == hold and "pair" not in tr
+        assert tr["resting"][0]["verdict"] == ("UNCONFIRMED" if rested is None else "WITHIN_REST")
+        assert tr["resting"][0]["behind_ticks"] == 2 and tr["resting"][0]["then"] == "KEPT"
+    # the pair cannot be had inside the bound at 1.00 (DOWN to 0.58 beside UP 0.49): BOTH legs go
+    want, tr = ask(own=own, book=(".40", ".41"))
+    assert want == [] and tr["pair"] == "WITHDRAWN" and tr["why"]["R1"] == "NO_PAIR_WITHIN_BOUND"
+    assert [(x["verdict"], x["behind_ticks"], x["then"]) for x in tr["resting"]] == [
+        ("INSIDE", -9, "WITHDRAWN"), ("OUTSIDE", 11, "WITHDRAWN")]
+    # after the cancel: the sibling alone. The missing leg is sent beside it at its bid - TICK ...
+    want, tr = ask(own=own[1:], book=(".51", ".52"))
+    assert legs(want) == [(UP, "0.50", "0.50", "OPEN_2S"), (DOWN, "0.48", "0.50", "OPEN_2S")]
+    assert tr["pair"] == "SIBLING_KEPT" and [(x["rule"], x["action"]) for x in tr["legs"]] == [
+        ("R1_OPEN", "NEW"), ("R1_HOLD", "KEPT")]
+    # ... or, when the two no longer fit under 1.00, the lone leg is withdrawn
+    want, tr = ask(own=own[1:], book=(".54", ".55"))              # UP 0.53 + DOWN 0.48
+    assert want == [] and tr["pair"] == "WITHDRAWN" and tr["resting"][0]["then"] == "WITHDRAWN"
+    want, tr = ask(own=own[1:], book=(".51", ".52"), inflight=[(UP, D(".5"), D(".49"), Z)])
+    assert legs(want) == [(DOWN, "0.48", "0.50", "OPEN_2S")] and tr["why"]["R1"] == "CANCEL_IN_FLIGHT"
+    assert tr["resting"][-1]["verdict"] == "CANCEL_IN_FLIGHT" and tr["resting"][-1]["behind_ticks"] == 2
+    # no fresh book: the distance is unknown. Nothing is sent and nothing is cancelled
+    for mine in (own, own[1:]):
+        want, tr = ask(own=mine, book=None)
+        assert legs(want) == [x for x in hold if x[0] in [o[0] for o in mine]]
+        assert all((x["verdict"], x["behind_ticks"], x["then"]) == ("BOOK_STALE", None, "KEPT") for x in tr["resting"])
+    want, tr = ask(own=own, book=(".51", ".52"), fee=D(".01"))     # 0.50 + 0.48 + fees = 1.00: replaced
+    assert legs(want)[0] == (UP, "0.50", "0.50", "OPEN_2S") and tr["pair"] == "SIBLING_KEPT"
+    want, tr = ask(own=own, book=(".52", ".53"), fee=D(".01"))     # 0.51 + 0.48 + fees > 1.00: both go
+    assert want == [] and tr["pair"] == "WITHDRAWN"
+    want, tr = ask(own=own, fee=D(".02"))                          # 0.49 + 0.48 + fees > 1.00 as it rests
+    assert want == [] and tr["why"]["R1"] == "PAIR_ABOVE_BREAK_EVEN"
 
 
 SAMPLE = [(D(b) / 100, D(b + s) / 100) for b in range(3, 97, 4) for s in (1, 2, 3) if b + s <= 97]
@@ -230,8 +270,12 @@ def test_completion_bids_follow_the_ledger_and_never_bid_twice_for_one_lot():
     want, tr = ask(lots2, book=(".80", ".81"), t=220)
     assert legs(want) == [(UP, "0.79", "0.25", "COMPLEMENT")] and tr["u_min"] == "0.20"
     after = lots2 + [(UP, ".25", ".79")]                           # that bid fills: the 0.20 lot is matched
-    want, tr = ask(after, book=(".80", ".81"), t=220)
-    assert legs(want) == [(UP, "0.63", "0.25", "COMPLEMENT")] and tr["u_min"] == "0.36"
+    want, tr = ask(after, book=(".80", ".81"), t=220)             # 0.79 is above 0.99 - 0.36: no bid
+    assert want == [] and tr["u_min"] == "0.36" and tr["why"]["R2"] == "ABOVE_COMPLETION_CAP"
+    want, tr = ask(after, book=(".64", ".65"), t=220)
+    assert legs(want) == [(UP, "0.63", "0.25", "COMPLEMENT")]
+    want, tr = ask(lots2, book=(".64", ".65"), t=220)             # one bid, at one price, for both lots
+    assert legs(want) == [(UP, "0.63", "0.50", "COMPLEMENT")]
     done = after + [(UP, ".25", ".63")]
     held = SR.lots(inventory(done)[2])
     assert [p["cost"] for p in held["pairs"]] == [D(".99"), D(".99")] and not held["open"]
@@ -245,6 +289,8 @@ def test_partial_completion_leaves_the_rest_of_the_lot_open():
     assert [(p["qty"], p["cost"]) for p in held["pairs"]] == [(D(".2"), D(".96"))]    # per contract
     assert (held["matched"], held["unmatched"]) == (D(".2"), D(".3"))
     want, _ = ask([(DOWN, ".5", ".36"), (UP, ".2", ".60")], book=(".70", ".71"), t=220)
+    assert want == []                                             # 0.69 is above 0.63: nothing deeper
+    want, _ = ask([(DOWN, ".5", ".36"), (UP, ".2", ".60")], book=(".64", ".65"), t=220)
     assert legs(want) == [(UP, "0.63", "0.30", "COMPLEMENT")]
 
 
@@ -264,64 +310,102 @@ def test_completion_is_judged_per_lot_not_on_the_whole_position():
     """01:35Z shape: a matched pair in profit must not fund a pair above 1.00. Lot UP 0.20 against a
     DOWN ask of 0.92: 1.12 is never bid, whatever the matched profit."""
     fills = [(UP, ".5", ".30"), (DOWN, ".5", ".55"), (UP, ".1", ".20")]   # +0.075 matched, lot UP 0.20
-    want, tr = ask(fills, book=(".07", ".08"), t=215)             # DOWN ask 0.93
-    assert legs(want) == [(DOWN, "0.79", "0.10", "COMPLEMENT")]
-    assert all(w["price"] + D(".20") <= SR.COMPLETE_PAIR_MAX for w in want)
+    want, tr = ask(fills, book=(".07", ".08"), t=215)             # DOWN bid 0.92, ask 0.93
+    assert want == [] and tr["why"]["R2"] == "ABOVE_COMPLETION_CAP" and tr["completion_cap"] == "0.79"
+    for bid_, px in ((".18", None), (".19", "0.79"), (".25", "0.73")):   # DOWN bid 0.81 / 0.80 / 0.74
+        want, tr = ask(fills, book=(bid_, str(D(bid_) + C)), t=215)
+        assert legs(want) == ([(DOWN, px, "0.10", "COMPLEMENT")] if px else [])
+        assert all(w["price"] + D(".20") <= SR.COMPLETE_PAIR_MAX for w in want)
 
 
 # ------------------------------------------------------------------------------ rule 2 keep / requote
 
-def test_a_resting_completion_is_priced_again_only_for_a_cheaper_lot():
-    """A resting completion bid keeps its place. It moves only when the cheapest lot's completion price
-    is a full ladder step above it (a rung has filled) and the new price is two ticks or more higher."""
-    lot = [(DOWN, ".5", ".62")]
-    for book in ((".37", ".38"), (".30", ".31"), (".48", ".49"), (".60", ".61")):
+def test_a_completion_bid_rests_one_tick_under_its_bid_or_not_at_all():
+    """The completion bid of a lot (the opening's second leg included). Its bound: 0.99 less the
+    cheapest lot for a new one, 1.00 less the lot for a kept opening leg."""
+    lot = [(DOWN, ".5", ".62")]                                   # a new bid: at most 0.37
+    for book in ((".37", ".38"), (".36", ".37"), (".30", ".31"), (".02", ".03")):   # inside the bound
         want, tr = ask(lot, [(UP, ".5", ".36")], book, recovery_open=True)
         assert legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT")] and tr["legs"][0]["rule"] == "R2_KEEP"
-    # 01:40Z: the opening's second leg (0.61 + 0.36 = 0.97) is never re-priced after the first fill,
-    # wherever the book goes, with the recovery open or handed over
-    for cents in range(2, 97):
+        assert tr["resting"][0]["verdict"] == "INSIDE"
+    want, tr = ask(lot, [(UP, ".5", ".36")], (".38", ".39"), recovery_open=True)   # two ticks: replaced
+    assert legs(want) == [(UP, "0.37", "0.50", "COMPLEMENT")]
+    assert (tr["legs"][0]["rule"], tr["legs"][0]["action"], tr["resting"][0]["then"]) == (
+        "R2_COMPLETE", "REPLACEMENT", "REPLACED")
+    for book in ((".39", ".40"), (".48", ".49"), (".60", ".61"), (".90", ".91")):   # bid - TICK above 0.37
+        want, tr = ask(lot, [(UP, ".5", ".36")], book, recovery_open=True)
+        assert want == [] and tr["why"]["R2"] == "WITHDRAWN:ABOVE_COMPLETION_CAP"   # withdrawn, nothing deeper
+        assert (tr["resting"][0]["verdict"], tr["resting"][0]["then"]) == ("OUTSIDE", "WITHDRAWN")
+        want, tr = ask(lot, [], book, recovery_open=True)         # and nothing new while it stays there
+        assert want == [] and tr["why"]["R2"] == "ABOVE_COMPLETION_CAP"
+    # 01:40Z: DOWN 0.61 filled (a new bid at most 0.38), the second leg resting. 0.36 and the earlier
+    # lane's 0.31 against a 0.51 bid: withdrawn, recovery open or handed over
+    for px in (".36", ".31"):
         for recovery_open in (True, False):
-            want, tr = ask([(DOWN, ".5", ".61")], [(UP, ".5", ".36")], (D(cents) / 100, D(cents + 1) / 100),
-                           recovery_open=recovery_open)
-            assert legs(want)[0] == (UP, "0.36", "0.5", "COMPLEMENT") and "requote" not in tr, cents
-            assert tr["legs"][0]["rule"] == "R2_KEEP"
-    # a rung has filled (DOWN 0.18 at 0.50): its completion price 0.49 is a step above the resting 0.36
+            want, tr = ask([(DOWN, ".5", ".61")], [(UP, ".5", px)], (".51", ".52"), recovery_open=recovery_open)
+            assert not [w for w in want if w["side"] == UP]
+            assert tr["resting"][0]["behind_ticks"] == (15 if px == ".36" else 20)
+            assert tr["resting"][0]["then"] == "WITHDRAWN" and tr["why"]["R2"] == "WITHDRAWN:ABOVE_COMPLETION_CAP"
+    # every book: kept while the bid is at most one tick above it; replaced at bid - TICK while that
+    # is at or under 0.38; withdrawn above
+    for cents in range(2, 97):
+        want, tr = ask([(DOWN, ".5", ".61")], [(UP, ".5", ".36")], (D(cents) / 100, D(cents + 1) / 100),
+                       recovery_open=True)
+        up = [(w["price"], w["qty"]) for w in want if w["side"] == UP]
+        assert up == ([(D(".36"), D(".5"))] if cents <= 37 else [(D(cents - 1) / 100, D(".5"))] if cents <= 39
+                      else []), cents
+        assert tr["resting"][0]["behind_ticks"] == cents - 36
+    # a kept opening leg may rest above 0.99 less the lot, up to 1.00 less the lot, inside the bound
+    want, tr = ask([(DOWN, ".5", ".61")], [(UP, ".5", ".39")], (".40", ".41"), recovery_open=True)
+    assert legs(want) == [(UP, "0.39", "0.5", "COMPLEMENT")] and tr["legs"][0]["rule"] == "R2_KEEP"
+    want, tr = ask([(DOWN, ".5", ".61")], [(UP, ".5", ".39")], (".41", ".42"), recovery_open=True)
+    assert want == [] and tr["resting"][0]["then"] == "WITHDRAWN"   # outside it: 0.40 is above 0.38
+    # a rung has filled (DOWN 0.18 at 0.50): a new bid may now be as high as 0.49
     two = [(DOWN, ".5", ".61"), (DOWN, ".18", ".50")]
-    want, tr = ask(two, [(UP, ".5", ".36")], (".54", ".55"))
+    want, tr = ask(two, [(UP, ".5", ".36")], (".50", ".51"))
     assert legs(want)[0] == (UP, "0.49", "0.18", "COMPLEMENT")     # the new lot's price, the new lot's size
-    assert tr["requote"] == {"side": UP, "from": "0.36", "to": "0.49"} and tr["legs"][0]["rule"] == "R2_COMPLETE"
-    want, tr = ask(two, [(UP, ".5", ".36")], (".39", ".40"))      # never through the ask: 0.39
-    assert legs(want)[0] == (UP, "0.39", "0.18", "COMPLEMENT")
-    want, tr = ask(two, [(UP, ".5", ".36")], (".37", ".38"))      # fresh min(0.49, 0.37): one tick, stays
-    assert legs(want)[0] == (UP, "0.36", "0.5", "COMPLEMENT") and "requote" not in tr
-    want, tr = ask(lot, [(UP, ".5", ".39")], (".48", ".49"))      # 0.62 + 0.39 > 1.00: never kept
+    want, tr = ask(two, [(UP, ".5", ".36")], (".39", ".40"))      # one tick under the bid: both lots
+    assert legs(want)[0] == (UP, "0.38", "0.68", "COMPLEMENT")
+    want, tr = ask(two, [(UP, ".5", ".36")], (".54", ".55"))      # 0.53 is above 0.49: withdrawn
+    assert not [w for w in want if w["side"] == UP] and tr["why"]["R2"] == "WITHDRAWN:ABOVE_COMPLETION_CAP"
+    want, tr = ask(two, [(UP, ".5", ".36")], (".37", ".38"))      # the bid one tick above it: stays
+    assert legs(want)[0] == (UP, "0.36", "0.5", "COMPLEMENT")
+    want, tr = ask(lot, [(UP, ".5", ".39")], (".40", ".41"))      # 0.62 + 0.39 > 1.00: never kept
     assert (UP, "0.39", "0.5", "COMPLEMENT") not in legs(want) and tr["why"]["R2"] == "RESTING_ABOVE_BREAK_EVEN"
-    want, tr = ask(lot, [(UP, ".5", ".36")], None, recovery_open=True)   # no book: a passing bid stays
-    assert legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT")]
+    want, tr = ask(lot, [(UP, ".5", ".36")], None, recovery_open=True)   # no book: distance unknown, stays
+    assert legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT")] and tr["resting"][0]["verdict"] == "BOOK_STALE"
+    for bid_, px in ((".30", "0.29"), (".37", "0.36"), (".38", "0.37")):   # a new one: exactly bid - TICK
+        want, tr = ask(lot, [], (bid_, str(D(bid_) + D(".01"))), recovery_open=True)
+        assert legs(want) == [(UP, px, "0.50", "COMPLEMENT")] and tr["legs"][0]["action"] == "NEW"
 
 
 def test_other_outstanding_order_freezes_the_set():
     own = [(UP, ".5", ".36")]
-    want, tr = ask([(DOWN, ".5", ".62")], own, (".48", ".49"), pending=[(UP, D(".1"), D(".40"), Z)])
+    want, tr = ask([(DOWN, ".5", ".62")], own, (".37", ".38"), pending=[(UP, D(".1"), D(".40"), Z)])
     assert legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT")] and tr["why"]["ALL"] == "OTHER_ORDER_OUTSTANDING"
+    # nothing new is sent beside it; a resting order outside the bound still goes
+    want, tr = ask([(DOWN, ".5", ".62")], own, (".48", ".49"), pending=[(UP, D(".1"), D(".40"), Z)])
+    assert want == [] and tr["why"]["ALL"] == "OTHER_ORDER_OUTSTANDING"
+    assert (tr["resting"][0]["verdict"], tr["resting"][0]["then"]) == ("OUTSIDE", "WITHDRAWN")
+    want, tr = ask([(DOWN, ".5", ".62")], [], (".37", ".38"), pending=[(UP, D(".1"), D(".40"), Z)])
+    assert want == []
 
 
 # ------------------------------------------------------------------------------ rule 3
 
 def test_rung_only_when_completion_is_unavailable_a_step_below_and_recovery_is_over():
     lot = [(DOWN, ".5", ".62")]
-    want, tr = ask(lot, [(UP, ".5", ".36")], (".48", ".49"), recovery_open=True)
-    assert tr["why"]["R3"] == "OPENING_RECOVERY_OPEN" and all(w["side"] == UP for w in want)
+    want, tr = ask(lot, [], (".48", ".49"), recovery_open=True)
+    assert tr["why"]["R3"] == "OPENING_RECOVERY_OPEN" and want == []
     want, tr = ask(lot, [(UP, ".5", ".36")], (".36", ".37"))      # bid_L 0.36 <= 0.37: completion available
-    assert tr["why"]["R3"] == "COMPLETION_AVAILABLE"
-    want, tr = ask(lot, [(UP, ".5", ".36")], (".40", ".41"))      # DOWN bid 0.59: rung 0.58 > 0.57
-    assert tr["why"]["R3"] == "NOT_A_STEP_BELOW_CHEAPEST_LOT"
-    want, tr = ask(lot, [(UP, ".5", ".36")], (".48", ".49"))      # DOWN bid 0.51: rung 0.50
-    assert legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT"), (DOWN, "0.50", "0.18", "LADDER_RUNG")]
-    assert [x["rule"] for x in tr["legs"]] == ["R2_KEEP", "R3_RUNG"]
-    want, tr = ask(lot, [(UP, ".5", ".36")], (".48", ".49"), t=210)
-    assert tr["why"]["R3"] == "COMPLETION_ONLY_PHASE" and all(w["side"] == UP for w in want)
+    assert tr["why"]["R3"] == "COMPLETION_AVAILABLE" and legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT")]
+    want, tr = ask(lot, [], (".40", ".41"))                       # DOWN bid 0.59: 0.58 is above 0.57
+    assert tr["why"]["R3"] == "NOT_A_STEP_BELOW_CHEAPEST_LOT" and want == [] and tr["rung_cap"] == "0.57"
+    want, tr = ask(lot, [], (".48", ".49"))                       # DOWN bid 0.51: rung 0.50
+    assert legs(want) == [(DOWN, "0.50", "0.18", "LADDER_RUNG")]
+    assert [x["rule"] for x in tr["legs"]] == ["R3_RUNG"] and tr["why"] == {"R2": "ABOVE_COMPLETION_CAP"}
+    want, tr = ask(lot, [], (".48", ".49"), t=210)
+    assert tr["why"]["R3"] == "COMPLETION_ONLY_PHASE" and want == []
 
 
 def test_room_left_for_a_rung_by_a_half_contract_opening():
@@ -331,21 +415,32 @@ def test_room_left_for_a_rung_by_a_half_contract_opening():
     for book, rung in (((".48", ".49"), (DOWN, "0.50", "0.18", "LADDER_RUNG")),
                        ((".73", ".74"), (DOWN, "0.25", "0.36", "LADDER_RUNG")),
                        ((".89", ".90"), (DOWN, "0.09", "0.50", "LADDER_RUNG"))):
-        want, _ = ask(lot, [(UP, ".5", ".36")], book)
-        assert legs(want)[1] == rung, book
+        want, _ = ask(lot, [], book)
+        assert legs(want) == [rung], book
         assert D(rung[1]) * D(rung[2]) + D(".31") <= LIMITS["unmatched_usd"]
     want, tr = ask([(DOWN, ".5", ".80")], [], (".28", ".29"))     # 0.40 already unmatched: no room
     assert all(w["kind"] != "LADDER_RUNG" for w in want) and tr["why"]["R3"].startswith("LIMIT:")
 
 
-def test_resting_rung_is_held_then_requoted():
-    lot = [(DOWN, ".5", ".62")]
-    own = [(UP, ".5", ".36"), (DOWN, ".18", ".50")]
-    want, tr = ask(lot, own, (".49", ".50"))                      # DOWN bid 0.50: within one tick
-    assert legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT"), (DOWN, "0.50", "0.18", "LADDER_RUNG")]
-    assert [x["rule"] for x in tr["legs"]] == ["R2_KEEP", "R3_HOLD"]
-    want, tr = ask(lot, own, (".55", ".56"))                      # DOWN bid 0.44: two ticks or more
-    assert legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT")] and tr["why"]["R3"] == "RUNG_REQUOTE"
+def test_a_resting_rung_stays_inside_the_bound_and_goes_outside_it():
+    lot = [(DOWN, ".5", ".62")]                                   # a rung at most at 0.57
+    own = [(DOWN, ".18", ".50")]
+    for book in ((".49", ".50"), (".48", ".49"), (".55", ".56"), (".90", ".91")):   # DOWN bid 0.51 or lower
+        want, tr = ask(lot, own, book)
+        assert legs(want) == [(DOWN, "0.50", "0.18", "LADDER_RUNG")] and tr["legs"][0]["rule"] == "R3_HOLD"
+    want, tr = ask(lot, own, (".47", ".48"))                      # DOWN bid 0.52: two ticks above it
+    assert legs(want) == [(DOWN, "0.51", "0.17", "LADDER_RUNG")]
+    assert (tr["legs"][0]["rule"], tr["legs"][0]["action"], tr["resting"][0]["then"]) == (
+        "R3_RUNG", "REPLACEMENT", "REPLACED")
+    want, tr = ask(lot, own, (".40", ".41"))                      # DOWN bid 0.59: 0.58 is not a step under
+    assert want == [] and tr["why"]["R3"] == "WITHDRAWN:NOT_A_STEP_BELOW_CHEAPEST_LOT"
+    assert tr["resting"][0]["then"] == "WITHDRAWN" and tr["resting"][0]["behind_ticks"] == 9
+    want, tr = ask(lot, own, (".36", ".47"))                      # outside, and a completion is available
+    assert [w["side"] for w in want] == [UP] and tr["why"]["R3"] == "WITHDRAWN:COMPLETION_AVAILABLE"
+    want, tr = ask(lot, own, (".47", ".48"), rested=2)            # not before REST_S
+    assert legs(want) == [(DOWN, "0.50", "0.18", "LADDER_RUNG")] and tr["resting"][0]["verdict"] == "WITHIN_REST"
+    want, tr = ask(lot, [(DOWN, ".1", ".60")], (".39", ".40"))    # resting above a step under the lot
+    assert want == [] and tr["why"]["R3"] == "RUNG_REQUOTE"
 
 
 def test_a_rung_is_never_taken_for_the_remainder_of_an_opening_pair():
@@ -359,9 +454,19 @@ def test_a_rung_is_never_taken_for_the_remainder_of_an_opening_pair():
     assert legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT")] and tr["why"]["R3"] == "OPENING_RECOVERY_OPEN"
     # the real remainder: DOWN 0.30 of the 0.62 leg still resting beside its sibling
     part = [(DOWN, ".2", ".62")]
-    want, tr = ask(part, [(UP, ".5", ".36"), (DOWN, ".3", ".62")], (".37", ".38"), recovery_open=True)
+    both = [(UP, ".5", ".36"), (DOWN, ".3", ".62")]
+    want, tr = ask(part, both, (".37", ".38"), recovery_open=True)
     assert legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT"), (DOWN, "0.62", "0.3", "LADDER_RUNG")]
     assert [x["rule"] for x in tr["legs"]] == ["R2_KEEP", "R1_HOLD"]
+    # the sibling is outside the bound: it becomes the filled part's completion bid at bid - TICK, and
+    # the heavy remainder is no longer held beside it
+    want, tr = ask(part, both, (".38", ".39"), recovery_open=True)
+    assert legs(want) == [(UP, "0.37", "0.20", "COMPLEMENT")] and tr["why"]["R3"] == "OPENING_RECOVERY_OPEN"
+    assert [(x["side"], x["then"]) for x in tr["resting"]] == [(UP, "REPLACED"), (DOWN, "WITHDRAWN")]
+    # the heavy remainder is outside the bound (DOWN bid 0.64 against 0.62): it goes, the sibling stays
+    want, tr = ask(part, both, (".35", ".36"), recovery_open=True)
+    assert legs(want) == [(UP, "0.36", "0.5", "COMPLEMENT")] or tr["why"].get("R2") == "RESTING_LARGER_THAN_LOTS"
+    assert tr["resting"][1]["then"] == "WITHDRAWN"
 
 
 FALL = [(".50", ".51")] + [(str(D(b) / 100), str(D(b + 1) / 100)) for b in range(47, 1, -3)]
@@ -377,10 +482,15 @@ def test_one_way_fall_stops_at_the_unmatched_bound():
     assert cost == D("0.3998") <= LIMITS["unmatched_usd"]          # the whole loss if DOWN settles
     qty = sum(q for _, q, _ in fills)
     assert (qty, qty - cost) == (D("0.86"), D("0.4602"))           # ... and the payoff if UP settles
+    # the DOWN leg of the opening was 4 ticks under its bid once UP had filled, and 0.51 does not
+    # complete the 0.49 lot at 0.99: withdrawn, and no DOWN bid rests while UP falls
+    assert log[1]["cancelled"] == [(DOWN, D("0.50"), D("0.48"))] and log[1]["want"] == []
+    assert log[1]["why"]["R2"] == "WITHDRAWN:ABOVE_COMPLETION_CAP"
+    assert all(o[0] == UP for row in log[1:] for o in row["own"])
     # one rung (0.36 at 0.43) used the room 0.40 - 0.245; from then on the unmatched limit refuses even
-    # the smallest rung, with the rung alone filled. It is reported under the name of the check that
-    # runs first (the rung and its completion together).
-    assert [row["why"].get("R3") for row in log[4:16]] == ["LIMIT:UNMATCHED_AFTER_COMPLETION"] * 12
+    # the smallest rung, with the rung alone filled: named by the plain check, which runs first
+    assert log[3]["why"]["R3"] == "NOT_A_STEP_BELOW_CHEAPEST_LOT"   # 0.40 is not 0.05 under 0.43
+    assert [row["why"].get("R3") for row in log[4:16]] == ["LIMIT:UNMATCHED"] * 12
     # at 0.02 the last 0.0002 of room admits a 0.02-contract bid at 0.01: 0.3998 + 0.0002 = the limit
     assert log[-1]["want"][-1] == (UP, "0.01", "0.02", "LADDER_RUNG")
     for row in log:                                               # the bound holds with every order filled
@@ -393,7 +503,7 @@ def test_one_way_fall_stops_at_the_unmatched_bound():
 
 CYCLE = [(".50", ".51"), (".47", ".48"), (".40", ".41"), (".37", ".38"), (".38", ".39"), (".41", ".42"),
          (".42", ".43"), (".38", ".39"), (".37", ".38"), (".41", ".42"), (".43", ".44"), (".38", ".39"),
-         (".36", ".37"), (".41", ".42"), (".52", ".53"), (".53", ".54")]
+         (".36", ".37"), (".41", ".42"), (".52", ".53"), (".53", ".54"), (".55", ".56")]
 
 
 def covered(row, cap=D("1.00")):
@@ -415,15 +525,17 @@ def covered(row, cap=D("1.00")):
 
 
 def completes(fills):
-    """Through the module: with nothing resting and the other side's ask out of reach, every open lot,
-    cheapest first, is bid for in full at its completion price, down to no open lot."""
+    """Through the module: with nothing resting and the other side's bid one tick above a lot's
+    completion price, every open lot, cheapest first, is bid for in full at that price, down to no
+    open lot."""
     fills = list(fills)
     for _ in range(20):
         held = SR.lots(inventory(fills)[2])
         if held["side"] is None:
             return True
         qty_, unit = min(held["open"], key=lambda x: x[1])
-        book = (".02", ".03") if held["side"] == UP else (".97", ".98")
+        top = SR.COMPLETE_PAIR_MAX - unit + C                     # the light side's bid one tick above it
+        book = (1 - top - C, 1 - top) if held["side"] == UP else (top, top + C)
         want, _tr = ask(fills, [], book, t=215)                   # completion-only phase: no rung beside it
         light = SR._other(held["side"])
         same = sum(q for q, u in held["open"] if u == unit)
@@ -440,74 +552,95 @@ def test_repeated_reversals_cycle_and_count_matched_profit_once():
     assert [(s, str(q), str(p)) for s, q, p in fills] == [
         (UP, "0.50", "0.49"),                                     # the opening leg
         (UP, "0.39", "0.39"), (DOWN, "0.39", "0.60"),             # rung, then its completion: 0.99
-        (UP, "0.12", "0.40"), (DOWN, "0.12", "0.59"),             # second cycle: 0.99
-        (DOWN, "0.50", "0.50")]                                   # the whole opening lot: 0.99
+        (UP, "0.12", "0.42"), (DOWN, "0.12", "0.57"),             # second cycle: 0.99
+        (DOWN, "0.50", "0.46")]                                   # the opening lot, one tick under a 0.47 bid
     held = SR.lots(inventory(fills)[2])
     assert [(str(p["qty"]), p["cost"]) for p in held["pairs"]] == [
-        ("0.39", D(".99")), ("0.12", D(".99")), ("0.50", D(".99"))]
+        ("0.39", D(".99")), ("0.12", D(".99")), ("0.50", D(".95"))]
     assert all(p["cost"] <= SR.COMPLETE_PAIR_MAX for p in held["pairs"])
     assert held["open"] == [] and held["side"] is None            # every lot completed, none twice
     q, c, _ = inventory(fills)
     matched_profit = sum(p["qty"] * (1 - p["cost"]) for p in held["pairs"])
-    assert matched_profit == D("0.0101") and held["matched"] == q[UP] == q[DOWN] == D("1.01")
+    assert matched_profit == D("0.0301") and held["matched"] == q[UP] == q[DOWN] == D("1.01")
     assert matched_profit == min(q.values()) - (c[UP] + c[DOWN])
-    assert c[UP] + c[DOWN] == D("0.9999")
-    assert (q[UP] - D("0.9999"), q[DOWN] - D("0.9999")) == (D("0.0101"), D("0.0101"))
-    # a filled rung moves the completion bid up to the new lot's price, and the fill pairs with that lot
-    assert log[3]["cancelled"] == [(DOWN, D("0.50"), D("0.48"))] and log[3]["want"] == [
-        (DOWN, "0.60", "0.39", "COMPLEMENT")]
-    assert log[4]["placed"] == [(DOWN, D("0.39"), D("0.60"))]
+    assert c[UP] + c[DOWN] == D("0.9799")
+    # the opening's DOWN leg: 4 ticks under its bid after UP filled, and 0.51 is above 0.50: withdrawn
+    assert log[1]["cancelled"] == [(DOWN, D("0.50"), D("0.48"))] and log[1]["want"] == []
+    # a completion bid is sent only on a book whose bid - TICK completes the cheapest lot at 0.99
+    assert [row["why"].get("R2") for row in log[2:4]] == ["ABOVE_COMPLETION_CAP"] * 2
+    assert log[4]["placed"] == [(DOWN, D("0.39"), D("0.60"))]      # DOWN bid 0.61, the 0.39 lot
     after = SR.lots(inventory(log[5]["fills"])[2])
     assert after["pairs"] == [{"qty": D("0.39"), "cost": D("0.99")}] and after["open"] == [(D("0.50"), D("0.49"))]
     # the second rung is sized so the opening lot can still be completed: 0.6311 spent, 0.25 kept for
     # the opening lot, 0.99 a contract for the rung and its completion -> 0.12 (counting the rung
     # without its completion gives 0.29, and then the opening lot cannot be completed in full)
-    assert log[5]["want"] == [(DOWN, "0.50", "0.50", "COMPLEMENT"), (UP, "0.40", "0.12", "LADDER_RUNG")]
+    assert log[5]["want"] == [(UP, "0.40", "0.12", "LADDER_RUNG")]
     assert D("0.6311") + D("0.25") + D("0.12") * D("0.99") <= 1 < D("0.6311") + D("0.25") + D("0.13") * D("0.99")
+    # the rung against its bid: two ticks above it, it is cancelled and sent again one tick under; the
+    # bid falling to it changes nothing
+    assert log[6]["cancelled"] == [(UP, D("0.12"), D("0.40"))] and log[6]["placed"] == []
+    assert log[7]["placed"] == [(UP, D("0.12"), D("0.37"))] and log[8]["rules"] == ["R3_HOLD"]
+    assert log[9]["cancelled"] == [(UP, D("0.12"), D("0.37"))] and log[10]["placed"] == [(UP, D("0.12"), D("0.42"))]
+    # one-sided with the completions out of reach: the room for them is kept, no further rung
+    assert [row["why"] for row in log[11:13]] == [
+        {"R2": "ABOVE_COMPLETION_CAP", "R3": "LIMIT:EXPOSURE_CAP_AFTER_COMPLETION"}] * 2
+    assert log[13]["placed"] == [(DOWN, D("0.12"), D("0.57"))] and log[14]["placed"] == [(DOWN, D("0.50"), D("0.46"))]
+    assert log[15]["rules"] == ["R2_KEEP"] and log[15]["cancelled"] == []
+    # every lot is completed, and the rules go on: the next pair, as large as the retention rule allows
+    assert log[16]["want"] == [(UP, "0.54", "0.02", "ACCUM_2S"), (DOWN, "0.43", "0.02", "ACCUM_2S")]
     placed = [x[3] for row in log for x in row["want"] if (x[0], D(x[2]), D(x[1])) in row["placed"]]
-    assert placed.count("LADDER_RUNG") == 2 and placed.count("COMPLEMENT") == 4
+    assert placed.count("LADDER_RUNG") == 4 and placed.count("COMPLEMENT") == 3
     for row in log:
         pend = [dict(side=s, qty=q_, price=p) for s, q_, p in row["own"]]
         low, unmatched = worst_case(row["fills"], pend)
         assert unmatched <= LIMITS["unmatched_usd"] and low >= -LIMITS["window_loss_usd"]
         assert all(sum(1 for o in row["own"] if o[0] == s) <= 1 for s in (UP, DOWN))
+        # THE PRICE RULE on every step: an order placed is exactly one tick under its own bid
+        up = D(row["book"][0])
+        assert all(p == (up if s == UP else 1 - D(row["book"][1])) - C for s, _q, p in row["placed"])
 
 
 EXHAUST = CYCLE + [(".50", ".51"), (".47", ".48"), (".40", ".41"), (".37", ".38"), (".45", ".46"), (".52", ".53")]
 
 
 def test_repeated_reversals_to_exhaustion_leave_every_lot_completable():
-    """The same reversals, then more of them. At every step every open lot has its completion bid
-    resting or the room for it kept; what ends the cycling is the gross cap, by name."""
+    """The same reversals, then more of them. At every step the room for the completion of every
+    open lot is kept; what ends the cycling is the retention rule and the gross cap, by name."""
     log = walk(EXHAUST)
     for row in log:
         assert covered(row), row["book"]
         assert completes(row["fills"]), row["book"]
-    # one-sided, room for the completions only: no further rung
-    assert [row["why"] for row in log[9:14]] == [{"R3": "LIMIT:EXPOSURE_CAP_AFTER_COMPLETION"}] * 5
-    assert all(row["own"] == [(DOWN, D("0.50"), D("0.50"))] for row in log[9:14])
-    # every lot completed: 0.9999 of the 1.00 cap is spent, and no further pair fits
-    assert len(log) == 22 and len(log[14:]) == 8
-    for row in log[14:]:
-        assert row["want"] == [] and row["own"] == [] and row["why"] == {"R1": "LIMIT:EXPOSURE_CAP"}
-        assert row["fills"] == log[14]["fills"]
+    assert len(log) == 23
+    # the pair sent at 0.55: UP 0.54 fills as the price falls; its DOWN leg is then 6 ticks under its
+    # bid and 0.48 does not complete a 0.54 lot at 0.99: withdrawn
+    assert log[17]["cancelled"] == [(DOWN, D("0.02"), D("0.43"))]
+    assert log[17]["why"] == {"R2": "WITHDRAWN:ABOVE_COMPLETION_CAP", "R3": "LIMIT:RETENTION"}
+    for row in log[17:]:
+        assert row["want"] == [] and row["own"] == [] and row["fills"] == log[17]["fills"]
+    assert [row["why"]["R3"] for row in log[18:]] == [
+        "LIMIT:RETENTION", "LIMIT:EXPOSURE_CAP_AFTER_COMPLETION", "LIMIT:EXPOSURE_CAP_AFTER_COMPLETION",
+        "LIMIT:RETENTION", "NOT_A_STEP_BELOW_CHEAPEST_LOT"]
     q, c, rows = inventory(log[-1]["fills"])
-    assert SR.lots(rows)["open"] == [] and q[UP] == q[DOWN] == D("1.01") and c[UP] + c[DOWN] == D("0.9999")
-    assert (q[UP] - D("0.9999"), q[DOWN] - D("0.9999")) == (D("0.0101"), D("0.0101"))
+    assert SR.lots(rows)["open"] == [(D("0.02"), D("0.54"))]
+    assert (q[UP], q[DOWN], c[UP] + c[DOWN]) == (D("1.03"), D("1.01"), D("0.9907"))
+    assert (q[UP] - D("0.9907"), q[DOWN] - D("0.9907")) == (D("0.0393"), D("0.0193"))
 
 
-def test_a_walk_that_ends_one_sided_keeps_its_lot_completable():
-    """The second dip, then no reversal: the opening lot is still open at the end, its completion bid
-    is still resting in full, and no rung has taken its room."""
+def test_a_walk_that_ends_one_sided_keeps_its_lots_completable():
+    """The second dip, then no reversal: the opening lot and a rung are still open at the end. No
+    completion bid rests (the other side's bid is far above both lots' prices) and no rung has taken
+    the room their completions need."""
     log = walk(CYCLE[:10] + [(".30", ".31"), (".20", ".21"), (".10", ".11"), (".03", ".04")])
     for row in log:
         assert covered(row) and completes(row["fills"]), row["book"]
     last = log[-1]
-    assert SR.lots(inventory(last["fills"])[2])["open"] == [(D("0.50"), D("0.49"))]
-    assert last["own"] == [(DOWN, D("0.50"), D("0.50"))] and last["rules"] == ["R2_KEEP"]
-    assert [row["why"] for row in log[10:]] == [{"R3": "LIMIT:EXPOSURE_CAP_AFTER_COMPLETION"}] * 4
+    assert SR.lots(inventory(last["fills"])[2])["open"] == [(D("0.50"), D("0.49")), (D("0.12"), D("0.29"))]
+    assert last["own"] == [] and last["want"] == []
+    assert [row["why"] for row in log[11:]] == [
+        {"R2": "ABOVE_COMPLETION_CAP", "R3": "LIMIT:EXPOSURE_CAP_AFTER_COMPLETION"}] * 3
     q, c, _ = inventory(last["fills"])
-    assert c[UP] + c[DOWN] == D("0.7499") and D("0.7499") + D("0.25") <= 1      # the lot's completion fits
+    assert c[UP] + c[DOWN] == D("0.6659")
+    assert D("0.6659") + D("0.50") * D("0.50") + D("0.12") * D("0.70") <= 1      # both completions fit
 
 
 def test_a_thin_first_profit_leaves_no_room_for_another_pair():
@@ -517,6 +650,218 @@ def test_a_thin_first_profit_leaves_no_room_for_another_pair():
     assert want == [] and tr["why"]["R1"] == "LIMIT:RETENTION"
     want, tr = ask([(UP, ".5", ".49"), (DOWN, ".5", ".48")], book=(".48", ".49"))
     assert legs(want) == [(UP, "0.47", "0.01", "ACCUM_2S"), (DOWN, "0.50", "0.01", "ACCUM_2S")]
+
+
+# ------------------------------------------------------------------------------ the distance bound
+
+def mirror(fills=(), own=(), book=None):
+    """the same state with UP and DOWN exchanged."""
+    flip = {UP: DOWN, DOWN: UP}
+    return ([(flip[s], q, u) for s, q, u in fills], [(flip[s], q, p) for s, q, p in own],
+            None if book is None else (str(1 - D(book[1])), str(1 - D(book[0]))))
+
+
+#: (fills, resting orders): an unfilled pair, one leg of it, a second leg, a second leg and a pair
+#: remainder, a rung, a completion bid beside a rung, a balanced position, flat
+STATES = [
+    ([], [(UP, ".5", ".49"), (DOWN, ".5", ".48")]),
+    ([], [(DOWN, ".5", ".48")]),
+    ([(DOWN, ".5", ".61")], [(UP, ".5", ".36")]),
+    ([(DOWN, ".5", ".61")], [(UP, ".5", ".31")]),
+    ([(DOWN, ".2", ".62")], [(UP, ".5", ".36"), (DOWN, ".3", ".62")]),
+    ([(DOWN, ".5", ".62")], [(DOWN, ".18", ".50")]),
+    ([(DOWN, ".5", ".62")], [(UP, ".5", ".36"), (DOWN, ".18", ".50")]),
+    ([(DOWN, ".5", ".62")], []),
+    ([(DOWN, ".5", ".61"), (UP, ".5", ".36")], []),
+    ([], []),
+]
+BOOKS = [(D(b) / 100, D(b + w) / 100) for b in range(2, 97) for w in (1, 3) if b + w < 100]
+
+
+def test_assess_is_a_distance_and_a_confirmed_rest_and_nothing_else():
+    """One resting order against the fresh bid of its side."""
+    assert SR.assess(None, D(".36"), 60) == ("BOOK_STALE", None)   # no bid: the distance is unknown
+    for bid_, d in ((".12", -24), (".24", -12), (".36", 0), (".37", 1)):
+        for rested in (None, 0, 2, 3, 600):                        # inside: whatever the timer says
+            assert SR.assess(D(bid_), D(".36"), rested) == ("INSIDE", d)
+    for bid_, d in ((".38", 2), (".39", 3), (".48", 12), (".60", 24)):
+        assert SR.assess(D(bid_), D(".36"), None) == ("UNCONFIRMED", d)
+        assert SR.assess(D(bid_), D(".36"), 0) == SR.assess(D(bid_), D(".36"), 2.999) == ("WITHIN_REST", d)
+        assert SR.assess(D(bid_), D(".36"), 3) == SR.assess(D(bid_), D(".36"), 600) == ("OUTSIDE", d)
+
+
+@pytest.mark.parametrize("state", range(len(STATES)))
+def test_every_new_order_is_exactly_one_tick_under_its_bid_and_no_order_rests_deeper(state):
+    """THE RULE, on every book (bids 0.02 to 0.96, spreads of one and three ticks), with and without
+    the opening recovery, in both phases: an order of the wanted set is either a resting order at its
+    own price, inside the bound, or exactly one tick under the fresh bid of its side. A resting order
+    outside the bound is never wanted at its price. Nothing else is ever proposed."""
+    fills, own = STATES[state]
+    seen = set()
+    for book in BOOKS:
+        bid = {UP: book[0], DOWN: 1 - book[1]}
+        for recovery_open in (False, True):
+            for t in (60, 215):
+                want, tr = ask(fills, own, book, t=t, recovery_open=recovery_open)
+                shape_ok(want)
+                mine = {s: D(p) for s, _q, p in own}
+                for w in want:
+                    kept = mine.get(w["side"]) == w["price"]
+                    assert kept or w["price"] == bid[w["side"]] - C, (book, w)
+                    if kept:
+                        assert int((bid[w["side"]] - w["price"]) / C) <= SR.BEHIND_TICKS, (book, w)
+                for r in tr["resting"]:
+                    assert (r["then"] == "KEPT") <= (r["behind_ticks"] <= SR.BEHIND_TICKS), (book, r)
+                    seen.add((r["verdict"], r["then"]))
+                assert all(w["price"] + D(tr["u_min"]) <= 1 for w in want if w["kind"] == "COMPLEMENT")
+    if own:
+        assert ("INSIDE", "KEPT") in seen and {v for v, _ in seen} == {"INSIDE", "OUTSIDE"}
+
+
+@pytest.mark.parametrize("state", range(len(STATES)))
+def test_both_sides_are_treated_alike(state):
+    fills, own = STATES[state]
+    flip = {UP: DOWN, DOWN: UP}
+    for book in BOOKS[::7]:
+        for recovery_open in (False, True):
+            a, tra = ask(fills, own, book, recovery_open=recovery_open)
+            mf, mo, mb = mirror(fills, own, book)
+            b, trb = ask(mf, mo, mb, recovery_open=recovery_open)
+            assert sorted(legs(a)) == sorted((flip[s], p, q, k) for s, p, q, k in legs(b)), book
+            assert tra["why"] == trb["why"]
+            assert sorted((r["side"], r["behind_ticks"], r["then"]) for r in tra["resting"]) == sorted(
+                (flip[r["side"]], r["behind_ticks"], r["then"]) for r in trb["resting"])
+
+
+@pytest.mark.parametrize("ticks", [12, 24])
+def test_a_12_and_a_24_tick_move_under_an_unfilled_pair(ticks):
+    """UP 0.39 / DOWN 0.58 resting, sent on 0.40 / 0.41. One side's bid alone falling away leaves both
+    where they are. The whole book moving 12 / 24 ticks, either way, puts one leg outside the bound
+    and its replacement beside the other leg above 1.00: both are withdrawn, and the pair is sent
+    again, one tick under each new bid, once nothing rests."""
+    own = [(UP, ".5", ".39"), (DOWN, ".5", ".58")]
+    held = [(UP, "0.39", "0.5", "OPEN_2S"), (DOWN, "0.58", "0.5", "OPEN_2S")]
+    assert legs(ask(own=own, book=(".40", ".41"))[0]) == held
+    assert legs(ask(own=own, book=(D(40 - ticks) / 100, ".41"))[0]) == held        # the UP bid alone falls
+    assert legs(ask(own=own, book=(".40", D(41 + ticks) / 100))[0]) == held        # the DOWN bid alone falls
+    for move in (ticks, -ticks):
+        book = (D(40 + move) / 100, D(41 + move) / 100)
+        want, tr = ask(own=own, book=book)
+        assert want == [] and tr["pair"] == "WITHDRAWN" and tr["why"]["R1"] == "NO_PAIR_WITHIN_BOUND"
+        assert sorted((r["behind_ticks"], r["verdict"], r["then"]) for r in tr["resting"]) == [
+            (1 - ticks, "INSIDE", "WITHDRAWN"), (1 + ticks, "OUTSIDE", "WITHDRAWN")]
+        want, tr = ask(book=book)                                 # the next step, nothing resting
+        up, down = book[0] - C, 1 - book[1] - C
+        if max(up, down) * D(".50") <= LIMITS["unmatched_usd"]:    # else the unmatched limit refuses the pair
+            assert legs(want) == [(UP, str(up), "0.50", "OPEN_2S"), (DOWN, str(down), "0.50", "OPEN_2S")]
+        else:
+            assert want == [] and tr["why"]["R1"] == "LIMIT:UNMATCHED"
+        for rested in (None, 2.9):                                # not before REST_S of confirmed rest
+            assert legs(ask(own=own, book=book, rested=rested)[0]) == held
+
+
+@pytest.mark.parametrize("fills,own,side,bid0", [
+    ([(DOWN, ".5", ".33")], [(UP, ".5", ".39")], UP, 40),         # the opening's second leg
+    ([(UP, ".5", ".25")], [(DOWN, ".5", ".39")], DOWN, 40),
+    ([(DOWN, ".5", ".70")], [(DOWN, ".1", ".39")], DOWN, 40),     # a rung
+    ([(UP, ".5", ".70")], [(UP, ".1", ".39")], UP, 40),
+])
+@pytest.mark.parametrize("ticks", [12, 24])
+def test_a_12_and_a_24_tick_move_against_and_towards_a_resting_order(fills, own, side, bid0, ticks):
+    """A resting order at 0.39, one tick under its bid. The bid falls 12 / 24 ticks: it stays, at its
+    price. The bid rises 12 / 24 ticks: it goes, and what is wanted on its side afterwards is one
+    tick under the new bid or nothing."""
+    def book(cents):                                              # the book whose `side` bid is `cents`
+        return (D(cents) / 100, D(cents + 1) / 100) if side == UP else (1 - D(cents + 1) / 100, 1 - D(cents) / 100)
+    order = next((s, D(q), D(p)) for s, q, p in own if s == side)
+    want, tr = ask(fills, own, book(bid0 - ticks))
+    assert [(w["side"], w["qty"], w["price"]) for w in want if w["side"] == side] == [order]
+    assert next(r for r in tr["resting"] if r["side"] == side)["behind_ticks"] == 1 - ticks
+    want, tr = ask(fills, own, book(bid0 + ticks))
+    mine = next(r for r in tr["resting"] if r["side"] == side)
+    assert (mine["verdict"], mine["behind_ticks"]) == ("OUTSIDE", 1 + ticks)
+    after = [w["price"] for w in want if w["side"] == side]
+    assert mine["then"] == ("REPLACED" if after else "WITHDRAWN")
+    assert after in ([], [D(bid0 + ticks - 1) / 100])
+    for rested in (None, 0, 2.9):                                 # never before REST_S of confirmed rest
+        want, tr = ask(fills, own, book(bid0 + ticks), rested=rested)
+        assert [(w["side"], w["qty"], w["price"]) for w in want if w["side"] == side] == [order]
+        mine = next(r for r in tr["resting"] if r["side"] == side)
+        assert mine["then"] == "KEPT" and mine["verdict"] == ("UNCONFIRMED" if rested is None else "WITHIN_REST")
+
+
+def test_the_timer_alone_never_cancels_and_never_acts_early():
+    lot, own = [(DOWN, ".5", ".61")], [(UP, ".5", ".36")]
+    kept = [(UP, "0.36", "0.5", "COMPLEMENT")]
+    for rested in (None, 0, 1, 2, 3, 4, 5, 30, 120, 290):          # at the bid, one tick under it, above it
+        for book in ((".36", ".37"), (".37", ".38"), (".20", ".21")):
+            assert legs(ask(lot, own, book, recovery_open=True, rested=rested)[0]) == kept
+    for rested, acts in ((None, False), (0, False), (2, False), (2.99, False), (3, True), (5, True), (290, True)):
+        want, tr = ask(lot, own, (".38", ".39"), recovery_open=True, rested=rested)   # two ticks under
+        assert legs(want) == ([(UP, "0.37", "0.50", "COMPLEMENT")] if acts else kept), rested
+        assert tr["resting"][0]["rested_s"] == (None if rested is None else float(rested))
+
+
+def test_the_rest_time_and_the_distance_are_the_two_module_constants(monkeypatch):
+    lot, own = [(DOWN, ".5", ".61")], [(UP, ".5", ".35")]
+    assert (SR.BEHIND_TICKS, SR.REST_S) == (1, 3)
+    for rest_s in (2, 3, 4, 5):
+        monkeypatch.setattr(SR, "REST_S", rest_s)
+        for rested in (1.9, 2, 2.9, 3, 3.9, 4, 4.9, 5):
+            want, _ = ask(lot, own, (".37", ".38"), recovery_open=True, rested=rested)
+            assert legs(want)[0][1] == ("0.36" if rested >= rest_s else "0.35"), (rest_s, rested)
+    monkeypatch.setattr(SR, "REST_S", 3)
+    monkeypatch.setattr(SR, "BEHIND_TICKS", 2)                    # the labelled alternative, never the rule
+    assert legs(ask(lot, own, (".37", ".38"), recovery_open=True)[0])[0][1] == "0.35"   # two ticks: stays
+    assert legs(ask(lot, own, (".38", ".39"), recovery_open=True)[0])[0][1] == "0.37"   # three: one under
+
+
+def test_a_cap_conflict_on_any_rule_sends_nothing_deeper(monkeypatch):
+    """Where bid - TICK breaks a rule's own bound or a limit, that side gets NO order: never the
+    same order at a lower price."""
+    # rule 1, the pair cap: 0.49 + 0.48 + four cents of fees is above 1.00
+    want, tr = ask(fee=D(".02"))
+    assert want == [] and tr["why"]["R1"] == "ABOVE_BREAK_EVEN" and tr["open_prices"] == {UP: "0.49", DOWN: "0.48"}
+    # rule 1, the unmatched limit: 0.50 x 0.89 is above 0.40
+    want, tr = ask(book=(".90", ".91"))
+    assert want == [] and tr["why"]["R1"] == "LIMIT:UNMATCHED"
+    # rule 1, the gross cap
+    want, tr = ask(cap="0.40")
+    assert want == [] and tr["why"]["R1"] == "LIMIT:EXPOSURE_CAP"
+    # rule 1, retention after a thin profit
+    want, tr = ask([(UP, ".5", ".49"), (DOWN, ".5", ".50")], book=(".48", ".49"))
+    assert want == [] and tr["why"]["R1"] == "LIMIT:RETENTION"
+    # rule 2, the completion cap: with a lot at 0.61 only 0.38 or less completes it
+    lot = [(DOWN, ".5", ".61")]
+    for own in ([], [(UP, ".5", ".36")], [(UP, ".5", ".31")]):
+        want, tr = ask(lot, own, (".51", ".52"), recovery_open=True)
+        assert want == [] and tr["why"]["R2"].endswith("ABOVE_COMPLETION_CAP")
+    # rule 2, a limit: the side limit leaves no room for the completion at bid - TICK
+    tight = dict(LIMITS, side_usd=D("0.10"))
+    want, tr = ask([(DOWN, ".1", ".61")], [], (".39", ".40"), limits=tight, recovery_open=True)
+    assert legs(want) == [(UP, "0.38", "0.10", "COMPLEMENT")]
+    want, tr = ask([(DOWN, ".5", ".20")], [], (".79", ".80"), limits=tight, recovery_open=True)
+    assert all(w["price"] == D(".78") for w in want) and sum(w["qty"] * w["price"] for w in want) <= D("0.10")
+    # rule 3: a step under the lot, the unmatched limit, the gross cap, retention
+    lot = [(DOWN, ".5", ".62")]
+    want, tr = ask(lot, [], (".40", ".41"))
+    assert want == [] and tr["why"]["R3"] == "NOT_A_STEP_BELOW_CHEAPEST_LOT"
+    want, tr = ask([(DOWN, ".5", ".79")], [], (".30", ".31"))     # 0.395 unmatched already
+    assert want == [] and tr["why"]["R3"] == "LIMIT:UNMATCHED"
+    want, tr = ask(lot, [], (".48", ".49"), cap="0.50")
+    assert want == [] and tr["why"]["R3"].startswith("LIMIT:EXPOSURE_CAP")
+    monkeypatch.setenv(BUDGET, "0.05")
+    want, tr = ask(LOSS_PAIR + [(DOWN, ".1", ".50")], [], (".60", ".61"))
+    assert want == [] and tr["why"] == {"R2": "ABOVE_COMPLETION_CAP", "R3": "LIMIT:RETENTION"}
+
+
+def test_a_stale_or_missing_book_sends_nothing_and_cancels_nothing():
+    for fills, own in STATES:
+        want, tr = ask(fills, own, None)
+        assert sorted((w["side"], w["qty"], w["price"]) for w in want) == sorted(
+            (s, D(q), D(p)) for s, q, p in own), (fills, own)
+        assert all((r["verdict"], r["behind_ticks"], r["then"]) == ("BOOK_STALE", None, "KEPT")
+                   for r in tr["resting"]) and len(tr["resting"]) == len(own)
 
 
 # ------------------------------------------------------------------------------ opening loss, retention
@@ -538,9 +883,11 @@ def test_accumulation_continues_after_a_small_opening_loss(monkeypatch):
     after = LOSS_PAIR + [(DOWN, ".1", ".50")]
     want, tr = ask(after, [(UP, ".1", ".47")], (".48", ".49"))
     assert legs(want) == [(UP, "0.47", "0.1", "COMPLEMENT")] and tr["why"]["R3"] == "COMPLETION_AVAILABLE"
-    want, tr = ask(after, [(UP, ".1", ".47")], (".60", ".61"))    # the budget is in use: no rung
-    assert legs(want) == [(UP, "0.47", "0.1", "COMPLEMENT")] and tr["why"]["R3"] == "LIMIT:RETENTION"
-    assert tr["legs"][0]["rule"] == "R2_KEEP"                     # the second leg keeps its price
+    assert tr["legs"][0]["rule"] == "R2_KEEP"                     # one tick under its bid: it keeps its price
+    want, tr = ask(after, [(UP, ".1", ".47")], (".60", ".61"))    # the budget is in use: no rung, and the
+    assert want == [] and tr["why"] == {"R2": "WITHDRAWN:ABOVE_COMPLETION_CAP", "R3": "LIMIT:RETENTION"}
+    want, tr = ask(after, [], (".50", ".51"))                     # second leg comes back with its price
+    assert legs(want) == [(UP, "0.49", "0.10", "COMPLEMENT")]
     monkeypatch.setenv(BUDGET, "0.02")
     want, tr = ask(LOSS_PAIR, book=(".48", ".49"))
     assert legs(want) == [(UP, "0.47", "0.04", "ACCUM_2S"), (DOWN, "0.50", "0.04", "ACCUM_2S")]
@@ -597,8 +944,9 @@ def test_module_reads_no_environment_clock_or_chance_and_holds_no_state():
     names = {n for n, v in vars(SR).items() if not n.startswith("__") and not callable(v)
              and not inspect.ismodule(v)}
     assert all(re.fullmatch(r"[A-Z0-9_]+", n) for n in names)     # constants only
-    assert (SR.TICK, SR.OPEN_PAIR_MAX, SR.COMPLETE_PAIR_MAX, SR.REQUOTE_TICKS, SR.LADDER_STEP) == (
-        D("0.01"), D("1.00"), D("0.99"), 2, D("0.05"))
+    assert (SR.TICK, SR.OPEN_PAIR_MAX, SR.COMPLETE_PAIR_MAX, SR.LADDER_STEP) == (
+        D("0.01"), D("1.00"), D("0.99"), D("0.05"))
+    assert (SR.BEHIND_TICKS, SR.REST_S) == (1, 3)
 
 
 def test_unreadable_inputs_propose_nothing():

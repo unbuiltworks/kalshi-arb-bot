@@ -35,6 +35,7 @@ from src import l5_btc5m_simple_rules as SRM
 from src import l5_btc5m_taker_open as TO
 from tests import l5_btc5m_admission_check as A
 from tests import test_l5_btc5m_0140_recovery_retry as T
+from tests import test_l5_btc5m_execution as TX
 from tests.l5_btc5m_research_session import research_session  # noqa: F401
 from tests.test_l5_btc5m_retention_controls import settings, lane, maker  # noqa: F401
 from tests.test_l5_btc5m_winwin_live_fix2 import T0
@@ -42,6 +43,36 @@ from tests.test_l5_btc5m_winwin_live_fix2 import T0
 SR = X.SIMPLE_RULES_ENV
 ON = {SR: "ON"}
 LIVE_0140 = (D("-.31"), D(".19"))       # the live window's settlement payoffs (if UP, if DOWN)
+
+# VENUE TIME. The live venue's order row states when the order entered its book (`insertTime`); the
+# scripted venue states no time. The resting rule reads only that time, so here every read of an order
+# carries the scripted clock at its submit plus `ack_s`. "on": False = a venue that states no time.
+STAMP = {"on": True, "ack_s": 0.0}
+
+
+@pytest.fixture(autouse=True)
+def venue_times(monkeypatch):
+    born = {}
+    submit, order = TX.Venue.submit, TX.Venue.order
+
+    def stamped_submit(self, intent):
+        got = submit(self, intent)
+        clock = vars(self).get("clock")
+        if clock is not None and isinstance(got, dict) and got.get("order_id"):
+            born[(id(self), got["order_id"])] = clock() + STAMP["ack_s"]
+        return got
+
+    def stamped_order(self, oid):
+        r = order(self, oid)
+        at = born.get((id(self), oid))
+        if STAMP["on"] and at is not None:
+            r["insertTime"] = dt.datetime.fromtimestamp(at, dt.timezone.utc).isoformat()
+        return r
+
+    monkeypatch.setattr(TX.Venue, "submit", stamped_submit)
+    monkeypatch.setattr(TX.Venue, "order", stamped_order)
+    monkeypatch.setitem(STAMP, "on", True)
+    monkeypatch.setitem(STAMP, "ack_s", 0.0)
 
 # Window -> [(seconds, UP bid, UP ask)] as the lane's step trace recorded them.
 QUOTES = {
@@ -113,12 +144,17 @@ def replay(tmp_path, settings, path, *, extra=None, touch=True, script=None, rer
            case=None, name="simple", grant=None):
     """One window of the production Session on `path` with the selector on.
 
+    `touch`: the SCRIPTED fill rule. True: a resting bid fills when its side's
+    ask is at or under its price at a step; "through": only when the ask is
+    at least one tick under its price; False: only `script` fills.
     `script`: {step seconds: [(side, cumulative filled quantity)]} applied to
     the resting maker bid of that side when that step's book is read.
     `reread`: {step seconds: (bid, ask)} seen by that step's in-step re-reads.
-    `case`: "cancel_unconfirmed" / "cancel_race" (first maker cancel),
-    "lost_ack" (first completion bid), "restart" (new executor on the same
-    ledger before the step at or after 100 s).
+    `case`: "cancel_unconfirmed" / "cancel_race" / "cancel_partial" (first
+    maker cancel: never confirmed / the order fills in full / 0.20 of it
+    fills, as the cancel arrives), "lost_ack" (third maker order), "restart"
+    (new executor on the same ledger before the step at or after 100 s).
+    A row of `path` may carry (bid size, ask size, stream age in seconds) after its quote.
     `grant`: seconds into the window from which the standing envelope grants
     the taker order of the opening recovery (None: from the start, as the
     profile has it; False: never)."""
@@ -127,7 +163,7 @@ def replay(tmp_path, settings, path, *, extra=None, touch=True, script=None, rer
     env = {k: v for k, v in env.items() if v is not None}
     rows = rows_of(path)
     state = {"in_step": False, "first_cancel": None, "acks": 0, "restarted": False}
-    log = []
+    log, cancels = [], []
 
     def record(t):
         return next((r for r in reversed(rows) if r[0] <= t + 1e-5), rows[0])
@@ -152,12 +188,17 @@ def replay(tmp_path, settings, path, *, extra=None, touch=True, script=None, rer
             return dict(depth0(slug), bid_shares=row[3], ask_shares=row[4], stream_age_s=row[5])
 
         def on_cancel(oid, market_slug=None):
-            if v.by_oid[oid]["post_only"] and state["first_cancel"] is None:
+            o = v.by_oid[oid]
+            cancels.append((record(now())[0], list(v.by_oid).index(oid), o["side"], str(o["price"]),
+                            bool(o["post_only"])))
+            if o["post_only"] and state["first_cancel"] is None:
                 state["first_cancel"] = oid
                 if case == "cancel_unconfirmed":
                     v.lag[oid] = 10 ** 6
                 if case == "cancel_race":
                     v.fill_on_cancel.add(oid)
+                if case == "cancel_partial":
+                    v.fill(oid, D(".20"))                      # scripted: lands as the cancel arrives
             return cancel(oid, market_slug)
 
         def snapshot(slug):
@@ -170,7 +211,8 @@ def replay(tmp_path, settings, path, *, extra=None, touch=True, script=None, rer
                     if o["side"] == side and D(v.cum[oid]) < D(cum):
                         v.fill(oid, D(cum))                    # scripted
                 side_ask = ask if o["side"] == "UP" else 1 - bid
-                if touch and oid not in v.full and side_ask <= D(str(o["price"])):
+                through = SRM.TICK if touch == "through" else 0
+                if touch and oid not in v.full and side_ask <= D(str(o["price"])) - through:
                     v.fill(oid)                                # scripted: the touch rule
             return book(now())
 
@@ -185,6 +227,9 @@ def replay(tmp_path, settings, path, *, extra=None, touch=True, script=None, rer
             if case == "restart" and not state["restarted"] and now() >= 100:
                 state["restarted"] = True
                 restart()
+            before = sorted((r["side"], str(r["price"])) for r in s.ex._ledger["orders"].values()
+                            if r.get("state") in X.OPEN and not r.get("cancel_requested")
+                            and r.get("post_only") is True)
             state["in_step"] = True
             try:
                 rep = step(**kw)
@@ -193,7 +238,8 @@ def replay(tmp_path, settings, path, *, extra=None, touch=True, script=None, rer
             open_rows = [r for r in s.ex._ledger["orders"].values() if r.get("state") in X.OPEN]
             ww = dict(rep.get("winwin") or {})
             log.append({
-                "t": record(now())[0], "winwin": ww, "simple": ww.get(SRM.KEY),
+                "t": record(now())[0], "at": round(now(), 2), "book": record(now())[1:3], "before": before,
+                "winwin": ww, "simple": ww.get(SRM.KEY),
                 "recovery": ((rep.get("maker_hybrid") or {}).get("fallback") or {}).get("outcome"),
                 "refused": [str(r.get("reason")) for r in rep.get("refused") or ()],
                 "resting": sorted((r["side"], str(r["price"]), str(D(r["qty"]) - D(r["filled_qty"])),
@@ -245,7 +291,7 @@ def replay(tmp_path, settings, path, *, extra=None, touch=True, script=None, rer
 
     out = A.run_scenario(env, name, book, conservative=D(".7604"), venue=D("20.7"),
                          workdir=str(tmp_path), prepare=prepare, post_submit=arrival, inspect=inspect)
-    out["log"] = log
+    out["log"], out["cancels"] = log, cancels
     return out
 
 
@@ -254,6 +300,7 @@ def replay(tmp_path, settings, path, *, extra=None, touch=True, script=None, rer
 LEGACY_KEYS = ("cheap_ladder", "profit_keep", "open_keep_partial", "patient_kept", "keep_valid_resting",
                "keep_valid_resting_error", "reprice_suppressed", "opening_queue", "prepair_coverage")
 KINDS = {"OPEN_2S", "ACCUM_2S", "COMPLEMENT", "LADDER_RUNG"}
+RULES = {"R1_OPEN", "R1_HOLD", "R2_COMPLETE", "R2_KEEP", "R3_RUNG", "R3_HOLD", "HOLD_OTHER_ORDER"}
 
 
 def payoff(out):
@@ -284,15 +331,47 @@ def check(out, halted=None):
             continue
         traces.append(tr)
         assert tr["on"] is True
+        was = {r[0]: D(r[1]) for r in st["before"]}
+        book = {"UP": D(st["book"][0]), "DOWN": 1 - D(st["book"][1])}
         for leg in tr["legs"]:
-            assert leg["rule"] in ("R1_OPEN", "R1_HOLD", "R2_COMPLETE", "R2_KEEP", "R3_RUNG", "R3_HOLD",
-                                   "HOLD_OTHER_ORDER")
-            if leg["rule"] in ("R2_COMPLETE", "R2_KEEP"):          # per lot, never above break-even
+            assert leg["rule"] in RULES and leg["action"] in ("NEW", "KEPT", "REPLACEMENT")
+            if leg["rule"].startswith("R2_"):                      # per lot, never above break-even
                 top = SRM.COMPLETE_PAIR_MAX if leg["rule"] == "R2_COMPLETE" else SRM.OPEN_PAIR_MAX
                 assert D(leg["price"]) + D(tr["u_min"]) <= top, (st["t"], leg, tr["u_min"])
-        if tr["legs"] and tr["legs"][0]["rule"] == "R1_OPEN":
+            # THE PRICE RULE, on every step of every replay: an order that is not already resting at
+            # that price is exactly one tick under the bid of its side on this step's book
+            if leg["action"] == "KEPT":
+                assert was.get(leg["side"]) == D(leg["price"]), (st["t"], leg, st["before"])
+            else:
+                assert D(leg["price"]) == book[leg["side"]] - SRM.TICK and leg["behind_ticks"] == 1, (st["t"], leg)
+        # THE DISTANCE BOUND: a resting order further behind its bid than BEHIND_TICKS stays only for a
+        # named reason; one confirmed resting for REST_S is never wanted again at its price
+        for r in tr["resting"]:
+            assert r["verdict"] in ("INSIDE", "OUTSIDE", "WITHIN_REST", "UNCONFIRMED", "BOOK_STALE",
+                                    "CANCEL_IN_FLIGHT")
+            if r["verdict"] in ("CANCEL_IN_FLIGHT", "BOOK_STALE"):
+                assert r["verdict"] != "BOOK_STALE" or (r["behind_ticks"] is None and r["then"] == "KEPT")
+                continue
+            assert r["behind_ticks"] == int((book[r["side"]] - D(r["price"])) / SRM.TICK), (st["t"], r)
+            assert (r["behind_ticks"] <= SRM.BEHIND_TICKS) == (r["verdict"] == "INSIDE")
+            if r["verdict"] == "OUTSIDE":
+                assert r["rested_s"] >= SRM.REST_S and r["then"] in ("REPLACED", "WITHDRAWN"), (st["t"], r)
+            if r["verdict"] == "WITHIN_REST":
+                assert r["rested_s"] < SRM.REST_S
+            if r["verdict"] == "UNCONFIRMED":
+                assert r["rested_s"] is None
+        if len(tr["legs"]) == 2 and tr["legs"][0]["kind"] in ("OPEN_2S", "ACCUM_2S"):
             a, b = tr["legs"]
             assert D(a["price"]) + D(b["price"]) <= SRM.OPEN_PAIR_MAX and a["qty"] == b["qty"]
+    # every maker order the venue was SENT: exactly one tick under the bid of its side on its step's book
+    books = {st["t"]: st["book"] for st in out["log"]}
+    for o in out["orders"]:
+        if o["post_only"]:
+            up_bid, up_ask = books[o["t"]]
+            assert D(str(o["price"])) == (D(up_bid) if o["side"] == "UP" else 1 - D(up_ask)) - SRM.TICK, o
+    nth = [c[1] for c in out["cancels"]]                           # the venue's count of our orders
+    assert len(nth) == len(set(nth)) or any(r["state"] not in ("CANCELLED", "FILLED") for r in out["rows"]), (
+        "an order was sent two cancels", out["cancels"])
     makers = [(r["side"], D(r["filled_qty"]), D(r["filled_qty"]) * D(r["price"])) for r in out["rows"]
               if r.get("post_only") is True and D(r["filled_qty"]) > 0]
     if all(o["post_only"] for o in out["orders"]):                 # maker-only window: every pair <= 1.00
@@ -311,20 +390,34 @@ def rules(traces):
 # ------------------------------------------------------------------------------ 01:40Z
 
 AS_LIVE = dict(touch=False, script={77.69: [("DOWN", ".50")]})    # 01:40Z: only the DOWN leg fills
-KEPT_UP = ("UP", "0.36", "0.50", False, True)                     # resting, no cancel asked, post-only
+#: the same window with the UP leg resting where the earlier lane had it (0.31): UP bid 0.32 at the opening
+LEG_31 = [(73.59, ".32", ".38")] + [r[:3] for r in T.TRACE[1:]]
+GONE = {"R2": "ABOVE_COMPLETION_CAP", "R3": "OPENING_RECOVERY_OPEN"}    # no bid rests, no rung beside the recovery
 
 
 def leg_view(st):
     return [(x["side"], x["price"], x["qty"], x["rule"]) for x in st["simple"]["legs"]]
 
 
+def resting_view(st):
+    return [(x["side"], x["price"], x["behind_ticks"], x["verdict"], x["then"]) for x in st["simple"]["resting"]]
+
+
+def cancel_view(out):
+    return [(t, side, px, "maker" if post_only else "taker") for t, _nth, side, px, post_only in out["cancels"]]
+
+
 @pytest.mark.parametrize("switches", [{}, {T.F: "ON"}, {T.Z: "ON"}, {T.F: "ON", T.Z: "ON"}])
 def test_0140_as_live_fills(tmp_path, settings, switches):
-    """SCRIPTED as-live: only the first DOWN leg fills (77.69 s); the taker order does not fill, as live.
-    The live window settled (-0.31, +0.19) on DOWN 0.50 @ 0.62 alone; here the opening leg rests one
-    tick lower (0.61), so the same scripted fill settles half a cent better each way. The UP leg stays
-    where it was sent (0.36): the only thing that withdraws it is the existing recovery, for its one
-    taker order. After that the policy bids the completion again at 0.99 less the lot (0.38)."""
+    """SCRIPTED as-live, on the recovery's own harness: only the first DOWN leg fills (77.69 s); the taker
+    order does not fill, as live. The live window settled (-0.31, +0.19) on DOWN 0.50 @ 0.62 alone; here
+    the opening leg rests one tick lower (0.61), so the same scripted fill settles half a cent better.
+
+    At the first step after the fill the UP leg (0.36) is 12 ticks under a 0.48 bid and 0.47 does not
+    complete a 0.61 lot at 0.99: the POLICY withdraws it, and no UP bid rests while the UP bid is above
+    0.39. The existing recovery still sees the stranded opening: it waits its own time, has nothing of
+    ours to withdraw, and sends its one taker order under its own caps (it never reports the opening
+    gone, and never waits on a cancel)."""
     out = T.exercise(tmp_path, settings, extra=dict(switches, **ON))
     takers, pay, fb = T.summary(out)                              # every existing recovery cap, unchanged
     orders = sent(out)
@@ -332,112 +425,183 @@ def test_0140_as_live_fills(tmp_path, settings, switches):
                                   (73.59, "UP", D(".36"), D(".50"), "maker")]
     assert pay == (D("-.305"), D(".195")) == (T.ALONE[0] + D(".005"), T.ALONE[1] + D(".005"))
     assert LIVE_0140 == T.ALONE
-    assert len(orders) == 7 and len(takers) == 1                  # 6 maker bids, 1 recovery order
+    assert len(orders) == 6 and len(takers) == 1                  # 5 maker bids, 1 recovery order
     filled = [(r["side"], D(r["price"]), D(r["filled_qty"])) for r in out["rows"] if D(r["filled_qty"]) > 0]
     assert filled == [("DOWN", D(".61"), D(".50"))]               # kept to a fill: 1; every other: cancelled
     assert all(r["state"] == "CANCELLED" for r in out["rows"] if D(r["filled_qty"]) == 0)
-    fresh = T.F in switches
-    withdrawn = min(t for t, f in fb.items() if f.get("outcome") == "CANCEL_PENDING")
-    assert withdrawn == 142.74                                    # the recovery, not the policy
-    assert [fb[t].get("outcome").split(":")[0] for t in sorted(fb) if 77.69 <= t < withdrawn] == (
+    outcome = {t: str(fb[t].get("outcome")) for t in sorted(fb)}
+    assert [outcome[t].split(":")[0] for t in sorted(outcome) if 77.69 <= t < 142.74] == (
         ["WAITING_MAKER"] * 4 + ["NO_CROSS"] * 5)
-    assert [o for o in orders if o[4] == "taker"] == [
-        (147.43, "UP", D(".39") if fresh else D(".33"), D(".50"), "taker")]
+    assert not [o for t, o in outcome.items() if t > 73.59 and o.startswith(("NO_OPENING", "FLAT", "CANCEL_PENDING"))]
+    assert outcome[142.74] == "NONE" and outcome[146.03] == "HANDED_OVER:RETRIES_EXHAUSTED"
+    assert [o for o in orders if o[4] == "taker"] == [(142.74, "UP", D(".35"), D(".50"), "taker")]
     ups = [o for o in orders if o[1] == "UP" and o[4] == "maker"]
-    assert ups == [(73.59, "UP", D(".36"), D(".50"), "maker"),    # one order until the recovery withdrew it
-                   (147.43 if fresh else 169.11, "UP", D(".38"), D(".50"), "maker")]
+    assert ups == [(73.59, "UP", D(".36"), D(".50"), "maker"),    # nothing between the two: no deeper bid
+                   (142.74, "UP", D(".33"), D(".50"), "maker")]   # one tick under a 0.34 bid
     assert all(D(".61") + o[2] <= SRM.COMPLETE_PAIR_MAX for o in ups)
+    stamped = sorted((r["side"], str(r["price"]), r["state"]) for r in out["rows"] if r.get("open_pair"))
+    assert stamped == [("DOWN", "0.61", "FILLED"), ("UP", "0.36", "CANCELLED")]   # what the recovery reads
     rungs = [o for o in orders if o[1] == "DOWN" and o[0] > 100]
-    assert rungs == [(183.61, "DOWN", D(".43"), D(".22"), "maker"), (196.14, "DOWN", D(".33"), D(".28"), "maker"),
-                     (209.33, "DOWN", D(".39"), D(".24"), "maker")]
+    assert rungs == [(183.61, "DOWN", D(".43"), D(".22"), "maker"), (209.33, "DOWN", D(".39"), D(".24"), "maker")]
     assert all(D(".305") + o[2] * o[3] <= D(".40") and o[2] <= D(".61") - SRM.LADDER_STEP for o in rungs)
-    # no rung before the recovery handed the window over
-    handed = min(t for t, f in fb.items() if str(f.get("outcome")).startswith("HANDED_OVER:"))
-    assert handed == 161.53 and fb[handed]["outcome"] == "HANDED_OVER:RETRIES_EXHAUSTED"
-    assert all(o[0] > handed for o in rungs)
+    handed = min(t for t, o in outcome.items() if o.startswith("HANDED_OVER:"))
+    assert handed == 146.03 and all(o[0] > handed for o in rungs)  # no rung before the hand-over
     assert D(out["peak_worst_case_loss_usd"]) <= D(".40")
 
 
 def test_0140_quotes_with_touch_fills(tmp_path, settings):
-    """SCRIPTED touch rule on the same 01:40Z quotes: DOWN 0.61 at 77.69 s, then the ORIGINAL UP 0.36
-    when the recorded UP ask reaches it (142.74 s). A quote that was touchable is not a fill the lane
-    had."""
+    """SCRIPTED touch rule on the same 01:40Z quotes: DOWN 0.61 at 77.69 s. The UP leg is withdrawn at
+    that step (12 ticks behind), so when the recorded UP ask comes down to 0.35 (142.74 s) no bid of
+    ours is there for it to reach. The existing recovery crosses instead, inside its caps, and the pair
+    costs 0.96 and the taker fee. A quote that was touchable is not a fill the lane had."""
     out = replay(tmp_path, settings, T.TRACE, reread=T.MOVED)
     traces = check(out)
     assert sorted(sent(out)) == [
-        (73.59, "DOWN", D(".61"), D(".50"), "maker"), (73.59, "UP", D(".36"), D(".50"), "maker")]
+        (73.59, "DOWN", D(".61"), D(".50"), "maker"), (73.59, "UP", D(".36"), D(".50"), "maker"),
+        (142.74, "UP", D(".35"), D(".50"), "taker")]
     by_t = {st["t"]: st for st in out["log"]}
     assert by_t[73.59]["winwin"]["placed_kinds"] == ["OPEN_2S", "OPEN_2S"]
-    # the UP leg: never cancelled, never re-priced, kept step after step until it fills
-    assert not any(st["winwin"].get("cancelled") for st in out["log"])
-    assert all("requote" not in st["simple"] for st in out["log"])
-    waiting = [st for st in out["log"] if 77.69 <= st["t"] <= 136.12]
-    assert len(waiting) == 9
-    assert all(st["resting"] == [KEPT_UP] and leg_view(st) == [("UP", "0.36", "0.50", "R2_KEEP")] for st in waiting)
-    assert by_t[142.74]["resting"] == []
-    rows = [(r["side"], D(r["price"]), D(r["filled_qty"]), r["state"]) for r in out["rows"]]
-    assert sorted(rows) == [("DOWN", D(".61"), D(".50"), "FILLED"), ("UP", D(".36"), D(".50"), "FILLED")]
-    held = SRM.lots([(side, q, q * px) for side, px, q, _ in rows])
-    assert held["pairs"] == [{"qty": D(".50"), "cost": D(".97")}] and held["open"] == []
-    assert payoff(out) == (D(".015"), D(".015"))                  # 0.50 x (1 - 0.97), either way
+    assert resting_view(by_t[77.69]) == [("UP", "0.36", 12, "OUTSIDE", "WITHDRAWN")]
+    assert by_t[77.69]["simple"]["why"] == {"R2": "WITHDRAWN:ABOVE_COMPLETION_CAP", "R3": "OPENING_RECOVERY_OPEN"}
+    assert cancel_view(out) == [(77.69, "UP", "0.36", "maker")]   # the one cancel of the window
+    waiting = [st for st in out["log"] if 84.74 <= st["t"] <= 136.12]
+    assert len(waiting) == 8                                      # UP bid 0.47 to 0.54: 0.39 or less never
+    assert all(st["resting"] == [] and leg_view(st) == [] and st["simple"]["why"] == GONE for st in waiting)
+    assert by_t[142.74]["recovery"] == "FILLED" and by_t[146.03]["recovery"] == "HANDED_OVER:OPENING_COMPLETE"
+    rows = [(r["side"], D(r["price"]), D(r["filled_qty"]), r["state"], r.get("post_only") is True)
+            for r in out["rows"]]
+    assert sorted(rows) == [("DOWN", D(".61"), D(".50"), "FILLED", True), ("UP", D(".35"), D(".50"), "FILLED", False),
+                            ("UP", D(".36"), D("0"), "CANCELLED", True)]
+    assert payoff(out) == (D(".01"), D(".01"))                    # 0.50 x (1 - 0.96), less the taker fee
     assert "R3_RUNG" not in rules(traces) and "R2_COMPLETE" not in rules(traces)
-    # after the pair the unchanged 0.5 retention keeps 0.0075: a 0.01 pair is proposed each step and
-    # the venue-minimum check refuses it. Nothing else is sent.
+    # after the pair the unchanged 0.5 retention keeps half of +0.01: no pair fits, nothing is sent
     later = [st for st in out["log"] if 142.74 <= st["t"] < 210]
-    assert later and all([x[2] for x in leg_view(st)] == ["0.01", "0.01"] for st in later)
-    assert all(st["refused"] == ["VENUE_CONSTRAINTS_UNVERIFIED"] for st in later)
+    assert later and all(leg_view(st) == [] and st["simple"]["why"] == {"R1": "LIMIT:RETENTION"} for st in later)
 
 
-def test_0140_the_second_leg_is_left_alone_until_the_recovery_withdraws_it(tmp_path, settings):
-    """The as-live script on this file's harness, step by step. After the DOWN fill the UP leg's pair
-    cost is 0.97: the policy neither cancels nor re-prices it. The existing recovery withdraws it at
-    142.74 s and sends its one taker order, which does not fill in this script."""
+def test_0140_the_second_leg_goes_at_the_bound_and_the_recovery_still_acts(tmp_path, settings):
+    """The as-live script on this file's harness, step by step."""
     out = replay(tmp_path, settings, T.TRACE, reread=T.MOVED, **AS_LIVE)
     traces = check(out)
     assert payoff(out) == (D("-.305"), D(".195"))
     steps, orders = out["log"], sent(out)
     by_t = {st["t"]: st for st in steps}
-    waiting = [st for st in steps if 77.69 <= st["t"] < 142]
-    assert len(waiting) == 9
-    for st in waiting:
-        assert st["resting"] == [KEPT_UP] and leg_view(st) == [("UP", "0.36", "0.50", "R2_KEEP")]
-        assert not st["winwin"].get("cancelled") and not st["winwin"].get("placed_kinds")
-        assert "requote" not in st["simple"] and st["simple"]["why"] == {"R3": "OPENING_RECOVERY_OPEN"}
-        assert st["recovery"].startswith(("WAITING_MAKER", "NO_CROSS:"))
-    assert not [o for o in orders if 73.59 < o[0] < 142]          # nothing sent while it waited
-    # the recovery's step: its withdrawal, its taker order, and only then a new completion bid
-    assert sum(len(st["winwin"].get("cancelled") or ()) for st in steps if st["t"] <= 146.03) == 0
+    # 77.69 s: the DOWN leg has filled; UP 0.36 has rested 4.1 s and is 12 ticks behind
+    assert resting_view(by_t[77.69]) == [("UP", "0.36", 12, "OUTSIDE", "WITHDRAWN")]
+    assert by_t[77.69]["simple"]["resting"][0]["rested_s"] == 4.1
+    assert len(by_t[77.69]["winwin"]["cancelled"]) == 1 and not by_t[77.69]["winwin"].get("placed_kinds")
+    assert by_t[77.69]["recovery"] == "WAITING_MAKER"             # the recovery knows the opening
     first = next(r for r in out["rows"] if r["side"] == "UP" and D(r["price"]) == D(".36"))
-    assert first["state"] == "CANCELLED" and D(first["filled_qty"]) == 0 and first["cancel_requested"]
+    assert first["state"] == "CANCELLED" and D(first["filled_qty"]) == 0 and first["open_pair"]
+    # until 136.12 s: nothing of ours rests, nothing is sent, the recovery keeps its own time
+    waiting = [st for st in steps if 84.74 <= st["t"] < 142]
+    assert len(waiting) == 8
+    for st in waiting:
+        assert st["resting"] == [] and leg_view(st) == [] and st["simple"]["why"] == GONE
+        assert not st["winwin"].get("cancelled") and not st["winwin"].get("placed_kinds")
+        assert st["recovery"].startswith(("WAITING_MAKER", "NO_CROSS:"))
+    assert not [o for o in orders if 73.59 < o[0] < 142]
+    # 142.74 s: the recovery's one taker order (nothing to withdraw first), then the policy's bid, one
+    # tick under the 0.34 bid; the taker order does not fill in this script
     assert [o for o in orders if o[4] == "taker"] == [(142.74, "UP", D(".35"), D(".50"), "taker")]
     assert by_t[142.74]["recovery"] == "NONE" and by_t[146.03]["recovery"] == "HANDED_OVER:RETRIES_EXHAUSTED"
-    assert leg_view(by_t[142.74]) == [("UP", "0.34", "0.50", "R2_COMPLETE")]    # one tick under the ask
-    assert (142.74, "UP", D(".34"), D(".50"), "maker") in orders
-    # rungs only after the hand-over
-    first_rung = next(st["t"] for st in steps if any(x["rule"] == "R3_RUNG" for x in st["simple"]["legs"]))
-    assert first_rung == 161.53 and by_t[161.53]["refused"] == ["PRESEND_BOOK_STALE"]
+    assert leg_view(by_t[142.74]) == [("UP", "0.33", "0.50", "R2_COMPLETE")]
+    assert (142.74, "UP", D(".33"), D(".50"), "maker") in orders
+    # every cancel of the window, in order: each order once; the UP leg's by the policy, never again
+    assert cancel_view(out) == [
+        (77.69, "UP", "0.36", "maker"), (142.74, "UP", "0.35", "taker"), (161.53, "UP", "0.33", "maker"),
+        (203.16, "DOWN", "0.43", "maker"), (215.66, "DOWN", "0.39", "maker")]
+    # the bid falls through the 0.33 bid (146.03 s): it stays. 12 ticks above it (161.53 s): it goes
+    assert resting_view(by_t[146.03]) == [("UP", "0.33", -1, "INSIDE", "KEPT")]
+    assert resting_view(by_t[161.53]) == [("UP", "0.33", 12, "OUTSIDE", "WITHDRAWN")]
+    assert leg_view(by_t[161.53]) == [("DOWN", "0.53", "0.17", "R3_RUNG")]      # wanted; a cancelling step sends nothing
+    assert not by_t[161.53]["winwin"].get("placed_kinds")
+    # rungs only after the hand-over, each one tick under the DOWN bid of its step
     assert [o for o in orders if o[1] == "DOWN" and o[0] > 100] == [
-        (183.61, "DOWN", D(".43"), D(".22"), "maker"), (196.14, "DOWN", D(".33"), D(".28"), "maker"),
-        (209.33, "DOWN", D(".39"), D(".24"), "maker")]
+        (183.61, "DOWN", D(".43"), D(".22"), "maker"), (209.33, "DOWN", D(".39"), D(".24"), "maker")]
+    assert [resting_view(by_t[t]) for t in (189.93, 196.14, 203.16)] == [
+        [("DOWN", "0.43", -3, "INSIDE", "KEPT")], [("DOWN", "0.43", -9, "INSIDE", "KEPT")],
+        [("DOWN", "0.43", 3, "OUTSIDE", "REPLACED")]]
     got = rules(traces)
-    assert got["R1_OPEN"] == 2 and got["R2_COMPLETE"] == 1 and got["R2_KEEP"] >= 20 and got["R3_RUNG"] == 4
+    assert (got["R1_OPEN"], got["R2_COMPLETE"], got["R2_KEEP"], got["R3_RUNG"], got["R3_HOLD"]) == (2, 1, 1, 4, 2)
+
+
+@pytest.mark.parametrize("ack_s,at,bid", [(0.0, 77.69, ".48"), (1.79, 84.74, ".51")])
+@pytest.mark.parametrize("leg", [".36", ".31"])
+def test_0140_shapes_036_and_031_against_the_bid(tmp_path, settings, leg, ack_s, at, bid):
+    """The 01:40Z shape: DOWN 0.61 filled, the UP leg at 0.36 (this mode) or 0.31 (the earlier lane's
+    price) against a bid of 0.48 and then 0.51. Confirmed at once it goes at 77.69 s (12 / 17 ticks
+    under 0.48); confirmed 1.79 s after the send (the median the lane measured) it has rested 2.31 s
+    there and goes at 84.74 s (15 / 20 ticks under 0.51). No UP bid is sent while bid - TICK is above
+    0.38, and the existing recovery sends the same one order either way."""
+    STAMP["ack_s"] = ack_s
+    out = replay(tmp_path, settings, T.TRACE if leg == ".36" else LEG_31, reread=T.MOVED, **AS_LIVE)
+    check(out)
+    by_t = {st["t"]: st for st in out["log"]}
+    ticks = int((D(bid) - D(leg)) / SRM.TICK)
+    assert ticks == {(".36", ".48"): 12, (".31", ".48"): 17, (".36", ".51"): 15, (".31", ".51"): 20}[leg, bid]
+    assert resting_view(by_t[at]) == [("UP", "0" + leg, ticks, "OUTSIDE", "WITHDRAWN")]
+    assert by_t[at]["simple"]["why"]["R2"] == "WITHDRAWN:ABOVE_COMPLETION_CAP"
+    if at > 77.69:
+        assert resting_view(by_t[77.69]) == [("UP", "0" + leg, int((D(".48") - D(leg)) / SRM.TICK), "WITHIN_REST", "KEPT")]
+        assert by_t[77.69]["simple"]["resting"][0]["rested_s"] == 2.31
+    assert cancel_view(out)[0] == (at, "UP", "0" + leg, "maker")
+    ups = [o for o in sent(out) if o[1] == "UP"]
+    assert ups == [(73.59, "UP", D(leg), D(".50"), "maker"), (142.74, "UP", D(".35"), D(".50"), "taker"),
+                   (142.74, "UP", D(".33"), D(".50"), "maker")]
+    assert all(st["resting"] == [] and st["simple"]["why"] == GONE for st in out["log"] if at < st["t"] < 142)
+    assert payoff(out) == (D("-.305"), D(".195"))
 
 
 def test_without_the_taker_grant_no_rung_while_one_sided(tmp_path, settings):
     """The standing envelope does not grant the recovery's taker order. A refused recovery still counts
     as open (a grant can appear later in the window, and the recovery would then cross for the opening
-    against whatever lots exist), so rule 3 waits. Same as-live script: no taker order, the UP leg rests
-    all window, no rung while the recovery reports the missing grant."""
+    against whatever lots exist), so rule 3 waits. Same as-live script. Stated as it is: the UP leg is
+    withdrawn at the bound, the recovery cannot act, and nothing bids for the UP side until its bid
+    comes back to 0.39 or less (142.74 s)."""
     out = replay(tmp_path, settings, T.TRACE, reread=T.MOVED, grant=False, **AS_LIVE)
     check(out)
     steps, orders = out["log"], sent(out)
-    assert {st["recovery"] for st in steps if st["t"] < 190} == {"REFUSED:ENVELOPE_NO_TAKER_GRANT"}
-    assert all(o[4] == "maker" for o in orders)
-    assert all(KEPT_UP in st["resting"] for st in steps[1:])      # never withdrawn, never re-priced
-    assert [o for o in orders if o[1] == "UP"] == [(73.59, "UP", D(".36"), D(".50"), "maker")]
-    waiting = [st for st in steps if st["recovery"] == "REFUSED:ENVELOPE_NO_TAKER_GRANT"]
-    assert waiting and all(not any(x["rule"] == "R3_RUNG" for x in st["simple"]["legs"]) for st in waiting)
-    assert not [o for o in orders if o[1] == "DOWN" and 74 < o[0] < 190]
+    assert {st["recovery"] for st in steps} == {"REFUSED:ENVELOPE_NO_TAKER_GRANT"}
+    assert sorted(orders) == [(73.59, "DOWN", D(".61"), D(".50"), "maker"), (73.59, "UP", D(".36"), D(".50"), "maker"),
+                              (142.74, "UP", D(".33"), D(".50"), "maker")]
+    assert cancel_view(out) == [(77.69, "UP", "0.36", "maker"), (161.53, "UP", "0.33", "maker")]
+    assert all(st["resting"] == [] for st in steps if 77.69 <= st["t"] < 142 or st["t"] >= 161.53)
+    assert not any(x["rule"] == "R3_RUNG" for st in steps for x in st["simple"]["legs"])
+    assert {st["simple"]["why"].get("R3") for st in steps[1:] if st["t"] < 210} == {"OPENING_RECOVERY_OPEN"}
+
+
+# ------------------------------------------------------------------------------ the other campaign windows
+
+#: settlement payoffs (if UP, if DOWN) of each selector-on replay under the SCRIPTED touch rule.
+#: Not results: the live lane's own fills in these windows were different orders at different prices.
+SCRIPTED = {
+    "0100": (".0396", "-.0104"), "0105": ("-.2450", ".2550"), "0110": (".0150", ".0150"),
+    "0115": ("-.1923", ".3777"), "0120": ("-.0035", "-.0035"), "0130": (".0100", ".0100"),
+    "0135": (".0586", "-.0714"), "0140": (".0050", ".0050"), "0145": (".2000", ".2000"),
+    "0150": (".2050", "-.2950"), "0155": ("-.2200", ".2800")}
+#: windows whose opening is still one-sided at the end of the replay (no completion ever filled)
+ONE_SIDED = {"0105", "0150", "0155"}
+
+
+@pytest.mark.parametrize("window", sorted(QUOTES))
+def test_campaign_window_quotes(tmp_path, settings, window):
+    """Each 01:00Z campaign window's step quotes through the controller (SCRIPTED touch fills)."""
+    out = replay(tmp_path, settings, QUOTES[window])
+    traces = check(out)
+    t0, bid, ask_ = QUOTES[window][0]
+    first = sent(out)[:2]
+    assert sorted(first) == sorted([(t0, "UP", D(bid) - D(".01"), D(".50"), "maker"),
+                                    (t0, "DOWN", 1 - D(ask_) - D(".01"), D(".50"), "maker")])
+    assert payoff(out) == tuple(map(D, SCRIPTED[window]))
+    assert rules(traces)["R1_OPEN"] >= 2
+    fills = [(r["side"], D(r["filled_qty"]), D(r["filled_qty"]) * D(r["price"])) for r in out["rows"]
+             if D(r["filled_qty"]) > 0]
+    assert ({s for s, _q, _c in fills} != {"UP", "DOWN"}) == (window in ONE_SIDED)
+    # in every window the opening's second leg was outside the bound at the step that saw the first filled
+    one_sided = next(st for st in out["log"] if st["simple"].get("heavy") is not None)
+    assert [(r["verdict"], r["then"] in ("WITHDRAWN", "REPLACED")) for r in one_sided["simple"]["resting"]] == [
+        ("OUTSIDE", True)]
 
 
 def test_0135_never_bids_a_pair_above_break_even(tmp_path, settings):
@@ -449,67 +613,245 @@ def test_0135_never_bids_a_pair_above_break_even(tmp_path, settings):
     check(out)
     assert sorted(sent(out)) == [
         (5.3, "DOWN", D(".65"), D(".50"), "maker"), (5.3, "UP", D(".32"), D(".50"), "maker"),
+        (31.9, "DOWN", D(".65"), D(".50"), "maker"),
         (84.6, "DOWN", D(".69"), D(".07"), "maker"), (84.6, "DOWN", D(".72"), D(".50"), "taker"),
-        (84.6, "UP", D(".27"), D(".07"), "maker"), (93.0, "UP", D(".17"), D(".18"), "maker"),
+        (84.6, "UP", D(".27"), D(".07"), "maker"), (112.4, "DOWN", D(".64"), D(".07"), "maker"),
         (115.9, "DOWN", D(".58"), D(".08"), "maker"), (115.9, "UP", D(".39"), D(".08"), "maker"),
-        (128.7, "UP", D(".33"), D(".05"), "maker"), (147.5, "DOWN", D(".66"), D(".05"), "maker"),
-        (175.9, "DOWN", D(".57"), D(".08"), "maker"), (181.6, "UP", D(".27"), D(".07"), "maker"),
-        (202.4, "DOWN", D(".72"), D(".07"), "maker")]
-    assert payoff(out) == (D(".0732"), D("-.0768"))
+        (128.7, "UP", D(".33"), D(".05"), "maker"), (175.9, "DOWN", D(".56"), D(".13"), "maker")]
+    assert payoff(out) == (D(".0586"), D("-.0714"))
     by_t = {st["t"]: st for st in out["log"]}
-    # the opening's DOWN leg kept its price (0.65) from the UP fill to the recovery's order
-    assert all(leg_view(by_t[t]) == [("DOWN", "0.65", "0.50", "R2_KEEP")] for t in (19.0, 23.9, 31.9, 47.1, 80.3))
-    # a filled rung (UP 0.05 at 0.33, under the 0.39 lot) moves the completion bid up to the new lot's
-    # price, sized to the new lot; the fill pairs with that lot at 0.99
-    assert leg_view(by_t[128.7]) == [("DOWN", "0.58", "0.08", "R2_KEEP"), ("UP", "0.33", "0.05", "R3_RUNG")]
-    assert by_t[132.8]["simple"]["requote"] == {"side": "DOWN", "from": "0.58", "to": "0.66"}
-    assert leg_view(by_t[132.8]) == [("DOWN", "0.66", "0.05", "R2_COMPLETE")]
-    assert len(by_t[132.8]["winwin"]["cancelled"]) == 1 and by_t[147.5]["winwin"]["placed_kinds"] == ["COMPLEMENT"]
+    # the opening's DOWN leg: 5 ticks under its bid once UP had filled, and 0.69 is above 0.67: gone.
+    # It is bid again, one tick under the bid, when that price is 0.67 or less (31.9 s), and goes again
+    assert resting_view(by_t[19.0]) == [("DOWN", "0.65", 5, "OUTSIDE", "WITHDRAWN")]
+    assert leg_view(by_t[23.9]) == [] and leg_view(by_t[31.9]) == [("DOWN", "0.65", "0.50", "R2_COMPLETE")]
+    assert resting_view(by_t[47.1]) == [("DOWN", "0.65", 4, "OUTSIDE", "WITHDRAWN")]
+    # a completion bid covers every lot its price completes at 0.99: 0.56 against the 0.39 and 0.33 lots
+    assert leg_view(by_t[175.9]) == [("DOWN", "0.56", "0.13", "R2_COMPLETE")]
     makers = [(r["side"], D(r["filled_qty"]), D(r["filled_qty"]) * D(r["price"])) for r in out["rows"]
               if r.get("post_only") is True and D(r["filled_qty"]) > 0]
     held = SRM.lots(makers[1:])                                   # the maker fills after the opening leg
-    assert [(p["qty"], p["cost"]) for p in held["pairs"]] == [(D(".07"), D(".96")), (D(".05"), D(".99"))]
-    assert held["open"] == [(D(".08"), D(".39")), (D(".07"), D(".27"))]
-    late = [st for st in out["log"] if st["t"] >= 210]
-    assert late and all(leg_view(st) == [("DOWN", "0.72", "0.07", "R2_KEEP")] for st in late)   # 0.27 + 0.72
+    assert [(p["qty"], p["cost"]) for p in held["pairs"]] == [(D(".07"), D(".91"))]
+    assert sorted(held["open"]) == [(D(".05"), D(".33")), (D(".08"), D(".39"))]
+    late = [st for st in out["log"] if st["t"] >= 210]            # DOWN bid 0.92 / 0.90: nothing is bid
+    assert late and all(leg_view(st) == [] and st["simple"]["why"]["R2"] == "ABOVE_COMPLETION_CAP" for st in late)
     # the same quotes with the opening leg alone (SCRIPTED: nothing after it fills, the taker order included)
     alone = replay(tmp_path / "alone", settings, QUOTES["0135"], touch=False, script={19.0: [("UP", ".50")]},
                    name="alone")
     check(alone)
     completions = [(st["t"], D(leg["price"])) for st in alone["log"] for leg in st["simple"]["legs"]
                    if leg["rule"].startswith("R2")]
-    assert len(completions) >= 15 and {px for _, px in completions} == {D(".65"), D(".67")}   # <= 0.99 - 0.32
-    assert {px for t, px in completions if t < 84.6} == {D(".65")}             # its own price until withdrawn
-    assert any(t >= 210 for t, _ in completions)                  # still bid in the completion-only phase
-    assert all(o[2] <= D(".67") for o in sent(alone) if o[1] == "DOWN" and o[4] == "maker")
-    # rungs under the lot are bid (and requoted) once the recovery has handed over; none fills here
+    assert {px for _, px in completions} == {D(".65"), D(".64"), D(".62"), D(".58"), D(".56")}   # <= 0.99 - 0.32
+    assert not [t for t, _ in completions if t >= 210]            # the DOWN bid is 0.92 by then
+    downs = [o for o in sent(alone) if o[1] == "DOWN" and o[4] == "maker"]
+    assert len(downs) == 5 and all(o[2] <= D(".67") for o in downs)
+    # rungs under the lot are bid (and replaced) once the recovery has handed over; none fills here
     assert [o for o in sent(alone) if o[1] == "UP" and o[0] > 90][0][:3] == (93.0, "UP", D(".17"))
 
 
 def test_0115_cycles_and_stops_at_the_existing_limits(tmp_path, settings):
-    """01:15Z quotes, SCRIPTED touch fills: two rungs fill and are completed under 0.99. The second rung
-    is sized (0.06) so that the opening lot's completion still fits the gross limit: the last
-    completion bid is for the whole 0.50 lot."""
+    """01:15Z quotes, SCRIPTED touch fills: a rung fills and is completed at 0.87; a second rung fills
+    and its completion bid goes when the bid runs away from it. No further rung: the room the open
+    lots' completions need is kept."""
     out = replay(tmp_path, settings, QUOTES["0115"])
     traces = check(out)
     fills = [(r["side"], D(r["price"]), D(r["filled_qty"])) for r in out["rows"] if D(r["filled_qty"]) > 0]
-    assert fills == [("DOWN", D(".43"), D(".50")), ("DOWN", D(".23"), D(".50")), ("UP", D(".65"), D(".50")),
-                     ("DOWN", D(".37"), D(".06")), ("UP", D(".62"), D(".06"))]
+    assert fills == [("DOWN", D(".46"), D(".50")), ("DOWN", D(".23"), D(".50")), ("UP", D(".64"), D(".50")),
+                     ("DOWN", D(".39"), D(".07"))]
     pairs = SRM.lots([(s, q, q * p) for s, p, q in fills])
-    assert [p["cost"] for p in pairs["pairs"]] == [D(".88"), D(".99")] and pairs["open"] == [(D(".50"), D(".43"))]
+    assert [p["cost"] for p in pairs["pairs"]] == [D(".87")]
+    assert sorted(pairs["open"]) == [(D(".07"), D(".39")), (D(".50"), D(".46"))]
     by_t = {st["t"]: st for st in out["log"]}
-    # the first rung filled: the bid moves from the opening lot's 0.54 to the new lot (cap 0.76, ask 0.66)
-    assert by_t[143.4]["simple"]["requote"] == {"side": "UP", "from": "0.54", "to": "0.76"}
-    assert leg_view(by_t[148.2]) == [("UP", "0.65", "0.50", "R2_COMPLETE")]
-    # the second rung: 0.655 spent + 0.28 for the opening lot + 0.99 a contract -> 0.06
-    assert leg_view(by_t[164.4]) == [("UP", "0.56", "0.50", "R2_KEEP"), ("DOWN", "0.37", "0.06", "R3_RUNG")]
+    assert resting_view(by_t[31.9]) == [("UP", "0.51", 4, "OUTSIDE", "WITHDRAWN")]   # the opening's UP leg
+    assert leg_view(by_t[136.7]) == [("DOWN", "0.23", "0.50", "R3_RUNG")]             # after the hand-over
+    # the rung filled: the completion bid is one tick under the 0.65 bid, for the lot that price completes
+    assert leg_view(by_t[148.2]) == [("UP", "0.64", "0.50", "R2_COMPLETE")]
+    assert leg_view(by_t[160.9]) == [("DOWN", "0.39", "0.07", "R3_RUNG")]
+    assert leg_view(by_t[164.4]) == [("UP", "0.60", "0.07", "R2_COMPLETE")]
+    assert resting_view(by_t[184.9]) == [("UP", "0.60", 13, "OUTSIDE", "WITHDRAWN")]
     assert {st["simple"]["why"].get("R3") for st in out["log"] if 184 < st["t"] < 210} == {
         "LIMIT:EXPOSURE_CAP_AFTER_COMPLETION"}
-    assert D(out["peak_reserved_gross_usd"]) == D(".9744")
-    last = [o for o in sent(out) if o[0] > 230]
-    assert last == [(237.3, "UP", D(".52"), D(".50"), "maker")]   # the whole lot, one tick under the ask
-    assert payoff(out) == (D("-.1544"), D(".3456"))
+    last = [o for o in sent(out) if o[0] > 230]                   # both open lots, one tick under the bid
+    assert last == [(237.3, "UP", D(".51"), D(".57"), "maker"), (249.3, "UP", D(".52"), D(".57"), "maker")]
+    assert payoff(out) == (D("-.1923"), D(".3777"))
     assert rules(traces)["R3_RUNG"] == 2
+
+
+# ------------------------------------------------------------------------------ the distance bound
+
+def cents(c, spread=1):
+    return ("%.2f" % (c / 100), "%.2f" % ((c + spread) / 100))
+
+
+def after_a_fill(side, *books):
+    """the opening on 0.50 / 0.51 (UP 0.49, DOWN 0.48), `side` filled at 11 s (SCRIPTED), then `books`."""
+    path = [(5.0,) + cents(50), (11.0,) + cents(50)] + [(17.0 + 6 * i,) + tuple(b) for i, b in enumerate(books)]
+    return dict(path=path, touch=False, script={11.0: [(side, ".50")]})
+
+
+@pytest.mark.parametrize("ticks", [12, 24])
+@pytest.mark.parametrize("filled", ["DOWN", "UP"])
+def test_a_12_and_a_24_tick_move_against_the_second_leg(tmp_path, settings, filled, ticks):
+    """One leg of the opening has filled (SCRIPTED); the other rests one tick under its bid. Its bid
+    runs 12 / 24 ticks away: it is cancelled, once, and nothing is sent in its place (bid - TICK does
+    not complete the lot at 0.99). The same on either side."""
+    move = ticks if filled == "DOWN" else -ticks                  # the UP-terms book that moves its bid up
+    kw = after_a_fill(filled, *[cents(50 + move)] * 4)
+    out = replay(tmp_path, settings, kw.pop("path"), **kw)
+    check(out)
+    leg = ("UP", "0.49") if filled == "DOWN" else ("DOWN", "0.48")
+    by_t = {st["t"]: st for st in out["log"]}
+    assert resting_view(by_t[11.0]) == [leg + (1, "INSIDE", "KEPT")]
+    assert resting_view(by_t[17.0]) == [leg + (1 + ticks, "OUTSIDE", "WITHDRAWN")]
+    assert by_t[17.0]["simple"]["why"]["R2"] == "WITHDRAWN:ABOVE_COMPLETION_CAP"
+    assert cancel_view(out) == [(17.0,) + leg + ("maker",)] and len(out["orders"]) == 2
+    assert all(st["resting"] == [] and leg_view(st) == [] for st in out["log"] if st["t"] > 17)
+    assert all(str(st["recovery"]).startswith(("WAITING_MAKER", "NO_CROSS:")) for st in out["log"][1:])
+
+
+@pytest.mark.parametrize("ticks", [12, 24])
+@pytest.mark.parametrize("filled", ["DOWN", "UP"])
+def test_a_12_and_a_24_tick_fall_of_its_own_bid_keeps_the_second_leg(tmp_path, settings, filled, ticks):
+    """Its own side's bid falls 12 / 24 ticks away below it (the other side's bid stays): the leg keeps
+    its price and its place, however long."""
+    book = (cents(50 - ticks, ticks + 3) if filled == "DOWN" else cents(48, ticks + 3))
+    kw = after_a_fill(filled, *[book] * 4)
+    out = replay(tmp_path, settings, kw.pop("path"), **kw)
+    check(out)
+    leg = ("UP", "0.49") if filled == "DOWN" else ("DOWN", "0.48")
+    for st in out["log"][2:]:
+        assert resting_view(st) == [leg + (1 - ticks, "INSIDE", "KEPT")]
+        assert st["resting"] == [leg + ("0.50", False, True)] and not st["winwin"].get("cancelled")
+    assert out["log"][-1]["simple"]["resting"][0]["rested_s"] == 30.0
+    assert len(out["orders"]) == 2 and [c[0] for c in out["cancels"]] == [35.0]   # the closing sweep only
+
+
+@pytest.mark.parametrize("filled,book,new", [("DOWN", cents(52), ("UP", "0.51")), ("UP", cents(48), ("DOWN", "0.50"))])
+def test_a_second_leg_two_ticks_further_behind_is_replaced_one_tick_under_the_bid(tmp_path, settings, filled, book, new):
+    """Three ticks behind, and bid - TICK still completes the lot at 0.99: cancelled in one step, sent
+    again one tick under the bid in the next (never both in one step), then kept."""
+    kw = after_a_fill(filled, *[book] * 4)
+    out = replay(tmp_path, settings, kw.pop("path"), **kw)
+    check(out)
+    old = ("UP", "0.49") if filled == "DOWN" else ("DOWN", "0.48")
+    by_t = {st["t"]: st for st in out["log"]}
+    assert resting_view(by_t[17.0]) == [old + (3, "OUTSIDE", "REPLACED")]
+    assert leg_view(by_t[17.0]) == [new + ("0.50", "R2_COMPLETE")] and not by_t[17.0]["winwin"].get("placed_kinds")
+    assert by_t[17.0]["resting"] == [] and by_t[23.0]["winwin"]["placed_kinds"] == ["COMPLEMENT"]
+    assert [resting_view(by_t[t]) for t in (29.0, 35.0)] == [[new + (1, "INSIDE", "KEPT")]] * 2
+    assert sent(out)[2:] == [(23.0, new[0], D(new[1]), D(".50"), "maker")]
+    pair = D(".48") + D(new[1]) if filled == "DOWN" else D(".49") + D(new[1])
+    assert pair == SRM.COMPLETE_PAIR_MAX
+
+
+def test_an_unfilled_pair_keeps_the_sibling_inside_the_bound_when_the_sum_allows(tmp_path, settings):
+    """Nothing fills (SCRIPTED). The UP bid moves two ticks up: the UP leg goes and is sent again one
+    tick under its bid beside the DOWN leg, which keeps its price and its place (0.51 + 0.48)."""
+    out = replay(tmp_path, settings, [(5.0,) + cents(50)] + [(t,) + cents(52) for t in (11.0, 17.0, 23.0)], touch=False)
+    check(out)
+    by_t = {st["t"]: st for st in out["log"]}
+    assert resting_view(by_t[11.0]) == [("UP", "0.49", 3, "OUTSIDE", "REPLACED"), ("DOWN", "0.48", -1, "INSIDE", "KEPT")]
+    assert by_t[11.0]["simple"]["pair"] == "SIBLING_KEPT" and len(by_t[11.0]["winwin"]["cancelled"]) == 1
+    assert by_t[17.0]["winwin"]["placed_kinds"] == ["OPEN_2S"]     # the one leg, beside its sibling
+    assert leg_view(by_t[23.0]) == [("UP", "0.51", "0.50", "R1_HOLD"), ("DOWN", "0.48", "0.50", "R1_HOLD")]
+    assert sent(out)[2:] == [(17.0, "UP", D(".51"), D(".50"), "maker")]
+    assert cancel_view(out)[0] == (11.0, "UP", "0.49", "maker") and payoff(out) == (0, 0)
+    assert [st["recovery"] for st in out["log"]] == ["NO_OPENING", "FLAT", "FLAT", "FLAT"]
+
+
+@pytest.mark.parametrize("to", [56, 44])
+def test_an_unfilled_pair_is_withdrawn_whole_when_it_cannot_be_had_inside_the_bound(tmp_path, settings, to):
+    """Nothing fills (SCRIPTED). The book moves six ticks: one leg is outside the bound, and its
+    replacement beside the other leg at its resting price would be above 1.00. Both legs are
+    withdrawn in one step; the next step opens again, one tick under each bid."""
+    out = replay(tmp_path, settings, [(5.0,) + cents(50)] + [(t,) + cents(to) for t in (11.0, 17.0, 23.0)], touch=False)
+    check(out)
+    by_t = {st["t"]: st for st in out["log"]}
+    assert by_t[11.0]["simple"]["pair"] == "WITHDRAWN" and by_t[11.0]["simple"]["why"] == {"R1": "NO_PAIR_WITHIN_BOUND"}
+    assert sorted(x[2:] for x in resting_view(by_t[11.0])) == [(-5, "INSIDE", "WITHDRAWN"), (7, "OUTSIDE", "WITHDRAWN")]
+    assert by_t[11.0]["resting"] == [] and len(by_t[11.0]["winwin"]["cancelled"]) == 2
+    assert sorted(cancel_view(out)[:2]) == [(11.0, "DOWN", "0.48", "maker"), (11.0, "UP", "0.49", "maker")]
+    up, down = D(to - 1) / 100, D(100 - to - 2) / 100
+    assert sorted(sent(out)[2:]) == [(17.0, "DOWN", down, D(".50"), "maker"), (17.0, "UP", up, D(".50"), "maker")]
+    assert by_t[17.0]["winwin"]["placed_kinds"] == ["OPEN_2S", "OPEN_2S"] and payoff(out) == (0, 0)
+
+
+@pytest.mark.parametrize("rest_s,ack_s,at", [(2, 0.0, 77.69), (3, 0.0, 77.69), (4, 0.0, 77.69), (5, 0.0, 84.74),
+                                             (2, 1.79, 77.69), (3, 1.79, 84.74), (5, 1.79, 84.74)])
+def test_the_rest_time_runs_from_the_venues_confirmation(tmp_path, settings, monkeypatch, rest_s, ack_s, at):
+    """01:40Z as-live script. The UP leg was sent at 73.59 s and the next step is 4.1 s later: with the
+    venue's confirmation at the send it has rested 4.1 s there, with a confirmation 1.79 s after the
+    send 2.31 s. It is looked at only once it has rested REST_S; until then it is kept and the trace
+    says why. Nothing else in the window changes."""
+    monkeypatch.setattr(SRM, "REST_S", rest_s)
+    STAMP["ack_s"] = ack_s
+    out = replay(tmp_path, settings, T.TRACE, reread=T.MOVED, **AS_LIVE)
+    check(out)
+    by_t = {st["t"]: st for st in out["log"]}
+    rested = round(4.1 - ack_s, 2)
+    assert by_t[77.69]["simple"]["resting"][0]["rested_s"] == rested
+    assert resting_view(by_t[77.69]) == [("UP", "0.36", 12) + (("OUTSIDE", "WITHDRAWN") if at == 77.69
+                                                                else ("WITHIN_REST", "KEPT"))]
+    assert (rested >= rest_s) == (at == 77.69)
+    assert cancel_view(out)[0] == (at, "UP", "0.36", "maker")
+    assert sent(out)[2:4] == [(142.74, "UP", D(".35"), D(".50"), "taker"), (142.74, "UP", D(".33"), D(".50"), "maker")]
+    assert payoff(out) == (D("-.305"), D(".195"))
+
+
+def test_a_venue_that_states_no_time_still_gets_the_distance_rule(tmp_path, settings):
+    """A venue whose order rows state no time (the scripted venue as it is): the rest falls back to
+    the row's own creation time, which can only overstate it, so the working order is still examined.
+    The UP leg, 12 ticks behind at the first step after the fill, is withdrawn there and not left
+    resting until the recovery's own withdrawal."""
+    STAMP["on"] = False
+    out = replay(tmp_path, settings, T.TRACE, reread=T.MOVED, **AS_LIVE)
+    check(out)
+    first = next(st for st in out["log"] if st["t"] == 77.69)["simple"]["resting"][0]
+    assert first["verdict"] == "OUTSIDE" and first["then"] != "KEPT" and first["rested_s"] is not None
+    assert not any(r["verdict"] == "UNCONFIRMED" and r["behind_ticks"] > 1 and st["t"] > 77.69
+                   for st in out["log"] for r in st["simple"]["resting"])
+    assert cancel_view(out)[0][:3] == (77.69, "UP", "0.36")
+    assert payoff(out) == (D("-.305"), D(".195"))
+
+
+def test_a_stale_book_sends_nothing_and_cancels_nothing(tmp_path, settings):
+    """A step whose book is 5 s old (the step's existing freshness test allows 2 s): flat, nothing is
+    opened on it; with a second leg 13 ticks behind, the leg is NOT cancelled on it (the distance is
+    unknown and the trace says so) and goes at the next fresh step."""
+    old = ("1000", "1000", "5.0")
+    flat = replay(tmp_path / "flat", settings, [(5.0,) + cents(50) + old, (11.0,) + cents(50), (17.0,) + cents(50)],
+                  touch=False, name="flat")
+    check(flat)
+    assert flat["log"][0]["simple"]["why"] == {"R1": "BOOK_UNREADABLE"} and flat["log"][0]["resting"] == []
+    assert sorted(o[0] for o in sent(flat)) == [11.0, 11.0]
+    kw = after_a_fill("DOWN", cents(62) + old, cents(62) + ("1000", "1000", "1.9"), cents(62), cents(62))
+    out = replay(tmp_path / "leg", settings, kw.pop("path"), **kw)
+    by_t = {st["t"]: st for st in out["log"]}
+    assert resting_view(by_t[17.0]) == [("UP", "0.49", None, "BOOK_STALE", "KEPT")]
+    assert by_t[17.0]["resting"] == [("UP", "0.49", "0.50", False, True)] and not by_t[17.0]["winwin"].get("cancelled")
+    assert resting_view(by_t[23.0]) == [("UP", "0.49", 13, "OUTSIDE", "WITHDRAWN")]
+    assert cancel_view(out) == [(23.0, "UP", "0.49", "maker")] and len(out["orders"]) == 2
+    check(out)
+
+
+def test_the_recoverys_own_withdrawals_never_leave_two_orders_or_a_second_cancel(tmp_path, settings):
+    """The existing recovery, unchanged, withdraws a resting completion bid before it will cross. In its
+    first 30 s, when a cross would pay (its lock-in test), it withdraws the bid and then does not cross
+    (its trigger is read again without that test). The policy sends the bid again the next step, one
+    tick under the bid, and the recovery withdraws it again: one order at a time, each cancelled once,
+    until the recovery's own wait is over and it sends its one order. SCRIPTED, and not a path a venue
+    could show (the first bid here would have filled): it pins the order safety of the two together,
+    not a result."""
+    kw = after_a_fill("DOWN", *[cents(45)] * 6)
+    out = replay(tmp_path, settings, kw.pop("path"), **kw)
+    check(out)
+    lapsed = [st["t"] for st in out["log"] if st["recovery"] == "HANDED_OVER_AFTER_CANCEL:TRIGGER_LAPSED"]
+    assert lapsed == [17.0, 23.0, 29.0, 35.0]
+    assert sent(out)[2:] == [(t, "UP", D(".44"), D(".50"), "maker") for t in lapsed] + [
+        (41.0, "UP", D(".46"), D(".50"), "taker"), (41.0, "UP", D(".44"), D(".50"), "maker")]
+    # (step, which of our orders in the order sent): the opening's UP leg is the first or the second
+    assert [(c[0], max(c[1], 1)) for c in out["cancels"]] == [(17.0, 1), (23.0, 2), (29.0, 3), (35.0, 4), (41.0, 5),
+                                                              (41.0, 6), (47.0, 7)]
+    assert all(len(st["resting"]) <= 1 for st in out["log"][1:])
 
 
 # ------------------------------------------------------------------------------ Campaign 8 controls
@@ -560,67 +902,106 @@ def test_c8_quotes_through_the_controller(tmp_path, settings, window):
     assert sorted(sent(out)[:2]) == sorted([(t0, "UP", D(bid) - D(".01"), D(".50"), "maker"),
                                             (t0, "DOWN", 1 - D(ask_) - D(".01"), D(".50"), "maker")])
     assert payoff(out) == tuple(map(D, {
-        "0525": (".02", ".02"), "0545": (".015", ".015"), "0610": ("-.335", ".665"),
-        "0620": ("-.019", "-.019"), "0710": (".635", "-.365")}[window]))
+        "0525": (".0532", ".0132"), "0545": (".005", ".005"), "0610": ("-.355", ".645"),
+        "0620": (".005", ".005"), "0710": (".635", "-.365")}[window]))
 
 
 # ------------------------------------------------------------------------------ partial fills and faults
 
+#: the opening on 0.50 / 0.51, the book two ticks up at 29 s and at 0.45 / 0.46 from 41 s
+PART = ([(t,) + cents(50) for t in (5.0, 11.0, 17.0, 23.0)] + [(t,) + cents(52) for t in (29.0, 35.0)]
+        + [(t,) + cents(45) for t in (41.0, 47.0, 60.0)])
+
+
 def test_partial_fills(tmp_path, settings):
-    """SCRIPTED: DOWN 0.20 of the opening at the second step, UP 0.10 at the fourth, then touch fills."""
-    path = QUOTES["0115"]
-    out = replay(tmp_path, settings, path, script={path[1][0]: [("DOWN", ".20")], path[3][0]: [("UP", ".10")]})
+    """SCRIPTED: DOWN 0.20 of the opening at 11 s, UP 0.10 at 17 s, nothing after. 0.10 is paired at
+    0.97 and a DOWN lot of 0.10 is open. The opening's two remainders (UP 0.40, DOWN 0.30) are inside
+    the bound but are not orders the rules hold: the UP one is larger than the lot it would complete
+    and the DOWN one would add to the heavy side without its partner. Both are withdrawn and the
+    completion is sent again for the lot's 0.10, one tick under the bid of its step, and follows the
+    distance bound from there. The existing recovery sizes its own order to the same 0.10."""
+    out = replay(tmp_path, settings, PART, touch=False, script={11.0: [("DOWN", ".20")], 17.0: [("UP", ".10")]})
     check(out)
-    rows = [(r["side"], D(r["price"]), D(r["qty"]), D(r["filled_qty"])) for r in out["rows"]]
-    assert ("DOWN", D(".46"), D(".50"), D(".20")) in rows          # the partial opening leg
-    assert ("UP", D(".53"), D(".20"), D(".10")) in rows            # completion sized to the lot: 0.20
-    assert all(D(".46") + px <= SRM.COMPLETE_PAIR_MAX for side, px, q, f in rows[2:3])
-    assert payoff(out) == (D("-.0186"), D(".0814"))
+    by_t = {st["t"]: st for st in out["log"]}
+    assert [x[3:] for x in resting_view(by_t[11.0])] == [("INSIDE", "KEPT")] * 2
+    assert sorted(resting_view(by_t[17.0])) == [("DOWN", "0.48", 1, "INSIDE", "WITHDRAWN"),
+                                                ("UP", "0.49", 1, "INSIDE", "WITHDRAWN")]
+    assert by_t[17.0]["simple"]["why"] == {"R3": "PAIR_REMAINDER_DROPPED", "R2": "RESTING_LARGER_THAN_LOTS"}
+    assert leg_view(by_t[23.0]) == [("UP", "0.49", "0.10", "R2_COMPLETE")]
+    assert resting_view(by_t[29.0]) == [("UP", "0.49", 3, "OUTSIDE", "REPLACED")]
+    assert leg_view(by_t[35.0]) == [("UP", "0.51", "0.10", "R2_COMPLETE")]
+    assert sent(out)[2:] == [(23.0, "UP", D(".49"), D(".10"), "maker"), (35.0, "UP", D(".51"), D(".10"), "maker"),
+                             (41.0, "UP", D(".46"), D(".10"), "taker"), (41.0, "UP", D(".44"), D(".10"), "maker")]
+    rows = sorted((r["side"], D(r["price"]), D(r["qty"]), D(r["filled_qty"])) for r in out["rows"]
+                  if D(r["filled_qty"]) > 0)
+    assert rows == [("DOWN", D(".48"), D(".50"), D(".20")), ("UP", D(".49"), D(".50"), D(".10"))]
+    assert payoff(out) == (D("-.045"), D(".055"))
+
+
+CASES = ["cancel_unconfirmed", "cancel_race", "cancel_partial", "lost_ack", "restart"]
 
 
 @pytest.mark.parametrize("path", ["T", "0115"])
-@pytest.mark.parametrize("case", ["cancel_unconfirmed", "cancel_race", "lost_ack", "restart"])
+@pytest.mark.parametrize("case", CASES)
 def test_faults_never_leave_two_orders_on_a_side(tmp_path, settings, case, path):
-    """First maker cancel never confirmed / filled while cancelling; first order after the opening
-    pair: acknowledgement lost; a new executor on the same ledger at 100 s. 01:15Z with SCRIPTED touch
-    fills (the first cancel is the policy's). 01:40Z ("T") with the as-live script: the policy cancels
-    nothing there before the recovery does, so the first maker cancel is the recovery's withdrawal of
-    the UP leg at 142.74 s."""
+    """First maker cancel: never confirmed / the order fills in full as the cancel arrives / 0.20 of it
+    fills as the cancel arrives. First order after the opening pair: acknowledgement lost. A new
+    executor on the same ledger at 100 s. 01:40Z ("T") with the as-live script, 01:15Z with SCRIPTED
+    touch fills. In both the first maker cancel is the POLICY's, of the opening's second leg, at the
+    first step after the other leg filled (77.69 s / 31.9 s)."""
     quotes = T.TRACE if path == "T" else QUOTES[path]
     how = dict(AS_LIVE, reread=T.MOVED) if path == "T" else {}
     out = replay(tmp_path, settings, quotes, case=case, **how)
-    if case == "lost_ack" and out["halted"] is not None:
-        # 01:15Z only: the lost acknowledgement is that of the first leg of the re-sent opening pair, and
-        # the existing fast pair sends its two legs in either order. When it is the DOWN leg's, the
-        # executor's existing uncertain-order rule halts the window: nothing more is sent.
-        assert path == "0115" and out["halted"].startswith("ORDER_UNCERTAIN:")
-        assert out["refusals"] == {"SUBMIT_UNCERTAIN": 1} and len(out["orders"]) == 4
-        assert all(o["t"] <= 31.9 for o in out["orders"])
+    first, leg = (77.69, ("UP", "0.36")) if path == "T" else (31.9, ("UP", "0.51"))
+    assert cancel_view(out)[0] == (first,) + leg + ("maker",)
+    if case == "lost_ack" and path == "0115":
+        # the lost acknowledgement is the rung's (136.7 s): the executor's existing uncertain-order rule
+        # halts the window, and nothing more is sent
+        assert out["halted"].startswith("ORDER_UNCERTAIN:") and out["refusals"] == {"SUBMIT_UNCERTAIN": 1}
+        assert [o[:3] for o in sent(out)[2:]] == [(136.7, "DOWN", D(".23"))] and len(out["cancels"]) == 1
         for st in out["log"]:
             assert all(sum(1 for r in st["resting"] if r[0] == side) <= 1 for side in ("UP", "DOWN"))
-            assert st["t"] <= 31.9 or (st["simple"] is None and not st["winwin"].get("placed_kinds"))
+            assert st["t"] <= 136.7 or (st["simple"] is None and not st["winwin"].get("placed_kinds"))
         return
+    assert out["halted"] is None
     check(out)
     if case == "cancel_unconfirmed":
-        # nothing new is proposed while a cancel of ours is unconfirmed
+        # nothing is proposed or sent while the cancel is unconfirmed, by the policy or by the recovery
         stuck = [r for r in out["rows"] if r["state"] not in ("CANCELLED", "FILLED")]
-        assert len(stuck) == 1 and len(out["orders"]) <= 3
-        after = [st for st in out["log"] if any(r[3] for r in st["resting"])]
-        assert after and all(not st["winwin"].get("placed_kinds") for st in after[1:])
-        if path == "T":
-            assert after[0]["t"] == 142.74 and {st["recovery"] for st in after} == {"CANCEL_PENDING"}
-            assert all(st["simple"] is None for st in after) and len(out["orders"]) == 2
-    if case == "cancel_race" and path == "T":
-        # the UP leg filled while the recovery was withdrawing it: the pair is complete at 0.97
+        assert len(stuck) == 1 and (stuck[0]["side"], str(stuck[0]["price"])) == leg and len(out["orders"]) == 2
+        after = [st for st in out["log"] if st["t"] > first]
+        assert after and {st["recovery"] for st in after} == {"CANCEL_PENDING"}
+        assert all(st["simple"] is None and not st["winwin"].get("placed_kinds") for st in after)
+        assert all(st["resting"] == [leg + ("0.50", True, True)] for st in after)
+    if case == "cancel_race":
+        # the leg filled in full while the policy was withdrawing it: the pair is complete at 0.97, and
+        # the recovery reports the opening complete (it sends nothing)
         assert payoff(out) == (D(".015"), D(".015")) and all(o["post_only"] for o in out["orders"])
-        assert next(st["recovery"] for st in out["log"] if st["t"] == 142.74) == "HANDED_OVER_AFTER_CANCEL:NO_GAP"
+        assert len(out["orders"]) == 2 and len(out["cancels"]) == 1
+        assert [st["recovery"] for st in out["log"] if st["t"] > first][0] == "HANDED_OVER:OPENING_COMPLETE"
+        assert all(r["state"] == "FILLED" and D(r["filled_qty"]) == D(".50") for r in out["rows"])
+    if case == "cancel_partial":
+        # 0.20 of the leg filled as the cancel arrived: the row is cancelled with 0.20 filled, once, and
+        # every later order for that side is for the 0.30 that is left or less (no second 0.50)
+        row = next(r for r in out["rows"] if (r["side"], str(r["price"])) == leg and r.get("open_pair"))
+        assert row["state"] == "CANCELLED" and D(row["filled_qty"]) == D(".20")
+        assert [c for c in cancel_view(out) if c[1:3] == leg and c[0] == first] == [(first,) + leg + ("maker",)]
+        if path == "T":
+            assert sent(out)[2:] == [(142.74, "UP", D(".35"), D(".30"), "taker"), (142.74, "UP", D(".33"), D(".30"), "maker")]
+            assert payoff(out) == (D("-.177"), D(".123"))         # DOWN 0.50 @ 0.61 and UP 0.20 @ 0.36
+        else:
+            assert payoff(out) == (D("-.1489"), D(".2211"))
+            ups = [o for o in sent(out)[2:] if o[1] == "UP"]
+            assert ups and all(o[3] <= D(".37") for o in ups)      # never more than the lots left open
     if case == "restart":
         clean = replay(tmp_path / "clean", settings, quotes, name="clean", **how)
         assert sorted(sent(out)) == sorted(sent(clean)) and payoff(out) == payoff(clean)   # no memory needed
+        assert cancel_view(out) == cancel_view(clean)
     if case == "lost_ack":
-        assert out["refusals"].get("SUBMIT_UNCERTAIN", 0) <= 1
-        if path == "T":
-            assert out["refusals"]["SUBMIT_UNCERTAIN"] == 1
+        # 01:40Z: the lost acknowledgement is the completion bid's (142.74 s); the order is found on the
+        # venue by its own id, kept, and withdrawn like any other when it leaves the bound
+        assert out["refusals"] == {"SUBMIT_UNCERTAIN": 1}
+        assert sorted(sent(out)) == sorted(sent(replay(tmp_path / "clean", settings, quotes, name="clean", **how)))
 
 
 # ------------------------------------------------------------------------------ the legacy deciders

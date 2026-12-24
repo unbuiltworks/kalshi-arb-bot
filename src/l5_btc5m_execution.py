@@ -3677,10 +3677,68 @@ def simple_rules_fault(dcfg: Any) -> Optional[str]:
     return None
 
 
+def simple_rules_rested(r: Mapping[str, Any],
+                        now: Optional[dt.datetime]) -> Optional[float]:
+    """Seconds since the VENUE says this order entered its book, or None.
+
+    The time is the venue's own (`insertTime`, else `createTime`) as the
+    last signed read of the order returned it and `venue_evidence` kept it.
+    None until such a read has shown the acknowledged order working (so
+    never in the step that sent it), and for any row that is not a plain
+    working order. Venue clock against ours: a time ahead of `now` reads
+    as 0.
+
+    A working order whose venue row states no time falls back to
+    `created_at`, which is written before the send and so can only
+    overstate the rest: the order is then looked at no later than the rule
+    asks, never left unexamined (an order nobody may examine could rest
+    far behind the bid for the whole window)."""
+    ev = r.get("venue_evidence")
+    if (now is None or r.get("state") != LIVE or not r.get("venue_order_id")
+            or r.get("cancel_requested") or not isinstance(ev, Mapping)
+            or r.get("venue_state") not in ("ORDER_STATE_NEW",
+                                            "ORDER_STATE_PARTIALLY_FILLED")):
+        return None
+    made = (_parse_utc(_first(ev, ("insertTime", "createTime")))
+            or _parse_utc(r.get("created_at")))
+    if made is None:
+        return None
+    return max(0.0, (now - made).total_seconds())
+
+
+def simple_rules_book(book: Any, now: Optional[dt.datetime],
+                      checked: Optional[dt.datetime]) -> Optional[Dict[str, Any]]:
+    """The step's book for the simple-rules proposer, or None.
+
+    None unless the book is proven fresh by the test this step already
+    applies before it keeps an opening bid: a readable two-sided quote, a
+    known age, and that age plus the time the step has spent since the
+    runner checked the snapshot within min(AUTH_PRICING_MAX_STREAM_AGE_S,
+    Params.stale_book_s). Without a fresh book the proposer sends nothing
+    and cancels nothing: a distance to a bid that may have moved is not
+    known. Read-only; no new limit."""
+    from src import l5_btc5m_winwin_seed as WW
+    from src import l5_live_safety as _SAFE
+    if not isinstance(book, Mapping) or WW.bid_of("UP", dict(book)) is None:
+        return None
+    age = _dec(book.get("age_s"))
+    if (age is None or age < ZERO or now is None or checked is None
+            or checked < now):
+        return None
+    limit = min(_SAFE.AUTH_PRICING_MAX_STREAM_AGE_S, WW.wholepos_stale_s())
+    if age + D(str((checked - now).total_seconds())) > limit:
+        return None
+    return dict(book)
+
+
 def simple_rules_inputs(mine: List[Any], fee: Any, cfg: Mapping[str, Any],
-                        recovery: Any, market: str) -> Dict[str, Any]:
-    """The three inputs the simple-rules proposer takes beyond the ones every
+                        recovery: Any, market: str,
+                        now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+    """The inputs the simple-rules proposer takes beyond the ones every
     proposer gets. Read-only.
+
+    rested         per resting order of this mode (cancel not requested),
+                   in the order of `mine`: `simple_rules_rested`
 
     inflight       this mode's orders whose cancel is requested and not yet
                    confirmed (they are in neither `pending` nor `own`)
@@ -3702,6 +3760,8 @@ def simple_rules_inputs(mine: List[Any], fee: Any, cfg: Mapping[str, Any],
                          and recovery[0] == market) else None
     oc = fb.get("outcome") if isinstance(fb, Mapping) else None
     return {"inflight": inflight,
+            "rested": [simple_rules_rested(r, now) for _c, r in mine
+                       if not r.get("cancel_requested")],
             "open_qty": cfg["add_qty"] if oq is None else None if oq == WW.INVALID else oq,
             #: a REFUSED recovery counts as open: a grant can appear later in
             #: the window, and a rung must not stand between it and the opening
@@ -12773,15 +12833,17 @@ class Btc5mExecutor:
             if _sr:
                 #: SIMPLE RULES: replaces only the proposal; every check
                 #: below and in `_place` still runs on it unchanged
+                _chk = getattr(self, "_now", None)
                 want, ptr = _SR().propose(
                     qty=st_["qty"], cost=st_["cost"], fills=st_["fills"],
                     pending=_pend, own=_mine_rest,
-                    book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                    book=simple_rules_book(
+                        _bk, now, _chk() if callable(_chk) else None),
                     t_in_window_s=t_in_window_s, cfg=cfg, dcfg=dcfg,
                     limits=lims, cap_usd=cap, fee=f,
                     **simple_rules_inputs(
                         mine, f, cfg, getattr(self, "_ww_comb_fb", None),
-                        market))
+                        market, now))
             elif _MH().on():
                 #: MAKER-FIRST HYBRID (L5_BTC5M_MAKER_HYBRID=YES only):
                 #: replaces only the proposal; every check below and in
