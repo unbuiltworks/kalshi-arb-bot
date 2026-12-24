@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 17:45Z) — overlay regression clean; fee-net loss stops approved for offline development; one-tick rule in progress
+
+- **Overlay `a0da3d086b8b20f542afa2e30870139edef51520`: full regression clean** (32,099 passed; failing + error id set identical to the parent's 43; no existing test changed). The commit holds 88 new tests, not the 99 first reported: a campaign-window replay test (11 cases) was removed by an editing mistake and is being restored in the next commit. It does not implement the strict one-tick rule.
+- **Sizing runs done (#251 8040396677):** per-window reset, restart preservation, cancel race, carried stop and cutoffs hold when run on the test venue. The 5 per side / $10 / $4 profile with stops unchanged is refused at every layer; shortfalls are tabled there.
+- **Finding:** with the last package's configuration the campaign, consecutive-loss, lane daily and window stops read a settled figure that leaves out venue fees (same lines in deployed `1e5b1a19c`). Reported results are net; the stops are not.
+- **Owner approval (chat, 17:10Z), development and offline testing only:** narrow correction so that all window, campaign, daily and consecutive-loss stops use fee-inclusive net P&L, fees counted once, conservative estimates for pending orders, reconciled to actual. No change to the payoff-sizing switch, strategy rules or limits. Separate signed commit, targeted tests, full regression. In progress on branch `dev/l5-btc5m-fee-net-stops-1798132426` (from `531349182`); nothing signed yet.
+- **In progress:** strict one-tick rule (#251 8038927370), rest timer and timing comparison (#251 8039012826) on the overlay branch.
+- **Nothing pending approval.** No package built; no deployment, arming or live authorization.
+- **State at 17:45Z:** lane disarmed, cannot submit; watchdog halt asserted, 1 open order (owner's manual trading). Nothing changed.
+
 ## Update (2026-12-24 16:40Z; heading first written as 16:55Z in error) — simple-rules overlay signed; sizing request blocked by the campaign stop; timing tests started
 
 - **Overlay signed:** `a0da3d086b8b20f542afa2e30870139edef51520` (branch `dev/l5-btc5m-simple-rules-1798120219`, parent `531349182`, GitHub-verified). Research-only, default off, one selector `L5_BTC5M_SIMPLE_RULES`. 99 new tests pass; 85 existing files touching the edited code: 2,548 passed, 2 failed (same on the parent). Official admission with the 01:00Z live settings: PASS 6 of 6. **Full regression running; not yet reported.** Details: #251 comment 8039410517.
