@@ -115,6 +115,18 @@ fills is booked after the rows already filled (a new order is the newest
 row; the proposer is not told where a resting order's row stands). It can
 only refuse or shrink an order; no limit is changed.
 
+OPEN-LOT BOUND (a risk check, NOT the convention). A resting order whose row
+stands before a row that filled later is booked at its own row when it
+fills, so the next read of the ledger can leave other lots open than the
+check above assumed. Whatever the place of a row, the open lots can cost no
+more than the heavy side's DEAREST contracts, as many as are unmatched. For
+every fill subset that holds an order ALREADY AT THE VENUE (outstanding, or
+a wanted leg at a resting order's price) that figure too must be within the
+existing unmatched limit (`OPEN_LOT_BOUND`); it sizes an order down or drops
+it exactly as `OPEN_LOT_COST` does. A subset of new orders is not asked: a
+new order is the newest row and the exact check is exact for it. It prices
+nothing: lots, completion caps and ladder steps are those of the convention.
+
 KEEPING A RESTING ORDER. The executor keeps a resting order only when the
 wanted set repeats it at the IDENTICAL price (and a quantity not below its
 remainder); a set that does not repeat it cancels it by exact id. Every hold
@@ -151,6 +163,9 @@ INSIDE, OUTSIDE, WITHIN_REST, UNCONFIRMED, BOOK_STALE, CANCEL_IN_FLIGHT = (
 REPLACED, WITHDRAWN = "REPLACED", "WITHDRAWN"
 #: the exact check on the lot ledger (the average-cost check of the hard limits is "UNMATCHED")
 OPEN_LOT_COST = "OPEN_LOT_COST"
+#: the attribution-free bound on the same quantity, for fill subsets that hold an order already at
+#: the venue (a risk check only, never the lot convention)
+OPEN_LOT_BOUND = "OPEN_LOT_BOUND"
 
 
 def _other(side):
@@ -187,6 +202,24 @@ def lots(fills):
     return {"side": heavy, "open": held, "pairs": pairs,
             "matched": sum((p["qty"] for p in pairs), ZERO),
             "unmatched": sum((q for q, _ in held), ZERO)}
+
+
+def dearest_open(fills):
+    """the most any attribution of `fills` [(side, qty, cost incl. fee)] can leave open: the cost of
+    the dearest contracts of the side that holds more, as many as it holds more. Order-free."""
+    units = {UP: [], DOWN: []}
+    for side, q, c in fills:
+        q, c = W._d(q), W._d(c)
+        if side in SIDES and q is not None and c is not None and q > ZERO:
+            units[side].append((c / q, q))
+    total = {s: sum((q for _, q in units[s]), ZERO) for s in SIDES}
+    left = abs(total[UP] - total[DOWN])
+    cost = ZERO
+    for unit, q in sorted(units[UP if total[UP] > total[DOWN] else DOWN], key=lambda lot: -lot[0]):
+        take = min(q, left)
+        cost += take * unit
+        left -= take
+    return cost
 
 
 def _eligible(held, price, fee, ceiling):
@@ -311,26 +344,43 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
             return False
         rk = DI.set_ok(qty, cost, base + add, fills, dcfg, limits)
         last["breach"] = list(rk["breach"])
-        if rk["ok"] and not lots_within(base + add):
-            last["breach"] = [OPEN_LOT_COST]
+        #: an order that is already at the venue: outstanding, or a wanted leg at a resting order's price
+        old = [True] * len(base) + [any(px == w["price"] for _, px, _ in rest.get(w["side"], ()))
+                                    for w in legs]
+        over = lots_within(base + add, old) if rk["ok"] else None
+        if over:
+            last["breach"] = [over]
             return False
         if rk["ok"]:
             last["passed"] = add
         return rk["ok"]
 
-    def lots_within(orders):
-        """EXACT: with any subset of `orders` filled in full, booked after the rows already filled, the
-        cost of the lots the ledger leaves open is within the existing unmatched limit. (Per order the
-        open cost falls and then rises with the quantity filled, so the worst case is a subset filled in
-        full, as for the hard checks.)"""
+    def lots_within(orders, old):
+        """None, or which check on the open lots refuses `orders` [(side, q, price, fee)]; `old[k]`:
+        order k is already at the venue. With any subset filled in full (per order the open cost falls
+        and then rises with the quantity filled, so the worst case is a subset filled in full, as for
+        the hard checks):
+
+        OPEN_LOT_COST   EXACT on the ledger: booked after the rows already filled, the lots the
+                        convention leaves open cost more than the existing unmatched limit. A new
+                        order is the newest row, so for a subset of new orders this is all there is.
+        OPEN_LOT_BOUND  RISK BOUND, asked only of a subset that holds an order already at the venue.
+                        Its row may stand BEFORE a row that filled later, and its fill is booked at
+                        its own row, which the proposer is not told. Whatever the place of a row, no
+                        more can be left open than the dearest contracts of the heavy side, as many as
+                        are unmatched; that figure too must be within the limit. It is a check only:
+                        lots, caps and completion prices stay those of the convention."""
         room = W.bound_limits(limits)["unmatched_usd"]
-        got = list(fills)
+        got, over = list(fills), None
         for pick in range(1, 2 ** len(orders)):
-            sub = [o for k, o in enumerate(orders) if pick >> k & 1]
-            ledger = lots(got + [(s, q, q * px + fe) for s, q, px, fe in sub if q > ZERO])
+            sub = [(s, q, q * px + fe) for k, (s, q, px, fe) in enumerate(orders)
+                   if pick >> k & 1 and q > ZERO]
+            ledger = lots(got + sub)
             if sum((q * u for q, u in ledger["open"]), ZERO) > room:
-                return False
-        return True
+                return OPEN_LOT_COST
+            if any(old[k] for k in range(len(orders)) if pick >> k & 1) and dearest_open(got + sub) > room:
+                over = OPEN_LOT_BOUND                  # named only if no subset breaks the exact check
+        return over
 
     def largest(make, hi, also=None):
         """largest quantity on the 0.01 grid in [min_qty, hi] whose set fits, or None. Every limit and

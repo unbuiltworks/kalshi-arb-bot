@@ -1089,6 +1089,17 @@ def test_no_order_is_priced_while_a_cancel_is_unconfirmed():
 REVIEW_3 = [(DOWN, ".50", ".62"), (DOWN, ".18", ".50"), (UP, ".18", ".36")]
 
 
+def hand_bound(fills):
+    """Independent of the module, one 0.01 contract at a time: the dearest contracts of the side that
+    holds more, as many as it holds more."""
+    units = {UP: [], DOWN: []}
+    for s, q, p in fills:
+        units[s] += [D(str(p))] * int(D(str(q)) * 100)
+    heavy = UP if len(units[UP]) > len(units[DOWN]) else DOWN
+    n = abs(len(units[UP]) - len(units[DOWN]))
+    return sum(sorted(units[heavy], reverse=True)[:n], Z) / 100
+
+
 def test_review_open_lot_cost_is_checked_exactly_beside_the_average_cost_check():
     """Review finding 3. The hard checks price the unmatched quantity at the heavy side's AVERAGE cost:
     a 0.24 DOWN rung at 0.39 passes them (0.397 against 0.40). On the ledger the open lots with that
@@ -1103,6 +1114,11 @@ def test_review_open_lot_cost_is_checked_exactly_beside_the_average_cost_check()
     # the full 0.50 breaks the average-cost check; 0.24 is refused by the exact check alone
     assert tr["sized_down"] == [{"from": "0.50", "to": "0.23", "breach": ["UNMATCHED"], "bound": [SR.OPEN_LOT_COST]}]
     assert open_cost(REVIEW_3 + [(DOWN, ".23", ".39")]) == D("0.3997")
+    # FOLLOW-UP: the rung is a NEW order (the newest row), so the exact check is exact and binds; the
+    # attribution-free bound is not asked of it (it would allow 0.18 only: 0.19 -> 0.4039)
+    bound = lambda x: SR.dearest_open(inventory(REVIEW_3 + [(DOWN, x, ".39")])[2])   # noqa: E731
+    assert [bound(x) for x in (".18", ".19", ".23", ".24")] == [D("0.40"), D("0.4039"), D("0.4195"), D("0.4234")]
+    assert hand_bound(REVIEW_3 + [(DOWN, ".19", ".39")]) == D("0.4039")
     # a resting 0.24 rung at that price is no longer held: the refusal is named apart from "UNMATCHED"
     want, tr = ask(REVIEW_3, [(DOWN, ".24", ".39")], (".59", ".60"))
     assert want == [] and tr["dropped"] == [{"legs": ["R3_HOLD"], "breach": [SR.OPEN_LOT_COST]}]
@@ -1126,5 +1142,98 @@ def test_every_wanted_set_leaves_open_lots_within_the_unmatched_limit_on_every_f
                 for n in range(len(orders) + 1):
                     for sub in itertools.combinations(orders, n):
                         assert open_cost(list(fills) + list(sub)) <= LIMITS["unmatched_usd"], (fills, b, sub)
+                        if any(o in sub for o in orders[:len(fly)]):   # an old row: wherever it stands
+                            assert hand_bound(list(fills) + list(sub)) <= LIMITS["unmatched_usd"], (fills, b, sub)
+                        for turn in itertools.permutations(sub):       # new rows, in either order
+                            assert open_cost(list(fills) + list(turn)) <= LIMITS["unmatched_usd"], (fills, b, turn)
                 seen += bool(want)
     assert seen > 100
+
+
+#: FOLLOW-UP 1798148722. Order rows in creation order: DOWN 0.50 at 0.62 (filled), a DOWN rung 0.50 at
+#: 0.50 (RESTING), then an UP completion 0.30 at 0.36 that filled after the rung was placed.
+HELD_ROWS = [(DOWN, ".62"), (DOWN, ".50"), (UP, ".36")]
+HELD_FILLED = [(0, ".50"), (2, ".30")]
+
+
+def test_a_held_order_whose_row_precedes_a_later_fill_is_bounded_whatever_the_attribution():
+    """The gap in the exact check. The rung rests; its row stands BEFORE the UP row that filled later.
+    The proposer is handed the filled rows only (DOWN 0.50 at 0.62, UP 0.30 at 0.36: 0.20 open at
+    0.62) and books a fill of the rung AFTER them: open 0.20 at 0.62 + 0.50 at 0.50 = 0.374, inside
+    0.40, and the existing average-cost check passes too (0.392). But when the rung does fill, the
+    ledger books it at its own row: the UP 0.30 then pairs with the rung (the cheaper lot) and the
+    next read leaves 0.50 at 0.62 + 0.20 at 0.50 = 0.41 open, over the limit. The bound sees 0.41
+    without knowing any row's place, and the held rung is withdrawn (`OPEN_LOT_BOUND`)."""
+    now = rows_of(HELD_ROWS, HELD_FILLED)
+    after = rows_of(HELD_ROWS, HELD_FILLED + [(1, ".50")])        # the rung filled: the rows as the ledger has them
+    assert after == [(DOWN, "0.50", ".62"), (DOWN, "0.50", ".50"), (UP, "0.30", ".36")]
+    qty, cost, rows = inventory(now)
+    rung = [(DOWN, D(".50"), D(".50"), Z)]
+    assert DI.set_ok(qty, cost, rung, rows, DCFG, LIMITS)["ok"]                    # the existing checks pass
+    assert open_cost(now + [(DOWN, ".50", ".50")]) == D("0.374") <= LIMITS["unmatched_usd"]   # booked last
+    assert open_cost(after) == D("0.41") > LIMITS["unmatched_usd"]                 # booked at its own row
+    held = SR.lots(inventory(after)[2])
+    assert sum(q * u for q, u in held["open"]) == D("0.41") == hand_bound(after)
+    assert SR.dearest_open(inventory(after)[2]) == D("0.41")
+    want, tr = ask(now, [(DOWN, ".50", ".50")], (".48", ".49"))   # DOWN bid 0.51: the rung is inside the bound
+    assert tr["resting"][0]["verdict"] == "INSIDE" and tr["why"]["R2"] == "ABOVE_COMPLETION_CAP"
+    assert want == [] and tr["dropped"] == [{"legs": ["R3_HOLD"], "breach": [SR.OPEN_LOT_BOUND]}]
+    assert tr["resting"][0]["then"] == "WITHDRAWN"
+    # a rung the bound allows is held as before: 0.38 at 0.50 leaves at most 0.50 at 0.62 + 0.08 at 0.50
+    want, tr = ask(now, [(DOWN, ".38", ".50")], (".48", ".49"))
+    assert legs(want) == [(DOWN, "0.50", "0.38", "LADDER_RUNG")] and tr["legs"][0]["rule"] == "R3_HOLD"
+    assert hand_bound(now + [(DOWN, ".38", ".50")]) == D("0.35")
+    # the bound prices nothing: lots and caps are the convention's
+    assert tr["lots"] == [["0.20", "0.62"]] and tr["completion_cap"] == "0.37"
+
+
+def test_no_place_of_a_row_leaves_dearer_lots_open_than_the_bound():
+    """Why the bound needs no attribution: with the same filled rows in ANY order, the convention
+    never leaves more cost open than the heavy side's dearest unmatched contracts, and some order
+    leaves exactly that (the bound is tight, not a looser stand-in). By hand, apart from the module."""
+    import itertools
+    for orders, arrivals in LEDGER_CASES + [(HELD_ROWS, HELD_FILLED + [(1, ".50")])]:
+        rows = rows_of(orders, arrivals)
+        top = hand_bound(rows)
+        assert SR.dearest_open(inventory(rows)[2]) == top
+        costs = [open_cost(list(perm)) for perm in itertools.permutations(rows)]
+        assert max(costs) == top
+        assert all(sum(q * u for q, u in SR.lots(inventory(list(perm))[2])["open"]) <= top
+                   for perm in itertools.permutations(rows))
+
+
+def test_every_returned_set_is_within_the_limit_wherever_a_resting_row_stands():
+    """By hand, apart from the module: for each ledger, book and resting order of ours, and for every
+    fill subset of the set the proposer returns, the open lots cost no more than the unmatched limit
+    in EVERY ledger the next read can show: a leg that is already resting booked at any place among
+    the filled rows, new legs after all of them in either order. The bound is asked only of subsets
+    that hold a resting order, and it is what holds this (it refuses sets the exact check passes)."""
+    import itertools
+    states = [rows_of(o, h) for o, h in LEDGER_CASES] + [
+        REVIEW_3, rows_of(HELD_ROWS, HELD_FILLED), [(DOWN, ".50", ".61")], [(UP, ".50", ".45"), (UP, ".20", ".33")]]
+    kept = named = arrangements = 0
+    for fills in states:
+        for b in range(6, 94, 4):
+            book = (D(b) / 100, D(b + 1) / 100)
+            at = {UP: book[0] - C, DOWN: 1 - book[1] - C}         # one tick under each side's bid
+            for own in ([], [(UP, ".10")], [(DOWN, ".10")], [(UP, ".30")], [(DOWN, ".30")], [(DOWN, ".50")],
+                        [(UP, ".50")], [(UP, ".50"), (DOWN, ".50")]):
+                resting = [(s, q, str(at[s])) for s, q in own]
+                want, tr = ask(fills, resting, book)
+                named += SR.OPEN_LOT_BOUND in str(tr.get("dropped")) + str(tr.get("sized_down"))
+                legs_ = [(w["side"], str(w["qty"]), str(w["price"])) for w in want]
+                old = [any(s == sd and D(px) == D(p) for s, _, p in resting) for sd, _, px in legs_]
+                kept += any(old)
+                for n in range(1, len(legs_) + 1):
+                    for pick in itertools.combinations(range(len(legs_)), n):
+                        first = [legs_[k] for k in pick if old[k]]
+                        new = [legs_[k] for k in pick if not old[k]]
+                        for places in itertools.product(range(len(fills) + 1), repeat=len(first)):
+                            rows = list(fills)
+                            for row, place in sorted(zip(first, places), key=lambda x: -x[1]):
+                                rows.insert(place, row)
+                            for turn in itertools.permutations(new):
+                                arrangements += 1
+                                assert open_cost(rows + list(turn)) <= LIMITS["unmatched_usd"], (
+                                    fills, b, own, rows, turn)
+    assert kept > 100 and named > 10 and arrangements > 1000
