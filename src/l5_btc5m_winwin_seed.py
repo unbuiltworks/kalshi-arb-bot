@@ -884,10 +884,44 @@ CHEAP_LADDER_ENV = "L5_BTC5M_WW_CHEAP_LADDER"
 CHEAP_LADDER_FLIP_BAND = D("0.10")
 CHEAP_LADDER_DEFAULT = {"margins": [D("0.17"), D("0.22"), D("0.27"), D("0.32")], "rung_qty": D("0.12"),
                         "min_rung_qty": D("0.05")}
+#: LATEST TIME FOR NEW LADDER RUNGS (research only, 2026-12-24; unset, empty or "OFF" = no such key in the
+#: ladder's parameters and nothing changes). L5_BTC5M_WW_CHEAP_LADDER_LAST_RUNG_S = window seconds, a whole
+#: number 0..300. Carried as the ladder parameter `last_rung_s`, so the first-rung fallback (which re-runs the
+#: ladder on a copy of the same parameters) inherits it. From that time on `_cheap_ladder_base` returns
+#: today's ladder MINUS its new cheap-side exposure; see there. It is a filter after every existing rule: the
+#: late phase, `last_add_s` and every other cutoff are evaluated first and unchanged, completions are never
+#: removed, and nothing is ever added or enlarged, so it can only stop adds EARLIER. A value later than where
+#: the ladder stops today is out of range and cuts at every second (fail closed, traced); anything unreadable
+#: makes the ladder's parameters INVALID (ladder off, as for any other unreadable ladder parameter). No
+#: default value is chosen here. It is listed in the executor's OPEN_EXPERIMENTS, so a live package or arm
+#: set carrying it is refused.
+CHEAP_LADDER_LAST_RUNG_ENV = "L5_BTC5M_WW_CHEAP_LADDER_LAST_RUNG_S"
+CHEAP_LADDER_LAST_RUNG_MAX_S = D("300")
+
+
+def cheap_ladder_last_rung_s(env=None):
+    """None (unset, empty or "OFF": no cut), INVALID, or the validated window second."""
+    raw = (os.environ if env is None else env).get(CHEAP_LADDER_LAST_RUNG_ENV)
+    if raw is None or raw in ("", "OFF"):
+        return None
+    if not isinstance(raw, str) or not raw.isascii() or not raw.isdigit() or len(raw) > 3:
+        return INVALID
+    v = D(raw)
+    return v if v <= CHEAP_LADDER_LAST_RUNG_MAX_S else INVALID
 
 
 def cheap_ladder_config(env=None):
     """None when unset (off); INVALID when unreadable (off, traced); else the validated parameters."""
+    out = _cheap_ladder_config(env)
+    if out is None or out == INVALID:
+        return out
+    last = cheap_ladder_last_rung_s(env)
+    if last is None:
+        return out
+    return INVALID if last == INVALID else dict(out, last_rung_s=last)
+
+
+def _cheap_ladder_config(env=None):
     raw = ((os.environ if env is None else env).get(CHEAP_LADDER_ENV) or "").strip()
     if not raw:
         return None
@@ -1671,6 +1705,9 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
     if causal_ladder_on():
         # Later growth would bypass the confirmed-gap and surplus decision.
         return out, dict(tr, asym={"on": False, "why": "CAUSAL_LADDER_NO_GROWTH"})
+    if (tr.get("last_rung") or {}).get("in_force"):
+        # LATEST TIME FOR NEW RUNGS: growing the top rung would be new exposure after the cut.
+        return out, dict(tr, asym={"on": False, "why": "LAST_RUNG_S_NO_GROWTH"})
     from src import l5_btc5m_asym_accum as AA
     tr = dict(tr)
     try:
@@ -1688,8 +1725,70 @@ def cheap_ladder(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, 
     return out, tr
 
 
+#: the ladder's own stops: `want` is returned untouched, and so it is with a latest rung time set
+_LADDER_STOPS = ("BOOK_OR_TIME_UNREADABLE", "LATE_PHASE", "OPENING_NOT_ESTABLISHED", "NO_CHEAP_SIDE")
+
+
 def _cheap_ladder_base(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, open_lots, fits, cl,
                        pending=None, stale_s=None):
+    """`_cheap_ladder_all` (the ladder as it always was), then -- only when `cl` carries `last_rung_s`
+    (CHEAP_LADDER_LAST_RUNG_ENV) -- LATEST TIME FOR NEW RUNGS: from that window second on, the result is that
+    same result MINUS every cheap-side order that is new exposure. What stays: every order of the other side;
+    the cheap side's COMPLEMENT / COMPLETE orders; a rung that is already resting at that price (never above
+    its resting quantity); a new rung only while the rungs before it do not yet cover the other side's
+    unmatched quantity (the ladder's own notion of a rung that still pairs a held lot). So every order
+    returned is one today's ladder returns, at the same price and no larger: the cut can remove, never add.
+    The ladder's own stops come first and are untouched. A value beyond where the ladder stops today
+    (`late_from_s` / `last_add_s`) is out of range and cuts at every second."""
+    kw = {} if pending is None and stale_s is None else {"pending": pending, "stale_s": stale_s}
+    out, tr = _cheap_ladder_all(want=want, qty=qty, cost=cost, own=own, book=book, t_in_window_s=t_in_window_s,
+                                cfg=cfg, fee=fee, slots=slots, open_lots=open_lots, fits=fits, cl=cl, **kw)
+    last = cl.get("last_rung_s")
+    if last is None:
+        return out, tr
+    t, c = _d(t_in_window_s), tr.get("side")
+    if tr.get("why") in _LADDER_STOPS or t is None or c not in SIDES:
+        return out, tr
+    stops_today = min(cfg["late_from_s"], cfg["last_add_s"])
+    cut = last > stops_today or t >= last
+    tr = dict(tr, last_rung={"last_rung_s": str(last), "in_force": cut,
+                             **({"why": "OUT_OF_RANGE_NO_RUNG"} if last > stops_today else {})})
+    if not cut:
+        return out, tr
+    unmatched = _d(tr.get("unmatched_other_side")) or ZERO
+    resting = {}
+    for sd, q_, p_ in own or []:
+        if sd == c and p_ is not None and q_ > 0:
+            resting[p_] = resting.get(p_, ZERO) + q_
+    res, removed, used = [], [], ZERO
+    for w in out:
+        if w["side"] != c or w.get("kind") in LOT_COMPLEMENT_KINDS:
+            res.append(w)
+            continue
+        if w.get("kind") == "LADDER_RUNG" and (w["price"] in resting or used < unmatched):
+            q = min(w["qty"], resting[w["price"]]) if w["price"] in resting else w["qty"]
+            res.append(w if q == w["qty"] else dict(w, qty=q))
+            used += q
+            continue
+        removed.append(w)
+    if res == list(out):
+        return out, tr
+    if not fits(res):
+        #: fail closed: no cheap-side rung at all, then only the other side's orders
+        removed += [w for w in res if w.get("kind") == "LADDER_RUNG"]
+        res = [w for w in res if w.get("kind") != "LADDER_RUNG"]
+        if not fits(res):
+            removed += [w for w in res if w["side"] == c]
+            res = [w for w in res if w["side"] != c]
+    tr["last_rung"]["removed"] = [{"kind": w.get("kind"), "price": str(w["price"]), "qty": str(w["qty"])}
+                                  for w in removed]
+    if not any(w.get("kind") == "LADDER_RUNG" for w in res):
+        tr.update(why="LAST_RUNG_S", why_without_cut=tr.get("why"))
+    return res, tr
+
+
+def _cheap_ladder_all(*, want, qty, cost, own, book, t_in_window_s, cfg, fee, slots, open_lots, fits, cl,
+                      pending=None, stale_s=None):
     """(orders, trace). `want` = the controller's proposal for this step (returned unchanged whenever the
     ladder does not apply); `own` = this mode's resting orders [(side, q_left, px)]; `open_lots` = the pair
     ledger's still-unmatched lots {side: [(qty, unit cost)]}; `fits(orders)` = the caller's whole-set check."""

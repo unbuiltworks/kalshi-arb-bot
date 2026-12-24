@@ -3607,11 +3607,33 @@ CANCEL_RECONCILE_ENV = "L5_BTC5M_OPEN_CANCEL_RECONCILE"
 FEE_ROOM_ENV = "L5_BTC5M_OPEN_FEE_ROOM"
 RUNG_EDGE_ENV = "L5_BTC5M_WW_RUNG_EDGE"
 OPEN_FEE_FIT_ENV = "L5_BTC5M_OPEN_FEE_FIT"
-# Keep the seed controller lazily loaded. Policy tests pin both seed keys.
+#: COMPLETION RE-PRICE ON CROSS (research only, 2026-12-24; exact "ON", any
+#: other value or unset is today's behaviour). Dec 24 01:35Z: 0.09 UP was
+#: unmatched and its completion (DOWN 0.80, a pair at 1.00) was withheld by
+#: the pre-send check because DOWN was by then OFFERED at 0.80; the next
+#: decision came 13.5 s later with DOWN bid 0.84 and the lot was finally
+#: completed at 0.92. With the switch on, when a post-only light-side
+#: COMPLEMENT / COMPLETE of an established position is withheld
+#: PRESEND_WOULD_CROSS, the withholding happens exactly as before (row
+#: CANCELLED unsent, claim spent) and then, ONCE per step, the same quantity
+#: is proposed again at min(its admitted price, fresh own-side ask - one
+#: tick) on a full fresh authenticated book (the runner's unchanged
+#: `open_redecide_book` pipeline). That order goes through the whole
+#: placement loop and `_place` again -- state re-read, subset risk, reserve,
+#: profit lock, every cap, a NEW single-use claim, a new reservation after
+#: the ledger-derived sync gave the withheld order's hold back, the durable
+#: row, and the pre-send check on yet another read -- and is post-only. The
+#: price is never raised, the quantity never changed, and nothing else is
+#: placed in that step. Never an opening order, a ladder rung or a taker.
+#: Any doubt keeps the refusal; see `_completion_reprice`.
+COMPLETION_REPRICE_ENV = "L5_BTC5M_COMPLETION_REPRICE_ON_CROSS"
+COMPLETION_REPRICE_KINDS = ("COMPLEMENT", "COMPLETE")
+# Keep the seed controller lazily loaded. Policy tests pin the seed keys.
 OPEN_EXPERIMENTS = (
     REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV, OPEN_FEE_FIT_ENV,
     "L5_BTC5M_WW_INCREMENTAL_REPAIR", "L5_BTC5M_WW_POSITION_BUILD",
     WW_OPEN_TAKER_FRESH_ENV, WW_OPEN_TAKER_RETRY_ENV,
+    COMPLETION_REPRICE_ENV, "L5_BTC5M_WW_CHEAP_LADDER_LAST_RUNG_S",
 )
 EXPERIMENT_REFUSAL = "BTC5M_RESEARCH_ONLY"
 
@@ -13229,7 +13251,12 @@ class Btc5mExecutor:
         _rb: Dict[str, Any] = {}
         _keys0 = (set(self._ledger["orders"]) if (_pv or _ipv or _rec)
                   else set())
-        for w in left:
+        #: COMPLETION RE-PRICE ON CROSS (COMPLETION_REPRICE_ENV; off: `_crp`
+        #: stays None and this is the original loop over `left`, in order)
+        _crp: Optional[Dict[str, Any]] = None
+        _todo = list(left)
+        while _todo:
+            w = _todo.pop(0)
             if w.get("post_only") is not True:     # structurally impossible
                 tr["why"] = "NOT_POST_ONLY"
                 return
@@ -13302,7 +13329,13 @@ class Btc5mExecutor:
                     refused_after = False
                     continue
                 break
+            _nab = len(report.get("presend_aborted") or ())
             self._place(market, op, now, report)
+            if _crp is not None:
+                #: the re-priced completion has been through every check;
+                #: the step's own book is put back
+                self._completion_reprice_end(report, tr, _crp,
+                                             len(report["placed"]) > n)
             if len(report["placed"]) > n:
                 placed.append(w["kind"])
                 leg = {"side": w["side"], "kind": w.get("kind"),
@@ -13312,8 +13345,21 @@ class Btc5mExecutor:
                 legs.append(leg)
                 done.append(leg)
                 refused_after = False
+                if _crp is not None:
+                    break                  # nothing else in a re-priced step
             else:
+                if (_crp is None and _simul is None
+                        and not (_ops or _pv or _ipv or _rec)
+                        and os.environ.get(COMPLETION_REPRICE_ENV) == "ON"):
+                    _crp = self._completion_reprice(market, report, tr, w,
+                                                    _nab, cfg)
+                    if _crp is not None:
+                        _todo.insert(0, _crp["order"])
+                        continue
                 break
+        if _crp is not None and not _crp.get("ended"):
+            #: refused by a check of the loop before `_place` was reached
+            self._completion_reprice_end(report, tr, _crp, False)
         if _pv and _simul and len(_simul) == len(left):
             #: PRE-VALIDATE: tag both deferred rows as one opening pair, so a
             #: sibling the venue rejects/cancels AFTER acceptance (e.g. the
@@ -13774,6 +13820,123 @@ class Btc5mExecutor:
             report["presend_aborted"] = pa[:rd["n0"]]
             if not report["presend_aborted"]:
                 del report["presend_aborted"]
+
+    def _completion_reprice(self, market: str, report: Dict[str, Any],
+                            tr: Dict[str, Any], w: Mapping[str, Any],
+                            n_ab: int, cfg: Any) -> Optional[Dict[str, Any]]:
+        """COMPLETION RE-PRICE ON CROSS (COMPLETION_REPRICE_ENV=ON only).
+
+        `w` was just refused by `_place`. None keeps that refusal (the
+        reason is traced in `completion_reprice`). Otherwise the step book
+        is now the full fresh authenticated book and {"order": ...} is `w`
+        at min(its price, fresh own-side ask - one tick): same side, same
+        quantity, post-only, to be put through the whole placement loop
+        again by the caller, which then calls `_completion_reprice_end`.
+        Every doubt is a no."""
+        from src import l5_btc5m_winwin_seed as WW
+        rec: Dict[str, Any] = {"why": None, "taken": False}
+        tr["completion_reprice"] = rec
+
+        def no(why: str) -> None:
+            rec["why"] = why
+            return None
+        if "completion_reprice" in report:
+            return no("STEP_CAP")
+        if getattr(self, "_open_redecide_inner", False):
+            return no("NESTED")
+        if (w.get("kind") not in COMPLETION_REPRICE_KINDS
+                or w.get("post_only") is not True):
+            return no("NOT_A_COMPLETION")
+        side, px0, q = w.get("side"), _dec(w.get("price")), _dec(w.get("qty"))
+        if side not in C.SIDES or px0 is None or q is None or q <= ZERO:
+            return no("ORDER_UNREADABLE")
+        ab = list(report.get("presend_aborted") or ())[n_ab:]
+        if (len(ab) != 1 or not isinstance(ab[0], Mapping)
+                or ab[0].get("why") != "PRESEND_WOULD_CROSS"
+                or ab[0].get("side") != side
+                or _dec(ab[0].get("price")) != px0):
+            return no("NOT_A_CROSS_REFUSAL")
+        try:
+            if not self._ledger_ok or self.halted_reason:
+                return no("LEDGER_HALTED")
+            row = self._ledger["orders"].get(ab[0].get("client_order_id"))
+            if (not isinstance(row, Mapping) or row.get("state") != CANCELLED
+                    or row.get("market") != market
+                    or row.get("venue_order_id")
+                    or not row.get("presend_abort")
+                    or (_dec(row.get("filled_qty")) or ZERO) != 0):
+                return no("ABORT_NOT_CONFIRMED")
+            st = self._profit_lock_state(market)
+            if not st.get("ok"):
+                return no("STATE_UNREADABLE")
+            opp = C.DOWN if side == C.UP else C.UP
+            if not WW.opening_established(st["qty"], cfg):
+                return no("OPENING_NOT_ESTABLISHED")
+            resting = sum((x[1] for x in st["pending"] if x[0] == side), ZERO)
+            if (st["qty"][opp] - st["qty"][side] - resting < q
+                    or not self._reduces_exposure(market, side, q)):
+                return no("NOT_A_LIGHT_SIDE_COMPLETION")
+        except Exception as exc:                               # noqa: BLE001
+            return no("LEDGER_UNREADABLE:%s" % type(exc).__name__)
+        #: the newest authenticated book, whole (prices, sizes, age, venue
+        #: terms), through the runner's unchanged decision-book pipeline
+        full = self._open_redecide_full_book()
+        if full.get("why") is not None:
+            return no(str(full["why"]))
+        nb: Dict[str, Any] = dict(full["book"])
+        fb, fa = _own_side_bid_ask(side, nb.get("bid"), nb.get("ask"))
+        if fb is None or fa is None or not ZERO < fb < fa < D("1"):
+            return no("FRESH_BOOK:UNUSABLE")
+        px = min(px0, fa - CENT)
+        rec.update(side=side, qty=_s(q), price_refused=_s(px0),
+                   own_bid=_s(fb), own_ask=_s(fa))
+        if px < CENT or px > px0 or px >= fa or px % CENT != ZERO:
+            return no("NO_PASSIVE_PRICE")
+        #: the withheld order's hold is given back by the ledger-derived
+        #: sync first, as every step does before it asks for room; a save
+        #: or sync that fails releases nothing and nothing is re-priced
+        if (not self._save_or_halt() or self.halted_reason
+                or self._ledger.get("halt_kind") == HALT_WRITE):
+            return no("LEDGER_HALTED")
+        try:
+            sync = self.sync_reservation()
+        except Exception as exc:                               # noqa: BLE001
+            sync = {"ok": False, "reason": type(exc).__name__}
+        if not isinstance(sync, Mapping) or sync.get("ok") is not True:
+            return no("RESERVATION_SYNC_FAILED")
+        report["completion_reprice"] = True
+        rec.update(taken=True, price=_s(px))
+        old = getattr(self, "_step_book", None)
+        self._step_book = nb
+        return {"order": dict(w, price=px, repriced_on_cross=_s(px0)),
+                "old_book": old, "n_ab": n_ab,
+                "n_ref": len(report.get("refused") or ())}
+
+    def _completion_reprice_end(self, report: Dict[str, Any],
+                                tr: Dict[str, Any], crp: Dict[str, Any],
+                                placed: bool) -> None:
+        """After the re-priced completion went through the loop: the step's
+        own book is put back and the outcome recorded. When it was sent, the
+        first attempt's abort is kept as evidence under its own key, so no
+        recompute is started for a refusal that was already re-priced."""
+        if crp.get("ended"):
+            return
+        crp["ended"] = True
+        self._step_book = crp["old_book"]
+        rec = tr.get("completion_reprice")
+        if not isinstance(rec, dict):
+            rec = tr["completion_reprice"] = {}
+        rec["placed"] = bool(placed)
+        pa = list(report.get("presend_aborted") or ())
+        if placed and len(pa) == crp["n_ab"] + 1:
+            report["presend_aborted_repriced"] = pa[crp["n_ab"]:]
+            report["presend_aborted"] = pa[:crp["n_ab"]]
+            if not report["presend_aborted"]:
+                del report["presend_aborted"]
+        elif not placed:
+            rec["refused"] = [str(r.get("reason")) for r in (
+                report.get("refused") or ())[crp["n_ref"]:]
+                if isinstance(r, Mapping)]
 
     def own_exposure_cap(self) -> Decimal:
         """The controller's own gross exposure ceiling: `Params.max_exposure_usd`
