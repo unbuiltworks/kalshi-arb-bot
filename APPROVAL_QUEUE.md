@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 22:45Z) — follow-up commit signed; fee finding corrected; headroom unchanged
+
+- **Follow-up `bc9de6f6340ef63ad02d96d4edfa05252ca64ce5`** (signed, GitHub-verified, parent `37231a157`, own branch, not deployed): a second open-lot cost check for an order already resting (closes the last known gap from review 8042368962; applies only where such an order is involved), and the 31-case sizing-study tests re-pinned. My run: 358 passed across the simple-rules, sizing, admission and fee files. **Full regression requested, result pending.**
+- **Fee finding corrected (posted on #251, 8048480187):** the lane ran the last campaign with payoff sizing on (inferred from its logs; a standing setting outside the package, owner to confirm). In that configuration fees were already inside the cost of filled inventory, the fee correction counts each fee once, and lane and account service compare like with like. With the switch off they would differ by the fee. Evidence is one fee-bearing window.
+- **Admission on `37231a157` re-run with payoff sizing on:** selector absent PASS 6 of 6; selector ON with the promotion in a scratch copy unchanged (`c`–`f` fail).
+- **Account headroom, read-only 21:45Z:** unchanged since 18:26Z; both drawdown rooms still negative; the manual sports position still open. Daily figures reset at 00:00Z; the drawdown rooms do not.
+- **DECISIONS OPEN (owner):** (1) selector admission — keep the gate (recommended: first test with the selector absent), waive the fast-reversal requirement for this test, or change the behaviour; (2) which SHA to carry forward — `37231a157`, or `bc9de6f63` once its regression is back.
+- **Still required before any live test:** drawdown rooms positive under existing limits; halt cleared by the owner with the watchdog's BTC5m expiry moved in the same restart; payoff-sizing setting left as it ran; overlap unset on the lane; exact-SHA approval with window times; fresh preflight.
+- **State at 22:45Z:** lane disarmed, cannot submit; watchdog halt asserted, 1 open order (owner's manual trading). No new comment on #251 since mine. Nothing changed.
+
 ## Update (2026-12-24 20:45Z) — combined candidate signed, full regression clean; one owner decision open
 
 - **Combined candidate `37231a157b1b076092d46628b1471f204dead284`** (signed, GitHub-verified, not deployed): simple-rules overlay with the strict one-tick rule and rest timer, the four review fixes (`6f00bbb1a`), fee-inclusive loss stops (`b475d2ee4`), selector admission scenarios (`0e76f5891`), package tool with explicit window list and the small 0.50 stage (`3b85b5d5c`).
