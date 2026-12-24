@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 04:50Z) — recovery line at `a97628705`; promotion on hold; nothing pending approval
+
+- **Recovery line** (`dev/l5-btc5m-recovery-proof-1798083454`): `91d95ae2b` (reproduction, fresh quote, zero-fill retry) -> `5f306520c` (corrective patch, regression clean, admission passes) -> `a9762870552a7ee2720ea4e2ef65ac0481cb28fa` (identity checks on every poll; targeted 312 pass; regression queued). Both recovery switches remain research-only. Promotion is on hold at the reviewer's request until real venue response shapes are confirmed.
+- **Research branches, not for release:** accumulation `196c0bdfb` (regression clean); latency `d14f34726` (regression running; departs from three in-code design rules when on).
+- **Under review:** research diffs 02 to 05 from #251 comments 8020278646 and 8020335510.
+- **Open questions for the owner (asked in chat, unanswered):** (1) one authenticated read-only lookup of the cancelled 01:40Z recovery order to confirm the response fields the retry needs; (2) whether to prepare the promotion commit once the shapes are confirmed.
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 04:45Z. No package built.
+
 ## Update (2026-12-24 03:45Z) — recovery change signed and regressed; one read-only question open
 
 - **Recovery candidate:** `91d95ae2bda6d4be6bf62c30c347e04fe86572a9` (parent `1e5b1a19c`): 01:40Z loss reproduced; fresh-quote recovery and zero-fill-only retry as research-only, default-off switches. Full regression: 31,860 passed, same 43 failing ids as the parent, 85 new tests pass.
