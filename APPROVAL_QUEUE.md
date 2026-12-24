@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 13:50Z) — owner direction: freeze the current system, build a simpler rule overlay
+
+- **Direction (#251 8034537759, 8034641536; confirmed by the owner in chat):** freeze the current BTC5m decision logic and build a simplified deterministic rule policy as a separate signed research branch, default off, behind one mutually exclusive strategy selector. If it does not work, revert to the current system.
+- **Frozen, no further commits:** deployed release `1e5b1a19c741f18727abcdf6950e44ef5410c0de`; recovery + queue research tip `531349182e483a8c02ba4d8d2ad6e0d23f6cd97a`.
+- **Supersedes** the earlier open decision about a promotion candidate for fresh pricing, the zero-fill retry and queue protection. That question is withdrawn.
+- **In progress (offline):** read-only audit of the placement path (which legacy repricers and filters are binding, where the selector branches). Then the overlay, its tests, full regression and official admission on the exact SHA.
+- **Nothing pending approval.** No package built; nothing authorized.
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 13:45Z.
+
 ## Update (2026-12-24 12:05Z) — recovery + queue protection regressed together; one decision for the owner
 
 - **Combination branch:** `531349182e483a8c02ba4d8d2ad6e0d23f6cd97a` (signed merge of recovery tip `3e202dd97` and queue-protection tip `c9ee43ba8`). Regression clean: 32,007 passed, same 43 failing ids as both parents. Regression branch only; all three switches remain research-only.
