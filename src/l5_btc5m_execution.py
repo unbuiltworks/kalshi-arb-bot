@@ -2543,6 +2543,64 @@ def ww_open_taker_cfg(env: Optional[Mapping[str, str]] = None) -> Any:
                fallback_deadline_s=ints["fallback_deadline_s"],
                fallback_retries=ints["orders"] - 1)
     return out
+
+
+#: TWO RESEARCH SWITCHES OF THAT SEED RECOVERY (both default OFF: absent or any
+#: other value is exactly the behaviour above; both listed in OPEN_EXPERIMENTS,
+#: so no live configuration can arm with either). Neither grants a taker
+#: permission nor changes a cap, allowance, wait, deadline or cutoff. Both need
+#: the size-scaled gross/loss split (its book re-read) and zero slippage ticks.
+#:   L5_BTC5M_WW_OPEN_TAKER_FRESH_QUOTE  exact "ON". A recovery order is never
+#:       priced on the snapshot its step began with: with nothing to withdraw
+#:       (the light bid's cancel was confirmed by a LATER step, or none rested)
+#:       the book is re-read exactly as after a same-step withdrawal, and the
+#:       residual, trigger, pricing, every cap, the risk and the reservation
+#:       are judged again on it. The quote clock restarts at that re-read.
+#:   L5_BTC5M_WW_OPEN_TAKER_ZERO_FILL_RETRY  exact "2" or "3": the TOTAL taker
+#:       orders the opening recovery may send in a window, in place of
+#:       ..._MAX_ORDERS (which is not raised and, while this is on, no longer
+#:       grants a second order by itself). Every order after the first needs
+#:       `_zero_fill_retry_why` to pass in that step, before anything is
+#:       priced, and is then priced as FRESH_QUOTE. Any fill, however small,
+#:       or any open, uncertain, unacknowledged or unconfirmed attempt ends
+#:       the takers for the window: RETRIES_EXHAUSTED.
+WW_OPEN_TAKER_FRESH_ENV = "L5_BTC5M_WW_OPEN_TAKER_FRESH_QUOTE"
+WW_OPEN_TAKER_RETRY_ENV = "L5_BTC5M_WW_OPEN_TAKER_ZERO_FILL_RETRY"
+
+
+def ww_open_taker_retry_total(env: Optional[Mapping[str, str]] = None) -> int:
+    raw = (os.environ if env is None else env).get(WW_OPEN_TAKER_RETRY_ENV)
+    return int(raw) if raw in ("2", "3") else 0
+
+
+def zero_fill_retry_fault(fb: List[Any], total: int) -> Optional[str]:
+    """Why the durable record alone forbids a further recovery taker, or
+    None. `fb`: the market's TAKER_OPEN_COMPLETE rows. Unreadable = refused."""
+    if total not in (2, 3) or not 1 <= len(fb) < total:
+        return "ATTEMPT_BOUND"
+    seen = []
+    for _c, r in fb:
+        tag = r.get("mh_fallback")
+        #: `limit` is stamped only after the venue acknowledged the order
+        if (not isinstance(tag, Mapping) or type(tag.get("attempt")) is not int
+                or tag.get("limit") is None):
+            return "ATTEMPT_NOT_ACKNOWLEDGED"
+        seen.append(tag["attempt"])
+        word = str(r.get("venue_state") or "").upper()
+        if (r.get("state") != CANCELLED or not r.get("venue_order_id")
+                or r.get("presend_abort") is not None
+                or r.get("uncertain_reason") is not None
+                or "CANCEL" not in word or "PENDING" in word):
+            return "ATTEMPT_NOT_CONFIRMED_CANCELLED"
+        if _dec(r.get("filled_qty")) != ZERO or _dec(r.get("filled_cost")) != ZERO:
+            return "ATTEMPT_FILLED"
+        if r.get("zero_fill_retry_refused") is not None:
+            return "ATTEMPT_CONFIRM_FAILED"
+    if sorted(seen) != list(range(1, len(fb) + 1)):
+        return "ATTEMPT_RECORD_INCOHERENT"
+    return None
+
+
 #: M's SUBSEQUENT-CYCLE TAKER FALLBACK, under its own owner switch
 #: L5_BTC5M_MAKER_CYCLE_TAKER_FALLBACK=YES (default OFF): a capped limit
 #: purchase of the light side for at most the heavy side's unmatched
@@ -3522,6 +3580,7 @@ OPEN_FEE_FIT_ENV = "L5_BTC5M_OPEN_FEE_FIT"
 OPEN_EXPERIMENTS = (
     REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV, OPEN_FEE_FIT_ENV,
     "L5_BTC5M_WW_INCREMENTAL_REPAIR", "L5_BTC5M_WW_POSITION_BUILD",
+    WW_OPEN_TAKER_FRESH_ENV, WW_OPEN_TAKER_RETRY_ENV,
 )
 EXPERIMENT_REFUSAL = "BTC5M_RESEARCH_ONLY"
 
@@ -9983,8 +10042,24 @@ class Btc5mExecutor:
                 return out("HANDED_OVER:PAST_DEADLINE")
         elif t > D(mcfg["fallback_deadline_s"]):
             return out("HANDED_OVER:PAST_DEADLINE")
-        if attempts >= 1 + mcfg["fallback_retries"]:
-            return out("HANDED_OVER:RETRIES_EXHAUSTED")
+        #: ZERO-FILL RETRY (default off: `_zt` 0, `_zr` False and this is
+        #: the original test and return). On: its own authorization for every
+        #: order after the first, judged here before anything is priced.
+        _zt = (ww_open_taker_retry_total()
+               if mcfg.get("seed_open_recovery") else 0)
+        _zr = False
+        if attempts >= 1 + mcfg["fallback_retries"] or (_zt and attempts):
+            if _zt:
+                _zw = ("MODE" if not (
+                    self.size_scaled() and resv_gross_loss_split_on()
+                    and TO.partial_recovery_on() and taker_slippage_ticks() == 0)
+                       else "ATTEMPT_RECORD_INCOHERENT" if attempts != len(fb)
+                       else self._zero_fill_retry_why(fb, _zt, report, tr))
+                tr["zero_fill_retry"] = {"total": _zt, "attempts": attempts,
+                                         "why": _zw}
+                _zr = _zw is None
+            if not _zr:
+                return out("HANDED_OVER:RETRIES_EXHAUSTED")
         try:
             res_why = self._taker_open_residual(
                 market, own_expired_ok=bool(mcfg.get("seed_open_recovery")))
@@ -10390,7 +10465,20 @@ class Btc5mExecutor:
                 and fee_preview["available"] < CENT):
             # No possible crossing fee fits. Leave the maker to normal management.
             return out("REFUSED:FEE_ROOM")
-        if wd_rest:
+        #: FRESH QUOTE (default off: `_fq` False, `_ac` "AFTER_CANCEL" and
+        #: everything below is unchanged). On, or for a zero-fill retry, the
+        #: re-read and every re-check of the withdrawal path below also run
+        #: when there is nothing to withdraw; `_place` is reached only on a
+        #: plan priced on that re-read. Unsupported mode: nothing crosses.
+        _fq = bool(mcfg.get("seed_open_recovery")) and (
+            _zr or os.environ.get(WW_OPEN_TAKER_FRESH_ENV) == "ON")
+        if _fq and not (resv_gross_loss_split_on() and self.size_scaled()
+                        and taker_slippage_ticks() == 0):
+            return out("REFUSED:FRESH_QUOTE:UNSUPPORTED_MODE")
+        _ac = "AFTER_CANCEL" if wd_rest or not _fq else "FRESH_QUOTE"
+        if _fq:
+            tr["fresh_quote"] = _ac
+        if wd_rest or _fq:
             #: WITHDRAW FIRST, by exact id; cross only on confirmed terminal
             n_fill = len(report["fills"])
             cs = {}
@@ -10440,8 +10528,9 @@ class Btc5mExecutor:
                     market, [c_ for c_, _r in wd_rest], report, tr)
                 if why_ is not None:
                     tr["after_withdraw_refusal"] = why_
-                    return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP",
-                               hold=True)
+                    return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP"
+                               if _ac == "AFTER_CANCEL" else
+                               "REFUSED:FRESH_QUOTE:%s" % why_, hold=True)
                 bk = nb_
                 coef = TO.fee_coef(bk, taker_fee_coef_floor(),
                                    mcfg["fee_coef_floor"])
@@ -10454,8 +10543,8 @@ class Btc5mExecutor:
                 except Exception as exc:                       # noqa: BLE001
                     res_why = "UNREADABLE:%s" % type(exc).__name__
                 if res_why:
-                    return out("REFUSED_AFTER_CANCEL:UNRELATED_RESIDUAL:%s"
-                               % res_why)
+                    return out("REFUSED_%s:UNRELATED_RESIDUAL:%s"
+                               % (_ac, res_why))
                 trig2, _td2 = MH.fallback_trigger(
                     cfg=_tcfg, book=bk, light=lt, elapsed_s=elapsed,
                     resting_px=_rpx)
@@ -10508,7 +10597,7 @@ class Btc5mExecutor:
                         and os.environ.get(FB_LOCKIN_RECHECK_ENV) == "ON"):
                     age2 = _dec(bk.get("age_s"))
                     if age2 is None or not ZERO <= age2 <= D(str(TAKER_BOOK_MAX_AGE_S)):
-                        return out("REFUSED_AFTER_CANCEL:BOOK_STALE", hold=True)
+                        return out("REFUSED_%s:BOOK_STALE" % _ac, hold=True)
                     rechecked_plan = price()
                     trig2, detail = MH.lockin_trigger(_lk, rechecked_plan)
                     # loss_per_contract is rounded for display. Require the
@@ -10527,7 +10616,7 @@ class Btc5mExecutor:
                     # A move during cancel must never promote a fractional
                     # decision to a full cross. Recompute on actual inventory.
                     if _dec(bk.get("age_s")) is None:
-                        return out("REFUSED_AFTER_CANCEL:BOOK_STALE", hold=True)
+                        return out("REFUSED_%s:BOOK_STALE" % _ac, hold=True)
                     rechecked_plan = price(protect_pct)
                     trig2 = bool(rechecked_plan.get("ok"))
                     tr["protection_after_withdraw"] = {
@@ -10535,13 +10624,13 @@ class Btc5mExecutor:
                         "why": rechecked_plan.get("why")}
                 tr["trigger_after_withdraw"] = bool(trig2)
                 if not trig2:
-                    return out("HANDED_OVER_AFTER_CANCEL:TRIGGER_LAPSED")
+                    return out("HANDED_OVER_%s:TRIGGER_LAPSED" % _ac)
             elif protect_pct or not self._resv_sync_after_withdraw(tr):
                 return out("CANCEL_CONFIRMED_REEVALUATE_NEXT_STEP", hold=True)
             plan = rechecked_plan if rechecked_plan is not None else price_inv()
             tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
             if not plan.get("ok"):
-                return out("HANDED_OVER_AFTER_CANCEL:%s" % plan.get("why"))
+                return out("HANDED_OVER_%s:%s" % (_ac, plan.get("why")))
         if ev.get("by_timed_lockin") and not _timed_lockin_ok(
                 plan, bk, lt, t - seen, ceiling=timed_limit):
             return out("REFUSED:TIMED_LOCKIN_CHANGED", hold=True)
@@ -13899,6 +13988,53 @@ class Btc5mExecutor:
             return "BOOK_UNREADABLE_AFTER_WITHDRAW", None
         self._step_book = bk
         return None, bk
+
+    def _zero_fill_retry_why(self, fb: List[Any], total: int,
+                             report: Dict[str, Any], tr: Dict[str, Any]
+                             ) -> Optional[str]:
+        """ZERO-FILL RETRY only (never called while its switch is off): why
+        no further recovery taker may be evaluated this step, or None.
+
+        (1) the durable record of every earlier attempt
+        (`zero_fill_retry_fault`). (2) a NEW read of each by its exact venue
+        id must echo that id and state a terminal cancel, cumQuantity 0 and
+        leavesQuantity 0; a missing or unreadable field refuses. A failed
+        confirmation is stamped on the row and ends the retries for the
+        window. (3) the ledger is written and not halted. (4) the shared
+        reservation is synced to it, so a dead attempt holds nothing."""
+        why = zero_fill_retry_fault(fb, total)
+        if why is not None:
+            return why
+        for c_, row in fb:
+            vid = row["venue_order_id"]
+            try:
+                got = self._order_read(vid, row)
+            except Exception as exc:                           # noqa: BLE001
+                got, why = None, "READ_FAILED:%s" % type(exc).__name__
+            else:
+                word = (str(got.get("state") or "").upper()
+                        if isinstance(got, Mapping) else "")
+                why = ("UNREADABLE" if not isinstance(got, Mapping) else
+                       "ORDER_ID_MISMATCH" if str(_first(
+                           got, ("id", "orderId", "order_id"))) != str(vid) else
+                       "NOT_CANCELLED" if "CANCEL" not in word
+                       or "PENDING" in word else
+                       "FILL_NOT_ZERO" if _dec(got.get("cumQuantity")) != ZERO else
+                       "LEAVES_NOT_ZERO" if _dec(got.get("leavesQuantity")) != ZERO
+                       else None)
+            if why is not None:
+                row["zero_fill_retry_refused"] = why
+                if why in ("NOT_CANCELLED", "FILL_NOT_ZERO", "LEAVES_NOT_ZERO"):
+                    #: the same order says something new: booked as always
+                    self._read(c_, report["fills"])
+                    self._refresh_halt()
+                self._save_or_halt()
+                return "CONFIRM:%s" % why
+        if not self._save_or_halt() or self.halted_reason:
+            return "LEDGER_NOT_DURABLE"
+        if not self._resv_sync_after_withdraw(tr):
+            return "RESERVATION_SYNC_FAILED"
+        return None
 
     def _resv_sync_after_withdraw(self, tr: Dict[str, Any]) -> bool:
         """GROSS/LOSS SPLIT only: after light-side orders are CONFIRMED
