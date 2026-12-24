@@ -8,6 +8,7 @@
 - **In progress (offline):** read-only audit of the placement path (which legacy repricers and filters are binding, where the selector branches). Then the overlay, its tests, full regression and official admission on the exact SHA.
 - **Nothing pending approval.** No package built; nothing authorized.
 - **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 13:45Z.
+- **14:50Z addendum:** the watchdog latched the account-wide halt at 13:50Z (`BTC5M_CAMPAIGN_HARD_EXPIRY`) on BTC5m orders submitted after the 02:00Z expiry that no lane owns. The owner confirmed in chat that these are the owner's own manual orders. Nothing was changed. **Before any future arming:** the latch must be cleared (owner decision), and manual BTC5m positions must be settled and reconciled.
 
 ## Update (2026-12-24 12:05Z) — recovery + queue protection regressed together; one decision for the owner
 
