@@ -1,5 +1,15 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 02:50Z) — offline work after the 12-window campaign; nothing pending approval
+
+Owner direction (chat, after the final report): reproduce the 01:40Z loss and test fresh-quote recovery and bounded taker retries after a confirmed zero-fill cancellation; trace the 23 accumulation orders; continue latency work. All offline, signed and regression-tested. Next 12-window package only after the owner reviews the results.
+
+- **01:40Z recovery:** in progress on local branch `dev/l5-btc5m-recovery-retry-1798078295` (from `1e5b1a19c`, uncommitted). Default-off, zero-fill-only retry path; no limit changes.
+- **Accumulation trace:** done (read-only). 23 sent, 17 filled, 7 pairs, 3 unmatched, −$0.0154. The 1.12 completion raised the floor; the costly decision was the late add. Candidate default-off changes identified, none proven.
+- **Latency:** breakdown done (read-only). Median 2.28 s decision to pair ready; first change to implement is reuse of history scans within a step.
+- **Review comments on #251** (8017272596, 8017409650, 8017693471, 8017982111) answered in 8018064945; the turn-capture test file is not yet applied.
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 02:45Z. No approval is outstanding or requested.
+
 ## Update (2026-12-24 02:10Z) — 12-window campaign finished: −$0.2004 ledger-settled; production disarmed; nothing pending approval
 
 - **Ran:** `1e5b1a19c741f18727abcdf6950e44ef5410c0de`, 01:00Z–01:55Z, owner approval in chat (Option A). First-rung fallback and fast history ON, timed lock-in OFF. Approval is spent.
