@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 07:55Z) — response shapes confirmed from existing logs; one decision for the owner
+
+- **Response shapes:** the read-only run of 22 December logged full exact-id responses for 32 cancelled BTC5m limit orders. They carry every field the zero-fill retry requires (id, market, quantity, explicit zero filled and remaining quantity, side and intent echoes, YES-denominated price). The confirmation code on `a9762870552a7ee2720ea4e2ef65ac0481cb28fa` accepts that shape for both sides and refuses the controls. The proposed production lookup is withdrawn as unnecessary.
+- **Decision for the owner:** whether to prepare a promotion candidate that makes fresh pricing and the zero-fill retry eligible for a live package (new SHA, full regression, admission with the switches on). Not started.
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 07:45Z. No package built; nothing authorized.
+
 ## Update (2026-12-24 06:55Z) — latency fix regressed clean; one open question; nothing pending approval
 
 - **Latency research:** `ff52d92e2a4583cb66194f291f99975ff7cd9e35` (fix on top of the failing `d14f34726`) regression clean against `196c0bdfb`: 31,991 passed, same 43 failing ids, all 65 earlier failures pass. Research-only; not proposed for promotion (departs from three in-code design rules when on; gain not measured in production).
