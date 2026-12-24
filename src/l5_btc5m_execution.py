@@ -3634,6 +3634,7 @@ OPEN_EXPERIMENTS = (
     "L5_BTC5M_WW_INCREMENTAL_REPAIR", "L5_BTC5M_WW_POSITION_BUILD",
     WW_OPEN_TAKER_FRESH_ENV, WW_OPEN_TAKER_RETRY_ENV,
     COMPLETION_REPRICE_ENV, "L5_BTC5M_WW_CHEAP_LADDER_LAST_RUNG_S",
+    "L5_BTC5M_STEP_HISTORY_MEMO",
 )
 EXPERIMENT_REFUSAL = "BTC5M_RESEARCH_ONLY"
 
@@ -4350,6 +4351,202 @@ class _LedgerNumber:
         return self.value is other
 
 
+#: STEP HISTORY MEMO (research only; default OFF; exact "ON"; listed in
+#: OPEN_EXPERIMENTS, so no live configuration can arm with it). Absent or any
+#: other value: nothing below is consulted and every scan runs as before.
+#:
+#: WHAT IT SKIPS. Inside ONE `step()` call the same read-only figures are
+#: derived from the same ledger several times (the set pre-check, then each
+#: leg's own checks). With the switch on, a figure computed in this step is
+#: reused until the part of the ledger it reads changes. Every loss check,
+#: claim, reservation and durable write still runs, on the same numbers.
+#:
+#: WHY IT CANNOT GO STALE. The switch is read when the ledger is loaded; the
+#: orders, inventory and settled maps and every row in them are then
+#: `_HistDict`s, whose every mutating method counts the change before making
+#: it. A figure is stored with the counts it was computed under and is used
+#: only while they are unchanged. The memo is in force only while
+#:   * the executor is exactly Btc5mExecutor, its ledger is readable, and the
+#:     ledger and its three maps are the very objects that were adopted;
+#:   * every row, leg and settlement record is tracked (a plain dict put into
+#:     a tracked map marks the memo BROKEN for good: it is never used again
+#:     and every scan runs as before);
+#:   * every field a memoized figure reads holds an immutable scalar, so it
+#:     can only change by assignment, which is counted (a container assigned
+#:     to such a field, or a `market`/`state` removed, also marks it BROKEN);
+#:   * a `step()` call is in progress. Nothing is kept between steps, so the
+#:     clock, the environment and the configuration a figure also reads are
+#:     those of the one synchronous step that computed it.
+STEP_HISTORY_MEMO_ENV = "L5_BTC5M_STEP_HISTORY_MEMO"
+_HM_ORDERS, _HM_ROW, _HM_INV, _HM_LEGS, _HM_LEG, _HM_SETTLED, _HM_REC = range(7)
+_HM_CHILD = {_HM_ORDERS: _HM_ROW, _HM_INV: _HM_LEGS, _HM_LEGS: _HM_LEG,
+             _HM_SETTLED: _HM_REC}
+_HM_SCALAR_TYPES = (str, int, float, bool, type(None), Decimal)
+#: the fields the memoized figures read, per kind of row
+_HM_FIELDS = {
+    _HM_ROW: frozenset(("market", "side", "state", "qty", "filled_qty",
+                        "filled_cost", "price", "post_only", "venue_fees")),
+    _HM_LEG: frozenset(("qty", "cost")),
+    _HM_REC: frozenset(("settled_at", "settlement_pnl", "residual_qty"))}
+_HM_SELECT = frozenset(("market", "state"))   # what the row selections read
+_HM_GONE = object()
+
+
+def step_history_memo_on() -> bool:
+    return os.environ.get(STEP_HISTORY_MEMO_ENV) == "ON"
+
+
+class _HistDict(dict):
+    """A ledger map or row that counts every change before it is made."""
+    __slots__ = ("_hm", "_kind")
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        self._hm.touch(self._kind, key, value)
+        dict.__setitem__(self, key, value)
+
+    def __delitem__(self, key: Any) -> None:
+        self._hm.touch(self._kind, key, _HM_GONE)
+        dict.__delitem__(self, key)
+
+    def pop(self, key: Any, *default: Any) -> Any:
+        self._hm.touch(self._kind, key, _HM_GONE)
+        return dict.pop(self, key, *default)
+
+    def popitem(self) -> Any:
+        self._hm.touch(self._kind, None, _HM_GONE)
+        return dict.popitem(self)
+
+    def clear(self) -> None:
+        self._hm.touch(self._kind, None, _HM_GONE)
+        dict.clear(self)
+
+    def setdefault(self, key: Any, default: Any = None) -> Any:
+        if key in self:
+            return dict.__getitem__(self, key)
+        self._hm.touch(self._kind, key, default)
+        dict.__setitem__(self, key, default)
+        return default
+
+    def update(self, *args: Any, **kw: Any) -> None:
+        new = dict(*args, **kw)
+        for key, value in new.items():
+            self._hm.touch(self._kind, key, value)
+        dict.update(self, new)
+
+    def __ior__(self, other: Any) -> Any:
+        self.update(other)
+        return self
+
+    # a copy is an ordinary dict: nothing outside the ledger is tracked
+    def __copy__(self) -> Dict[Any, Any]:
+        return dict(self)
+
+    def __deepcopy__(self, memo: Any) -> Dict[Any, Any]:
+        import copy
+        return copy.deepcopy(dict(self), memo)
+
+    def __reduce__(self) -> Any:
+        return (dict, (dict(self),))
+
+
+class _HistMemo:
+    """One executor's change counts and the figures of its current step."""
+    __slots__ = ("ledger", "orders", "inventory", "settled", "o", "sel", "i",
+                 "s", "broken", "depth", "cache", "hits", "misses")
+
+    def __init__(self) -> None:
+        self.ledger = self.orders = self.inventory = self.settled = None
+        self.o = self.sel = self.i = self.s = 0
+        self.broken: Optional[str] = None
+        self.depth = 0
+        self.cache: Dict[Any, Any] = {}
+        self.hits = self.misses = 0
+
+    def touch(self, kind: int, key: Any, value: Any) -> None:
+        """Count one change to a tracked map or row; BEFORE it is made."""
+        if kind in (_HM_ORDERS, _HM_ROW):
+            self.o += 1
+            if kind == _HM_ORDERS or key is None or key in _HM_SELECT:
+                self.sel += 1
+        elif kind in (_HM_SETTLED, _HM_REC):
+            self.s += 1
+        else:
+            self.i += 1
+        if value is _HM_GONE:
+            if kind == _HM_ROW and (key is None or key in _HM_SELECT):
+                self.broken = self.broken or "ROW_FIELD_REMOVED"
+            return
+        child = _HM_CHILD.get(kind)
+        if child is not None:
+            if not (type(value) is _HistDict and value._hm is self
+                    and value._kind == child):
+                self.broken = self.broken or "UNTRACKED_VALUE"
+        elif key in _HM_FIELDS[kind] and type(value) not in _HM_SCALAR_TYPES:
+            self.broken = self.broken or "FIELD_NOT_SCALAR"
+
+    def wrap(self, kind: int, doc: Any) -> Any:
+        """A tracked copy of a plain dict NOTHING ELSE REFERS TO."""
+        if type(doc) is not dict:
+            raise TypeError("only a plain dict is adopted")
+        out = _HistDict(doc)
+        out._hm, out._kind = self, kind
+        child = _HM_CHILD.get(kind)
+        if child is None:
+            if any(k in doc and type(doc[k]) not in _HM_SCALAR_TYPES
+                   for k in _HM_FIELDS[kind]):
+                raise TypeError("a read field is not a scalar")
+            if kind == _HM_ROW and not all(k in doc for k in _HM_SELECT):
+                raise TypeError("a row lacks market or state")
+        elif any(not (type(v) is _HistDict and v._hm is self
+                      and v._kind == child) for v in doc.values()):
+            raise TypeError("an untracked value")
+        return out
+
+    @classmethod
+    def adopt(cls, ledger: Dict[str, Any]) -> Optional["_HistMemo"]:
+        """Track a freshly loaded ledger, or None and leave it untouched."""
+        hm = cls()
+        try:
+            orders = hm.wrap(_HM_ORDERS, {
+                c: hm.wrap(_HM_ROW, r) for c, r in ledger["orders"].items()})
+            inventory = hm.wrap(_HM_INV, {
+                m: hm.wrap(_HM_LEGS, {s_: hm.wrap(_HM_LEG, leg)
+                                      for s_, leg in legs.items()})
+                for m, legs in ledger["inventory"].items()})
+            settled = hm.wrap(_HM_SETTLED, {
+                m: hm.wrap(_HM_REC, rec)
+                for m, rec in ledger["settled"].items()})
+        except Exception:                                      # noqa: BLE001
+            return None
+        ledger["orders"], ledger["inventory"], ledger["settled"] = \
+            orders, inventory, settled
+        hm.ledger, hm.orders, hm.inventory, hm.settled = \
+            ledger, orders, inventory, settled
+        return hm
+
+
+def _hm_step_scope(fn: Any) -> Any:
+    """`step()` with the memo in force for exactly its own duration."""
+    def step(self: Any, *args: Any, **kw: Any) -> Any:
+        if os.environ.get(STEP_HISTORY_MEMO_ENV) != "ON":
+            return fn(self, *args, **kw)
+        hm = self.__dict__.get("_hist_memo")
+        if hm is None:
+            return fn(self, *args, **kw)
+        if hm.depth <= 0:
+            hm.cache.clear()
+        hm.depth += 1
+        try:
+            return fn(self, *args, **kw)
+        finally:
+            hm.depth -= 1
+            if hm.depth <= 0:
+                hm.cache.clear()
+    step.__name__, step.__qualname__ = fn.__name__, fn.__qualname__
+    step.__doc__, step.__wrapped__ = fn.__doc__, fn
+    return step
+
+
 def _ledger_snapshot(v: Any) -> Any:
     """Independent containers for a validated row loaded from JSON."""
     if type(v) is dict:
@@ -4407,6 +4604,10 @@ class Btc5mExecutor:
         #: `_restate_fill_costs_from_venue`); reported, never re-applied
         self.fill_cost_restatements: List[Dict[str, Any]] = []
         self._load()
+        if step_history_memo_on() and type(self) is Btc5mExecutor:
+            #: see STEP_HISTORY_MEMO_ENV. Read here, once: off at load means
+            #: no tracked object exists in this executor at all.
+            self._hist_memo = _HistMemo.adopt(self._ledger)
 
     # ------------------------------------------------------------- ledger
 
@@ -4701,6 +4902,75 @@ class Btc5mExecutor:
             self._halt(HALT_WRITE, "LEDGER_WRITE_FAILED:%s" % type(exc).__name__)
             return False
 
+    # ------------------------------------------- step history memo (research)
+
+    def _hm_live(self) -> Optional[_HistMemo]:
+        """This step's memo, or None. OFF: nothing at all is consulted."""
+        if os.environ.get(STEP_HISTORY_MEMO_ENV) != "ON":
+            return None
+        hm = self.__dict__.get("_hist_memo")
+        if hm is None or hm.depth <= 0 or hm.broken is not None \
+                or not self._ledger_ok or type(self) is not Btc5mExecutor:
+            return None
+        led = self._ledger
+        if led is not hm.ledger or led.get("orders") is not hm.orders \
+                or led.get("inventory") is not hm.inventory \
+                or led.get("settled") is not hm.settled:
+            return None
+        return hm
+
+    def _hm_new(self, kind: int, doc: Dict[str, Any]) -> Dict[str, Any]:
+        """`doc` (a dict literal nothing else refers to) as a tracked row
+        when this executor's ledger is tracked; otherwise `doc` itself."""
+        if os.environ.get(STEP_HISTORY_MEMO_ENV) != "ON":
+            return doc
+        hm = self.__dict__.get("_hist_memo")
+        if hm is None or hm.broken is not None:
+            return doc
+        try:
+            return hm.wrap(kind, doc)
+        except TypeError:
+            return doc              # stored plain: the map marks it BROKEN
+
+    def _hm_views(self) -> Optional[tuple]:
+        """(open (coid, row) pairs, {market: [(coid, row)]}), both in ledger
+        order, from ONE pass per change of membership, market or state."""
+        hm = self._hm_live()
+        if hm is None:
+            return None
+        got = hm.cache.get("views")
+        if got is not None and got[0] == hm.sel:
+            hm.hits += 1
+            return got[1]
+        at = hm.sel
+        open_, by = [], {}
+        for c, r in hm.orders.items():
+            pair = (c, r)
+            by.setdefault(r["market"], []).append(pair)
+            if r["state"] in OPEN:
+                open_.append(pair)
+        hm.misses += 1
+        hm.cache["views"] = (at, (open_, by))
+        return open_, by
+
+    def _hm_open_items(self) -> Any:
+        """Every (coid, row) -- or, with the memo in force, only those whose
+        state is in OPEN. For a scan that keeps only such rows anyway."""
+        v = self._hm_views()
+        return self._ledger["orders"].items() if v is None else v[0]
+
+    def _hm_open_rows(self) -> Any:
+        v = self._hm_views()
+        return self._ledger["orders"].values() if v is None \
+            else [r for _, r in v[0]]
+
+    def _hm_market_rows(self, market: Any) -> Any:
+        """Every row -- or, with the memo in force, only those whose market
+        equals `market`. For a scan that keeps only such rows anyway."""
+        v = self._hm_views() if type(market) is str else None
+        return self._ledger["orders"].values() if v is None \
+            else [r for _, r in v[1].get(market, ())]
+
     # -------------------------------------------------------------- reads
 
     def _now(self) -> Optional[dt.datetime]:
@@ -4712,7 +4982,7 @@ class Btc5mExecutor:
 
     def live_orders(self) -> Dict[str, Dict[str, Any]]:
         """Our orders that may still be working: NEW, LIVE or UNCERTAIN."""
-        return {c: dict(r) for c, r in self._ledger["orders"].items()
+        return {c: dict(r) for c, r in self._hm_open_items()
                 if r["state"] in OPEN}
 
     def owns(self, client_order_id: Any) -> bool:
@@ -4740,6 +5010,13 @@ class Btc5mExecutor:
         at = _utc(now) if now is not None else self._now()
         if at is None or not self._ledger_ok:
             return None
+        _hm = self._hm_live()
+        if _hm is not None:
+            _key, _at = ("day", at.date()), _hm.s
+            _got = _hm.cache.get(_key)
+            if _got is not None and _got[0] == _at:
+                _hm.hits += 1
+                return _got[1]
         total = ZERO
         cache = self._settlement_parses if _fast_history_on() else None
         for rec in self._ledger["settled"].values():
@@ -4748,6 +5025,9 @@ class Btc5mExecutor:
                 return None
             if when.date() == at.date():
                 total += pnl
+        if _hm is not None:
+            _hm.misses += 1
+            _hm.cache[_key] = (_at, total)
         return total
 
     def day_settled_by_market(self, now: Any = None
@@ -4775,6 +5055,43 @@ class Btc5mExecutor:
         if not self._ledger_ok:
             return None
         out: Dict[str, Dict[str, Any]] = {}
+        _hm = self._hm_live()
+        if _hm is not None:
+            #: MEMO: only the three parsed scalars of each record are kept.
+            #: Every other field is read from the record again, exactly as
+            #: below, so a nested value is never served from the memo.
+            _at = _hm.s
+            _got = _hm.cache.get("settled")
+            if _got is not None and _got[0] == _at:
+                _hm.hits += 1
+                _parsed = _got[1]
+            else:
+                _parsed, cache = [], \
+                    self._settlement_parses if _fast_history_on() else None
+                for rec in self._ledger["settled"].values():
+                    when, pnl = _settlement_values(rec, cache)
+                    if when is None or pnl is None:
+                        return None
+                    _parsed.append((when, pnl, _dec(rec.get("residual_qty"))))
+                _hm.misses += 1
+                _hm.cache["settled"] = (_at, _parsed)
+            for (market, rec), (when, pnl, _resid) in zip(
+                    self._ledger["settled"].items(), _parsed):
+                out[str(market)] = {"at": when, "pnl": pnl,
+                                    "residual_qty": _resid,
+                                    "cost_basis": rec.get("cost_basis"),
+                                    "provisional": rec.get("provisional"),
+                                    "fees_in_cost": rec.get("fees_in_cost"),
+                                    "venue_fees_usd": _dec(
+                                        (rec.get("attribution") or {}).get(
+                                            "fees_usd"))
+                                    if isinstance(rec.get("attribution"),
+                                                  Mapping)
+                                    and (rec.get("attribution") or {}).get("ok")
+                                    is not False else None,
+                                    "unresolved_orders":
+                                        rec.get("unresolved_orders")}
+            return out
         cache = self._settlement_parses if _fast_history_on() else None
         for market, rec in self._ledger["settled"].items():
             when, pnl = _settlement_values(rec, cache)
@@ -4811,14 +5128,14 @@ class Btc5mExecutor:
         other = C.DOWN if side == C.UP else C.UP
         unmatched = legs[other]["qty"] - legs[side]["qty"]
         working = sum((D(r["qty"]) - D(r["filled_qty"])
-                       for r in self._ledger["orders"].values()
+                       for r in self._hm_market_rows(market)
                        if r["market"] == market and r["side"] == side
                        and r["state"] in OPEN), ZERO)
         if unmatched > 0 and qty + working <= unmatched:
             return "COMPLETE", True
         replaced = any(r["market"] == market and r["side"] == side
                        and r["state"] == CANCELLED
-                       for r in self._ledger["orders"].values())
+                       for r in self._hm_market_rows(market))
         return ("REPLACE" if replaced else "OPEN"), False
 
     def inventory(self, market: str) -> Dict[str, Dict[str, Decimal]]:
@@ -4908,7 +5225,7 @@ class Btc5mExecutor:
         """Fees on our filled orders in `market`, per side (see above)."""
         coef = taker_fee_coef_floor() or D("0.11")
         out = {side: ZERO for side in C.SIDES}
-        for r in self._ledger["orders"].values():
+        for r in self._hm_market_rows(market):
             if r.get("market") != market or r.get("side") not in out:
                 continue
             q = _dec(r.get("filled_qty")) or ZERO
@@ -5011,7 +5328,7 @@ class Btc5mExecutor:
         """Our possibly-working orders in `market`, as the controller reads
         them. An UNCERTAIN order is included: it may be resting."""
         out = []
-        for coid, r in sorted((c, row) for c, row in self._ledger["orders"].items()
+        for coid, r in sorted((c, row) for c, row in self._hm_open_items()
                               if row["market"] == market and row["state"] in OPEN):
             left = D(r["qty"]) - D(r["filled_qty"])
             if left <= 0:
@@ -5169,7 +5486,7 @@ class Btc5mExecutor:
     def _seq(self, market: str) -> int:
         """How many of our orders in `market` have ended. The same intent
         keeps its id while its order is open and gets a new one after."""
-        return sum(1 for r in self._ledger["orders"].values()
+        return sum(1 for r in self._hm_market_rows(market)
                    if r["market"] == market and r["state"] in TERMINAL)
 
     def coid(self, market: Any, seq: Any, side: Any, price: Any, qty: Any,
@@ -5709,7 +6026,8 @@ class Btc5mExecutor:
             row["filled_qty"] = _s(cum)
             row["filled_cost"] = _s(D(row["filled_cost"]) + cost)
             leg = self._ledger["inventory"].setdefault(
-                row["market"], {}).setdefault(row["side"], {"qty": "0", "cost": "0"})
+                row["market"], self._hm_new(_HM_LEGS, {})).setdefault(
+                    row["side"], self._hm_new(_HM_LEG, {"qty": "0", "cost": "0"}))
             leg["qty"] = _s(D(leg["qty"]) + delta)
             leg["cost"] = _s(D(leg["cost"]) + cost)
             #: the no-averaging-down anchor: OUR last fill price on this
@@ -5994,7 +6312,7 @@ class Btc5mExecutor:
 
     def _cancel_pending(self, market: str) -> List[str]:
         """Our orders in `market` asked to cancel and not yet read terminal."""
-        return sorted(c for c, r in self._ledger["orders"].items()
+        return sorted(c for c, r in self._hm_open_items()
                       if r["market"] == market and r["state"] in OPEN
                       and r.get("cancel_requested"))
 
@@ -6815,7 +7133,7 @@ class Btc5mExecutor:
         if trace_deferred:
             _LAT().note_prepare(self, "ledger", side)
         # THE LEDGER NEXT. If this write fails nothing is sent.
-        self._ledger["orders"][coid] = {
+        self._ledger["orders"][coid] = self._hm_new(_HM_ROW, {
             "client_order_id": coid, "market": market, "side": side,
             "price": _s(price), "qty": _s(qty), "venue_order_id": None,
             "state": NEW, "filled_qty": "0", "filled_cost": "0",
@@ -6831,7 +7149,7 @@ class Btc5mExecutor:
             #: what this lane SENT, for the per-order record. The intent
             #: is the only thing handed to the transport.
             "post_only": intent.get("post_only"),
-            "mode": intent.get("mode")}
+            "mode": intent.get("mode")})
         if open_sibling_resync_on():
             #: the book this order was priced on (exec correction #2 only)
             _pb = getattr(self, "_step_book", None)
@@ -7378,6 +7696,21 @@ class Btc5mExecutor:
         # order is always charged even if its market is marked settled.
         combine = (_fast_history_on() and type(self) is Btc5mExecutor
                    and self._ledger_ok and "pending_settlement" not in vars(self))
+        _hm = self._hm_live()
+        if _hm is not None and all(
+                Btc5mExecutor.__dict__.get(n) is f and n not in vars(self)
+                for n, f in _HM_PURE):
+            #: the settings `inventory` / `fees_paid` read are part of the key
+            _key = ("pending", None if exclude is None else str(exclude),
+                    combine, straddle_payoff_sizing(), taker_fee_coef_floor(),
+                    taker_fee_booking_floor_on())
+            _at = (_hm.o, _hm.i, _hm.s)
+            _got = _hm.cache.get(_key)
+            if _got is not None and _got[0] == _at:
+                _hm.hits += 1
+                return _got[1]
+        else:
+            _hm = None
         settled = self._ledger["settled"] if combine else None
         pending = set()
         for r in self._ledger["orders"].values():
@@ -7406,6 +7739,9 @@ class Btc5mExecutor:
             cost = legs[C.UP]["cost"] + legs[C.DOWN]["cost"]
             sure = min(legs[C.UP]["qty"], legs[C.DOWN]["qty"])
             total += max(ZERO, cost - sure) + open_by_m.get(m, ZERO)
+        if _hm is not None:
+            _hm.misses += 1
+            _hm.cache[_key] = (_at, total)
         return total
 
     def pending_settlement(self) -> List[str]:
@@ -7494,6 +7830,7 @@ class Btc5mExecutor:
                 keep[c] = cost if cost is not None and cost > ZERO else None
         return RESV.settle_to(lane=STRATEGY, keep=keep)
 
+    @_hm_step_scope
     def step(self, *, market: str, book: Any, t_in_window_s: Any,
              p_up: Any = None, p_source: Any = None,
              p_age_s: Any = None, loss_room_usd: Any = None,
@@ -7945,7 +8282,7 @@ class Btc5mExecutor:
         #: its exact id; (b) inside one, when the core wants a PLACE that
         #: the live-order limit would refuse, ours yields its slot first.
         if any(r.get("reason") == C.ACCUM_REASON and r.get("state") in OPEN
-               for r in self._ledger["orders"].values()):
+               for r in self._hm_open_rows()):
             todo = self._accum_housekeeping(
                 market, now, todo, bool(_acc and _acc.get("on") is True),
                 report)
@@ -8215,7 +8552,7 @@ class Btc5mExecutor:
                 return no(PL.R_PARAMS, "PARAMS_UNREADABLE")
             if not self._ledger_ok or self.halted_reason:
                 return no(PL.R_STATE, "LEDGER_HALTED")
-            rows = sorted((r for r in self._ledger["orders"].values()
+            rows = sorted((r for r in self._hm_market_rows(market)
                            if r.get("market") == market),
                           key=lambda r: str(r.get("created_at") or ""))
             if any(r.get("state") == UNCERTAIN for r in rows):
@@ -11687,10 +12024,10 @@ class Btc5mExecutor:
         from src import l5_btc5m_winwin_seed as WW
         tr: Dict[str, Any] = {}
         report["winwin"] = tr
-        mine = sorted((c_, r) for c_, r in self._ledger["orders"].items()
+        mine = sorted((c_, r) for c_, r in self._hm_open_items()
                       if r.get("market") == market and r.get("reason") == WW.REASON
                       and r.get("state") in OPEN)
-        others = [r for r in self._ledger["orders"].values()
+        others = [r for r in self._hm_open_rows()
                   if r.get("market") == market and r.get("reason") != WW.REASON
                   and r.get("state") in OPEN]
         st_ = self._profit_lock_state(market)
@@ -13779,10 +14116,10 @@ class Btc5mExecutor:
             rec.update(why="RESERVATION_SYNC_FAILED", taken=False)
             self._step_book = old
             return
-        mine = sorted((c_, r) for c_, r in self._ledger["orders"].items()
+        mine = sorted((c_, r) for c_, r in self._hm_open_items()
                       if r.get("market") == market and r.get("reason") == WW.REASON
                       and r.get("state") in OPEN)
-        others = [r for r in self._ledger["orders"].values()
+        others = [r for r in self._hm_open_rows()
                   if r.get("market") == market and r.get("reason") != WW.REASON
                   and r.get("state") in OPEN]
         st_ = self._profit_lock_state(market)
@@ -15391,8 +15728,14 @@ class Btc5mExecutor:
         if self._ledger_ok and not out["provisional"]:
             now = self._now()
             out["settled_at"] = now.isoformat() if now is not None else None
-            self._ledger["settled"][market] = {
+            self._ledger["settled"][market] = self._hm_new(_HM_REC, {
                 k: (_s(v) if isinstance(v, Decimal) else v)
-                for k, v in out.items()}
+                for k, v in out.items()})
             self._save_or_halt()
         return out
+
+
+#: `pending_worst_case_usd` is memoized only while the methods it calls are
+#: these very functions (a test double or an override computes afresh)
+_HM_PURE = tuple((n, Btc5mExecutor.__dict__[n]) for n in (
+    "inventory", "fees_paid", "pending_settlement"))
