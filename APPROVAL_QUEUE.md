@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 03:45Z) — recovery change signed and regressed; one read-only question open
+
+- **Recovery candidate:** `91d95ae2bda6d4be6bf62c30c347e04fe86572a9` (parent `1e5b1a19c`): 01:40Z loss reproduced; fresh-quote recovery and zero-fill-only retry as research-only, default-off switches. Full regression: 31,860 passed, same 43 failing ids as the parent, 85 new tests pass.
+- **Owner's corrective patch** (#251 comment 8018983315): signed unmodified as `5f306520c8e15bda29c0107c95345def63fc529f` on `dev/l5-btc5m-recovery-proof-1798083454`. Targeted 250 pass; the 13 new controls fail without the patch. Admission with the 01:00Z live settings passes six of six; either new switch is refused as research-only. Full regression running.
+- **Open question for the owner (asked in chat, not approved):** one authenticated read-only lookup of the cancelled 01:40Z recovery order, to confirm the venue returns the fields the retry requires. Without it the retry may never fire.
+- **In progress, offline:** completion re-price and latest-add-time parameter (accumulation); per-step history memo (latency).
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders. No campaign package built; nothing authorized.
+
 ## Update (2026-12-24 02:50Z) — offline work after the 12-window campaign; nothing pending approval
 
 Owner direction (chat, after the final report): reproduce the 01:40Z loss and test fresh-quote recovery and bounded taker retries after a confirmed zero-fill cancellation; trace the 23 accumulation orders; continue latency work. All offline, signed and regression-tested. Next 12-window package only after the owner reviews the results.
