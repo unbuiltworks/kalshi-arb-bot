@@ -3634,7 +3634,9 @@ FEE_ROOM_ENV = "L5_BTC5M_OPEN_FEE_ROOM"
 RUNG_EDGE_ENV = "L5_BTC5M_WW_RUNG_EDGE"
 OPEN_FEE_FIT_ENV = "L5_BTC5M_OPEN_FEE_FIT"
 # Keep the seed controller lazily loaded. Policy tests pin both seed keys.
+OPEN_QUEUE_ENV = "L5_BTC5M_OPEN_PROTECT_QUEUE"
 OPEN_EXPERIMENTS = (
+    OPEN_QUEUE_ENV,
     REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV, OPEN_FEE_FIT_ENV,
     "L5_BTC5M_WW_INCREMENTAL_REPAIR", "L5_BTC5M_WW_POSITION_BUILD",
     WW_OPEN_TAKER_FRESH_ENV, WW_OPEN_TAKER_RETRY_ENV,
@@ -5615,6 +5617,7 @@ class Btc5mExecutor:
         row = self._ledger["orders"][coid]
         vid = row.get("venue_order_id")
         row.pop("prepair_working_qty", None)
+        row.pop("opening_queue_verified", None)
 
         def bad(why: str) -> Dict[str, Any]:
             self._uncertain(coid, why)
@@ -5773,6 +5776,12 @@ class Btc5mExecutor:
                     and _dec(got.get("leavesQuantity")) == qty - cum > ZERO
                     and ("quantity" not in got or _dec(got["quantity"]) == qty)):
                 row["prepair_working_qty"] = _s(qty - cum)
+        if (not terminal and row.get("open_pair") and os.getenv(OPEN_QUEUE_ENV) == "ON"
+                and got.get("state") == "ORDER_STATE_NEW" and cum == ZERO
+                and _dec(got.get("cumQuantity")) == ZERO
+                and _dec(got.get("leavesQuantity")) == qty > ZERO
+                and not _retry_order_fault(got, row)):
+            row["opening_queue_verified"] = True
         # TERMINAL FEE EVIDENCE (start latency, 2026-12-04). The commission
         # stated by THIS read, when this read is the one that found the
         # order terminal -- the only value `Session.fees` may reuse without
@@ -12558,6 +12567,7 @@ class Btc5mExecutor:
         placement still goes through `_place` (post-only guard, exposure cap
         reserving all resting notional, arming chain, reservation)."""
         from src import l5_btc5m_winwin_seed as WW
+        queue_only = None
         tr["two_sided"] = True
         if getattr(self, "_mh_recovery_hold", None) == market:
             #: MH_INIT PARTIAL RECOVERY (flag only): an initiating pair's
@@ -12816,6 +12826,13 @@ class Btc5mExecutor:
                                       for _, r in mine)):
                         stop = "OPEN_KEEP_BID_PAIR_UNCONFIRMED"
                     if stop:
+                        if (not flat and len(want) == len(mine) == 1
+                                and os.getenv(OPEN_QUEUE_ENV) == "ON"
+                                and stop == "OPEN_KEEP_BID_BOOK_STALE"
+                                and now is not None and checked is not None and checked >= now
+                                and age is not None and ZERO <= age <= limit):
+                            # Never reinsert this proposal into the send set.
+                            queue_only = want[0]
                         tr["why"] = stop
                         want = []
                         if flat:
@@ -12913,6 +12930,51 @@ class Btc5mExecutor:
                         and not (w.get("payoff_slot")
                                  and w["qty"] - rem >= cfg["min_qty"])),
                        None)
+            # Retain only the original confirmed sibling. No new order or
+            # higher limit. The authorized fallback runs before this loop.
+            if (hit is None and STRATEGY == ORIGIN.BTC5M and os.getenv(OPEN_QUEUE_ENV) == "ON"
+                    and len(mine) == 1 and not _pend
+                    and (queue_only is not None or len(left) == len(want) == 1)
+                    and not _rsync and not _kp and r.get("opening_queue_verified")
+                    and r.get("state") == LIVE and not r.get("cancel_requested")
+                    and r.get("post_only") is True and r.get("venue_order_id")
+                    and r.get("market") == market and _dec(r.get("filled_qty")) == ZERO
+                    and WW.wholepos_surplus_on()):
+                pair = r.get("open_pair")
+                sibling = (next((self._ledger["orders"].get(k) for k in pair if k != coid), None)
+                           if isinstance(pair, list) and len(pair) == 2 and coid in pair else None)
+                side, w = r["side"], queue_only or left[0]
+                heavy = C.DOWN if side == C.UP else C.UP
+                px = _dec(r.get("price"))
+                ceiling, params = WW.wholepos_ceiling(), WW.surplus_params()
+                if (sibling and sibling.get("market") == market and sibling.get("open_pair") == pair
+                        and sibling.get("side") == heavy and sibling.get("state") == FILLED
+                        and _dec(sibling.get("filled_qty")) == st_["qty"][heavy] == rem > ZERO
+                        and st_["qty"][side] == ZERO and w.get("kind") == "COMPLEMENT"
+                        and w.get("side") == side and w.get("post_only") is True
+                        and w["qty"] == rem and px is not None and w["price"] < px
+                        and ceiling is not None and isinstance(params, dict)
+                        and sum(st_["cost"].values()) + rem * (px + f)
+                        <= rem * min(ceiling, params["open_pair_ceiling"])):
+                    fresh = self._open_redecide_full_book()
+                    book = fresh.get("book") or {}
+                    bid = WW.bid_of(side, book)
+                    age = _dec(book.get("age_s"))
+                    actual = [(side, rem, px, rem * f)]
+                    if (fresh.get("sized", {}).get("ok") is True and bid is not None and px <= bid
+                            and book.get("price_source") == "AUTH_WS"
+                            and all(book.get(k) == book.get("auth_"+k) == _bk.get(k)
+                                    for k in ("bid", "ask"))
+                            and age is not None and ZERO <= age <= WW.wholepos_stale_s()
+                            and WW.subset_risk(st_["qty"], st_["cost"], actual, lims)["ok"]
+                            and self._winwin_reserve_ok(st_, actual, cfg, dcfg, lims)):
+                        tr["opening_queue"] = dict(side=side, bid=str(bid), resting=str(px),
+                                                   proposed=str(w["price"]), behind=str(bid-px))
+                        if queue_only is not None:
+                            tr["why"] = "OPEN_QUEUE_REVERIFIED"
+                            keep.append(coid)
+                            continue
+                        hit = w
             if hit is None and _mt and not r.get("cancel_requested"):
                 #: C6 REPRICE GUARD (default off): a raise of fewer than n
                 #: ticks keeps the cheaper, already-checked resting order

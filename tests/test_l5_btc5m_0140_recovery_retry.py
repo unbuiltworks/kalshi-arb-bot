@@ -138,6 +138,9 @@ def exercise(tmp_path, settings, *, extra=None, takes=(), reread=None, books=Non
                 if (oid in ("v1", "v2") and o["side"] == "DOWN" and oid not in v.full
                         and now() + 1e-5 >= TRACE[1][0]):
                     v.fill(oid)                    # DOWN 0.50 @ 0.62, seen at 77.69 s
+                if (case == "queue_bounce" and 136 < now() < 140 and o["side"] == "UP"
+                        and oid not in v.retired and oid not in v.full and D(o["price"]) == D(".36")):
+                    v.fill(oid)  # explicit synthetic fill, never inferred from the quote
             return book(now())
 
         def order(oid):
@@ -148,6 +151,8 @@ def exercise(tmp_path, settings, *, extra=None, takes=(), reread=None, books=Non
                     and not state["sent"]):
                 s.clock.sleep(1.4)                 # the confirming read, as measured
             r = read(oid)
+            if case == "queue_bad_id" and o["post_only"] and o["side"] == "UP":
+                r["orderId"] = "other"
             if oid == state["first"] and state["later"]:
                 if confirmation is not None:
                     r.update(confirmation)
