@@ -286,7 +286,8 @@ def test_campaign_loss_exhausted_refuses_at_five_contracts(tmp_path, monkeypatch
 def _row(side, price, qty, state, filled="0", cancel=False):
     return {"market": M0, "side": side, "price": str(price), "qty": str(qty), "filled_qty": str(filled),
             "filled_cost": "0", "state": state, "reason": WW.REASON, "cancel_requested": cancel,
-            "created_at": T0.isoformat()}
+            #: a maker order, stated: an unstated kind is counted with the taker fee on its remainder
+            "post_only": True, "created_at": T0.isoformat()}
 
 
 def test_uncertain_order_counts_at_its_worst_case(tmp_path, monkeypatch):

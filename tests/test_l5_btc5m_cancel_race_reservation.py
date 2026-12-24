@@ -23,8 +23,11 @@ def _sess(orders, settled=(), inv=None):
 
 
 def _o(m, state, qty="1", filled="0", px="0.05", **kw):
+    #: resting maker orders, stated as such: a working order whose row does
+    #: not say it is post-only is counted with the taker fee on its remainder
+    #: (tests/test_l5_btc5m_fee_net_stops.py)
     return dict(market=m, state=state, qty=qty, filled_qty=filled,
-                price=px, **kw)
+                price=px, **{"post_only": True, **kw})
 
 
 def test_cancel_pending_order_in_other_market_is_reserved_in_full():

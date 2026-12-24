@@ -2625,6 +2625,10 @@ def campaign_reconciliation(own: Any, risk: Mapping[str, Any],
             bad[m] = "ACCOUNT_RESULTS_NOT_PUBLISHED"
             continue
         b = _dec(booked.get(m)) if m in booked else None
+        #: LIKE FOR LIKE. The account service books  redemption - cost  and
+        #: no fee, so what is compared with it is this lane's RECORDED
+        #: figure. The loss limits read `by[m]`, which is net of fees.
+        mine = _recorded(hist.get(m), by[m])
         if b is None and _flat_at_venue_not_a_loss(hist.get(m), by[m]):
             #: MATCHED AND NOT A LOSS (live 2026-12-03, 2005z). The venue
             #: nets UP (buy YES) against DOWN (sell YES), so a fully
@@ -2638,12 +2642,12 @@ def campaign_reconciliation(own: Any, risk: Mapping[str, Any],
             continue
         if b is None:
             bad[m] = "NOT_IN_THE_ACCOUNT_LEDGER"
-        elif abs(b - by[m]) > CAMPAIGN_RECON_TOLERANCE_USD:
-            if m in accept and b <= by[m] + CAMPAIGN_RECON_TOLERANCE_USD:
-                accepted[m] = {"own": str(by[m]), "account": str(b),
+        elif abs(b - mine) > CAMPAIGN_RECON_TOLERANCE_USD:
+            if m in accept and b <= mine + CAMPAIGN_RECON_TOLERANCE_USD:
+                accepted[m] = {"own": str(mine), "account": str(b),
                                "basis": "ACCOUNT_MORE_CONSERVATIVE"}
                 continue
-            bad[m] = "DIFFERS:own=%s,account=%s" % (by[m], b)
+            bad[m] = "DIFFERS:own=%s,account=%s" % (mine, b)
     out = {"ok": not bad, "why": None if not bad else
             "CAMPAIGN_LEDGER_NOT_RECONCILED",
             "checked": due, "within_grace": waiting, "failed": bad,
@@ -2654,6 +2658,16 @@ def campaign_reconciliation(own: Any, risk: Mapping[str, Any],
         out["accepted_conservative_bound"] = accepted
         out["accept_bound_named"] = sorted(accept)
     return out
+
+
+def _recorded(row: Any, net: Decimal) -> Decimal:
+    """The figure the ledger RECORDED for a settled market: `pnl` of a
+    history row that also carries `net_pnl` (the executor's own rows);
+    `net` -- the figure handed in -- for any other row, as before."""
+    if isinstance(row, Mapping) and row.get("net_pnl") is not None \
+            and isinstance(row.get("pnl"), Decimal):
+        return row["pnl"]
+    return net
 
 
 def _flat_at_venue_not_a_loss(row: Any, own_pnl: Any) -> bool:
@@ -2778,7 +2792,11 @@ def _own_not_in_lifetime(own: Any, risk: Mapping[str, Any],
     #: unless that switch is on.
     by_market: Dict[str, str] = {}
     for m in sorted(hist):
+        #: net of fees where the row carries it: the account's booking has
+        #: no fee in it, so the gap  o - b  then adds the fee
         o, at = hist[m]["pnl"], hist[m]["at"]
+        if isinstance(hist[m].get("net_pnl"), Decimal):
+            o = min(o, hist[m]["net_pnl"])
         if why is None and cash_read is not None and at <= cash_read:
             n["inside_cash_anchor"] += 1
             continue
@@ -7181,9 +7199,12 @@ class Session:
                         "verdict": v.get("reason")}
             run = int(v["consecutive_losses_now"])
             could = 0
+            #: the stop is judged net of fees, so the worst case is too
+            paid = getattr(self.ex, "fees_outside_cost", None)
             for m in pending:
                 legs = self.ex.inventory(m)
                 w = (legs[C.UP]["cost"] + legs[C.DOWN]["cost"]
+                     + (paid(m) if callable(paid) else D(0))
                      - min(legs[C.UP]["qty"], legs[C.DOWN]["qty"]))
                 if w >= usd:
                     could += 1
@@ -7488,7 +7509,7 @@ class Session:
         #: refuses when its own ledger cannot be read.
         committed = self._window_exposure()
         if scaled:
-            worst = self.ex.market_worst_loss(self.market, self._now())
+            worst = X.risk_worst_loss(self.ex, self.market, self._now())
             #: unreadable: skipped here like the gross check below; every
             #: order still refuses in `_place` (BTC5M_WORST_LOSS_UNREADABLE)
             if worst is not None and worst > room:

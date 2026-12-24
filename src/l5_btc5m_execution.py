@@ -1120,6 +1120,19 @@ def campaign_loss_halt_doc() -> Any:
     return doc if isinstance(doc, dict) else "UNREADABLE"
 
 
+def _history_net(row: Mapping[str, Any], pnl: Any) -> Optional[Decimal]:
+    """One settled-history row's result NET OF FEES: its `net_pnl` when the
+    row carries one (`Btc5mExecutor.settled_history`), never above its
+    recorded `pnl`; the recorded figure when it carries none (a history
+    built by hand). None when either cannot be read."""
+    if pnl is None:
+        return None
+    if row.get("net_pnl") is None:
+        return pnl
+    net = _dec(row.get("net_pnl"))
+    return None if net is None else min(net, pnl)
+
+
 def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
     """May anything be submitted under this campaign, and how much may
     still be lost? Pure: `history` is `Btc5mExecutor.settled_history()`.
@@ -1173,14 +1186,21 @@ def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
         if o is None or abs(o - v) > CAMPAIGN_RESULT_TOLERANCE_USD:
             return no("CAMPAIGN_RESULT_DISAGREES", market=str(market),
                       own=None if o is None else _s(o), venue=_s(v), **out)
-        loss = min(ZERO, o, v)
+        #: THE COMPARISON ABOVE IS UNCHANGED: the venue's position row and
+        #: the ledger's recorded figure, like for like. WHAT IS COUNTED is
+        #: the worse of the venue's figure and the ledger's result NET OF
+        #: FEES (`_history_net`): a fee is a cost of the window.
+        n = _history_net(own, o)
+        if n is None:
+            return no("CAMPAIGN_HISTORY_UNREADABLE", **out)
+        loss = min(ZERO, n, v)
         lost -= loss
         counted[str(market)] = _s(loss)
-        seq.append((own.get("at"), str(market), min(o, v)))
+        seq.append((own.get("at"), str(market), min(n, v)))
     for market, row in sorted(history.items()):
         if market in venue or not isinstance(row, Mapping):
             continue
-        when, o = row.get("at"), _dec(row.get("pnl"))
+        when, o = row.get("at"), _history_net(row, _dec(row.get("pnl")))
         if when is None or o is None:
             return no("CAMPAIGN_HISTORY_UNREADABLE", **out)
         if when < start:
@@ -4057,9 +4077,29 @@ def _loss_comparison(ex: Any, market: str, now: Any, legs: Any) -> tuple:
     if (_fast_history_on() and type(ex) is Btc5mExecutor
             and "market_worst_loss" not in vars(ex)):
         before = []
-        after = ex.market_worst_loss(market, now, legs, _before=before)
+        after = ex.market_worst_loss(market, now, legs, _before=before,
+                                     fees=True)
         return after, before[0] if before else None
-    return ex.market_worst_loss(market, now, legs), ex.market_worst_loss(market, now)
+    kw = _worst_loss_kw(ex)
+    return (ex.market_worst_loss(market, now, legs, **kw),
+            ex.market_worst_loss(market, now, **kw))
+
+
+def _worst_loss_kw(ex: Any) -> Dict[str, Any]:
+    """{"fees": True} for an executor whose `market_worst_loss` is this
+    module's own (it then counts fees paid and the worst fee of every
+    working order); {} for a test double or another executor, called
+    exactly as before."""
+    own = getattr(type(ex), "market_worst_loss", None)
+    if own is Btc5mExecutor.market_worst_loss \
+            and "market_worst_loss" not in getattr(ex, "__dict__", {}):
+        return {"fees": True}
+    return {}
+
+
+def risk_worst_loss(ex: Any, market: str, now: Any) -> Optional[Decimal]:
+    """`market_worst_loss` as a LOSS LIMIT reads it: fees included."""
+    return ex.market_worst_loss(market, now, **_worst_loss_kw(ex))
 
 
 def _settlement_values(rec: Any, cache: Any) -> tuple:
@@ -4738,7 +4778,8 @@ class Btc5mExecutor:
                    for r in self._ledger["orders"].values())
 
     def day_settled_pnl(self, now: Any = None) -> Optional[Decimal]:
-        """This strategy's settled result for the UTC day of `now`, from its
+        """This strategy's settled result for the UTC day of `now`, NET OF
+        FEES (`_net_of_fees`), from its
         own settlement records. None when it cannot be established: an
         unreadable ledger, an unreadable clock, or a settled row whose time
         or amount cannot be read. None refuses a submission; it is never
@@ -4748,12 +4789,16 @@ class Btc5mExecutor:
             return None
         total = ZERO
         cache = self._settlement_parses if _fast_history_on() else None
-        for rec in self._ledger["settled"].values():
+        fees = None
+        for market, rec in self._ledger["settled"].items():
             when, pnl = _settlement_values(rec, cache)
             if when is None or pnl is None:
                 return None
             if when.date() == at.date():
-                total += pnl
+                if fees is None:
+                    fees = Btc5mExecutor._fees_by_market(self)
+                total += Btc5mExecutor._net_of_fees(
+                    self, market, rec, pnl, fees)
         return total
 
     def day_settled_by_market(self, now: Any = None
@@ -4765,12 +4810,16 @@ class Btc5mExecutor:
             return None
         out: Dict[str, Decimal] = {}
         cache = self._settlement_parses if _fast_history_on() else None
+        fees = None
         for market, rec in self._ledger["settled"].items():
             when, pnl = _settlement_values(rec, cache)
             if when is None or pnl is None:
                 return None
             if when.date() == at.date():
-                out[str(market)] = pnl
+                if fees is None:
+                    fees = Btc5mExecutor._fees_by_market(self)
+                out[str(market)] = Btc5mExecutor._net_of_fees(
+                    self, market, rec, pnl, fees)
         return out
 
     def settled_history(self) -> Optional[Dict[str, Dict[str, Any]]]:
@@ -4782,11 +4831,16 @@ class Btc5mExecutor:
             return None
         out: Dict[str, Dict[str, Any]] = {}
         cache = self._settlement_parses if _fast_history_on() else None
+        fees = Btc5mExecutor._fees_by_market(self) if self._ledger["settled"] else {}
         for market, rec in self._ledger["settled"].items():
             when, pnl = _settlement_values(rec, cache)
             if when is None or pnl is None:
                 return None
             out[str(market)] = {"at": when, "pnl": pnl,
+                                #: what every loss limit counts: `pnl` less
+                                #: the fees it does not carry (`_net_of_fees`)
+                                "net_pnl": Btc5mExecutor._net_of_fees(
+                                    self, market, rec, pnl, fees),
                                 #: read by the campaign reconciliation:
                                 #: None when the row does not carry them
                                 "residual_qty": _dec(rec.get("residual_qty")),
@@ -4921,6 +4975,95 @@ class Btc5mExecutor:
             if q <= 0:
                 continue
             out[r["side"]] += booked_order_fee(r, q, coef)
+        return out
+
+    def _fees_by_market(self) -> Dict[str, Decimal]:
+        """`fees_paid`, both sides together, for EVERY market in one pass
+        over the order rows: the venue's stated commission where the row
+        carries one, else the formula fee of a filled crossing order
+        (`booked_order_fee`). Markets without a fee are absent."""
+        coef = taker_fee_coef_floor() or D("0.11")
+        out: Dict[str, Decimal] = {}
+        for r in self._ledger["orders"].values():
+            vf = r.get("venue_fees")
+            if r.get("post_only") is not False and (vf is None or (
+                    type(vf) is str and vf and not vf.strip("0."))):
+                #: no commission stated, or one spelt as zero, on an order
+                #: that did not cross: booked at zero whatever filled. Most
+                #: rows; skipped without parsing a number.
+                continue
+            if r.get("side") not in C.SIDES:
+                continue
+            q = _dec(r.get("filled_qty")) or ZERO
+            if q <= 0:
+                continue
+            fee = booked_order_fee(r, q, coef)
+            if fee > 0:
+                m = str(r.get("market"))
+                out[m] = out.get(m, ZERO) + fee
+        return out
+
+    def _net_of_fees(self, market: Any, rec: Mapping[str, Any], pnl: Decimal,
+                     fees: Mapping[str, Decimal]) -> Decimal:
+        """A settled market's result as the LOSS LIMITS count it: NET OF
+        FEES, each fee once. The recorded `settlement_pnl` is not changed.
+
+        A record whose `fees_in_cost` is not true -- false, or written
+        before the field existed -- carries no fee, so the market's fees as
+        the order rows state them NOW (`_fees_by_market`: never negative)
+        are subtracted here, where the limits read it. An estimate is
+        thereby replaced by the venue's own commission as soon as the row
+        carries it, before or after the settlement.
+
+        A record whose `fees_in_cost` is true (dynamic payoff sizing)
+        carries in `cost_total` the fees as they stood when it was written
+        and is returned as recorded -- less only what the rows state ABOVE
+        that since (a commission the venue raised or first stated after the
+        settlement). Never more than the result as recorded."""
+        fee = fees.get(str(market), ZERO)
+        if rec.get("fees_in_cost") is not True:
+            return pnl - fee
+        try:
+            legs = self._ledger["inventory"].get(market)
+            total = _dec(rec.get("cost_total"))
+            if fee <= 0 or total is None or not isinstance(legs, Mapping):
+                return pnl
+            raw = sum((D(str((legs.get(s_) or {}).get("cost", "0")))
+                       for s_ in C.SIDES), ZERO)
+        except Exception:                                      # noqa: BLE001
+            return pnl
+        return pnl - max(ZERO, fee - max(ZERO, total - raw))
+
+    def fees_outside_cost(self, market: str) -> Decimal:
+        """Fees paid on `market`'s fills that `inventory()` does NOT carry:
+        all of them (`fees_paid`) unless dynamic payoff sizing puts them in
+        the cost. What a worst case built on `inventory()` must add."""
+        if straddle_payoff_sizing():
+            return ZERO
+        return sum(Btc5mExecutor.fees_paid(self, market).values(), ZERO)
+
+    def _working_fees(self, market: Any = None
+                      ) -> Optional[Dict[str, Dict[str, Decimal]]]:
+        """{market: {side: worst fee}} of the UNFILLED remainder of every
+        order not read terminal (`_resv_fee`: a crossing order at the
+        formula, rounded up to the cent; a post-only order zero, as it is
+        booked). `market` restricts it to one. None when a row cannot be
+        read: the caller's worst case is then unreadable too."""
+        out: Dict[str, Dict[str, Decimal]] = {}
+        for r in self._ledger["orders"].values():
+            if r.get("state") not in OPEN or not r.get("market") \
+                    or (market is not None and r.get("market") != market):
+                continue
+            left = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty"))
+                                                   or ZERO)
+            if left <= 0 or r.get("post_only") is True:
+                continue
+            fee = Btc5mExecutor._resv_fee(
+                left, r.get("price"), r.get("post_only"))
+            if fee is None:
+                return None
+            by = out.setdefault(str(r["market"]), {})
+            by[r.get("side")] = by.get(r.get("side"), ZERO) + fee
         return out
 
     def held_lots(self, market: str, side: str) -> List[tuple]:
@@ -6312,6 +6455,9 @@ class Btc5mExecutor:
         if not all((_dec((inv.get(s_) or {}).get("qty", "0")) or ZERO) > 0
                    for s_ in C.SIDES):
             return None
+        #: NOT A LOSS LIMIT: a rule about when to stop adding. It reads the
+        #: figure it always has (fees in it only when `inventory()` carries
+        #: them); counting them here would protect LATER, i.e. add more.
         worst = self.market_worst_loss(market, now)
         if worst is None:
             return "WINWIN_PROTECT_PAYOFF_UNREADABLE"
@@ -6761,8 +6907,14 @@ class Btc5mExecutor:
         if self.size_scaled():
             #: SIZE-SCALED STAGE (default off): worst-case settlement loss
             #: against the account loss room and the campaign loss room
+            #: THE ORDER'S OWN WORST FEE is part of that loss. With the
+            #: gross/loss split on it is added below, under the lock; with
+            #: it off it is added here. A post-only order's is zero.
+            _lf = None if resv_gross_loss_split_on() else self._resv_fee(
+                qty, price, intent.get("post_only"))
             _slf = self._scaled_loss_fault(market, [(side, qty, price)], now,
-                                           report["exposure"])
+                                           report["exposure"],
+                                           **({"leg_fee": _lf} if _lf else {}))
             if _slf is not None:
                 return refuse(_slf[0], client_order_id=coid, detail=_slf[1])
             if resv_gross_loss_split_on():
@@ -7434,13 +7586,20 @@ class Btc5mExecutor:
         total = ZERO
         if not combine:
             pending = set(self.pending_settlement())
+        #: THE FEES COUNT TOO: what the fills already paid (unless the cost
+        #: carries them) and the worst fee of every order still working
+        working = Btc5mExecutor._working_fees(self)
+        if working is None:
+            raise PendingSettlementUnreadable("OPEN_ORDER_FEE_UNREADABLE")
         for m in sorted(pending | set(open_by_m)):
             if exclude is not None and str(m) == str(exclude):
                 continue
             legs = self.inventory(m)
-            cost = legs[C.UP]["cost"] + legs[C.DOWN]["cost"]
+            cost = legs[C.UP]["cost"] + legs[C.DOWN]["cost"] \
+                + Btc5mExecutor.fees_outside_cost(self, m)
             sure = min(legs[C.UP]["qty"], legs[C.DOWN]["qty"])
-            total += max(ZERO, cost - sure) + open_by_m.get(m, ZERO)
+            total += max(ZERO, cost - sure) + open_by_m.get(m, ZERO) \
+                + sum((working.get(m) or {}).values(), ZERO)
         return total
 
     def pending_settlement(self) -> List[str]:
@@ -14237,7 +14396,8 @@ class Btc5mExecutor:
             return cap
 
     def market_worst_loss(self, market: str, now: Optional[dt.datetime],
-                          legs: Any = (), *, _before: Any = None) -> Optional[Decimal]:
+                          legs: Any = (), *, _before: Any = None,
+                          fees: bool = False) -> Optional[Decimal]:
         """WORST-CASE SETTLEMENT LOSS of `market`: filled inventory (cost
         incl. booked fees), EVERY possibly-working order (UNCERTAIN and
         cancel-pending included) and `legs` [(side, qty, price)], for the
@@ -14247,20 +14407,37 @@ class Btc5mExecutor:
         on the outcome it loses it is assumed filled at its whole cost. So
         loss_o = filled cost - filled shares of o + cost of every outstanding
         order NOT on side o; worst = max_o. Always <= the gross outlay.
-        None when anything is unreadable."""
+        None when anything is unreadable.
+
+        `fees=True` (every LOSS LIMIT: `_loss_comparison`,
+        `risk_worst_loss`): the fees the fills paid are part of the filled
+        cost even when `inventory()` does not carry them
+        (`fees_outside_cost`), and an outstanding order assumed filled is
+        assumed to pay its worst fee (`_working_fees`). `legs` carry no
+        fee here: the caller adds a candidate order's own fee once
+        (`_resv_split_terms`, `_resv_legs_fee`). The default is the figure
+        `_winwin_protect_fault` has always read."""
         try:
             inv = C._read_inventory(self.inventory(market))   # noqa: SLF001
             rest = C._read_resting(self._resting(market, now))  # noqa: SLF001
             if inv is None or rest is None:
                 return None
             outs = [(o["side"], o["qty"], o["price"]) for o in rest]
+            paid, work = ZERO, {s_: ZERO for s_ in C.SIDES}
+            if fees:
+                paid = Btc5mExecutor.fees_outside_cost(self, market)
+                working = Btc5mExecutor._working_fees(self, market)
+                if working is None:
+                    return None
+                work = working.get(market) or work
 
             def worst_loss():
-                filled = inv[C.UP][1] + inv[C.DOWN][1]
+                filled = inv[C.UP][1] + inv[C.DOWN][1] + paid
                 worst = None
                 for o in C.SIDES:
                     v = filled - inv[o][0] + sum(
-                        (q * px for sd, q, px in outs if sd != o), ZERO)
+                        (q * px for sd, q, px in outs if sd != o), ZERO) \
+                        + sum((f for sd, f in work.items() if sd != o), ZERO)
                     worst = v if worst is None or v > worst else worst
                 return worst
 
@@ -14332,7 +14509,8 @@ class Btc5mExecutor:
     def _scaled_loss_fault(self, market: str, legs: Any,
                            now: Optional[dt.datetime],
                            exposure: Dict[str, Any], *, fee_preview=None,
-                           recovery_qty=None) -> Optional[Tuple[str, Any]]:
+                           recovery_qty=None, leg_fee=None
+                           ) -> Optional[Tuple[str, Any]]:
         """SIZE-SCALED STAGE ONLY: why `legs` may not be added, or None.
 
         (1) ACCOUNT LOSS ROOM: this market's worst-case settlement loss after
@@ -14349,6 +14527,10 @@ class Btc5mExecutor:
         after, before = _loss_comparison(self, market, now, legs)
         if after is None or before is None:
             return "BTC5M_WORST_LOSS_UNREADABLE", None
+        if leg_fee:
+            #: the candidate order's own worst fee (`_place`, split off; with
+            #: the split on `_resv_split_terms` adds it instead -- once)
+            after += leg_fee
         exposure["worst_case_settlement_loss_usd"] = _s(after)
         room = getattr(self, "_step_loss_room", None)
         if room is None:
