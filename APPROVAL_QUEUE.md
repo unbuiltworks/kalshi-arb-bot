@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 18:50Z) — strict one-tick rule signed; review and admission work in progress; live-test blockers
+
+- **Signed:** `77c14639638ed30ab51ec4509ade5286d53523f1` (strict one-tick resting rule, 3 s rest timer, restored replay cases; parent `a0da3d086`; GitHub-verified). Full regression runs on the combined candidate. Status and evidence: #251 comment posted 18:50Z.
+- **In progress (offline):** fee-net loss stops (branch `dev/l5-btc5m-fee-net-stops-1798132426`); four findings of independent review #251 8042368962; strategy-specific admission scenarios for the selector (existing scenarios preserved; promotion kept as a separate patch); alternating-window package validation.
+- **Owner direction (chat, 18:45Z):** alternating windows with overlap disabled; manual BTC5m trading paused during a campaign; prepare the admission correction after establishing why four scenarios fail; no drawdown-limit increase and no baseline reset.
+- **Live-test blockers at 18:47Z:** shared halt latched (owner-only watchdog reset, with the watchdog expiry moved in the same restart); account drawdown rooms negative; selector research-only; no candidate SHA; no official three-window 0.50 package stage.
+- **Decisions the owner will be asked for, not yet asked:** promotion of the selector (exact SHA); halt reset; approval of an exact release and window times. None is pending now.
+- **State at 18:47Z:** lane disarmed, cannot submit; watchdog halt asserted, 1 open order (owner's manual trading). Nothing changed.
+
 ## Update (2026-12-24 17:45Z) — overlay regression clean; fee-net loss stops approved for offline development; one-tick rule in progress
 
 - **Overlay `a0da3d086b8b20f542afa2e30870139edef51520`: full regression clean** (32,099 passed; failing + error id set identical to the parent's 43; no existing test changed). The commit holds 88 new tests, not the 99 first reported: a campaign-window replay test (11 cases) was removed by an editing mistake and is being restored in the next commit. It does not implement the strict one-tick rule.
