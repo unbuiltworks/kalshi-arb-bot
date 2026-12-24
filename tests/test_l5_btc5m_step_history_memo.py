@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import types
 from decimal import Decimal as D
 
 import pytest
@@ -226,9 +227,11 @@ SCENARIOS = {
 PAIR_RENDEZVOUS = {n for n in SCENARIOS if n.startswith("pair_")}
 
 
-def run(name, tmp, settings, mp, mode, sabotage=None, switch=None):
+def run(name, tmp, settings, mp, mode, sabotage=None, switch=None,
+        borrowed=False):
     """One run of one scenario: (events, durable files, recorder). `mode` is
-    off / on / on-checked; `switch` is another raw value for the variable."""
+    off / on / on-checked; `switch` is another raw value for the variable;
+    `borrowed` runs it on a class that is not the executor (section 6)."""
     root = tmp / ("%s-%s" % (name, mode))
     root.mkdir()
     st = dict(settings)
@@ -263,6 +266,9 @@ def run(name, tmp, settings, mp, mode, sabotage=None, switch=None):
             sabotage(m)
         rec = Recorder(m, roots=(root, tmp), check=mode == "on-checked",
                        by_order=name in PAIR_RENDEZVOUS)
+        if borrowed:
+            rec.calls, rec.classes = {}, []
+            m.setattr(X, "Btc5mExecutor", not_the_executor(rec.calls, rec.classes))
         out = SCENARIOS[name](root, st, m)
         rec.events.append(["result", plain(out, rec.roots)])
     return rec.events, files(root, name in PAIR_RENDEZVOUS), rec
@@ -336,7 +342,7 @@ def figures(ex):
 
 
 def row(ex, coid, **kw):
-    return ex._hm_new(X._HM_ROW, H.order(coid, **kw))
+    return X._hm_new(ex, X._HM_ROW, H.order(coid, **kw))
 
 
 def _insert(ex):
@@ -357,8 +363,8 @@ def _fill(ex):                                     # as the fill booking writes 
     r = ex._ledger["orders"][H.FIRST]
     r["filled_qty"], r["filled_cost"] = "0.50", "0.26"
     leg = ex._ledger["inventory"].setdefault(
-        r["market"], ex._hm_new(X._HM_LEGS, {})).setdefault(
-            r["side"], ex._hm_new(X._HM_LEG, {"qty": "0", "cost": "0"}))
+        r["market"], X._hm_new(ex, X._HM_LEGS, {})).setdefault(
+            r["side"], X._hm_new(ex, X._HM_LEG, {"qty": "0", "cost": "0"}))
     leg["qty"], leg["cost"] = "0.50", "0.26"
 
 
@@ -390,7 +396,7 @@ def _resettle(ex):
 def _other_market(ex):
     other = dict(H.order(X.COID_PREFIX + "x", state=X.LIVE), market="cpc-other",
                  filled_qty="0.2", filled_cost="0.1")
-    ex._ledger["orders"][X.COID_PREFIX + "x"] = ex._hm_new(X._HM_ROW, other)
+    ex._ledger["orders"][X.COID_PREFIX + "x"] = X._hm_new(ex, X._HM_ROW, other)
 
 
 CHANGES = {"insert": _insert, "state": _state, "uncertain": _uncertain,
@@ -510,22 +516,22 @@ def test_anything_it_cannot_track_turns_it_off_for_good(tmp_path, monkeypatch, h
         else:                                      # a row tracked by another executor
             other = Rig(tmp_path / "other", monkeypatch)
             led["orders"]["f"] = other.ex._ledger["orders"][H.FIRST]
-        assert rig.hm.broken == why and ex._hm_live() is None
+        assert rig.hm.broken == why and X._hm_live(ex) is None
         hits = rig.hm.hits
         got = figures(ex)
         assert rig.hm.hits == hits                 # nothing served from it
         return got
     (tmp_path / "other").mkdir()
     assert rig.in_step(body) == rig.fresh(figures)
-    assert rig.in_step(lambda ex: ex._hm_live()) is None   # and it stays off
+    assert rig.in_step(lambda ex: X._hm_live(ex)) is None   # and it stays off
 
 
 def test_it_is_in_force_only_inside_a_step_on_the_adopted_ledger(tmp_path, monkeypatch):
     rig = Rig(tmp_path, monkeypatch)
     ex, hm = rig.ex, rig.hm
-    assert ex._hm_live() is None                   # between steps: nothing kept
-    assert rig.in_step(lambda e: e._hm_live()) is hm
-    assert rig.in_step(lambda e: rig.in_step(lambda e2: e2._hm_live())) is hm
+    assert X._hm_live(ex) is None                   # between steps: nothing kept
+    assert rig.in_step(lambda e: X._hm_live(e)) is hm
+    assert rig.in_step(lambda e: rig.in_step(lambda e2: X._hm_live(e2))) is hm
     assert hm.depth == 0 and not hm.cache
 
     def raises(e):
@@ -536,11 +542,11 @@ def test_it_is_in_force_only_inside_a_step_on_the_adopted_ledger(tmp_path, monke
     assert hm.depth == 0 and not hm.cache          # a failed step leaves nothing
     held = ex._ledger["orders"]
     ex._ledger["orders"] = dict(held)              # a replaced map is not the adopted one
-    assert rig.in_step(lambda e: e._hm_live()) is None
+    assert rig.in_step(lambda e: X._hm_live(e)) is None
     ex._ledger["orders"] = held
-    assert rig.in_step(lambda e: e._hm_live()) is hm
+    assert rig.in_step(lambda e: X._hm_live(e)) is hm
     ex._ledger_ok = False
-    assert rig.in_step(lambda e: e._hm_live()) is None
+    assert rig.in_step(lambda e: X._hm_live(e)) is None
     ex._ledger_ok = True
     monkeypatch.setattr(ex, "inventory", ex.inventory)     # a test double
     hits = hm.hits
@@ -692,7 +698,7 @@ def test_anything_but_exact_on_builds_and_consults_nothing(
     assert "_hist_memo" not in rig.ex.__dict__
     assert all(type(rig.ex._ledger[k]) is dict for k in ("orders", "inventory", "settled"))
     assert all(type(r) is dict for r in rig.ex._ledger["orders"].values())
-    assert rig.in_step(lambda ex: ex._hm_live()) is None
+    assert rig.in_step(lambda ex: X._hm_live(ex)) is None
 
 
 def test_switched_off_after_load_nothing_is_read_from_the_memo(tmp_path, monkeypatch):
@@ -705,12 +711,12 @@ def test_switched_off_after_load_nothing_is_read_from_the_memo(tmp_path, monkeyp
         __getitem__ = __setitem__ = clear = get
     monkeypatch.setenv(ENV, "OFF")
     rig.hm.cache = Poisoned()
-    assert rig.ex._hm_live() is None
+    assert X._hm_live(rig.ex) is None
     assert X._hm_step_scope(lambda ex: figures(ex))(rig.ex) == want
     # a row written while off is a plain dict; the tracked map then refuses
     # the memo for good, so turning the switch back on cannot serve from it
-    rig.ex._ledger["orders"]["late"] = rig.ex._hm_new(
-        X._HM_ROW, H.order("late", state=X.LIVE))
+    rig.ex._ledger["orders"]["late"] = X._hm_new(
+        rig.ex, X._HM_ROW, H.order("late", state=X.LIVE))
     assert type(rig.ex._ledger["orders"]["late"]) is dict
     monkeypatch.setenv(ENV, "ON")
     rig.hm.cache = {}
@@ -731,3 +737,229 @@ def test_it_is_a_research_switch_no_live_package_or_arm_accepts(tmp_path, monkey
     POLICY.test_runtime_refuses_before_overlay(ENV)     # the runtime arm
     # readiness, preflight and the arming boundary of the production Session
     POLICY.test_readiness_and_preclaim_refuse(tmp_path, monkeypatch, ENV)
+
+
+# ------------------- 6. a method borrowed by an object that is no executor
+# The suite calls the executor's own functions on objects that are not
+# executors: classes that borrow a few methods, a SimpleNamespace that carries
+# only what one method reads. Such an object has none of this module's memo
+# attributes and must never be asked for one: with the switch unset AND with
+# it ON, every changed method gives it exactly what the parent commit gave.
+
+M10, M05, M00 = (H.MARKET[:-5] + z for z in ("1910z", "1905z", "1900z"))
+CA, CB, CC, CE = (X.COID_PREFIX + c for c in "abce")
+
+
+def small_order(coid, state, side, **kw):
+    return dict(dict(client_order_id=coid, market=M10, state=state, side=side,
+                     slot=8, post_only=True, filled_qty="0", filled_cost="0",
+                     price="0.52", qty="0.50", venue_order_id="v-" + coid[-1]), **kw)
+
+
+def small_ledger(resting=True):
+    """Plain dicts: a maker fill, a resting (or cancelled) bid, a taker fill
+    with a venue fee, another market's row, and one settled window."""
+    return {"version": 1, "halted_reason": None, "halt_kind": None, "orders": {
+        CA: small_order(CA, X.FILLED, "UP", filled_qty="0.50", filled_cost="0.26"),
+        CB: small_order(CB, X.LIVE if resting else X.CANCELLED, "DOWN", price="0.44"),
+        CC: small_order(CC, X.FILLED, "DOWN", post_only=False, filled_qty="0.30",
+                        filled_cost="0.135", price="0.45", qty="0.30",
+                        venue_fees="0.01"),
+        CE: small_order(CE, X.CANCELLED, "UP", market=M05, filled_qty="0.20",
+                        filled_cost="0.08")},
+        "inventory": {M10: {"UP": {"qty": "0.50", "cost": "0.26"},
+                            "DOWN": {"qty": "0.30", "cost": "0.135"}},
+                      M05: {"UP": {"qty": "0.20", "cost": "0.08"}}},
+        "settled": {M00: {"settled_at": "2026-12-23T19:05:10+00:00",
+                          "settlement_pnl": "0.0312", "residual_qty": "0",
+                          "cost_basis": "0.48", "fees_in_cost": True,
+                          "attribution": {"ok": True, "fees_usd": "0.004"}}}}
+
+
+#: changed method -> (arguments, every attribute the PARENT's method reads off
+#: the object, and what it returned for `small_ledger()`; both measured on the
+#: parent commit 196c0bdfb. None: compared with the real class only)
+BORROWED = {
+    "live_orders": ((), ("_ledger",), {
+        CB: small_order(CB, X.LIVE, "DOWN", price="0.44")}),
+    "day_settled_pnl": ((NOW,), ("_ledger", "_ledger_ok"), "Decimal:0.0312"),
+    "settled_history": ((), ("_ledger", "_ledger_ok"), {M00: {
+        "at": "datetime:2026-12-23 19:05:10+00:00", "pnl": "Decimal:0.0312",
+        "residual_qty": "Decimal:0", "cost_basis": "0.48", "provisional": None,
+        "fees_in_cost": True, "venue_fees_usd": "Decimal:0.004",
+        "unresolved_orders": None}}),
+    "_order_class": ((M10, "UP", D(".5")), ("_ledger", "inventory"), ["OPEN", False]),
+    "fees_paid": ((M10,), ("_ledger",), {"UP": "Decimal:0", "DOWN": "Decimal:0.01"}),
+    "inventory": ((M10,), ("_ledger",), {
+        "UP": {"qty": "Decimal:0.50", "cost": "Decimal:0.26"},
+        "DOWN": {"qty": "Decimal:0.30", "cost": "Decimal:0.135"}}),
+    "_resting": ((M10, NOW), ("_ledger",), [{
+        "id": CB, "side": "DOWN", "price": "Decimal:0.44", "qty": "Decimal:0.50",
+        "reason": None, "cancel_pending": False}]),
+    "_seq": ((M10,), ("_ledger",), 2),
+    "_cancel_pending": ((M10,), ("_ledger",), []),
+    "pending_worst_case_usd": ((), ("_ledger", "_ledger_ok", "inventory",
+                                    "pending_settlement"), "Decimal:0.3950"),
+    "_profit_lock_state": ((M10,), ("_ledger", "_ledger_ok", "_profit_abc",
+                                    "halted_reason"), None),
+    "settle": ((M10, True), ("_ledger", "_ledger_ok", "inventory", "_accum_split",
+                             "settlement_arithmetic"), None),
+}
+
+
+def bare(names, ledger, real, **given):
+    """Only `names`, on an object that is not an executor: functions borrowed
+    off the class as the suite's stand-ins borrow them, data given plainly.
+    Any other name a method asks it for raises AttributeError."""
+    obj = types.SimpleNamespace(**given)
+    for n in (n for n in names if n not in given):
+        v = vars(EX).get(n)
+        if n == "_ledger":
+            v = ledger
+        elif isinstance(v, staticmethod):
+            v = v.__func__
+        elif callable(v):
+            v = types.MethodType(v, obj)
+        else:
+            v = copy.deepcopy(getattr(real, n))
+        setattr(obj, n, v)
+    return obj
+
+
+def no_clock(v):
+    return [{k: x for k, x in r.items() if k != "age_s"} for r in v] \
+        if isinstance(v, list) and v and isinstance(v[0], dict) else v
+
+
+def borrowed_results(tmp_path, mp, switch, resting=True):
+    """name -> (the bare object's result, the real class's with the switch
+    unset, the object afterwards)."""
+    out = {}
+    mp.delenv(ENV, raising=False)
+    real = EX(None, tmp_path / ("real-%s-%s.json" % (switch, resting)))
+    assert "_hist_memo" not in vars(real)
+    for name, (args, needs, _) in BORROWED.items():
+        mp.delenv(ENV, raising=False)
+        real._ledger = small_ledger(resting)
+        want = no_clock(plain(getattr(EX, name)(real, *args)))
+        if switch is not None:
+            mp.setenv(ENV, switch)
+        obj = bare(needs, small_ledger(resting), real)
+        got = no_clock(plain(getattr(EX, name)(obj, *args)))
+        assert sorted(vars(obj)) == sorted(needs)              # it grew nothing
+        led = obj._ledger                                      # and holds plain dicts
+        assert all(type(v) is dict for v in (
+            led, led["orders"], led["inventory"], led["settled"],
+            *led["orders"].values(), *led["settled"].values()))
+        out[name] = (got, want, obj)
+    return out
+
+
+@pytest.mark.parametrize("switch", [None, "ON"])
+def test_a_borrowed_method_asks_the_object_for_nothing_new(
+        tmp_path, monkeypatch, switch):
+    assert not [n for n in vars(EX) if n.startswith(("_hm_", "_hist_memo"))]
+    seen = borrowed_results(tmp_path, monkeypatch, switch)
+    for name, (_, _, parent) in BORROWED.items():
+        got, want, _ = seen[name]
+        assert got == want, name                   # the real class, switch unset
+        if parent is not None:
+            assert got == plain(parent), name      # the parent commit's value
+    lock = seen["_profit_lock_state"][0]
+    assert lock["ok"] is True
+    assert lock["qty"] == {"UP": "Decimal:0.50", "DOWN": "Decimal:0.30"}
+    assert lock["cost"] == {"UP": "Decimal:0.26", "DOWN": "Decimal:0.145"}
+    assert lock["pending"] == [
+        ["DOWN", "Decimal:0.50", "Decimal:0.44", "Decimal:0.00"]]
+    # settlement with the bid still resting: figures only, nothing recorded
+    got, _, obj = seen["settle"]
+    assert got["provisional"] is True and got["settlement_pnl"] == "Decimal:0.105"
+    assert got["matched_qty"] == "Decimal:0.30" and got["residual_side"] == "UP"
+    assert got["attribution"]["matched"]["pair_cost"] == "0.97"
+    assert M10 not in obj._ledger["settled"]
+    # ... and with nothing open: the record it writes, a plain dict as before
+    saved = []
+    obj = bare(BORROWED["settle"][1], small_ledger(resting=False), None,
+               _ledger_ok=True, _now=lambda: NOW,
+               _save_or_halt=lambda: saved.append(1) or True)
+    got = plain(EX.settle(obj, M10, True))
+    rec = obj._ledger["settled"][M10]
+    assert got["provisional"] is False and got["settled_at"] == NOW.isoformat()
+    assert type(rec) is dict and saved == [1]
+    assert (rec["settlement_pnl"], rec["settled_at"], rec["up_won"]) == (
+        "0.105", NOW.isoformat(), True)
+    assert plain(EX.settle(obj, M10, True))["already_settled"] is True
+
+
+def test_a_borrowed_method_reads_a_tracked_ledger_as_any_other(tmp_path, monkeypatch):
+    """ON, inside a step, an object that is not the executor is handed the
+    tracked ledger itself: it scans it as it always did; the memo is not its."""
+    rig = Rig(tmp_path, monkeypatch)
+    assert rig.hm is not None
+    rig.ex._ledger["orders"][H.FIRST]["state"] = X.LIVE
+    calls = {"live_orders": (), "_seq": (H.MARKET,), "_cancel_pending": (H.MARKET,),
+             "fees_paid": (H.MARKET,), "_resting": (H.MARKET, NOW),
+             "inventory": (H.MARKET,)}
+
+    def body(ex):
+        hits, misses = rig.hm.hits, rig.hm.misses
+        got = {n: no_clock(plain(getattr(EX, n)(bare(("_ledger",), ex._ledger, ex), *a)))
+               for n, a in calls.items()}
+        assert (rig.hm.hits, rig.hm.misses) == (hits, misses)   # never consulted
+        return got, {n: no_clock(plain(getattr(ex, n)(*a))) for n, a in calls.items()}
+    got, want = rig.in_step(body)
+    assert got == want and got["live_orders"] and rig.hm.broken is None
+
+
+#: the changed methods a bare object cannot reach alone: the step, the set
+#: step, the pre-send re-decision, the order path and the fill booking
+SITES = ("step", "_winwin_step", "_open_redecide", "_place", "_read", "settle")
+
+
+def not_the_executor(calls, classes):
+    """What the lane gets when it builds its executor: an instance of an
+    unrelated class that borrows every function the executor defines. It is
+    not a Btc5mExecutor and not a subclass of one."""
+    def counted(name, fn):
+        def call(self, *a, **k):
+            calls[name] = calls.get(name, 0) + 1
+            return fn(self, *a, **k)
+        call.__name__ = name
+        return call
+
+    class Build(EX):
+        def __new__(cls, *a, **k):
+            ns = {n: v for n, v in vars(EX).items()
+                  if n not in ("__dict__", "__weakref__")
+                  and not n.startswith(("_hm_", "_hist_memo"))}
+            for name in SITES:
+                ns[name] = counted(name, ns[name])
+            classes.append(type("Borrowed", (), ns))
+            return classes[-1](*a, **k)
+    return Build
+
+
+@pytest.mark.parametrize("name,reached", [
+    ("pair_reprice_before_claim", {"step", "_winwin_step", "_open_redecide", "_place"}),
+    ("ladder_partial_raced_cancel", {"step", "_winwin_step", "_place", "_read", "settle"}),
+    ("live_window", {"step", "_winwin_step", "_place", "_read", "settle"}),
+])
+def test_a_session_on_a_class_that_only_borrows_the_methods(
+        tmp_path, settings, monkeypatch, name, reached):
+    real, real_files, _ = run(name, tmp_path, settings, monkeypatch, "off")
+    runs = {}
+    for mode in ("off", "on"):
+        d = tmp_path / ("borrowed-" + mode)
+        d.mkdir()
+        events, durable, rec = run(name, d, settings, monkeypatch, mode, borrowed=True)
+        assert rec.exes and not rec.memos          # ON: nothing adopted, nothing kept
+        for ex in rec.exes:
+            assert type(ex).__name__ == "Borrowed" and not isinstance(ex, EX)
+            assert not [n for n in dir(ex) if n.startswith(("_hm_", "_hist_memo"))]
+            assert type(ex._ledger["orders"]) is dict
+        assert set(rec.calls) == reached and all(rec.calls.values())
+        assert durable == real_files and durable   # every ledger byte, as the real class
+        runs[mode] = events
+    assert first_difference(runs["off"], runs["on"]) is None
+    assert [e for e in runs["on"] if e[0] == "result"] == \
+        [e for e in real if e[0] == "result"]
