@@ -104,8 +104,12 @@ def test_effective_configuration_reports_the_selector():
     assert RUN.execution_resolution_doc({}) == {}
 
 
-def test_fault_reasons():
+def test_fault_reasons(monkeypatch):
     ok = {"retention": "STRICT", "retain_frac": D("0.5")}
+    # the bound is enforced on the re-read made before each POST: without it nothing is proposed
+    monkeypatch.delenv(X.PRESEND_REFRESH_ENV, raising=False)
+    assert X.simple_rules_fault(ok) == "SIMPLE_RULES_INVALID:NO_PRESEND_REREAD"
+    monkeypatch.setenv(X.PRESEND_REFRESH_ENV, "ON")
     assert X.simple_rules_fault(ok) is None
     assert X.simple_rules_fault(None) == "SIMPLE_RULES_INVALID:NO_RETENTION_CONFIG"
     assert X.simple_rules_fault(dict(ok, retention="OFF")) == "SIMPLE_RULES_INVALID:RETENTION_NOT_STRICT_HALF"
@@ -148,3 +152,51 @@ def test_core_placement_fails_closed_without_the_seed_mode(rig, armed, monkeypat
     monkeypatch.setenv(SR, "OFF")
     rep = rig.step(bid="0.60", ask="0.62", t=5.0)
     assert rig.sent() == [("UP", D("0.58"), D("0.17"))] and not rep["refused"]
+
+
+# ------------------------------------------------------------------------------ independent review 8042368962
+
+def test_review_send_boundary_is_exact_and_fails_closed(monkeypatch):
+    """Review finding 1, the rule itself. A post-only BUY of the set step goes to the venue only when
+    its price is exactly one tick under the same-side bid of the re-read made just before the POST.
+    A bid that moved either way, a missing, unverified or stale re-read, an unknown decision book or a
+    price that is not that bid less one tick: no send. The pre-send tolerance is never consulted."""
+    from src import l5_live_safety as SAFE
+    f = X.simple_rules_send_fault
+    book = {"bid": D(".46"), "ask": D(".49")}                     # UP bid 0.46, DOWN bid 0.51
+    same = {"ok": True, "bid": D(".46"), "ask": D(".49")}
+    monkeypatch.setenv(X.PRESEND_TOL_ENV, "5,5")
+    assert f("DOWN", D(".50"), book, same) is None and f("UP", D(".45"), book, same) is None
+    stale = SAFE.verified_auth_quote({"read": True, "stream_age_s": "99", "book_updates": 7,
+                                      "bid": ".46", "ask": ".49"})
+    assert stale["ok"] is False and stale["reason"] == "AUTH_BOOK_STALE"
+    cases = [
+        (None, "PRESEND_BOOK_UNREADABLE"), (stale, "PRESEND_BOOK_UNREADABLE"),
+        ({"ok": False, "reason": "PRESEND_READER_NOT_WIRED"}, "PRESEND_BOOK_UNREADABLE"),
+        ({"ok": True, "bid": D(".46"), "ask": None}, "PRESEND_BOOK_UNREADABLE"),
+        (dict(same, ask=D(".47")), "PRESEND_TOUCH_MOVED"),        # DOWN bid 0.51 -> 0.53: three ticks back
+        (dict(same, ask=D(".48")), "PRESEND_TOUCH_MOVED"),        # 0.52: two ticks back
+        (dict(same, ask=D(".50")), "PRESEND_TOUCH_MOVED"),        # 0.50: the order would be AT the bid
+        (dict(same, ask=D(".51")), "PRESEND_TOUCH_MOVED")]        # 0.49: the order would be above the bid
+    for fresh, why in cases:
+        got = f("DOWN", D(".50"), book, fresh)
+        assert got["why"] == why and got["bound"] == X.SIMPLE_RULES_SEND_BOUND, (fresh, got)
+    assert f("DOWN", D(".50"), None, same)["why"] == "PRESEND_DECISION_BOOK_UNREADABLE"
+    assert f("DOWN", None, book, same)["why"] == "PRESEND_PRICE_UNREADABLE"
+    # an unmoved bid and a price from anywhere but the proposer: deeper, at the bid, or above it
+    for px in (".49", ".48", ".51", ".52"):
+        got = f("DOWN", D(px), book, same)
+        assert got["why"] == X.SIMPLE_RULES_SEND_WHY and got["own_bid_now"] == "0.51"
+    assert f("DOWN", D(".54"), book, same)["why"] == "PRESEND_WOULD_CROSS"
+    # which orders the gate holds: this mode's maker bids, and only with the selector exactly ON
+    order = {"post_only": True, "action": "BUY", "reason": "WINWIN_SEED"}
+    monkeypatch.delenv(SR, raising=False)
+    assert X.simple_rules_send_gate(order) is False
+    for off in ("on", "OFF", "1", ""):
+        monkeypatch.setenv(SR, off)
+        assert X.simple_rules_send_gate(order) is False
+    monkeypatch.setenv(SR, "ON")
+    assert X.simple_rules_send_gate(order) is True
+    assert X.simple_rules_send_gate(dict(order, post_only=False)) is False       # the recovery's taker order
+    assert X.simple_rules_send_gate(dict(order, reason="OTHER")) is False
+    assert X.simple_rules_send_gate(dict(order, action="SELL")) is False

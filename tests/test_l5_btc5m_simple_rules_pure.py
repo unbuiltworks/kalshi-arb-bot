@@ -957,3 +957,174 @@ def test_unreadable_inputs_propose_nothing():
     for bad in (dict(fills=[]), dict(t_in_window_s=None), dict(qty={UP: Z}), dict(fee=None)):
         want, ptr = SR.propose(**dict(base, **bad))
         assert want == [] and ptr[SR.KEY]["why"], bad
+
+
+# ------------------------------------------------------------------------------ independent review 8042368962
+
+#: the review's cancel race as the ledger holds it: order rows in creation order (side, price), and
+#: the fills in the order they happened (row, quantity): the opening's UP leg fills last
+RACE_ROWS = [(UP, ".36"), (DOWN, ".61"), (DOWN, ".50")]
+RACE_FILLS = [(1, ".50"), (2, ".19"), (0, ".50")]
+#: (order rows, fills as they happened) for the ledger properties
+LEDGER_CASES = [
+    (RACE_ROWS, RACE_FILLS),
+    (RACE_ROWS, [(1, ".50"), (2, ".19"), (0, ".20")]),                                # 0.20 of the leg
+    ([(DOWN, ".61"), (UP, ".41"), (UP, ".47"), (DOWN, ".50")], [(0, ".50"), (1, ".50"), (3, ".10")]),
+    ([(UP, ".49"), (DOWN, ".48"), (UP, ".39"), (DOWN, ".60"), (UP, ".29")],
+     [(0, ".50"), (2, ".39"), (3, ".39"), (4, ".12")]),
+    ([(UP, ".30"), (DOWN, ".55"), (UP, ".20")], [(2, ".10"), (1, ".50"), (0, ".50")]),
+]
+
+
+def rows_of(orders, arrivals):
+    """what the state reader hands over: one entry per order row that has filled, in creation order,
+    with the row's total, whatever order and in however many parts its fills arrived."""
+    total = [Z] * len(orders)
+    for i, q in arrivals:
+        total[i] += D(str(q))
+    return [(s, str(q), p) for (s, p), q in zip(orders, total) if q > 0]
+
+
+def by_hand(fills):
+    """Independent of the module, one 0.01 contract at a time, in the order given: a contract pairs
+    with the cheapest open contract of the other side, else it is open. -> (side, {unit cost: qty})."""
+    held = {UP: [], DOWN: []}
+    for s, q, p in fills:
+        other = held[DOWN if s == UP else UP]
+        for _ in range(int(D(str(q)) * 100)):
+            if other:
+                other.remove(min(other))
+            else:
+                held[s].append(D(str(p)))
+    side = UP if held[UP] else DOWN if held[DOWN] else None
+    return side, {u: D(held[side].count(u)) / 100 for u in set(held[side])} if side else {}
+
+
+def open_cost(fills):
+    return sum((q * u for u, q in by_hand(fills)[1].items()), Z)
+
+
+def lots_view(held):
+    out = {}
+    for q, u in held["open"]:
+        out[u] = out.get(u, Z) + q
+    return held["side"], out
+
+
+@pytest.mark.parametrize("orders,happened", LEDGER_CASES)
+def test_the_lot_ledger_is_a_function_of_the_order_rows(orders, happened):
+    """THE convention: the ledger is built from the order rows (per-order totals, creation order). So
+    any order of arrival of the same fills, any split of a fill into partial deltas, and reading the
+    same rows again (a restart) give the same rows, hence identical lots, caps and proposals."""
+    import itertools
+    rows = rows_of(orders, happened)
+    parts = [(i, x) for i, q in happened for x in (D(".01"), D(str(q)) - D(".01"))]
+    views = [rows_of(orders, v) for v in itertools.permutations(happened)]
+    views += [rows_of(orders, parts), rows_of(orders, list(reversed(parts))), rows_of(orders, sorted(parts, key=str))]
+    assert all(v == rows for v in views)
+    held = SR.lots(inventory(rows)[2])
+    assert lots_view(held) == by_hand(rows)
+    assert held == SR.lots(inventory(rows)[2]) == SR.lots(copy.deepcopy(inventory(rows)[2]))   # read again
+    for book in ((".37", ".38"), (".48", ".49"), (".59", ".60"), (".20", ".21")):
+        for t in (60, 215):
+            first = ask(rows, book=book, t=t)
+            assert all(ask(v, book=book, t=t) == first for v in views[:3])
+
+
+def test_review_cancel_race_under_the_convention():
+    """Review finding 2, stated as it is. Rows in creation order: UP 0.50 at 0.36 (the opening's
+    second leg), DOWN 0.50 at 0.61, the rung DOWN 0.19 at 0.50. The UP leg filled LAST, as its cancel
+    arrived. The ledger books it at its own row, so it pairs with its original partner (0.97) and
+    leaves 0.19 DOWN open at 0.50, completion cap 0.49: an UP bid is sent one tick under an UP bid
+    of 0.49 or 0.50, and none above. The fills in the order they happened would leave 0.19 at 0.61
+    (cap 0.38); that is NOT what the ledger records. The payoffs are the same either way."""
+    rows = rows_of(RACE_ROWS, RACE_FILLS)
+    assert rows == [(UP, "0.50", ".36"), (DOWN, "0.50", ".61"), (DOWN, "0.19", ".50")]
+    held = SR.lots(inventory(rows)[2])
+    assert held["side"] == DOWN and held["open"] == [(D("0.19"), D("0.5"))]
+    assert [(p["qty"], p["cost"]) for p in held["pairs"]] == [(D("0.50"), D("0.97"))]
+    for up_bid, px in ((".49", "0.48"), (".50", "0.49"), (".51", None), (".60", None)):
+        want, tr = ask(rows, book=(up_bid, str(D(up_bid) + C)))
+        assert tr["completion_cap"] == "0.49"
+        assert [x for x in legs(want) if x[0] == UP] == ([(UP, px, "0.19", "COMPLEMENT")] if px else [])
+    in_time = [(DOWN, ".50", ".61"), (DOWN, ".19", ".50"), (UP, ".50", ".36")]
+    assert by_hand(in_time) == (DOWN, {D(".61"): D("0.19")}) and by_hand(rows) == (DOWN, {D(".50"): D("0.19")})
+    q, c, _ = inventory(rows)
+    assert (q[UP] - c[UP] - c[DOWN], q[DOWN] - c[UP] - c[DOWN]) == (D("-0.08"), D("0.11"))
+    # WHILE THE CANCEL IS UNCONFIRMED the leg's fill is not settled: nothing is priced on either side
+    before = rows_of(RACE_ROWS, RACE_FILLS[:2])
+    for up_bid in (".30", ".48", ".49"):
+        want, tr = ask(before, book=(up_bid, str(D(up_bid) + C)), inflight=[(UP, D(".50"), D(".36"), Z)])
+        assert want == [] and tr["why"] == {"R2": "CANCEL_IN_FLIGHT", "R3": "CANCEL_IN_FLIGHT"}
+
+
+def test_no_order_is_priced_while_a_cancel_is_unconfirmed():
+    """Review finding 2. An order whose cancel is requested and not confirmed can still fill, so the
+    ledger is not settled: no completion bid, no rung and no opening leg is priced. Resting orders are
+    held at their own prices or withdrawn, and the refusal is named."""
+    fly = [(UP, D(".30"), D(".36"), Z)]                           # 0.30 of the opening's UP leg, cancel sent
+    lot = [(DOWN, ".50", ".61"), (UP, ".20", ".36")]
+    want, tr = ask(lot, book=(".30", ".31"), inflight=fly)         # 0.29 would complete at 0.90
+    assert want == [] and tr["why"] == {"R2": "CANCEL_IN_FLIGHT", "R3": "CANCEL_IN_FLIGHT"}
+    assert [(r["verdict"], r["then"]) for r in tr["resting"]] == [("CANCEL_IN_FLIGHT", "CANCEL_IN_FLIGHT")]
+    assert legs(ask(lot, book=(".30", ".31"))[0]) == [(UP, "0.29", "0.30", "COMPLEMENT")]   # once it is confirmed
+    # a completion bid outside the bound goes; nothing is named in its place while the cancel is open
+    want, tr = ask(lot, [(UP, ".10", ".25")], (".30", ".31"), inflight=fly)
+    assert want == [] and tr["why"]["R2"] == "WITHDRAWN:CANCEL_IN_FLIGHT"
+    assert tr["resting"][0]["verdict"] == "OUTSIDE" and tr["resting"][0]["then"] == "WITHDRAWN"
+    # inside the bound it keeps its own price (nothing new is priced)
+    want, tr = ask(lot, [(UP, ".10", ".29")], (".30", ".31"), inflight=fly)
+    assert legs(want) == [(UP, "0.29", "0.10", "COMPLEMENT")] and tr["legs"][0]["rule"] == "R2_KEEP"
+    # flat, an opening pair resting with one leg outside the bound: both stay, no leg is re-priced
+    pair = [(UP, ".50", ".36"), (DOWN, ".50", ".61")]
+    want, tr = ask([], pair, (".40", ".41"), inflight=[(DOWN, D(".08"), D(".45"), Z)])
+    assert legs(want) == [(UP, "0.36", "0.50", "OPEN_2S"), (DOWN, "0.61", "0.50", "OPEN_2S")]
+    assert tr["why"] == {"R1": "CANCEL_IN_FLIGHT"} and {x["rule"] for x in tr["legs"]} == {"R1_HOLD"}
+    assert legs(ask([], pair, (".40", ".41"))[0])[0] == (UP, "0.39", "0.50", "OPEN_2S")     # confirmed: replaced
+    want, tr = ask([], book=(".40", ".41"), inflight=fly)          # flat: no opening
+    assert want == [] and tr["why"] == {"R1": "CANCEL_IN_FLIGHT"}
+
+
+#: review finding 3: DOWN 0.50 at 0.62 and 0.18 at 0.50, UP 0.18 at 0.36; UP 0.59 / 0.60
+REVIEW_3 = [(DOWN, ".50", ".62"), (DOWN, ".18", ".50"), (UP, ".18", ".36")]
+
+
+def test_review_open_lot_cost_is_checked_exactly_beside_the_average_cost_check():
+    """Review finding 3. The hard checks price the unmatched quantity at the heavy side's AVERAGE cost:
+    a 0.24 DOWN rung at 0.39 passes them (0.397 against 0.40). On the ledger the open lots with that
+    rung filled are 0.50 at 0.62 and 0.24 at 0.39: 0.4036. The proposer now checks the ledger as well
+    and sizes the rung DOWN to 0.23 (0.3997), the largest that fits; no limit is changed."""
+    qty, cost, rows = inventory(REVIEW_3)
+    rung = lambda x: [(DOWN, D(x), D(".39"), Z)]                   # noqa: E731
+    assert DI.set_ok(qty, cost, rung(".24"), rows, DCFG, LIMITS)["ok"]             # the existing checks pass it
+    assert open_cost(REVIEW_3 + [(DOWN, ".24", ".39")]) == D("0.4036") > LIMITS["unmatched_usd"]
+    want, tr = ask(REVIEW_3, book=(".59", ".60"))
+    assert legs(want) == [(DOWN, "0.39", "0.23", "LADDER_RUNG")]
+    # the full 0.50 breaks the average-cost check; 0.24 is refused by the exact check alone
+    assert tr["sized_down"] == [{"from": "0.50", "to": "0.23", "breach": ["UNMATCHED"], "bound": [SR.OPEN_LOT_COST]}]
+    assert open_cost(REVIEW_3 + [(DOWN, ".23", ".39")]) == D("0.3997")
+    # a resting 0.24 rung at that price is no longer held: the refusal is named apart from "UNMATCHED"
+    want, tr = ask(REVIEW_3, [(DOWN, ".24", ".39")], (".59", ".60"))
+    assert want == [] and tr["dropped"] == [{"legs": ["R3_HOLD"], "breach": [SR.OPEN_LOT_COST]}]
+    assert tr["resting"][0]["then"] == "WITHDRAWN" and SR.OPEN_LOT_COST != "UNMATCHED"
+
+
+def test_every_wanted_set_leaves_open_lots_within_the_unmatched_limit_on_every_fill_subset():
+    """Review finding 3, by enumeration and independent of the module: for each ledger, book and
+    order with an unconfirmed cancel, with any subset of the wanted and outstanding orders filled in
+    full (booked after the rows already filled), the open lots cost no more than the unmatched limit."""
+    import itertools
+    seen = 0
+    states = [rows_of(o, h) for o, h in LEDGER_CASES] + [REVIEW_3, [(DOWN, ".50", ".61")],
+                                                  [(UP, ".50", ".45"), (UP, ".20", ".33")], []]
+    for fills in states:
+        for b in range(4, 96, 3):
+            for fly in ([], [(UP, D(".10"), D(".30"), Z)], [(DOWN, D(".10"), D(".30"), Z)]):
+                want, tr = ask(fills, book=(D(b) / 100, D(b + 1) / 100), inflight=fly)
+                orders = [(s, str(q), str(px)) for s, q, px, _ in fly]
+                orders += [(w["side"], str(w["qty"]), str(w["price"])) for w in want]
+                for n in range(len(orders) + 1):
+                    for sub in itertools.combinations(orders, n):
+                        assert open_cost(list(fills) + list(sub)) <= LIMITS["unmatched_usd"], (fills, b, sub)
+                seen += bool(want)
+    assert seen > 100

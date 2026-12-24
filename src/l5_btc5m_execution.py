@@ -3674,6 +3674,10 @@ def simple_rules_fault(dcfg: Any) -> Optional[str]:
         return SIMPLE_RULES_INVALID + ":NO_RETENTION_CONFIG"
     if dcfg.get("retention") != "STRICT" or dcfg.get("retain_frac") != D("0.5"):
         return SIMPLE_RULES_INVALID + ":RETENTION_NOT_STRICT_HALF"
+    if not presend_refresh_on():
+        #: the bound is enforced on the re-read made just before each POST
+        #: (`simple_rules_send_fault`): without that re-read nothing is sent
+        return SIMPLE_RULES_INVALID + ":NO_PRESEND_REREAD"
     return None
 
 
@@ -3767,6 +3771,43 @@ def simple_rules_inputs(mine: List[Any], fee: Any, cfg: Mapping[str, Any],
             #: the window, and a rung must not stand between it and the opening
             "recovery_open": isinstance(fb, Mapping) and not (
                 str(oc).startswith("HANDED_OVER:") or oc in ("NO_OPENING", "FLAT", "BALANCED"))}
+
+
+#: SIMPLE RULES, THE FINAL SEND BOUNDARY (L5_BTC5M_SIMPLE_RULES=ON only).
+#: The price that reaches the venue for a post-only BUY of the Win-Win set
+#: must be exactly one tick under the same-side bid of the re-read made just
+#: before the POST. The pre-send touch tolerance (PRESEND_TOL_ENV) is not
+#: applied: a bid that moved at all since the decision, a re-read that is
+#: missing, unverified or stale, or a price that is not that bid less one
+#: tick, aborts the send through the existing pre-send abort (row closed,
+#: nothing sent, reservation released by the ledger sync). The claimed body
+#: is never re-priced; the next step proposes afresh. Without the pre-send
+#: reader (L5_BTC5M_PRESEND_BOOK_REFRESH not ON) every such send aborts.
+SIMPLE_RULES_SEND_WHY = "PRESEND_NOT_ONE_TICK_UNDER_BID"
+SIMPLE_RULES_SEND_BOUND = "BID_MINUS_ONE_TICK"
+
+
+def simple_rules_send_gate(intent: Mapping[str, Any]) -> bool:
+    """This order is held to the simple rules' bound at its send."""
+    if not simple_rules_on():
+        return False
+    from src import l5_btc5m_winwin_seed as WW
+    return (intent.get("post_only") is True and intent.get("action") == "BUY"
+            and intent.get("reason") == WW.REASON)
+
+
+def simple_rules_send_fault(side: Any, price: Any, decision_book: Any,
+                            fresh: Any) -> Optional[Dict[str, Any]]:
+    """None (send) or why not: the exact pre-send rule (no tolerance), then
+    price == fresh own-side bid - one tick. Pure."""
+    fault = presend_book_fault(side, price, decision_book, fresh)
+    if fault is None:
+        fb = _own_side_bid_ask(side, fresh.get("bid"), fresh.get("ask"))[0]
+        px = _dec(price)
+        if fb is None or px is None or px != fb - PRESEND_TICK:
+            fault = {"why": SIMPLE_RULES_SEND_WHY, "price": _s(px),
+                     "own_bid_now": _s(fb)}
+    return None if fault is None else dict(fault, bound=SIMPLE_RULES_SEND_BOUND)
 
 
 def blocked_open_experiments(env: Mapping[str, str]) -> Tuple[str, ...]:
@@ -7185,12 +7226,17 @@ class Btc5mExecutor:
                    and intent.get("action") == "BUY")
 
         _pf_seen: Dict[str, Any] = {}
+        #: SIMPLE RULES (selector ON only; False = every line below as before)
+        _srs = simple_rules_send_gate(intent)
 
         def _presend_fault() -> Optional[Dict[str, Any]]:
-            if not _pre_on:
+            if not _pre_on and not _srs:
                 return None
             if isinstance(defer, _FastOpeningPair):
                 _pf_seen["fresh"] = defer.before
+                if _srs:
+                    return simple_rules_send_fault(side, price, _dbook,
+                                                   defer.before)
                 # A move on either side requires a new, independently
                 # claimed pair. Never chase by editing the claimed body.
                 return presend_book_fault(side, price, _dbook, defer.before)
@@ -7203,6 +7249,8 @@ class Btc5mExecutor:
                          "reason": "PRESEND_READ_RAISED:%s" % type(exc).__name__}
             #: the read that judged this leg (OPENING PRE-SEND RE-DECIDE)
             _pf_seen["fresh"] = fresh
+            if _srs:
+                return simple_rules_send_fault(side, price, _dbook, fresh)
             _tol = presend_touch_tol()
             if _tol == (0, 0):
                 return presend_book_fault(side, price, _dbook, fresh)
@@ -13044,7 +13092,7 @@ class Btc5mExecutor:
         keep: List[Any] = []
         left = list(want)
         cancelled = []
-        _mt = _LAT().reprice_min_ticks()
+        _mt = 0 if _sr else _LAT().reprice_min_ticks()
         _pwait = None if _sr else _MH().open_patient_wait_s()
         _sc = {"ok": bool(mine), "fills0": len(report["fills"])}
         _kvr = None if _sr else keep_valid_resting_ticks()
@@ -13619,7 +13667,7 @@ class Btc5mExecutor:
             _simul = []
         if _simul and _LAT().detail_on():
             _LAT().note_prepare(self, "pair_ready")
-        if _simul and presend_refresh_on():
+        if _simul and (presend_refresh_on() or _sr):
             #: PRE-SEND BOOK REFRESH for the deferred opening set: every leg
             #: is re-checked on one fresh read just before the concurrent
             #: POSTs; if ANY leg is stale, NO leg is sent (sending one leg
@@ -13816,7 +13864,7 @@ class Btc5mExecutor:
         reads, faults = [], []
         try:
             read = getattr(self, "presend_quote", None)
-            tol = presend_touch_tol()
+            tol = (0, 0) if simple_rules_on() else presend_touch_tol()
             for leg in legs:
                 q = read()
                 if not isinstance(q, Mapping) or q.get("ok") is not True:

@@ -74,12 +74,46 @@ Nothing here stops after a profit and nothing tests the sign of the floor.
 Sizes come from the existing limits and the existing retention rule through
 `DI.set_ok`, the same call the executor makes on the wanted set.
 
-LOT LEDGER (no double counting). `fills` is replayed in the order given. A
-fill on one side first pairs with the open lots of the other side, cheapest
-unit cost first (ties: earliest), and only its remainder becomes an open lot.
-Open lots therefore exist on at most one side; a matched contract is never an
-anchor, never priced against again and never counted as unmatched. Rebuilt
-from `fills` on every call.
+LOT LEDGER (no double counting; THE convention). `fills` is replayed in the
+order given, and the executor gives the ledger's ORDER ROWS in creation
+order, each row with the total it has filled. A row's fill first pairs with
+the open lots of the other side, cheapest unit cost first (ties: earliest),
+and only its remainder becomes an open lot. Open lots therefore exist on at
+most one side; a matched contract stays matched: it is never an anchor, never
+priced against again and never counted as unmatched. Rebuilt on every call.
+
+WHAT IT IS INVARIANT TO, AND WHAT IT IS NOT. The ledger is a function of the
+order rows (per-order totals, creation order). So it is the same whatever
+order the fills ARRIVED in, however a fill was split into partial deltas, and
+after a restart that reads the same ledger again. It is NOT the sequence in
+which the fills happened. When an old order fills late (a cancel race: the
+opening's second leg fills as its cancel arrives, after a rung has filled),
+the late fill is booked at its order's place in the ledger and pairs with its
+original partner: DOWN 0.50 at 0.61 and a rung 0.19 at 0.50, then the
+opening's UP 0.50 at 0.36, leaves 0.19 DOWN open at 0.50 (completion cap
+0.49), where the fills in the order they happened would leave 0.19 at 0.61
+(cap 0.38). The reason is plain: the ledger records fills per order, not per
+time. The attribution decides only which next order counts as a pair at or
+under 0.99; the settlement payoffs of the inventory are the same under every
+attribution, and the checks on them (`DI.set_ok` with its hard limits and the
+retention rule, and the exact open-lot check below) bound the risk whatever
+the attribution.
+
+A FILL THAT IS NOT SETTLED. While a cancel of an order of this mode is
+requested and not confirmed, its remainder can still fill and move the
+ledger: no completion bid, no rung and no opening leg is PRICED then
+(`CANCEL_IN_FLIGHT`); resting orders are only held at their own prices or
+withdrawn. (The state reader refuses the whole step while any order is
+UNCERTAIN, and the executor places nothing while a cancel is unconfirmed.)
+
+EXACT OPEN-LOT COST. Beside the existing checks of `DI.set_ok`, which price
+the unmatched quantity at the heavy side's AVERAGE cost, every wanted set is
+checked on the ledger itself: with any subset of the outstanding and wanted
+orders filled, the cost of the lots left open under the convention above
+must be within the existing unmatched limit (`OPEN_LOT_COST`). An order that
+fills is booked after the rows already filled (a new order is the newest
+row; the proposer is not told where a resting order's row stands). It can
+only refuse or shrink an order; no limit is changed.
 
 KEEPING A RESTING ORDER. The executor keeps a resting order only when the
 wanted set repeats it at the IDENTICAL price (and a quantity not below its
@@ -115,6 +149,8 @@ NEW, KEPT, REPLACEMENT = "NEW", "KEPT", "REPLACEMENT"
 INSIDE, OUTSIDE, WITHIN_REST, UNCONFIRMED, BOOK_STALE, CANCEL_IN_FLIGHT = (
     "INSIDE", "OUTSIDE", "WITHIN_REST", "UNCONFIRMED", "BOOK_STALE", "CANCEL_IN_FLIGHT")
 REPLACED, WITHDRAWN = "REPLACED", "WITHDRAWN"
+#: the exact check on the lot ledger (the average-cost check of the hard limits is "UNMATCHED")
+OPEN_LOT_COST = "OPEN_LOT_COST"
 
 
 def _other(side):
@@ -191,7 +227,7 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
     """-> (want, {"simple_rules": trace}).
 
     qty, cost       {"UP","DOWN"} filled quantity and all-in cost (venue-confirmed)
-    fills           [(side, qty, cost incl. fee)], the order the state reader gives them
+    fills           [(side, qty, cost incl. fee)], the order the state reader gives them (order rows)
     pending         [(side, left, price, fee)] outstanding orders that are NOT this mode's resting orders
     own             [(side, remainder, price)] this mode's resting orders (cancel not requested)
     inflight        [(side, left, price, fee)] this mode's orders whose cancel is requested, not confirmed
@@ -275,9 +311,26 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
             return False
         rk = DI.set_ok(qty, cost, base + add, fills, dcfg, limits)
         last["breach"] = list(rk["breach"])
+        if rk["ok"] and not lots_within(base + add):
+            last["breach"] = [OPEN_LOT_COST]
+            return False
         if rk["ok"]:
             last["passed"] = add
         return rk["ok"]
+
+    def lots_within(orders):
+        """EXACT: with any subset of `orders` filled in full, booked after the rows already filled, the
+        cost of the lots the ledger leaves open is within the existing unmatched limit. (Per order the
+        open cost falls and then rises with the quantity filled, so the worst case is a subset filled in
+        full, as for the hard checks.)"""
+        room = W.bound_limits(limits)["unmatched_usd"]
+        got = list(fills)
+        for pick in range(1, 2 ** len(orders)):
+            sub = [o for k, o in enumerate(orders) if pick >> k & 1]
+            ledger = lots(got + [(s, q, q * px + fe) for s, q, px, fe in sub if q > ZERO])
+            if sum((q * u for q, u in ledger["open"]), ZERO) > room:
+                return False
+        return True
 
     def largest(make, hi, also=None):
         """largest quantity on the 0.01 grid in [min_qty, hi] whose set fits, or None. Every limit and
@@ -295,13 +348,17 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
         if not ok(min_qty):
             return None
         a, b = int(min_qty / TICK), int(hi / TICK)
+        tight = breach
         while b - a > 1:
             m = (a + b) // 2
             if ok(m * TICK):
                 a = m
             else:
-                b = m
+                b, tight = m, list(last["breach"])
         last["breach"] = breach                       # the limit that bound the full size
+        #: `bound`: what refused the next size up on the 0.01 grid
+        tr.setdefault("sized_down", []).append({"from": str(hi), "to": str(a * TICK), "breach": breach,
+                                                "bound": tight})
         fits(make(a * TICK))                          # leave the returned set as the last one checked
         return a * TICK
 
@@ -393,8 +450,8 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
             if not readable:
                 why["R1"] = "BOOK_UNREADABLE"            # the distance is unknown: nothing changes
                 return hold()
-            if not one_each and inflight:
-                why["R1"] = "CANCEL_IN_FLIGHT"           # the other leg's cancel is not confirmed yet
+            if inflight:
+                why["R1"] = "CANCEL_IN_FLIGHT"           # a cancel is not confirmed: no leg is priced
                 return hold()
             new = {s: px[s] if s in stay else W._cent(bid[s] - TICK) for s in SIDES}
             if (min(new.values()) < PRICE_MIN or max(new.values()) > PRICE_MAX
@@ -450,6 +507,8 @@ def propose(*, qty, cost, fills, pending, own, inflight, book, t_in_window_s, cf
         """the completion bid: exactly one tick under the light side's bid, and only when that price
         completes the cheapest lot at or under COMPLETE_PAIR_MAX; sized to the lots it completes.
         (leg, None) or (None, why): never a deeper bid."""
+        if inflight:
+            return None, "CANCEL_IN_FLIGHT"               # a remainder may still fill: no lot is priced
         if not readable:
             return None, "BOOK_UNREADABLE"
         price = W._cent(bid[light] - TICK)

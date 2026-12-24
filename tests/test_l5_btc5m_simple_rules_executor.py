@@ -1053,3 +1053,171 @@ def test_fails_closed_beside_another_proposer_or_without_retention(tmp_path, set
     whys = {st["winwin"].get("why") for st in out["log"]}
     assert whys == ({"STATE:%s:%s" % (X.SIMPLE_RULES_INVALID, why)} if why else {None})
     assert all(st["simple"] is None for st in out["log"])
+
+
+# ------------------------------------------------------------------------------ independent review 8042368962
+
+NO_RECOVERY = {X.WW_OPEN_TAKER_ENV: None}
+
+
+def mirror(path):
+    """the same path with UP and DOWN exchanged."""
+    return [(r[0], str(1 - D(r[2])), str(1 - D(r[1]))) for r in path]
+
+
+def one_tick_at_send(out, path, reread=None):
+    """every maker order that reached the scripted venue was priced exactly one tick under the bid of
+    its own side as the re-read of its step gave it; returns how many."""
+    books = {float(r[0]): tuple((reread or {}).get(r[0], r[1:3])) for r in path}
+    n = 0
+    for t, side, price, _q, how in sent(out):
+        if how == "maker":
+            bid, ask_ = map(D, books[t])
+            assert price == (bid if side == "UP" else 1 - ask_) - D(".01"), (t, side, price, books[t])
+            n += 1
+    return n
+
+
+REVIEW_1 = [(5, ".37", ".38"), (15, ".46", ".49"), (25, ".46", ".47")]
+
+
+@pytest.mark.parametrize("tol", ["1,2", "0,0", None])
+def test_review_case_1_as_written(tmp_path, settings, tol):
+    """Review finding 1, the case as written (against the build before the strict rule it sent DOWN
+    0.19 at 0.50 at 15 s, three ticks under the re-read bid 0.53). Now the 15 s step withdraws the
+    opening's UP leg and so sends nothing; the rung goes at 25 s, 0.52 under a 0.53 bid. The same with
+    the tolerance of the last package ("1,2"), with "0,0" and with none."""
+    out = replay(tmp_path, settings, REVIEW_1, touch=False, script={15: [("DOWN", ".5")]},
+                 reread={15: (".46", ".47")}, extra=dict(NO_RECOVERY, **{X.PRESEND_TOL_ENV: tol}))
+    check(out)
+    assert sent(out)[2:] == [(25.0, "DOWN", D(".52"), D(".18"), "maker")]
+    assert one_tick_at_send(out, REVIEW_1, {15: (".46", ".47")}) == 3 and out["refusals"] == {}
+
+
+@pytest.mark.parametrize("side", ["DOWN", "UP"])
+@pytest.mark.parametrize("tol", ["1,2", None])
+@pytest.mark.parametrize("ask_now,why", [(".47", "rose two ticks"), (".48", "rose one"), (".50", "fell one"),
+                                         (".51", "fell two")])
+def test_review_a_bid_that_moved_before_the_send_aborts_the_send(tmp_path, settings, side, tol, ask_now, why):
+    """Review finding 1, on the step where it does happen: one step later the rung (0.19 at 0.50, one
+    tick under a 0.51 bid) is claimed and reserved, and the re-read made before its POST shows the bid
+    at 0.53 / 0.52 / 0.50 / 0.49. With the last package's tolerance the signed build sent it for the
+    first two (three and two ticks back). Now none is sent, whatever the tolerance: the row is closed
+    unsent, the claimed order is not re-priced, and the next step prices one tick under the new bid.
+    Both sides."""
+    path = [(5, ".37", ".38"), (15, ".46", ".49"), (25, ".46", ".49"), (35, ".46", ask_now), (45, ".46", ask_now)]
+    moved = {25: (".46", ask_now)}
+    if side == "UP":
+        path, moved = mirror(path), {25: mirror([(25, ".46", ask_now)])[0][1:]}
+    out = replay(tmp_path, settings, path, touch=False, script={15: [(side, ".5")]}, reread=moved,
+                 extra=dict(NO_RECOVERY, **{X.PRESEND_TOL_ENV: tol}))
+    check(out)
+    unsent = [r for r in out["rows"] if r.get("presend_abort")]
+    assert [(r["side"], str(r["price"]), r["state"], D(r["filled_qty"]), r["presend_abort"]["why"],
+             r["presend_abort"]["bound"]) for r in unsent] == [
+        (side, "0.50", "CANCELLED", 0, "PRESEND_TOUCH_MOVED", X.SIMPLE_RULES_SEND_BOUND)]
+    assert out["refusals"] == {"PRESEND_BOOK_STALE": 1}
+    assert not [o for o in sent(out) if o[0] == 25.0]              # nothing reached the venue in that step
+    assert sent(out)[2][:3] == (35.0, side, D("1") - D(ask_now) - D(".01"))
+    assert one_tick_at_send(out, path, moved) == 3
+    assert [c for c in cancel_view(out) if c[0] == 25] == []       # nothing to cancel: it was never sent
+
+
+def test_review_the_reprice_guard_cannot_keep_an_order_two_ticks_behind(tmp_path, settings):
+    """Review finding 1: L5_BTC5M_REPRICE_MIN_TICKS=2 keeps a resting order instead of a one-tick raise
+    (UP 0.36 under a 0.38 bid would stay, two ticks behind, for as long as the bid stood). With the
+    selector on the guard is not consulted: the order is cancelled and replaced at 0.37."""
+    from src import l5_btc5m_c6_timing as LAT
+    path = [(5, ".37", ".38"), (15, ".38", ".39"), (25, ".38", ".39"), (35, ".38", ".39")]
+    out = replay(tmp_path, settings, path, touch=False, extra=dict(NO_RECOVERY, **{LAT.REPRICE_MIN_TICKS_ENV: "2"}))
+    check(out)
+    assert LAT.reprice_min_ticks() == 0                            # (the replay's environment is gone)
+    assert cancel_view(out)[0] == (15, "UP", "0.36", "maker")
+    assert sent(out)[2:] == [(25.0, "UP", D(".37"), D(".50"), "maker")]
+    assert all("reprice_suppressed" not in st["winwin"] for st in out["log"])
+    assert one_tick_at_send(out, path) == 3
+
+
+def test_review_without_the_presend_reread_nothing_is_proposed_or_claimed(tmp_path, settings):
+    """Review finding 1, fail closed: with the pre-send re-read switched off there is no fresh bid at
+    the send, so the selector names a fault and nothing is proposed, claimed or sent."""
+    out = replay(tmp_path, settings, REVIEW_1, touch=False, extra={X.PRESEND_REFRESH_ENV: None})
+    assert out["orders"] == [] and out["rows"] == [] and out["cancels"] == []
+    assert {st["winwin"].get("why") for st in out["log"]} == {"STATE:SIMPLE_RULES_INVALID:NO_PRESEND_REREAD"}
+
+
+RACE_PATH = [(5, ".37", ".38"), (7, ".48", ".49"), (17, ".48", ".49"), (27, ".49", ".50"), (37, ".49", ".50")]
+
+
+@pytest.mark.parametrize("case", ["cancel_race", "cancel_partial", "cancel_unconfirmed"])
+def test_review_cancel_race_through_the_executor(tmp_path, settings, case):
+    """Review finding 2 through the executor, stated as it is. The rung (DOWN 0.19 at 0.50) is sent at
+    7 s, inside the rest window of the opening's UP leg (0.36, twelve ticks behind, confirmed 2 s
+    before), and fills at 17 s; the UP leg's cancel is sent in that step.
+
+    cancel_unconfirmed: while the cancel is not confirmed nothing is priced or sent
+    (`CANCEL_IN_FLIGHT`), on either side.
+    cancel_race / cancel_partial: the leg filled in full / 0.20 of it as the cancel arrived, and the
+    cancel is confirmed. The ledger books that fill at the leg's own row (creation order), so it
+    pairs with the opening's DOWN leg: 0.19 DOWN is left open at 0.50 (cap 0.49), not at 0.61, and UP
+    is bid at 0.47 and 0.48, one tick under its bid. The same rows read again give the same lots."""
+    out = replay(tmp_path, settings, RACE_PATH, touch=False, extra=NO_RECOVERY, case=case,
+                 script={7: [("DOWN", ".50")], 17: [("DOWN", ".19")]})
+    assert sent(out)[2] == (7.0, "DOWN", D(".50"), D(".19"), "maker")
+    if case == "cancel_unconfirmed":
+        assert out["halted"] is None and len(out["orders"]) == 3
+        for st in out["log"][3:]:
+            assert st["simple"]["why"] == {"R2": "CANCEL_IN_FLIGHT", "R3": "CANCEL_IN_FLIGHT"}
+            assert st["simple"]["legs"] == [] and not st["winwin"].get("placed_kinds")
+            assert [(r["verdict"], r["then"]) for r in st["simple"]["resting"]] == [("CANCEL_IN_FLIGHT",) * 2]
+        return
+    check(out)
+    assert sent(out)[3:] == [(17.0, "UP", D(".47"), D(".19"), "maker"), (37.0, "UP", D(".48"), D(".19"), "maker")]
+    assert one_tick_at_send(out, RACE_PATH) == 5
+    for st in out["log"][2:]:
+        assert st["simple"]["lots"][-1] == ["0.19", "0.50"] and st["simple"]["completion_cap"] == "0.49"
+    assert [st["simple"]["lots"] for st in out["log"][2:3]] == (
+        [[["0.19", "0.50"]]] if case == "cancel_race" else [[["0.30", "0.61"], ["0.19", "0.50"]]])
+    rows = [(r["side"], D(r["filled_qty"]), D(r["filled_qty"]) * D(r["price"])) for r in out["rows"]
+            if D(r["filled_qty"]) > 0]
+    assert [r[0] for r in rows] == ["UP", "DOWN", "DOWN"]           # creation order: the UP leg first
+    held = SRM.lots(rows)
+    assert held == SRM.lots(list(rows)) and held["open"][-1] == (D("0.19"), D("0.5"))
+    assert SRM.lots(rows[1:] + rows[:1])["open"][0][1] == D("0.61")   # (in the order they happened: not the ledger's)
+    assert payoff(out) == ((D("-.08"), D(".11")) if case == "cancel_race" else (D("-.272"), D(".218")))
+
+
+def test_review_case_2_as_written(tmp_path, settings):
+    """Review finding 2, the case as written: the 15 s step withdraws the opening's UP leg and sends
+    no rung, the leg fills as its cancel arrives, and the window is balanced at 0.97."""
+    path = [(5, ".37", ".38"), (15, ".48", ".49"), (25, ".48", ".49"), (35, ".49", ".50")]
+    out = replay(tmp_path, settings, path, touch=False, extra=NO_RECOVERY, case="cancel_race",
+                 script={15: [("DOWN", ".50")], 25: [("DOWN", ".19")]})
+    check(out)
+    assert len(out["orders"]) == 2 and payoff(out) == (D(".015"), D(".015"))
+    assert all(st["simple"]["lots"] == [] for st in out["log"][1:])
+
+
+@pytest.mark.parametrize("tol", ["1,2", None])
+def test_review_an_opening_pair_whose_bids_moved_is_not_sent_one_legged_or_off_the_rule(tmp_path, settings, tol):
+    """Review finding 1, the reserved pair. The opening (UP 0.36, DOWN 0.61) is claimed and reserved on
+    0.37 / 0.38; the re-read before the POSTs shows 0.39 / 0.40 (UP bid two ticks up, inside the last
+    package's tolerance; DOWN bid one tick down). Neither leg goes out at its claimed price, no leg is
+    sent alone, and what is sent is one tick under the bid it was re-read against. Here the existing
+    pre-claim check (no tolerance with the selector on) sees the move BEFORE any claim, and the
+    profile's existing same-step re-decide proposes the pair afresh on the re-read book: UP 0.38 and
+    DOWN 0.59 go out together in the same step, on new claims. No claimed order is re-priced."""
+    path = [(5, ".37", ".38"), (15, ".39", ".40"), (25, ".39", ".40")]
+    moved = {5: (".39", ".40")}
+    out = replay(tmp_path, settings, path, touch=False, reread=moved,
+                 extra=dict(NO_RECOVERY, **{X.PRESEND_TOL_ENV: tol}))
+    # (`check` compares a step's orders with the step's own book; here they follow the re-read)
+    assert not out.get("error") and out["halted"] is None and out["reconcile"]["qty_match"]
+    assert not [o for o in sent(out) if o[2] in (D(".36"), D(".61"))]
+    assert sorted(o[1:4] for o in sent(out)) == [("DOWN", D(".59"), D(".50")), ("UP", D(".38"), D(".50"))]
+    assert len({o[0] for o in sent(out)}) == 1                     # both legs in one step
+    assert one_tick_at_send(out, path, moved) == 2
+    assert not [r for r in out["rows"] if r.get("presend_abort")] and len(out["rows"]) == 2
+    redo = out["log"][0]["winwin"]["open_redecide"]
+    assert redo["why"] is None and redo["taken"] is True and redo["redecide_book"] == {"bid": "0.39", "ask": "0.40"}
+    assert out["refusals"] == {}
