@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 10:55Z) — queue protection fixed and regressed; one decision for the owner
+
+- **Queue protection research tip:** `c9ee43ba84c572bd352060e00f767a2ed98c7766` (on top of `fdc3da07f`): fixes a stale verification flag surviving a poll that reads nothing (not reachable in production as far as found), adds 75 restart and mirror tests. Regression clean (31,981 passed, same 43 failing ids). Research-only.
+- **Recovery line tip:** `3e202dd979dee723d6b23f15ff33b66bac04962f`, regressed. Both recovery switches research-only.
+- The two tips are siblings on `a97628705`; no combination has been built or regressed.
+- **Decision for the owner (unanswered):** whether to prepare a promotion candidate for fresh pricing and the zero-fill retry, and whether queue protection should be part of it.
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 10:45Z. No package built; nothing authorized.
+
 ## Update (2026-12-24 10:10Z) — queue-protection research patch signed; one decision for the owner
 
 - **New research commit:** `fdc3da07f10285325f9febc06c03ddf715ebaad1` (branch `dev/l5-btc5m-open-queue-research-1798105542`, parent `a97628705`): `L5_BTC5M_OPEN_PROTECT_QUEUE`, research-only, default off. Keeps the original opening complement resting instead of withdrawing it when the polls age the decision quote. Targeted 357 pass; admission with the 01:00Z live settings passes; full regression requested.
