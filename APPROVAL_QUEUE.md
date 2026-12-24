@@ -1,5 +1,11 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 12:05Z) — recovery + queue protection regressed together; one decision for the owner
+
+- **Combination branch:** `531349182e483a8c02ba4d8d2ad6e0d23f6cd97a` (signed merge of recovery tip `3e202dd97` and queue-protection tip `c9ee43ba8`). Regression clean: 32,007 passed, same 43 failing ids as both parents. Regression branch only; all three switches remain research-only.
+- **Decision for the owner (unanswered):** whether to prepare a promotion candidate for fresh pricing and the zero-fill retry, and whether queue protection should be part of it. A candidate would be a new commit on this branch, with full regression and admission run with the switches on.
+- **State:** production disarmed on `1e5b1a19c`, not latched, 0 open orders at 11:45Z. No package built; nothing authorized.
+
 ## Update (2026-12-24 10:55Z) — queue protection fixed and regressed; one decision for the owner
 
 - **Queue protection research tip:** `c9ee43ba84c572bd352060e00f767a2ed98c7766` (on top of `fdc3da07f`): fixes a stale verification flag surviving a poll that reads nothing (not reachable in production as far as found), adds 75 restart and mirror tests. Regression clean (31,981 passed, same 43 failing ids). Research-only.
