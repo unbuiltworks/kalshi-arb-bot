@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 02:10Z) — 12-window campaign finished: −$0.2004 ledger-settled; production disarmed; nothing pending approval
+
+- **Ran:** `1e5b1a19c741f18727abcdf6950e44ef5410c0de`, 01:00Z–01:55Z, owner approval in chat (Option A). First-rung fallback and fast history ON, timed lock-in OFF. Approval is spent.
+- **Result:** six windows +$0.1096, one stranded opening leg −$0.3100 (01:40Z), two windows sent nothing, the last three were blocked by the campaign-loss guard. Fees booked $0.01. Not evidence of profitability.
+- **Accumulation:** 23 orders sent, 17 filled, 7 additional pairs (0.28 contracts), net −$0.0154. First-rung fallback alone: 14 sent, 10 filled, 4 pairs, net −$0.0042.
+- **Open items for the owner:** (1) the 01:20Z taker order reads a $0.00 fee at the venue against a modelled $0.0122; (2) whether to keep the first-rung fallback and ladder adds on, given the negative result; (3) how to treat a stranded opening leg, which cost about 15 to 30 typical winning windows.
+- **State:** `l5-btc5m-live` runs `1e5b1a19c` disarmed, not latched, 0 open orders; watchdog healthy. Reports: #251 comments 8014917000, 8015765874, 8016155952, 8016562101 and the final report after them.
+
 ## Update (2026-12-24 00:10Z) — 12-window candidate signed, regressed, packaged; NOT approved
 
 - **Commit:** `1e5b1a19c741f18727abcdf6950e44ef5410c0de` (owner patch from #251 comment 8013229791, 59,211 bytes, applied unmodified on `f15a991ad`; signed, GitHub-verified). Three switches, all default off: `L5_BTC5M_FIRST_RUNG_FALLBACK`, `L5_BTC5M_OPEN_FAST_HISTORY`, `L5_BTC5M_FB_TIMED_LOCKIN`.
