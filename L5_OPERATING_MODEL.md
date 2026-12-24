@@ -11,6 +11,13 @@
 
 BTC5m on Polymarket US is the immediate development and bounded live-validation priority. Sports remains locked; other markets are deferred. `L5_BTC5M_STRATEGY.md` and `L5_BTC5M_ACCEPTANCE.md` are canonical for BTC5m behavior and acceptance. All agents and child agents must read both before changing the controller, map changes to S01–S10, and provide the S01–S10/R01–R06 compliance matrix with actual enabled execution-path evidence. No silent substitutions or inactive-path passes. Preserve all existing authorized safety limits, watchdog, account ownership, reconciliation and exact-release approval requirements; safety wins and conflicts must be reported. Historical single-order, small-first-leg, patient-only and spring pair-target guidance is not a BTC5m strategy mandate. Coordinated two-sided maker opening and inventory management from the first confirmed fill are required within existing authorized limits. No new live authority is granted by this document. Keep the current integrated development moving; do not restart it for documentation.
 
+> **2026-12-24 (owner, issue #251): freeze and simple-rules overlay.** The BTC5m decision logic is
+> frozen at release `1e5b1a19c741f18727abcdf6950e44ef5410c0de` and research tip
+> `531349182e483a8c02ba4d8d2ad6e0d23f6cd97a`. A simpler deterministic three-rule policy is developed as a
+> default-off, research-only overlay behind `L5_BTC5M_SIMPLE_RULES`. Rules, freeze, rollback and scope
+> are recorded in `L5_BTC5M_STRATEGY.md`, section "Freeze and simple-rules overlay". Offline only until
+> the owner approves an exact release.
+
 ## 00. GENERAL MISSION (OWNER, 2026-12-07, issue #251) — subject to current BTC5m directive above
 
 The current BTC5m directive and canonical specifications above govern BTC5m strategy and acceptance. Otherwise, where this section and any later section disagree, this section governs. Later sections are kept as historical evidence and for their safety, accounting and preflight rules, which all remain in force.

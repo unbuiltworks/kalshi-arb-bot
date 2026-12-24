@@ -75,6 +75,12 @@ authorized**. Proposal: `analysis/l5/stage_a/STAGE_B_TAKER_COMPLETION_PROPOSAL.m
 
 ## Current Live Transfer / Handoff (2026-09-18, for fresh sessions)
 
+> **SUPERSEDED HANDOFF (marked 2026-12-24).** This section describes the state of September 2026 and is
+> kept as historical evidence only. Do not act on it. Current direction: `CLAUDE.md`, the "Current BTC5m
+> directive" and section 00 of `L5_OPERATING_MODEL.md`, `L5_BTC5M_STRATEGY.md` (including the 2026-12-24
+> freeze and simple-rules overlay record), and GitHub issue #251. Verify live state before acting.
+
+
 Labels are strict: HISTORICAL (source data), SHADOW/MODELED (never realized),
 LIVE submitted/filled/settled, REALIZED (authoritative settlement + cashflow).
 

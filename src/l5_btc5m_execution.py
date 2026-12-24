@@ -3635,13 +3635,78 @@ RUNG_EDGE_ENV = "L5_BTC5M_WW_RUNG_EDGE"
 OPEN_FEE_FIT_ENV = "L5_BTC5M_OPEN_FEE_FIT"
 # Keep the seed controller lazily loaded. Policy tests pin both seed keys.
 OPEN_QUEUE_ENV = "L5_BTC5M_OPEN_PROTECT_QUEUE"
+#: SIMPLE RULES (src/l5_btc5m_simple_rules.py; default OFF, exact ON only,
+#: research-only). One strategy selector: with it on, that module is the
+#: only proposer of the Win-Win set step and the legacy deciders after the
+#: proposer chain stand aside. Every limit, cutoff, reservation, cancel and
+#: `_place` gate runs unchanged. Any other value: nothing below is read.
+SIMPLE_RULES_ENV = "L5_BTC5M_SIMPLE_RULES"
+SIMPLE_RULES_INVALID = "SIMPLE_RULES_INVALID"
 OPEN_EXPERIMENTS = (
     OPEN_QUEUE_ENV,
     REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV, OPEN_FEE_FIT_ENV,
     "L5_BTC5M_WW_INCREMENTAL_REPAIR", "L5_BTC5M_WW_POSITION_BUILD",
     WW_OPEN_TAKER_FRESH_ENV, WW_OPEN_TAKER_RETRY_ENV,
+    SIMPLE_RULES_ENV,
 )
 EXPERIMENT_REFUSAL = "BTC5M_RESEARCH_ONLY"
+
+
+def simple_rules_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return env.get(SIMPLE_RULES_ENV) == "ON"
+
+
+def _SR() -> Any:
+    from src import l5_btc5m_simple_rules as _m
+    return _m
+
+
+def simple_rules_fault(dcfg: Any) -> Optional[str]:
+    """Why the selector cannot own the set step in this configuration, or
+    None. A named fault fails closed: no proposal, no placement."""
+    if _MH().on():
+        return SIMPLE_RULES_INVALID + ":MAKER_HYBRID_ON"
+    from src import l5_btc5m_base2 as B2
+    if B2.on():
+        return SIMPLE_RULES_INVALID + ":BASE2_ON"
+    if not isinstance(dcfg, Mapping):
+        return SIMPLE_RULES_INVALID + ":NO_RETENTION_CONFIG"
+    if dcfg.get("retention") != "STRICT" or dcfg.get("retain_frac") != D("0.5"):
+        return SIMPLE_RULES_INVALID + ":RETENTION_NOT_STRICT_HALF"
+    return None
+
+
+def simple_rules_inputs(mine: List[Any], fee: Any, cfg: Mapping[str, Any],
+                        recovery: Any, market: str) -> Dict[str, Any]:
+    """The three inputs the simple-rules proposer takes beyond the ones every
+    proposer gets. Read-only.
+
+    inflight       this mode's orders whose cancel is requested and not yet
+                   confirmed (they are in neither `pending` nor `own`)
+    open_qty       the configured opening quantity: L5_BTC5M_OPEN_QTY when
+                   set and readable, the seed's add_qty when unset, None
+                   (nothing new is proposed) when unreadable
+    recovery_open  this step's opening taker recovery evaluation for this
+                   market has not handed the window over
+    """
+    from src import l5_btc5m_winwin_seed as WW
+    fee = _dec(fee) or ZERO
+    inflight = []
+    for _c, r in mine:
+        left = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty")) or ZERO)
+        if r.get("cancel_requested") and _dec(r.get("price")) is not None and left > ZERO:
+            inflight.append((r.get("side"), left, _dec(r.get("price")), left * fee))
+    oq = WW.open_qty()
+    fb = recovery[1] if (isinstance(recovery, tuple) and len(recovery) == 2
+                         and recovery[0] == market) else None
+    oc = fb.get("outcome") if isinstance(fb, Mapping) else None
+    return {"inflight": inflight,
+            "open_qty": cfg["add_qty"] if oq is None else None if oq == WW.INVALID else oq,
+            #: a REFUSED recovery counts as open: a grant can appear later in
+            #: the window, and a rung must not stand between it and the opening
+            "recovery_open": isinstance(fb, Mapping) and not (
+                str(oc).startswith("HANDED_OVER:") or oc in ("NO_OPENING", "FLAT", "BALANCED"))}
 
 
 def blocked_open_experiments(env: Mapping[str, str]) -> Tuple[str, ...]:
@@ -6781,7 +6846,8 @@ class Btc5mExecutor:
                     return refuse(_sl[0], client_order_id=coid,
                                   detail=_sl[1])
                 _resv_usd, _resv_kw = _sl[1]["usd"], _sl[1]["kw"]
-        _pkr = None if _PK().config() is None else self._profit_keep_refusal(
+        _pkr = None if (simple_rules_on() or _PK().config() is None
+                        ) else self._profit_keep_refusal(
             market, [(side, qty, price, intent.get("post_only"))],
             report["exposure"])
         if _pkr is not None:
@@ -8061,6 +8127,12 @@ class Btc5mExecutor:
             if (os.environ.get("L5_BTC5M_WINWIN_SEED") or "").strip() == "ON":
                 report["refused"].append({
                     "order": dict(op), "reason": "WINWIN_MODE_OWNS_PLACEMENT"})
+                continue
+            if simple_rules_on():
+                #: SIMPLE RULES without the Win-Win seed mode: fail closed
+                report["refused"].append({
+                    "order": dict(op),
+                    "reason": SIMPLE_RULES_INVALID + ":WINWIN_SEED_OFF"})
                 continue
             #: PROFIT LOCK (default off; see src/l5_btc5m_profit_lock.py).
             #: Unset: one environment read, nothing imported or reported.
@@ -11737,6 +11809,11 @@ class Btc5mExecutor:
             return self._winwin_set_step(market, now, t_in_window_s, report,
                                          tr, mine, others, st_, cfg)
         prop = None
+        if simple_rules_on():
+            #: SIMPLE RULES needs the two-sided set step: fail closed (no
+            #: proposal; an order of this mode is cancelled by exact id)
+            st_ = dict(st_, ok=False, detail={
+                "why": SIMPLE_RULES_INVALID + ":TWO_SIDED_SEED_OFF"})
         if not st_.get("ok"):
             tr["why"] = "STATE:%s" % (st_.get("detail") or {}).get("why")
         elif cfg == WW.INVALID:
@@ -12601,6 +12678,14 @@ class Btc5mExecutor:
             tr["why"] = "DYNINV_PARAMS_INVALID"
             st_ = dict(st_, ok=False, detail={"why": "DYNINV_PARAMS_INVALID"})
             dcfg = None
+        #: SIMPLE RULES (L5_BTC5M_SIMPLE_RULES=ON only; `_sr` False = every
+        #: line below evaluates exactly as before)
+        _sr = simple_rules_on()
+        if _sr and simple_rules_fault(dcfg) is not None:
+            #: fail closed, as above: with another proposer on, or without
+            #: the STRICT 0.5 retention, nothing is proposed or placed
+            tr["why"] = simple_rules_fault(dcfg)
+            st_ = dict(st_, ok=False, detail={"why": tr["why"]})
         reject_retry = False
         stops = []
         if (os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON"
@@ -12685,7 +12770,19 @@ class Btc5mExecutor:
                     and (_dec(r.get("qty")) or ZERO)
                     > (_dec(r.get("filled_qty")) or ZERO)]
             from src import l5_btc5m_base2 as B2
-            if _MH().on():
+            if _sr:
+                #: SIMPLE RULES: replaces only the proposal; every check
+                #: below and in `_place` still runs on it unchanged
+                want, ptr = _SR().propose(
+                    qty=st_["qty"], cost=st_["cost"], fills=st_["fills"],
+                    pending=_pend, own=_mine_rest,
+                    book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                    t_in_window_s=t_in_window_s, cfg=cfg, dcfg=dcfg,
+                    limits=lims, cap_usd=cap, fee=f,
+                    **simple_rules_inputs(
+                        mine, f, cfg, getattr(self, "_ww_comb_fb", None),
+                        market))
+            elif _MH().on():
                 #: MAKER-FIRST HYBRID (L5_BTC5M_MAKER_HYBRID=YES only):
                 #: replaces only the proposal; every check below and in
                 #: `_place` still runs on it unchanged
@@ -12748,7 +12845,7 @@ class Btc5mExecutor:
                     t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
                     limits=lims, own=_mine_rest, **_lc_kw)
             tr.update(ptr)
-            _cl = None if _MH().on() else WW.cheap_ladder_config()
+            _cl = None if (_MH().on() or _sr) else WW.cheap_ladder_config()
             if _cl == WW.INVALID:
                 tr["cheap_ladder"] = {"on": False, "why": "PARAMS_INVALID_OFF"}
             elif _cl is not None:
@@ -12760,7 +12857,7 @@ class Btc5mExecutor:
                     t_in_window_s, cfg, dcfg, lims, f, cap, _cl,
                     (lambda v: None if v == WW.INVALID else v)(
                         WW.lot_complement_ceiling()), book_at=now)
-            _pk = _PK().config()
+            _pk = None if _sr else _PK().config()
             if _pk is not None and want:
                 #: PROFIT KEEP rule 1 (default unset): cut or drop, never
                 #: add; `_place` checks every surviving order again
@@ -12822,7 +12919,8 @@ class Btc5mExecutor:
                     checked = self._now()
                     limit = min(_SAFE.AUTH_PRICING_MAX_STREAM_AGE_S, WW.wholepos_stale_s())
                     stop = None
-                    if (age is None or age < ZERO or WW.bid_of("UP", _bk) is None
+                    if not _sr and (
+                            age is None or age < ZERO or WW.bid_of("UP", _bk) is None
                             or now is None or checked is None or checked < now
                             or age + D(str((checked - now).total_seconds())) > limit):
                         stop = "OPEN_KEEP_BID_BOOK_STALE"
@@ -12885,9 +12983,9 @@ class Btc5mExecutor:
         left = list(want)
         cancelled = []
         _mt = _LAT().reprice_min_ticks()
-        _pwait = _MH().open_patient_wait_s()
+        _pwait = None if _sr else _MH().open_patient_wait_s()
         _sc = {"ok": bool(mine), "fills0": len(report["fills"])}
-        _kvr = keep_valid_resting_ticks()
+        _kvr = None if _sr else keep_valid_resting_ticks()
         #: OPENING SIBLING RESYNC (L5_BTC5M_OPEN_SIBLING_RESYNC=ON only)
         _rsync = None
         if want and open_sibling_resync_on():
@@ -12903,7 +13001,7 @@ class Btc5mExecutor:
         #: (L5_BTC5M_OPEN_KEEP_PARTIAL=ON only; default: `_kp` empty and
         #: every line below unchanged)
         _kp: Dict[str, Any] = {}
-        if want and st_.get("ok") and open_keep_partial_on():
+        if want and st_.get("ok") and open_keep_partial_on() and not _sr:
             def _kp_risk(legs: List[Any]) -> Tuple[bool, Any]:
                 #: the ACTUAL outstanding set: every other order + both
                 #: opening remainders at their real sizes
@@ -14494,7 +14592,7 @@ class Btc5mExecutor:
         Any unreadable state: the base cap (priority) / refusal (guard)."""
         CP = _CPM()
         ev: Dict[str, Any] = {"base_cap_usd": _s(base_cap)}
-        pon, gon = CP.priority_on(), CP.guard_on()
+        pon, gon = CP.priority_on(), CP.guard_on() and not simple_rules_on()
         if not (pon or gon):
             return base_cap, None, ev
         from src import l5_btc5m_profit_lock as PL
@@ -15066,7 +15164,8 @@ class Btc5mExecutor:
                     return {"ok": False, "why": _f[0],
                             "detail": dict(_f[1], budget_usd=_s(_budget))}
                 return {"ok": False, "why": _f[0], "detail": _f[1]}
-        _pkr = None if _PK().config() is None else self._profit_keep_refusal(
+        _pkr = None if (simple_rules_on() or _PK().config() is None
+                        ) else self._profit_keep_refusal(
             market, [(w["side"], w["qty"], w["price"], True) for w in legs],
             _rx)
         if _pkr is not None:

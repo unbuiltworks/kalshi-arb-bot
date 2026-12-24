@@ -132,3 +132,72 @@ Live profitability must be established separately through venue-confirmed result
 - Release readiness requires a complete compliance matrix: code locations, test results, and evidence that each behavior activates through the actual execution path.
 - Implementation completeness is not demonstrated profitability.
 - Issue #251 coordinates and records decisions; durable strategy changes are reflected here.
+
+## Freeze and simple-rules overlay (owner, 2026-12-24, issue #251)
+
+Decision record. Supersedes nothing above while the selector is off; governs BTC5m research from this
+date.
+
+**Freeze.** The current BTC5m decision logic is frozen. No further tuning, repricers, filters or
+controller changes on it.
+
+| Frozen reference | Commit |
+|---|---|
+| Deployed release (disarmed; last campaign 2026-12-24 01:00–01:55Z, −$0.2004 ledger-settled) | `1e5b1a19c741f18727abcdf6950e44ef5410c0de` |
+| Recovery + queue-protection research tip (signed, full regression clean, not promoted) | `531349182e483a8c02ba4d8d2ad6e0d23f6cd97a` |
+
+**Overlay.** A simpler deterministic rule policy is built on a separate signed research branch based on
+`531349182`, behind one mutually exclusive strategy selector, `L5_BTC5M_SIMPLE_RULES` (on only for the
+exact value `ON`; research-only, refused by readiness, runtime arming, package validation and admission
+until the owner promotes it). With the selector on the policy is the only thing that decides prices,
+sizes and which resting orders are wanted; the legacy decision repricers and filters do not run
+alongside it. Execution, ledger, exact-id cancel and reconciliation, fees, every risk gate, the cutoffs,
+authorization and the opening taker recovery are reused unchanged. With the selector off the code path
+is the frozen one.
+
+**The three rules (owner's words).**
+
+1. Buy both sides targeting break-even or better.
+2. Complete profitable pairs as prices decline.
+3. Accumulate bounded inventory when profitable completion is unavailable, and capitalize on reversals.
+
+**Fixed behaviour.**
+
+- Opening: both sides sent together, each one tick below its actual bid, only when the two prices plus
+  fees are at most 1.00. An unfilled pair is priced again only when a bid has moved two ticks.
+- After one leg fills the other keeps its place and its price. Missing-side recovery is the existing
+  bounded taker step.
+- Completion is per unmatched lot, at most 0.99 fee-inclusive. Lots pair cheapest-first. A matched
+  contract is never priced against again (no double counting, no pair above 1.00 funded by matched
+  profit). A resting completion bid is priced again only when a cheaper lot exists.
+- Accumulation: one rung at a time on the fallen side, one tick below its bid and at least five ticks
+  below the cheapest open lot, sized by the existing unmatched, exposure and loss limits, and never so
+  large that the limits would no longer allow every open lot to be completed. Not while the opening
+  recovery may still act.
+- 50% positive floor retention: the existing strict rule, unchanged. No test on the sign of the floor,
+  so accumulation continues after a small opening loss within the limits. No profit test or ceiling in
+  the code.
+- No predictive model, no second controller, no option beyond the selector. The constants (one tick,
+  1.00, 0.99, two ticks, five ticks) are fixed in the module.
+
+**Known consequences at the current limits (measured offline on scripted fills; not results).**
+
+- With unmatched cost capped at 0.40, a 0.50-contract first lot near 0.60 leaves about 0.09 for a rung.
+- After a thin first profit the 50% retention admits almost nothing more in that window, because every
+  outstanding order is counted at its worst. A larger locked profit admits proportionally more.
+- After a campaign loss larger than an opening's worst case, the campaign loss room refuses every
+  opening; the overlay does not open smaller to fit.
+
+Requirement mapping: S01 (opening), S02–S03 and S05 (completion from the first fill), S04 and S07
+(accumulation and reversals), S06 (the rules apply again after every fill until the cutoffs), S08
+(retention), S09 (payoff vector and any-subset limits before every order), S10 unchanged.
+
+**Rollback.** If the overlay does not work, the system reverts to the frozen logic by leaving the
+selector off (same code), or to the frozen release by redeploying `1e5b1a19c`. A rollback is done only
+while disarmed and after reconciliation, and never discards inventory: open positions are carried to
+settlement and reconciled as usual.
+
+**Scope and authority.** Development and offline testing only. No deployment, staging, arming, live
+orders, taker permission or limit change without the owner's separate explicit approval of an exact
+release. Results from scripted fills or quote replay are not evidence of profit. The $5 average settled
+per window remains a target, not a cap and not a result.

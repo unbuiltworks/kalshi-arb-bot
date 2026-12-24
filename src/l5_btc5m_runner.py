@@ -485,7 +485,8 @@ def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
                 "engine", "base", "choice", "candidates", "be_candidate",
                 "rest_scoring", "would_cancel", "open_model_gap", "c7",
                 "completion_payoff", "cheap_ladder", "size_aware",
-                "open_reject_retry", "open_reject_stop", "open_fast_pair")
+                "open_reject_retry", "open_reject_stop", "open_fast_pair",
+                "simple_rules")
                if k in tr}
         return {"winwin_dyn": out}
     except Exception as exc:                            # noqa: BLE001

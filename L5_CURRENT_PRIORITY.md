@@ -1,5 +1,10 @@
 # L5 CURRENT PRIORITY
 
+> **SUPERSEDED HANDOFF (marked 2026-12-24).** This file describes the state of September 2026 and is
+> kept as historical evidence only. Do not act on it. Current direction: `CLAUDE.md`, the "Current BTC5m
+> directive" and section 00 of `L5_OPERATING_MODEL.md`, `L5_BTC5M_STRATEGY.md` (including the 2026-12-24
+> freeze and simple-rules overlay record), and GitHub issue #251. Verify live state before acting.
+
 Operational north star, as of **2026-09-17**. Read with `L5_STATUS.md`, which
 preserves evidence and history; this file states what we are doing now. Never
 rewrite historical evidence to fit current priorities.
