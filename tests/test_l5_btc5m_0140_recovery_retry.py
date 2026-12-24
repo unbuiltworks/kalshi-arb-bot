@@ -149,6 +149,20 @@ def exercise(tmp_path, settings, *, extra=None, takes=(), reread=None, books=Non
                 s.clock.sleep(1.4)                 # the confirming read, as measured
             r = read(oid)
             if oid == state["first"] and state["later"]:
+                if case in ("ORDER_STATE_CANCEL_REQUESTED", "ORDER_STATE_CANCEL_REJECTED"):
+                    r["state"] = case
+                if case == "conflict_id":
+                    r["orderId"] = "v999"
+                if case == "conflict_market":
+                    r["marketSlug"] = "different"
+                if case == "conflict_qty":
+                    r["quantity"] = "0.40"
+                if case == "one_full" and not state.get("one_late"):
+                    r.update(cumQuantity="0.50", state="ORDER_STATE_FILLED")
+                    state["one_late"] = True
+                if case in ("one_late", "one_late_fee") and not state.get("one_late"):
+                    r["cumQuantity"] = "0.20" if case == "one_late" else "0.25"
+                    state["one_late"] = True
                 if case == "read_fails":
                     raise ConnectionError("venue read failed")
                 r.update({"other_id": {"id": "v999"}, "late_fill": {"cumQuantity": "0.20"},
@@ -602,7 +616,7 @@ def test_raising_max_orders_is_not_the_retry(tmp_path, settings):
 
 
 def row(n=1, **kw):
-    r = dict(state=X.CANCELLED, venue_order_id="v", venue_state="ORDER_STATE_CANCELED",
+    r = dict(state=X.CANCELLED, venue_order_id="v%d" % n, venue_state="ORDER_STATE_CANCELED",
              filled_qty="0", filled_cost="0",
              mh_fallback={"attempt": n, "gap": "0.50", "limit": "0.33"})
     r.update(kw)
@@ -637,3 +651,35 @@ def row(n=1, **kw):
 ])
 def test_zero_fill_retry_fault(fb, total, why):
     assert X.zero_fill_retry_fault(fb, total) == why
+
+
+@pytest.mark.parametrize("case", [
+    "ORDER_STATE_CANCEL_REQUESTED", "ORDER_STATE_CANCEL_REJECTED",
+    "conflict_id", "conflict_market", "conflict_qty", "one_late", "one_late_fee", "one_full"])
+def test_recovery_proof(tmp_path, settings, case):
+    out = exercise(tmp_path, settings, extra={Z: "2"}, case=case)
+    assert not out.get("error") and out["preflight"] == "PASSED"
+    sent = [o for o in out["orders"] if not o["post_only"]]
+    assert sent and len(sent) == 1, [o["t"] for o in sent]
+    if case in ("one_late", "one_late_fee", "one_full"):
+        first = next(r for r in out["rows"] if r["reason"] == X.TAKER_OPEN_COMPLETE_REASON)
+        qty = D({"one_late": ".20", "one_late_fee": ".25", "one_full": ".50"}[case])
+        fee = D("0" if case == "one_late" else ".01")
+        assert D(first["filled_qty"]) == qty
+        assert D(first["filled_cost"]) == qty * D(".33")
+        assert D(first["venue_fees"]) == fee
+        assert D(out["reconcile"]["fees_usd"]) == fee
+        assert all(D(o["qty"]) <= D(".50") - qty for o in out["orders"]
+                   if o["t"] >= 161 and o["side"] == "UP")
+
+
+def test_no_duplicate_proof():
+    assert X.zero_fill_retry_fault([row(1), row(2, venue_order_id="v1")], 3) is not None
+
+
+@pytest.mark.parametrize("change", [
+    {"venue_order_id": " "}, {"venue_order_id": True},
+    {"venue_state": "ORDER_STATE_CANCEL_REQUESTED"},
+    {"venue_state": "ORDER_STATE_CANCEL_REJECTED"}])
+def test_no_unproven_durable_cancel(change):
+    assert X.zero_fill_retry_fault([row(**change)], 2) == "ATTEMPT_NOT_CONFIRMED_CANCELLED"

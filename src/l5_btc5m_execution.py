@@ -2579,25 +2579,56 @@ def zero_fill_retry_fault(fb: List[Any], total: int) -> Optional[str]:
     if total not in (2, 3) or not 1 <= len(fb) < total:
         return "ATTEMPT_BOUND"
     seen = []
+    ids = set()
     for _c, r in fb:
+        if not isinstance(r, Mapping):
+            return "ATTEMPT_RECORD_INCOHERENT"
         tag = r.get("mh_fallback")
         #: `limit` is stamped only after the venue acknowledged the order
         if (not isinstance(tag, Mapping) or type(tag.get("attempt")) is not int
                 or tag.get("limit") is None):
             return "ATTEMPT_NOT_ACKNOWLEDGED"
         seen.append(tag["attempt"])
-        word = str(r.get("venue_state") or "").upper()
-        if (r.get("state") != CANCELLED or not r.get("venue_order_id")
+        vid = r.get("venue_order_id")
+        if (r.get("state") != CANCELLED or not isinstance(vid, str)
+                or not vid or vid != vid.strip()
                 or r.get("presend_abort") is not None
                 or r.get("uncertain_reason") is not None
-                or "CANCEL" not in word or "PENDING" in word):
+                or r.get("venue_state") != "ORDER_STATE_CANCELED"):
             return "ATTEMPT_NOT_CONFIRMED_CANCELLED"
         if _dec(r.get("filled_qty")) != ZERO or _dec(r.get("filled_cost")) != ZERO:
             return "ATTEMPT_FILLED"
         if r.get("zero_fill_retry_refused") is not None:
             return "ATTEMPT_CONFIRM_FAILED"
+        if vid in ids:
+            return "ATTEMPT_RECORD_INCOHERENT"
+        ids.add(vid)
     if sorted(seen) != list(range(1, len(fb) + 1)):
         return "ATTEMPT_RECORD_INCOHERENT"
+    return None
+
+
+def _retry_read_fault(got: Any, row: Mapping[str, Any]) -> Optional[str]:
+    """Only a coherent response about this exact order can support a retry."""
+    if not isinstance(got, Mapping):
+        return "UNREADABLE"
+    ids = [got[k] for k in ("id", "orderId", "order_id") if k in got]
+    if not ids or any(v != row["venue_order_id"] for v in ids):
+        return "ORDER_ID_MISMATCH"
+    if not row.get("market") or any(
+            got[k] != row["market"] for k in ("marketSlug", "market_slug", "market", "slug")
+            if k in got):
+        return "ORDER_MARKET_MISMATCH"
+    qty = _dec(row.get("qty"))
+    if qty is None or qty <= ZERO or any(
+            _dec(got[k]) != qty for k in ("quantity", "qty") if k in got):
+        return "ORDER_QUANTITY_MISMATCH"
+    if got.get("state") != "ORDER_STATE_CANCELED":
+        return "NOT_CANCELLED"
+    if _dec(got.get("cumQuantity")) != ZERO:
+        return "FILL_NOT_ZERO"
+    if _dec(got.get("leavesQuantity")) != ZERO:
+        return "LEAVES_NOT_ZERO"
     return None
 
 
@@ -5548,7 +5579,8 @@ class Btc5mExecutor:
         assert last is not None
         raise last
 
-    def _read(self, coid: str, fills: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def _read(self, coid: str, fills: List[Dict[str, Any]], *,
+              observed: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
         """Read one of OUR orders by venue id and book what it says.
 
         The venue's cumulative quantity is the authority; the delta against
@@ -5565,7 +5597,9 @@ class Btc5mExecutor:
         if not vid:
             return bad("NO_VENUE_ORDER_ID")
         try:
-            got = self._order_read(vid, row)
+            # A retry confirmation may already have returned a fill.
+            # Book that exact observation before any subsequent request.
+            got = self._order_read(vid, row) if observed is None else observed
         except Exception as exc:                               # noqa: BLE001
             return bad("ORDER_READ_FAILED:%s" % type(exc).__name__)
         if not isinstance(got, Mapping):
@@ -14012,22 +14046,27 @@ class Btc5mExecutor:
             except Exception as exc:                           # noqa: BLE001
                 got, why = None, "READ_FAILED:%s" % type(exc).__name__
             else:
-                word = (str(got.get("state") or "").upper()
-                        if isinstance(got, Mapping) else "")
-                why = ("UNREADABLE" if not isinstance(got, Mapping) else
-                       "ORDER_ID_MISMATCH" if str(_first(
-                           got, ("id", "orderId", "order_id"))) != str(vid) else
-                       "NOT_CANCELLED" if "CANCEL" not in word
-                       or "PENDING" in word else
-                       "FILL_NOT_ZERO" if _dec(got.get("cumQuantity")) != ZERO else
-                       "LEAVES_NOT_ZERO" if _dec(got.get("leavesQuantity")) != ZERO
-                       else None)
+                why = _retry_read_fault(got, row)
             if why is not None:
                 row["zero_fill_retry_refused"] = why
-                if why in ("NOT_CANCELLED", "FILL_NOT_ZERO", "LEAVES_NOT_ZERO"):
-                    #: the same order says something new: booked as always
-                    self._read(c_, report["fills"])
+                # Never discard a matching cumulative fill, even if the
+                # order is now FILLED rather than CANCELED. A conflicting
+                # status still needs reconciliation before sending again.
+                cum = _dec(got.get("cumQuantity")) if isinstance(got, Mapping) else None
+                if why in ("FILL_NOT_ZERO", "LEAVES_NOT_ZERO") or (
+                        why == "NOT_CANCELLED" and cum is not None and cum > ZERO):
+                    self._read(c_, report["fills"], observed=got)
+                    if why == "NOT_CANCELLED" and not (
+                            got.get("state") == "ORDER_STATE_FILLED"
+                            and cum == _dec(row.get("qty"))
+                            and _dec(got.get("leavesQuantity")) == ZERO):
+                        self._uncertain(c_, "ZERO_FILL_RETRY:" + why)
                     self._refresh_halt()
+                elif why in ("NOT_CANCELLED", "ORDER_MARKET_MISMATCH",
+                             "ORDER_QUANTITY_MISMATCH"):
+                    self._uncertain(c_, "ZERO_FILL_RETRY:" + why)
+                elif why == "ORDER_ID_MISMATCH" and cum != ZERO:
+                    self._uncertain(c_, "ZERO_FILL_RETRY:" + why)
                 self._save_or_halt()
                 return "CONFIRM:%s" % why
         if not self._save_or_halt() or self.halted_reason:
