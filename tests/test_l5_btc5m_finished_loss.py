@@ -174,8 +174,8 @@ def test_a_residual_loss_with_fees_is_charged_and_never_less_than_before(ex, mon
     assert rec["ok"] and rec["worst_loss_usd"] == D("0.134")
     _, exp = e.judge()
     assert D(exp["other_holds_loss_usd"]) == D("0.134")
-    #: the unsettled worst case still comes off the room too
-    assert D(exp["scaled_campaign_loss_budget_usd"]) == D("0.70") - D("0.114")
+    #: the unsettled worst case comes off the room too, with the 0.02 commission its crossing fill paid
+    assert D(exp["scaled_campaign_loss_budget_usd"]) == D("0.70") - D("0.134")
 
 
 
