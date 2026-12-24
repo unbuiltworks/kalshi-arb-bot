@@ -1,5 +1,17 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 20:45Z) — combined candidate signed, full regression clean; one owner decision open
+
+- **Combined candidate `37231a157b1b076092d46628b1471f204dead284`** (signed, GitHub-verified, not deployed): simple-rules overlay with the strict one-tick rule and rest timer, the four review fixes (`6f00bbb1a`), fee-inclusive loss stops (`b475d2ee4`), selector admission scenarios (`0e76f5891`), package tool with explicit window list and the small 0.50 stage (`3b85b5d5c`).
+- **Full regression on that exact SHA: clean.** 32,373 passed; failing + error id set identical to the 43 on `531349182`; no existing test changed outcome; 366 new ids all pass; archive-parity 167 of 167.
+- **Official admission on that SHA, last live settings, no masking:** selector absent PASS 6 of 6; selector ON refused research-only (all 14 lines); selector ON with the one-line promotion in a scratch copy: eight strategy lines pass, `a` and `b` pass, `c`–`f` fail on the fast-reversal path.
+- **DECISION OPEN (owner):** (1) keep the gate — a three-window test could run this candidate with the selector absent, which is the existing controller plus the fee correction; (2) explicitly waive the fast-reversal requirement for this selector for this test (signed change, new SHA); (3) change the behaviour so a thin completion does not end accumulation (strategy change, new SHA). Recommended: (1) for the first test.
+- **Window spacing (measured read-only from the 01:00–02:00Z campaign, 7 traded windows):** settlement reached the lane 32–52 s after close; the account service booked the same result 32–51 s after close; no reconciliation refusal. With overlap off the lane reads settlement only at each window boundary, so 10 minutes start to start gives one read and 15 minutes gives two. Overlap-off behaviour has not been observed live.
+- **Approval draft** (unsigned, placeholders) updated for alternating windows, overlap off, manual BTC5m trading paused: `kb/liveprep/APPROVAL_DRAFT.md` (local) and sent to the owner in chat.
+- **Still required before any live test, all owner actions or conditions:** drawdown rooms positive under the existing limits (no limit raised, no baseline reset); halt cleared on the watchdog with its BTC5m expiry moved in the same restart; exact-SHA approval with window times; fresh preflight. Account headroom to be re-read at that time.
+- **Known follow-ups not in the candidate:** an attribution-free bound for the exact open-lot check on an already-resting order; re-pinning the sizing-study test file under the strict rule; the promotion patch's two side effects.
+- **State at 20:45Z:** lane disarmed, cannot submit; watchdog halt asserted, 1 open order (owner's manual trading). No new comment on #251 since mine. Nothing changed.
+
 ## Update (2026-12-24 19:45Z) — three more signed commits; one decision open for the owner
 
 - **Signed and GitHub-verified since 18:50Z (none deployed):**
