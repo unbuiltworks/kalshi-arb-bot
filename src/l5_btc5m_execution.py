@@ -5911,6 +5911,12 @@ class Btc5mExecutor:
         if not self._ledger_ok:
             out["error"] = self.halted_reason
             return out
+        # OPEN_PROTECT_QUEUE: a queue verification belongs to the poll whose
+        # read made it. A poll that reads nothing (no transport, or a row it
+        # cannot ask about) must not leave an earlier step's, or an earlier
+        # process's, flag standing. The key exists only with that switch on.
+        for _r in self._ledger["orders"].values():
+            _r.pop("opening_queue_verified", None)
         open_now = sorted(c for c, r in self._ledger["orders"].items()
                           if r["state"] in OPEN)
         if not open_now:
