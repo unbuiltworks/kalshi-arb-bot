@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-24 23:45Z) — `4d4112f31` regression-clean and ready to carry forward; three owner decisions open
+
+- **`4d4112f31ca8f7a56726f6a54c5f0188b1ad20ca`** (signed, GitHub-verified, branch `dev/l5-btc5m-simple-rules-followup-1798148722`, not deployed) = combined candidate `37231a157` + open-lot bound for an order already resting and the sizing-study tests (`bc9de6f63`) + tests of what the loss limits read with payoff sizing on. **Full regression clean on each of the three SHAs**: on `4d4112f31` 32,433 passed, failing + error id set identical to the 43, no existing test changed, 26 new pass, 2 strict expected failures by design.
+- **Official admission on `4d4112f31`, selector absent, last live settings:** PASS 6 of 6 with payoff sizing off and on (my runs, 23:45Z). With the selector ON it is as on `37231a157`: refused research-only; when promoted in a scratch copy `c`–`f` fail.
+- **Fee-inclusive stops with payoff sizing on (the live configuration, inferred):** every figure a loss limit reads is the same as with it off, each fee once. Known difference: a commission stated lower after settlement is not read back, so the limits read 0.01 more loss (stricter only).
+- **DECISIONS OPEN (owner):** (1) selector admission — keep the gate (recommended: first test with the selector absent) / waive the fast-reversal requirement for this test / change the behaviour; (2) lower-commission case — leave stricter (recommended) / read the actual fee back (code change, new SHA); (3) confirm the SHA to carry forward.
+- **Still required before any live test:** drawdown rooms positive under existing limits (negative at 21:45Z; they do not reset at 00:00Z); halt cleared by the owner with the watchdog's BTC5m expiry moved in the same restart; payoff sizing left as it ran; overlap unset on the lane; manual BTC5m trading paused; exact-SHA approval with window times (15-minute spacing suggested); fresh preflight.
+- **State at 23:45Z:** lane disarmed, cannot submit; watchdog halt asserted, 1 open order (owner's manual trading). No new comment on #251 since mine. Nothing changed.
+
 ## Update (2026-12-24 22:45Z) — follow-up commit signed; fee finding corrected; headroom unchanged
 
 - **Follow-up `bc9de6f6340ef63ad02d96d4edfa05252ca64ce5`** (signed, GitHub-verified, parent `37231a157`, own branch, not deployed): a second open-lot cost check for an order already resting (closes the last known gap from review 8042368962; applies only where such an order is involved), and the 31-case sizing-study tests re-pinned. My run: 358 passed across the simple-rules, sizing, admission and fee files. **Full regression requested, result pending.**
