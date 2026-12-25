@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 08:45Z) — inventory-first package rehearsed offline; waiting on four owner decisions
+
+- **Rehearsal on `d77be0f0f`** (placeholder id and times, nothing staged): package generates and validates; frozen limits equal the last approved; official admission passes (twelve mode scenarios; standard a, b, d, e, f reported, not gating); readiness ready in-window with a skipped window and post-expiry refused. Lane change: 1 key set, 12 changed, 56 removed.
+- **Owner decisions open:** (1) accept not-gating standard admission scenarios under this selector; (2) the lane configuration change, including dynamic sizing OFF to ON, the unread 0.50 imbalance value and retention 0.5 in place of the lane's 0.60; (3) per-window send cap (recommendation 4; admission identical with it); (4) account snapshot `UNRECONCILED` on `LEDGER_UNRESOLVED_COST_BASIS`, clears through `L5_ACCEPT_BOUND_MARKETS`.
+- **Production 08:45Z (read-only):** lane disarmed, cannot submit; watchdog no open orders, halt latched. No comment from the owner on #251 since 04:20Z.
+- **Not yet requested:** any BTC5m release, halt clear or arming.
+
 ## Update (2026-12-25 05:45Z) — inventory-first candidate signed and regression-clean; four owner decisions before an approval request
 
 - **Candidate:** `d77be0f0f434d1edbdd950848890216b9b01a6a4` on `dev/l5-btc5m-inventory-first-int-1798172575` (fee fix `780313691` + owner patch `273d77d44` + review fixes, promotion to an exact-value selector, mode admission set, maker-only package option). GitHub verified. Full regression: 32,753 passed / 29 failed / 14 errors, same 43-id baseline set, 183 new ids pass, archive parity 167/167. NOT deployed.
