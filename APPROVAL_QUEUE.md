@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 18:45Z) — inventory-first three-window test ARMED for 19:15/19:30/19:45Z, expiry 19:50Z
+
+- **Owner approval (chat, ~18:34Z):** arming on `a23ef6de8ab3d94923142d5d3ebca8eef01c68cb`, those three windows only, maker-only, existing limits, no late start, no rearm, no extra windows.
+- **Sequence:** lane latch reset to MONITOR at 18:00Z (owner-authorized, separate from staging); 19:15Z package staged disarmed 18:19Z; account-risk refusal `OWN_LEDGER_MISSING_SETTLED_MARKETS` found by the owner's independent check (missed by the 18:20Z read-back, which did not cover step lines); owner added their manual market to the lane's attested not-this-lane list; refusal gone from 18:30Z; live switches set and lane restarted 18:40Z.
+- **Production 18:41Z (read-only):** lane armed, preflight passed, only window-time blockers; inventory-first on, no fault; watchdog halt clear, expiry 19:50Z, open orders 0, registries OK. Reset variables neutral on lane and watchdog.
+- **Caution:** the lane service source still pins an old commit; a settings change without skip-deploy builds it (happened once at 18:25Z, removed before running).
+- **Next:** results after 19:50Z, labelled by evidence; live switches back to disarmed. No approval item open.
+
 ## Update (2026-12-25 17:35Z) — inventory-first three-window test approved but NOT RUN; lane stopped; no order sent
 
 - **Candidate:** `a23ef6de8ab3d94923142d5d3ebca8eef01c68cb` (signed, verified). Full regression clean against the 43-id baseline (32,897 / 29 / 14; archive parity 167/167). Admission 6 replaced + 43 mode scenarios PASS, also on a production-matching set.
