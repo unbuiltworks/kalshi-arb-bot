@@ -3773,6 +3773,15 @@ class Runner:
         try:
             pos = t.positions()
             oo = t.open_orders()
+            # READ-ONLY: the transport's single-order GET, which the store
+            # asks ONLY about a foreign order whose list row states no
+            # usable quantity (bounded there). Set as an attribute so the
+            # reconcile call itself is unchanged; a store that cannot take
+            # it simply makes no such read.
+            try:
+                self.store.foreign_order_reader = getattr(t, "order", None)
+            except Exception:                                  # noqa: BLE001
+                pass
             out = self.store.reconcile_from_venue(pos, oo)
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):

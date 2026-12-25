@@ -438,6 +438,215 @@ def order_progress(row: Mapping[str, Any]) -> Dict[str, Any]:
             "terminal": bool(terminal)}
 
 
+#: THE REMAINING QUANTITY OF AN ORDER THAT IS NOT OURS (2026-12-25).
+#: See `foreign_order_remaining`. Every label is PROVENANCE: which of the
+#: venue's own fields the number came from. None of them is ever an owner
+#: attestation -- an attestation labels WHOSE an order is; it supplies no
+#: quantity and no cost.
+FOREIGN_QTY_LEGACY = "LIST_REMAINING_FIELD"
+FOREIGN_QTY_LEAVES = "VENUE_LEAVES_QUANTITY"
+FOREIGN_QTY_DERIVED = "QUANTITY_MINUS_CUM_QUANTITY"
+FOREIGN_QTY_ORIGINAL_BOUND = "ORIGINAL_QUANTITY_UPPER_BOUND"
+FOREIGN_QTY_CONTRADICTORY = "CONTRADICTORY_FIELDS_LARGER_BOUND"
+FOREIGN_QTY_TERMINAL = "TERMINAL_NO_WORKING_QUANTITY"
+FOREIGN_QTY_UNREADABLE = "NO_USABLE_QUANTITY"
+#: where the row that was read came from
+FOREIGN_QTY_FROM_LIST = "OPEN_ORDERS_LIST_ROW"
+FOREIGN_QTY_FROM_DETAIL = "ORDER_DETAIL_READ"
+#: the explicit "what is left" fields, in the order they are preferred: the
+#: two legacy names this module always read, then the venue's own.
+FOREIGN_REMAINING_LEGACY_KEYS = ("remaining_qty", "remainingQuantity")
+FOREIGN_REMAINING_KEYS = FOREIGN_REMAINING_LEGACY_KEYS + ("leavesQuantity",)
+#: HOW MANY single-order reads one reconciliation may make for foreign
+#: orders. Same bound as the 5-minute executor's `FOREIGN_QTY_LOOKUP_MAX`:
+#: a venue that omits the quantity on every row must not become a request
+#: storm; past the bound the order stays unreadable, which is where it
+#: started.
+FOREIGN_QTY_LOOKUP_MAX = 8
+
+
+def foreign_order_remaining(row: Any) -> Dict[str, Any]:
+    """How much of ANOTHER party's order can still fill, and on what basis:
+    `{"remaining": Decimal | None, "basis": ..., "field": ..., "why": ...}`.
+
+    THE DEFECT (2026-12-24). The foreign branch of `reconcile_from_venue`
+    read `remaining_qty`, `remainingQuantity`, `qty`. A real venue row
+    carries `quantity`, `cumQuantity`, `leavesQuantity` (see
+    `order_progress`), so the owner's hand-placed order in a sports market
+    read as "" and `account_wide_risk_by_market` answered
+    FOREIGN_ORDER_UNREADABLE: account state unknown, every lane refused,
+    for as long as that order rested.
+
+    PURE AND READ-ONLY. It classifies one row. It never adopts, never
+    cancels, never books, and the number it returns is charged exactly as a
+    readable foreign order always was.
+
+    THE RULES, most trusted first:
+      terminal        the state says the order ENDED (not PARTIAL, not
+                      PENDING), no field states anything left, and a FILLED
+                      state agrees with quantity - cumQuantity when both are
+                      stated: nothing is working            -> 0
+      explicit        `remaining_qty` / `remainingQuantity`, then
+                      `leavesQuantity`, when consistent with
+                      quantity - cumQuantity inside
+                      QUANTITY_COHERENCE_TOLERANCE          -> that field
+      derived         no explicit field; quantity and cumQuantity stated
+                                                            -> their difference
+      original bound  only the order's original quantity is stated: an
+                      UPPER BOUND on what can still fill    -> quantity
+      contradictory   the fields disagree (the documented ORDER_STATE_NEW
+                      with leavesQuantity 0; leaves + cum far from quantity;
+                      an ended state beside a positive remainder; a field
+                      that is stated but unreadable)        -> the LARGER
+      unreadable      nothing usable is stated              -> None
+
+    NEVER ZERO FOR UNKNOWN. A zero is returned only when the venue's own
+    numbers establish it. `leavesQuantity` 0 with nothing to corroborate it
+    is the 1300z contradiction's own signature and stays unreadable, and a
+    contradictory row can raise the figure but can never establish zero.
+    NEVER NEGATIVE: a negative or non-finite field is unreadable, not a
+    credit.
+    """
+    bad: List[str] = []
+
+    def none(why: str) -> Dict[str, Any]:
+        return {"remaining": None, "basis": FOREIGN_QTY_UNREADABLE,
+                "field": None, "why": why, "unreadable_fields": sorted(bad)}
+
+    if not isinstance(row, Mapping):
+        return none("ROW_NOT_A_MAPPING")
+
+    def stated(key: str) -> Optional[D]:
+        raw = row.get(key)
+        if raw is None:
+            return None
+        got = venue_decimal(raw)
+        if got is None or not got.is_finite() or got < 0:
+            bad.append(key)
+            return None
+        return got
+
+    def some(value: D, basis: str, field: str) -> Dict[str, Any]:
+        return {"remaining": value, "basis": basis, "field": field,
+                "why": None, "unreadable_fields": sorted(bad)}
+
+    tol = QUANTITY_COHERENCE_TOLERANCE
+    explicit = [(k, v) for k, v in ((k, stated(k))
+                                    for k in FOREIGN_REMAINING_KEYS)
+                if v is not None]
+    quantity, cum = stated("quantity"), stated("cumQuantity")
+    #: `qty` is the third name the old read fell back to. It is kept as a
+    #: stated size and NEVER subtracted from: this module cannot tell
+    #: whether a row that says `qty` means original or remaining.
+    legacy_qty = stated("qty")
+    derived: Optional[D] = None
+    cum_incoherent = False
+    if quantity is not None and cum is not None:
+        if cum > quantity + tol:
+            cum_incoherent = True
+        else:
+            derived = max(quantity - cum, D(0))
+    word = str(row.get("state") or "").upper()
+    #: stricter than TERMINAL_HINTS alone: "ORDER_STATE_PARTIALLY_FILLED"
+    #: contains "FILLED", and a pending cancel has not ended anything.
+    ended = (any(h in word for h in TERMINAL_HINTS)
+             and "PARTIAL" not in word and "PENDING" not in word)
+    incoherent = False
+    try:
+        terminal = bool(order_progress(row)["terminal"])
+    except Exception:                                          # noqa: BLE001
+        # IncoherentOrderRow is the documented contradiction; anything else
+        # the row reader cannot digest is no better evidence.
+        terminal, incoherent = False, True
+    cands = [v for _, v in explicit]
+    if derived is not None:
+        cands.append(derived)
+    any_size = bool(cands) or quantity is not None or cum is not None \
+        or legacy_qty is not None
+    if (terminal and ended and not incoherent and not bad and any_size
+            and not any(v > tol for _, v in explicit)
+            and not ("FILLED" in word and derived is not None
+                     and derived > tol)):
+        return some(D(0), FOREIGN_QTY_TERMINAL, "state")
+    #: leavesQuantity 0 is what the venue sent for an order that had not
+    #: started (1300z). On its own it is not evidence of nothing left.
+    leaves_zero_alone = (bool(explicit) and derived is None and all(
+        k == "leavesQuantity" and v <= tol for k, v in explicit))
+    contradictory = (
+        incoherent or bool(bad) or cum_incoherent
+        or (len(cands) > 1 and max(cands) - min(cands) > tol)
+        or (quantity is not None and any(v > quantity + tol for v in cands))
+        or (ended and any(v > tol for v in cands))
+        or (leaves_zero_alone and quantity is not None and quantity > tol))
+    if contradictory:
+        bound = list(cands)
+        if quantity is not None and (derived is None or bad):
+            bound.append(quantity)
+        if legacy_qty is not None:
+            bound.append(legacy_qty)
+        if not bound or max(bound) <= tol:
+            return none("CONTRADICTORY_ROW_STATES_NO_POSITIVE_BOUND")
+        return some(max(bound), FOREIGN_QTY_CONTRADICTORY, "max")
+    if explicit:
+        key, value = explicit[0]
+        if leaves_zero_alone and quantity is None and legacy_qty is None:
+            return none("LEAVES_ZERO_NOT_CORROBORATED")
+        return some(value, FOREIGN_QTY_LEGACY
+                    if key in FOREIGN_REMAINING_LEGACY_KEYS
+                    else FOREIGN_QTY_LEAVES, key)
+    if derived is not None:
+        return some(derived, FOREIGN_QTY_DERIVED, "quantity-cumQuantity")
+    if quantity is not None:
+        return some(quantity if legacy_qty is None
+                    else max(quantity, legacy_qty),
+                    FOREIGN_QTY_ORIGINAL_BOUND, "quantity")
+    if legacy_qty is not None:
+        return some(legacy_qty, FOREIGN_QTY_ORIGINAL_BOUND, "qty")
+    return none("NO_QUANTITY_FIELD_STATED")
+
+
+def foreign_order_detail_remaining(list_row: Mapping[str, Any],
+                                   reader: Callable[[str], Any]
+                                   ) -> Dict[str, Any]:
+    """`foreign_order_remaining` of ONE foreign order's single-order read,
+    for a list row that stated no usable quantity.
+
+    The same approach as the 5-minute executor's `_foreign_remaining`: one
+    GET of `/v1/order/{id}`, which mutates nothing, asked by the VENUE's id
+    (a client id is never sent). FAIL-CLOSED: a read that raises, returns no
+    row, answers for a different order id or names a different market is
+    unreadable, exactly as the list row was. The caller bounds how many of
+    these one reconciliation may make.
+    """
+    def none(why: str) -> Dict[str, Any]:
+        return {"remaining": None, "basis": FOREIGN_QTY_UNREADABLE,
+                "field": None, "why": why, "unreadable_fields": []}
+
+    vid = str(list_row.get("id") or list_row.get("order_id") or "").strip()
+    if not vid:
+        return none("NO_VENUE_ORDER_ID")
+    try:
+        got = reader(vid)
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return none("ORDER_READ_FAILED:%s" % type(exc).__name__)
+    if not isinstance(got, Mapping) or not got:
+        return none("ORDER_READ_NOT_A_ROW")
+    echo = str(got.get("id") or got.get("orderId") or got.get("order_id")
+               or "").strip()
+    if echo != vid:
+        return none("ORDER_READ_ID_MISMATCH" if echo
+                    else "ORDER_READ_ID_UNSTATED")
+    want = str(list_row.get("marketSlug") or list_row.get("market_slug")
+               or list_row.get("market") or "").strip()
+    have = str(got.get("marketSlug") or got.get("market_slug")
+               or got.get("market") or "").strip()
+    if want and have and want != have:
+        return none("ORDER_READ_MARKET_MISMATCH")
+    return foreign_order_remaining(got)
+
+
 def venue_tick_size(transport: Any) -> Optional[D]:
     """The venue's PRICE grid, from ITS metadata, or None.
 
@@ -2093,6 +2302,12 @@ class InventoryStore:
         #: None is the default and the normal state for every non-money
         #: caller, so nothing changes for a store that nobody attaches one to.
         self.fill_calibration: Optional[Any] = None
+        #: A READ-ONLY SINGLE-ORDER GET (`transport.order`), attached by the
+        #: runner and optional. `reconcile_from_venue` asks it only about a
+        #: FOREIGN order whose list row states no usable quantity, at most
+        #: FOREIGN_QTY_LOOKUP_MAX times a reconciliation. None (the
+        #: default) means no such read is ever made.
+        self.foreign_order_reader: Optional[Callable[[str], Any]] = None
         #: THE CLOCK THAT STAMPS A SUBMISSION. `record_submit` writes the
         #: durable submit time that the per-order deadline later measures
         #: against the runner's `now`. In production both are the wall clock
@@ -7247,6 +7462,7 @@ class InventoryStore:
         # unavailable. Reading it as zero would understate the account.
         foreign_usd = D(0)
         foreign_by_origin: Dict[str, D] = {}
+        foreign_by_basis: Dict[str, D] = {}
         for _fc, _fo in (self.state.get("foreign_orders") or {}).items():
             _rem = venue_decimal((_fo or {}).get("remaining")) \
                 if isinstance(_fo, Mapping) else None
@@ -7262,9 +7478,15 @@ class InventoryStore:
             foreign_usd += _charge
             _og = str((_fo or {}).get("origin") or ORIGIN.UNKNOWN)
             foreign_by_origin[_og] = foreign_by_origin.get(_og, D(0)) + _charge
+            # PROVENANCE OF THE QUANTITY, reported beside the same charge.
+            # A label only: it moves nothing between totals.
+            _bs = str((_fo or {}).get("remaining_basis") or "UNSTATED")
+            foreign_by_basis[_bs] = foreign_by_basis.get(_bs, D(0)) + _charge
         return {"ok": True, "risk_by_market": out,
                 "markets": sorted(markets),
                 "foreign_orders_usd": str(foreign_usd),
+                "foreign_orders_usd_by_remaining_basis": {
+                    k: str(v) for k, v in sorted(foreign_by_basis.items())},
                 "foreign_orders_usd_by_origin": {
                     k: str(v) for k, v in sorted(foreign_by_origin.items())},
                 "total_usd": str(sum(out.values(), D(0)))}
@@ -7857,6 +8079,7 @@ class InventoryStore:
         rebuilt: Dict[str, Any] = {}
         quarantined_now: Dict[str, Any] = {}
         foreign_now: Dict[str, Any] = {}
+        foreign_lookups = 0
         self.state["foreign_orders"] = foreign_now
         for o in open_orders:
             coid = str(o.get("client_order_id") or o.get("clientOrderId")
@@ -7882,6 +8105,38 @@ class InventoryStore:
                 o.get("id") or o.get("order_id"), self.state))
             if not _f_tracked and (is_foreign_coid(coid) or _f_by_series):
                 _f_origin = ORIGIN.origin_of_coid(coid)
+                # WHOSE, FROM EVIDENCE ONLY. A registered strategy's id
+                # prefix is never overridden. Otherwise the owner's
+                # attestation of this MARKET labels the order MANUAL -- a
+                # label: the quantity below is still the venue's, and this
+                # branch is reached only for an order this ledger does not
+                # track, so an attestation can never rename one of ours.
+                _f_evidence = ("CLIENT_ID_PREFIX"
+                               if _f_origin != ORIGIN.UNKNOWN
+                               else "NOT_TRACKED_BY_THIS_LEDGER")
+                if (_f_origin == ORIGIN.UNKNOWN and _f_market and str(
+                        _f_market) in ORIGIN.manual_attested_markets()):
+                    _f_origin = ORIGIN.MANUAL
+                    _f_evidence = "OWNER_ATTESTED_MARKET"
+                # HOW MUCH CAN STILL FILL, from the venue's own fields, with
+                # where it came from. See `foreign_order_remaining`.
+                _f_qty = foreign_order_remaining(o)
+                _f_qty_from = FOREIGN_QTY_FROM_LIST
+                _f_lookup = None
+                _f_reader = getattr(self, "foreign_order_reader", None)
+                if _f_qty["remaining"] is None and callable(_f_reader):
+                    # the list row states nothing usable: ONE read-only
+                    # single-order GET, bounded per reconciliation, and
+                    # unreadable on any failure exactly as before.
+                    if foreign_lookups >= FOREIGN_QTY_LOOKUP_MAX:
+                        _f_lookup = "LOOKUP_BUDGET_EXHAUSTED"
+                    else:
+                        foreign_lookups += 1
+                        _f_det = foreign_order_detail_remaining(o, _f_reader)
+                        _f_lookup = _f_det["why"] or "READ"
+                        if _f_det["remaining"] is not None:
+                            _f_qty = _f_det
+                            _f_qty_from = FOREIGN_QTY_FROM_DETAIL
                 foreign_now[coid] = {
                     "venue_order_id": str(o.get("id") or o.get("order_id")
                                           or ""),
@@ -7894,8 +8149,17 @@ class InventoryStore:
                                         if is_foreign_coid(coid)
                                         else "MARKET_SERIES"),
                     "market": _f_market,
-                    "remaining": str(o.get("remaining_qty", o.get(
-                        "remainingQuantity", o.get("qty", "")))),
+                    "origin_evidence": _f_evidence,
+                    # "" when nothing usable is stated, which the exposure
+                    # reader refuses on (FOREIGN_ORDER_UNREADABLE). Never 0
+                    # for unknown.
+                    "remaining": ("" if _f_qty["remaining"] is None
+                                  else str(_f_qty["remaining"])),
+                    "remaining_basis": _f_qty["basis"],
+                    "remaining_field": _f_qty["field"],
+                    "remaining_from": _f_qty_from,
+                    "remaining_why": _f_qty["why"],
+                    "remaining_lookup": _f_lookup,
                     "labels": "another strategy's order: listed, never "
                               "adopted, never cancelled and never counted "
                               "against this strategy's own order ceiling. "
