@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 05:45Z) — inventory-first candidate signed and regression-clean; four owner decisions before an approval request
+
+- **Candidate:** `d77be0f0f434d1edbdd950848890216b9b01a6a4` on `dev/l5-btc5m-inventory-first-int-1798172575` (fee fix `780313691` + owner patch `273d77d44` + review fixes, promotion to an exact-value selector, mode admission set, maker-only package option). GitHub verified. Full regression: 32,753 passed / 29 failed / 14 errors, same 43-id baseline set, 183 new ids pass, archive parity 167/167. NOT deployed.
+- **Promotion, stated plainly:** this commit changes what can be armed; tests that asserted the selector is refused as research-only were replaced by tests of its own conflict check. Bounded probe candidate, not an established accumulation rule.
+- **Owner decisions open:** (1) admission: under this selector standard scenarios a, b, d, e, f are reported but do not gate; the twelve mode scenarios pass; (2) lane configuration: 55 settings active in the last approved lane set are refused by the mode and would be unset for the test; (3) per-window send cap (unset in the last approved package; recommendation 4); (4) account snapshot still `UNRECONCILED` on `LEDGER_UNRESOLVED_COST_BASIS`, clears through `L5_ACCEPT_BOUND_MARKETS` (owner action).
+- **Production 05:45Z (read-only):** lane disarmed (`ENVELOPE_EXPIRED`, cannot submit); watchdog no open orders, halt latched; account service on `2ba6a87f9`, submission disabled.
+- **Not yet requested:** any BTC5m release, halt clear or arming.
+
 ## Update (2026-12-25 04:45Z) — account service deployed on the approved SHA; inventory-first under review fixes; two owner decisions open
 
 - **Deployed (owner-approved in chat, exact SHA):** account service `l5-pmus-live` on `2ba6a87f9ca8e3fd4666ca9dea5cd64a466534aa`, 04:21:42Z, source pin only, no setting change; submission disabled before and after (verified read-only). No BTC5m production change: lane disarmed, halt latched, no open orders.
