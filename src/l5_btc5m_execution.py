@@ -3667,7 +3667,7 @@ OPEN_EXPERIMENTS = (
     REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV, OPEN_FEE_FIT_ENV,
     "L5_BTC5M_WW_INCREMENTAL_REPAIR", "L5_BTC5M_WW_POSITION_BUILD",
     WW_OPEN_TAKER_FRESH_ENV, WW_OPEN_TAKER_RETRY_ENV,
-    SIMPLE_RULES_ENV,
+    SIMPLE_RULES_ENV, "L5_BTC5M_INVENTORY_FIRST",
 )
 EXPERIMENT_REFUSAL = "BTC5M_RESEARCH_ONLY"
 
@@ -6106,7 +6106,7 @@ class Btc5mExecutor:
         # A resting bid can fill after a newer order. Preserve the strongest
         # fee-inclusive floor actually observed, including partial fills. Only
         # the existing ledger write persists it. No additional venue request.
-        if cum > 0 and (delta > 0 or fee_changed) and self._winwin_two_sided_on():
+        if cum > 0 and (delta > 0 or fee_changed) and (self._winwin_two_sided_on() or os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON"):
             self._note_ww_peak(row)
         return {"ok": True, "terminal": terminal, "filled": delta, "error": None}
 
@@ -8323,7 +8323,7 @@ class Btc5mExecutor:
         #: cancels of WINWIN_SEED orders would otherwise re-peg them every
         #: step (no patience). Hard expiry, campaign-terminal and halt
         #: unwinds still cancel every order of ours.
-        if self._winwin_two_sided_on():
+        if (self._winwin_two_sided_on() or os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON"):
             _wwo = {c_ for c_, r in self._ledger["orders"].items()
                     if r.get("market") == market
                     and r.get("reason") == "WINWIN_SEED"}
@@ -8395,11 +8395,13 @@ class Btc5mExecutor:
                 report["refused"].append({
                     "order": dict(op), "reason": "WINWIN_MODE_OWNS_PLACEMENT"})
                 continue
-            if simple_rules_on():
-                #: SIMPLE RULES without the Win-Win seed mode: fail closed
+            if simple_rules_on() or os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON":
+                #: Research selectors without the Win-Win seed mode: fail closed
                 report["refused"].append({
                     "order": dict(op),
-                    "reason": SIMPLE_RULES_INVALID + ":WINWIN_SEED_OFF"})
+                    "reason": ("INVENTORY_FIRST:WINWIN_SEED_OFF"
+                               if os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON"
+                               else SIMPLE_RULES_INVALID + ":WINWIN_SEED_OFF")})
                 continue
             #: PROFIT LOCK (default off; see src/l5_btc5m_profit_lock.py).
             #: Unset: one environment read, nothing imported or reported.
@@ -8416,6 +8418,31 @@ class Btc5mExecutor:
                 #: the rest of this decision's orders would be refused on
                 #: the same verdict; they are not attempted
                 break
+        if os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON":
+            from src import l5_btc5m_winwin_seed as _IF_WW
+            _ic = _IF_WW.config()
+            if (_MH().on() or _TO().on() or os.environ.get(WW_OPEN_TAKER_ENV) == "ON"
+                    or simple_rules_on() or _IF_WW.two_sided(_ic)
+                    or _ic == _IF_WW.INVALID or self._profit_accum_on(market)
+                    or os.environ.get("L5_BTC5M_WINWIN_SEED") != "ON"):
+                report["winwin"] = {"why": "INVENTORY_FIRST_CONFIG_CONFLICT"}
+                for coid, row in list(self._ledger["orders"].items()):
+                    if (row.get("market") == market and row.get("reason") == _IF_WW.REASON
+                            and row.get("state") in OPEN and not row.get("cancel_requested")):
+                        res = self._cancel(coid, now, report["fills"])
+                        if res.get("refused"):
+                            report["refused"].append({"order": {"op": "CANCEL", "id": coid},
+                                                       "reason": res["refused"]})
+                        else:
+                            report["cancelled"].append(res)
+            elif not raced and getattr(self, "_campaign_terminal", None) is None:
+                try:
+                    self._winwin_step(market, now, t_in_window_s, report)
+                except Exception as exc:
+                    report["winwin"] = {"why": "INVENTORY_FIRST_ERROR:%s" % type(exc).__name__}
+            if getattr(self, "_campaign_terminal", None) is not None:
+                self._campaign_terminal_unwind(now, report)
+            return done()
         #: PROFIT-FUNDED ACCUMULATION (default off): one env read when unset.
         if (self._profit_accum_on(market)
                 and not (self._winwin_two_sided_on() and (os.environ.get(
@@ -12097,7 +12124,18 @@ class Btc5mExecutor:
                     continue
                 _pend.append(p_)
             cap = _dec(self._ww_cap_usd())
-            prop, ptr = WW.propose(
+            _inventory_first = os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON"
+            if _inventory_first:
+                from src import l5_btc5m_inventory_first as IF
+                prop, ptr = IF.propose(
+                    qty=st_["qty"], cost=st_["cost"], pending=_pend,
+                    fills=st_["fills"], book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                    t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
+                    limits=self._winwin_limits(),
+                    observed_peak=st_.get("ww_observed_peak", ZERO),
+                    fee_per_share=st_["cfg"]["maker_fee_per_share"])
+            else:
+                prop, ptr = WW.propose(
                 qty=st_["qty"], cost=st_["cost"], pending=_pend,
                 fills=st_["fills"],
                 book=dict(_bk) if isinstance(_bk, Mapping) else None,
@@ -12145,10 +12183,16 @@ class Btc5mExecutor:
         _sc = {"ok": bool(mine), "fills0": len(report["fills"])}
         for coid, r in mine:
             if (prop is not None and r.get("side") == prop["side"]
-                    and _dec(r.get("price")) == prop["price"]):
+                    and _dec(r.get("price")) == prop["price"]
+                    and (os.environ.get("L5_BTC5M_INVENTORY_FIRST") != "ON"
+                         or (not r.get("cancel_requested") and len(mine) == 1
+                             and not others
+                             and ZERO < (_dec(r.get("qty")) or ZERO)
+                             - (_dec(r.get("filled_qty")) or ZERO) <= prop["qty"]))):
                 tr["kept"] = coid
                 return
-            if (_mt and prop is not None and r.get("side") == prop["side"]
+            if (_mt and os.environ.get("L5_BTC5M_INVENTORY_FIRST") != "ON"
+                    and prop is not None and r.get("side") == prop["side"]
                     and not r.get("cancel_requested")
                     and _LAT().keep_instead_of_reprice(
                         r.get("price"),
@@ -12176,7 +12220,8 @@ class Btc5mExecutor:
                     _sc["ok"] = False
             tr["cancelled"] = coid
         if prop is None or mine:
-            if prop is not None and self._same_cycle_ok(_sc, report):
+            if (prop is not None and os.environ.get("L5_BTC5M_INVENTORY_FIRST") != "ON"
+                    and self._same_cycle_ok(_sc, report)):
                 self._winwin_same_cycle(market, now, t_in_window_s,
                                         report, tr)
             return

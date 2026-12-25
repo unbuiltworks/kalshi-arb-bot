@@ -8113,6 +8113,9 @@ class Session:
                     #: ATOMIC SET legs / pre-check / rollback and the
                     #: COMPLETION REPRICE decision (logging only; absent
                     #: unless the two-sided Win-Win set step wrote them)
+                    **({"inventory_first": _sle_plain(rep.get("winwin"))}
+                       if os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON"
+                       and isinstance(rep.get("winwin"), Mapping) else {}),
                     **winwin_set_step_fields(rep),
                     **winwin_dyn_step_fields(rep),
                     **asym_accum_step_fields(rep),
