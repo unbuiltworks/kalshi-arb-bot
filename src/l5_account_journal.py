@@ -1526,6 +1526,76 @@ def sale_ledger(rows: List[Mapping[str, Any]], market: str
             "cash_usd": -(pos["cost"] + pos["fees"])}
 
 
+#: the provenance of a position closed on this evidence; the account
+#: ledger's `FOREIGN_CLOSE_BASIS` is the same word
+CLOSING_SALE_BASIS = "CLOSED_BY_FOREIGN_TRADES_PER_JOURNAL"
+
+
+def closing_sale_evidence(journal: Any, market: str, *,
+                          wall: dt.datetime) -> Dict[str, Any]:
+    """Whether the journal's own venue trade records POSITIVELY show that
+    everything bought in `market` was sold again. READ-ONLY; books nothing.
+
+    The net is the one `reconcile_positions` compares with the book
+    (`VBR.normalise` -> `VB.position_from_fills`), and the sales are let
+    through only by `sale_ledger`'s validated lot walk. ok is True only
+    when: the journal is intact, has a complete pass and is inside the ages
+    the snapshot itself requires; the market has no resolution row (a
+    settled market is settlement's business); there is at least one sale;
+    and nothing remains on either side. A market with no trade rows, or
+    with buys and no sales, is NOT evidence of anything.
+    """
+    def no(reason: str) -> Dict[str, Any]:
+        return {"ok": False, "reason": reason, "market": str(market)}
+
+    if journal is None:
+        return no("JOURNAL_ABSENT")
+    if journal.corrupt is not None:
+        return no("JOURNAL_CORRUPT")
+    if not journal.cursor.get("full_pass_utc"):
+        return no("JOURNAL_NO_COMPLETE_PASS")
+    for key, cap, tag in (("last_pass_utc", JOURNAL_MAX_AGE_S,
+                           "JOURNAL_STALE"),
+                          ("full_pass_utc", FULL_MAX_AGE_S,
+                           "JOURNAL_FULL_PASS_STALE")):
+        t = VCA.parse_time(journal.cursor.get(key))
+        if t is None or (wall - t).total_seconds() > cap:
+            return no(tag)
+    events = [e for e in journal.current()
+              if str(e.get("market") or "") == str(market)]
+    if any(e.get("kind") == RESOLUTION for e in events):
+        return no("MARKET_HAS_A_RESOLUTION_ROW")
+    rows = [dict(e["row"]) for e in events if e.get("kind") == TRADE]
+    if not any(_kind(r) in CBA.FILL_KINDS for r in rows):
+        return no("NO_JOURNAL_TRADES_IN_MARKET")
+    sl = sale_ledger(rows, str(market))
+    if not sl.get("ok"):
+        return no("SALE_LEDGER:%s" % sl.get("reason"))
+    if int(sl.get("sales") or 0) < 1:
+        return no("NO_CLOSING_SALE_RECORDED")
+    pos = sl["pos"]
+    if any(D(str(v)) != 0 for v in sl["remaining"].values()) \
+            or pos["up_qty"] != 0 or pos["dn_qty"] != 0 \
+            or pos["net_up_minus_down"] != 0:
+        return no("JOURNAL_NET_NOT_ZERO")
+    fills, _bad = VBR.normalise(rows, str(market))
+    sold = {"UP": D(0), "DOWN": D(0)}
+    for f in fills:
+        if f["action"] == "SELL":
+            sold[f["side"]] += D(str(f["qty"]))
+    return {"ok": True, "reason": None, "market": str(market),
+            "basis": CLOSING_SALE_BASIS, "feed_complete": True,
+            "remaining": {k: str(v) for k, v in sl["remaining"].items()},
+            "sold": {k: str(v) for k, v in sold.items()},
+            "fills": int(pos["fills"]), "sales": int(sl["sales"]),
+            "proceeds_usd": str(sl["proceeds_usd"]),
+            "realized_on_sales_usd": str(sl["realized_on_sales_usd"]),
+            #: the trades themselves, hashed: ids are never written out
+            "fills_sha256": _sha(json.dumps(sorted(pos["fill_ids"]))),
+            "journal_head": journal.head,
+            "last_pass_utc": journal.cursor.get("last_pass_utc")}
+
+
 def reconcile_cash(state: Mapping[str, Any],
                    by_market: Mapping[str, List[Any]],
                    flows: Mapping[str, Any], *, feed_complete: bool,

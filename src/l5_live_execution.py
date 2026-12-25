@@ -463,6 +463,11 @@ FOREIGN_REMAINING_KEYS = FOREIGN_REMAINING_LEGACY_KEYS + ("leavesQuantity",)
 #: storm; past the bound the order stays unreadable, which is where it
 #: started.
 FOREIGN_QTY_LOOKUP_MAX = 8
+#: A FOREIGN POSITION THE VENUE NO LONGER HOLDS. The provenance written on
+#: its closure entry, and how many successful reconciliations in a row must
+#: have found the venue silent on it. See `close_foreign_position_sold`.
+FOREIGN_CLOSE_BASIS = "CLOSED_BY_FOREIGN_TRADES_PER_JOURNAL"
+FOREIGN_CLOSE_MIN_RECONCILIATIONS = 2
 
 
 def foreign_order_remaining(row: Any) -> Dict[str, Any]:
@@ -7892,6 +7897,239 @@ class InventoryStore:
                     or [D(0)])
         self.state.setdefault("risk_floor_usd", {})[market] = str(floor)
 
+    # ---- a FOREIGN position the venue no longer holds -------------------
+    #
+    # 2026-12-25. The owner's hand-held position in a market this ledger
+    # never traded was adopted at the $1 bound, then SOLD by the owner while
+    # the market was still open. The venue lists neither a position nor an
+    # order there. `reconcile_from_venue` (rightly) lets only a market the
+    # venue REPORTS contradict the book, so the row stayed: the account
+    # journal reported POSITION_MISMATCH for ever, and settlement would have
+    # booked a result -- 0 or minus the whole bound -- for a position that
+    # no longer existed.
+    #
+    # VENUE SILENCE ALONE STILL CLOSES NOTHING. For this ledger's OWN
+    # positions it is the ordinary post-expiry state and they are kept
+    # exactly as before. A row leaves the book here only when ALL of this
+    # holds, and the caller supplies the part this store cannot see:
+    #   - every leg of the market is adopted and wholly unattributed, at the
+    #     bound, and no order of ours was ever sent in that market;
+    #   - the last `FOREIGN_CLOSE_MIN_RECONCILIATIONS` successful
+    #     reconciliations in a row found no venue position and no open
+    #     order in it, with the same book quantity each time;
+    #   - the account journal's own venue trade records show the closing
+    #     SALES, validated lot by lot, covering what the book holds and
+    #     netting to nothing (`evidence`);
+    #   - the caller has just read the market as NOT terminal: a settled
+    #     market goes through `retire_settled_market`, unchanged.
+    # NO RESULT IS BOOKED. It was not this ledger's trade and its cost here
+    # was a bound, not a measurement; the journal states the round trip
+    # from the venue's own executions, as it does for any market this
+    # ledger never booked. The entry written is append-only.
+
+    def _foreign_only_legs(self, market: str) -> Optional[Dict[str, str]]:
+        """This market's non-zero legs when EVERY one of them is adopted,
+        wholly unattributed and at the bound; else None."""
+        pos = self.state.get("positions") or {}
+        un = self.state.get("adopted_unattributed") or {}
+        unknown = set(str(k) for k in
+                      (self.state.get("leg_cost_basis_unknown") or []))
+        legs: Dict[str, str] = {}
+        for k, v in pos.items():
+            if str(k).rsplit("|", 1)[0] != market:
+                continue
+            q, u = finite_decimal(v), finite_decimal(un.get(k))
+            if q is None:
+                return None
+            if q == 0:
+                continue
+            if u is None or u != q or str(k) not in unknown:
+                return None
+            legs[str(k)] = str(q)
+        return legs or None
+
+    def _own_trace_in_market(self, market: str) -> Optional[str]:
+        """Why this market is not purely someone else's, or None."""
+        for book in ("live_orders", "pending_terminal", "quarantine",
+                     "submitted"):
+            rows = self.state.get(book) or {}
+            for row in (rows.values() if isinstance(rows, dict) else rows):
+                if isinstance(row, Mapping) and str(
+                        row.get("market") or "").strip() == market:
+                    return "OWN_ORDER_IN_MARKET:%s" % book
+        try:
+            if D(str((self.state.get("committed") or {}).get(market, 0))):
+                return "OWN_COMMITTED_NOTIONAL"
+        except Exception:                                      # noqa: BLE001
+            return "COMMITTED_UNREADABLE"
+        for k, n in (self.state.get("fill_count") or {}).items():
+            if str(k).rsplit("|", 1)[0] == market and n:
+                return "OWN_FILLS_BOOKED"
+        if ((self.state.get("fill_provenance") or {}).get(market) or {}
+                ).get("entries"):
+            return "OWN_FILL_PROVENANCE"
+        if market in (self.state.get("other_strategy_cost_attested") or {}):
+            return "COST_ATTESTED_NOT_AT_BOUND"
+        if market in (self.state.get("fill_in_flight") or {}):
+            return "FILL_IN_FLIGHT"
+        return None
+
+    def _note_venue_silence(self, venue_markets: Iterable[str],
+                            open_orders: Sequence[Any]) -> None:
+        """Called at the END of a reconciliation that succeeded, and only
+        there: count, per foreign-only market, the reconciliations IN A ROW
+        that found no venue position and no open order in it. Anything else
+        -- the venue reports it, an order rests there, an order row names
+        no market, the book quantity moved -- starts the count again."""
+        held = set(str(m) for m in venue_markets)
+        order_markets: set = set()
+        unnamed = False
+        for o in open_orders or ():
+            m = (o.get("marketSlug") or o.get("market_slug")
+                 or o.get("market")) if isinstance(o, Mapping) else None
+            if m is None or not str(m).strip():
+                unnamed = True
+            else:
+                order_markets.add(str(m).strip())
+        was = self.state.get("foreign_position_silent") or {}
+        now: Dict[str, Any] = {}
+        stamp = self._now().isoformat()
+        for m in sorted({str(k).rsplit("|", 1)[0]
+                         for k in (self.state.get("positions") or {})}):
+            legs = self._foreign_only_legs(m)
+            if (legs is None or unnamed or m in held or m in order_markets
+                    or m in (self.state.get("retired_markets") or {})):
+                continue
+            prior = was.get(m) if isinstance(was.get(m), Mapping) else {}
+            same = prior.get("legs") == legs
+            now[m] = {"legs": legs,
+                      "reconciliations": (int(prior.get("reconciliations")
+                                              or 0) if same else 0) + 1,
+                      "first_seen": (prior.get("first_seen") if same
+                                     else None) or stamp,
+                      "last_seen": stamp}
+        self.state["foreign_position_silent"] = now
+
+    def foreign_close_refusal(self, market: str, *,
+                              max_silence_age_s: Optional[float] = None
+                              ) -> Optional[str]:
+        """Why this store will not close `market` as sold by someone else,
+        or None. Reads only."""
+        try:
+            market = canonical_market(market, doing="closing a sold position")
+        except UnknownMarket:
+            return "MARKET_UNKNOWN"
+        if market in (self.state.get("retired_markets") or {}):
+            return "ALREADY_RETIRED"
+        legs = self._foreign_only_legs(market)
+        if legs is None:
+            return ("NOT_HELD" if not any(
+                str(k).rsplit("|", 1)[0] == market
+                and finite_decimal(v) not in (None, D(0))
+                for k, v in (self.state.get("positions") or {}).items())
+                else "NOT_WHOLLY_FOREIGN_AT_BOUND")
+        own = self._own_trace_in_market(market)
+        if own:
+            return own
+        rec = (self.state.get("foreign_position_silent") or {}).get(market)
+        if not isinstance(rec, Mapping) or rec.get("legs") != legs:
+            return "VENUE_SILENCE_NOT_ESTABLISHED"
+        if int(rec.get("reconciliations") or 0) \
+                < FOREIGN_CLOSE_MIN_RECONCILIATIONS:
+            return "VENUE_SILENCE_SEEN_ONCE"
+        if max_silence_age_s is not None:
+            try:
+                age = (self._now() - dt.datetime.fromisoformat(
+                    str(rec.get("last_seen")))).total_seconds()
+            except (TypeError, ValueError):
+                return "VENUE_SILENCE_UNDATED"
+            if age < -5 or age > float(max_silence_age_s):
+                return "VENUE_SILENCE_STALE"
+        return None
+
+    def close_foreign_position_sold(self, market: str, *,
+                                    evidence: Mapping[str, Any],
+                                    market_not_terminal: bool,
+                                    max_silence_age_s: Optional[float] = None
+                                    ) -> Dict[str, Any]:
+        """Take a foreign position the venue no longer holds out of the
+        book, on the journal's evidence of its closing sales. Books NO
+        result. Returns {"closed": bool, "reason": ...}; on any refusal
+        nothing at all is changed."""
+        def no(why: str) -> Dict[str, Any]:
+            return {"closed": False, "market": market, "reason": why}
+
+        if market_not_terminal is not True:
+            return no("MARKET_NOT_READ_AS_OPEN")
+        why = self.foreign_close_refusal(
+            market, max_silence_age_s=max_silence_age_s)
+        if why:
+            return no(why)
+        market = canonical_market(market, doing="closing a sold position")
+        legs = self._foreign_only_legs(market) or {}
+        ev = evidence if isinstance(evidence, Mapping) else {}
+        if ev.get("ok") is not True or ev.get("basis") != FOREIGN_CLOSE_BASIS:
+            return no("JOURNAL_EVIDENCE_ABSENT:%s"
+                      % str(ev.get("reason"))[:60])
+        if str(ev.get("market")) != market:
+            return no("JOURNAL_EVIDENCE_FOR_ANOTHER_MARKET")
+        if ev.get("feed_complete") is not True:
+            return no("JOURNAL_FEED_NOT_COMPLETE")
+        rem = ev.get("remaining") if isinstance(
+            ev.get("remaining"), Mapping) else {}
+        sold = ev.get("sold") if isinstance(ev.get("sold"), Mapping) else {}
+        for side in ("UP", "DOWN"):
+            r = finite_decimal(rem.get(side))
+            if r is None or r != 0:
+                return no("JOURNAL_NET_NOT_ZERO")
+        for k, q in legs.items():
+            s_ = finite_decimal(sold.get(str(k).rsplit("|", 1)[1]))
+            if s_ is None or s_ < D(q):
+                # the recorded sales do not cover what the book holds
+                return no("JOURNAL_SALES_DO_NOT_COVER_THE_ROW")
+        lc = self.state.get("leg_cost") or {}
+        rec = dict((self.state.get("foreign_position_silent") or {}).get(
+            market) or {})
+        entry = {
+            "t": self._now().isoformat(), "market": market,
+            "basis": FOREIGN_CLOSE_BASIS,
+            "legs": {str(k).rsplit("|", 1)[1]: {
+                "qty": q, "cost_removed_usd": str(lc.get(k)),
+                "cost_basis": ORIGIN.BASIS_UPPER_BOUND}
+                for k, q in sorted(legs.items())},
+            "risk_floor_removed_usd": (
+                self.state.get("risk_floor_usd") or {}).get(market),
+            "realized_booked_usd": "0",
+            "venue_silence": {k: rec.get(k) for k in
+                              ("reconciliations", "first_seen", "last_seen")},
+            "evidence": {k: (str(v) if isinstance(v, D) else v)
+                         for k, v in ev.items()
+                         if k not in ("ok", "basis", "market")},
+            "labels": ("a position this ledger never traded, adopted from "
+                       "the venue at the $1 bound, that the venue no longer "
+                       "holds and whose closing sales the account journal "
+                       "recorded. Removed from working exposure. NO result "
+                       "is booked here: the cost removed was a bound, not a "
+                       "measurement. The adoption record is unchanged."),
+        }
+        for name in ("positions", "leg_cost", "fill_count", "venue_side_raw",
+                     "adopted_unattributed"):
+            d = self.state.get(name)
+            if isinstance(d, dict):
+                for k in [k for k in d
+                          if str(k).rsplit("|", 1)[0] == market]:
+                    d.pop(k, None)
+        self.state["leg_cost_basis_unknown"] = [
+            k for k in (self.state.get("leg_cost_basis_unknown") or [])
+            if str(k).rsplit("|", 1)[0] != market]
+        (self.state.get("risk_floor_usd") or {}).pop(market, None)
+        (self.state.get("stranded_since") or {}).pop(market, None)
+        (self.state.get("foreign_position_silent") or {}).pop(market, None)
+        self.state.setdefault("foreign_position_closures", []).append(entry)
+        self.save()
+        return {"closed": True, "market": market, "reason": None,
+                "entry": entry}
+
     def fills_in_flight(self, gross: Mapping[str, Mapping[str, D]],
                         net: Mapping[str, D],
                         open_orders: Sequence[Mapping[str, Any]]
@@ -8444,6 +8682,11 @@ class InventoryStore:
         # flat is dropped; a market that holds inventory with NO stamp is
         # REPORTED, never given an invented one -- it reads as None and the
         # defensive gate falls back to the arm window for that market.
+        # EVIDENCE ONLY, and it changes no position: which foreign-only
+        # markets this reconciliation found the venue silent on. See
+        # `close_foreign_position_sold`.
+        self._note_venue_silence(
+            {str(k).rsplit("|", 1)[0] for k in after}, open_orders)
         _dwell = self.reconcile_stranded()
         self.save()
         return {"reconciled": True, "drift": drift,

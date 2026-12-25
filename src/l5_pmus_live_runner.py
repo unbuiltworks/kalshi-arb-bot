@@ -392,6 +392,84 @@ PENDING_RESOLVE_S = 3.0
 SOAK_RECONCILE_S = float(os.getenv("L5_LIVE_SOAK_RECONCILE_S", "0") or 0)
 
 
+#: how old the last reconciliation that found the venue silent may be when
+#: a foreign position is closed on it. A reconciliation that failed since
+#: then leaves `reconciled` False and refuses on its own.
+FOREIGN_CLOSE_MAX_SILENCE_AGE_S = 900.0
+
+
+def close_foreign_sold_position(runner: Any, market: str) -> Dict[str, Any]:
+    """Close, WITHOUT a settlement result, a position this ledger never
+    traded that its owner has since sold -- or refuse, with the reason.
+
+    Called by the settlement sweep ONLY for a market the venue has just
+    answered is not terminal. Three sources must agree, each authenticated
+    and each the service's own:
+      the ledger    the market is foreign-only at the bound, and the last
+                    two successful reconciliations both found no venue
+                    position and no open order in it
+                    (`InventoryStore.foreign_close_refusal`);
+      the runner    the latest reconciliation attempt succeeded;
+      the journal   its venue trade records show the closing sales, lot by
+                    lot, netting to nothing (`closing_sale_evidence`).
+    Anything missing leaves the row, the mismatch and every refusal exactly
+    as they were. Never raises into the sweep. It reads no venue endpoint.
+    """
+    out: Dict[str, Any] = {"closed": False, "market": market}
+    try:
+        store = runner.store
+        check = getattr(store, "foreign_close_refusal", None)
+        if not callable(check):
+            return dict(out, reason="STORE_CANNOT_ANSWER")
+        why = check(market,
+                    max_silence_age_s=FOREIGN_CLOSE_MAX_SILENCE_AGE_S)
+        if why in ("NOT_HELD", "NOT_WHOLLY_FOREIGN_AT_BOUND",
+                   "ALREADY_RETIRED", "MARKET_UNKNOWN"):
+            # not a candidate at all: this ledger's own book, or nothing.
+            # Said to the caller, not logged on every sweep of every market.
+            return dict(out, reason=why)
+        if why is None and getattr(runner, "reconciled", None) is not True:
+            why = "LAST_RECONCILIATION_DID_NOT_SUCCEED"
+        if why is None:
+            from src import l5_account_journal as AJ
+            pub = getattr(runner, "_account_journal", None)
+            ev = AJ.closing_sale_evidence(
+                getattr(pub, "journal", None), market,
+                wall=dt.datetime.now(dt.timezone.utc))
+            if not ev.get("ok"):
+                why = "JOURNAL:%s" % ev.get("reason")
+            else:
+                out = store.close_foreign_position_sold(
+                    market, evidence=ev, market_not_terminal=True,
+                    max_silence_age_s=FOREIGN_CLOSE_MAX_SILENCE_AGE_S)
+                why = out.get("reason")
+        if out.get("closed"):
+            emit("L5_FOREIGN_POSITION_CLOSED", dict(
+                out["entry"], submissions_allowed=None,
+                labels_event="removed from working exposure on the "
+                             "journal's record of its closing sales; no "
+                             "result booked"))
+            return out
+        out = dict(out, closed=False, reason=why)
+        # one line per reason per market, not one per sweep
+        seen = runner.__dict__.setdefault("_foreign_close_refused", {})
+        if seen.get(market) != why:
+            seen.pop(market, None)
+            seen[market] = why
+            while len(seen) > 256:               # bounded, oldest first
+                seen.pop(next(iter(seen)))
+            emit("L5_FOREIGN_POSITION_CLOSE_REFUSED",
+                 {"market": market, "reason": why,
+                  "labels": "the row stays in the book and in account-wide "
+                            "exposure; nothing was changed"})
+        return out
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return dict(out, closed=False,
+                    reason="CLOSE_CHECK_FAILED:%s" % type(exc).__name__)
+
+
 def _dec(v: Any) -> Optional[D]:
     """Decimal or None. NEVER zero: a field we cannot read is not a zero.
 
@@ -3163,6 +3241,10 @@ class Runner:
                 why = rep.get("not_terminal_reason")
                 if why and why != "STATE_NOT_TERMINAL":
                     self.stats["awaiting_settlement:%s" % why] += 1
+                # A FOREIGN POSITION THE VENUE NO LONGER HOLDS, in a market
+                # this read has just said is still open. Closes nothing on
+                # venue silence alone; see `close_foreign_sold_position`.
+                close_foreign_sold_position(self, market)
                 continue
             # ANOTHER STRATEGY'S POSITION, held here at the $1 bound: before
             # it is settled, try to replace the bound with its real cost.
