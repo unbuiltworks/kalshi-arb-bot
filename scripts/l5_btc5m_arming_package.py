@@ -786,14 +786,17 @@ def inventory_first_failures(arm: dict) -> list:
         bad.append(("inventory_first", X.WINDOW_ORDER_CAP_ENV,
                     "NOT_1_TO_%d" % INVENTORY_FIRST_ORDERS_PER_WINDOW))
     # COUNT BUDGETS. The completing order's class budget can only strand
-    # inventory: refused when set at all. The flat total is NOT refused:
+    # inventory: accepted absent, or at least the most complements the
+    # campaign can send (X.inventory_first_complement_bound); otherwise
+    # refused by name. The flat total is NOT refused:
     # the 5-minute authorization claim requires it to be configured
     # (src/l5_live_authorization: BTC5M_SUBMISSION_BUDGET_NOT_SET), it never
     # refuses a complement (`total_backstop_binds`), and what it can run
     # out for is a later OPENING, which adds no risk.
-    for k in X.INVENTORY_FIRST_NO_BUDGET:
-        if str(arm.get(k) if arm.get(k) is not None else "").strip():
-            bad.append(("inventory_first", k, "SET"))
+    _bf = X.inventory_first_budget_fault(arm)
+    if _bf is not None:
+        _k = next(k for k in X.INVENTORY_FIRST_NO_BUDGET if _bf.startswith(k))
+        bad.append(("inventory_first", _k, _bf[len(_k) + 1:]))
     try:
         env_doc = json.loads(arm.get("L5_PERSISTENT_ENVELOPE") or "")
         table = json.loads(arm.get(STAGE.ENV) or "")

@@ -363,6 +363,14 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
         mp.setattr(F, "package", lambda: (pkg, arm))
         extra = dict(SERVICE_ENV if service_env is None else service_env)
         extra.update({k: v for k, v in env.items() if k not in DOC_KEYS and "ORDER_ID" not in k})
+        from src import l5_btc5m_execution as _X
+        if env.get(_X.INVENTORY_FIRST_ENV) == "ON" and _X.inventory_first_budget_fault(env) is None:
+            #: inventory-first only: the completing-order budget is judged against the LANE's own window
+            #: count, which is a document key and is not copied (the harness authorizes its own windows).
+            #: A budget the lane's own count accepts is therefore not handed to the simulation, where the
+            #: harness's count would misjudge it; one the lane's count refuses is left in and fails the run.
+            for _k in _X.INVENTORY_FIRST_NO_BUDGET:
+                extra.pop(_k, None)
         extra["RAILWAY_GIT_COMMIT_SHA"] = RELEASE_SHA
         extra["L5_SHARED_RESERVATION"] = os.path.join(workdir, "resv", "reservation.json")
         os.makedirs(os.path.dirname(extra["L5_SHARED_RESERVATION"]), exist_ok=True)

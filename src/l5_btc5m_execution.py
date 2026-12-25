@@ -3846,9 +3846,60 @@ _IF_EXACT_ON = ("L5_BTC5M_OPEN_FAST_PAIR", "L5_BTC5M_OPEN_FAST_HISTORY",
 #: policy still admits is no longer re-priced (`_winwin_step`).
 INVENTORY_FIRST_MAX_WINDOW_ORDERS = 4
 #: A count budget that refuses the order which REDUCES unmatched inventory
-#: can only strand what the other orders created; the mode is not run under
-#: one (the class budget of the completing order).
+#: can only strand what the other orders created. The class budget of the
+#: completing order (a standing authorization protection: it stays) is
+#: accepted only when it cannot run out: at least the most complements the
+#: campaign can send. Tickets are durable for the campaign and never
+#: returned, so the bound is per window times the authorized windows:
+#:   * the mode sends at most ONE order per executor step (one order at a
+#:     time; `_winwin_step` places once);
+#:   * the runner steps only while t < window - CANCEL_LEAD_S (270 of 300 s)
+#:     and its reconciliation steps are STEP_S (5 s) apart, never more of
+#:     them with the own-fill wake (an early step replaces one):
+#:     270 / 5 = 54;
+#:   * with L5_BTC5M_EVENT_WAKEUP=ON a window may also take early decisions
+#:     while nothing rests: L5_BTC5M_WAKE_MAX_EARLY_STEPS (default 20),
+#:     never above the 60 steps of a window.
+#: The runner's constants are restated here (the runner imports this
+#: module); tests/test_l5_btc5m_inventory_first_review2 holds them equal.
 INVENTORY_FIRST_NO_BUDGET = ("L5_LIVE_AUTH_MAX_COMPLETE",)
+INVENTORY_FIRST_WINDOWS_ENV = "L5_LIVE_AUTH_MAX_WINDOWS"
+INVENTORY_FIRST_STEPS_PER_WINDOW = 54
+INVENTORY_FIRST_EARLY_DEFAULT, INVENTORY_FIRST_EARLY_CEILING = 20, 60
+
+
+def inventory_first_complement_bound(env: Mapping[str, str]) -> Optional[int]:
+    """The most complements the campaign this lane authorizes can send, or
+    None when its window count is not an ascii whole number >= 1."""
+    def whole(raw: Any) -> Optional[int]:
+        raw = str(raw if raw is not None else "").strip()
+        return int(raw) if raw.isascii() and raw.isdecimal() else None
+    win = whole(env.get(INVENTORY_FIRST_WINDOWS_ENV))
+    if win is None or win < 1:
+        return None
+    early = 0
+    if str(env.get("L5_BTC5M_EVENT_WAKEUP") or "").strip() == "ON":
+        cap = whole(env.get("L5_BTC5M_WAKE_MAX_EARLY_STEPS"))
+        early = min(INVENTORY_FIRST_EARLY_DEFAULT if cap is None else cap,
+                    INVENTORY_FIRST_EARLY_CEILING)
+    return win * (INVENTORY_FIRST_STEPS_PER_WINDOW + early)
+
+
+def inventory_first_budget_fault(env: Mapping[str, str]) -> Optional[str]:
+    """None, or `<key>_<why>` for a completing-order budget that could run
+    out: UNREADABLE, WINDOWS_UNREADABLE or BELOW_<bound>."""
+    for k in INVENTORY_FIRST_NO_BUDGET:
+        raw = str(env.get(k) if env.get(k) is not None else "").strip()
+        if not raw:
+            continue
+        if not (raw.isascii() and raw.isdecimal()):
+            return k + "_UNREADABLE"
+        need = inventory_first_complement_bound(env)
+        if need is None:
+            return k + "_WINDOWS_UNREADABLE"
+        if int(raw) < need:
+            return k + "_BELOW_%d" % need
+    return None
 
 
 def inventory_first_window_cap(env: Mapping[str, str]) -> Optional[int]:
@@ -3932,9 +3983,9 @@ def inventory_first_fault(env: Optional[Mapping[str, str]] = None,
     if (env.get("L5_BTC5M_OPEN_FAST_HISTORY") == "ON"
             and env.get("L5_BTC5M_OPEN_FAST_PAIR") != "ON"):
         return bad + "OPEN_FAST_HISTORY_WITHOUT_OPEN_FAST_PAIR"
-    for k in INVENTORY_FIRST_NO_BUDGET:
-        if str(env.get(k) if env.get(k) is not None else "").strip():
-            return bad + k + "_SET"
+    _bf = inventory_first_budget_fault(env)
+    if _bf is not None:
+        return bad + _bf
     if inventory_first_window_cap(env) is None:
         return bad + "WINDOW_ORDER_CAP_NOT_1_TO_%d" % (
             INVENTORY_FIRST_MAX_WINDOW_ORDERS)

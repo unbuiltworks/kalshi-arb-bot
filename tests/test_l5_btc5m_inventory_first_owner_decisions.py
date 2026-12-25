@@ -150,7 +150,7 @@ def test_a_lane_the_mode_refuses_fails_the_admission_by_name(report, mode, monke
     monkeypatch.setattr(IFA, "simulate", lambda *a, **k: copy.deepcopy(dict(res, failures=[])))
     for extra, name in (({"L5_BTC5M_TAKER_SLIPPAGE_TICKS": "0"}, "NOT_HONOURED:L5_BTC5M_TAKER_SLIPPAGE_TICKS"),
                         ({CAP: "5"}, "WINDOW_ORDER_CAP_NOT_1_TO_4"),
-                        ({"L5_LIVE_AUTH_MAX_COMPLETE": "6"}, "L5_LIVE_AUTH_MAX_COMPLETE_SET")):
+                        ({"L5_LIVE_AUTH_MAX_COMPLETE": "6"}, "L5_LIVE_AUTH_MAX_COMPLETE_BELOW_162")):
         rep = {"failures": [], "capabilities": {}, "runs": {}}
         IFA.extend(rep, dict(mode["arm_set"], **extra), conservative_headroom="0.7604")
         assert rep["failures"] == ["LANE_REFUSED_BY_THE_MODE:" + X.INVENTORY_FIRST_INVALID + ":" + name]

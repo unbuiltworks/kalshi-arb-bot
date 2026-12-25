@@ -312,22 +312,72 @@ def test_a_taker_number_is_refused_at_zero_by_the_lane_check_and_the_package_too
     capsys.readouterr()
 
 
-def test_the_completing_orders_count_budget_may_not_be_set(capsys):
+KEY, WIN = "L5_LIVE_AUTH_MAX_COMPLETE", "L5_LIVE_AUTH_MAX_WINDOWS"
+
+
+def test_the_bound_on_complement_sends_is_derived_from_the_runner():
+    """One order a step; reconciliation steps STEP_S apart while t < window - CANCEL_LEAD_S (never more of
+    them with the own-fill wake); with the event wake ON, early decisions up to its cap, never above the
+    steps of a window. Tickets are durable for the campaign: per window times the authorized windows."""
+    from src import l5_btc5m_runner as R
+    assert X.INVENTORY_FIRST_STEPS_PER_WINDOW == int((R.WINDOW_S - R.CANCEL_LEAD_S) / R.STEP_S) == 54
+    assert (X.INVENTORY_FIRST_EARLY_DEFAULT, X.INVENTORY_FIRST_EARLY_CEILING) == (
+        R.WAKE_MAX_EARLY_DEFAULT, R.WAKE_MAX_EARLY_CEILING) == (20, 60)
+    assert X.INVENTORY_FIRST_WINDOWS_ENV == WIN == __import__("src.l5_live_authorization").l5_live_authorization.MAX_WINDOWS_ENV
+    f = X.inventory_first_complement_bound
+    assert (f({WIN: "3"}), f({WIN: "1"}), f({WIN: "12"})) == (162, 54, 648)
+    assert f({WIN: "3", R.EVENT_WAKEUP_ENV: "ON"}) == 3 * 74
+    assert f({WIN: "3", R.EVENT_WAKEUP_ENV: "ON", R.WAKE_MAX_EARLY_ENV: "500"}) == 3 * 114
+    assert f({WIN: "3", R.EVENT_WAKEUP_ENV: "ON", R.WAKE_MAX_EARLY_ENV: "5"}) == 3 * 59
+    assert f({WIN: "3", R.EVENT_WAKEUP_ENV: "on"}) == 162            # the runner acts on exactly ON
+    for raw in (None, "", "0", "x", "3.0", "-3", "\uff13"):
+        assert f({WIN: raw}) is None, raw
+
+
+def test_the_completing_orders_budget_is_accepted_only_when_it_cannot_run_out(capsys, monkeypatch):
     """L5_LIVE_AUTH_MAX_COMPLETE is the one count budget that refuses the order which REDUCES unmatched
-    inventory (src/l5_live_authorization.claim_class_ticket: COMPLETE_BUDGET_EXHAUSTED). The REPLACE budget
-    cannot: `_order_class` classes a buy of the light side within the unmatched quantity COMPLETE before it
-    looks at earlier cancels, so a complement never spends or needs a REPLACE ticket."""
-    env = _lane()
-    for v in ("0", "6", "x"):
-        assert X.inventory_first_fault(dict(env, L5_LIVE_AUTH_MAX_COMPLETE=v)) == \
-            BAD + "L5_LIVE_AUTH_MAX_COMPLETE_SET"
-    assert X.inventory_first_fault(dict(env, L5_LIVE_AUTH_MAX_COMPLETE="")) is None
-    assert X.inventory_first_fault(dict(env, L5_LIVE_AUTH_MAX_REPLACE="2")) is None
-    mode = OD._package(TP.MODE)                                                        # noqa: SLF001
-    arm = mode["arm_set"]
-    assert "L5_LIVE_AUTH_MAX_COMPLETE" not in arm and P.INVENTORY_FIRST_TOTAL_ENV not in arm
-    assert ("inventory_first", "L5_LIVE_AUTH_MAX_COMPLETE", "SET") in P.inventory_first_failures(
-        dict(arm, L5_LIVE_AUTH_MAX_COMPLETE="6"))
+    inventory (src/l5_live_authorization.claim_class_ticket: COMPLETE_BUDGET_EXHAUSTED). It is a standing
+    authorization protection (960 on the service) and stays; what is refused, by name, is a value the
+    campaign could exhaust. The REPLACE budget cannot refuse a complement: `_order_class` classes a buy of
+    the light side within the unmatched quantity COMPLETE before it looks at earlier cancels."""
+    env = dict(_lane(), **{WIN: "3"})
+    for arming in (False, True):                                     # at the step and at arming
+        assert X.inventory_first_fault(dict(env, **{KEY: "960"}), arming=arming) is None
+        assert X.inventory_first_fault(dict(env, **{KEY: "162"}), arming=arming) is None
+        assert X.inventory_first_fault(dict(env, **{KEY: ""}), arming=arming) is None
+        assert X.inventory_first_fault(env, arming=arming) is None
+        for v in ("161", "2", "0"):                                  # 2: the review's stranding script
+            assert X.inventory_first_fault(dict(env, **{KEY: v}), arming=arming) == BAD + KEY + "_BELOW_162"
+        for v in ("x", "9e9", "-1", "960.0", "\uff19\uff16\uff10"):
+            assert X.inventory_first_fault(dict(env, **{KEY: v}), arming=arming) == BAD + KEY + "_UNREADABLE"
+        for w in (None, "", "0", "three"):
+            e = dict(env, **{KEY: "960"})
+            e.pop(WIN) if w is None else e.update({WIN: w})
+            assert X.inventory_first_fault(e, arming=arming) == BAD + KEY + "_WINDOWS_UNREADABLE"
+        assert X.inventory_first_fault(dict(env, **{KEY: "960", WIN: "18"}), arming=arming) == \
+            BAD + KEY + "_BELOW_972"
+    assert X.inventory_first_fault(dict(env, **{KEY: "960", "L5_LIVE_AUTH_MAX_REPLACE": "960",
+                                                "L5_LIVE_AUTH_MAX_OPEN": "960"}), arming=True) is None
+    #: at the step itself: the process environment is what is read
+    with monkeypatch.context() as mp:
+        for k, v in dict(env, **{KEY: "2"}).items():
+            mp.setenv(k, v)
+        assert X.inventory_first_fault() == BAD + KEY + "_BELOW_162"
+        mp.setenv(KEY, "960")
+        assert X.inventory_first_fault() is None
+    #: the package tool: same rule, same names
+    arm = OD._package(TP.MODE)["arm_set"]                                               # noqa: SLF001
+    assert KEY not in arm and arm[WIN] == "3"
+    assert P.inventory_first_failures(dict(arm, **{KEY: "960"})) == []
+    assert P.inventory_first_failures(dict(arm, **{KEY: "2"})) == [
+        ("inventory_first", X.INVENTORY_FIRST_ENV, BAD + KEY + "_BELOW_162"), ("inventory_first", KEY, "BELOW_162")]
+    assert ("inventory_first", KEY, "UNREADABLE") in P.inventory_first_failures(dict(arm, **{KEY: "many"}))
+    #: through the tool's own validation of a complete set: 960 is a package, 2 is not
+    assert P.stage_failures(dict(arm, **{KEY: "960"})) == P.stage_failures(arm)
+    assert ("inventory_first", X.INVENTORY_FIRST_ENV, BAD + KEY + "_BELOW_162") in P.stage_failures(
+        dict(arm, **{KEY: "2"}))
+    assert ("inventory_first", KEY, "WINDOWS_UNREADABLE") in P.inventory_first_failures(
+        dict(arm, **{KEY: "960", WIN: ""}))
     src = inspect.getsource(X.Btc5mExecutor._order_class)                              # noqa: SLF001
     assert src.index('return "COMPLETE", True') < src.index("replaced = any(")
     capsys.readouterr()

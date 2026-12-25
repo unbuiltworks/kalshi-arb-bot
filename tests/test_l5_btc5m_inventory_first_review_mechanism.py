@@ -182,8 +182,9 @@ CONFLICTS = [
     ({X.WINDOW_ORDER_CAP_ENV: ""}, "WINDOW_ORDER_CAP_NOT_1_TO_4"),
     ({X.WINDOW_ORDER_CAP_ENV: "5"}, "WINDOW_ORDER_CAP_NOT_1_TO_4"),
     ({X.WINDOW_ORDER_CAP_ENV: "four"}, "WINDOW_ORDER_CAP_NOT_1_TO_4"),
-    # ... the completing order's count budget may not be set
-    ({"L5_LIVE_AUTH_MAX_COMPLETE": "6"}, "L5_LIVE_AUTH_MAX_COMPLETE_SET"),
+    # ... the completing order's count budget may not be one that can run out
+    #     (BELOW_<n> and WINDOWS_UNREADABLE: tests/test_l5_btc5m_inventory_first_review2)
+    ({"L5_LIVE_AUTH_MAX_COMPLETE": "many"}, "L5_LIVE_AUTH_MAX_COMPLETE_UNREADABLE"),
     # ... the three shared-path switches act on exactly "ON" only
     ({"L5_BTC5M_FIRST_RUNG_FALLBACK": "on"},
      "NOT_EXACTLY_ON:L5_BTC5M_FIRST_RUNG_FALLBACK"),
