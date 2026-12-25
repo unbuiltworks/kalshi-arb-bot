@@ -477,15 +477,17 @@ def test_churn_on_a_moving_bid_stops_at_the_cap(report):
 
 
 def test_what_the_cap_counts_and_what_it_exempts():
-    """From the code: the count is every order row of the market (any kind, any state: filled, cancelled,
-    rejected, re-priced); the refusal applies only to an order that does not reduce exposure (in this mode
+    """From the code: the count is every order row of the market that was SENT (any kind, any state: filled,
+    cancelled, rejected, re-priced); a row closed by a pre-send abort never reached the venue and is not
+    counted (live 2026-12-25 19:15Z). The refusal applies only to an order that does not reduce exposure (in this mode
     judged with the quantity: tests/test_l5_btc5m_inventory_first_review2)."""
     import inspect
     src = inspect.getsource(X.Btc5mExecutor._place)                          # noqa: SLF001
     i = src.index("_wcap, _wbad = window_order_cap()")
-    block = src[i:i + 700]
+    block = src[i:i + 1100]
     assert "not self._cap_exempt(" in block and "_sent >= _wcap" in block
     assert 'if r.get("market") == market' in block
+    assert 'and not r.get("presend_abort")' in block
     assert X.window_order_cap() == (None, None)
 
 
