@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 00:50Z) — owner direction on #251 (8050705323): fee reconciliation fix and package preparation, offline only
+
+- **Owner direction (owner account on #251, development and offline preparation only):** baseline `4d4112f31`; fix fee reconciliation so a settled window follows the actual commission when authenticated order evidence corrects it, downward included; keep the selector unset and its admission gate unchanged; payoff sizing on; prepare the three-window package unsigned (0.50 per side, $1.00 exposure, $0.40 unmatched, $0.50 window and campaign stop, $4 daily, 15 minutes start to start, overlap absent, selector absent). No live authorization.
+- **This settles the three decisions that were open:** selector gate kept; lower-commission case to be reconciled to the actual fee; `4d4112f31` is the baseline.
+- **In progress (offline):** the late-fee reconciliation build; a key-by-key comparison of the three-window package settings with the last approved package.
+- **Next:** sign the fix, full regression on the exact SHA, admission with the selector absent and payoff sizing on, fresh read-only preflight and account status, then one exact-SHA approval request or the draft with remaining blockers.
+- **Blockers outside the code (owner's reading at 00:01Z):** both drawdown rooms negative; shared halt asserted; one unreadable foreign order. Midnight did not change eligibility.
+- **State at 00:45Z:** lane disarmed, cannot submit; watchdog halt asserted, 1 open order. Nothing changed by me.
+
 ## Update (2026-12-24 23:45Z) — `4d4112f31` regression-clean and ready to carry forward; three owner decisions open
 
 - **`4d4112f31ca8f7a56726f6a54c5f0188b1ad20ca`** (signed, GitHub-verified, branch `dev/l5-btc5m-simple-rules-followup-1798148722`, not deployed) = combined candidate `37231a157` + open-lot bound for an order already resting and the sizing-study tests (`bc9de6f63`) + tests of what the loss limits read with payoff sizing on. **Full regression clean on each of the three SHAs**: on `4d4112f31` 32,433 passed, failing + error id set identical to the 43, no existing test changed, 26 new pass, 2 strict expected failures by design.
