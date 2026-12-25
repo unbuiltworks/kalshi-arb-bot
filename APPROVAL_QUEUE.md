@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 01:45Z) — account-service fix signed; a BTC5m dependency on the account service traced; fee fix still in build
+
+- **Nothing deployed, staged, reset or armed.** Read-only check at 01:38Z: lane disarmed (`ENVELOPE_EXPIRED`), halt latched (`BTC5M_CAMPAIGN_HARD_EXPIRY`), no open orders at the venue, both drawdown rooms positive (figures in owner chat only).
+- **Signed, not deployed:** `13e9d6a702a34d5b209a2423f7388f3e9c5e9840` (branch `dev/l5-account-foreign-order-qty-1798160472`, parent `bdba9630f`) — account service reads a foreign order's remaining quantity from the venue's own fields. Full regression versus parent: same 50 failing ids both sides, 80 new tests pass, no existing test file changed.
+- **Dependency traced (read-only):** the published account snapshot is `UNRECONCILED` (`POSITION_MISMATCH:1`) because the account service's book still carries a manual position the venue no longer shows. The BTC5m pre-arm headroom gate and pre-trade check refuse on that status. It does not clear by time or by restart. A second narrow fix is in build on the same branch (closure only on positive journal evidence, never on venue silence alone; no tolerance, limit, baseline or allowlist change).
+- **Fee reconciliation fix (on `4d4112f31`):** in build. Finding: nothing re-read a settled order's commission, so the fix adds a bounded read-only re-read triggered only by an account mismatch. Owner additions from #251 8051697206 included (upward corrections must survive a rollback; verdict recomputed from the persisted correction).
+- **Package:** settings compared key by key with the last approved package; last approved effective imbalance setting (2 shares) kept per owner; assembly script ready locally. Open for the owner: reserve allowlist entry for a new campaign id; read-back of payoff sizing and foreign-exposure mode on the lane.
+- **Approvals that will be requested, in order, each for an exact SHA:** (1) an account-service release carrying both account fixes, once tested and regression-clean; (2) the BTC5m release and three-window package, including the halt clear. Neither is requested yet.
+
 ## Update (2026-12-25 00:50Z) — owner direction on #251 (8050705323): fee reconciliation fix and package preparation, offline only
 
 - **Owner direction (owner account on #251, development and offline preparation only):** baseline `4d4112f31`; fix fee reconciliation so a settled window follows the actual commission when authenticated order evidence corrects it, downward included; keep the selector unset and its admission gate unchanged; payoff sizing on; prepare the three-window package unsigned (0.50 per side, $1.00 exposure, $0.40 unmatched, $0.50 window and campaign stop, $4 daily, 15 minutes start to start, overlap absent, selector absent). No live authorization.
