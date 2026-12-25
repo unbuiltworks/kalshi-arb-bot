@@ -1,5 +1,10 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 03:45Z) — no change; account-service deploy request still awaiting the owner
+
+- Read-only check at 03:45Z: lane disarmed (`ENVELOPE_EXPIRED`), halt latched, watchdog sees no open orders, no new account snapshot line and no settlement line since 02:45Z (snapshot last printed `UNRECONCILED`, `POSITION_MISMATCH:1`). No new owner comment on #251.
+- Open items unchanged from the 02:45Z update below. Nothing deployed, staged, reset or armed.
+
 ## Update (2026-12-25 02:45Z) — both lines signed and regression-clean; one approval requested, awaiting the owner
 
 - **Nothing deployed, staged, reset or armed.** Read-only check at 02:45Z: lane disarmed (`ENVELOPE_EXPIRED`), halt latched (`BTC5M_CAMPAIGN_HARD_EXPIRY`), watchdog sees no open orders, account snapshot still `UNRECONCILED` (`POSITION_MISMATCH:1`), no settlement line for the manual market.
