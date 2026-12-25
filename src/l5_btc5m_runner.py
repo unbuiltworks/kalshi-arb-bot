@@ -2667,7 +2667,9 @@ def _recorded(row: Any, net: Decimal) -> Decimal:
     `net` -- the figure handed in -- for any other row, as before."""
     if isinstance(row, Mapping) and row.get("net_pnl") is not None \
             and isinstance(row.get("pnl"), Decimal):
-        return row["pnl"]
+        #: restated to the venue's own commission where a fee adjustment
+        #: stands (`X.history_recorded`); `pnl` as recorded otherwise
+        return X.history_recorded(row)
     return net
 
 
@@ -2680,7 +2682,7 @@ def _flat_at_venue_not_a_loss(row: Any, own_pnl: Any) -> bool:
     if not isinstance(row, Mapping):
         return False
     r = row.get("residual_qty")
-    p = _dec(row.get("pnl"))
+    p = X.history_recorded(row)
     o = _dec(own_pnl)
     if not isinstance(r, Decimal) or r != 0 or p is None or o is None:
         return False
@@ -2796,6 +2798,9 @@ def _own_not_in_lifetime(own: Any, risk: Mapping[str, Any],
         #: net of fees where the row carries it: the account's booking has
         #: no fee in it, so the gap  o - b  then adds the fee
         o, at = hist[m]["pnl"], hist[m]["at"]
+        if isinstance(hist[m].get("pnl_at_actual_fees"), Decimal):
+            #: a standing fee adjustment (`X.history_recorded`)
+            o = hist[m]["pnl_at_actual_fees"]
         if isinstance(hist[m].get("net_pnl"), Decimal):
             o = min(o, hist[m]["net_pnl"])
         if why is None and cash_read is not None and at <= cash_read:
@@ -7156,6 +7161,45 @@ class Session:
             return OwnSettled.of(by, hist, pending=pend)
         return min(D(0), got)
 
+    def _late_fee_recheck(self, refusal: Mapping[str, Any]
+                          ) -> Optional[Tuple[Any, Dict[str, Any]]]:
+        """After a CAMPAIGN_LEDGER_NOT_RECONCILED refusal: have the executor
+        read back the orders of each market that DIFFERS
+        (`Btc5mExecutor.reconcile_settled_fees`: order reads by exact id,
+        nothing submitted or cancelled), ONCE per market in this session.
+        (own, verdict) of a second ask when a figure moved; None when
+        nothing did, so the refusal stands exactly as it was. Never
+        raises."""
+        fn = getattr(self.ex, "reconcile_settled_fees", None)
+        rec = refusal.get("campaign_reconciliation")
+        failed = rec.get("failed") if isinstance(rec, Mapping) else None
+        if not callable(fn) or not isinstance(failed, Mapping):
+            return None
+        tried = self.__dict__.setdefault("_late_fee_tried", set())
+        want = sorted(str(m) for m, why in failed.items()
+                      if str(why).startswith("DIFFERS:")
+                      and str(m) not in tried)
+        if not want:
+            return None
+        tried.update(want)
+        try:
+            got = fn(want)
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            got = {"ok": False, "error": type(exc).__name__}
+        self._log("L5_BTC5M_LATE_FEE_RECONCILIATION",
+                  dict(got, asked=want) if isinstance(got, Mapping)
+                  else {"ok": False, "asked": want})
+        if not isinstance(got, Mapping) or not got.get("ok") \
+                or not got.get("changed"):
+            return None
+        try:
+            own = self._own_unaccounted()
+        except ValueError:
+            return None
+        return own, self.risk_fn(self._now(), own)
+
     def _overlap_refusal(self, pending: List[str]) -> Optional[Dict[str, Any]]:
         """Why an unsettled earlier window forbids trading this one, or None.
         See CAMPAIGN_OVERLAP_ENV. A market verified once in this window is
@@ -7466,6 +7510,16 @@ class Session:
                         "reason": "CAMPAIGN_PREVIOUS_WINDOW_NOT_SETTLED",
                         "pending": _pend}
         r = self.risk_fn(self._now(), own)
+        if not r.get("ok") \
+                and r.get("reason") == "CAMPAIGN_LEDGER_NOT_RECONCILED":
+            #: a settled market that DIFFERS from the account's booking may
+            #: differ by a commission the venue stated after the settlement
+            #: was recorded: read those orders back, once, and ask again
+            #: only if the ledger recorded an adjustment. The comparison,
+            #: its tolerance and every limit are the same on the second ask.
+            _again = self._late_fee_recheck(r)
+            if _again is not None:
+                own, r = _again
         if not r.get("ok"):
             if r.get("reason") == "CAMPAIGN_LEDGER_NOT_RECONCILED" \
                     and PROBE.campaign_configured():

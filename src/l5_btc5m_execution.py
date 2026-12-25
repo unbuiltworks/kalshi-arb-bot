@@ -1123,8 +1123,9 @@ def campaign_loss_halt_doc() -> Any:
 def _history_net(row: Mapping[str, Any], pnl: Any) -> Optional[Decimal]:
     """One settled-history row's result NET OF FEES: its `net_pnl` when the
     row carries one (`Btc5mExecutor.settled_history`), never above its
-    recorded `pnl`; the recorded figure when it carries none (a history
-    built by hand). None when either cannot be read."""
+    recorded figure `pnl` (`history_recorded`); the recorded figure when
+    it carries none (a history built by hand). None when either cannot be
+    read."""
     if pnl is None:
         return None
     if row.get("net_pnl") is None:
@@ -1182,7 +1183,9 @@ def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
         own = history.get(market)
         if not isinstance(own, Mapping) or own.get("pnl") is None:
             return no("CAMPAIGN_HISTORY_MISSING", market=str(market), **out)
-        o = _dec(own["pnl"])
+        #: the record, restated to the venue's own commission where a fee
+        #: adjustment stands (`history_recorded`); as recorded otherwise
+        o = history_recorded(own)
         if o is None or abs(o - v) > CAMPAIGN_RESULT_TOLERANCE_USD:
             return no("CAMPAIGN_RESULT_DISAGREES", market=str(market),
                       own=None if o is None else _s(o), venue=_s(v), **out)
@@ -1200,7 +1203,7 @@ def campaign_loss_verdict(doc: Any, history: Any, now: Any) -> Dict[str, Any]:
     for market, row in sorted(history.items()):
         if market in venue or not isinstance(row, Mapping):
             continue
-        when, o = row.get("at"), _history_net(row, _dec(row.get("pnl")))
+        when, o = row.get("at"), _history_net(row, history_recorded(row))
         if when is None or o is None:
             return no("CAMPAIGN_HISTORY_UNREADABLE", **out)
         if when < start:
@@ -2256,6 +2259,102 @@ def booked_order_fee(r: Mapping[str, Any], q: Decimal,
     if est > f and taker_fee_booking_floor_on():
         return est
     return f
+
+
+#: A COMMISSION THE VENUE STATES AFTER THE SETTLEMENT WAS RECORDED
+#: (2026-12-25). The settlement record is written once and never rewritten,
+#: and the orders of a settled market are all terminal, so nothing read
+#: their rows again: a commission the venue corrected afterwards -- or
+#: stated for the first time, where the record was written on the formula
+#: estimate -- never reached this ledger. A record with the fee inside its
+#: cost then stayed a cent away from what the account actually booked and
+#: the lane-versus-account comparison refused every later window.
+#:
+#: `Btc5mExecutor.reconcile_settled_fees` reads OUR order back by its exact
+#: venue id and, when that row states a different commission, appends ONE
+#: entry to this ledger section ({market: [entry, ...]}, append-only). The
+#: section is absent until the first entry, so a ledger without one is
+#: byte-identical to before.
+#:
+#: A HIGHER commission is ALSO written onto the order row as an order read
+#: writes it (`venue_fees`, the change kept in `venue_fees_corrections`),
+#: so a reader that does not know this section still counts it; a LOWER one
+#: is written in the entry only and the row is never lowered, so that
+#: reader stays on the stricter recorded figure. An adjusted order is read
+#: at its entry's commission INSTEAD of its row's: one fee, once.
+#:
+#: WHAT COUNTS AS EVIDENCE (`settled_fee_evidence`): a readable row that
+#: echoes this order's own venue id AND this market's slug, contradicts
+#: nothing the ledger holds about the order (quantity, side, limit), and
+#: states a commission explicitly. A LOWER commission is taken only when in
+#: addition the order reads terminal with exactly the filled quantity the
+#: ledger booked, a second read of the same id says the same, and -- for a
+#: record with the fee inside its cost -- the fees the rows book still add
+#: up to the fee inside that record. Anything missing or conflicting leaves
+#: the recorded figure standing and names why. A HIGHER commission needs
+#: the identity and a stated fill that is not below the booked one and not
+#: above the order's quantity; one read, as it only ever adds loss.
+FEE_ADJUSTMENTS = "fee_adjustments"
+FEE_EVIDENCE_SOURCE = "VENUE_ORDER_ROW_BY_EXACT_ID"
+FEE_ADJUSTED_UP, FEE_ADJUSTED_DOWN = "UP", "DOWN"
+#: the formula estimate replaced by a stated commission of the same amount
+FEE_CONFIRMED = "CONFIRMED"
+FEE_UNCHANGED = "UNCHANGED"
+#: a higher commission written on the order row with NO entry: the fee the
+#: order was recorded with could not be established
+FEE_RAISED_ON_ROW = "RAISED_ON_ROW_ONLY"
+_ORDER_ID_KEYS = ("id", "orderId", "order_id")
+_ORDER_MARKET_KEYS = ("marketSlug", "market_slug", "market", "slug")
+FEE_FIELD = "commissionNotionalTotalCollected"
+#: order reads one `reconcile_settled_fees` call may make (a lower
+#: commission takes two). A bound on new venue traffic, not a risk limit.
+SETTLED_FEE_READS_MAX = 16
+
+
+def settled_fee_evidence(got: Any, row: Mapping[str, Any]) -> tuple:
+    """(evidence, None) when the venue order row `got` is about exactly the
+    ledger row `row` and states a commission; (None, reason) otherwise.
+    Pure. The evidence: {"fee", "cum", "state", "terminal"}."""
+    if not isinstance(got, Mapping):
+        return None, "ORDER_ROW_UNREADABLE"
+    if not any(k in got for k in _ORDER_ID_KEYS):
+        return None, "ORDER_ID_NOT_STATED"
+    if not any(k in got for k in _ORDER_MARKET_KEYS):
+        return None, "ORDER_MARKET_NOT_STATED"
+    try:
+        fault = _retry_order_fault(got, row)
+    except Exception:                                          # noqa: BLE001
+        fault = "UNREADABLE"
+    if fault:
+        return None, ("ORDER_ROW_UNREADABLE" if fault == "UNREADABLE"
+                      else fault)
+    if got.get(FEE_FIELD) is None:
+        return None, "COMMISSION_NOT_STATED"
+    fee = _dec(got.get(FEE_FIELD))
+    if fee is None or fee < 0:
+        return None, "COMMISSION_UNREADABLE"
+    cum = _dec(got.get("cumQuantity"))
+    if cum is None or cum < 0:
+        return None, "FILL_NOT_STATED"
+    if cum > (_dec(row.get("qty")) or ZERO):
+        return None, "FILL_ABOVE_ORDER_QUANTITY"
+    word = str(got.get("state") or "").upper()
+    ended = "PENDING" not in word and (
+        any(w in word for w in ("CANCEL", "EXPIRED", "REJECTED"))
+        or ("FILLED" in word and "PARTIAL" not in word))
+    if got.get("leavesQuantity") is not None:
+        ended = ended and _dec(got.get("leavesQuantity")) == ZERO
+    return {"fee": fee, "cum": cum, "state": word, "terminal": ended}, None
+
+
+def history_recorded(row: Mapping[str, Any]) -> Optional[Decimal]:
+    """The RECORDED figure of one settled-history row, as every comparison
+    with another book reads it: `pnl_at_actual_fees` when the row carries
+    one (a record with the fee inside its cost and a standing fee
+    adjustment: the record restated to the venue's own commission), else
+    `pnl` exactly as recorded. None when it cannot be read."""
+    got = row.get("pnl_at_actual_fees")
+    return got if isinstance(got, Decimal) else _dec(row.get("pnl"))
 
 
 STRADDLE_ENTRY_BID_BAND_ENV = "L5_BTC5M_STRADDLE_ENTRY_BID_BAND"
@@ -4796,9 +4895,16 @@ class Btc5mExecutor:
         reason = doc.get("halted_reason")
         if reason is not None and not isinstance(reason, str):
             raise ValueError("halted_reason is unreadable")
-        return {"version": LEDGER_VERSION, "orders": orders,
-                "inventory": inventory, "settled": settled,
-                "halted_reason": reason, "halt_kind": doc.get("halt_kind")}
+        out = {"version": LEDGER_VERSION, "orders": orders,
+               "inventory": inventory, "settled": settled,
+               "halted_reason": reason, "halt_kind": doc.get("halt_kind")}
+        #: fee adjustments recorded after a settlement, kept exactly as
+        #: written (FEE_ADJUSTMENTS). Absent in a ledger that has none. One
+        #: that cannot be read is kept too and is read as NO adjustment
+        #: (`_fee_entries`): the recorded figures then stand.
+        if doc.get(FEE_ADJUSTMENTS) is not None:
+            out[FEE_ADJUSTMENTS] = doc[FEE_ADJUSTMENTS]
+        return out
 
     def _ledger_text(self) -> str:
         """Same bytes as json.dumps(sort_keys=True), including all history.
@@ -5002,11 +5108,12 @@ class Btc5mExecutor:
             when, pnl = _settlement_values(rec, cache)
             if when is None or pnl is None:
                 return None
+            net, actual = Btc5mExecutor._settled_figures(
+                self, market, rec, pnl, fees)
             out[str(market)] = {"at": when, "pnl": pnl,
                                 #: what every loss limit counts: `pnl` less
                                 #: the fees it does not carry (`_net_of_fees`)
-                                "net_pnl": Btc5mExecutor._net_of_fees(
-                                    self, market, rec, pnl, fees),
+                                "net_pnl": net,
                                 #: read by the campaign reconciliation:
                                 #: None when the row does not carry them
                                 "residual_qty": _dec(rec.get("residual_qty")),
@@ -5022,6 +5129,11 @@ class Btc5mExecutor:
                                 is not False else None,
                                 "unresolved_orders":
                                     rec.get("unresolved_orders")}
+            if actual is not None:
+                #: only with a standing fee adjustment on a record that
+                #: carries its fee: that record at the venue's own
+                #: commission (`history_recorded`). `pnl` stays as recorded.
+                out[str(market)]["pnl_at_actual_fees"] = actual
         return out
 
     def _order_class(self, market: str, side: str, qty: Decimal) -> tuple:
@@ -5185,20 +5297,352 @@ class Btc5mExecutor:
         carries in `cost_total` the fees as they stood when it was written
         and is returned as recorded -- less only what the rows state ABOVE
         that since (a commission the venue raised or first stated after the
-        settlement). Never more than the result as recorded."""
+        settlement). Never more than the result as recorded, EXCEPT by a
+        standing fee adjustment (FEE_ADJUSTMENTS): the commission of an
+        order the venue's own row restated, read back by exact id, replaces
+        the fee that order was recorded with, upward or downward. A lower
+        figure on a row WITHOUT such an entry still changes nothing."""
+        return Btc5mExecutor._settled_figures(
+            self, market, rec, pnl, fees)[0]
+
+    def _settled_figures(self, market: Any, rec: Mapping[str, Any],
+                         pnl: Decimal, fees: Mapping[str, Decimal]) -> tuple:
+        """(net of fees, recorded at actual fees) of one settled market:
+        THE ONE READER of a fee adjustment. The first is what every loss
+        limit counts (`_net_of_fees`). The second is the recorded figure
+        restated to the venue's own commission -- what the comparisons with
+        the account service and the owner's `venue_results` read
+        (`history_recorded`) -- and is None when the record carries no fee
+        (`fees_in_cost` not true: the recorded figure has no fee to
+        restate) or no adjustment stands for the market.
+
+        EACH FEE ONCE. `fees` is what the order rows book. An adjusted
+        order counts at its adjustment's commission INSTEAD of its row's
+        (`_fee_restatement`), never in addition to it."""
         fee = fees.get(str(market), ZERO)
+        try:
+            adj = Btc5mExecutor._fee_restatement(self, market)
+        except Exception:                                      # noqa: BLE001
+            adj = None              # unreadable: no adjustment is read
         if rec.get("fees_in_cost") is not True:
-            return pnl - fee
+            return pnl - fee - (adj[0] - adj[1] if adj else ZERO), None
         try:
             legs = self._ledger["inventory"].get(market)
             total = _dec(rec.get("cost_total"))
-            if fee <= 0 or total is None or not isinstance(legs, Mapping):
-                return pnl
+            if total is None or not isinstance(legs, Mapping) \
+                    or (fee <= 0 and adj is None):
+                return pnl, None
             raw = sum((D(str((legs.get(s_) or {}).get("cost", "0")))
                        for s_ in C.SIDES), ZERO)
         except Exception:                                      # noqa: BLE001
-            return pnl
-        return pnl - max(ZERO, fee - max(ZERO, total - raw))
+            return pnl, None
+        inside = max(ZERO, total - raw)
+        if adj is None:
+            return pnl - max(ZERO, fee - inside), None
+        #: the adjusted orders, signed, against the fee each was recorded
+        #: with. What the OTHER rows state above the fee inside the record
+        #: is still subtracted, and what they state below it still ignored.
+        moved, on_rows = adj
+        return (pnl - moved - max(ZERO, fee - inside - on_rows),
+                pnl - moved)
+
+    def _fee_restatement(self, market: Any) -> Optional[tuple]:
+        """(moved, on_rows) over the orders of `market` with a fee
+        adjustment, None when there is none. `moved`: the fee each is
+        booked at under its LATEST adjustment, less the fee it was recorded
+        with at settlement. `on_rows`: the fee its ROW books now, less that
+        same recorded fee. A HIGHER commission is also written on the row
+        (so `on_rows` already holds it and it is not counted again); a
+        LOWER one is not, so the row keeps the stricter figure. An entry
+        counts only while its order row exists, is in this market and
+        carries this venue order id and still states what it stated when
+        the entry was written; otherwise the row alone is read."""
+        entries = Btc5mExecutor._fee_entries(self, market)
+        if not entries:
+            return None
+        first: Dict[Any, Mapping[str, Any]] = {}
+        last: Dict[Any, Mapping[str, Any]] = {}
+        for e in entries:
+            first.setdefault(e["venue_order_id"], e)
+            last[e["venue_order_id"]] = e
+        coef = taker_fee_coef_floor() or D("0.11")
+        moved, on_rows, stands = ZERO, ZERO, False
+        for vid, e in last.items():
+            row = self._ledger["orders"].get(e.get("client_order_id"))
+            was = _dec(first[vid].get("recorded_fee"))
+            now = _dec(e.get("corrected_fee"))
+            if (not isinstance(row, Mapping) or was is None or was < 0
+                    or now is None or now < 0
+                    or str(e.get("market")) != str(market)
+                    or str(row.get("market")) != str(market)
+                    or row.get("venue_order_id") != vid):
+                continue
+            q = _dec(row.get("filled_qty")) or ZERO
+            if q <= 0:
+                continue
+            on_row = booked_order_fee(row, q, coef)
+            if "row_fee" not in e or _dec(row.get("venue_fees")) \
+                    != _dec(e["row_fee"]):
+                #: the row no longer states what it stated when the entry
+                #: was written: the entry is not read, the row is
+                continue
+            moved += booked_order_fee(
+                dict(row, venue_fees=_s(now)), q, coef) - was
+            on_rows += on_row - was
+            stands = True
+        return (moved, on_rows) if stands else None
+
+    def _fee_entries(self, market: Any) -> Optional[List[Dict[str, Any]]]:
+        """The fee adjustments recorded for `market`, oldest first: [] when
+        there are none, None when the section or this market's part of it
+        CANNOT BE READ (not the shape this module writes). None is never
+        read as an adjustment and nothing is appended to it: the figures
+        the rows and the record give stand, and `reconcile_settled_fees`
+        leaves the market alone."""
+        adj = self._ledger.get(FEE_ADJUSTMENTS)
+        if adj is None:
+            return []
+        if not isinstance(adj, dict):
+            return None
+        got = adj.get(str(market))
+        if got is None:
+            return []
+        if not isinstance(got, list) or not all(
+                isinstance(e, dict)
+                and isinstance(e.get("venue_order_id"), str)
+                and isinstance(e.get("client_order_id"), str)
+                and e["venue_order_id"] and e["client_order_id"]
+                for e in got):
+            return None
+        return got
+
+    def fee_adjustments(self, market: Any = None) -> List[Dict[str, Any]]:
+        """Every readable fee adjustment recorded (FEE_ADJUSTMENTS), oldest
+        first; `market` restricts it to one. Copies: the ledger is not
+        handed out."""
+        adj = self._ledger.get(FEE_ADJUSTMENTS)
+        if not isinstance(adj, dict):
+            return []
+        return [dict(e) for m in sorted(adj, key=str)
+                if market is None or str(m) == str(market)
+                for e in (Btc5mExecutor._fee_entries(self, m) or [])]
+
+    def reconcile_settled_fees(self, markets: Any) -> Dict[str, Any]:
+        """Read back the orders of the SETTLED `markets` by exact venue id
+        and record a fee adjustment for each whose row states a commission
+        other than the one in force for it. See FEE_ADJUSTMENTS.
+
+        READ-ONLY AT THE VENUE: order reads by id, nothing submitted or
+        cancelled. The settlement record is not touched. Reading the same
+        evidence again writes nothing; a later restatement appends a new
+        entry that supersedes the earlier one for that order. Everything
+        is written in ONE ledger write; if that write fails the ledger in
+        memory is put back as it was, so no figure is read from a
+        correction that is not on disk.
+
+        A HIGHER commission is ALSO written on the order row's own fee
+        field, which every reader before this one already counts: a
+        release that does not know this section still reads it. A LOWER
+        one is written in the entry only, so such a release stays on the
+        stricter recorded figure.
+
+        AT MOST SETTLED_FEE_READS_MAX ORDER READS A CALL, crossing orders
+        first (the ones booked with a fee); an order beyond that is left
+        for a later call and says so.
+
+        Returns {"ok", "changed": [markets whose figures moved], "orders":
+        {client order id: outcome}, "markets": {market: reason it was not
+        read}, "reads"}. An outcome is FEE_ADJUSTED_UP/DOWN, FEE_CONFIRMED,
+        FEE_UNCHANGED or the named reason the row was not taken as
+        evidence. Never raises."""
+        out: Dict[str, Any] = {"ok": True, "changed": [], "orders": {},
+                               "markets": {}, "reads": 0}
+        if not self._ledger_ok:
+            return dict(out, ok=False, reason="LEDGER_UNREADABLE")
+        coef = taker_fee_coef_floor() or D("0.11")
+        try:
+            names = sorted({str(m) for m in markets})
+        except TypeError:
+            return dict(out, ok=False, reason="MARKETS_UNREADABLE")
+        left, wrote = [SETTLED_FEE_READS_MAX], False
+        #: what a failed write puts back
+        keep_adj = json.dumps(self._ledger.get(FEE_ADJUSTMENTS))
+        keep_rows: Dict[str, str] = {}
+        for market in names:
+            rec = self._ledger["settled"].get(market)
+            if not isinstance(rec, Mapping):
+                out["markets"][market] = "MARKET_NOT_SETTLED"
+                continue
+            if self._fee_entries(market) is None:
+                #: nothing is read and nothing appended to a section that
+                #: cannot be read
+                out["markets"][market] = "FEE_ADJUSTMENTS_UNREADABLE"
+                continue
+            rows = [(c, r) for c, r in sorted(
+                self._ledger["orders"].items(),
+                key=lambda kv: (kv[1].get("post_only") is not False, kv[0]))
+                if r.get("market") == market
+                and (_dec(r.get("filled_qty")) or ZERO) > 0]
+            basis = self._settled_fee_basis_holds(market, rec, rows, coef)
+            for coid, row in rows:
+                keep_rows.setdefault(coid, json.dumps(row))
+                try:
+                    did = self._reconcile_order_fee(
+                        market, rec, coid, row, coef, basis, left)
+                except Exception as exc:                       # noqa: BLE001
+                    did = "ORDER_NOT_RECONCILED:%s" % type(exc).__name__
+                out["orders"][coid] = did
+                if did in (FEE_ADJUSTED_UP, FEE_ADJUSTED_DOWN, FEE_CONFIRMED,
+                           FEE_RAISED_ON_ROW):
+                    wrote = True
+                    if did != FEE_CONFIRMED and market not in out["changed"]:
+                        out["changed"].append(market)
+        out["reads"] = SETTLED_FEE_READS_MAX - left[0]
+        if wrote and not self._save_or_halt():
+            was = json.loads(keep_adj)
+            if was is None:
+                self._ledger.pop(FEE_ADJUSTMENTS, None)
+            else:
+                self._ledger[FEE_ADJUSTMENTS] = was
+            for coid, text in keep_rows.items():
+                self._ledger["orders"][coid].clear()
+                self._ledger["orders"][coid].update(json.loads(text))
+            return dict(out, ok=False, changed=[],
+                        reason="LEDGER_NOT_WRITTEN")
+        return out
+
+    def _settled_fee_basis_holds(self, market: str, rec: Mapping[str, Any],
+                                 rows: Any, coef: Decimal) -> bool:
+        """Do the fees the order rows book still add up to the fee the
+        settlement record was written with? True for a record that carries
+        no fee (nothing to disagree with). For a record with the fee inside
+        its cost: each order at the fee its first adjustment recorded, or
+        at the fee its row books now, must sum to `cost_total` less the
+        cost of the fills. False when anything cannot be read."""
+        if rec.get("fees_in_cost") is not True:
+            return True
+        try:
+            legs = self._ledger["inventory"].get(market)
+            total = _dec(rec.get("cost_total"))
+            if total is None or not isinstance(legs, Mapping):
+                return False
+            raw = sum((D(str((legs.get(s_) or {}).get("cost", "0")))
+                       for s_ in C.SIDES), ZERO)
+            was: Dict[Any, Decimal] = {}
+            for e in self._fee_entries(market):
+                was.setdefault(e["client_order_id"],
+                               D(str(e["recorded_fee"])))
+            booked = sum((was[c] if c in was else booked_order_fee(
+                r, D(str(r["filled_qty"])), coef) for c, r in rows), ZERO)
+        except Exception:                                      # noqa: BLE001
+            return False
+        return booked == total - raw
+
+    def _reconcile_order_fee(self, market: str, rec: Mapping[str, Any],
+                             coid: str, row: Dict[str, Any], coef: Decimal,
+                             basis: bool, left: List[int]) -> str:
+        """One order of a settled market: read it back, judge the row
+        (`settled_fee_evidence`) and record the adjustment in memory. The
+        caller writes the ledger. `left`: the order reads still allowed.
+        Returns the outcome."""
+        vid = row.get("venue_order_id")
+        if not vid:
+            return "NO_VENUE_ORDER_ID"
+        if row.get("state") not in TERMINAL:
+            return "ORDER_NOT_TERMINAL_IN_LEDGER"
+        q = D(str(row["filled_qty"]))
+
+        def read() -> tuple:
+            if left[0] <= 0:
+                return None, "NOT_READ:READ_BUDGET"
+            left[0] -= 1
+            try:
+                return settled_fee_evidence(self.transport.order(vid), row)
+            except BaseException as exc:                       # noqa: BLE001
+                #: a refused, throttled or timed-out read is no evidence
+                if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                    raise
+                return None, "ORDER_READ_FAILED:%s" % type(exc).__name__
+
+        ev, why = read()
+        if why:
+            return why
+        if ev["cum"] < q:
+            return "FILL_BELOW_RECORDED"
+        entries = self._ledger.get(FEE_ADJUSTMENTS, {}).get(market, [])
+        prior = [e for e in entries if e.get("venue_order_id") == vid]
+        fee = ev["fee"]
+        #: the commission IN FORCE for this order: its latest adjustment's,
+        #: else the one its row states (None: the formula estimate)
+        held = _dec(prior[-1]["corrected_fee"]) if prior \
+            else _dec(row.get("venue_fees"))
+        if held is not None and held == fee:
+            return FEE_UNCHANGED
+        on_row = booked_order_fee(row, q, coef)
+        booked = on_row if held is None else booked_order_fee(
+            dict(row, venue_fees=_s(held)), q, coef)
+        reads = 1
+        if fee < booked:
+            #: FAVOURABLE: nothing missing, nothing conflicting
+            if ev["cum"] != q:
+                return "FILL_ABOVE_RECORDED"
+            if not ev["terminal"]:
+                return "ORDER_NOT_TERMINAL"
+            if not basis:
+                return "SETTLED_FEE_BASIS_DISAGREES"
+            again, why = read()
+            if why == "NOT_READ:READ_BUDGET":
+                return why
+            if why or again != ev:
+                return "EVIDENCE_READS_DISAGREE"
+            reads = 2
+        now = self._now()
+        did = (FEE_ADJUSTED_DOWN if fee < booked else
+               FEE_ADJUSTED_UP if fee > booked else FEE_CONFIRMED)
+        if not basis and not prior:
+            #: the fee this order was recorded with cannot be established,
+            #: so there is nothing to key an entry to. A higher commission
+            #: still goes on the row, where every reader counts it.
+            if fee <= on_row:
+                return "SETTLED_FEE_BASIS_DISAGREES"
+            did = FEE_RAISED_ON_ROW
+        #: ONLY A HIGHER COMMISSION IS WRITTEN ON THE ROW, as an order read
+        #: writes it; the row never states less than it did
+        raise_row = fee > on_row or (
+            _dec(row.get("venue_fees")) is None and fee == on_row)
+        if raise_row:
+            if row.get("venue_fees") is not None:
+                row.setdefault("venue_fees_corrections", []).append(
+                    {"from": row.get("venue_fees"), "to": _s(fee),
+                     "venue_state": ev["state"] or None})
+            row["venue_fees"] = _s(fee)
+            if ev["terminal"]:
+                row["venue_fees_terminal"] = _s(fee)
+            else:
+                row.pop("venue_fees_terminal", None)
+        if did == FEE_RAISED_ON_ROW:
+            return did
+        self._ledger.setdefault(FEE_ADJUSTMENTS, {}).setdefault(
+            market, []).append({
+                "market": market, "venue_order_id": vid,
+                "client_order_id": coid, "seq": len(prior) + 1,
+                #: the fee this order was recorded with at settlement, and
+                #: whether that was the formula estimate (no commission
+                #: stated)
+                "recorded_fee": prior[0]["recorded_fee"] if prior
+                else _s(on_row),
+                "recorded_was_estimate": prior[0]["recorded_was_estimate"]
+                if prior else held is None,
+                "from_fee": None if held is None else _s(held),
+                "corrected_fee": _s(fee), "direction": did,
+                #: what the order row states once this entry is written
+                "row_fee": row.get("venue_fees"),
+                "source": FEE_EVIDENCE_SOURCE, "reads": reads,
+                "venue_state": ev["state"] or None,
+                "cum_qty": _s(ev["cum"]),
+                "settled_at": rec.get("settled_at"),
+                "at": now.isoformat() if now is not None else None})
+        return did
 
     def fees_outside_cost(self, market: str) -> Decimal:
         """Fees paid on `market`'s fills that `inventory()` does NOT carry:

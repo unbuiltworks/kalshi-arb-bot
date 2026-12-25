@@ -23,9 +23,9 @@ figure a loss limit reads must be identical and carry each fee once.
      was written with the switch on and fee-exclusive when written with it
      off; both are pinned.
 
-ONE CASE OF 3 IS LEFT FAILING ON PURPOSE (see the comment above
-`test_a_commission_stated_lower_after_settlement_reads_the_same`): the two
-modes do not read the same loss there. It is reported, not pinned away.
+A commission the venue states LOWER after the settlement reads the same in
+both modes once the venue's own row has been read back (see the comment
+above `test_a_commission_stated_lower_after_settlement_reads_the_same`).
 
 Simulated ledgers and a scripted venue. Nothing here is a settled result.
 """
@@ -347,37 +347,65 @@ def test_two_windows_lost_only_by_their_fees_trip_the_stop_in_both_modes(
                                    D("0.04"), CAP - D("0.04"))
 
 
-# STOPPED ON THIS CASE: THE TEST BELOW FAILS AND IS LEFT FAILING ON PURPOSE.
 # The venue states a commission LOWER than the one the settlement was
 # written with (0.01 against 0.02; the same when the 0.02 was the formula
-# estimate). Switch off: the limits follow the venue and read -0.010, room
-# CAP - 0.010. Switch on: the record carries the 0.02 inside `cost_total`
-# and "is never read better than recorded", so the limits read -0.020, room
-# CAP - 0.020. The live configuration is the STRICTER one by the 0.01 the
-# estimate exceeded the commission; no fee is counted twice and none is
-# dropped. The fee file pins the switch-on reading as intended
-# (test_a_fee_stated_higher_after_settlement_reaches_a_record_that_carries_
-# fees); with the booking floor on both modes read -0.020 (next test). It
-# is still a figure the loss limits read that differs between the modes, so
-# it is reported for a decision and not pinned here.
-@pytest.mark.xfail(strict=True, reason=(
-    "KNOWN DIFFERENCE, reported to the owner and not decided: when the venue "
-    "states a commission LOWER after the settlement was recorded, a record "
-    "with fees inside cost (payoff sizing on) is never read better than "
-    "recorded, so the loss limits read 0.01 more loss than with the switch "
-    "off. Stricter only; no fee is counted twice. Strict xfail: it fails "
-    "the suite if the two modes ever agree, so the pin cannot go stale."))
+# estimate). It reaches the ledger the only way it can after a settlement:
+# the venue's own row for our order, echoing its id and market, read back
+# by `reconcile_settled_fees` (tests/test_l5_btc5m_late_fee_reconciliation
+# .py). Both modes then read -0.010 and room CAP - 0.010. A figure merely
+# written on the order row is NOT that evidence: the record with its fee
+# inside is still never read better than recorded (the fee file's
+# test_a_fee_stated_higher_after_settlement_reaches_a_record_that_carries_
+# fees, unchanged).
+def settle_pair_then_venue_states(stated, later):
+    """`settle_pair(stated)`, then the venue's row for the crossing order
+    states `later` and the ledger reads it back."""
+    def script(ex):
+        ex._ledger.pop(X.FEE_ADJUSTMENTS, None)
+        rec = settle_pair(stated)(ex)
+        (row,) = [r for r in ex._ledger["orders"].values()
+                  if r["market"] == W1 and r["post_only"] is False]
+        served = {"id": row["venue_order_id"], "marketSlug": W1,
+                  "state": "ORDER_STATE_FILLED", "quantity": row["qty"],
+                  "cumQuantity": row["filled_qty"], "leavesQuantity": "0",
+                  X.FEE_FIELD: {"value": later}}
+        ex.transport.order = lambda vid: (
+            dict(served) if vid == row["venue_order_id"] else {})
+        out = ex.reconcile_settled_fees([W1])
+        assert out["ok"] and out["changed"] == [W1], out
+        assert ex._ledger["settled"][W1] == rec
+        return rec
+    return script
+
+
 @pytest.mark.parametrize("stated", ["0.02", None], ids=["stated", "estimate"])
 def test_a_commission_stated_lower_after_settlement_reads_the_same(
         rig, monkeypatch, stated):
     halt(monkeypatch, stop_consecutive_losses=2,
          stop_loss_per_window_usd="0.01")
-    got = twice(rig, monkeypatch, settle_pair(stated, "0.01"),
+    got = twice(rig, monkeypatch,
+                settle_pair_then_venue_states(stated, "0.01"),
                 settled_figures)
     assert got[OFF] == got[ON], (
         "OFF net %s room %s; ON net %s room %s" % (
             got[OFF]["net"], got[OFF]["room"], got[ON]["net"],
             got[ON]["room"]))
+    assert got[ON]["net"] == got[ON]["day"] == D("-0.01")
+    assert got[ON]["room"] == CAP - D("0.01")
+
+
+@pytest.mark.parametrize("stated", ["0.02", None], ids=["stated", "estimate"])
+def test_a_lower_figure_only_written_on_the_row_is_read_as_before(
+        rig, monkeypatch, stated):
+    """No adjustment, only `row["venue_fees"] = "0.01"` (a write no
+    production path makes after a settlement). Exactly as before this
+    change: with the switch off the row is what is read (-0.010); with it
+    on the record is never read better than recorded (-0.020)."""
+    got = twice(rig, monkeypatch, settle_pair(stated, "0.01"),
+                settled_figures)
+    assert (got[OFF]["net"], got[ON]["net"]) == (D("-0.01"), D("-0.02"))
+    assert (got[OFF]["room"], got[ON]["room"]) \
+        == (CAP - D("0.01"), CAP - D("0.02"))
 
 
 def test_with_the_booking_floor_a_lower_stated_commission_reads_the_same(
