@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 02:45Z) — both lines signed and regression-clean; one approval requested, awaiting the owner
+
+- **Nothing deployed, staged, reset or armed.** Read-only check at 02:45Z: lane disarmed (`ENVELOPE_EXPIRED`), halt latched (`BTC5M_CAMPAIGN_HARD_EXPIRY`), watchdog sees no open orders, account snapshot still `UNRECONCILED` (`POSITION_MISMATCH:1`), no settlement line for the manual market.
+- **BTC5m, signed:** `7803136910d4fa05f1ca21df953f2e8bb27e4c06` (fee reconciliation with bounded read-only re-read; parent `4d4112f31`). Full regression 32,570 passed / 29 / 14 / 146 / 2 xfailed, same 43 failing ids as baseline; archive parity 167/167; official admission 6 of 6 with selector absent and payoff sizing ON; `SIMULATED_STRANDED_RECOVERY_FILL=UNPROVEN`.
+- **Account service, signed:** `2ba6a87f9ca8e3fd4666ca9dea5cd64a466534aa` (foreign-order quantity read, parent fix `13e9d6a70`, plus closure of a never-traded position its owner sold, on journal evidence only). Full regression 22,812 passed / 36 / 14, same 50 failing ids as the deployed parent `bdba9630f`.
+- **Requested in owner chat, not yet answered (1):** deploy the account service on exact `2ba6a87f9`, kept unable to submit, no setting change. Uncertain: whether the real journal's sale record satisfies the closure rule; a refusal changes nothing. Rolling back after a closure does not restore the row.
+- **To follow (2):** BTC5m release `780313691` with the three-window package, including the halt clear. Still needed from the owner first: reserve allowlist decision for the new campaign id; read-back of payoff sizing and foreign-exposure mode on the lane. Then fresh preflight and window times.
+
 ## Update (2026-12-25 01:45Z) — account-service fix signed; a BTC5m dependency on the account service traced; fee fix still in build
 
 - **Nothing deployed, staged, reset or armed.** Read-only check at 01:38Z: lane disarmed (`ENVELOPE_EXPIRED`), halt latched (`BTC5M_CAMPAIGN_HARD_EXPIRY`), no open orders at the venue, both drawdown rooms positive (figures in owner chat only).
