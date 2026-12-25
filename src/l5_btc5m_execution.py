@@ -3798,6 +3798,8 @@ INVENTORY_FIRST_NOT_HONOURED = (
     "L5_BTC5M_DYNAMIC_ACCUM", "L5_BTC5M_BASE2",
     "L5_BTC5M_ADAPTIVE_COMPLETION", "L5_BTC5M_AC_",
     "L5_BTC5M_ACCUM_SELECTION", "L5_BTC5M_HYBRID_",
+    #: the two-sided set step's simultaneous opening: never entered here
+    "L5_BTC5M_SIMUL_OPEN",
     SIMPLE_RULES_ENV,
 )
 #: ... except the ones the mode itself reads and obeys:
@@ -3808,12 +3810,55 @@ INVENTORY_FIRST_NOT_HONOURED = (
 #:                                 limits would shrink is not sent
 #: (KEEP_VALID_RESTING, REPRICE_MIN_TICKS, PRESEND_BOOK_REFRESH and the
 #: pre-send touch tolerance are outside these families and are obeyed.)
+#: SHARED-PATH switches that carry one of those family names but are read
+#: by code EVERY order of this lane goes through, this mode's included, so
+#: they are obeyed here and a lane may keep them:
+#:   OPEN_FAST_PAIR / OPEN_FAST_HISTORY   the ledger save (a failed
+#:                                 directory sync raises instead of being
+#:                                 passed over) and the one-scan settled /
+#:                                 pending loss history
+#:   FIRST_RUNG_FALLBACK           `_place` checks a 0.01-share post-only
+#:                                 order against the venue's own order terms
 INVENTORY_FIRST_HONOURED = (
     "L5_BTC5M_WINWIN_SEED", "L5_BTC5M_WINWIN_SEED_PARAMS",
     "L5_BTC5M_WW_LOT_COMPLEMENT_CEILING", "L5_BTC5M_OPEN_QTY",
     "L5_BTC5M_OPEN_QTY_STRICT",
+    "L5_BTC5M_OPEN_FAST_PAIR", "L5_BTC5M_OPEN_FAST_HISTORY",
+    "L5_BTC5M_FIRST_RUNG_FALLBACK",
 )
 _IF_INACTIVE = ("", "OFF", "NO", "0")
+#: NUMBERS, not switches: "0" is a setting of a taker this mode does not
+#: have, not "off". Refused whenever set at all (as the package tool does).
+_IF_ABSENT_ONLY = (
+    "L5_BTC5M_TAKER_SLIPPAGE_TICKS", "L5_BTC5M_TAKER_MIN_MARGIN",
+    "L5_BTC5M_TAKER_COMPLETION_MAX_USD", "L5_BTC5M_WW_OPEN_TAKER_WAIT_S",
+    "L5_BTC5M_WW_OPEN_TAKER_MOVE_TICKS",
+)
+#: The three shared-path switches act only on exactly "ON" (and the history
+#: scan only together with the fast save): any other active spelling would
+#: read as set and do nothing, so it is refused by name.
+_IF_EXACT_ON = ("L5_BTC5M_OPEN_FAST_PAIR", "L5_BTC5M_OPEN_FAST_HISTORY",
+                "L5_BTC5M_FIRST_RUNG_FALLBACK")
+#: THE MODE'S ORDER COUNT. With the selector on, the window order cap
+#: (WINDOW_ORDER_CAP_ENV) must be a readable whole number from 1 to this:
+#: the mode does not run uncapped or above it. The same number is the count
+#: of complement sends in a window after which a resting complement the
+#: policy still admits is no longer re-priced (`_winwin_step`).
+INVENTORY_FIRST_MAX_WINDOW_ORDERS = 4
+#: A count budget that refuses the order which REDUCES unmatched inventory
+#: can only strand what the other orders created; the mode is not run under
+#: one (the class budget of the completing order).
+INVENTORY_FIRST_NO_BUDGET = ("L5_LIVE_AUTH_MAX_COMPLETE",)
+
+
+def inventory_first_window_cap(env: Mapping[str, str]) -> Optional[int]:
+    """The lane's window order cap when it is an ascii whole number from 1
+    to INVENTORY_FIRST_MAX_WINDOW_ORDERS, else None."""
+    raw = str(env.get(WINDOW_ORDER_CAP_ENV) or "").strip()
+    if not (raw.isascii() and raw.isdecimal()):
+        return None
+    v = int(raw)
+    return v if 1 <= v <= INVENTORY_FIRST_MAX_WINDOW_ORDERS else None
 
 
 def inventory_first_on(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -3827,7 +3872,8 @@ def inventory_first_not_honoured(env: Mapping[str, str]) -> List[str]:
         k for k, v in env.items()
         if isinstance(k, str) and k not in INVENTORY_FIRST_HONOURED
         and k.startswith(INVENTORY_FIRST_NOT_HONOURED)
-        and str(v if v is not None else "").strip() not in _IF_INACTIVE)
+        and str(v if v is not None else "").strip() not in (
+            ("",) if k in _IF_ABSENT_ONLY else _IF_INACTIVE))
 
 
 def inventory_first_fault(env: Optional[Mapping[str, str]] = None,
@@ -3879,6 +3925,19 @@ def inventory_first_fault(env: Optional[Mapping[str, str]] = None,
     inert = inventory_first_not_honoured(env)
     if inert:
         return bad + "NOT_HONOURED:" + inert[0]
+    for k in _IF_EXACT_ON:
+        v = str(env.get(k) if env.get(k) is not None else "").strip()
+        if v not in _IF_INACTIVE and env.get(k) != "ON":
+            return bad + "NOT_EXACTLY_ON:" + k
+    if (env.get("L5_BTC5M_OPEN_FAST_HISTORY") == "ON"
+            and env.get("L5_BTC5M_OPEN_FAST_PAIR") != "ON"):
+        return bad + "OPEN_FAST_HISTORY_WITHOUT_OPEN_FAST_PAIR"
+    for k in INVENTORY_FIRST_NO_BUDGET:
+        if str(env.get(k) if env.get(k) is not None else "").strip():
+            return bad + k + "_SET"
+    if inventory_first_window_cap(env) is None:
+        return bad + "WINDOW_ORDER_CAP_NOT_1_TO_%d" % (
+            INVENTORY_FIRST_MAX_WINDOW_ORDERS)
     if arming:
         try:
             doc = json.loads(env.get("L5_PERSISTENT_ENVELOPE") or "{}")
@@ -6201,6 +6260,20 @@ class Btc5mExecutor:
                 raise
             return {"resting": None, "uncertain": None, "filled": None}
 
+    def _cap_exempt(self, market: str, side: str, qty: Any) -> bool:
+        """The opening-only checks' exemption. `_reduces_exposure` for every
+        selector; with INVENTORY FIRST on, additionally the quantity-aware
+        `_order_class` verdict, so a buy of the light side LARGER than the
+        unmatched quantity (with what already works there) is counted as
+        risk-adding. Only ever stricter, and only in that mode."""
+        out = self._reduces_exposure(market, side, qty)
+        if out and inventory_first_on():
+            try:
+                out = bool(self._order_class(market, side, D(str(qty)))[1])
+            except BaseException:                              # noqa: BLE001
+                out = False
+        return out
+
     def _reduces_exposure(self, market: str, side: str, qty: Any) -> bool:
         """True when this order buys the side we are NOT already long.
 
@@ -7424,7 +7497,7 @@ class Btc5mExecutor:
         #: is_completion_stage draws. `klass` is computed below for the
         #: authorization claim; the cheap structural test is whether this
         #: order buys the side we are already long.
-        if not self._reduces_exposure(market, side, qty):
+        if not self._cap_exempt(market, side, qty):
             _mer = measured_entry_refusal()
             if _mer:
                 return refuse(_mer)
@@ -7439,7 +7512,7 @@ class Btc5mExecutor:
             if _cur:
                 return refuse(_cur)
         _wcap, _wbad = window_order_cap()
-        if (_wcap is not None or _wbad) and not self._reduces_exposure(
+        if (_wcap is not None or _wbad) and not self._cap_exempt(
                 market, side, qty):
             if _wbad:
                 return refuse(_wbad, env=WINDOW_ORDER_CAP_ENV)
@@ -9042,11 +9115,20 @@ class Btc5mExecutor:
                 #: and nothing of the mode's stays resting on one
                 report["winwin"] = {"why": "INVENTORY_FIRST_BOOK_STALE"}
                 self._inventory_first_withdraw(market, now, report)
+                #: and the next send needs a fresh AND stable quote
+                self._if_quote = {"market": market, "prev": None,
+                                  "need": True, "stable": {}}
             elif not raced and getattr(self, "_campaign_terminal", None) is None:
+                _q = self._inventory_first_quote(market, _if_book)
+                _na = len(report.get("presend_aborted") or ())
                 try:
                     self._winwin_step(market, now, t_in_window_s, report)
                 except Exception as exc:                       # noqa: BLE001
                     report["winwin"] = {"why": "INVENTORY_FIRST_ERROR:%s" % type(exc).__name__}
+                if len(report.get("presend_aborted") or ()) > _na:
+                    _q["need"] = True                  # a pre-send abort
+            else:
+                self._if_quote = None
             if getattr(self, "_campaign_terminal", None) is not None:
                 self._campaign_terminal_unwind(now, report)
             return done()
@@ -9218,6 +9300,32 @@ class Btc5mExecutor:
                                      _chk() if callable(_chk) else None)
         except Exception:                                      # noqa: BLE001
             return None
+
+    def _inventory_first_quote(self, market: str, book: Any) -> Dict[str, Any]:
+        """FRESH AND STABLE QUOTE (in memory: after a restart no side is
+        stable on the first step and nothing is owed).
+        `stable[side]`: the step before this one also had a fresh book of
+        this market and that side's best bid then agrees with now within
+        the existing pre-send touch tolerance (`presend_touch_tol`, ticks
+        down / up; unset = equal). `need`: a stale book or a pre-send abort
+        was seen and no order has been sent on a stable quote since; while
+        it is set the mode sends nothing on a side whose quote is not
+        stable. A resting complement is re-priced only on a stable quote,
+        `need` or not. No threshold of its own."""
+        from src import l5_btc5m_winwin_seed as WW
+        was = getattr(self, "_if_quote", None)
+        if not isinstance(was, dict) or was.get("market") != market:
+            was = {"prev": None, "need": getattr(self, "_if_quote", 0) is None}
+        bids = {s_: WW.bid_of(s_, book) for s_ in C.SIDES}
+        down, up = presend_touch_tol()
+        stable = {}
+        for s_ in C.SIDES:
+            p0, p1 = (was.get("prev") or {}).get(s_), bids[s_]
+            stable[s_] = (p0 is not None and p1 is not None
+                          and -down <= (p1 - p0) / PRESEND_TICK <= up)
+        self._if_quote = {"market": market, "prev": bids,
+                          "need": bool(was.get("need")), "stable": stable}
+        return self._if_quote
 
     def _inventory_first_withdraw(self, market: str,
                                   now: Optional[dt.datetime],
@@ -12897,6 +13005,60 @@ class Btc5mExecutor:
                             "wanted_px": str(prop["price"]),
                             "band_ticks": _kv, "min_ticks": _mt}
                         return
+                #: A RESTING COMPLEMENT THE POLICY STILL ADMITS IS NOT
+                #: CANCELLED TO FOLLOW THE BID. The order buys the light
+                #: side, the proposer ran on this step's fresh book and
+                #: admits THAT order at its own price and remainder
+                #: (`ptr["resting"] is None`), nothing above withdrew the
+                #: proposal for a limit, and the policy wants the same
+                #: side or nothing now (an order it wants on the OTHER
+                #: side still takes the one slot, as before). It is given
+                #: up for a new price only when the wanted price (itself
+                #: admitted by the proposer on this book) differs from
+                #: its own by more than the existing band AND this
+                #: side's quote is fresh and stable (two consecutive
+                #: fresh books agreeing within the pre-send touch
+                #: tolerance). UP, to follow a rising bid, has no count:
+                #: it is the order that reduces risk. DOWN, which is only
+                #: cheaper for us, also needs this window to have sent
+                #: fewer complements than the window order cap. Every
+                #: other cancel
+                #: (not admitted any more,
+                #: the cutoff, a stale book, a halt) is taken as before,
+                #: and a send while nothing rests is never refused here.
+                _gap = ZERO
+                if st_.get("ok"):
+                    _os = WW.DOWN if r.get("side") == WW.UP else WW.UP
+                    _gap = st_["qty"][_os] - st_["qty"][r.get("side")]
+                if (_if_rest is not None and not others and _rp is not None
+                        and "resting" in ptr and ptr["resting"] is None
+                        and ZERO < _if_rest[1] <= _gap
+                        and (prop is None or r.get("side") == prop["side"])
+                        and tr.get("why") not in ("RESERVE_BREACH_CANCEL",
+                                                  "SIDE_CAP")):
+                    _nc = sum(1 for o_ in self._ledger["orders"].values()
+                              if o_.get("market") == market
+                              and o_.get("klass") == "COMPLETE")
+                    _cap_n = inventory_first_window_cap(os.environ) or 0
+                    _d = (prop["price"] - _rp
+                          if prop is not None
+                          and r.get("side") == prop["side"] else ZERO)
+                    _band = D("0.01") * (_kv or 0)
+                    _stb = bool(((getattr(self, "_if_quote", None) or {})
+                                 .get("stable") or {}).get(r.get("side")))
+                    #: UP: necessary risk reduction, no count. DOWN: only
+                    #: cheaper for us, bounded by the count
+                    _go = _stb and (_d > _band
+                                    or (-_d > _band and _nc < _cap_n))
+                    if not _go:
+                        tr["kept"] = coid
+                        tr["complement_kept"] = {
+                            "side": r.get("side"), "resting_px": str(_rp),
+                            "wanted_px": (str(prop["price"])
+                                          if prop is not None else None),
+                            "complement_sends": _nc, "cap": _cap_n,
+                            "quote_stable": _stb}
+                        return
             elif (prop is not None and r.get("side") == prop["side"]
                     and _dec(r.get("price")) == prop["price"]):
                 tr["kept"] = coid
@@ -12941,6 +13103,15 @@ class Btc5mExecutor:
         if prop.get("post_only") is not True:      # structurally impossible; fail closed
             tr["why"] = "NOT_POST_ONLY"
             return
+        if _inventory_first:
+            #: after a stale book or a pre-send abort: nothing is sent
+            #: until this side's quote is fresh AND stable
+            _iq = getattr(self, "_if_quote", None) or {}
+            if _iq.get("need", True):
+                if not (_iq.get("stable") or {}).get(prop["side"]):
+                    tr["why"] = "QUOTE_NOT_STABLE"
+                    return
+                _iq["need"] = False
         op = {"op": "PLACE", "side": prop["side"], "price": prop["price"],
               "qty": prop["qty"], "post_only": True, "intent": "BUY",
               "reason": WW.REASON, "slot": 8}

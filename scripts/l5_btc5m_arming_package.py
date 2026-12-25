@@ -682,6 +682,9 @@ INVENTORY_FIRST_OPTION = "--inventory-first"
 INVENTORY_FIRST_REFUSAL = "INVENTORY_FIRST_PACKAGE_REFUSED"
 INVENTORY_FIRST_RETAIN = 0.5
 PRESEND_REREAD_ENV = "L5_BTC5M_PRESEND_BOOK_REFRESH"
+#: the per-window ceiling on risk-adding orders the mode's package always
+#: carries (the executor never refuses a risk-reducing order with it)
+INVENTORY_FIRST_ORDERS_PER_WINDOW = X.INVENTORY_FIRST_MAX_WINDOW_ORDERS
 #: keys the mode's package may never carry (absent, not merely "OFF")
 INVENTORY_FIRST_ABSENT = (CAMPAIGN_OVERLAP_ENV, X.SIMPLE_RULES_ENV,
                           "L5_BTC5M_WW_PREPAIR_ACCUM", X.WW_OPEN_TAKER_ENV)
@@ -747,6 +750,22 @@ def inventory_first_vars() -> dict:
             PRESEND_REREAD_ENV: "ON"}
 
 
+INVENTORY_FIRST_TOTAL_ENV = "L5_LIVE_AUTH_MAX_SUBMISSIONS"
+INVENTORY_FIRST_WINDOWS_ENV = "L5_LIVE_AUTH_MAX_WINDOWS"
+def inventory_first_order_cap(raw) -> str:
+    """`--orders-per-window` for the mode: absent -> the mode's 4; given ->
+    a whole number 1..4, anything else refused by name."""
+    if raw is None:
+        return str(INVENTORY_FIRST_ORDERS_PER_WINDOW)
+    _raw = str(raw).strip()
+    v = int(_raw) if _raw.isascii() and _raw.isdecimal() else 0
+    if not 1 <= v <= INVENTORY_FIRST_ORDERS_PER_WINDOW:
+        raise SystemExit("%s:--orders-per-window must be 1..%d for this mode"
+                         % (INVENTORY_FIRST_REFUSAL,
+                            INVENTORY_FIRST_ORDERS_PER_WINDOW))
+    return str(v)
+
+
 def inventory_first_failures(arm: dict) -> list:
     """Why a complete arm set is NOT the inventory-first package. Empty for
     a set that does not carry the selector."""
@@ -762,6 +781,19 @@ def inventory_first_failures(arm: dict) -> list:
     for k in sorted(arm):
         if "TAKER" in k and str(arm[k] or "").strip() not in ("", "NO", "OFF"):
             bad.append(("inventory_first", k, "TAKER_VARIABLE_SET"))
+    _cap = X.inventory_first_window_cap(arm)
+    if _cap is None:
+        bad.append(("inventory_first", X.WINDOW_ORDER_CAP_ENV,
+                    "NOT_1_TO_%d" % INVENTORY_FIRST_ORDERS_PER_WINDOW))
+    # COUNT BUDGETS. The completing order's class budget can only strand
+    # inventory: refused when set at all. The flat total is NOT refused:
+    # the 5-minute authorization claim requires it to be configured
+    # (src/l5_live_authorization: BTC5M_SUBMISSION_BUDGET_NOT_SET), it never
+    # refuses a complement (`total_backstop_binds`), and what it can run
+    # out for is a later OPENING, which adds no risk.
+    for k in X.INVENTORY_FIRST_NO_BUDGET:
+        if str(arm.get(k) if arm.get(k) is not None else "").strip():
+            bad.append(("inventory_first", k, "SET"))
     try:
         env_doc = json.loads(arm.get("L5_PERSISTENT_ENVELOPE") or "")
         table = json.loads(arm.get(STAGE.ENV) or "")
@@ -1967,6 +1999,7 @@ def main(argv=None) -> int:
         _ifc = inventory_first_option_conflicts(a)
         if _ifc:
             raise SystemExit(INVENTORY_FIRST_REFUSAL + ":" + ",".join(_ifc))
+        a.orders_per_window = inventory_first_order_cap(a.orders_per_window)
     set_stage(a.stage, a.windows, taker_allowance=not a.inventory_first)
     if a.two_sided_open and a.winwin_phased != "2":
         raise SystemExit("--two-sided-open needs --winwin-phased 2")

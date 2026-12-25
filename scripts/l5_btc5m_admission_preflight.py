@@ -18,10 +18,18 @@ package is admitted only if both sets pass. Without it this script behaves exact
 With L5_BTC5M_INVENTORY_FIRST exactly "ON" in the lane variables, the inventory-first set of
 tests/l5_btc5m_inventory_first_admission is run IN ADDITION (the if_* lines and INVENTORY_FIRST_SCENARIOS).
 The six scenarios still run and still gate on every run's preflight, reservation refusals, post-only orders,
-the campaign cap and c_falling_accumulation; a_open, b_stranded_recovery, d_complement, e_pivot_rebalance and
-f_reaccumulate_after_rebalance are printed as the unchanged classifier judges them and marked NOT GATING for
-this selector, each with the if_* line that replaces it (that module says why). Every if_* figure is a
-SCRIPTED SIMULATION. Without the selector this script behaves exactly as before.
+the campaign cap and each run's worst case within the window-loss limit. Their six capability lines are
+REPLACED for this selector: each is printed with the if_* scenarios that gate in its place and passes only
+when every one of them passes (that module says why; the unchanged classifier's verdict stays in --json and
+gates nothing). The set handed in must also be one the mode accepts for arming (LANE_REFUSED_BY_THE_MODE names
+the first variable it refuses). INVENTORY_FIRST_LANE_SHA256 is the sha256 of the canonical JSON of the lane
+variables simulated plus the judged limits, and INVENTORY_FIRST_LANE_ALL_SHA256 that of every variable handed
+in: quote them beside the commit a PASS is claimed for. Every if_* figure is a SCRIPTED SIMULATION. Without
+the selector this script behaves exactly as before.
+
+LANE_VARS.json is a flat JSON object of variables. With the selector it may also be the package tool's own
+output (its "arm_set" is taken), and --service-vars FILE adds the standing service variables underneath it
+(the package's value wins), so the run is made on the exact set that would be staged.
 
 Exit codes: 0 admitted, 1 not admitted, 2 usage / unreadable input / a limit would be raised.
 """
@@ -43,6 +51,25 @@ SIMPLE_RULES_SELECTOR = "L5_BTC5M_SIMPLE_RULES"
 INVENTORY_FIRST_SELECTOR = "L5_BTC5M_INVENTORY_FIRST"
 
 
+def _load(path, service=None):
+    """`A.load_lane`, except that the package tool's output is read through its "arm_set" and an optional
+    flat file of standing service variables is laid underneath. Refused unless the merged set carries the
+    inventory-first selector: every other lane is read exactly as before."""
+    with open(path) as fh:
+        doc = json.load(fh)
+    packaged = isinstance(doc, dict) and isinstance(doc.get("arm_set"), dict)
+    if not packaged and service is None:
+        return A.load_lane(path)
+    top = doc["arm_set"] if packaged else doc
+    if not isinstance(top, dict):
+        raise ValueError("lane vars must be a JSON object")
+    merged = dict(A.load_lane(service)) if service is not None else {}
+    merged.update({str(k): ("" if v is None else str(v)) for k, v in top.items()})
+    if not merged.get(INVENTORY_FIRST_SELECTOR):
+        raise ValueError("a package document or --service-vars is read only for %s" % INVENTORY_FIRST_SELECTOR)
+    return merged
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="BTC5m admission preflight (offline)")
     ap.add_argument("--require-recovery-fill", action="store_true",
@@ -54,9 +81,11 @@ def main(argv=None) -> int:
     ap.add_argument("--scaled", action="store_true")
     ap.add_argument("--write-proposed")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--service-vars", help="standing service variables (flat JSON), under the lane's own; "
+                                           "only with L5_BTC5M_INVENTORY_FIRST in the merged set")
     a = ap.parse_args(argv)
     try:
-        lane = A.load_lane(a.lane_vars)
+        lane = _load(a.lane_vars, a.service_vars)
         A.D(str(a.conservative_headroom))
     except Exception as exc:                                   # noqa: BLE001
         print("UNREADABLE: %s" % exc, file=sys.stderr)
@@ -94,24 +123,42 @@ def main(argv=None) -> int:
     else:
         print("open_qty=%s campaign_cap=%s conservative_headroom=%s" % (
             rep["open_qty"], rep["campaign_cap_usd"], rep["conservative_headroom_usd"]))
-        _ng = rep.get("inventory_first", {}).get("not_gating", {})
+        _rp = rep.get("inventory_first", {}).get("replaces", {})
         for c, v in rep["capabilities"].items():
-            print("  %-34s %s%s" % (c, v, "  (NOT GATING for this selector: see %s)" % _ng[c]["replaced_by"]
-                                    if c in _ng else ""))
+            if c in _rp:
+                #: REPLACED for this selector: the line gates on the scenarios named, not on the classifier
+                print("  %-34s %s  REPLACED by %s: %s" % (c, _rp[c]["verdict"], "+".join(_rp[c]["replaced_by"]),
+                                                          _rp[c]["why"]))
+            else:
+                print("  %-34s %s" % (c, v))
         for c, v in rep.get("inventory_first", {}).get("capabilities", {}).items():
             ln = rep["inventory_first"]["lines"][c]
             print("  %-34s %s  sends=%s cancels=%s fills=%s payoff=UP:%s,DOWN:%s worst=%s%s [%s]" % (
                 c, v, ln.get("sends"), ln.get("cancels"), ln.get("fills"),
                 (ln.get("payoff") or {}).get("UP"), (ln.get("payoff") or {}).get("DOWN"), ln.get("worst_case"),
-                "".join(" %s=%s" % (k, ln[k]) for k in ("scripted_loss_usd", "settled_per_window",
-                                                        "campaign_stop", "sends_per_window") if k in ln),
+                "".join(" %s=%s" % (k, ln[k]) for k in (
+                    "risk_adding_sends", "peak_exposure_usd", "min_worst_case_usd", "max_one_sided_shares",
+                    "scripted_loss_usd", "peak_held_floor", "settled_per_window", "campaign_stop",
+                    "sends_per_window") if k in ln),
                 ln.get("label")))
         for c, v in rep.get("simple_rules", {}).get("capabilities", {}).items():
             print("  %-34s %s" % (c, v))
         for n, v in rep["reservation_refusals"].items():
             print("  reservation refusals in %-16s %s" % (n, v))
-        print("SIMULATED_STRANDED_RECOVERY_FILL=%s" % (
-            "VERIFIED" if recovery.get("ok") is True else "UNPROVEN"))
+        if "inventory_first" in rep:
+            _ln = rep["inventory_first"].get("lane") or {}
+            print("INVENTORY_FIRST_LANE_SHA256=%s (%s variables simulated + judged limits %s)" % (
+                _ln.get("sha256"), _ln.get("variables"),
+                " ".join("%s=%s" % (k, v) for k, v in sorted((_ln.get("limits") or {}).items()))))
+            print("INVENTORY_FIRST_LANE_ALL_SHA256=%s (%s variables handed in)" % (
+                _ln.get("all_sha256"), _ln.get("all_variables")))
+            #: the taker recovery fill cannot be shown for a mode with no taker; `--require-recovery-fill`
+            #: still fails such a lane
+            print("SIMULATED_STRANDED_RECOVERY_FILL=NOT_APPLICABLE (no taker in this mode; see the lines that "
+                  "replace b_stranded_recovery)")
+        else:
+            print("SIMULATED_STRANDED_RECOVERY_FILL=%s" % (
+                "VERIFIED" if recovery.get("ok") is True else "UNPROVEN"))
         if "simple_rules" in rep:
             sr = rep["simple_rules"]
             print("SIMPLE_RULES_SCENARIOS=%s%s" % ("PASS" if sr["ok"] else "FAIL",

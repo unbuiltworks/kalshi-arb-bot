@@ -131,7 +131,9 @@ def test_the_frozen_limits_are_the_control_packages(capsys):
     a, c = mode["arm_set"], ctl["arm_set"]
     docs = {"L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M", "L5_BTC5M_CAMPAIGN_LOSS_HALT",
             "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN", "L5_BTC5M_ACCUMULATION_DOC_SHA256", STAGE.ENV}
-    assert set(a) - set(c) == {IFE, P.PRESEND_REREAD_ENV}
+    #: owner, 25 Dec: the mode's package always carries the per-window order cap (4)
+    assert set(a) - set(c) == {IFE, P.PRESEND_REREAD_ENV, X.WINDOW_ORDER_CAP_ENV}
+    assert a[X.WINDOW_ORDER_CAP_ENV] == "4"
     assert set(c) - set(a) == {
         "L5_BTC5M_DYNAMIC_ACCUM", "L5_BTC5M_ADAPTIVE_COMPLETION", "L5_BTC5M_AC_LOSS_BUDGET_USD",
         X.WW_OPEN_TAKER_ENV, X.WW_OPEN_TAKER_LOSS_ENV, "L5_BTC5M_WW_OPEN_TAKER_PAIR_CAP",

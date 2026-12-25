@@ -68,6 +68,18 @@ def order_fee(q, fee_per_share, fee_per_order, fee_rate):
     return max(q * fee_per_share, fee_per_order, q * fee_rate)
 
 
+def least_fill_payoff(s, q, px, fee, qty, cost):
+    """The settlement on the BOUGHT side when the order (s, q, px) fills only
+    its smallest quantity and the venue charges the whole reserved commission
+    on that one fill. A whole fill pays that side q*(1-px) - fee, which the
+    whole-fill checks reserve as 0 when positive; the smallest fill pays
+    only Q*(1-px) against the same fee, so it is the worst point of that
+    outcome over every partial fill. The other outcome, and the exposure,
+    per-side and unmatched measures, are worst at the whole fill."""
+    return (WW.payoffs(qty, cost)[s]
+            + min(ZERO, min(q, Q) * (ONE - px) - fee))
+
+
 def _state(qty, cost, fills, cfg, limits, observed_peak):
     p = WW.payoffs(qty, cost)
     floor = min(p.values())
@@ -98,6 +110,10 @@ def _admit(kind, s, q, px, *, qty, cost, floor, threshold, lim, cap,
         return "SUBSET_RISK"
     if min(WW.reserved(qty, cost, [order]).values()) < threshold:
         return "RESERVED_FLOOR"
+    if least_fill_payoff(s, q, px, fee, qty, cost) < threshold:
+        # the threshold is never looser than the window-loss and unmatched
+        # limits (`_state`), so this one comparison covers them as well
+        return "PARTIAL_FILL_FLOOR"
     after = WW.all_fill(qty, cost, [order])
     if kind == IMPROVE:
         if q > qty[opposite] - qty[s] or min(after.values()) <= floor:
@@ -144,6 +160,13 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg,
         return None, {"why": "TIME"}
     if WW.bid_of(WW.UP, book) is None:
         return None, {"why": "BOOK_UNREADABLE"}
+    for s_ in WW.SIDES:
+        # A quote off the cent grid, or one that floors below a cent, is not
+        # a book this policy prices from: no order at all, rather than an
+        # order on the other side alone.
+        b_ = WW.bid_of(s_, book)
+        if b_ is None or WW._cent(b_) != b_ or b_ < Q:
+            return None, {"why": "BOOK_OFF_GRID"}
     if pending:
         return None, {"why": "OTHER_PENDING"}
     if any(not isinstance(v, D) or not v.is_finite() or v < ZERO
@@ -213,12 +236,13 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg,
             q = D(m) * Q
             o_ = (s, q, px, order_fee(q, *fees))
             if (WW.subset_risk(qty, cost, [o_], limits)["ok"]
-                    and min(WW.reserved(qty, cost, [o_]).values()) >= threshold):
+                    and min(WW.reserved(qty, cost, [o_]).values()) >= threshold
+                    and least_fill_payoff(*o_, qty, cost) >= threshold):
                 lo = m
             else:
                 hi = m - 1
         q = D(lo) * Q
-        if q < cfg["min_qty"] or q <= ZERO:
+        if q < WW.venue_min_qty(cfg, book) or q <= ZERO:
             skipped[s] = "SIZE"
             continue
         if kind == START and strict_open and q < want:

@@ -178,6 +178,28 @@ CONFLICTS = [
      "NOT_HONOURED:L5_BTC5M_SAME_CYCLE_REPLACE"),
     ({"L5_BTC5M_MAKER_HYBRID_PARAMS": '{"pair_ceiling": "0.96"}'},
      "NOT_HONOURED:L5_BTC5M_MAKER_HYBRID_PARAMS"),
+    # second review: the cap is required at run time (a whole number 1..4)
+    ({X.WINDOW_ORDER_CAP_ENV: ""}, "WINDOW_ORDER_CAP_NOT_1_TO_4"),
+    ({X.WINDOW_ORDER_CAP_ENV: "5"}, "WINDOW_ORDER_CAP_NOT_1_TO_4"),
+    ({X.WINDOW_ORDER_CAP_ENV: "four"}, "WINDOW_ORDER_CAP_NOT_1_TO_4"),
+    # ... the completing order's count budget may not be set
+    ({"L5_LIVE_AUTH_MAX_COMPLETE": "6"}, "L5_LIVE_AUTH_MAX_COMPLETE_SET"),
+    # ... the three shared-path switches act on exactly "ON" only
+    ({"L5_BTC5M_FIRST_RUNG_FALLBACK": "on"},
+     "NOT_EXACTLY_ON:L5_BTC5M_FIRST_RUNG_FALLBACK"),
+    ({"L5_BTC5M_OPEN_FAST_PAIR": "YES"},
+     "NOT_EXACTLY_ON:L5_BTC5M_OPEN_FAST_PAIR"),
+    ({"L5_BTC5M_OPEN_FAST_HISTORY": "ON"},
+     "OPEN_FAST_HISTORY_WITHOUT_OPEN_FAST_PAIR"),
+    # ... and "0" is a setting of a taker the mode does not have
+    ({"L5_BTC5M_TAKER_MIN_MARGIN": "0"},
+     "NOT_HONOURED:L5_BTC5M_TAKER_MIN_MARGIN"),
+    ({"L5_BTC5M_TAKER_COMPLETION_MAX_USD": "0"},
+     "NOT_HONOURED:L5_BTC5M_TAKER_COMPLETION_MAX_USD"),
+    ({"L5_BTC5M_WW_OPEN_TAKER_WAIT_S": "0"},
+     "NOT_HONOURED:L5_BTC5M_WW_OPEN_TAKER_WAIT_S"),
+    ({"L5_BTC5M_WW_OPEN_TAKER_MOVE_TICKS": "0"},
+     "NOT_HONOURED:L5_BTC5M_WW_OPEN_TAKER_MOVE_TICKS"),
 ]
 
 
@@ -248,9 +270,14 @@ def test_q6_package_controls_the_mode_reads_are_obeyed(tmp_path, monkeypatch):
     assert (doc["clip_qty"], doc["open_qty"], doc["open_qty_strict"]) == (
         "0.30", "0.30", True)
     assert doc["complement_ceiling"] == doc["lot_complement_ceiling"] == "0.95"
-    #: strict: at 0.98 the unmatched limit admits 0.40, not 0.50 -> no order
-    order, tr = unit(book={"bid": ".005", "ask": ".015"}, strict_open=True)
-    assert order is None and tr["skipped"] == {"DOWN": "OPEN_QTY_STRICT"}
+    #: strict: an unmatched limit of 0.20 admits 0.40 at 0.49, not 0.50 ->
+    #: no order (the off-grid book this used to be shown on is no longer
+    #: priced from at all: BOOK_OFF_GRID, below)
+    order, tr = unit(limits=dict(LIMITS, unmatched_usd=D(".2")),
+                     strict_open=True)
+    assert order is None and tr["skipped"] == {
+        "UP": "OPEN_QTY_STRICT", "DOWN": "OPEN_QTY_STRICT"}
+    assert unit(limits=dict(LIMITS, unmatched_usd=D(".2")))[0]["qty"] == D(".40")
     #: the lot ceiling: 0.49 + 0.47 = 0.96 passes 0.98, not 0.95
     late = dict(book={"bid": ".52", "ask": ".53"}, t=220)
     assert unit(HELD, **late)[0]["price"] == D(".47")
@@ -279,8 +306,11 @@ def test_q4a_stale_book_fails_closed(tmp_path, monkeypatch):
     assert {l["ww"] for l in stale} == {"INVENTORY_FIRST_BOOK_STALE"}
     assert all(l["sent"] == 0 and l["vopen"] == 0 for l in stale)
     assert not any(l["skipped"] for l in stale)
-    first = next(l for l in log if l["t"] > 60)
-    assert first["sent"] == 1 and first["kind"] == "START"
+    #: owner, 25 Dec ("require a fresh, stable quote before resubmitting"): nothing on the first fresh book
+    #: after a stale one; the opening goes out on the second consecutive fresh book that agrees with it
+    first, second = [l for l in log if l["t"] > 60][:2]
+    assert first["sent"] == 0 and first["ww"] == "QUOTE_NOT_STABLE"
+    assert second["sent"] == 1 and second["kind"] == "START"
 
 
 def test_q4a_stale_book_must_send_and_keep_nothing(tmp_path, monkeypatch):
@@ -298,7 +328,8 @@ def test_q4a_an_order_resting_when_the_book_goes_stale_is_withdrawn(
     """The opening rests from t=0 on a fresh book. From t=20 to t=40 the
     book is stale, of unknown or unreadable age, or over the pricing bound
     (2.0 s): the order is withdrawn on the first such step, nothing rests
-    or is sent through the interval, and it is sent again once fresh."""
+    or is sent through the interval, and it is sent again once the quote is
+    fresh and stable (the second fresh step)."""
     def aged(t, kw):
         if 20 <= t <= 40 and isinstance(kw.get("book"), dict):
             bk = dict(kw["book"])
@@ -315,16 +346,23 @@ def test_q4a_an_order_resting_when_the_book_goes_stale_is_withdrawn(
     assert before[0]["sent"] == 1 and all(l["vopen"] == 1 for l in before)
     assert all(l["sent"] == 0 and l["vopen"] == 0 for l in during)
     assert {l["ww"] for l in during} == {"INVENTORY_FIRST_BOOK_STALE"}
-    assert next(l for l in log if l["t"] > 40)["sent"] == 1
+    #: re-sent on the second consecutive fresh book that agrees with the first, not on the first
+    assert [l["sent"] for l in log if l["t"] > 40][:2] == [0, 1]
     assert len(sim.venue.sent) == 2
 
 
+@pytest.mark.parametrize("third", ["MOVED", "MISSING"])
 def test_q4a_the_presend_reread_is_required_and_aborts_a_moved_book(
-        tmp_path, monkeypatch):
+        tmp_path, monkeypatch, third):
     """Was (S3): the mode ran without the pre-send re-read. Now a lane
     without it is refused by name (NO_PRESEND_REREAD, in the conflict
     table above), and with it a send is aborted when the re-read is
-    missing, unverified, moved, or would cross."""
+    missing, unverified, moved, or would cross.
+
+    An aborted send leaves an order row, and the window order cap (which
+    the mode now requires, 1 to 4) counts every row: three aborts and the
+    send are the four this window has, so the four kinds of abort are shown
+    over two runs of three."""
     sim = F.Sim(tmp_path, monkeypatch, static, extra_env=ENV)
     assert X.presend_refresh_on()
     fresh = {"ok": True, "bid": D(".49"), "ask": D(".51")}
@@ -333,17 +371,17 @@ def test_q4a_the_presend_reread_is_required_and_aborts_a_moved_book(
     def before(t, kw):
         sim.ex.presend_quote = lambda: box["q"]
         box["q"] = (
-            {"ok": False, "reason": "AUTH_BOOK_STALE"} if t < 10 else
-            dict(fresh, bid=D(".47"), ask=D(".48")) if t < 20 else   # crosses
-            dict(fresh, bid=D(".45")) if t < 30 else                 # moved
-            None if t < 40 else dict(fresh))
+            {"ok": False, "reason": "AUTH_BOOK_STALE"} if t < 5 else
+            dict(fresh, bid=D(".47"), ask=D(".48")) if t < 10 else   # crosses
+            (dict(fresh, bid=D(".45")) if third == "MOVED" else None)
+            if t < 15 else dict(fresh))
     log, _ = run(sim, before=before)
-    held = [l for l in log if l["t"] < 40]
+    held = [l for l in log if l["t"] < 15]
     assert all(l["sent"] == 0 and l["vopen"] == 0 for l in held)
     aborted = [r for r in sim.ex._ledger["orders"].values()
                if r.get("venue_order_id") is None]
-    assert len(aborted) == 8
-    assert next(l for l in log if l["t"] >= 40)["sent"] == 1
+    assert len(aborted) == 3
+    assert next(l for l in log if l["t"] >= 15)["sent"] == 1
     assert len(sim.venue.sent) == 1
 
 
@@ -547,12 +585,12 @@ def test_q4g_no_completion_above_the_locked_ceiling():
 
 def test_q4_start_has_no_price_band():
     """N2. The opening takes whichever side is cheaper, at any price: a
-    0.02 lottery leg, or 0.40 shares at 0.98 when the other is off-grid."""
+    0.02 lottery leg. Was also: 0.40 shares at 0.98 when the other side is
+    off the cent grid; such a book now gives no order at all."""
     order, _ = unit(book={"bid": ".02", "ask": ".04"})
     assert (order["kind"], order["side"], order["price"]) == ("START", "UP", D(".02"))
-    order, _ = unit(book={"bid": ".005", "ask": ".015"})
-    assert (order["kind"], order["side"], order["price"], order["qty"]) == (
-        "START", "DOWN", D(".98"), D(".40"))
+    order, tr = unit(book={"bid": ".005", "ask": ".015"})
+    assert order is None and tr["why"] == "BOOK_OFF_GRID"
 
 
 # ================================================================ Q4 (e,f)
@@ -701,7 +739,7 @@ def test_q5_static_book_keeps_its_order(tmp_path, monkeypatch):
     assert len(sim.venue.sent) <= 4
 
 
-@pytest.mark.parametrize("ticks, sends", [("", 9), ("1", 6), ("2", 5)])
+@pytest.mark.parametrize("ticks, sends", [("", 4), ("1", 4), ("2", 4)])
 def test_q5_moving_bid_repricing_is_bounded_by_the_existing_band(
         tmp_path, monkeypatch, ticks, sends):
     """Was (S1b): pegged to a bid that moves a tick a step, 9 sent and 9
@@ -710,7 +748,12 @@ def test_q5_moving_bid_repricing_is_bounded_by_the_existing_band(
     re-price). With the package's existing L5_BTC5M_KEEP_VALID_RESTING the
     order is kept while the bid is within that many ticks: 6 sends at 1
     tick (the frozen package's value), 5 at 2. The market runs away from a
-    maker bid on this path: nothing fills, the window ends flat."""
+    maker bid on this path: nothing fills, the window ends flat.
+
+    Those three figures were measured on a lane without the window order
+    cap. The mode no longer runs without one (1 to 4), and every re-priced
+    opening is an order row the cap counts: 4 sends on each, the rest
+    refused WINDOW_ORDER_CAP; the band still keeps the order (below)."""
     sim = F.Sim(tmp_path, monkeypatch, F.one_way, extra_env=dict(
         ENV, L5_BTC5M_KEEP_VALID_RESTING=ticks))
     log, _ = run(sim)

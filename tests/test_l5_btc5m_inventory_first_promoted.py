@@ -126,6 +126,7 @@ def _runtime_env(**over):
     env = RT.base_env(**{k: v for k, v in _full().items()
                          if k in (IF.ENV, "L5_BTC5M_WINWIN_SEED", WW.PARAMS_ENV,
                                   "L5_BTC5M_PRESEND_BOOK_REFRESH", LANE.ENVELOPE,
+                                  X.WINDOW_ORDER_CAP_ENV,
                                   "L5_BTC5M_TAKER_COMPLETION")})
     env.update(over)
     return env
@@ -254,7 +255,9 @@ def test_the_conflict_and_stale_branches_refresh_the_halt_and_save(tmp_path, mon
     for t in (10.0, 40.0):
         mine = calls[box[t]:box[t + 5.0]]
         assert "halt" in mine and "save" in mine and mine.index("halt") < len(mine) - mine[::-1].index("save") - 1
-    assert by[20.0]["sent"] == 1 and by[50.0]["sent"] == 1
+    #: after the stale book the order goes out on the second consecutive fresh book (fresh AND stable)
+    assert by[20.0]["sent"] == 1 and (by[50.0]["sent"], by[50.0]["ww"]) == (0, "QUOTE_NOT_STABLE")
+    assert by[55.0]["sent"] == 1
 
 
 def test_every_intent_is_post_only_also_when_the_venue_rejects_them(tmp_path, monkeypatch):
@@ -264,12 +267,12 @@ def test_every_intent_is_post_only_also_when_the_venue_rejects_them(tmp_path, mo
     def rejecting(intent):
         r = submit(intent)
         n["k"] += 1
-        if n["k"] <= 6:
+        if n["k"] <= 2:
             sim.venue.retired.add(str(r["order_id"]))        # scripted: killed unfilled
         return r
     sim.venue.submit = rejecting
     log, _ = M.run(sim)
-    assert n["k"] > 6 and all(i["post_only"] is True for i in sim.venue.sent)
+    assert n["k"] > 2 and all(i["post_only"] is True for i in sim.venue.sent)
     assert max(l["vopen"] for l in log) <= 1
     assert all(l["sent"] <= 1 for l in log)
 
@@ -280,7 +283,8 @@ def test_the_admission_criteria_are_the_modules_own_numbers():
     assert IFA.CEILING_MAX == WW.COMPLETION_CAP_MAX
     assert IFA.RETAIN_MIN == WW.DEFAULTS["retain_frac"] == D("0.5")
     assert IFA.LATE_FROM_S == float(WW.DEFAULTS["late_from_s"])
-    assert set(IFA.NOT_GATING) <= set(A.CAPS) and "c_falling_accumulation" not in IFA.NOT_GATING
+    #: owner, 25 Dec: every standard capability line is replaced by gating scenarios of the mode's set
+    assert set(IFA.NOT_GATING) == set(IFA.REPLACES) == set(A.CAPS)
 
 
 def _lane_file(tmp_path, arm, name="lane.json"):
@@ -304,22 +308,33 @@ def test_admission_selects_the_set_only_for_the_selector_and_admits_the_mode_pac
     assert rc == 0, text
     assert lines[-1] == "ADMISSION_PREFLIGHT=PASS" and "INVENTORY_FIRST_SCENARIOS=PASS" in lines
     mine = [l.split() for l in lines if l.strip().startswith("if_")]
-    assert [m[0] for m in mine] == [
+    #: owner, 25 Dec: the set grew by the scenarios that replace the inapplicable standard lines
+    #: second review: every category that can open on either side has a DOWN-opened mirror, and more
+    names = [m[0] for m in mine]
+    assert [n for n in names if n in (
         "if_a_single_maker_start", "if_b_complement_nonnegative", "if_c_cheap_same_side",
         "if_d_late_risk_reduction", "if_e_stale_book", "if_f_cutoff", "if_g_one_way",
-        "if_h_retention", "if_i_no_taker_intent", "if_j_restart", "if_k_partial_fill",
-        "if_l_three_windows"]
+        "if_h_retention", "if_i_no_taker_intent", "if_j_restart", "if_k_partial_fill")] == [
+        "if_a_single_maker_start", "if_b_complement_nonnegative", "if_c_cheap_same_side",
+        "if_d_late_risk_reduction", "if_e_stale_book", "if_f_cutoff", "if_g_one_way",
+        "if_h_retention", "if_i_no_taker_intent", "if_j_restart", "if_k_partial_fill"]
+    assert mine[-1][0] == "if_l_three_windows" and len(mine) == 43 == len(set(names))
+    assert len([n for n in names if n.endswith("_down") and "_from_down" not in n]) == 11
+    assert len([l for l in lines if l.startswith("INVENTORY_FIRST_LANE_SHA256=")]) == 1
     assert all(m[1] == "PASS" for m in mine)
     assert all(l.rstrip().endswith("[SCRIPTED SIMULATION]") for l in lines
                if l.strip().startswith("if_"))
     six = {l.split()[0]: l for l in lines if l.split() and l.split()[0] in A.CAPS}
     assert set(six) == set(A.CAPS)
-    assert {c for c, l in six.items() if "NOT GATING" in l} == set(IFA.NOT_GATING)
-    assert six["c_falling_accumulation"].split()[1] == "PASS"
-    one_way = next(l for l in lines if l.strip().startswith("if_g_one_way"))
+    #: was: five lines printed FAIL "(NOT GATING ...)". Now each is REPLACED by gating scenarios and
+    #: carries their verdict
+    assert not [l for l in lines if "NOT GATING" in l]
+    assert {c for c, l in six.items() if "REPLACED by if_" in l} == set(IFA.REPLACES) == set(IFA.NOT_GATING)
+    assert all(l.split()[1] == "PASS" for l in six.values())
+    one_way = next(l for l in lines if l.split() and l.split()[0] == "if_g_one_way")
     assert "scripted_loss_usd=0.3995" in one_way          # inside the 0.40 unmatched limit
     three = next(l for l in lines if l.strip().startswith("if_l_three_windows"))
-    assert "campaign_stop=0.50" in three and "settled_per_window=['-0.3850', '0', '0']" in three
+    assert "campaign_stop=0.50" in three and "settled_per_window=['-0.3850', '-0.0500', '-0.0500']" in three
 
 
 def test_admission_refuses_a_lane_the_mode_refuses(tmp_path, capsys):
