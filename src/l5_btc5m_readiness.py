@@ -182,6 +182,11 @@ def _gates(market: str, now: dt.datetime, *, executor: Any,
     # Check the effective environment, including settings inherited at boot.
     for key in X.blocked_open_experiments(e):
         rows.append(_row("open_experiment", False, key, X.EXPERIMENT_REFUSAL + ":" + key))
+    # INVENTORY FIRST PROMOTION: an exact-value selector, refused by name on
+    # any other value and on every configuration it cannot run under.
+    _iff = X.inventory_first_fault(e, arming=True)
+    if _iff:
+        rows.append(_row("inventory_first", False, X.INVENTORY_FIRST_ENV, _iff))
     # 1. deploy pause
     pause = (e.get(AUTH.SUBMIT_PAUSE_ENV) or "").strip()
     rows.append(_row("submit_pause", not pause, AUTH.SUBMIT_PAUSE_ENV,

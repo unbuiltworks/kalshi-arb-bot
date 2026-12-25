@@ -117,8 +117,10 @@ OVERLAP_NOTE = (
     % CAMPAIGN_OVERLAP_ENV)
 
 
-def small_stage_table(windows) -> dict:
-    """The small stage's table for `windows` (1..SMALL_STAGE_MAX_WINDOWS)."""
+def small_stage_table(windows, taker_allowance=True) -> dict:
+    """The small stage's table for `windows` (1..SMALL_STAGE_MAX_WINDOWS).
+    `taker_allowance=False` (the inventory-first package only): the same
+    limits WITHOUT the two taker-allowance keys."""
     try:
         n = int(windows)
     except (TypeError, ValueError):
@@ -132,6 +134,9 @@ def small_stage_table(windows) -> dict:
                          % (SMALL_STAGE, SMALL_STAGE_MAX_WINDOWS))
     table = dict(SMALL_STAGE_LIMITS, stage="%sx%d" % (SMALL_STAGE, n),
                  windows=str(n))
+    if not taker_allowance:
+        for k in STAGE.ALLOWANCE_KEYS:
+            table.pop(k)
     if STAGE.parse(table) is None:
         raise SystemExit("SMALL_STAGE_TABLE_REFUSED_BY_STAGE_PARSER")
     return table
@@ -144,11 +149,13 @@ def small_stage_selected() -> bool:
     if st is None or str(st.get("windows")) not in tuple(
             str(i) for i in range(1, SMALL_STAGE_MAX_WINDOWS + 1)):
         return False
-    return dict(st) == dict(SMALL_STAGE_LIMITS, windows=str(st["windows"]),
-                            stage="%sx%s" % (SMALL_STAGE, st["windows"]))
+    full = dict(SMALL_STAGE_LIMITS, windows=str(st["windows"]),
+                stage="%sx%s" % (SMALL_STAGE, st["windows"]))
+    return dict(st) in (full, {k: v for k, v in full.items()
+                               if k not in STAGE.ALLOWANCE_KEYS})
 
 
-def set_stage(stage, windows=None) -> None:
+def set_stage(stage, windows=None, taker_allowance=True) -> None:
     """Select a stage (a key of STAGE.STAGES, the small stage with its
     window count, or None for today's ceilings)."""
     global STAGE_TABLE
@@ -156,7 +163,7 @@ def set_stage(stage, windows=None) -> None:
         STAGE_TABLE = None
         return
     if str(stage) == SMALL_STAGE:
-        STAGE_TABLE = small_stage_table(windows)
+        STAGE_TABLE = small_stage_table(windows, taker_allowance)
         return
     if str(stage) not in STAGE.STAGES:
         raise SystemExit("--stage is one of %s" % "/".join(STAGE.STAGES))
@@ -173,7 +180,7 @@ def _ceil(name: str, default: str) -> str:
             "daily_loss": STAGE_TABLE["daily_loss_usd"],
             "unmatched": STAGE_TABLE["unmatched_usd"],
             "side": STAGE_TABLE["side_usd"],
-            "taker_allowance": STAGE_TABLE["taker_allowance_usd"]}[name]
+            "taker_allowance": STAGE_TABLE.get("taker_allowance_usd")}[name]
 #: consecutive-loss stop (X.CONSEC_STOP_*): K and the per-window loss
 STOP_K_RANGE = (2, 6)
 TAKER_ALLOWED = True
@@ -663,9 +670,132 @@ CLOSEOUT_VARS = {"L5_BTC5M_LIVE": "", "PMUS_Q1_ARM": "",
                  "L5_SHADOW_ONLY": "1", "L5_SUBMIT_PAUSE": "1"}
 
 
+#: ---------------------------------------------------------------------
+#: INVENTORY FIRST (`--inventory-first`, default absent: nothing below is
+#: reached and every other package is built exactly as before).
+#: The narrowest package for the maker-only inventory-first mode: the
+#: small stage (0.50 x 1..3, explicit window list) with the SAME limits,
+#: the selector ON, no two-sided opening, no taker of any kind (envelope
+#: taker_allowed false, no allowance in the stage table, no taker
+#: variable), accumulation ON, retention stated at 0.5.
+INVENTORY_FIRST_OPTION = "--inventory-first"
+INVENTORY_FIRST_REFUSAL = "INVENTORY_FIRST_PACKAGE_REFUSED"
+INVENTORY_FIRST_RETAIN = 0.5
+PRESEND_REREAD_ENV = "L5_BTC5M_PRESEND_BOOK_REFRESH"
+#: keys the mode's package may never carry (absent, not merely "OFF")
+INVENTORY_FIRST_ABSENT = (CAMPAIGN_OVERLAP_ENV, X.SIMPLE_RULES_ENV,
+                          "L5_BTC5M_WW_PREPAIR_ACCUM", X.WW_OPEN_TAKER_ENV)
+
+
+def inventory_first_option_conflicts(a) -> list:
+    """Names of the options that contradict `--inventory-first` (what it
+    needs and is missing, then what it excludes and was given)."""
+    g = lambda k: getattr(a, k, None)                        # noqa: E731
+    need = [("NEEDS:--stage %s" % SMALL_STAGE, g("stage") == SMALL_STAGE),
+            ("NEEDS:--window-starts", g("window_starts") is not None),
+            ("NEEDS:--maker-only", bool(g("maker_only"))),
+            ("NEEDS:--accumulation-all", bool(g("accumulation_all")))]
+    given = [("--two-sided-open", g("two_sided_open")),
+             ("--winwin-phased", g("winwin_phased") is not None),
+             ("--ww-open-taker-pair-cap",
+              g("ww_open_taker_pair_cap") is not None),
+             ("--ww-open-taker-max-loss-usd",
+              g("ww_open_taker_max_loss_usd") is not None),
+             ("--ww-open-taker-wait-s", g("ww_open_taker_wait_s") is not None),
+             ("--ww-open-taker-move-ticks",
+              g("ww_open_taker_move_ticks") is not None),
+             ("--ww-completion-payoff", g("ww_completion_payoff")),
+             ("--selective-taker", g("selective_taker")),
+             ("--taker-open-pair-cap", g("taker_open_pair_cap") is not None),
+             ("--taker-open-max-loss-usd",
+              g("taker_open_max_loss_usd") is not None),
+             ("--taker-open-h2", g("taker_open_h2")),
+             ("--maker-hybrid", g("maker_hybrid")),
+             ("--mh-ladder-mode", g("mh_ladder_mode")),
+             ("--mh-fallback", g("mh_fallback")),
+             ("--mh-completion", g("mh_completion")),
+             ("--mh-taker-pair-last-resort", g("mh_taker_pair_last_resort")),
+             ("--mh-ld-max-adds", g("mh_ld_max_adds") is not None),
+             ("--hybrid", g("hybrid")),
+             ("--profit-accum", g("profit_accum")),
+             ("--profit-abc", g("profit_abc")),
+             ("--profit-lock-retain", g("profit_lock_retain") is not None),
+             ("--adaptive-completion", g("adaptive_completion")),
+             ("--ac-budget-usd", g("ac_budget_usd") is not None),
+             ("--dynamic-accum", g("dynamic_accum")),
+             ("--dynamic-valuation", g("dynamic_valuation")),
+             ("--accum-selection", g("accum_selection")),
+             ("--accumulation", g("accumulation")
+              and not g("accumulation_all")),
+             ("--window-loss-usd-s1", g("window_loss_usd_s1") is not None),
+             ("--short-maker-review", g("short_maker_review"))]
+    return [n for n, ok in need if not ok] + [n for n, on in given if on]
+
+
+def inventory_first_vars() -> dict:
+    """The mode's own variables (the stage must be selected first)."""
+    if STAGE_TABLE is None or not small_stage_selected() \
+            or any(k in STAGE_TABLE for k in STAGE.ALLOWANCE_KEYS):
+        raise SystemExit(INVENTORY_FIRST_REFUSAL
+                         + ":NEEDS:--stage %s without a taker allowance"
+                         % SMALL_STAGE)
+    params = {"phased": 2, "retain_frac": INVENTORY_FIRST_RETAIN,
+              "max_imbalance_shares": STAGE_TABLE["contracts"]}
+    return {X.INVENTORY_FIRST_ENV: "ON",
+            "L5_BTC5M_WINWIN_SEED": "ON",
+            "L5_BTC5M_WINWIN_SEED_PARAMS": json.dumps(params, sort_keys=True),
+            PRESEND_REREAD_ENV: "ON"}
+
+
+def inventory_first_failures(arm: dict) -> list:
+    """Why a complete arm set is NOT the inventory-first package. Empty for
+    a set that does not carry the selector."""
+    if not str(arm.get(X.INVENTORY_FIRST_ENV) or ""):
+        return []
+    bad = []
+    fault = X.inventory_first_fault(arm, arming=True)
+    if fault:
+        bad.append(("inventory_first", X.INVENTORY_FIRST_ENV, fault))
+    for k in INVENTORY_FIRST_ABSENT:
+        if k in arm:
+            bad.append(("inventory_first", k, "PRESENT_IN_PACKAGE"))
+    for k in sorted(arm):
+        if "TAKER" in k and str(arm[k] or "").strip() not in ("", "NO", "OFF"):
+            bad.append(("inventory_first", k, "TAKER_VARIABLE_SET"))
+    try:
+        env_doc = json.loads(arm.get("L5_PERSISTENT_ENVELOPE") or "")
+        table = json.loads(arm.get(STAGE.ENV) or "")
+        cfg = json.loads(arm.get("L5_BTC5M_WINWIN_SEED_PARAMS") or "")
+    except ValueError:
+        return bad + [("inventory_first", "documents", "UNREADABLE")]
+    if env_doc.get("taker_allowed") is not False:
+        bad.append(("inventory_first", "L5_PERSISTENT_ENVELOPE",
+                    "TAKER_ALLOWED_NOT_FALSE"))
+    if any(k in table for k in STAGE.ALLOWANCE_KEYS):
+        bad.append(("inventory_first", STAGE.ENV, "TAKER_ALLOWANCE_IN_STAGE"))
+    if cfg.get("two_sided_open"):
+        bad.append(("inventory_first", "L5_BTC5M_WINWIN_SEED_PARAMS",
+                    "TWO_SIDED_OPEN"))
+    if not D(str(cfg.get("retain_frac", "0"))) >= D("0.5"):
+        bad.append(("inventory_first", "L5_BTC5M_WINWIN_SEED_PARAMS",
+                    "RETENTION_BELOW_HALF"))
+    if arm.get("L5_BTC5M_ACCUMULATION") != "ALL":
+        bad.append(("inventory_first", "L5_BTC5M_ACCUMULATION", "NOT_ON"))
+    return bad
+
+
 def arm_set(pkg: dict, also: dict) -> dict:
     """ONE complete arm variable set: the package, its mode variables, the
     executor arm, the lock release and the PMUS arm reference."""
+    # INVENTORY FIRST PROMOTION: a set that carries the selector is
+    # refused by the name of its conflict (checked on the merged set,
+    # before the research-only list, so the reason names THIS mode).
+    _merged = dict(pkg)
+    _merged.update(also)
+    if str(_merged.get(X.INVENTORY_FIRST_ENV) or ""):
+        fault = X.inventory_first_fault(_merged, arming=True)
+        if fault:
+            raise ValueError(fault)
     # Neither input may introduce or mask an experimental setting.
     for source in (pkg, also):
         blocked = X.blocked_open_experiments(source)
@@ -1407,6 +1537,11 @@ def stage_failures(pkg: dict) -> list:
     # validate() always calls this check, including for unstaged sets.
     bad = [("open_experiment", key, X.EXPERIMENT_REFUSAL)
            for key in X.blocked_open_experiments(pkg)]
+    # INVENTORY FIRST PROMOTION: named refusal of a conflicting set
+    _iff = (X.inventory_first_fault(pkg)
+            if str(pkg.get(X.INVENTORY_FIRST_ENV) or "") else None)
+    if _iff:
+        bad.append(("inventory_first", X.INVENTORY_FIRST_ENV, _iff))
     docs = {k: json.loads(pkg[k]) for k in STAGE.AUTHORIZING_DOCS}
     if STAGE_TABLE is None:
         if pkg.get(STAGE.ENV) is not None:
@@ -1466,7 +1601,10 @@ def stage_failures(pkg: dict) -> list:
             bad.append(("stage", k, "%s != stage %s" % (got, exp)))
     if pkg.get("L5_BTC5M_OPEN_QTY_STRICT") != "ON":
         bad.append(("stage", "L5_BTC5M_OPEN_QTY_STRICT", "NOT_ON"))
-    if pkg.get(X.WW_OPEN_TAKER_ENV) == "ON" and D(str(pkg.get(X.WW_OPEN_TAKER_LOSS_ENV))) \
+    if pkg.get(X.WW_OPEN_TAKER_ENV) == "ON" and "taker_allowance_usd" not in st:
+        #: a stage table that states no taker allowance (the inventory-first package) grants none
+        bad.append(("stage", X.WW_OPEN_TAKER_LOSS_ENV, "NO_TAKER_ALLOWANCE_IN_STAGE"))
+    elif pkg.get(X.WW_OPEN_TAKER_ENV) == "ON" and D(str(pkg.get(X.WW_OPEN_TAKER_LOSS_ENV))) \
             != D(st["taker_allowance_usd"]):
         bad.append(("stage", X.WW_OPEN_TAKER_LOSS_ENV, "NOT_THE_STAGE_ALLOWANCE"))
     if pkg.get("L5_BTC5M_WINWIN_SEED") == "ON":
@@ -1475,7 +1613,7 @@ def stage_failures(pkg: dict) -> list:
                           _WWS.OPEN_QTY_ENV: pkg.get(_WWS.OPEN_QTY_ENV) or ""})
         if not isinstance(_c, dict) or D(str(_c.get("max_imbalance_shares"))) < D(st["contracts"]):
             bad.append(("stage", "L5_BTC5M_WINWIN_SEED_PARAMS", "MAX_IMBALANCE_BELOW_STAGE_CONTRACTS"))
-    if X.blocked_open_experiments(pkg):
+    if X.blocked_open_experiments(pkg) or _iff:
         return bad  # never construct an arm set from rejected inputs
     arm = arm_set(pkg, {})
     if D(arm["L5_BTC5M_STRADDLE_MAX_SIDE_USD"]) != D(st["side_usd"]):
@@ -1518,16 +1656,18 @@ def approval_summary(pkg: dict) -> list:
         % wc["in_flight_cancel_race_gross_usd"],
         "  (a cancel race above the stated unmatched / window loss limit is REFUSED by the whole-set "
         "risk check; the stated limits bind)",
-        "Taker recovery allowance: %s USD per window (= %s USD per contract x %s), a DOLLAR cap that "
-        "binds; per-contract bound %s USD (L5_BTC5M_OPEN_TAKER_MAX_LOSS_PER_CONTRACT or the stage)"
-        % (st["taker_allowance_usd"], st["taker_allowance_per_contract_usd"], st["contracts"],
-           st["taker_allowance_per_contract_usd"]),
+        ("Taker recovery allowance: %s USD per window (= %s USD per contract x %s), a DOLLAR cap that "
+         "binds; per-contract bound %s USD (L5_BTC5M_OPEN_TAKER_MAX_LOSS_PER_CONTRACT or the stage)"
+         % (st["taker_allowance_usd"], st["taker_allowance_per_contract_usd"], st["contracts"],
+            st["taker_allowance_per_contract_usd"]))
+        if "taker_allowance_usd" in st else
+        "Taker recovery allowance: NONE (the stage table states no taker allowance; maker-only)",
         "  recovery grant in THIS package: %s" % (
             "ON (L5_BTC5M_WW_OPEN_TAKER_RECOVERY, allowance %s)" % pkg.get(X.WW_OPEN_TAKER_LOSS_ENV)
             if pkg.get(X.WW_OPEN_TAKER_ENV) == "ON" else
             "NOT GRANTED (envelope taker_allowed=%s; maker completion only)" % env_doc["taker_allowed"]),
     ]
-    for pair in ("1.00", "1.02", "1.08"):
+    for pair in ("1.00", "1.02", "1.08") if "taker_allowance_usd" in st else ():
         need = TO.allowance_needed(q, STAGE.REF_P_HI, D(pair) - STAGE.REF_P_HI)
         fee = TO.recovery_fee(q, D(pair) - STAGE.REF_P_HI)
         lines.append("  whole-leg recovery at pair %s: fee %s, allowance needed %s -> %s"
@@ -1787,6 +1927,12 @@ def main(argv=None) -> int:
                          "to L5_BTC5M_WINWIN_SEED_PARAMS (default off)")
     ap.add_argument("--short-maker-review", action="store_true",
                     help="offline validation only, never emits arming variables")
+    ap.add_argument(INVENTORY_FIRST_OPTION, action="store_true",
+                    help="the maker-only inventory-first package: needs "
+                         "--stage %s, --window-starts, --maker-only and "
+                         "--accumulation-all; excludes the two-sided "
+                         "opening and every taker / other-mode option "
+                         "(refused by name)" % SMALL_STAGE)
     a = ap.parse_args(argv)
     #: EXPLICIT WINDOW LIST. Absent: --t0 and --windows exactly as before.
     def _issued():
@@ -1817,7 +1963,11 @@ def main(argv=None) -> int:
             or a.mh_taker_pair_last_resort or a.taker_open_pair_cap is not None
             or a.maker_hybrid or a.mh_fallback or a.mh_completion or a.taker_open_h2):
         raise SystemExit("short review requires exactly three maker-only windows")
-    set_stage(a.stage, a.windows)
+    if a.inventory_first:
+        _ifc = inventory_first_option_conflicts(a)
+        if _ifc:
+            raise SystemExit(INVENTORY_FIRST_REFUSAL + ":" + ",".join(_ifc))
+    set_stage(a.stage, a.windows, taker_allowance=not a.inventory_first)
     if a.two_sided_open and a.winwin_phased != "2":
         raise SystemExit("--two-sided-open needs --winwin-phased 2")
     _ww_vars = winwin_phased_vars(a.winwin_phased is not None,
@@ -1834,6 +1984,8 @@ def main(argv=None) -> int:
                                       a.profit_accum_upside_spend))
     _pl_vars.update(_abc_vars)
     _pl_vars.update(_ww_vars)
+    if a.inventory_first:
+        _pl_vars.update(inventory_first_vars())
     if a.accumulation_all:
         if a.accumulation:
             raise SystemExit("--accumulation and --accumulation-all are "
@@ -1919,6 +2071,13 @@ def main(argv=None) -> int:
     if a.live_max_windows not in (None, "unset"):
         bad += window_count_failures(pkg, a.windows,
                                      live_env_max_windows=a.live_max_windows)
+    _arm = arm_set(pkg, {
+        "L5_BTC5M_CAMPAIGN": "ON",
+        **({"L5_BTC5M_ACCUMULATION": "ALL" if a.accumulation_all
+            else "ALTERNATE"} if a.accumulation else {}),
+        **_pl_vars})
+    if a.inventory_first:
+        bad += inventory_first_failures(_arm)
     out_doc = {
         "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
         **({"window_starts_utc": [_z(t) for t in listed],
@@ -1951,11 +2110,14 @@ def main(argv=None) -> int:
             "note": ("generated offline; arms nothing. Owner approval for "
                      "an exact SHA is required before any value is set."),
         },
-        "arm_set": arm_set(pkg, {
-            "L5_BTC5M_CAMPAIGN": "ON",
-            **({"L5_BTC5M_ACCUMULATION": "ALL" if a.accumulation_all
-                else "ALTERNATE"} if a.accumulation else {}),
-            **_pl_vars}),
+        "arm_set": _arm,
+        **({"inventory_first": {
+            "effective": X.inventory_first_doc(_arm),
+            "note": ("maker-only; the lane refuses at readiness, BY NAME, "
+                     "any other-mode control still set on the service "
+                     "(see `effective.not_honoured`): this tool reads no "
+                     "service. Arming needs the owner's approval for an "
+                     "exact SHA.")}} if a.inventory_first else {}),
         "closeout_set": closeout_set(),
         "validation": {"ok": not bad, "failures": bad},
     }

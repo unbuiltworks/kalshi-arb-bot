@@ -1,14 +1,12 @@
 """Offline only. Confirmed quantities and all-in costs, no pair state."""
 from decimal import Decimal as D
-import json
-
 import pytest
 
 from src import l5_btc5m_inventory_first as IF
 from src import l5_btc5m_winwin_seed as WW
 from src import l5_btc5m_execution as X
 from tests import test_l5_btc5m_winwin_live_fix2 as F
-from tests.l5_btc5m_research_session import research_session  # noqa: F401
+from tests import l5_btc5m_inventory_first_lane as LANE
 
 LIMITS = dict(unmatched_usd=D(".4"), window_loss_usd=D(".5"),
               exposure_usd=D("1"), side_usd=D(".5"))
@@ -63,16 +61,22 @@ def test_wait_pending_and_late_and_invalid_book():
                    t=220, book={"bid": ".09", "ask": ".10"})[0] is None
 
 
-def test_research_admission_block():
-    assert IF.ENV in X.blocked_open_experiments({IF.ENV: "ON"})
-    assert IF.ENV not in X.blocked_open_experiments({IF.ENV: "OFF"})
+def test_promoted_selector_is_exact_value_and_refuses_by_name():
+    # was test_research_admission_block (research-only refusal of "ON")
+    assert X.blocked_open_experiments({IF.ENV: "ON"}) == ()
+    assert X.inventory_first_fault({}) is None
+    assert X.inventory_first_fault({IF.ENV: "OFF"}) == \
+        "INVENTORY_FIRST_INVALID:VALUE_NOT_EXACTLY_ON"
+    assert X.inventory_first_fault({IF.ENV: "ON"}).startswith(
+        "INVENTORY_FIRST_INVALID:")
 
 
 @pytest.mark.parametrize("path", [F.oscillating, F.one_way])
 def test_executor_scripted_window(tmp_path, monkeypatch, path):
-    sim = F.Sim(tmp_path, monkeypatch, path, extra_env={
-        IF.ENV: "ON", WW.PARAMS_ENV: json.dumps({"phased": 2, "swing": .05}),
-        "L5_BTC5M_STRADDLE_MAX_SIDE_USD": ".5"})
+    # the maker-only lane the promoted mode requires (pre-send re-read,
+    # no taker grant); same seed parameters and side cap as before
+    sim = F.Sim(tmp_path, monkeypatch, path, extra_env=LANE.env(
+        L5_BTC5M_STRADDLE_MAX_SIDE_USD=".5"))
     step = sim.ex.step
     counts = []
     def observed_step(**kw):

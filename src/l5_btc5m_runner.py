@@ -414,13 +414,18 @@ def execution_resolution_doc(env: Optional[Mapping[str, str]] = None
     e = os.environ if env is None else env
     if not any((e.get(k) or "").strip() for k in (
             X.RACED_FILL_RECOVERY_ENV, X.OPEN_ROOM_SHRINK_ENV,
-            _WS.PROGRESSIVE_OPEN_ENV, *X.OPEN_EXPERIMENTS)):
+            _WS.PROGRESSIVE_OPEN_ENV, *X.OPEN_EXPERIMENTS,
+            X.INVENTORY_FIRST_ENV)):
         return {}
     try:
         pg = _WS.progressive_stages(e)
         er = _MHM.early_recovery_cfg(e)
         return {"execution_resolved": {
             **{key: e.get(key) == "ON" for key in X.OPEN_EXPERIMENTS if key in e},
+            # INVENTORY FIRST PROMOTION: the selector and what it resolves
+            **({X.INVENTORY_FIRST_ENV: X.inventory_first_on(e),
+                "inventory_first": X.inventory_first_doc(e)}
+               if X.INVENTORY_FIRST_ENV in e else {}),
             "raced_fill_recovery": X.raced_fill_recovery_on(e),
             "open_room_shrink": X.open_room_shrink_on(e),
             "progressive_open": (None if pg is None else "INVALID"
@@ -4178,6 +4183,10 @@ def arm_through_boundary(session: "Session") -> Dict[str, Any]:
     blocked = X.blocked_open_experiments(os.environ)
     if blocked:
         raise AUTH.ArmingRefusal(X.EXPERIMENT_REFUSAL, {"keys": list(blocked)})
+    # INVENTORY FIRST PROMOTION: the selector's own named refusal.
+    _iff = X.inventory_first_fault(os.environ, arming=True)
+    if _iff:
+        raise AUTH.ArmingRefusal(X.INVENTORY_FIRST_INVALID, {"fault": _iff})
     market = session.market
     h = session.halt_fn()
     scope = session.approved_scope()
@@ -8168,7 +8177,7 @@ class Session:
                     #: COMPLETION REPRICE decision (logging only; absent
                     #: unless the two-sided Win-Win set step wrote them)
                     **({"inventory_first": _sle_plain(rep.get("winwin"))}
-                       if os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON"
+                       if X.inventory_first_on()
                        and isinstance(rep.get("winwin"), Mapping) else {}),
                     **winwin_set_step_fields(rep),
                     **winwin_dyn_step_fields(rep),
@@ -9268,6 +9277,16 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     if _blocked and not _prearm_refused:
         emit("L5_BTC5M_NOT_ARMED", {
             "reason": X.EXPERIMENT_REFUSAL, "keys": list(_blocked),
+            "latch_written": False, "resident": resident_when_disarmed()})
+        if not resident_when_disarmed():
+            return 0
+        _prearm_refused = True
+    # INVENTORY FIRST PROMOTION: nor with the selector in a configuration
+    # it refuses.
+    _iff = X.inventory_first_fault(os.environ, arming=True)
+    if _iff and not _prearm_refused:
+        emit("L5_BTC5M_NOT_ARMED", {
+            "reason": X.INVENTORY_FIRST_INVALID, "fault": _iff,
             "latch_written": False, "resident": resident_when_disarmed()})
         if not resident_when_disarmed():
             return 0

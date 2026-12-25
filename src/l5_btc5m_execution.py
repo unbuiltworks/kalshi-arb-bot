@@ -3766,9 +3766,169 @@ OPEN_EXPERIMENTS = (
     REBOUND_ENV, CANCEL_RECONCILE_ENV, FEE_ROOM_ENV, RUNG_EDGE_ENV, OPEN_FEE_FIT_ENV,
     "L5_BTC5M_WW_INCREMENTAL_REPAIR", "L5_BTC5M_WW_POSITION_BUILD",
     WW_OPEN_TAKER_FRESH_ENV, WW_OPEN_TAKER_RETRY_ENV,
-    SIMPLE_RULES_ENV, "L5_BTC5M_INVENTORY_FIRST",
+    SIMPLE_RULES_ENV,
 )
 EXPERIMENT_REFUSAL = "BTC5M_RESEARCH_ONLY"
+
+#: INVENTORY FIRST (src/l5_btc5m_inventory_first.py). One selector, exact
+#: value: absent or empty = off and nothing below is read; exactly "ON" =
+#: that module is the only proposer of this market, ONE post-only order at
+#: a time, no two-sided opening, no pair or lot identity and no taker path.
+#: Any other value, and every configuration the mode cannot run under, is
+#: refused BY NAME (`inventory_first_fault`) at readiness, the runner, the
+#: runtime arm and the package tool, and again on every step.
+INVENTORY_FIRST_ENV = "L5_BTC5M_INVENTORY_FIRST"
+INVENTORY_FIRST_INVALID = "INVENTORY_FIRST_INVALID"
+#: Strategy switches of OTHER deciders. With the selector on, the code that
+#: reads them is never entered, so a package carrying one ACTIVE would hold
+#: a control that silently does nothing: it is refused by name instead.
+#: Active = set to anything but "", "OFF", "NO" or "0".
+INVENTORY_FIRST_NOT_HONOURED = (
+    "L5_BTC5M_WW_", "L5_BTC5M_WINWIN_", "L5_BTC5M_OPEN_", "L5_BTC5M_MH_",
+    "L5_BTC5M_MAKER_", "L5_BTC5M_FB_", "L5_BTC5M_C6_", "L5_BTC5M_TAKER_",
+    "L5_BTC5M_WHOLEPOS_", "L5_BTC5M_WHOLE_POSITION_",
+    "L5_BTC5M_CYCLE_PROFIT_GUARD", "L5_BTC5M_EXTEND_PROFIT_GUARD",
+    "L5_BTC5M_PROFIT_ACCUM", "L5_BTC5M_PROFIT_ABC", "L5_BTC5M_RECOVERY_",
+    "L5_BTC5M_RACED_FILL_RECOVERY", "L5_BTC5M_COMPLETION_BUDGET_PRIORITY",
+    "L5_BTC5M_FIRST_RUNG_FALLBACK", "L5_BTC5M_LADDER_",
+    "L5_BTC5M_EARLY_RECOVERY", "L5_BTC5M_EXPAND_FILL",
+    "L5_BTC5M_PROGRESSIVE_", "L5_BTC5M_SIZE_AB", "L5_BTC5M_SIZE_ALTERNATE",
+    "L5_BTC5M_AB_ALTERNATE", "L5_BTC5M_SAME_CYCLE_REPLACE",
+    "L5_BTC5M_ENGINE_HOOK", "L5_BTC5M_DYNAMIC_INVENTORY",
+    "L5_BTC5M_DYNAMIC_ACCUM", "L5_BTC5M_BASE2",
+    "L5_BTC5M_ADAPTIVE_COMPLETION", "L5_BTC5M_AC_",
+    "L5_BTC5M_ACCUM_SELECTION", "L5_BTC5M_HYBRID_",
+    SIMPLE_RULES_ENV,
+)
+#: ... except the ones the mode itself reads and obeys:
+#:   WINWIN_SEED / _PARAMS         the seed lane, its sizes, phases,
+#:                                 retention and `seed_max_pair`
+#:   WW_LOT_COMPLEMENT_CEILING     the complement's pair-cost ceiling
+#:   OPEN_QTY / OPEN_QTY_STRICT    the clip; strict = an opening that the
+#:                                 limits would shrink is not sent
+#: (KEEP_VALID_RESTING, REPRICE_MIN_TICKS, PRESEND_BOOK_REFRESH and the
+#: pre-send touch tolerance are outside these families and are obeyed.)
+INVENTORY_FIRST_HONOURED = (
+    "L5_BTC5M_WINWIN_SEED", "L5_BTC5M_WINWIN_SEED_PARAMS",
+    "L5_BTC5M_WW_LOT_COMPLEMENT_CEILING", "L5_BTC5M_OPEN_QTY",
+    "L5_BTC5M_OPEN_QTY_STRICT",
+)
+_IF_INACTIVE = ("", "OFF", "NO", "0")
+
+
+def inventory_first_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    env = os.environ if env is None else env
+    return env.get(INVENTORY_FIRST_ENV) == "ON"
+
+
+def inventory_first_not_honoured(env: Mapping[str, str]) -> List[str]:
+    """Names of active switches the mode does not read (see above)."""
+    return sorted(
+        k for k, v in env.items()
+        if isinstance(k, str) and k not in INVENTORY_FIRST_HONOURED
+        and k.startswith(INVENTORY_FIRST_NOT_HONOURED)
+        and str(v if v is not None else "").strip() not in _IF_INACTIVE)
+
+
+def inventory_first_fault(env: Optional[Mapping[str, str]] = None,
+                          arming: bool = False) -> Optional[str]:
+    """None, or the named reason this configuration may not run (or be
+    armed) with the selector. None when the selector is absent or empty.
+
+    `arming` adds the checks that belong to an arm set and not to a step:
+    the standing envelope must not grant a taker."""
+    env = os.environ if env is None else env
+    raw = env.get(INVENTORY_FIRST_ENV)
+    if raw is None or raw == "":
+        return None
+    bad = INVENTORY_FIRST_INVALID + ":"
+    if raw != "ON":
+        return bad + "VALUE_NOT_EXACTLY_ON"
+    from src import l5_btc5m_winwin_seed as WW
+    if env.get("L5_BTC5M_WINWIN_SEED") != "ON":
+        return bad + "WINWIN_SEED_OFF"
+    cfg = WW.config(env)
+    if cfg == WW.INVALID or not isinstance(cfg, dict):
+        return bad + "SEED_PARAMS_INVALID"
+    if WW.two_sided(cfg):
+        return bad + "TWO_SIDED_OPEN"
+    if cfg.get("mode") != "PCT" or cfg.get("retain_frac") < D("0.5"):
+        return bad + "RETENTION_BELOW_HALF"
+    if (env.get(WW_OPEN_TAKER_ENV) or "").strip() not in _IF_INACTIVE:
+        return bad + "WW_OPEN_TAKER"
+    if (env.get(TAKER_COMPLETION_ENV) or "").strip() not in _IF_INACTIVE:
+        return bad + "TAKER_COMPLETION"
+    if (env.get(RECOVERY_TAKER_ENV) or "").strip() not in _IF_INACTIVE:
+        return bad + "RECOVERY_TAKER"
+    if _MH().on(env):
+        return bad + "MAKER_HYBRID_ON"
+    if _TO().on(env) or (env.get(_TO().ENV) or "").strip() not in _IF_INACTIVE:
+        return bad + "TAKER_OPEN"
+    if simple_rules_on(env):
+        return bad + "SIMPLE_RULES"
+    for k in ("L5_BTC5M_PROFIT_ACCUM", "L5_BTC5M_PROFIT_ABC"):
+        if (env.get(k) or "").strip() not in _IF_INACTIVE:
+            return bad + "PROFIT_ACCUM"
+    if not presend_refresh_on(env):
+        #: every send is judged on the re-read made just before the POST
+        return bad + "NO_PRESEND_REREAD"
+    if WW.lot_complement_ceiling(env) == WW.INVALID:
+        return bad + "LOT_COMPLEMENT_CEILING_UNREADABLE"
+    if WW.open_qty(env) == WW.INVALID:
+        return bad + "OPEN_QTY_UNREADABLE"
+    inert = inventory_first_not_honoured(env)
+    if inert:
+        return bad + "NOT_HONOURED:" + inert[0]
+    if arming:
+        try:
+            doc = json.loads(env.get("L5_PERSISTENT_ENVELOPE") or "{}")
+        except Exception:                                      # noqa: BLE001
+            doc = None
+        if not isinstance(doc, Mapping):
+            return bad + "ENVELOPE_UNREADABLE"
+        if (doc.get("taker_allowed") is not False and doc) or (
+                isinstance(doc.get("scope"), Mapping)
+                and doc["scope"].get("taker_allowed") is True):
+            return bad + "TAKER_ALLOWED_IN_ENVELOPE"
+    return None
+
+
+def inventory_first_doc(env: Optional[Mapping[str, str]] = None
+                        ) -> Dict[str, Any]:
+    """The effective settings of the mode (reporting only)."""
+    env = os.environ if env is None else env
+    from src import l5_btc5m_winwin_seed as WW
+    from src import l5_btc5m_inventory_first as IF
+    out: Dict[str, Any] = {"on": inventory_first_on(env),
+                           "fault": inventory_first_fault(env),
+                           "arming_fault": inventory_first_fault(env, True)}
+    try:
+        cfg = WW.config(env)
+        lot = WW.lot_complement_ceiling(env)
+        if isinstance(cfg, dict):
+            c = IF.complement_ceiling(cfg, None if lot in (None, WW.INVALID)
+                                      else lot)
+            oq = WW.open_qty(env)
+            out.update(
+                complement_ceiling=None if c is None else str(c),
+                seed_max_pair=str(cfg["seed_max_pair"]),
+                lot_complement_ceiling=None if lot is None else str(lot),
+                completion_cap_max=str(WW.COMPLETION_CAP_MAX),
+                clip_qty=str(cfg["add_qty"] if oq in (None, WW.INVALID)
+                             else oq),
+                open_qty=None if oq in (None, WW.INVALID) else str(oq),
+                open_qty_strict=WW.open_qty_strict(env),
+                retain_frac=str(cfg["retain_frac"]),
+                seed_until_s=str(cfg["seed_until_s"]),
+                late_from_s=str(cfg["late_from_s"]),
+                complete_until_s=str(cfg["complete_until_s"]),
+                swing=str(cfg["swing"]),
+                keep_valid_resting_ticks=WW.keep_valid_resting_ticks(env),
+                presend_reread=presend_refresh_on(env),
+                not_honoured=inventory_first_not_honoured(env))
+    except Exception as exc:                                   # noqa: BLE001
+        out["error"] = type(exc).__name__
+    return out
 
 
 def simple_rules_on(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -6550,7 +6710,7 @@ class Btc5mExecutor:
         # A resting bid can fill after a newer order. Preserve the strongest
         # fee-inclusive floor actually observed, including partial fills. Only
         # the existing ledger write persists it. No additional venue request.
-        if cum > 0 and (delta > 0 or fee_changed) and (self._winwin_two_sided_on() or os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON"):
+        if cum > 0 and (delta > 0 or fee_changed) and (self._winwin_two_sided_on() or inventory_first_on()):
             self._note_ww_peak(row)
         return {"ok": True, "terminal": terminal, "filled": delta, "error": None}
 
@@ -8767,7 +8927,12 @@ class Btc5mExecutor:
         #: cancels of WINWIN_SEED orders would otherwise re-peg them every
         #: step (no patience). Hard expiry, campaign-terminal and halt
         #: unwinds still cancel every order of ours.
-        if (self._winwin_two_sided_on() or os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON"):
+        #: INVENTORY FIRST owns its one order the same way, but ONLY on a
+        #: book proven fresh: on a stale or unknown book the core's cancels
+        #: run untouched and the mode itself withdraws its order below.
+        _ifm = inventory_first_on()
+        _if_book = self._inventory_first_book(now) if _ifm else None
+        if self._winwin_two_sided_on() or (_ifm and _if_book is not None):
             _wwo = {c_ for c_, r in self._ledger["orders"].items()
                     if r.get("market") == market
                     and r.get("reason") == "WINWIN_SEED"}
@@ -8839,12 +9004,11 @@ class Btc5mExecutor:
                 report["refused"].append({
                     "order": dict(op), "reason": "WINWIN_MODE_OWNS_PLACEMENT"})
                 continue
-            if simple_rules_on() or os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON":
-                #: Research selectors without the Win-Win seed mode: fail closed
+            if simple_rules_on() or _ifm:
+                #: A selector without the Win-Win seed mode: fail closed
                 report["refused"].append({
                     "order": dict(op),
-                    "reason": ("INVENTORY_FIRST:WINWIN_SEED_OFF"
-                               if os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON"
+                    "reason": ("INVENTORY_FIRST:WINWIN_SEED_OFF" if _ifm
                                else SIMPLE_RULES_INVALID + ":WINWIN_SEED_OFF")})
                 continue
             #: PROFIT LOCK (default off; see src/l5_btc5m_profit_lock.py).
@@ -8862,27 +9026,26 @@ class Btc5mExecutor:
                 #: the rest of this decision's orders would be refused on
                 #: the same verdict; they are not attempted
                 break
-        if os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON":
-            from src import l5_btc5m_winwin_seed as _IF_WW
-            _ic = _IF_WW.config()
-            if (_MH().on() or _TO().on() or os.environ.get(WW_OPEN_TAKER_ENV) == "ON"
-                    or simple_rules_on() or _IF_WW.two_sided(_ic)
-                    or _ic == _IF_WW.INVALID or self._profit_accum_on(market)
-                    or os.environ.get("L5_BTC5M_WINWIN_SEED") != "ON"):
-                report["winwin"] = {"why": "INVENTORY_FIRST_CONFIG_CONFLICT"}
-                for coid, row in list(self._ledger["orders"].items()):
-                    if (row.get("market") == market and row.get("reason") == _IF_WW.REASON
-                            and row.get("state") in OPEN and not row.get("cancel_requested")):
-                        res = self._cancel(coid, now, report["fills"])
-                        if res.get("refused"):
-                            report["refused"].append({"order": {"op": "CANCEL", "id": coid},
-                                                       "reason": res["refused"]})
-                        else:
-                            report["cancelled"].append(res)
+        if _ifm:
+            #: INVENTORY FIRST: the ONLY path that may send from here on.
+            #: Everything after this block (profit accumulation, maker
+            #: hybrid, every taker and recovery step) is never reached.
+            _iff = inventory_first_fault()
+            if _iff is None and self._profit_accum_on(market):
+                _iff = INVENTORY_FIRST_INVALID + ":PROFIT_ACCUM"
+            if _iff is not None:
+                report["winwin"] = {"why": "INVENTORY_FIRST_CONFIG_CONFLICT",
+                                    "fault": _iff}
+                self._inventory_first_withdraw(market, now, report)
+            elif _if_book is None:
+                #: FAIL CLOSED: nothing is sent on a stale or unknown book
+                #: and nothing of the mode's stays resting on one
+                report["winwin"] = {"why": "INVENTORY_FIRST_BOOK_STALE"}
+                self._inventory_first_withdraw(market, now, report)
             elif not raced and getattr(self, "_campaign_terminal", None) is None:
                 try:
                     self._winwin_step(market, now, t_in_window_s, report)
-                except Exception as exc:
+                except Exception as exc:                       # noqa: BLE001
                     report["winwin"] = {"why": "INVENTORY_FIRST_ERROR:%s" % type(exc).__name__}
             if getattr(self, "_campaign_terminal", None) is not None:
                 self._campaign_terminal_unwind(now, report)
@@ -9042,6 +9205,61 @@ class Btc5mExecutor:
         if a["mode"] == "ROTATE":
             return bool(a["accum"])
         return (os.environ.get("L5_BTC5M_PROFIT_ACCUM") or "").strip() == "ON"
+
+    def _inventory_first_book(self, now: Optional[dt.datetime]) -> Any:
+        """This step's book when it is proven fresh by the SAME test the
+        simple-rules proposer uses (`simple_rules_book`: readable two-sided
+        quote, known age, age plus time spent in the step within
+        min(AUTH_PRICING_MAX_STREAM_AGE_S, Params.stale_book_s)); else
+        None. No threshold of its own."""
+        _chk = getattr(self, "_now", None)
+        try:
+            return simple_rules_book(getattr(self, "_step_book", None), now,
+                                     _chk() if callable(_chk) else None)
+        except Exception:                                      # noqa: BLE001
+            return None
+
+    def _inventory_first_withdraw(self, market: str,
+                                  now: Optional[dt.datetime],
+                                  report: Dict[str, Any]) -> None:
+        """Cancel every open order of the mode in this market by exact id,
+        then the same halt refresh and ledger save as the core cancel
+        loop."""
+        from src import l5_btc5m_winwin_seed as WW
+        n = 0
+        for coid, row in list(self._ledger["orders"].items()):
+            if (row.get("market") == market and row.get("reason") == WW.REASON
+                    and row.get("state") in OPEN
+                    and not row.get("cancel_requested")):
+                res = self._cancel(coid, now, report["fills"])
+                n += 1
+                if res.get("refused"):
+                    report["refused"].append({
+                        "order": {"op": "CANCEL", "id": coid},
+                        "reason": res["refused"]})
+                else:
+                    report["cancelled"].append(res)
+        if n:
+            self._refresh_halt()
+            self._save_or_halt()
+
+    def _inventory_first_fees(self, cfg_fee: Any) -> Tuple[Decimal, Decimal, Decimal]:
+        """(per share, per order, per-share rate): the configured maker fee
+        and the largest commission the VENUE HAS STATED for one of our own
+        maker orders in this ledger -- the figure `booked_order_fee` books
+        into cost and the reservation carries -- as an amount an order and
+        as a rate a share (rounded up). Sizing reserves the largest."""
+        flat, rate = ZERO, ZERO
+        for r in self._ledger["orders"].values():
+            if r.get("post_only") is not True:
+                continue
+            f, q = _dec(r.get("venue_fees")), _dec(r.get("filled_qty"))
+            if f is None or f <= ZERO or q is None or q <= ZERO:
+                continue
+            flat = max(flat, f)
+            rate = max(rate, (f / q).quantize(D("0.0001"),
+                                              rounding="ROUND_CEILING"))
+        return max(ZERO, _dec(cfg_fee) or ZERO), flat, rate
 
     def _profit_lock_state(self, market: str) -> Dict[str, Any]:
         """Durable-ledger state for the profit lock / profit accumulation:
@@ -12547,6 +12765,10 @@ class Btc5mExecutor:
             return self._winwin_set_step(market, now, t_in_window_s, report,
                                          tr, mine, others, st_, cfg)
         prop = None
+        ptr: Dict[str, Any] = {}
+        _inventory_first = inventory_first_on()
+        _if_pend: List[Any] = []
+        _if_rest = None
         if simple_rules_on():
             #: SIMPLE RULES needs the two-sided set step: fail closed (no
             #: proposal; an order of this mode is cancelled by exact id)
@@ -12568,16 +12790,33 @@ class Btc5mExecutor:
                     continue
                 _pend.append(p_)
             cap = _dec(self._ww_cap_usd())
-            _inventory_first = os.environ.get("L5_BTC5M_INVENTORY_FIRST") == "ON"
             if _inventory_first:
                 from src import l5_btc5m_inventory_first as IF
+                _if_pend = _pend
+                if len(mine) == 1 and not mine[0][1].get("cancel_requested"):
+                    _r0 = mine[0][1]
+                    _rem0 = (_dec(_r0.get("qty")) or ZERO) - (
+                        _dec(_r0.get("filled_qty")) or ZERO)
+                    if _rem0 > ZERO and _dec(_r0.get("price")) is not None:
+                        _if_rest = (_r0.get("side"), _rem0,
+                                    _dec(_r0.get("price")))
+                _lot = WW.lot_complement_ceiling()
+                #: L5_BTC5M_OPEN_QTY, when set, is the clip of every order
+                _oq = WW.open_qty()
+                if _oq not in (None, WW.INVALID):
+                    cfg = dict(cfg, add_qty=_oq, seed_qty=_oq)
+                _fps, _fpo, _frt = self._inventory_first_fees(
+                    st_["cfg"]["maker_fee_per_share"])
+                #: the book is the step's FRESH one or nothing (B1)
                 prop, ptr = IF.propose(
                     qty=st_["qty"], cost=st_["cost"], pending=_pend,
-                    fills=st_["fills"], book=dict(_bk) if isinstance(_bk, Mapping) else None,
+                    fills=st_["fills"], book=self._inventory_first_book(now),
                     t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
                     limits=self._winwin_limits(),
                     observed_peak=st_.get("ww_observed_peak", ZERO),
-                    fee_per_share=st_["cfg"]["maker_fee_per_share"])
+                    fee_per_share=_fps, fee_per_order=_fpo, fee_rate=_frt,
+                    lot_ceiling=None if _lot in (None, WW.INVALID) else _lot,
+                    strict_open=WW.open_qty_strict(), resting=_if_rest)
             else:
                 prop, ptr = WW.propose(
                 qty=st_["qty"], cost=st_["cost"], pending=_pend,
@@ -12598,9 +12837,12 @@ class Btc5mExecutor:
                 getattr(self.params, "straddle_max_side_usd", ZERO))
             if _sc is not None and _sc > ZERO:
                 _sd = prop["side"]
+                #: INVENTORY FIRST: its own resting order is the one this
+                #: proposal stands for, not a second commitment
                 _com = (_dec(st_["cost"].get(_sd)) or ZERO) + sum(
                     ((_dec(p_[1]) or ZERO) * (_dec(p_[2]) or ZERO))
-                    for p_ in st_["pending"] if p_[0] == _sd)
+                    for p_ in (_if_pend if _inventory_first
+                               else st_["pending"]) if p_[0] == _sd)
                 _px = _dec(prop["price"]) or ZERO
                 _room = _sc - _com
                 if _px > ZERO and prop["qty"] * _px > _room:
@@ -12626,16 +12868,40 @@ class Btc5mExecutor:
         _mt = _LAT().reprice_min_ticks()
         _sc = {"ok": bool(mine), "fills0": len(report["fills"])}
         for coid, r in mine:
-            if (prop is not None and r.get("side") == prop["side"]
-                    and _dec(r.get("price")) == prop["price"]
-                    and (os.environ.get("L5_BTC5M_INVENTORY_FIRST") != "ON"
-                         or (not r.get("cancel_requested") and len(mine) == 1
-                             and not others
-                             and ZERO < (_dec(r.get("qty")) or ZERO)
-                             - (_dec(r.get("filled_qty")) or ZERO) <= prop["qty"]))):
+            if _inventory_first:
+                #: KEEP the one resting order when the policy still admits
+                #: THAT order (side, remaining, its own price: every limit,
+                #: the ceiling and the phase rule, `IF._admit`) and it is
+                #: what is wanted now: the same side, no more than the
+                #: wanted quantity, and the wanted price or within the
+                #: EXISTING re-price controls of it -- KEEP_VALID_RESTING's
+                #: tick band either way, REPRICE_MIN_TICKS for a raise.
+                _kv = keep_valid_resting_ticks()
+                _rp = _dec(r.get("price"))
+                if (prop is not None and _if_rest is not None and not others
+                        and r.get("side") == prop["side"]
+                        and _if_rest[1] <= prop["qty"]
+                        and "resting" in ptr and ptr["resting"] is None
+                        and _rp is not None):
+                    _dpx = prop["price"] - _rp
+                    if _dpx == ZERO:
+                        tr["kept"] = coid
+                        return
+                    if (_kv is not None and abs(_dpx) <= D("0.01") * _kv) or (
+                            _mt and _LAT().keep_instead_of_reprice(
+                                _rp, _if_rest[1], prop["price"], prop["qty"],
+                                _mt)):
+                        tr["kept"] = coid
+                        tr["reprice_suppressed"] = {
+                            "side": r.get("side"), "resting_px": str(_rp),
+                            "wanted_px": str(prop["price"]),
+                            "band_ticks": _kv, "min_ticks": _mt}
+                        return
+            elif (prop is not None and r.get("side") == prop["side"]
+                    and _dec(r.get("price")) == prop["price"]):
                 tr["kept"] = coid
                 return
-            if (_mt and os.environ.get("L5_BTC5M_INVENTORY_FIRST") != "ON"
+            if (_mt and not _inventory_first
                     and prop is not None and r.get("side") == prop["side"]
                     and not r.get("cancel_requested")
                     and _LAT().keep_instead_of_reprice(
@@ -12664,7 +12930,7 @@ class Btc5mExecutor:
                     _sc["ok"] = False
             tr["cancelled"] = coid
         if prop is None or mine:
-            if (prop is not None and os.environ.get("L5_BTC5M_INVENTORY_FIRST") != "ON"
+            if (prop is not None and not _inventory_first
                     and self._same_cycle_ok(_sc, report)):
                 self._winwin_same_cycle(market, now, t_in_window_s,
                                         report, tr)

@@ -15,6 +15,14 @@ With L5_BTC5M_SIMPLE_RULES exactly "ON" in the lane variables, the strategy-spec
 tests/l5_btc5m_simple_rules_admission are run IN ADDITION (the sr_* lines and SIMPLE_RULES_SCENARIOS); the
 package is admitted only if both sets pass. Without it this script behaves exactly as before.
 
+With L5_BTC5M_INVENTORY_FIRST exactly "ON" in the lane variables, the inventory-first set of
+tests/l5_btc5m_inventory_first_admission is run IN ADDITION (the if_* lines and INVENTORY_FIRST_SCENARIOS).
+The six scenarios still run and still gate on every run's preflight, reservation refusals, post-only orders,
+the campaign cap and c_falling_accumulation; a_open, b_stranded_recovery, d_complement, e_pivot_rebalance and
+f_reaccumulate_after_rebalance are printed as the unchanged classifier judges them and marked NOT GATING for
+this selector, each with the if_* line that replaces it (that module says why). Every if_* figure is a
+SCRIPTED SIMULATION. Without the selector this script behaves exactly as before.
+
 Exit codes: 0 admitted, 1 not admitted, 2 usage / unreadable input / a limit would be raised.
 """
 from __future__ import annotations
@@ -31,6 +39,8 @@ from tests import l5_btc5m_admission_check as A  # noqa: E402
 #: the executor's selector name (X.SIMPLE_RULES_ENV; pinned by test). Absent or anything but exactly "ON":
 #: nothing below this name is imported or run and the output is what it was before the set existed.
 SIMPLE_RULES_SELECTOR = "L5_BTC5M_SIMPLE_RULES"
+#: the executor's selector name (X.INVENTORY_FIRST_ENV; pinned by test). Same rule: exactly "ON" or nothing.
+INVENTORY_FIRST_SELECTOR = "L5_BTC5M_INVENTORY_FIRST"
 
 
 def main(argv=None) -> int:
@@ -61,8 +71,15 @@ def main(argv=None) -> int:
         if a.write_proposed:
             with open(a.write_proposed, "w") as fh:
                 json.dump(env, fh, indent=1, sort_keys=True)
+    ifa = None
+    if env.get(INVENTORY_FIRST_SELECTOR) == "ON":
+        from tests import l5_btc5m_inventory_first_admission as ifa
+        env = ifa.lane_env(env)
     rep = A.simulate_admission(env, conservative_headroom=a.conservative_headroom,
                                venue_headroom=a.venue_headroom)
+    if ifa is not None:
+        #: STRATEGY-SPECIFIC SET, selected only by the package's own selector (exactly "ON").
+        ifa.extend(rep, env, conservative_headroom=a.conservative_headroom, venue_headroom=a.venue_headroom)
     if env.get(SIMPLE_RULES_SELECTOR) == "ON":
         #: STRATEGY-SPECIFIC SET, selected only by the package's own selector (exactly "ON"). It ADDS scenarios
         #: and failures to the report; the six scenarios above ran and are judged exactly as without it.
@@ -77,8 +94,18 @@ def main(argv=None) -> int:
     else:
         print("open_qty=%s campaign_cap=%s conservative_headroom=%s" % (
             rep["open_qty"], rep["campaign_cap_usd"], rep["conservative_headroom_usd"]))
+        _ng = rep.get("inventory_first", {}).get("not_gating", {})
         for c, v in rep["capabilities"].items():
-            print("  %-34s %s" % (c, v))
+            print("  %-34s %s%s" % (c, v, "  (NOT GATING for this selector: see %s)" % _ng[c]["replaced_by"]
+                                    if c in _ng else ""))
+        for c, v in rep.get("inventory_first", {}).get("capabilities", {}).items():
+            ln = rep["inventory_first"]["lines"][c]
+            print("  %-34s %s  sends=%s cancels=%s fills=%s payoff=UP:%s,DOWN:%s worst=%s%s [%s]" % (
+                c, v, ln.get("sends"), ln.get("cancels"), ln.get("fills"),
+                (ln.get("payoff") or {}).get("UP"), (ln.get("payoff") or {}).get("DOWN"), ln.get("worst_case"),
+                "".join(" %s=%s" % (k, ln[k]) for k in ("scripted_loss_usd", "settled_per_window",
+                                                        "campaign_stop", "sends_per_window") if k in ln),
+                ln.get("label")))
         for c, v in rep.get("simple_rules", {}).get("capabilities", {}).items():
             print("  %-34s %s" % (c, v))
         for n, v in rep["reservation_refusals"].items():
@@ -89,6 +116,10 @@ def main(argv=None) -> int:
             sr = rep["simple_rules"]
             print("SIMPLE_RULES_SCENARIOS=%s%s" % ("PASS" if sr["ok"] else "FAIL",
                                                    "" if sr["ok"] else " " + ",".join(sr["failures"])))
+        if "inventory_first" in rep:
+            fi = rep["inventory_first"]
+            print("INVENTORY_FIRST_SCENARIOS=%s%s" % ("PASS" if fi["ok"] else "FAIL",
+                                                     "" if fi["ok"] else " " + ",".join(fi["failures"])))
         print("ADMISSION_PREFLIGHT=%s%s" % ("PASS" if rep["ok"] else "FAIL",
                                             "" if rep["ok"] else " " + ",".join(rep["failures"])))
     return 0 if rep["ok"] else 1

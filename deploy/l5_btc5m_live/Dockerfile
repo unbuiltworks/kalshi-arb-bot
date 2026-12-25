@@ -145,4 +145,5 @@ COPY src/l5_btc5m_ww_inventory.py src/l5_btc5m_ww_inventory.py
 #: the simple-rules proposer (L5_BTC5M_SIMPLE_RULES, default OFF,
 #: research-only), read lazily by the executor
 COPY src/l5_btc5m_simple_rules.py src/l5_btc5m_simple_rules.py
+COPY src/l5_btc5m_inventory_first.py src/l5_btc5m_inventory_first.py
 CMD ["python3", "-u", "-m", "src.l5_btc5m_runner"]
