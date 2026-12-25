@@ -7567,8 +7567,13 @@ class Btc5mExecutor:
                 market, side, qty):
             if _wbad:
                 return refuse(_wbad, env=WINDOW_ORDER_CAP_ENV)
+            #: ONLY ORDERS THAT WERE SENT COUNT. A row closed by a pre-send
+            #: abort was never POSTed. Live 2026-12-25 19:15Z: one order
+            #: sent, three aborted before sending, and the ceiling of 4
+            #: then refused every opening for the rest of the window.
             _sent = sum(1 for r in self._ledger["orders"].values()
-                        if r.get("market") == market)
+                        if r.get("market") == market
+                        and not r.get("presend_abort"))
             if _sent >= _wcap:
                 return refuse("WINDOW_ORDER_CAP", sent=_sent, cap=_wcap,
                               note="orders that reduce unmatched inventory "

@@ -46,6 +46,23 @@ def test_the_ceiling_stops_risk_adding_orders_at_its_count(rig, monkeypatch):
     assert "WINDOW_ORDER_CAP" in _reasons(steps)
 
 
+def test_an_order_aborted_before_sending_does_not_count(rig, monkeypatch):
+    """Live 2026-12-25 19:15Z: three pre-send aborts spent the ceiling."""
+    monkeypatch.setenv(X.WINDOW_ORDER_CAP_ENV, "4")
+    wander(rig, 1)
+    first = len(rig.venue.sent)
+    assert 0 < first < 4
+    real = next(iter(rig.ex._ledger["orders"].values()))
+    for n in range(5):
+        rig.ex._ledger["orders"]["never-sent-%d" % n] = dict(
+            real, state=X.CANCELLED, filled_qty="0", filled_cost="0",
+            venue_order_id=None,
+            presend_abort={"why": "PRESEND_WOULD_CROSS"})
+    steps = wander(rig, 8, start=1)
+    assert len(rig.venue.sent) == 4
+    assert "WINDOW_ORDER_CAP" in _reasons(steps)
+
+
 def test_without_the_ceiling_the_same_window_sends_more(rig, monkeypatch):
     monkeypatch.delenv(X.WINDOW_ORDER_CAP_ENV, raising=False)
     wander(rig, 8)
