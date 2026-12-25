@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 20:00Z) — inventory-first three-window test finished; lane disarmed; cap fix needs an owner decision
+
+- **Campaign `a23ef6de8`, 19:15/19:30/19:45Z, expired 19:50Z.** Live switches back to disarmed 19:57Z; lane MONITOR, cannot submit; watchdog halt clear, open orders 0, nothing submitted after expiry.
+- **Results (venue-confirmed fills, maker fees 0; settlement NOT yet confirmed by the venue):** 19:15Z one order sent, cancelled unfilled, three attempts stopped pre-send, per-window cap then closed openings. 19:30Z two DOWN fills (0.50 @ 0.35, 0.50 @ 0.08), cost 0.215, no complement, payoff −0.215 if UP / +0.785 if DOWN; market was pricing UP near certain. 19:45Z UP 0.50 @ 0.37, DOWN 0.50 @ 0.61, DOWN 0.01 @ 0.36, cost 0.4936, payoff +0.0064 if UP / +0.0164 if DOWN (pair cost 0.98).
+- **Expected campaign result if 19:30Z settles UP: about −0.20.** Not a settled figure.
+- **Cap fix `d85bcbca40567dc70141475f65b8475c7e036b89` (signed, NOT deployed):** pre-send aborts no longer count against the per-window cap. Full regression NOT clean: one existing safety test (`test_the_window_order_cap_refuses_the_recompute`) pins the old behaviour and fails. Owner decision needed: retire that expectation, or bound aborts separately.
+- **Finding to weigh before another live test:** in 19:30Z the mode re-opened the losing side at 0.08 after the first leg; the cap was what stopped further same-side buys.
+
 ## Update (2026-12-25 18:45Z) — inventory-first three-window test ARMED for 19:15/19:30/19:45Z, expiry 19:50Z
 
 - **Owner approval (chat, ~18:34Z):** arming on `a23ef6de8ab3d94923142d5d3ebca8eef01c68cb`, those three windows only, maker-only, existing limits, no late start, no rearm, no extra windows.
