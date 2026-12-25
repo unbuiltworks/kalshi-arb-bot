@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 17:35Z) — inventory-first three-window test approved but NOT RUN; lane stopped; no order sent
+
+- **Candidate:** `a23ef6de8ab3d94923142d5d3ebca8eef01c68cb` (signed, verified). Full regression clean against the 43-id baseline (32,897 / 29 / 14; archive parity 167/167). Admission 6 replaced + 43 mode scenarios PASS, also on a production-matching set.
+- **Owner approval (chat):** three windows 17:15/17:30/17:45Z, expiry 17:50Z, existing limits, conditional on production read-back, built image and fresh preflight; later, emptying ten standing lane settings the mode refuses.
+- **Outcome:** release deployed disarmed and configured; read-back clean after the ten were emptied; pre-arm snapshot check passed. Not run because the lane was restarted with a valid configuration before the shared halt was cleared (it latched itself STOPPED at 16:41Z, no orders), and the operator session then stalled past 17:15Z. Shared halt reset completed late (17:27Z). Detail on #251.
+- **Production 17:30Z:** lane on `a23ef6de8`, STOPPED, latched, cannot submit; shared halt clear; watchdog open orders 0, BTC5m expiry 17:50Z.
+- **Approval items for another attempt:** (1) reset of the lane's own latch; (2) new slot and regenerated package on `a23ef6de8`; sequence must clear the halt before the lane restarts. (3) Seven of the ten emptied settings are not recoverable from logs; the control package needs their values from the dashboard history to be restored exactly.
+
 ## Update (2026-12-25 12:45Z) — owner resolved the four items; account snapshot RESERVED; admission rebuilt, independent review running
 
 - **Owner resolutions (chat, ~12:00Z; recommendations, not production authorization):** replace inapplicable admission scenarios without waiving safety; accept removal of obsolete settings after verifying shared safety; dynamic sizing ON, retention 0.5; send cap 4 with capacity for risk-reducing orders; verify the accounting bound before adding the manual market to the allowlist.
