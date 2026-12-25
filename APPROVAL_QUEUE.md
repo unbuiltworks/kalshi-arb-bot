@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 12:45Z) — owner resolved the four items; account snapshot RESERVED; admission rebuilt, independent review running
+
+- **Owner resolutions (chat, ~12:00Z; recommendations, not production authorization):** replace inapplicable admission scenarios without waiving safety; accept removal of obsolete settings after verifying shared safety; dynamic sizing ON, retention 0.5; send cap 4 with capacity for risk-reducing orders; verify the accounting bound before adding the manual market to the allowlist.
+- **Done (owner approved in chat):** account service accepted-bound allowlist set to the four earlier markets plus the settled manual market; redeployed on the same commit `2ba6a87f9` (12:18Z); submission disabled before and after; snapshot `RESERVED` at 12:37Z, no reasons, headroom figures unchanged.
+- **Inventory-first (uncommitted on `d77be0f0f`):** all six standard admission scenarios replaced by gating mode scenarios; 26 pass at cap 4, dynamic sizing ON, retention 0.5. Open items under independent review before signing: complements have no count limit; the mode now accepts three opening switches it previously refused; place-level profit guards are refused; 0.01-share orders possible. Then: signed commit, full regression, pinned package, fresh preflight, approval request.
+- **Production 12:45Z (read-only):** lane disarmed, cannot submit; watchdog no open orders, halt latched.
+- **Daily sports report 12:42Z:** paused and locked since 2026-12-08, no activity; credited rewards +10.97 since 2026-11-17 against a book-settled change of −41.17 (book figure, not venue-realized).
+- **Not yet requested:** any BTC5m release, halt clear or arming.
+
 ## Update (2026-12-25 08:45Z) — inventory-first package rehearsed offline; waiting on four owner decisions
 
 - **Rehearsal on `d77be0f0f`** (placeholder id and times, nothing staged): package generates and validates; frozen limits equal the last approved; official admission passes (twelve mode scenarios; standard a, b, d, e, f reported, not gating); readiness ready in-window with a skipped window and post-expiry refused. Lane change: 1 key set, 12 changed, 56 removed.
