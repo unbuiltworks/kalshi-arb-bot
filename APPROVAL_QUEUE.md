@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-25 04:45Z) — account service deployed on the approved SHA; inventory-first under review fixes; two owner decisions open
+
+- **Deployed (owner-approved in chat, exact SHA):** account service `l5-pmus-live` on `2ba6a87f9ca8e3fd4666ca9dea5cd64a466534aa`, 04:21:42Z, source pin only, no setting change; submission disabled before and after (verified read-only). No BTC5m production change: lane disarmed, halt latched, no open orders.
+- **Account blocker now:** snapshot `UNRECONCILED`, single reason `LEDGER_UNRESOLVED_COST_BASIS` (manual sports market retired at settlement at the upper-bound cost, booked result zero). Clears through the existing owner mechanism `L5_ACCEPT_BOUND_MARKETS` or cost attestation, not by time. **Owner decision 1:** add the market there (owner action, or supply the full list for an approved set).
+- **Inventory-first (owner direction, #251 8055126508 / 8055720702):** patch applied unchanged and signed as `273d77d443f5cc0500d971b353891ac381629d4e`; integration with the fee fix signed as `b345540def236d9d781d34b4b940b268356d4cd3`. Regression on `273d77d44` NOT clean: 3 new failures (two image-packaging checks, one ordering pin). Independent review: two blockers (stale book not failed closed; complement has no price ceiling) plus churn, fee-in-sizing, pre-send re-read and inert-control findings. Fixes, promotion out of the research-only list, mode-specific admission scenarios and a maker-only package option are in build, offline. **Owner decision 2:** whether a late complement may lock a loss above pair cost 1.00 (recommendation: no for the first test).
+- **Signed and regression-clean, unchanged:** BTC5m fee fix `7803136910d4fa05f1ca21df953f2e8bb27e4c06` (control package candidate; admission 6 of 6; recovery fill unproven).
+- **Not yet requested:** any BTC5m release, halt clear or arming.
+
 ## Update (2026-12-25 03:45Z) — no change; account-service deploy request still awaiting the owner
 
 - Read-only check at 03:45Z: lane disarmed (`ENVELOPE_EXPIRED`), halt latched, watchdog sees no open orders, no new account snapshot line and no settlement line since 02:45Z (snapshot last printed `UNRECONCILED`, `POSITION_MISMATCH:1`). No new owner comment on #251.
