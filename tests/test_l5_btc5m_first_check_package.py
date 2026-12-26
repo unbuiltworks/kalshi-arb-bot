@@ -79,7 +79,7 @@ def test_first_check_closeout_leaves_no_grant_or_pin():
     assert runtime.env_disarmed(env)
     assert env["L5_SHADOW_ONLY"] == "1" and env["L5_SUBMIT_PAUSE"] and not env["PMUS_Q1_ARM"]
     assert X.first_check_pinned(env)
-    env.update(P.first_check_retirement(package, env, reconciled=True))
+    env.update(P.first_check_retirement(package, env, reconciled=True, provenance=package["ownership"]))
     assert not X.first_check_pinned(env)
     assert runtime.approval_fields(env) == {"nonce": None, "release_sha": None}
     assert X.position_cycle_fault(env, arming=True) is None
@@ -98,7 +98,7 @@ def test_first_check_refuses_shared_document_replacement_and_retirement(key):
             P.arm_set(first, second)
     env = {**_disarmed(package), **foreign}
     with pytest.raises(ValueError, match="GRANT_CONFLICT"):
-        P.first_check_retirement(package, env, reconciled=True)
+        P.first_check_retirement(package, env, reconciled=True, provenance=package["ownership"])
     assert env[key] == "different-campaign"
 
 
@@ -113,14 +113,15 @@ def test_retirement_refuses_unknown_shared_target_or_incomplete_disarm(bad):
     package = _package(FIRST)
     env = {**_disarmed(package), **bad}
     with pytest.raises(ValueError):
-        P.first_check_retirement(package, env, reconciled=True)
+        P.first_check_retirement(package, env, reconciled=True, provenance=package["ownership"])
 
 
 def test_first_check_retirement_requires_explicit_reconciliation():
     package = _package(FIRST)
     for reconciled in (False, "true", 1, None):
         with pytest.raises(ValueError, match="RECONCILE"):
-            P.first_check_retirement(package, _disarmed(package), reconciled=reconciled)
+            P.first_check_retirement(package, _disarmed(package), reconciled=reconciled,
+                                     provenance=package["ownership"])
 
 
 @pytest.mark.parametrize("key,value", [
@@ -171,7 +172,19 @@ def test_first_check_unsafe_grant_terms_rejected_at_arm_and_step(key, bad):
         assert X.position_cycle_fault(env, arming=arming) == X.POSITION_CYCLE_INVALID + ":FIRST_CHECK_BOUNDS"
 
 
-@pytest.mark.parametrize("args", [ARGS, CYCLE])
+# REWRITTEN: the recovery exists only as the immediate IOC, so the one other
+# profile of the cycle is the maker-only one; a 30-second recovery package is
+# refused by the tool before anything is emitted.
+def test_no_waiting_recovery_package_can_be_built(capsys):
+    waiting = list(ARGS)
+    waiting[waiting.index("--ww-open-taker-wait-s") + 1] = "30"
+    with pytest.raises(SystemExit) as exc:
+        P.main(waiting)
+    assert "--ww-open-taker-wait-s 0" in str(exc.value)
+    assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize("args", [CYCLE])
 def test_other_profiles_keep_existing_fleet_contract(args):
     package = _package(args)
     assert DIRECT not in package["variables"] and DIRECT not in package["arm_set"]
@@ -179,3 +192,83 @@ def test_other_profiles_keep_existing_fleet_contract(args):
     assert all("btc5m_position_cycle" not in json.loads(package["arm_set"][k]) for k in X.FIRST_CHECK_DOCS)
     assert not X.first_check_pinned(package["arm_set"])
     assert not set(package["closeout_set"]).intersection((*stage.AUTHORIZING_DOCS, DIRECT))
+
+
+# ---- retirement ownership: equal values are never sufficient ----
+
+def _other_campaign(package):
+    """The record of a different campaign that set byte-identical values."""
+    return P.ownership_record("another-campaign", package["arm_set"])
+
+
+def test_own_package_retires_cleanly_and_completely():
+    package = _package(FIRST)
+    own = package["ownership"]
+    assert own == P.ownership_record(package["campaign_id"], package["arm_set"])
+    out = P.first_check_retirement(package, _disarmed(package), reconciled=True, provenance=own)
+    assert set(out) == set(own["keys"]) and set(out.values()) == {""}
+    assert DIRECT in out and all(k in out for k in stage.AUTHORIZING_DOCS)
+
+
+@pytest.mark.parametrize("provenance", [None, {}, {"keys": None}, "mine"])
+def test_retirement_without_provenance_is_refused(provenance):
+    package = _package(FIRST)
+    with pytest.raises(ValueError, match="PROVENANCE_REQUIRED"):
+        P.first_check_retirement(package, _disarmed(package), reconciled=True, provenance=provenance)
+
+
+def test_same_values_from_a_different_campaign_are_refused():
+    package = _package(FIRST)
+    env = _disarmed(package)                    # every value equal to this package's
+    foreign = _other_campaign(package)
+    assert foreign["keys"] == package["ownership"]["keys"]
+    with pytest.raises(ValueError, match="FIRST_CHECK_NOT_OWNER"):
+        P.first_check_retirement(package, env, reconciled=True, provenance=foreign)
+
+
+def test_shared_approval_issued_by_another_package_is_refused():
+    package = _package(FIRST)
+    env = _disarmed(package)
+    prov = json.loads(json.dumps(package["ownership"]))
+    prov["keys"][DIRECT] = P._digest("the approval another package issued")
+    with pytest.raises(ValueError, match="FIRST_CHECK_NOT_OWNER:" + DIRECT):
+        P.first_check_retirement(package, env, reconciled=True, provenance=prov)
+    # and a current approval that is not the issued document, whoever claims it
+    env2 = dict(env, **{DIRECT: env[DIRECT] + " "})
+    with pytest.raises(ValueError, match="GRANT_CONFLICT:" + DIRECT):
+        P.first_check_retirement(package, env2, reconciled=True, provenance=package["ownership"])
+
+
+@pytest.mark.parametrize("key", ["L5_BTC5M_CAMPAIGN", "L5_BTC5M_ACCUMULATION", DIRECT])
+def test_partial_ownership_refuses_the_whole_retirement(key):
+    package = _package(FIRST)
+    prov = json.loads(json.dumps(package["ownership"]))
+    del prov["keys"][key]                       # every other key is provably ours
+    env = _disarmed(package)
+    before = dict(env)
+    with pytest.raises(ValueError, match="FIRST_CHECK_NOT_OWNER:" + key):
+        P.first_check_retirement(package, env, reconciled=True, provenance=prov)
+    assert env == before
+
+
+def test_a_package_without_its_own_record_cannot_retire_anything():
+    package = _package(FIRST)
+    own = package["ownership"]
+    for broken in ({k: v for k, v in package.items() if k != "ownership"},
+                   dict(package, ownership=_other_campaign(package)),
+                   dict(package, campaign_id="another-campaign")):
+        with pytest.raises(ValueError, match="OWNERSHIP_RECORD"):
+            P.first_check_retirement(broken, _disarmed(package), reconciled=True, provenance=own)
+
+
+def test_a_document_naming_another_campaign_is_foreign():
+    package = _package(FIRST)
+    key = "L5_BTC5M_CAMPAIGN_LOSS_HALT"
+    doc = json.loads(package["arm_set"][key])
+    assert doc["campaign_id"] == package["campaign_id"]
+    doc["campaign_id"] = "another-campaign"
+    arm = dict(package["arm_set"], **{key: json.dumps(doc)})
+    forged = dict(package, arm_set=arm, ownership=P.ownership_record(package["campaign_id"], arm))
+    env = dict(_disarmed(package), **{key: arm[key]})
+    with pytest.raises(ValueError):
+        P.first_check_retirement(forged, env, reconciled=True, provenance=forged["ownership"])

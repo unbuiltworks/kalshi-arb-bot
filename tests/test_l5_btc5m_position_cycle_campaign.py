@@ -35,7 +35,7 @@ def campaign(tmp_path, monkeypatch):
             monkeypatch.delenv(k)
     args = COMMON + ["--winwin-phased", "2", "--two-sided-open", "--orders-per-window", "4",
                      "--position-cycle", "--ww-open-taker-pair-cap", "1.15",
-                     "--ww-open-taker-max-loss-usd", "0.04", "--ww-open-taker-wait-s", "30",
+                     "--ww-open-taker-max-loss-usd", "0.04", "--ww-open-taker-wait-s", "0",
                      "--ww-open-taker-move-ticks", "8"]
     lane = lane_env(_package(args)["arm_set"])
     assert lane[X.WINDOW_ORDER_CAP_ENV] == "4"
@@ -50,16 +50,25 @@ def campaign(tmp_path, monkeypatch):
     extra[READY.RUNNING_SHA_ENV] = "0" * 40
     extra["L5_SHARED_RESERVATION"] = str(tmp_path / "reserve.json")
     mild = A._lin(A.SCENARIOS["stranded_mild"])
-    sim = F.Sim(tmp_path, monkeypatch, lambda t: mild(max(0, t) % 900),
+    sim = F.Sim(tmp_path, monkeypatch, lambda t: dict(mild(max(0, t) % 900), fee_coefficient=D(".11")),
                 settle_px="0", extra_env=extra)
     sim.ex._ev_waiver_fn = PROBE.evaluate
     return sim
 
 
+# REWRITTEN for the immediate IOC (the 30-second variant is gone). By hand
+# from the stranded_mild book: UP mid is .50 until 8 s and reaches .45 at 14 s,
+# so at the first eligible check (10 s) it is .50 - .05*2/6 = .4833 -> .48,
+# UP bid .47, and the DOWN offer is 1 - .47 = .53 (was .56 after an 8 tick move).
+# UP .50 @ .48 = .24 is held; DOWN wins every window (settle_px 0).
+#   depth 0   : nothing crosses           -> -.24
+#   depth .25 : .24 + .25*.53 + .01 fee = .3825 paid, .25 paid out -> -.1325
+#               two windows -.265 leave .235 of the .50 stop < .24: third refused
+#   depth .50 : .24 + .50*.53 + .02 fee = .525 paid, .50 paid out  -> -.025
 @pytest.mark.parametrize("depth,expected", [
     ("0", ("-.240", "-.240", "0")),
-    (".25", ("-.140", "-.140", "0")),
-    (".50", ("-.040",) * 3),
+    (".25", ("-.1325", "-.1325", "0")),
+    (".50", ("-.025",) * 3),
 ], ids=["third-window-refused", "partial-recovery", "full-recovery"])
 def test_spaced_recovery(campaign, tmp_path, monkeypatch, depth, expected):
     sim = campaign
@@ -157,14 +166,15 @@ def test_spaced_recovery(campaign, tmp_path, monkeypatch, depth, expected):
             (cross,) = [j for j, (_, order) in enumerate(window) if not order["post_only"]]
             at, taker = window[cross]
             assert taker["reason"] == "TAKER_OPEN_COMPLETE" and taker["side"] == "DOWN"
-            assert D(taker["qty"]) == D(".50") and D(taker["price"]) == D(".56")
+            assert D(taker["qty"]) == D(".50") and D(taker["price"]) == D(".53")
             book = sim.path(at - START.timestamp())
             assert 1 - D(book["bid"]) <= D(taker["price"])
             later = [o for _, o in window[cross + 1:]]
             assert all(o["post_only"] for o in later)
             if D(depth) == D(".50"):
-                # All .04 spent: no fresh risk after recovery.
-                assert net == -D(".04") and not later
+                # Under water by .025 inside the .04 allowance: the
+                # allowance funds no fresh risk after recovery.
+                assert -D(".04") <= net == -D(".025") and not later
             else:
                 assert later and all(o["side"] == "DOWN" for o in later)
                 assert D(later[0]["qty"]) == D(".50") - D(depth)

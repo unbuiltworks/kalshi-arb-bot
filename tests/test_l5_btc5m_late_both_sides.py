@@ -23,7 +23,7 @@ SIDES = (UP, DOWN)
 @pytest.fixture(params=[False, True], ids=["maker-only", "bounded-recovery"])
 def lane(request):
     flags = (["--ww-open-taker-pair-cap", "1.15", "--ww-open-taker-max-loss-usd", "0.04",
-              "--ww-open-taker-wait-s", "30", "--ww-open-taker-move-ticks", "8"]
+              "--ww-open-taker-wait-s", "0", "--ww-open-taker-move-ticks", "8"]
              if request.param else ["--maker-only"])
     args = COMMON + ["--winwin-phased", "2", "--two-sided-open", "--orders-per-window", "4",
                      "--position-cycle"] + flags
@@ -218,15 +218,17 @@ def test_pending_add_fills_at_cutoff_only_cover_can_replace(tmp_path, lane, monk
     assert min(log["qty"].values()) - log["cash"] >= log["peak"]/2
 
 
-def test_four_new_risk_orders_then_only_reducing(tmp_path, lane):
-    # Keep both sides available. Time and retained surplus alone cannot
-    # authorize a fifth risk-increasing order.
+def test_four_sends_then_only_reducing(tmp_path, lane):
+    # REWRITTEN for the chronological limit (was: four NEW-RISK orders, then
+    # covers). Every send counts: two opening legs, one add, its cover. That
+    # is four. Time and retained surplus cannot authorize another add, on
+    # either side, however often the book prints through.
     orders, log = _run(tmp_path, lane, first=UP, prints=(5, 10, 15, 20, 25, 30, 35, 40))
+    assert len(orders) == 4 and [o["t"] for o in orders[:2]] == [0, 0]
     risk = _new_risk(orders)
-    assert len(risk) == 4 and [o["t"] for o in risk[:2]] == [0, 0]
-    # each later add was followed by its exact cover, and nothing after
-    covers = [o for o in orders if o not in risk]
-    assert len(covers) == 2 and all(D(o["qty"]) == _gap(o) for o in covers)
-    assert max(o["t"] for o in orders) <= 25
+    assert len(risk) == 3 and risk == orders[:3]
+    cover = orders[3]
+    assert cover["side"] != risk[2]["side"] and D(cover["qty"]) == _gap(cover) == D(risk[2]["qty"])
+    assert max(o["t"] for o in orders) <= 10
     assert log["qty"][UP] == log["qty"][DOWN] > D(".50")
     assert not log["live"][30] and not log["live"][40]

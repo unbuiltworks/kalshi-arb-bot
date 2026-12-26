@@ -16,7 +16,7 @@ from tests.test_l5_btc5m_winwin_live_fix2 import M0, T0
 
 def _run(tmp_path, *, ask, heavy="UP", paid=".50", maker_fee="0",
          coefficient=".11", minimum=".01", invalid=None, reread_delay=0,
-         zero_ioc_commission=False):
+         zero_ioc_commission=False, ioc_commission=None, inspect=None):
     seen = {"orders": [], "books": []}
 
     def path(t):
@@ -63,6 +63,11 @@ def _run(tmp_path, *, ask, heavy="UP", paid=".50", maker_fee="0",
                 ).quantize(D(".01"), rounding="ROUND_CEILING")
                 if zero_ioc_commission and not intent["post_only"]:
                     fee = D(0)
+                if ioc_commission is not None and not intent["post_only"]:
+                    if ioc_commission == "missing":
+                        row.pop("commissionNotionalTotalCollected", None)
+                        return row                 # the venue states no commission
+                    fee = D(ioc_commission)
                 row["commissionNotionalTotalCollected"] = {"value": str(fee)}
             return row
 
@@ -91,7 +96,7 @@ def _run(tmp_path, *, ask, heavy="UP", paid=".50", maker_fee="0",
 
     run = A.run_scenario(first_check_env(), "fee_and_size", path,
                          workdir=str(tmp_path), conservative=D(1), venue=D(10),
-                         prepare=prepare, post_submit=on_send)
+                         prepare=prepare, post_submit=on_send, inspect=inspect)
     assert not run.get("error") and run["preflight"] == "PASSED", run.get("error")
     assert run["reconcile"]["qty_match"]
     assert {o["side"] for o in seen["orders"][:2] if o["post_only"]
@@ -229,3 +234,45 @@ def test_small_maker_needs_room_for_the_fee_before_submit(tmp_path, monkeypatch,
                           usd=terms["usd"], cap_usd=D(gross), file_path=path, **terms["kw"])
     assert not result["ok"] and result["reason"] == reason
     assert RESV.aggregate(path)["usd"] == 0
+
+
+# ---- terminal verification of the crossing order's commission, end to end ----
+
+@pytest.mark.parametrize("commission,state", [
+    (None, X.RECOVERY_FEE_VERIFIED),          # the formula fee (.02), equal to the reserve
+    ("missing", X.RECOVERY_FEE_UNVERIFIED),   # never stated: not zero
+    (".05", X.RECOVERY_FEE_EXCEEDED),         # above the reserved maximum
+])
+def test_terminal_fee_verification_through_a_session(tmp_path, commission, state):
+    """A profitable recovery (.48 + .46 + fee): with a verified commission the
+    cycle goes on and adds; with an unknown or excessive one no order that adds
+    risk is sent for the rest of the window, and the session report says why."""
+    seen = {}
+
+    def inspect(sim, out):
+        seen["state"] = sim.ex.cycle_recovery_fee(M0)
+        seen["report"] = [e for e in sim.session.events if e.get("kind") == "L5_BTC5M_SESSION_REPORT"]
+        seen["refused"] = [r.get("reason") if isinstance(r, dict) else r
+                           for s in sim.steps() for r in (s.get("refused") or ())]
+    run, report, orders, crosses = _run(tmp_path, ask=".46", ioc_commission=commission,
+                                        inspect=inspect)
+    cross, = crosses
+    after = orders[orders.index(cross) + 1:]
+    assert seen["state"]["state"] == state
+    (report,) = seen["report"]
+    assert report["recovery_fee"] == seen["state"]              # surfaced in the session report
+    row, = seen["state"]["rows"]
+    assert row["reserved_max"] == "0.02"                         # .11 * .50 * .46 * .54 = .0137 -> .02
+    if state == X.RECOVERY_FEE_VERIFIED:
+        # .24 + .23 + .02 = .49 paid for a .50 pair: one cent of surplus, and
+        # the fourth send of the window is a small add (new risk)
+        assert row["stated"] == row["counted"] == "0.02"
+        assert D(seen["state"]["matched_loss_usd"]) == D("-.03") + D(".02")
+        assert [(o["post_only"], D(o["qty"]) <= D(".10")) for o in after] == [(True, True)]
+    else:
+        assert not after                                         # nothing that adds risk, nothing at all
+        if commission == "missing":
+            assert row["stated"] is None and row["counted"] == "0.02"   # the reserve, not zero
+            assert D(run["reconcile"]["fees_usd"]) == D(".02")
+        else:
+            assert row["stated"] == "0.05" and D(run["reconcile"]["fees_usd"]) == D(".05")

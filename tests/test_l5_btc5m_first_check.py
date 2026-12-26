@@ -18,7 +18,11 @@ def test_wait_change_requires_new_documents():
     lane = first_check_env()
     assert lane[X.WW_OPEN_TAKER_WAIT_ENV] == "0"
     assert X.ww_open_taker_cfg(lane)["fallback_retries"] == 0
-    assert X.position_cycle_fault(dict(proposed(), **{X.WW_OPEN_TAKER_WAIT_ENV: "0"}))
+    # REWRITTEN: the 30-second variant no longer exists; only the immediate
+    # IOC is accepted, with its own documents.
+    for arming in (True, False):
+        assert str(X.position_cycle_fault(dict(lane, **{X.WW_OPEN_TAKER_WAIT_ENV: "30"}),
+                                          arming=arming)).startswith(X.POSITION_CYCLE_INVALID + ":")
     for v in ("", "00", " 0", "0 ", "1", "30"):
         assert X.position_cycle_fault(dict(lane, **{X.WW_OPEN_TAKER_WAIT_ENV: v}))
     for key in X.FIRST_CHECK_DOCS:

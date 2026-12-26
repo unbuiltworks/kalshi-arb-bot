@@ -4329,7 +4329,7 @@ def prepair_add(*, want, qty, cost, fills, pending, own, book, cfg, limits, cap_
 
 def position_cycle(*, qty, cost, pending, own, confirmed, fills, book, t, cfg, limits,
                    cap, peak, fees, slots, unsettled, stable, recovered=False,
-                   reduce_left=None, replace_left=None, replaces=()):
+                   reduce_left=None, replace_left=None, replaces=(), no_new_risk=False):
     """Reprice and replenish the existing two-sided maker set after a fill.
 
     Only the actual open quantity is backed. A posted hedge has zero
@@ -4538,6 +4538,11 @@ def position_cycle(*, qty, cost, pending, own, confirmed, fills, book, t, cfg, l
             return result(wanted, "IMBALANCE_LIMIT")
     elif late or now_floor <= ZERO:
         return result([], "NO_SPENDABLE_SURPLUS")
+    if no_new_risk:
+        # The crossing order's commission is unverified or above its
+        # reserve: only the cover (if any) stays wanted, so a resting bid
+        # that adds risk is withdrawn and none is sent.
+        return result(wanted, "RECOVERY_FEE_STOP")
 
     def keeps_cover_profit(x, px, charge):
         # A cover can fill before a pending add can be cancelled. Include

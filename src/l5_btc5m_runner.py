@@ -8557,6 +8557,11 @@ class Session:
             "reconcile_after_settlement": recon_after,
             "settle_recon": settle_recon,
             "venue_fees": fees,
+            #: POSITION CYCLE ONLY (key absent otherwise): the terminal
+            #: verification of the opening recovery's commission and loss.
+            **({"recovery_fee": self.ex.cycle_recovery_fee(self.market)}
+               if os.getenv(X.POSITION_CYCLE_ENV) == "ON"
+               and hasattr(self.ex, "cycle_recovery_fee") else {}),
             #: with `fees_in_cost` (dynamic payoff sizing) the settlement
             #: figure ALREADY carries each filled order's fee in its cost
             #: (`Btc5mExecutor.inventory`); subtracting the venue's

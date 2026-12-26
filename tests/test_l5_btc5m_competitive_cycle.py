@@ -45,8 +45,18 @@ def test_competitive_opening_at_transport(tmp_path, bid, ask, expected):
 @pytest.mark.parametrize("heavy", [UP, DOWN])
 def test_recover_actual_gap_after_pre_pair_add(tmp_path, heavy):
     light = DOWN if heavy == UP else UP
+    # REWRITTEN FIXTURE for the immediate IOC (the 30-second variant is gone):
+    # the last point is .48, not .45. The immediate path also applies the
+    # fee-inclusive per-contract bound (.08), and with the book at .45 (light
+    # offer .56) it refuses every check (NO_CROSS:LIGHT_ABOVE_CAP observed up
+    # to the deadline), so nothing would be recovered and nothing sized.
+    # By hand at 45 s: heavy mid .48, heavy bid .47, light offer 1 - .47 = .53.
+    # Held: .20 @ .48 from the partial opening fill + the pre-pair add
+    # .01 @ .17 = .0977 for .21. Cross .21 @ .53 = .1113, fee .01.
+    # Paid .0977 + .1113 + .01 = .2190 for a .21 pair: -.0090 either way,
+    # i.e. .043 per contract, inside .08 and inside the $0.04 allowance.
     path = plateau([(t, D(p) if heavy == UP else 1-D(p)) for t,p in
-                    [(0,".50"), (5,".38"), (10,".20"), (35,".10"), (45,".45")]])
+                    [(0,".50"), (5,".38"), (10,".20"), (35,".10"), (45,".48")]])
     initial, events, plans = {}, [], []
     def prepare(sim):
         v = sim.venue
@@ -101,6 +111,13 @@ def test_recover_actual_gap_after_pre_pair_add(tmp_path, heavy):
     cross = recovery[0]
     assert D(cross["inv_before"][heavy]) > D(".20") and D(cross["inv_before"][light]) == 0
     assert D(cross["qty"]) == D(cross["inv_before"][heavy])
+    assert D(cross["qty"]) == D(".21") and D(cross["price"]) == D(".53") and cross["t"] == 45
+    assert all(D(r["reconcile"]["payoff_if_"+s.lower()+"_usd"]) == D("-.0090") for s in (UP, DOWN))
+    # chronological sends: two opening legs, a maker cover of the partial
+    # fill, the pre-pair add (fourth), then only gap-reducing orders
+    assert [o["post_only"] for o in r["orders"]] == [True] * 5 + [False]
+    assert all(o["side"] == light and D(o["qty"]) <= D(o["inv_before"][heavy]) - D(o["inv_before"][light])
+               for o in r["orders"][4:])
     assert r["reconcile"]["qty_match"] and r["recovery_check"]["ok"] and r["remaining"] == 0
     assert D(r["reconcile"]["fees_usd"]) == D(".01")
     assert all(D(r["reconcile"]["payoff_if_"+s.lower()+"_usd"]) >= D("-.04") for s in (UP, DOWN))

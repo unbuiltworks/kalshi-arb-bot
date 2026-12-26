@@ -697,7 +697,7 @@ INVENTORY_FIRST_ABSENT = (CAMPAIGN_OVERLAP_ENV, X.SIMPLE_RULES_ENV,
 POSITION_CYCLE_RECOVERY = (
     ("ww_open_taker_pair_cap", "1.15"),
     ("ww_open_taker_max_loss_usd", "0.04"),
-    ("ww_open_taker_wait_s", "30"),
+    ("ww_open_taker_wait_s", "0"),
     ("ww_open_taker_move_ticks", "8"),
 )
 
@@ -729,7 +729,8 @@ def inventory_first_option_conflicts(a, *, position_cycle=False) -> list:
         flag = "--" + key.replace("_", "-")
         if recovery and not g("maker_only"):
             if key == "ww_open_taker_wait_s":
-                need.append(("NEEDS:%s 0 or 30" % flag, g(key) in ("0", "30")))
+                # immediate IOC only: no other wait is packaged
+                need.append(("NEEDS:%s 0" % flag, g(key) == "0"))
             else:
                 need.append(("NEEDS:%s %s" % (flag, value),
                              g(key) in (value, value.removeprefix("0"))))
@@ -914,11 +915,42 @@ def _require_btc5m_scope(env):
         raise ValueError("FIRST_CHECK_SHARED_SERVICE")
 
 
-def first_check_retirement(package, current, *, reconciled):
+OWNERSHIP_SCHEMA = "l5-btc5m-first-check-ownership/1"
+
+
+def _retire_keys():
+    return (*STAGE.AUTHORIZING_DOCS, CA.APPROVAL_ENV, PROBE.ACCUMULATION_DOC_SHA256_ENV,
+            "L5_BTC5M_CAMPAIGN", "L5_BTC5M_ACCUMULATION", X.POSITION_CYCLE_ENV,
+            X.RESV_GROSS_LOSS_SPLIT_ENV, X.WW_OPEN_TAKER_ENV, X.WW_OPEN_TAKER_CAP_ENV,
+            X.WW_OPEN_TAKER_LOSS_ENV, X.WW_OPEN_TAKER_WAIT_ENV, X.WW_OPEN_TAKER_MOVE_ENV,
+            X.TAKER_SLIPPAGE_TICKS_ENV)
+
+
+def _digest(value) -> str:
+    import hashlib
+    return hashlib.sha256(str(value).encode("utf-8")).hexdigest()
+
+
+def ownership_record(campaign_id, arm) -> dict:
+    """What THIS package set, written at build time: its campaign id and the
+    digest of every setting its retirement may later blank. Keep it with the
+    record of what was applied to the service: retirement needs it back."""
+    body = {"schema": OWNERSHIP_SCHEMA, "campaign_id": str(campaign_id),
+            "keys": {k: _digest(arm[k]) for k in _retire_keys() if arm.get(k)}}
+    return dict(body, sha256=_digest(json.dumps(body, sort_keys=True, separators=(",", ":"))))
+
+
+def first_check_retirement(package, current, *, reconciled, provenance=None):
     """Offline retirement delta after disarm. Supply a fresh service-local readback.
 
     The caller must confirm reconciliation and compare the source revision
     again before applying. No service reads or writes are performed here.
+
+    OWNERSHIP. Equal values are never enough: a setting is blanked only when
+    `provenance` -- the ownership record kept when the service's current
+    settings were applied -- is this package's own record (same campaign id,
+    same digests) and the current value still has that digest. One setting
+    that fails refuses the whole retirement; nothing is blanked in part.
     """
     if reconciled is not True or any(current.get(k) != v for k, v in CLOSEOUT_VARS.items()):
         raise ValueError("FIRST_CHECK_DISARM_AND_RECONCILE")
@@ -936,14 +968,34 @@ def first_check_retirement(package, current, *, reconciled):
             or current.get("L5_DEPLOYMENT_ID") != envelope["deployment"]
             or current.get("RAILWAY_GIT_COMMIT_SHA") != grant["release_sha"]):
         raise ValueError("FIRST_CHECK_IDENTITY")
-    retire = (*STAGE.AUTHORIZING_DOCS, CA.APPROVAL_ENV, PROBE.ACCUMULATION_DOC_SHA256_ENV,
-              "L5_BTC5M_CAMPAIGN", "L5_BTC5M_ACCUMULATION", X.POSITION_CYCLE_ENV,
-              X.RESV_GROSS_LOSS_SPLIT_ENV, X.WW_OPEN_TAKER_ENV, X.WW_OPEN_TAKER_CAP_ENV,
-              X.WW_OPEN_TAKER_LOSS_ENV, X.WW_OPEN_TAKER_WAIT_ENV, X.WW_OPEN_TAKER_MOVE_ENV,
-              X.TAKER_SLIPPAGE_TICKS_ENV)
+    retire = _retire_keys()
     for key in retire:
         if not arm.get(key) or current.get(key) != arm[key]:
             raise ValueError("FIRST_CHECK_GRANT_CONFLICT:" + key)
+    own = package.get("ownership")
+    if (not isinstance(own, dict) or not package.get("campaign_id")
+            or own != ownership_record(package["campaign_id"], arm)
+            or set(own["keys"]) != set(retire)):
+        raise ValueError("FIRST_CHECK_OWNERSHIP_RECORD")
+    if not isinstance(provenance, dict) or not isinstance(provenance.get("keys"), dict):
+        raise ValueError("FIRST_CHECK_PROVENANCE_REQUIRED")
+    # Every check before any key is returned: no partial retirement.
+    for key in retire:
+        if (provenance.get("schema") != OWNERSHIP_SCHEMA
+                or provenance.get("campaign_id") != own["campaign_id"]
+                or provenance["keys"].get(key) != own["keys"][key]
+                or _digest(current[key]) != own["keys"][key]):
+            raise ValueError("FIRST_CHECK_NOT_OWNER:" + key)
+    if provenance != own:
+        raise ValueError("FIRST_CHECK_NOT_OWNER:RECORD")
+    for key in (*STAGE.AUTHORIZING_DOCS, CA.APPROVAL_ENV):
+        # A document that names a campaign must name this one.
+        try:
+            named = json.loads(current[key]).get("campaign_id")
+        except (AttributeError, TypeError, ValueError):
+            raise ValueError("FIRST_CHECK_FOREIGN_DOCUMENT:" + key)
+        if named is not None and named != own["campaign_id"]:
+            raise ValueError("FIRST_CHECK_FOREIGN_DOCUMENT:" + key)
     return {key: "" for key in retire}
 
 
@@ -2071,7 +2123,7 @@ def main(argv=None) -> int:
                          "and --orders-per-window 4. Existing cutoffs: no new risk "
                          "from 210s, runner stop at 270s. Require --maker-only or all four "
                          "--ww-open-taker options at pair cap 1.15, loss 0.04, "
-                         "wait 0s (first eligible check) or 30s, move 8 ticks")
+                         "wait 0s only (immediate IOC on the first eligible check), move 8 ticks")
     ap.add_argument(INVENTORY_FIRST_OPTION, action="store_true",
                     help="the maker-only inventory-first package: needs "
                          "--stage %s, --window-starts, --maker-only and "
@@ -2316,30 +2368,30 @@ def main(argv=None) -> int:
         out_doc["approval_summary"].extend([
             "Position cycle adds new risk until %d seconds, then only reduces inventory "
             "until the runner stops at %d seconds." % (X.CYCLE_ADD_STOP_S, X.CYCLE_RUNNER_STOP_S),
-            "At most %s risk-adding orders are sent per window. Beyond them only verified "
-            "gap-reducing maker orders, at most %d per window; at most %d re-sends after an "
-            "unfilled cancellation; at most %d crossing order. Worst case %d orders sent per window."
+            "At most %s orders of any kind are sent per window, counted in time order; after "
+            "them no order that adds new risk. Beyond them only verified gap-reducing orders, "
+            "at most %d per window; at most %d re-sends after an unfilled cancellation; at most "
+            "%d crossing order, which counts among them. Worst case %d orders sent per window."
             % (_arm[X.WINDOW_ORDER_CAP_ENV], X.CYCLE_REDUCING_SEND_BUDGET,
                X.CYCLE_UNFILLED_REPLACE_LIMIT,
                X.CYCLE_TAKER_SEND_LIMIT if _arm.get(X.WW_OPEN_TAKER_ENV) == "ON" else 0,
-               int(_arm[X.WINDOW_ORDER_CAP_ENV]) + X.CYCLE_REDUCING_SEND_BUDGET
-               + (X.CYCLE_TAKER_SEND_LIMIT if _arm.get(X.WW_OPEN_TAKER_ENV) == "ON" else 0)),
-            (("One opening recovery may cross on the first eligible check with no wait, "
-              "including a fill discovered during cancellation. "
-              if _arm.get(X.WW_OPEN_TAKER_WAIT_ENV) == "0" else
-              "One opening recovery may cross after 30 seconds or an adverse move of 8 ticks. ")
-             + "The deadline is 120 seconds. Slippage is fixed at zero ticks. "
+               int(_arm[X.WINDOW_ORDER_CAP_ENV]) + X.CYCLE_REDUCING_SEND_BUDGET),
+            ("One opening recovery may cross on the first eligible check with no wait, "
+             "including a fill discovered during cancellation. "
+             "The deadline is 120 seconds. Slippage is fixed at zero ticks. "
              "The all-in pair cap is 1.15 and the loss limit is $0.04.")
             if _arm.get(X.WW_OPEN_TAKER_ENV) == "ON" else
             "All orders must be maker orders. Opening recovery cannot cross.",
         ])
         if _arm.get(X.WW_OPEN_TAKER_WAIT_ENV) == "0":
+            out_doc["ownership"] = ownership_record(a.campaign_id, _arm)
             out_doc["approval_summary"].append(
                 "Use only the stage limit of $0.08 per contract. No planner or numeric overrides. "
                 "The partial-fill fee check can refuse a cross even when the whole order fits. "
                 "The $0.04 limit applies to matched recovery. Unmatched inventory can lose more. "
                 "Only the BTC5m service may use these grants. Disarm first. After reconciliation, "
-                "use first_check_retirement with fresh matching settings to retire the exact grants.")
+                "use first_check_retirement with fresh matching settings and this package's "
+                "ownership record to retire the exact grants.")
     if a.short_maker_review:
         print(json.dumps({k: out_doc[k] for k in (
             "t0_utc", "windows", "hard_expiry_utc", "validation")}))

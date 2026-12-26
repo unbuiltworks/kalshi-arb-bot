@@ -12,7 +12,7 @@ CONTROL = COMMON + ["--maker-only", "--winwin-phased", "2",
                     "--two-sided-open", "--orders-per-window", "4"]
 CYCLE = CONTROL + ["--position-cycle"]
 RECOVERY_FLAGS = ["--ww-open-taker-pair-cap", "1.15", "--ww-open-taker-max-loss-usd", "0.04",
-                  "--ww-open-taker-wait-s", "30", "--ww-open-taker-move-ticks", "8"]
+                  "--ww-open-taker-wait-s", "0", "--ww-open-taker-move-ticks", "8"]
 RECOVERY = [s for s in CYCLE if s != "--maker-only"] + RECOVERY_FLAGS
 
 
@@ -73,10 +73,10 @@ def test_explicit_cap_and_recovery_permissions(capsys, monkeypatch, recovery):
     assert X.position_cycle_fault(dict(arm, **{X.WINDOW_ORDER_CAP_ENV: "8"}),
                                   arming=True) == X.POSITION_CYCLE_INVALID + ":BOUND"
     text = " ".join(out["approval_summary"])
-    assert "At most 4 risk-adding orders are sent per window" in text
+    assert "At most 4 orders of any kind are sent per window, counted in time order" in text
     assert "adds new risk until 210 seconds" in text and "runner stops at 270 seconds" in text
     assert "260" not in text
-    assert ("Worst case %d orders sent per window" % (11 if recovery else 10)) in text
+    assert "Worst case 10 orders sent per window" in text
     assert arm[X.TAKER_COMPLETION_ENV] == "NO"
     assert json.loads(arm["L5_PERSISTENT_ENVELOPE"])["taker_allowed"] is recovery
     stage = json.loads(arm[STAGE.ENV])
@@ -87,15 +87,17 @@ def test_explicit_cap_and_recovery_permissions(capsys, monkeypatch, recovery):
     terms = X.ww_open_taker_cfg(arm)
     if recovery:
         assert out["variables"][X.TAKER_SLIPPAGE_TICKS_ENV] == arm[X.TAKER_SLIPPAGE_TICKS_ENV] == "0"
-        assert out["closeout_set"][X.TAKER_SLIPPAGE_TICKS_ENV] == ""
+        # REWRITTEN: only the immediate IOC variant exists. Its close-out
+        # only disarms; the grants are retired by first_check_retirement.
+        assert out["closeout_set"] == P.closeout_set()
         monkeypatch.setenv(X.TAKER_SLIPPAGE_TICKS_ENV, arm[X.TAKER_SLIPPAGE_TICKS_ENV])
         assert X.taker_slippage_ticks() == 0
-        assert terms["fb_move_ticks"] == 8 and terms["fb_wait_s"] == 30
+        assert terms["fb_move_ticks"] == 8 and terms["fb_wait_s"] == 0
+        assert arm[X.WW_OPEN_TAKER_WAIT_ENV] == "0"
         assert terms["fallback_retries"] == 0 and terms["fallback_deadline_s"] == 120
         assert str(terms["open_recovery_pair_cap"]) == "1.15"
         assert str(terms["open_recovery_max_loss_usd"]) == stage["taker_allowance_usd"] == "0.04"
         assert stage["taker_allowance_per_contract_usd"] == "0.08"
-        assert all(out["closeout_set"][k] == "" for k in arm if k.startswith("L5_BTC5M_WW_OPEN_TAKER_"))
     else:
         assert X.TAKER_SLIPPAGE_TICKS_ENV not in arm
         assert terms is None and not set(STAGE.ALLOWANCE_KEYS).intersection(stage)
@@ -228,7 +230,7 @@ def test_written_approval_summary_contains_cycle_terms(capsys, tmp_path):
 
 @pytest.mark.parametrize("flags", [
     ["--inventory-first"], ["--no-completion"], ["--ww-open-taker-pair-cap", "1.15"],
-    ["--ww-open-taker-max-loss-usd", "0.04"], ["--ww-open-taker-wait-s", "30"],
+    ["--ww-open-taker-max-loss-usd", "0.04"], ["--ww-open-taker-wait-s", "0"],
     ["--ww-open-taker-move-ticks", "10"], ["--selective-taker"],
     ["--maker-hybrid"], ["--mh-fallback"], ["--mh-completion"], ["--taker-open-h2"],
     ["--taker-open-pair-cap", "0.99"], ["--ww-completion-payoff", "ON"],

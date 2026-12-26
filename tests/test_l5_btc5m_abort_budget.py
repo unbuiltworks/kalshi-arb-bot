@@ -73,3 +73,33 @@ def test_the_abort_bound_needs_no_configured_ceiling(rig, monkeypatch, n, bounde
     assert (len(rig.venue.sent) == first) is bounded
     assert any("WINDOW_PRESEND_ABORT_CAP" in step["refused"] for step in steps) is bounded
     assert all("WINDOW_ORDER_CAP" not in step["refused"] for step in steps)
+
+
+@pytest.mark.parametrize("cap", [None, "4"])
+@pytest.mark.parametrize("n,bounded", [(5, False), (6, True)])
+def test_the_abort_bound_survives_a_restart(rig, monkeypatch, cap, n, bounded):
+    """Legacy mode (no position cycle). The count is read from the durable
+    rows: a fresh executor over the same ledger file is bound exactly as the
+    one that recorded the aborts, with or without a configured ceiling."""
+    monkeypatch.delenv(X.POSITION_CYCLE_ENV, raising=False)
+    if cap is None:
+        monkeypatch.delenv(X.WINDOW_ORDER_CAP_ENV, raising=False)
+    else:
+        monkeypatch.setenv(X.WINDOW_ORDER_CAP_ENV, cap)
+    wander(rig, 1)
+    orders = rig.ex._ledger["orders"]
+    real = next(iter(orders.values()))
+    for i in range(n):
+        key = X.COID_PREFIX + "aborted-%s" % i          # a row this module would accept on reload
+        orders[key] = dict(real, client_order_id=key, state=X.CANCELLED,
+                           filled_qty="0", filled_cost="0", venue_order_id=None,
+                           presend_abort={"why": "PRESEND_WOULD_CROSS"})
+    rig.ex._save()
+    before, first = rig.ex, len(rig.venue.sent)
+    fresh = rig.restart()
+    assert fresh is not before and fresh._ledger_ok and fresh._ledger is not orders
+    assert sum(1 for r in fresh._ledger["orders"].values() if r.get("presend_abort")) == n
+    steps = wander(rig, 8, start=1)
+    assert any("WINDOW_PRESEND_ABORT_CAP" in step["refused"] for step in steps) is bounded
+    if bounded:
+        assert len(rig.venue.sent) == first

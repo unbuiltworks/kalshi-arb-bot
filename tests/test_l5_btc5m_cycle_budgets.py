@@ -67,7 +67,7 @@ def test_counts_come_from_the_durable_rows_and_survive_a_reload():
     for view in (rows, json.loads(json.dumps(rows))):
         assert X.cycle_window_counts(view, "M") == {
             X.CYCLE_RISK: 3, X.CYCLE_REDUCE: 2, X.CYCLE_TAKER: 1, "replaced": 2,
-            "aborted": 1, "aborted_reducing": 1}
+            "aborted": 1, "aborted_reducing": 1, "sent": 5}
     # an uncertain or half-written abort is a send, never a free attempt
     rows["aborted"]["state"] = X.UNCERTAIN
     assert X.cycle_window_counts(rows, "M")[X.CYCLE_RISK] == 4
@@ -282,17 +282,26 @@ def test_crossing_is_refused_without_a_readable_fee_coefficient(monkeypatch, boo
 
 @pytest.mark.parametrize("budget", [0, 1])
 def test_reducing_orders_have_a_finite_budget(tmp_path, monkeypatch, budget):
-    """With the reducing budget spent nothing new is sent to cover; the
-    order already resting on the light side stays and keeps working."""
+    """REWRITTEN for the chronological limit: the budget bounds the reducing
+    sends that come AFTER the limit was reached. To reach it with the two
+    opening sends the enforcement figure is read as 2 here (the profile
+    itself still requires 4); the cover is then the first send beyond it."""
     monkeypatch.setattr(X, "CYCLE_REDUCING_SEND_BUDGET", budget)
+    monkeypatch.setattr(X, "window_order_cap", lambda: (2, None))
     r, seen = _moving(tmp_path, maker_env(), heavy=UP, drift=D(".01"), restart_at=10)
     later = r["orders"][2:]
-    assert len(later) == seen["counts"][X.CYCLE_REDUCE] == budget
-    assert seen["counts"][X.CYCLE_RISK] == 2
-    assert any(why in ("IMBALANCE_LIMIT", "AWAIT_CONFIRMED_COVER", "REDUCE_ONLY")
-               for _, why in seen["why"])
-    # no new risk was added while a gap was open and no cover could be sent
-    assert all(D(o["qty"]) <= D(o["inv_before"][UP]) - D(o["inv_before"][DOWN]) for o in later)
+    assert len(later) == budget and seen["counts"]["sent"] == 2 + budget
+    assert all(o["side"] == DOWN and D(o["qty"]) <= D(".50") for o in later)
+    if not budget:
+        assert "WINDOW_REDUCING_BUDGET" not in str(seen["refused"])   # the planner never asks
+
+
+def test_a_reducing_order_inside_the_limit_is_one_of_the_four(tmp_path):
+    """Opening legs, then the cover of the unfilled leg: three sends, the third
+    is reducing and still counts toward the four."""
+    r, seen = _moving(tmp_path, maker_env(), heavy=UP, drift=D(".01"), restart_at=10)
+    assert len(r["orders"]) == seen["counts"]["sent"] == 3
+    assert seen["counts"][X.CYCLE_REDUCE] == 1 and seen["counts"][X.CYCLE_RISK] == 2
 
 
 @pytest.mark.parametrize("heavy", [UP, DOWN])
@@ -334,3 +343,163 @@ def test_the_crossing_slot_is_enforced_at_placement(tmp_path, monkeypatch):
     assert all(w["order"]["post_only"] is False for w in refused if isinstance(w, dict))
     if r is not None:
         assert all(o["post_only"] for o in r["orders"]) and not seen["ioc"]
+
+
+# ---- terminal fee verification of the crossing order ----
+
+def _ioc(filled="0.50", price="0.53", **kw):
+    r = _row(DOWN, post_only=False, reason=X.TAKER_OPEN_COMPLETE_REASON,
+             state=X.FILLED if filled == "0.50" else X.CANCELLED, filled=filled)
+    r.update(price=price, **kw)
+    return r
+
+
+def _fee_state(row, **kw):
+    import json
+    rows = {"open-up": _row(UP, state=X.FILLED, filled="0.5", klass=X.CYCLE_RISK), "ioc": row}
+    a = X.cycle_recovery_fee_state(rows, "M", **kw)
+    assert a == X.cycle_recovery_fee_state(json.loads(json.dumps(rows)), "M", **kw)   # durable
+    return a
+
+
+def test_reserved_maximum_is_the_formula_fee_at_the_limit():
+    # .11 * .50 * .53 * .47 = .0137 -> .02 ; a .25 partial: .0069 -> .01
+    assert _fee_state(_ioc(venue_fees_terminal="0.02"))["rows"][0]["reserved_max"] == "0.02"
+    assert _fee_state(_ioc(filled="0.25"))["rows"][0]["reserved_max"] == "0.01"
+
+
+@pytest.mark.parametrize("stated,state,counted", [
+    ("0.02", X.RECOVERY_FEE_VERIFIED, "0.02"),       # present and equal to the reserve
+    ("0.01", X.RECOVERY_FEE_VERIFIED, "0.01"),
+    ("0", X.RECOVERY_FEE_VERIFIED, "0"),             # a stated zero is evidence of zero
+    ("0.03", X.RECOVERY_FEE_EXCEEDED, "0.03"),       # higher than reserved
+    (None, X.RECOVERY_FEE_UNVERIFIED, "0.02"),       # missing: NOT zero, the reserved maximum
+    ("n/a", X.RECOVERY_FEE_UNVERIFIED, "0.02"),
+    ("-0.01", X.RECOVERY_FEE_UNVERIFIED, "0.02"),
+])
+def test_terminal_fee_is_verified_against_the_reserve(stated, state, counted):
+    row = _ioc() if stated is None else _ioc(venue_fees_terminal=stated)
+    out = _fee_state(row)
+    assert out["state"] == state and D(out["rows"][0]["counted"]) == D(counted)
+
+
+def test_fee_missing_on_a_partial_fill_is_unverified_not_zero():
+    out = _fee_state(_ioc(filled="0.25", venue_fees="0"))      # a non-terminal zero is no evidence
+    assert out["state"] == X.RECOVERY_FEE_UNVERIFIED and out["rows"][0]["counted"] == "0.01"
+
+
+def test_a_fee_arriving_on_a_later_read_is_counted_once():
+    row = _ioc()
+    assert _fee_state(row)["state"] == X.RECOVERY_FEE_UNVERIFIED
+    row.update(venue_fees="0.02", venue_fees_terminal="0.02")          # the later terminal read
+    for _ in range(3):                                                # read again: same row, same amount
+        out = _fee_state(row)
+        assert out["state"] == X.RECOVERY_FEE_VERIFIED
+        assert [r["counted"] for r in out["rows"]] == ["0.02"]
+
+
+@pytest.mark.parametrize("cost_down,state", [
+    ("0.285", X.RECOVERY_FEE_VERIFIED),      # .24 + .285 - .50 = .025 <= .04
+    ("0.30", X.RECOVERY_FEE_VERIFIED),       # exactly .04
+    ("0.305", X.RECOVERY_FEE_EXCEEDED),      # .045 > .04
+])
+def test_actual_fill_and_fee_are_checked_against_the_loss_bound(cost_down, state):
+    out = _fee_state(_ioc(venue_fees_terminal="0.02"),
+                     qty={UP: D(".50"), DOWN: D(".50")},
+                     cost={UP: D(".24"), DOWN: D(cost_down)}, max_loss=D(".04"))
+    assert out["state"] == state
+
+
+def test_no_crossing_fill_means_nothing_to_verify():
+    assert _fee_state(_ioc(filled="0"))["state"] == X.RECOVERY_FEE_NONE
+    assert _fee_state(_row(DOWN, klass=X.CYCLE_REDUCE))["state"] == X.RECOVERY_FEE_NONE
+
+
+def test_an_attempt_whose_abort_is_not_confirmed_counts_as_sent():
+    unknown = _row(UP, klass=X.CYCLE_RISK, abort=True)
+    unknown["venue_order_id"] = "maybe-live"            # the venue may hold it
+    half = _row(UP, klass=X.CYCLE_RISK, abort=True)
+    half["presend_abort"] = True                         # marker without a readable reason
+    rows = {"a": unknown, "b": half, "c": _row(DOWN, klass=X.CYCLE_RISK, abort=True)}
+    n = X.cycle_window_counts(rows, "M")
+    assert n["sent"] == 2 and n["aborted"] == 1 and n[X.CYCLE_RISK] == 2
+    assert X._window_counts(rows, "M") == (2, 1)
+
+
+def test_planner_withdraws_a_resting_add_when_the_fee_state_stops_new_risk():
+    """Balanced with surplus: an add rests. With the stop, the planner wants
+    nothing (so the executor cancels the resting add); with a gap, only the
+    cover stays wanted."""
+    even = dict(qty={UP: D(".50"), DOWN: D(".50")}, cost={UP: D(".24"), DOWN: D(".23")},
+                fills=[(UP, D(".50"), D(".24")), (DOWN, D(".50"), D(".23"))])
+    want, tr = _planner(**even)
+    assert [o["kind"] for o in want] and all(o["kind"] == "EXTEND" for o in want), tr
+    resting = [(o["side"], o["qty"], o["price"]) for o in want]
+    kept, _ = _planner(own=resting, **even)
+    assert [(o["side"], o["qty"], o["price"]) for o in kept] == resting
+    stopped, tr = _planner(own=resting, no_new_risk=True, **even)
+    assert stopped == [] and tr["why"] == "RECOVERY_FEE_STOP"
+    # with a gap the cover is still wanted, and nothing else
+    cover, tr = _planner(no_new_risk=True)
+    assert [o["kind"] for o in cover] == ["COMPLEMENT"] and cover[0]["side"] == DOWN
+
+
+# ---- the reducing class is decided at send time, net of working quantity ----
+
+def _bare(inv, rows):
+    ex = X.Btc5mExecutor.__new__(X.Btc5mExecutor)
+    ex._ledger = {"orders": rows, "inventory": {"M": {s: {"qty": q, "cost": "0"} for s, q in inv.items()}}}
+    return ex
+
+
+def test_reducing_means_within_the_confirmed_gap_net_of_working_quantity(monkeypatch):
+    monkeypatch.setenv(X.POSITION_CYCLE_ENV, "ON")
+    ex = _bare({UP: "0.50", DOWN: "0"}, {})
+    assert ex._order_class("M", DOWN, D(".50")) == ("COMPLETE", True)
+    assert ex._order_class("M", DOWN, D(".51"))[1] is False          # larger than the gap
+    assert ex._order_class("M", UP, D(".01"))[1] is False            # the heavy side
+    # a cover of .30 already rests unfilled on the light side: only .20 is left
+    working = {"c": dict(_row(DOWN, state=X.LIVE), qty="0.30", price="0.45")}
+    ex = _bare({UP: "0.50", DOWN: "0"}, working)
+    assert ex._order_class("M", DOWN, D(".20"))[1] is True
+    assert ex._order_class("M", DOWN, D(".21"))[1] is False
+    assert ex._order_class("M", DOWN, D(".50"))[1] is False
+    # the same resting cover once cancelled no longer counts
+    working["c"]["state"] = X.CANCELLED
+    assert ex._order_class("M", DOWN, D(".50"))[1] is True
+
+
+def test_a_fill_between_decision_and_send_turns_a_cover_into_new_risk(tmp_path, monkeypatch):
+    """The planner decides a .50 cover of the light side. Before `_place`
+    runs, .30 of that side is booked (a fill arriving in between): the gap is
+    .20, the order is no longer reducing. It is classed as new risk at send
+    time and, the limit being reached, refused: it is not sent."""
+    monkeypatch.setattr(X, "window_order_cap", lambda: (2, None))    # the two opening sends reach it
+    real = X.Btc5mExecutor._place
+    seen_place = {}
+
+    def place(self, market, order, *a, **kw):
+        held = (self._ledger["inventory"].get(market) or {}).get(UP) or {}
+        if order.get("side") == DOWN and D(str(held.get("qty", "0"))) > 0 and "done" not in seen_place:
+            seen_place["done"] = True
+            legs = self._ledger["inventory"][market]
+            assert DOWN not in legs                       # nothing booked on the light side yet
+            seen_place["exempt_at_decision"] = self._cap_exempt(market, order["side"], order["qty"])
+            legs[DOWN] = {"qty": "0.30", "cost": "0.1440"}   # the fill that arrived in between
+            seen_place["exempt_at_send"] = self._cap_exempt(market, order["side"], order["qty"])
+            n = len(self._ledger["orders"])
+            try:
+                out = real(self, market, order, *a, **kw)
+            finally:
+                del legs[DOWN]                            # keep the simulated venue and ledger agreed
+            seen_place["rows_added"] = len(self._ledger["orders"]) - n
+            seen_place["order"] = dict(order)
+            return out
+        return real(self, market, order, *a, **kw)
+    monkeypatch.setattr(X.Btc5mExecutor, "_place", place)
+    r, seen = _moving(tmp_path, maker_env(), heavy=UP, drift=D(".01"))
+    assert seen_place["exempt_at_decision"] is True and seen_place["exempt_at_send"] is False
+    assert seen_place["rows_added"] == 0                              # nothing recorded, nothing sent
+    reasons = [w.get("reason") if isinstance(w, dict) else w for w in seen["refused"]]
+    assert "WINDOW_ORDER_CAP" in reasons and "WINDOW_REDUCING_BUDGET" not in reasons
+    assert D(seen_place["order"]["qty"]) == D(".50")

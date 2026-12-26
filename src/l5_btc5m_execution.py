@@ -724,13 +724,21 @@ def _window_counts(orders, market):
 
 # POSITION CYCLE ONLY. Per-window submission budgets, all derived from the
 # durable ledger rows of the market, so a process restart cannot reset one.
-#   * new risk: WINDOW_ORDER_CAP_ENV (the profile requires exactly 4). Hard.
-#   * verified gap-reducing maker orders: CYCLE_REDUCING_SEND_BUDGET.
-#   * re-sends after an unfilled cancellation: CYCLE_UNFILLED_REPLACE_LIMIT
-#     (each also spends its own class budget above).
+#   * THE WINDOW LIMIT IS CHRONOLOGICAL: WINDOW_ORDER_CAP_ENV (the profile
+#     requires exactly 4) counts EVERY order sent in the window, in time
+#     order, whatever its class: opening legs, adds, covers, re-sends and
+#     the crossing order. A row whose pre-send abort is not confirmed counts
+#     as sent. Once 4 were sent no order that adds new risk is sent again.
+#   * beyond the fourth send only verified gap-reducing orders may go (checked
+#     against confirmed inventory when sent, never larger than the confirmed
+#     gap), at most CYCLE_REDUCING_SEND_BUDGET of them.
+#   * re-sends after an unfilled cancellation: CYCLE_UNFILLED_REPLACE_LIMIT,
+#     in addition to the two bounds above (a re-send is a send like any other).
 #   * the opening recovery crossing: CYCLE_TAKER_SEND_LIMIT. Any recorded
-#     attempt spends it, including one refused before sending.
-# Absolute worst case of orders sent in one window: 4 + 6 + 1 = 11.
+#     attempt spends it, including one refused before sending. When sent it
+#     is one of the chronological sends, and one of the reducing sends when
+#     it comes after the fourth.
+# Absolute worst case of orders sent in one window: 4 + 6 = 10.
 # Attempts aborted before sending are bounded per class by
 # WINDOW_ABORT_LIMIT, so previews in one window never exceed
 # (4 + 6) + (6 + 6) + 1 = 23, one preview per ledger row.
@@ -759,12 +767,15 @@ def _unfilled_cancel(row):
 def cycle_window_counts(orders, market):
     """Per-class counts of this market's rows. A row that is not a confirmed
     pre-send abort counts as sent. A row without a readable class marker
-    counts as new risk (the strictest class)."""
+    counts as new risk (the strictest class). "sent" is every sent row of
+    any class: the figure the chronological window limit is checked on."""
     out = {CYCLE_RISK: 0, CYCLE_REDUCE: 0, CYCLE_TAKER: 0, "replaced": 0, "aborted": 0,
-           "aborted_reducing": 0}
+           "aborted_reducing": 0, "sent": 0}
     for row in orders.values():
         if row.get("market") != market:
             continue
+        if not _confirmed_abort(row):
+            out["sent"] += 1               # every class, chronological limit
         taker = (row.get("reason") == TAKER_OPEN_COMPLETE_REASON
                  or row.get("post_only") is False)
         if taker:
@@ -790,6 +801,71 @@ def cycle_replaces_unfilled(orders, market, side):
         return False
     last = max(enumerate(rows), key=lambda x: (str(x[1].get("created_at") or ""), x[0]))[1]
     return _unfilled_cancel(last)
+
+
+RECOVERY_FEE_NONE, RECOVERY_FEE_VERIFIED = "NONE", "VERIFIED"
+RECOVERY_FEE_UNVERIFIED, RECOVERY_FEE_EXCEEDED = "UNVERIFIED", "EXCEEDED"
+
+
+def cycle_recovery_fee_state(orders, market, qty=None, cost=None, max_loss=None):
+    """TERMINAL FEE VERIFICATION of the opening recovery crossing order.
+
+    From the durable rows only. For each crossing row of the market with a
+    fill: the reserved maximum is what the reservation holds for it before
+    the venue states a commission -- `booked_order_fee` on the row with no
+    stated fee, at the coefficient `_pending_risk_fee` reserves with (the
+    venue floor, never below the first-check maximum).
+      * no commission stated by a TERMINAL read (absent, unreadable,
+        negative, or the order not yet read terminal): UNVERIFIED. The fee is
+        NOT zero: the reserved maximum is the figure to count.
+      * stated above the reserved maximum: EXCEEDED.
+      * otherwise VERIFIED, and the stated amount is the fee (the row holds
+        one amount; a later read replaces it and never adds to it).
+    With `qty`, `cost` (fee-inclusive, per side) and `max_loss`: the matched
+    part of the position must not have cost more than its payout plus
+    `max_loss`, else EXCEEDED. UNVERIFIED and EXCEEDED stop new risk for the
+    rest of the window; orders that reduce the gap are not affected."""
+    out = {"state": RECOVERY_FEE_NONE, "rows": []}
+    rank = {RECOVERY_FEE_NONE: 0, RECOVERY_FEE_VERIFIED: 1, RECOVERY_FEE_UNVERIFIED: 2,
+            RECOVERY_FEE_EXCEEDED: 3}
+    for cid, r in sorted(orders.items()):
+        if (r.get("market") != market or r.get("reason") != TAKER_OPEN_COMPLETE_REASON
+                or r.get("post_only") is not False):
+            continue
+        q = _dec(r.get("filled_qty")) or ZERO
+        if q <= ZERO:
+            continue
+        px = _dec(r.get("price"))
+        reserved = None if px is None or not ZERO < px < D("1") else booked_order_fee(
+            dict(r, venue_fees=None), q,
+            max(taker_fee_coef_floor() or D(".11"), D(".11")))
+        stated = _dec(r.get("venue_fees_terminal"))
+        if reserved is None or stated is None or stated < ZERO:
+            state, fee = RECOVERY_FEE_UNVERIFIED, reserved
+        elif stated > reserved:
+            state, fee = RECOVERY_FEE_EXCEEDED, stated
+        else:
+            state, fee = RECOVERY_FEE_VERIFIED, stated
+        out["rows"].append({"client_order_id": cid, "state": state,
+                            "reserved_max": None if reserved is None else _s(reserved),
+                            "stated": None if stated is None else _s(stated),
+                            "counted": None if fee is None else _s(fee)})
+        if rank[state] > rank[out["state"]]:
+            out["state"] = state
+    if (out["rows"] and qty is not None and cost is not None and max_loss is not None
+            and out["state"] != RECOVERY_FEE_EXCEEDED):
+        try:
+            light, heavy = sorted(C.SIDES, key=lambda s_: qty[s_])
+            m = qty[light]
+            if m > ZERO and qty[heavy] > ZERO:
+                paid = cost[light] + cost[heavy] * m / qty[heavy]
+                out["matched_loss_usd"] = _s(paid - m)
+                if paid - m > max_loss:
+                    out["state"] = RECOVERY_FEE_EXCEEDED
+                    out["why"] = "ACTUAL_LOSS_ABOVE_BOUND"
+        except (ArithmeticError, KeyError, TypeError):
+            out["state"] = RECOVERY_FEE_UNVERIFIED
+    return out
 
 
 def window_order_cap() -> Tuple[Optional[int], Optional[str]]:
@@ -4097,6 +4173,27 @@ def first_check_order_fault(book, price, qty, crossing):
     return None
 
 
+def first_check_per_contract_fault(price, qty, heavy_qty, heavy_cost, limit):
+    """FINAL per-contract check of the opening recovery crossing order, on
+    the confirmed inventory at send time. Refuses when
+        limit price + reserved fee per contract
+        + confirmed heavy-side average cost (its commission included) - 1
+    is above `limit` (the existing per-contract loss bound; never read as
+    more than 0.08 here). Any unreadable input refuses."""
+    try:
+        price, qty, hq, hc, limit = (_dec(x) for x in (price, qty, heavy_qty, heavy_cost, limit))
+        if (None in (price, qty, hq, hc, limit) or not ZERO < price < D("1") or qty <= ZERO
+                or hq <= ZERO or hc < ZERO or qty > hq or not ZERO < limit <= D(".08")):
+            return "FIRST_CHECK_PER_CONTRACT_UNREADABLE"
+        fee = booked_order_fee({"post_only": False, "price": _s(price)}, qty,
+                               max(taker_fee_coef_floor() or D(".11"), D(".11")))
+        if price + fee / qty + hc / hq - D("1") > limit:
+            return "FIRST_CHECK_PER_CONTRACT_LOSS"
+    except (ArithmeticError, TypeError, ValueError):
+        return "FIRST_CHECK_PER_CONTRACT_UNREADABLE"
+    return None
+
+
 def first_check_pinned(e):
     """Keep the public selector and use the same document parser as the fleet."""
     return _STAGE().first_check_pinned(e)
@@ -4148,7 +4245,9 @@ def position_cycle_fault(env=None, arming=False):
         if (not isinstance(terms, dict)
                 or terms["open_recovery_pair_cap"] != D("1.15")
                 or terms["open_recovery_max_loss_usd"] != D(".04")
-                or e.get(WW_OPEN_TAKER_WAIT_ENV) not in ("0", "30")
+                # Only the immediate native IOC variant exists in this
+                # profile: no waiting, resting crossing order is accepted.
+                or e.get(WW_OPEN_TAKER_WAIT_ENV) != "0"
                 or terms["fb_move_ticks"] != 8
                 or terms["fallback_deadline_s"] != 120 or terms["fallback_retries"] != 0):
             return err + "OPENING_RECOVERY_TERMS"
@@ -5714,6 +5813,30 @@ class Btc5mExecutor:
                 #: commission (`history_recorded`). `pnl` stays as recorded.
                 out[str(market)]["pnl_at_actual_fees"] = actual
         return out
+
+    def cycle_recovery_fee(self, market: str) -> Dict[str, Any]:
+        """Terminal fee verification of this market's crossing order, with
+        the actual matched cost checked against the recovery loss bound.
+        One reading for the planner, `_place` and the session report."""
+        try:
+            legs = self.inventory(market)
+            terms = ww_open_taker_cfg()
+            # `inventory` carries the fees in cost only under payoff sizing;
+            # here they are counted in either case, and once.
+            paid = {} if straddle_payoff_sizing() else self.fees_paid(market)
+            return cycle_recovery_fee_state(
+                self._ledger["orders"], market,
+                {s_: legs[s_]["qty"] for s_ in C.SIDES},
+                {s_: legs[s_]["cost"] + (paid.get(s_) or ZERO) for s_ in C.SIDES},
+                (terms or {}).get("open_recovery_max_loss_usd"))
+        except (ArithmeticError, AttributeError, KeyError, TypeError, ValueError):
+            # unreadable terms or inventory: unknown, never "verified"
+            out = cycle_recovery_fee_state(self._ledger["orders"], market)
+            if out["rows"]:
+                out["state"] = max(out["state"], RECOVERY_FEE_UNVERIFIED,
+                                   key=(RECOVERY_FEE_NONE, RECOVERY_FEE_VERIFIED,
+                                        RECOVERY_FEE_UNVERIFIED, RECOVERY_FEE_EXCEEDED).index)
+            return out
 
     def _order_class(self, market: str, side: str, qty: Decimal) -> tuple:
         """(class, reducing) for the shared submission budgets.
@@ -7914,6 +8037,23 @@ class Btc5mExecutor:
                         or order.get("reason") != TAKER_OPEN_COMPLETE_REASON):
                     return refuse("WINDOW_TAKER_LIMIT", taker=_cn[CYCLE_TAKER],
                                   cap=CYCLE_TAKER_SEND_LIMIT)
+                if _cn["sent"] - _cw[0] >= CYCLE_REDUCING_SEND_BUDGET:
+                    return refuse("WINDOW_REDUCING_BUDGET", sent=_cn["sent"],
+                                  cap=_cw[0] + CYCLE_REDUCING_SEND_BUDGET, taker=True)
+                # The per-contract loss bound once more, on the confirmed
+                # inventory at send time, the heavy leg's commission included.
+                try:
+                    _hv = C.DOWN if side == C.UP else C.UP
+                    _legs = self.inventory(market)
+                    _hfee = ZERO if straddle_payoff_sizing() else (
+                        self.fees_paid(market).get(_hv) or ZERO)
+                    _pcf = first_check_per_contract_fault(
+                        price, qty, _legs[_hv]["qty"], _legs[_hv]["cost"] + _hfee,
+                        _TO().per_contract_loss())
+                except Exception:                              # noqa: BLE001
+                    _pcf = "FIRST_CHECK_PER_CONTRACT_UNREADABLE"
+                if _pcf:
+                    return refuse(_pcf, taker=True)
                 _cyc = {CYCLE_CLASS_KEY: CYCLE_TAKER}
             else:
                 _cyc = {CYCLE_CLASS_KEY: CYCLE_REDUCE if _cx else CYCLE_RISK}
@@ -7923,9 +8063,12 @@ class Btc5mExecutor:
                                       replaced=_cn["replaced"],
                                       cap=CYCLE_UNFILLED_REPLACE_LIMIT)
                     _cyc[CYCLE_REPLACE_KEY] = True
-                if _cx and _cn[CYCLE_REDUCE] >= CYCLE_REDUCING_SEND_BUDGET:
-                    return refuse("WINDOW_REDUCING_BUDGET", sent=_cn[CYCLE_REDUCE],
-                                  cap=CYCLE_REDUCING_SEND_BUDGET)
+                # Sends beyond the fourth are reducing by construction (new
+                # risk is refused there below), so the durable count of them
+                # is the total sent less the limit.
+                if _cx and _cn["sent"] - _cw[0] >= CYCLE_REDUCING_SEND_BUDGET:
+                    return refuse("WINDOW_REDUCING_BUDGET", sent=_cn["sent"],
+                                  cap=_cw[0] + CYCLE_REDUCING_SEND_BUDGET)
                 if _cx and _cn["aborted_reducing"] >= WINDOW_ABORT_LIMIT:
                     return refuse("WINDOW_PRESEND_ABORT_CAP",
                                   aborted=_cn["aborted_reducing"],
@@ -7938,8 +8081,9 @@ class Btc5mExecutor:
             #: abort was never POSTed. Live 2026-12-25 19:15Z: one order
             #: sent, three aborted before sending, and the ceiling of 4
             #: then refused every opening for the rest of the window.
-            #: (Position cycle: the same, over the orders that add new risk.)
-            _sent = (_cn[CYCLE_RISK] if _cyc is not None else
+            #: (Position cycle: every sent row of any class, and a row whose
+            #: abort is not confirmed counts as sent.)
+            _sent = (_cn["sent"] if _cyc is not None else
                      sum(1 for r in self._ledger["orders"].values()
                          if r.get("market") == market
                          and not r.get("presend_abort")))
@@ -7957,6 +8101,12 @@ class Btc5mExecutor:
             if _aborts >= WINDOW_ABORT_LIMIT:
                 return refuse("WINDOW_PRESEND_ABORT_CAP", aborted=_aborts,
                               cap=WINDOW_ABORT_LIMIT, sent=_sent)
+            if _cyc is not None:
+                # The crossing order's actual commission must be verified
+                # on a terminal read before any further new risk.
+                _rf = self.cycle_recovery_fee(market)
+                if _rf["state"] in (RECOVERY_FEE_UNVERIFIED, RECOVERY_FEE_EXCEEDED):
+                    return refuse("WINDOW_RECOVERY_FEE_" + _rf["state"], rows=_rf["rows"])
         _own_cap = self.own_exposure_cap()
         if exp["total_exposure_usd"] + notional > _own_cap:
             return refuse("BTC5M_EXPOSURE_CAP",
@@ -14659,7 +14809,8 @@ class Btc5mExecutor:
             from src import l5_btc5m_base2 as B2
             if _cycle:
                 _cn = cycle_window_counts(self._ledger["orders"], market)
-                sent, aborts = _cn[CYCLE_RISK], _cn["aborted"]
+                sent, aborts = _cn["sent"], _cn["aborted"]
+                _capn = window_order_cap()[0] or 0
                 confirmed = [(r["side"], D(r["qty"]) - D(r["filled_qty"]), D(r["price"]))
                              for _, r in mine if self._prepair_confirmed(r)]
                 quote = getattr(self, "_if_quote", None) or {}
@@ -14669,17 +14820,19 @@ class Btc5mExecutor:
                     r.get("reason") == TAKER_OPEN_COMPLETE_REASON
                     and (_dec(r.get("filled_qty")) or ZERO) > 0
                     for _, r in self._taker_open_rows(market))
+                _rfee = self.cycle_recovery_fee(market)
+                _fee_stop = _rfee["state"] in (RECOVERY_FEE_UNVERIFIED, RECOVERY_FEE_EXCEEDED)
                 want, ptr = WW.position_cycle(
                     qty=st_["qty"], cost=st_["cost"], fills=st_["fills"],
                     pending=_pend, own=_mine_rest, confirmed=confirmed,
                     book=self._inventory_first_book(now), t=t_in_window_s,
                     cap=cap, cfg=cfg, limits=lims, peak=st_.get("ww_observed_peak", ZERO),
                     fees=self._inventory_first_fees(max(f, st_["cfg"]["maker_fee_per_share"])),
-                    recovered=recovered,
-                    slots=0 if aborts >= WINDOW_ABORT_LIMIT else max(
-                        0, (window_order_cap()[0] or 0) - sent),
+                    recovered=recovered, no_new_risk=_fee_stop,
+                    slots=0 if aborts >= WINDOW_ABORT_LIMIT or _fee_stop else max(
+                        0, _capn - sent),
                     reduce_left=(0 if _cn["aborted_reducing"] >= WINDOW_ABORT_LIMIT else max(
-                        0, CYCLE_REDUCING_SEND_BUDGET - _cn[CYCLE_REDUCE])),
+                        0, _capn + CYCLE_REDUCING_SEND_BUDGET - sent)),
                     replace_left=max(0, CYCLE_UNFILLED_REPLACE_LIMIT - _cn["replaced"]),
                     replaces=tuple(s_ for s_ in C.SIDES if cycle_replaces_unfilled(
                         self._ledger["orders"], market, s_)),
@@ -14689,7 +14842,7 @@ class Btc5mExecutor:
                                                          for s in C.SIDES))
                 ptr.update(position_cycle=True, sent=sent, local_aborts=aborts,
                            reducing_sent=_cn[CYCLE_REDUCE], replaced=_cn["replaced"],
-                           taker_attempts=_cn[CYCLE_TAKER])
+                           taker_attempts=_cn[CYCLE_TAKER], recovery_fee=_rfee)
             elif _sr:
                 #: SIMPLE RULES: replaces only the proposal; every check
                 #: below and in `_place` still runs on it unchanged
