@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-26 21:45Z) — recovery candidate signed, regression clean; owner inputs needed for the package
+
+- **Signed candidate:** `5c61cc2fff3092da417b8bacce43bcd109d5a58d` (tree `55f24202…`, parent `d85bcbca4`), branch `dev/l5-btc5m-recovery-rc-1798307643`, GitHub-verified. Supersedes the unsigned 04:45Z position-cycle tree. Not deployed.
+- **Full regression:** 33,688 passed / 29 failed / 14 errors; failing set is exactly the 43-id baseline; no new failures; archive parity 167/167. Admission at 4 new-risk orders per window: 6/6 for both recovery variants.
+- **Simulated shape (not evidence of profit):** about +0.01 when a window pairs; −0.24 to −0.34 when it stays one-sided; the recovery order is sent but does not fill in the admission scenarios.
+- **Owner inputs needed:** (1) three window start times and hard expiry; (2) explicit approval of the capped taker recovery for this exact commit, or maker-only; (3) separate approval for a disarmed deployment of this commit on the BTC5m lane, then fresh preflight.
+- **Open:** the 30-second recovery variant is still accepted by the profile (package will use the immediate variant only); retirement helper blanks by value equality; "4 orders" means 4 new-risk orders (bound 11 sends); stopped attempts now capped at 6 per window in every mode.
+- **Production 21:45Z:** lane disarmed, watchdog halt clear, open orders 0.
+
 ## Update (2026-12-26 04:45Z) — position-cycle patch verified but NOT signed; owner decision needed
 
 - **Request:** #251 comment 8083369531, parent `d85bcbca4`, patch SHA-256 `b3ab1933…048e`, tree `2f48dfa42b5f355471647d582de3477ab3aa8f04`. Hash and tree match. Staged uncommitted on local branch `dev/l5-btc5m-position-cycle-1798256715`.
