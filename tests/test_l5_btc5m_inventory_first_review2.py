@@ -400,7 +400,7 @@ def test_the_flat_submission_total_is_not_refused_and_never_refuses_a_complement
 
 
 # ============================================================ 9. the cap's exemption counts the quantity
-def test_the_cap_exemption_is_quantity_aware_in_this_mode_only(tmp_path, monkeypatch):
+def test_the_cap_exemption_is_quantity_aware_for_inventory_and_cycle(tmp_path, monkeypatch):
     sim = F.Sim(tmp_path, monkeypatch, M.static, extra_env=M.ENV)
     ex = sim.ex
     ex._ledger["inventory"][F.M0] = {UP: {"qty": "0.50", "cost": "0.245"},              # noqa: SLF001
@@ -410,12 +410,34 @@ def test_the_cap_exemption_is_quantity_aware_in_this_mode_only(tmp_path, monkeyp
         assert ex._reduces_exposure(F.M0, DOWN, D(qty)) is True                         # noqa: SLF001
         assert ex._cap_exempt(F.M0, DOWN, D(qty)) is exempt, qty                        # noqa: SLF001
     assert ex._cap_exempt(F.M0, UP, D("0.01")) is False                                 # noqa: SLF001
-    #: never LESS strict than the test every other selector uses, and for them it IS that test
+    # Legacy selectors retain their original heavy-side-only test.
     monkeypatch.setenv(IF.ENV, "")
     for qty in ("0.50", "0.51", "1.00"):
         assert ex._cap_exempt(F.M0, DOWN, D(qty)) is True                               # noqa: SLF001
     src = inspect.getsource(X.Btc5mExecutor._place)                                     # noqa: SLF001
-    assert src.count("self._cap_exempt(") == 2 and "self._reduces_exposure(" not in src
+    # The cycle also needs a quantity-aware exemption. A bid that
+    # overshoots the actual gap cannot use the longer send deadline.
+    monkeypatch.setenv(X.POSITION_CYCLE_ENV, "ON")
+    for qty, exempt in (("0.01", True), ("0.50", True), ("0.51", False), ("1.00", False)):
+        assert ex._cap_exempt(F.M0, DOWN, D(qty)) is exempt, qty
+    assert ex._cap_exempt(F.M0, UP, D("0.01")) is False
+    # Pin all three roles independently. A third unrelated invocation
+    # must not compensate for losing either original guard.
+    flat = " ".join(src.split())
+    assert src.count("self._cap_exempt(") == 4 and "self._reduces_exposure(" not in src
+    assert "_cx = self._cap_exempt(market, side, qty)" in flat
+    assert "if not self._cap_exempt(market, side, qty): _mer = measured_entry_refusal()" in flat
+    # REWRITTEN: the cap block is entered for every risk-adding order, so the
+    # pre-send abort bound applies with or without a configured ceiling.
+    assert "_wcap, _wbad = window_order_cap()" in flat
+    assert "if not self._cap_exempt(market, side, qty): if _wbad: return refuse(_wbad, env=WINDOW_ORDER_CAP_ENV)" in flat
+    assert "if _wcap is not None and _sent >= _wcap: return refuse(\"WINDOW_ORDER_CAP\"" in flat
+    assert "if _aborts >= WINDOW_ABORT_LIMIT: return refuse(\"WINDOW_PRESEND_ABORT_CAP\"" in flat
+    # REWRITTEN: the existing cutoffs (210 new risk, 270 runner stop), not 260/270.
+    assert ("cycle_stop_s = (CYCLE_RUNNER_STOP_S if self._cap_exempt(market, side, qty) "
+            "else CYCLE_ADD_STOP_S)") in flat
+    assert (X.CYCLE_ADD_STOP_S, X.CYCLE_RUNNER_STOP_S, X.CYCLE_COMPLETE_UNTIL_S) == (210, 270, 295)
+    assert "at >= start + dt.timedelta(seconds=cycle_stop_s)" in flat
 
 
 # ============================================================ 3. a resting complement is kept

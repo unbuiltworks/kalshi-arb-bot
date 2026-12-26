@@ -464,14 +464,45 @@ class TestSafety:
 
     def test_the_window_order_cap_refuses_the_recompute(self, tmp_path,
                                                         monkeypatch):
-        """Window order cap 1: the aborted order counted, so the recompute
-        goes through `_place` and is refused WINDOW_ORDER_CAP."""
+        """REWRITTEN (parent 199982dff made the cap count only orders that
+        were SENT, which left this test failing and the aborted attempts
+        unbounded). The rule now pinned:
+          * an order aborted before sending does not spend the send cap, so
+            with cap 1 the recompute after ONE abort may send that one order;
+          * the send cap itself still refuses everything after it;
+          * aborted attempts have their own per-window bound
+            (X.WINDOW_ABORT_LIMIT): a recompute is permitted only inside it
+            and refused WINDOW_PRESEND_ABORT_CAP beyond it (next test)."""
         stale_first(monkeypatch, 1)
         r = rig(tmp_path, monkeypatch, QUIET,
                 env={X.WINDOW_ORDER_CAP_ENV: "1"}).trade()
         rc = recomputes(r)
-        assert len(rc) == 1 and rc[0]["refused"] == ["WINDOW_ORDER_CAP"]
+        assert len(rc) == 1 and not rc[0]["refused"]
+        assert len(aborted_rows(r)) == 1
+        assert len(r.venue.sent) == 1
+        sent = [x for x in r.ex.orders().values() if not x.get("presend_abort")]
+        assert len(sent) == 1
+        refused = [w for e in r.steps() for w in (e.get("refused") or ())]
+        assert "WINDOW_PRESEND_ABORT_CAP" not in refused
+
+    def test_recomputes_stop_at_the_window_abort_bound(self, tmp_path,
+                                                       monkeypatch):
+        """Every pre-send check refuses: nothing is ever sent, and the
+        attempts stop at the abort bound whatever the recompute settings
+        allow (their own ceiling is 10 per window, above the bound)."""
+        stale_first(monkeypatch, 10 ** 6)
+        r = rig(tmp_path, monkeypatch, QUIET,
+                env={X.WINDOW_ORDER_CAP_ENV: "1",
+                     RUN.STALE_RECOMPUTE_MAX_PER_WINDOW_ENV: "10",
+                     RUN.STALE_RECOMPUTE_MAX_PER_STEP_ENV: "2"}).trade()
         assert r.venue.sent == []
+        assert len(aborted_rows(r)) == X.WINDOW_ABORT_LIMIT == 6
+        assert len(r.ex.orders()) == X.WINDOW_ABORT_LIMIT
+        refused = [w for e in r.steps() for w in (e.get("refused") or ())]
+        assert "WINDOW_PRESEND_ABORT_CAP" in refused
+        assert "WINDOW_ORDER_CAP" not in refused
+        # recomputes ran, and none of them sent or exceeded the bound
+        assert recomputes(r)
 
 
 # ======================================================================

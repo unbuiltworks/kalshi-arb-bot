@@ -520,6 +520,10 @@ def run_ceremony(*, claims: Mapping[str, Any], now: Callable[[], dt.datetime],
     if blocked:
         return no("OPEN_EXPERIMENT", X.EXPERIMENT_REFUSAL, keys=list(blocked))
     # INVENTORY FIRST PROMOTION: the selector's own named refusal.
+    _cycle = (X.position_cycle_fault(env, arming=True)
+              if X.position_cycle_requested(env) else None)
+    if _cycle:
+        return no("POSITION_CYCLE", _cycle)
     _iff = X.inventory_first_fault(env, arming=True)
     if _iff:
         return no("INVENTORY_FIRST", _iff)

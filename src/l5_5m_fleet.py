@@ -170,7 +170,16 @@ def child_env(strategy: str, root: str, children: List[str]) -> Dict[str, str]:
     #: from one owner decision about one of them.
     per_asset = os.environ.get(APPROVAL_PREFIX + strategy)
     if per_asset is not None:
-        env["L5_CAMPAIGN_APPROVAL"] = per_asset
+        # First-check mandates two independently supplied identical grants.
+        # Preserve a missing or conflicting source so the existing child
+        # checks refuse it, including a detached pin on the direct alias.
+        # Keep the resident registry available while disarmed.
+        preserve = False
+        if strategy == ORIGIN.BTC5M and per_asset != env.get("L5_CAMPAIGN_APPROVAL"):
+            from src.l5_btc5m_stage_limits import first_check_pinned
+            preserve = first_check_pinned(env)
+        if not preserve:
+            env["L5_CAMPAIGN_APPROVAL"] = per_asset
     elif strategy != ORIGIN.BTC5M:
         env["L5_CAMPAIGN_APPROVAL"] = ""     # no approval: it will refuse
     env.pop(FLEET_ENV, None)                 # a child never forks a fleet

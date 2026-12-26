@@ -49,12 +49,13 @@ from tests import l5_btc5m_admission_check as A  # noqa: E402
 SIMPLE_RULES_SELECTOR = "L5_BTC5M_SIMPLE_RULES"
 #: the executor's selector name (X.INVENTORY_FIRST_ENV; pinned by test). Same rule: exactly "ON" or nothing.
 INVENTORY_FIRST_SELECTOR = "L5_BTC5M_INVENTORY_FIRST"
+POSITION_CYCLE_SELECTOR = "L5_BTC5M_POSITION_CYCLE"
 
 
 def _load(path, service=None):
     """`A.load_lane`, except that the package tool's output is read through its "arm_set" and an optional
     flat file of standing service variables is laid underneath. Refused unless the merged set carries the
-    inventory-first selector: every other lane is read exactly as before."""
+    inventory-first or position-cycle selector: every other lane is read exactly as before."""
     with open(path) as fh:
         doc = json.load(fh)
     packaged = isinstance(doc, dict) and isinstance(doc.get("arm_set"), dict)
@@ -65,7 +66,7 @@ def _load(path, service=None):
         raise ValueError("lane vars must be a JSON object")
     merged = dict(A.load_lane(service)) if service is not None else {}
     merged.update({str(k): ("" if v is None else str(v)) for k, v in top.items()})
-    if not merged.get(INVENTORY_FIRST_SELECTOR):
+    if not merged.get(INVENTORY_FIRST_SELECTOR) and merged.get(POSITION_CYCLE_SELECTOR) != "ON":
         raise ValueError("a package document or --service-vars is read only for %s" % INVENTORY_FIRST_SELECTOR)
     return merged
 
@@ -82,7 +83,7 @@ def main(argv=None) -> int:
     ap.add_argument("--write-proposed")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--service-vars", help="standing service variables (flat JSON), under the lane's own; "
-                                           "only with L5_BTC5M_INVENTORY_FIRST in the merged set")
+                                           "only for inventory-first or position-cycle packages")
     a = ap.parse_args(argv)
     try:
         lane = _load(a.lane_vars, a.service_vars)
@@ -104,6 +105,11 @@ def main(argv=None) -> int:
     if env.get(INVENTORY_FIRST_SELECTOR) == "ON":
         from tests import l5_btc5m_inventory_first_admission as ifa
         env = ifa.lane_env(env)
+    elif env.get(POSITION_CYCLE_SELECTOR) == "ON":
+        # Exclude only fixture defaults, never an explicit service setting.
+        # This two-sided package must still pass the original six checks.
+        from tests.l5_btc5m_inventory_first_admission import lane_env
+        env = lane_env(env)
     rep = A.simulate_admission(env, conservative_headroom=a.conservative_headroom,
                                venue_headroom=a.venue_headroom)
     if ifa is not None:

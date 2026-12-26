@@ -48,17 +48,16 @@ PKG = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(PKG)
 
 
-def package():
+def package(*, windows=24):
     """The 2026-12-12 1820z campaign, regenerated with the flags that
     reproduce ../go/gen.json (only nonces differ)."""
-    pkg = PKG.build(T0, CID, CID, ISSUED, n=24, accumulation=True,
+    pkg = PKG.build(T0, CID, CID, ISSUED, n=windows, accumulation=True,
                     accumulation_all=True, loss_usd="2.00",
                     window_loss_usd="0.50", exposure_usd="2.00",
                     daily_loss_usd="5.00", unmatched_usd="0.40",
                     stop_k="3", stop_usd="0.15", dynamic_accum=True,
                     adaptive_completion="ON", ac_budget_usd="0.05",
-                    hard_expiry=dt.datetime(2026, 12, 12, 20, 20,
-                                            tzinfo=UTC))
+                    hard_expiry=T0 + dt.timedelta(minutes=5*windows))
     also = {"L5_BTC5M_CAMPAIGN": "ON", "L5_BTC5M_ACCUMULATION": "ALL",
             **PKG.winwin_phased_vars(True, mode=2)}
     return pkg, PKG.arm_set(pkg, also)

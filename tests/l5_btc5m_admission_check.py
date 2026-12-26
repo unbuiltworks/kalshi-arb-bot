@@ -326,7 +326,29 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
     from src import l5_btc5m_winwin_seed as WW
     from tests import test_l5_btc5m_winwin_live_fix2 as F
 
+    # First-check packages must carry one identical approval for the
+    # direct runner and the fleet. Check before the synthetic identity
+    # substitution below, which would otherwise hide missing approvals.
+    first_check = X.first_check_pinned(env) or (
+        env.get(X.POSITION_CYCLE_ENV) == "ON" and env.get(X.WW_OPEN_TAKER_WAIT_ENV) == "0")
+    if first_check:
+        direct = env.get("L5_CAMPAIGN_APPROVAL")
+        if not direct or direct != env.get("L5_CAMPAIGN_APPROVAL_BTC5M"):
+            return dict(scenario=name, preflight="FAILED", preflight_failed=["FIRST_CHECK_APPROVAL_MISMATCH"],
+                        sent=0, orders=[], capabilities={}, refusals={}, recovery_outcomes={})
+
     path = points if callable(points) else _lin(points)
+    if first_check:
+        # ADDITIVE, first-check packages only. The production book always carries the venue's fee
+        # coefficient key (l5_venue_constraints.carry) and this profile refuses to cross without a readable
+        # one. The simulated venue states the documented coefficient unless the scenario states its own.
+        from src import l5_venue_constraints as _VC
+        _plain = path
+
+        def path(t):
+            book = dict(_plain(t))
+            book.setdefault(_VC.BOOK_FEE, D("0.11"))
+            return book
     os.makedirs(workdir, exist_ok=True)
     workdir = tempfile.mkdtemp(prefix="run-", dir=workdir)      # fresh durable state every run
     out: Dict[str, Any] = {"scenario": name}
@@ -334,7 +356,12 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
         for k in list(os.environ):
             if k.startswith(("L5_", "PMUS_")):
                 mp.delenv(k, raising=False)
-        pkg, arm = F.package()
+        # The cycle requires three authorizations. Generate matching fake
+        # documents instead of importing live credentials or a 24-window grant.
+        if env.get("L5_BTC5M_POSITION_CYCLE") == "ON":
+            pkg, arm = F.package(windows=3)
+        else:
+            pkg, arm = F.package()
         arm = dict(arm)
         lane_halt = json.loads(env["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
         halt = json.loads(arm["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
@@ -363,6 +390,10 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
         mp.setattr(F, "package", lambda: (pkg, arm))
         extra = dict(SERVICE_ENV if service_env is None else service_env)
         extra.update({k: v for k, v in env.items() if k not in DOC_KEYS and "ORDER_ID" not in k})
+        if first_check:
+            # Sim.apply_arm_env mirrors the fixture's own dates, release
+            # and nonce. Never replace that with the source document.
+            extra.pop("L5_CAMPAIGN_APPROVAL", None)
         from src import l5_btc5m_execution as _X
         if env.get(_X.INVENTORY_FIRST_ENV) == "ON" and _X.inventory_first_budget_fault(env) is None:
             #: inventory-first only: the completing-order budget is judged against the LANE's own window

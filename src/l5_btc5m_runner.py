@@ -2117,6 +2117,7 @@ def step_book(book: Mapping[str, Any],
                            "ask_shares": sized.get("ask_shares")}
     for k in (VC.BOOK_MIN_QTY, VC.BOOK_TICK, VC.BOOK_FEE,
               "auth_bid", "auth_ask", "price_source",
+              "auth_book_proof",
               #: present only with the opening spread gate on
               "freshness",
               #: present only under L5_BTC5M_TAKER_OPEN=YES (with_ladder)
@@ -2139,7 +2140,13 @@ def auth_priced_book(public: Mapping[str, Any], auth: Mapping[str, Any],
     no size, with the refusal named in `book_reason`.
     """
     out: Dict[str, Any] = dict(public or {})
+    # Public data cannot supply evidence of an authenticated market update.
+    out.pop("auth_book_proof", None)
     if aq.get("ok"):
+        if X.first_check_active():
+            out["auth_book_proof"] = (aq.get("book_updates"),
+                                      auth.get("last_update_t"),
+                                      auth.get("btc5m_frame_time"))
         out.update(bid=aq["bid"], ask=aq["ask"],
                    age_s=_dec(aq.get("stream_age_s")),
                    auth_bid=aq["bid"], auth_ask=aq["ask"],
@@ -4184,6 +4191,10 @@ def arm_through_boundary(session: "Session") -> Dict[str, Any]:
     if blocked:
         raise AUTH.ArmingRefusal(X.EXPERIMENT_REFUSAL, {"keys": list(blocked)})
     # INVENTORY FIRST PROMOTION: the selector's own named refusal.
+    _cycle = (X.position_cycle_fault(os.environ, arming=True)
+              if X.position_cycle_requested(os.environ) else None)
+    if _cycle:
+        raise AUTH.ArmingRefusal(X.POSITION_CYCLE_INVALID, {"fault": _cycle})
     _iff = X.inventory_first_fault(os.environ, arming=True)
     if _iff:
         raise AUTH.ArmingRefusal(X.INVENTORY_FIRST_INVALID, {"fault": _iff})
@@ -8411,6 +8422,11 @@ class Session:
         if not isinstance(snap, Mapping):
             return {"read": False, "reason": "NO_SNAPSHOT"}
         out = {"read": True}
+        if X.first_check_active():
+            # Local receipt of the most recent book for this slug. Heartbeats
+            # and traffic for other markets refresh only the socket clock.
+            out["last_update_t"] = snap.get("last_update_t")
+            out["btc5m_frame_time"] = snap.get("btc5m_frame_time")
         for k in ("bid", "ask", "bid_shares", "ask_shares", "book_updates",
                   "stream_age_s", "market_state", "source"):
             v = snap.get(k)
@@ -9283,6 +9299,15 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         _prearm_refused = True
     # INVENTORY FIRST PROMOTION: nor with the selector in a configuration
     # it refuses.
+    _cycle = (X.position_cycle_fault(os.environ, arming=True)
+              if X.position_cycle_requested(os.environ) else None)
+    if _cycle and not _prearm_refused:
+        emit("L5_BTC5M_NOT_ARMED", {
+            "reason": X.POSITION_CYCLE_INVALID, "fault": _cycle,
+            "latch_written": False, "resident": resident_when_disarmed()})
+        if not resident_when_disarmed():
+            return 0
+        _prearm_refused = True
     _iff = X.inventory_first_fault(os.environ, arming=True)
     if _iff and not _prearm_refused:
         emit("L5_BTC5M_NOT_ARMED", {

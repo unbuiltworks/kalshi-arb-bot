@@ -413,6 +413,7 @@ class AuthBook:
             for st in self.state.values():
                 for k in ("bid", "bid_qty", "ask", "ask_qty", "transact_time"):
                     st[k] = None
+                st.pop("btc5m_frame_time", None)
                 st.pop("bid_levels", None)
                 st.pop("ask_levels", None)
             # liveness marks are per connection, like the books
@@ -440,6 +441,8 @@ class AuthBook:
                     "bid_shares": s.get("bid_qty"),
                     "ask_shares": s.get("ask_qty"),
                     "last_update_t": hist[-1]["t"] if hist else None,
+                    **({"btc5m_frame_time": s["btc5m_frame_time"]}
+                       if "btc5m_frame_time" in s else {}),
                     "stream_age_s": (round(now - self.last_frame_t, 3)
                                      if self.last_frame_t else None),
                     "book_updates": s.get("book_updates"),

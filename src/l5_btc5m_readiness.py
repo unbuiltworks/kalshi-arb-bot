@@ -184,6 +184,10 @@ def _gates(market: str, now: dt.datetime, *, executor: Any,
         rows.append(_row("open_experiment", False, key, X.EXPERIMENT_REFUSAL + ":" + key))
     # INVENTORY FIRST PROMOTION: an exact-value selector, refused by name on
     # any other value and on every configuration it cannot run under.
+    _cycle = (X.position_cycle_fault(e, arming=True)
+              if X.position_cycle_requested(e) else None)
+    if _cycle:
+        rows.append(_row("position_cycle", False, X.POSITION_CYCLE_ENV, _cycle))
     _iff = X.inventory_first_fault(e, arming=True)
     if _iff:
         rows.append(_row("inventory_first", False, X.INVENTORY_FIRST_ENV, _iff))

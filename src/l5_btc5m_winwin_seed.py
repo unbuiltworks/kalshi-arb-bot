@@ -4325,3 +4325,305 @@ def prepair_add(*, want, qty, cost, fills, pending, own, book, cfg, limits, cap_
                                q=q, fee=fee, book=book, fits=fits, others=want,
                                ceiling=ceiling, stale_s=wholepos_stale_s())
     return (add if ok else None), why
+
+
+def position_cycle(*, qty, cost, pending, own, confirmed, fills, book, t, cfg, limits,
+                   cap, peak, fees, slots, unsettled, stable, recovered=False,
+                   reduce_left=None, replace_left=None, replaces=()):
+    """Reprice and replenish the existing two-sided maker set after a fill.
+
+    Only the actual open quantity is backed. A posted hedge has zero
+    guaranteed payout. No initial pair or reconstructed lot is required.
+    """
+    from src import l5_btc5m_inventory_first as IF
+    t = _d(t)
+    tr = {"policy": "POSITION_CYCLE", "floor": str(floor(qty, cost)),
+          "confirmed_payoffs": {s: str(v) for s, v in payoffs(qty, cost).items()}}
+
+    def result(orders, why, **extra):
+        return orders, dict(tr, why=why, **extra)
+
+    if not stable or not book or bid_of(UP, book) is None:
+        return result([], "FRESH_STABLE_BOOK_REQUIRED")
+    if any(bid_of(s, book) != _cent(bid_of(s, book)) for s in SIDES):
+        return result([], "OFF_TICK_BOOK")
+    if unsettled or pending:
+        return result([], "OTHER_OR_UNCONFIRMED_ORDER")
+    # 270 is the runner's existing stop (30 s before the end), not a setting.
+    if t is None or t < ZERO or t >= min(cfg["complete_until_s"], D(270)):
+        return result([], "CUTOFF")
+    if (not two_sided(cfg) or cfg["mode"] != "PCT" or cfg["retain_frac"] < D(".5")
+            or not limits or cap is None or cap <= 0 or len(own) != len({o[0] for o in own})
+            or any(sum(q for side, q, _ in fills if side == s) != qty[s]
+                   or sum(c for side, _, c in fills if side == s) != cost[s]
+                   or min(cost[s], qty[s]) < 0 for s in SIDES)):
+        return result([], "INVALID_LEDGER_OR_CONFIG")
+    ceiling = IF.complement_ceiling(cfg, lot_complement_ceiling())
+    if ceiling is None:
+        return result([], "NO_CEILING")
+    lim = bound_limits(limits)
+    cash = min(cap, lim["exposure_usd"]) - sum(cost.values())
+    clip = min(cfg["add_qty"], cfg["max_imbalance_shares"], D(".50"))
+    # The existing cutoff for new risk: the earlier of the two parameters.
+    late = t >= min(cfg["last_add_s"], cfg["late_from_s"])
+    # None (a direct caller) leaves both budgets to the executor's checks.
+    # `replaces`: sides whose latest order was cancelled without a fill, so
+    # that a new bid there is a re-send and spends the replacement budget.
+    no_replace = replace_left is not None and replace_left <= 0
+    no_reduce = reduce_left is not None and reduce_left <= 0
+    now_floor = floor(qty, cost)
+    anchor = max(peak, high_water(fills) or ZERO, ZERO)
+    required = max(-min(lim["window_loss_usd"], lim["unmatched_usd"], cfg["seed_downside_usd"]),
+                   min(now_floor, anchor * cfg["retain_frac"]) if anchor > 0 else -ONE)
+    # S03/S08. The opening IOC's loss allowance never funds maker risk.
+    # Following any confirmed IOC fill, even a partial, protect the current
+    # floor until surplus exists. A gap reduction may still improve it.
+    if recovered and now_floor <= ZERO:
+        required = max(required, now_floor)
+    tr["recovered"] = recovered
+    tr.update(retained=str(required), peak=str(anchor), room=str(cash), slots=slots)
+    rest = {s: (q,p) for s,q,p in own}
+    if any(s not in SIDES or q <= 0 or p is None or not 0 < p < 1 for s,q,p in own):
+        return result([], "BAD_RESTING_ORDER")
+
+    def fee(q):
+        return IF.order_fee(q, *fees)
+
+    def cover_fee_ceiling(q):
+        # The entire stated commission can be charged on the first 0.01.
+        return ONE - fee(q) / TICK
+
+    def order(s, q, px, kind, **kw):
+        return dict(side=s, qty=q, price=px, kind=kind, post_only=True, **kw)
+
+    def safe(want):
+        # A first partial can carry the entire fee. Check both outcomes
+        # against the least favourable simultaneous combination of fills.
+        legs = [(w["side"], w["qty"], w["price"], fee(w["qty"])) for w in want]
+        if len({s for s, *_ in legs}) != len(legs) or sum(q*p+a for _,q,p,a in legs) > cash:
+            return False
+        worst = payoffs(qty, cost)
+        for s,q,p,a in legs:
+            other = DOWN if s == UP else UP
+            if (not max(cfg["min_qty"], TICK) <= q <= clip or _q(q) != q
+                    or p != _cent(p) or not ZERO < p < ONE or q + qty[s] - qty[other] >
+                    cfg["max_imbalance_shares"] or q*(ONE-p) <= a):
+                return False
+            worst[s] += min(ZERO, TICK * (ONE-p) - a)
+            worst[other] -= q*p + a
+        if min(worst.values()) < required:
+            return False
+        if not set_reserve_ok(qty=qty, cost=cost, pending=legs, fills=fills, cfg=cfg):
+            return False
+        return subset_risk(qty, cost, legs, limits)["ok"]
+
+    # Even the cheapest legal bid fails the minimum-fill check for every
+    # cover size if the smallest fee exceeds 0.01 * 0.99. Check before an
+    # opening or replenishment, including newly reported commission.
+    if qty[UP] == qty[DOWN] and cover_fee_ceiling(max(cfg["min_qty"], TICK)) < TICK:
+        return result([], "NO_MAKER_COVER_AFTER_FEE")
+
+    if not any(qty.values()):
+        if late or t >= cfg["seed_until_s"] or (not own and slots < 2):
+            return result([], "OPENING_CLOSED")
+        # S01: the cycle's opening goes through the same OPEN_2S executor
+        # and coordinated pre-validation, but never shades deeply away
+        # from the touch. The dynamic pair margin remains the preference;
+        # the existing fee-inclusive seed/completion ceiling remains the
+        # absolute price bound. This is a cycle-only policy change, not a
+        # change to a safety limit or to any other selector.
+        q = open_qty()
+        if (not isinstance(q, D) or q != _q(q) or not cfg["min_qty"] <= q <= clip
+                or not open_qty_strict()):
+            return result([], "OPENING_SIZE_INVALID")
+        target = min(ceiling, ONE - pair_margin(t, cfg))
+        bids = {s: bid_of(s, book) for s in SIDES}
+        asks = {s: ask_of(s, book) for s in SIDES}
+        depth = {UP: _d(book.get("bid_shares")), DOWN: _d(book.get("ask_shares"))}
+        choices = {s: [p for p in (bids[s]-TICK, bids[s], bids[s]+TICK)
+                       if ZERO < p < asks[s] and
+                       (p <= bids[s] or (depth[s] is not None and depth[s] > ZERO))]
+                   for s in SIDES}
+        if replace_left is not None and replace_left < max(1, len(rest)):
+            # Not enough re-pricing budget for the resting set: a resting
+            # opening bid stays where it is or is withdrawn, never re-sent.
+            choices = {s: ([rest[s][1]] if s in rest and rest[s][0] == q
+                           and ZERO < rest[s][1] < asks[s] else choices[s])
+                       for s in SIDES}
+        ranked = []
+        ph = phase_of(t, cfg)
+        for up in choices[UP]:
+            for down in choices[DOWN]:
+                px = {UP: up, DOWN: down}
+                pair = up + down + 2*fee(q)/q
+                if pair > ceiling:
+                    continue
+                opening = [order(s, q, px[s], "OPEN_2S", state=SEEDING, phase=ph) for s in SIDES]
+                kept = sum(rest.get(s) == (q, px[s]) for s in SIDES)
+                resend = sum(1 for s in SIDES if rest.get(s) != (q, px[s])
+                             and (s in rest or s in replaces))
+                if (2-kept > slots or not safe(opening)
+                        or (replace_left is not None and resend > replace_left)):
+                    continue
+                offsets = {s: (px[s]-bids[s])/TICK for s in SIDES}
+                # A still-admissible resting bid preserves queue position.
+                # Within the preferred margin, maximize the worse side's
+                # competitiveness, then total competitiveness; use actual
+                # visible queue as a tie-break only, not a fill forecast.
+                # If the preferred margin cannot be achieved competitively,
+                # minimize pair cost, rather than paying up to the ceiling.
+                fit = pair <= target
+                queue = sum(offsets[s]*max(depth[s] or ZERO, ZERO) for s in SIDES)
+                rank = (fit, kept, ZERO if fit else -pair,
+                        min(offsets.values()), sum(offsets.values()),
+                        -max(px.values()), queue, -pair)
+                ranked.append((rank, opening, pair, offsets))
+        if not ranked:
+            return result([], "NO_COMPETITIVE_OPENING_WITHIN_LIMITS",
+                          opening_target=str(target), opening_ceiling=str(ceiling))
+        _, opening, pair, offsets = max(ranked, key=lambda r: r[0])
+        return result(opening, "OK", phase=ph, two_sided=True, pair_target=str(target),
+                      opening_competitive={
+                          "placement": {s: ("INSIDE" if offsets[s] > 0 else
+                                            "AT_BID" if offsets[s] == 0 else "BELOW_BID")
+                                        for s in SIDES},
+                          "all_in_pair": str(pair), "ceiling": str(ceiling),
+                          "preferred_margin_met": pair <= target,
+                          "queue_proxy": {s: None if depth[s] is None else str(depth[s])
+                                          for s in SIDES}})
+
+    heavy, light = (UP, DOWN) if qty[UP] >= qty[DOWN] else (DOWN, UP)
+    gap = qty[heavy] - qty[light]
+    tr.update(gap=str(gap), heavy=heavy if gap else None)
+    wanted = []
+    if gap:
+        # Never quote above the all-in ceiling. A lower-priced hedge
+        # working far behind a rising book is replaced by exact ID.
+        target = None
+        current = rest.get(light)
+        for lots in range(int(min(gap, clip) / TICK), 0, -1):
+            n = lots * TICK
+            allowed = _cent(min(ceiling - cost[heavy]/qty[heavy] - fee(n)/n,
+                                (cash-fee(n))/n, cover_fee_ceiling(n)))
+            if allowed < TICK or n < cfg["min_qty"] or TICK*(ONE-allowed) < fee(n):
+                continue
+            best = min(bid_of(light,book), allowed)
+            if current and current[0] == n and current[1] <= allowed:
+                # Never cancel a possibly marketable bid to send a lower one.
+                best = max(best, current[1])
+                if no_replace or no_reduce:
+                    best = current[1]      # no budget to re-price: it stays
+            elif no_reduce or (no_replace and (current or light in replaces)):
+                continue                   # nothing new can be sent
+            if best < TICK:
+                continue
+            cover = order(light, n, best, "COMPLEMENT", position_bid=True, prepair_cover=True)
+            if not safe([cover]):
+                continue
+            wanted.append(cover)
+            target = allowed
+            tr.update(working=str(current[1]) if current else None, hedge_limit=str(best),
+                      hedge_ceiling=str(allowed), hedge_qty=str(n),
+                      floor_if_hedged=str(now_floor + n*(ONE-best) - fee(n)))
+            break
+        if not wanted:
+            return result([], "REDUCING_BUDGET_SPENT" if no_reduce
+                          else "REPLACEMENT_BUDGET_SPENT" if no_replace
+                          else "NO_ADMISSIBLE_REDUCTION")
+        if recovered and now_floor <= ZERO:
+            return result(wanted, "RECOVERY_REDUCE_ONLY")
+        if late or n < gap or (light, n, best) not in confirmed:
+            return result(wanted, "REDUCE_ONLY" if late else "AWAIT_CONFIRMED_COVER")
+        if gap >= cfg["max_imbalance_shares"]:
+            return result(wanted, "IMBALANCE_LIMIT")
+    elif late or now_floor <= ZERO:
+        return result([], "NO_SPENDABLE_SURPLUS")
+
+    def keeps_cover_profit(x, px, charge):
+        # A cover can fill before a pending add can be cancelled. Include
+        # every cent-share prefix of both orders at their reserved prices.
+        # At any prefix with a positive floor, the remaining add alone
+        # must leave the retained fraction, even if the cover stops there.
+        if not gap:
+            return True
+        for step in range(1, int(gap/TICK)+1):
+            covered = now_floor + step*TICK*(ONE-best) - fee(n)
+            if covered <= 0:
+                continue
+            if covered - (x*px+charge) < covered * cfg["retain_frac"]:
+                return False
+        return True
+
+    # A balanced position can fund a new bid on either side. With a
+    # deficit, require confirmed backing and a better full-gap price.
+    candidates = []
+    # A new bid can need a cover later. Keep reducing sends for it.
+    if reduce_left is not None and reduce_left < 2:
+        return result(wanted, "WORK_COVER" if gap else "RETAIN_SURPLUS",
+                      reducing_budget_low=True)
+    for side in ([heavy] if gap else SIDES):
+        other = DOWN if side == UP else UP
+        held = rest.get(side)
+        free = cfg["max_imbalance_shares"] - gap
+        if qty[side] <= 0 or (slots < 1 and not held):
+            continue
+        if not held and no_replace and side in replaces:
+            continue
+        max_add = min(free, clip/5, held[0] if held else clip)
+        for lots in range(int(max_add/TICK), 0, -1):
+            x = lots*TICK
+            charge = fee(x)
+            # Do not underwrite a new speculative clip from an imagined
+            # reversal. The opposite quote is a price bound only.
+            price_limit = _cent(min(cost[side]/qty[side] - TICK - charge/x,
+                                    ceiling - ask_of(other,book) - (charge+fee(x))/x))
+            px = min(bid_of(side,book), price_limit)
+            if held:
+                if held[0] != x or held[1] > price_limit:
+                    continue
+                px = held[1]
+            if px < TICK or x < cfg["min_qty"]:
+                continue
+            paid = px*x + charge
+            if not keeps_cover_profit(x, px, charge):
+                continue
+            future_gap = gap+x
+            avg = (cost[side]+paid)/(qty[side]+x)
+            affordable = _cent(min(ceiling-avg-fee(future_gap)/future_gap,
+                                   (cash-paid-fee(future_gap))/future_gap))
+            if affordable < TICK or (gap and affordable <= target):
+                continue
+            if gap and affordable < best:
+                continue
+            w = order(side,x,px,"EXTEND", **{"class": "PREPAIR" if gap else "SURPLUS",
+                                             "prepair_add": bool(gap)})
+            if safe(wanted + [w]):
+                candidates.append((bool(held), x, cost[side]/qty[side]-px, side, w, affordable))
+                break
+    if not gap and len(candidates) == 2:
+        # The two orders share inventory but either can fill alone. Keep a
+        # matched quantity so a complete execution cannot flip the imbalance.
+        legs = [c[4] for c in candidates]
+        needed = sum(w["side"] not in rest for w in legs)
+        # Avoid spending a scarce send on a second quote further from
+        # the touch than the whole initial pair discount. Preserve existing
+        # queue positions and leave capacity to cover and replenish.
+        competitive = all(w["side"] in rest or
+                          bid_of(w["side"], book)-w["price"] <= cfg["pair_margin_early"]
+                          for w in legs)
+        # A fresh two-sided extension consumes two tickets even if only
+        # one leg fills. Before the final minute keep two tickets for
+        # a cover/replenish cycle, if available. A still-valid resting
+        # set costs no new tickets; never block a proven reduction.
+        # This changes priority, not the approved send or exposure caps.
+        budget_for_pair = (needed <= slots and
+                           (needed == 0 or slots-needed >= 2))
+        if (budget_for_pair and competitive and legs[0]["qty"] == legs[1]["qty"]
+                and sum(w["price"] + fee(w["qty"])/w["qty"] for w in legs) <= ceiling
+                and safe(legs)):
+            return result(legs, "SURPLUS_BOTH")
+    if candidates:
+        _, _, _, side, extra, improved = max(candidates, key=lambda a: a[:4])
+        return result(wanted + [extra], "COVERED_ADD" if gap else "SURPLUS_ADD",
+                      add_side=side, next_ceiling=str(improved))
+    return result(wanted, "WORK_COVER" if gap else "RETAIN_SURPLUS")

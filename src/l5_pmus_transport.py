@@ -457,6 +457,122 @@ class CancelRefused(RuntimeError):
     """
 
 
+def _response_json(method, path, body, raw):
+    """Retain numeric tokens only for BTC5m limit IOC previews.
+
+    A float conversion can erase a disagreement before require_echo sees
+    it. Duplicate JSON names also discard the first value by default.
+    Never use this preview decoder to infer fills or change an order.
+    """
+    if method == "POST" and path == "/v1/order/preview" and isinstance(body, Mapping):
+        from src import l5_order_body as OB
+        order = body.get("request")
+        if (isinstance(order, Mapping) and order.get("tif") == OB.TIF_IOC
+                and isinstance(order.get("marketSlug"), str)
+                and order["marketSlug"].startswith("cpc-btc-updown-5m-")):
+            from src import l5_preview_gate as PG
+
+            def unique(pairs):
+                obj = {}
+                for key, value in pairs:
+                    if key in obj:
+                        raise PG.PreviewRefused("BTC5m IOC duplicate preview field")
+                    obj[key] = value
+                return obj
+
+            def invalid(_):
+                raise PG.PreviewRefused("BTC5m IOC nonfinite preview constant")
+
+            try:
+                # Keep the original spelling for the bounded decimal checks
+                # in submit. Never forward any response field into the POST.
+                return json.loads(raw, parse_float=str, parse_constant=invalid,
+                                  object_pairs_hook=unique)
+            except (ValueError, TypeError, RecursionError) as exc:
+                raise PG.PreviewRefused("BTC5m IOC invalid preview JSON") from exc
+    return json.loads(raw or b"{}")
+
+
+def _ioc_preview_shape(pv):
+    """BTC5m opening recovery IOC only: raw scalar shape, BEFORE the echo check."""
+    from src import l5_preview_gate as PG
+    # Validate raw scalar shape BEFORE the generic amount adapter
+    # unwraps mappings or Decimal accepts non-wire spelling.
+    order = pv.get("order") if isinstance(pv, Mapping) else None
+    if not isinstance(order, Mapping):
+        raise PG.PreviewRefused("BTC5m IOC preview missing order object")
+    limit = order.get("price")
+    if not isinstance(limit, Mapping):
+        raise PG.PreviewRefused("BTC5m IOC preview missing limit object")
+    for field, raw in [("price", limit.get("value")), ("quantity", order.get("quantity"))] + [
+            (k, order[k]) for k in ("cumQuantity", "leavesQuantity") if k in order]:
+        if not isinstance(raw, (int, float, str, D)) or isinstance(raw, bool):
+            raise PG.PreviewRefused("BTC5m IOC non-scalar " + field)
+        text = str(raw)
+        if len(text) > 128 or not re.fullmatch(
+                r"(?:[0-9]+(?:[.][0-9]+)?|[.][0-9]+)(?:[Ee][+-]?[0-9]{1,3})?", text):
+            raise PG.PreviewRefused("BTC5m IOC invalid decimal " + field)
+        if abs(D(text).as_tuple().exponent) > 128:
+            raise PG.PreviewRefused("BTC5m IOC unsupported scale " + field)
+
+
+def _ioc_preview_terms(body, pv):
+    """BTC5m opening recovery IOC only: checks AFTER the generic echo check."""
+    from src import l5_preview_gate as PG
+    # Generic price comparison normalizes away denomination. Native
+    # IOC must also fail closed on a conflicting post-only echo.
+    order = pv["order"]
+    price = order.get("price")
+    if not isinstance(price, dict) or price.get("currency") != "USD":
+        raise PG.PreviewRefused("BTC5m IOC preview lacks a USD limit")
+    # The venue may omit PDI. When present require literal false.
+    if order.get("participateDontInitiate", False) is not False:
+        raise PG.PreviewRefused("BTC5m IOC preview conflicts with taking")
+    # A buy of NO is a sell on the YES book. The venue can expose
+    # BOTH encodings. Reject conflicts before POST, just as the
+    # executor rejects inconsistent order identity on later reads.
+    yes = body["outcomeSide"] == "OUTCOME_SIDE_YES"
+    derived = {
+        "side": "ORDER_SIDE_BUY" if yes else "ORDER_SIDE_SELL",
+        "intent": "ORDER_INTENT_BUY_LONG" if yes else "ORDER_INTENT_BUY_SHORT",
+    }
+    if any(k in order and order[k] != v for k, v in derived.items()):
+        raise PG.PreviewRefused("BTC5m IOC preview direction conflict")
+    # Preview quantities are consistency checks only, never fill
+    # evidence. A canceled IOC may have an unexecuted remainder
+    # with zero leaves. A working order must account for all size.
+    qty = D(str(body["quantity"]))
+    state = order.get("state")
+    values = {}
+    for field in ("cumQuantity", "leavesQuantity"):
+        if field in order:
+            n = PG._dec(order[field])
+            if (isinstance(order[field], Mapping) or n is None or
+                    not n.is_finite() or not 0 <= n <= qty):
+                raise PG.PreviewRefused("BTC5m IOC preview invalid " + field)
+            values[field] = n
+    cum, left = values.get("cumQuantity"), values.get("leavesQuantity")
+    # Inputs have bounded scale and size. Preserve all digits when
+    # summing quantities, regardless of the process Decimal context.
+    from fractions import Fraction
+    total = Fraction(cum) + Fraction(left) if cum is not None and left is not None else None
+    inconsistent = total is not None and total > qty
+    if state in ("ORDER_STATE_PENDING_NEW", "ORDER_STATE_NEW"):
+        inconsistent |= cum not in (None, 0) or left not in (None, qty)
+    elif state == "ORDER_STATE_PARTIALLY_FILLED":
+        inconsistent |= (cum is None or left is None or
+                         not 0 < cum < qty or left <= 0 or total != qty)
+    elif state == "ORDER_STATE_FILLED":
+        inconsistent |= cum != qty or left != 0
+    elif state in ("ORDER_STATE_CANCELED", "ORDER_STATE_EXPIRED"):
+        inconsistent |= left != 0
+    elif "state" in order:
+        inconsistent = True
+    if inconsistent:
+        raise PG.PreviewRefused("BTC5m IOC preview contradicts order quantity or state")
+
+
+
 class _SignedHTTP:
     """Signed GET and POST. Constructed ONLY by arm().
 
@@ -483,12 +599,12 @@ class _SignedHTTP:
         raw = Q1.keepalive_request(m, base + path, data, headers, 15,
                                    write_ok=True)
         if raw is not None:
-            return _json.loads(raw or b"{}")
+            return _response_json(m, path, body, raw)
         req = urllib.request.Request(base + path, data=data, headers=headers,
                                      method=m)
         with urllib.request.urlopen(
                 req, context=ssl.create_default_context(), timeout=15) as r:
-            return _json.loads(r.read() or b"{}")
+            return _response_json(m, path, body, r.read())
 
 
 #: the ONE mutating route a disarmed process may reach. Anchored: no
@@ -909,6 +1025,9 @@ class PmusTransport:
         # order to HTTP. Never gate a read or an exact-id cancellation here.
         if write and path == "/v1/orders" and self.series == "BTC5M":
             from src import l5_btc5m_hard_expiry as HX
+            attempt = HX.IOC_PREVIEW.get()
+            if attempt is not None:
+                attempt.invalid = True
             check = HX.ORDER_CHECK.get()
             if check is None:
                 raise NotArmed("BTC5M_ORDER_CHECK_MISSING")
@@ -1808,14 +1927,38 @@ class PmusTransport:
         _ld = ((os.environ.get("L5_BTC5M_LATENCY_DETAIL") or "").strip()
                == "ON" and (os.environ.get("L5_BTC5M_LATENCY_MEASURE")
                             or "").strip() == "ON")
-        _t0 = time.time() if _ld else 0.0
-        pv = self._request("POST", "/v1/order/preview",
+        attempt = None
+        if intent.get("btc5m_first_check_ioc") is True and self.series == "BTC5M":
+            from src import l5_btc5m_hard_expiry as HX
+            attempt = HX.IOC_PREVIEW.get()
+            if attempt is not None:
+                attempt.begin(self, intent)
+        try:
+            # The preview and its echo check stay here, in submit, for every
+            # order exactly as before. The two helpers add checks for the
+            # BTC5m opening recovery IOC only and never relax anything.
+            _ioc = intent.get("btc5m_first_check_ioc") is True
+            _t0 = time.time() if _ld else 0.0
+            pv = self._request("POST", "/v1/order/preview",
                                OB.preview_envelope(body), Q1.API) or {}
-        _t1 = time.time() if _ld else 0.0
-        self.preview_status = 200          # urlopen raises on any non-2xx
-        self.submit_stage = "PREVIEW_ECHO_VALIDATION"
-        self.last_preview = {"body": body, "response": pv,
-                             "echo": PG.require_echo(body, pv)}
+            _t1 = time.time() if _ld else 0.0
+            self.preview_status = 200          # urlopen raises on any non-2xx
+            self.submit_stage = "PREVIEW_ECHO_VALIDATION"
+            if _ioc:
+                _ioc_preview_shape(pv)
+            self.last_preview = {"body": body, "response": pv,
+                                 "echo": PG.require_echo(body, pv)}
+            if _ioc:
+                _ioc_preview_terms(body, pv)
+        except PG.PreviewRefused as exc:
+            if attempt is not None and not attempt.invalid:
+                # Bind a fresh exception only inside the preview boundary.
+                # The actual order request is outside this handler.
+                attempt.refusal = PG.PreviewRefused("BTC5m IOC preview refused")
+                raise attempt.refusal from exc
+            raise
+        if attempt is not None:
+            attempt.invalid = True
         self.submit_stage = "ORDER_POST"
         if self.series != "BTC5M":
             self.order_post_attempted = True

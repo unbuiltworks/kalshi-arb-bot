@@ -399,6 +399,28 @@ def _LAT() -> Any:
     return m
 
 
+def _btc5m_frame_epoch(value: Any) -> Optional[Decimal]:
+    """UTC venue time to nanoseconds, rejecting ambiguous or lossy encodings."""
+    if not isinstance(value, str) or len(value) > 35:
+        return None
+    if value.endswith("Z"):
+        raw = value[:-1]
+    elif value.endswith("+00:00"):
+        raw = value[:-6]
+    else:
+        return None
+    whole, dot, fraction = raw.partition(".")
+    if dot and (len(fraction) > 9 or not fraction.isascii() or not fraction.isdecimal()):
+        return None
+    try:
+        second = dt.datetime.fromisoformat(whole + "+00:00")
+        if second.isoformat(timespec="seconds") != whole + "+00:00":
+            return None
+        return D(int(second.timestamp())) + D("0." + (fraction or "0"))
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
 def _dec(x: Any) -> Optional[Decimal]:
     """A finite Decimal, or None. Accepts the venue's {"value": ...} form."""
     if isinstance(x, Mapping):
@@ -671,6 +693,103 @@ def venue_order_evidence(got: Any) -> Dict[str, Any]:
 #: INVENTORY: a count that can refuse the completing leg can only strand
 #: what the other orders created.
 WINDOW_ORDER_CAP_ENV = "L5_BTC5M_MAX_ORDERS_PER_WINDOW"
+
+
+# Bound retries independently of the send ceiling. Count durable abort
+# rows across process restarts. Uncertain submissions spend a send slot.
+WINDOW_ABORT_LIMIT = 6
+
+
+def _confirmed_abort(r):
+    marker = r.get("presend_abort")
+    return (isinstance(marker, dict) and isinstance(marker.get("why"), str)
+            and bool(marker["why"].strip())
+            and r.get("state") == CANCELLED
+            and "venue_order_id" in r and r["venue_order_id"] is None
+            and _dec(r.get("filled_qty")) == ZERO
+            and _dec(r.get("filled_cost")) == ZERO)
+
+
+def _window_counts(orders, market):
+    """Count all sends, including uncertain outcomes, for this market."""
+    sent = aborted = 0
+    for row in orders.values():
+        if row.get("market") == market:
+            if _confirmed_abort(row):
+                aborted += 1
+            else:
+                sent += 1
+    return sent, aborted
+
+
+# POSITION CYCLE ONLY. Per-window submission budgets, all derived from the
+# durable ledger rows of the market, so a process restart cannot reset one.
+#   * new risk: WINDOW_ORDER_CAP_ENV (the profile requires exactly 4). Hard.
+#   * verified gap-reducing maker orders: CYCLE_REDUCING_SEND_BUDGET.
+#   * re-sends after an unfilled cancellation: CYCLE_UNFILLED_REPLACE_LIMIT
+#     (each also spends its own class budget above).
+#   * the opening recovery crossing: CYCLE_TAKER_SEND_LIMIT. Any recorded
+#     attempt spends it, including one refused before sending.
+# Absolute worst case of orders sent in one window: 4 + 6 + 1 = 11.
+# Attempts aborted before sending are bounded per class by
+# WINDOW_ABORT_LIMIT, so previews in one window never exceed
+# (4 + 6) + (6 + 6) + 1 = 23, one preview per ledger row.
+CYCLE_REDUCING_SEND_BUDGET = 6
+CYCLE_UNFILLED_REPLACE_LIMIT = 2
+CYCLE_TAKER_SEND_LIMIT = 1
+#: row markers written by `_place` under the position cycle only
+CYCLE_CLASS_KEY = "cycle_class"
+CYCLE_REPLACE_KEY = "cycle_unfilled_replace"
+CYCLE_RISK, CYCLE_REDUCE, CYCLE_TAKER = "NEW_RISK", "REDUCING", "TAKER"
+# The existing cutoffs of the two-sided package: risk-adding stops at
+# late_from_s (210), the runner stops stepping at 270 (CANCEL_LEAD_S before
+# the end), the completion parameter is 295. The profile accepts no other.
+CYCLE_ADD_STOP_S, CYCLE_RUNNER_STOP_S, CYCLE_COMPLETE_UNTIL_S = 210, 270, 295
+CYCLE_BOUNDS = {"last_add_s": CYCLE_ADD_STOP_S, "late_from_s": CYCLE_ADD_STOP_S,
+                "complete_until_s": CYCLE_COMPLETE_UNTIL_S, "orders_per_window": 4}
+
+
+def _unfilled_cancel(row):
+    """A sent maker order that ended cancelled without any fill."""
+    return (row.get("post_only") is True and row.get("state") == CANCELLED
+            and not _confirmed_abort(row)
+            and _dec(row.get("filled_qty")) == ZERO)
+
+
+def cycle_window_counts(orders, market):
+    """Per-class counts of this market's rows. A row that is not a confirmed
+    pre-send abort counts as sent. A row without a readable class marker
+    counts as new risk (the strictest class)."""
+    out = {CYCLE_RISK: 0, CYCLE_REDUCE: 0, CYCLE_TAKER: 0, "replaced": 0, "aborted": 0,
+           "aborted_reducing": 0}
+    for row in orders.values():
+        if row.get("market") != market:
+            continue
+        taker = (row.get("reason") == TAKER_OPEN_COMPLETE_REASON
+                 or row.get("post_only") is False)
+        if taker:
+            out[CYCLE_TAKER] += 1          # spent even when never sent
+            continue
+        reducing = row.get(CYCLE_CLASS_KEY) == CYCLE_REDUCE
+        if _confirmed_abort(row):
+            out["aborted_reducing" if reducing else "aborted"] += 1
+            continue
+        out[CYCLE_REDUCE if reducing else CYCLE_RISK] += 1
+        if row.get(CYCLE_REPLACE_KEY):
+            out["replaced"] += 1
+    return out
+
+
+def cycle_replaces_unfilled(orders, market, side):
+    """True when the latest earlier order of ours on this side of the market
+    was a maker order cancelled with no fill: the new one re-submits it."""
+    rows = [r for r in orders.values()
+            if r.get("market") == market and r.get("side") == side
+            and not _confirmed_abort(r)]
+    if not rows:
+        return False
+    last = max(enumerate(rows), key=lambda x: (str(x[1].get("created_at") or ""), x[0]))[1]
+    return _unfilled_cancel(last)
 
 
 def window_order_cap() -> Tuple[Optional[int], Optional[str]]:
@@ -2259,6 +2378,23 @@ def booked_order_fee(r: Mapping[str, Any], q: Decimal,
     if est > f and taker_fee_booking_floor_on():
         return est
     return f
+
+
+def _pending_risk_fee(r: Mapping[str, Any], q: Decimal, coef: Decimal) -> Decimal:
+    """Keep the original crossing fee reserve on filled quantity until settlement.
+
+    A venue may revise an initially reported zero. Do not count that saving
+    toward another order or release it as cash. Leave venue reporting and
+    settled commission reconciliation on the original booked_order_fee path.
+    """
+    booked = booked_order_fee(r, q, coef)
+    if (r.get("post_only") is False and r.get("reason") == TAKER_OPEN_COMPLETE_REASON
+            and first_check_active()):
+        if _dec(r.get("price")) is None:
+            raise ValueError("FIRST_CHECK_UNREADABLE_FEE_BASIS")
+        return max(booked, booked_order_fee(
+            dict(r, venue_fees=None), q, max(coef, D(".11"))))
+    return booked
 
 
 #: A COMMISSION THE VENUE STATES AFTER THE SETTLEMENT WAS RECORDED
@@ -3925,6 +4061,179 @@ def inventory_first_not_honoured(env: Mapping[str, str]) -> List[str]:
         and k.startswith(INVENTORY_FIRST_NOT_HONOURED)
         and str(v if v is not None else "").strip() not in (
             ("",) if k in _IF_ABSENT_ONLY else _IF_INACTIVE))
+
+
+POSITION_CYCLE_ENV = "L5_BTC5M_POSITION_CYCLE"
+POSITION_CYCLE_INVALID = "POSITION_CYCLE_INVALID"
+FIRST_CHECK_DOCS = ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M")
+FIRST_CHECK_FIELD = "btc5m_opening_recovery"
+CYCLE_BOUNDS_FIELD = "btc5m_position_cycle"
+FIRST_CHECK_POLICY = "FIRST_CHECK_ZERO_WAIT_SINGLE_IOC_V1"
+
+
+def first_check_active():
+    return (os.getenv(POSITION_CYCLE_ENV) == "ON"
+            and os.getenv(WW_OPEN_TAKER_ENV) == "ON"
+            and os.getenv(WW_OPEN_TAKER_WAIT_ENV) == "0")
+
+
+def first_check_order_fault(book, price, qty, crossing):
+    """Enforce the current venue terms before withdrawal and again at placement."""
+    from src import l5_venue_constraints as VC
+    if not isinstance(book, Mapping):
+        return "FIRST_CHECK_BOOK_UNREADABLE"
+    if VC.BOOK_MIN_QTY in book or VC.BOOK_TICK in book or VC.required():
+        why = VC.check_order(price, qty, VC.from_book(book))
+        if why:
+            return why
+    if crossing:
+        # An absent coefficient is unknown, not zero: never cross on it.
+        c = _dec(book.get(VC.BOOK_FEE))
+        # The shared reservation uses this maximum. Do not send where the
+        # venue may charge more, even if cent rounding happens to agree.
+        if c is None or not ZERO <= c <= min(D(".25"), max(
+                taker_fee_coef_floor() or D(".11"), D(".11"))):
+            return "FIRST_CHECK_UNRESERVED_FEE"
+    return None
+
+
+def first_check_pinned(e):
+    """Keep the public selector and use the same document parser as the fleet."""
+    return _STAGE().first_check_pinned(e)
+
+
+def position_cycle_requested(e):
+    """Validate only this selector and grants explicitly identifying it."""
+    return e.get(POSITION_CYCLE_ENV) not in (None, "", "OFF") or first_check_pinned(e)
+
+
+def position_cycle_fault(env=None, arming=False):
+    """Small two-sided maker package, optionally with one explicit opening recovery."""
+    e = os.environ if env is None else env
+    pinned = first_check_pinned(e)
+    if pinned and (e.get(POSITION_CYCLE_ENV) != "ON" or e.get(WW_OPEN_TAKER_ENV) != "ON"
+                   or e.get(WW_OPEN_TAKER_WAIT_ENV) != "0"):
+        return POSITION_CYCLE_INVALID + ":FIRST_CHECK_DOCUMENT"
+    if e.get(POSITION_CYCLE_ENV) in (None, "", "OFF"):
+        return None
+    from src import l5_btc5m_winwin_seed as WW
+    err = POSITION_CYCLE_INVALID + ":"
+    for key in (POSITION_CYCLE_ENV, "L5_BTC5M_WINWIN_SEED", OPEN_PAIR_OR_SKIP_ENV,
+                OPEN_PAIR_PREVALIDATE_ENV, PRESEND_REFRESH_ENV, WW.OPEN_QTY_STRICT_ENV):
+        if e.get(key) != "ON":
+            return err + key
+    if e.get(INVENTORY_FIRST_ENV) not in (None, ""):
+        return err + INVENTORY_FIRST_ENV
+    if e.get("L5_BTC5M_ACCUMULATION") != "ALL" or e.get(TAKER_COMPLETION_ENV) != "NO":
+        return err + "MAKER_ONLY_ACCUMULATION_REQUIRED"
+    recovery = e.get(WW_OPEN_TAKER_ENV) == "ON"
+    allowed = {OPEN_PAIR_OR_SKIP_ENV, OPEN_PAIR_PREVALIDATE_ENV}
+    if recovery:
+        # The shared taker path defaults to one tick. This specific
+        # recovery may never pay above the checked quote.
+        if e.get(TAKER_SLIPPAGE_TICKS_ENV) != "0":
+            return err + TAKER_SLIPPAGE_TICKS_ENV
+        if e.get(WW_OPEN_TAKER_WAIT_ENV) == "0":
+            if not resv_gross_loss_split_on(e):
+                return err + RESV_GROSS_LOSS_SPLIT_ENV
+            allowed.add(RESV_GROSS_LOSS_SPLIT_ENV)
+        allowed.update((WW_OPEN_TAKER_ENV, WW_OPEN_TAKER_CAP_ENV, WW_OPEN_TAKER_LOSS_ENV,
+                        WW_OPEN_TAKER_WAIT_ENV, WW_OPEN_TAKER_MOVE_ENV, TAKER_SLIPPAGE_TICKS_ENV))
+        try:
+            terms = ww_open_taker_cfg(e)
+        except (ArithmeticError, AttributeError, TypeError, ValueError):
+            # An unreadable override must withdraw the resting set like
+            # every other guard failure, even after a valid arm.
+            return err + "OPENING_RECOVERY_TERMS"
+        if (not isinstance(terms, dict)
+                or terms["open_recovery_pair_cap"] != D("1.15")
+                or terms["open_recovery_max_loss_usd"] != D(".04")
+                or e.get(WW_OPEN_TAKER_WAIT_ENV) not in ("0", "30")
+                or terms["fb_move_ticks"] != 8
+                or terms["fallback_deadline_s"] != 120 or terms["fallback_retries"] != 0):
+            return err + "OPENING_RECOVERY_TERMS"
+    conflicts = [k for k in inventory_first_not_honoured(e) if k not in allowed]
+    if conflicts:
+        return err + conflicts[0]
+    if _TO().on(e) or _MH().on(e) or (e.get(RECOVERY_TAKER_ENV) or "").strip() not in _IF_INACTIVE:
+        return err + "OTHER_ORDER_PATH"
+    cfg = WW.config(e)
+    if not WW.two_sided(cfg) or cfg.get("mode") != "PCT" or cfg["retain_frac"] < D(".5"):
+        return err + "TWO_SIDED_RETENTION"
+    if (cfg["max_imbalance_shares"] != D(".50") or WW.open_qty(e) != D(".50")
+            or cfg["seed_max_pair"] > D(".98") or WW.lot_complement_ceiling(e) == WW.INVALID
+            or cfg["last_add_s"] != CYCLE_ADD_STOP_S or cfg["late_from_s"] != CYCLE_ADD_STOP_S
+            or cfg["complete_until_s"] != CYCLE_COMPLETE_UNTIL_S
+            or e.get(WINDOW_ORDER_CAP_ENV) != str(CYCLE_BOUNDS["orders_per_window"])):
+        return err + "BOUND"
+    from src import l5_btc5m_stage_limits as stage
+    caps = stage.scaled_stage(e)
+    if (not caps or caps["stage"] != "0.5x3"
+            or caps["contracts"] != D(".50") or caps["windows"] != 3
+            or any(caps.get(k) is None or caps[k] > D(v) for k,v in (
+                ("exposure_usd", "1"), ("window_loss_usd", ".5"),
+                ("campaign_loss_usd", ".5"), ("unmatched_usd", ".40"),
+                ("side_usd", "1"), ("daily_loss_usd", "4")))):
+        return err + "STAGE"
+    if recovery:
+        if (caps.get("taker_allowance_usd") != D(".04")
+                or caps.get("taker_allowance_per_contract_usd") != D(".08")):
+            return err + "RECOVERY_ALLOWANCE"
+        if e.get(WW_OPEN_TAKER_WAIT_ENV) == "0":
+            # Use only the fee-inclusive heavy-leg basis and per-contract
+            # bound in the first-check planner. An inherited "0" or "OFF"
+            # is an invalid numeric override, not an absent one. The other
+            # planners do not enforce the same fee and per-contract limits.
+            TO = _TO()
+            if (e.get(TO.PER_CONTRACT_LOSS_ENV) not in (None, "")
+                    or TO.per_contract_loss(e) != D(".08")
+                    or _MH().inv_recovery_on(e) or not TO.partial_recovery_on(e)):
+                return err + "FIRST_CHECK_RECOVERY_PLAN"
+    elif any(k in caps for k in stage.ALLOWANCE_KEYS):
+        return err + "UNEXPECTED_TAKER_ALLOWANCE"
+    if e.get(INVENTORY_FIRST_WINDOWS_ENV) != str(caps["windows"]):
+        return err + INVENTORY_FIRST_WINDOWS_ENV
+    # A step can submit at most one gap-reducing order. Reserve enough
+    # completion tickets for every step, including configured early wakes.
+    budget_fault = inventory_first_budget_fault(e)
+    if budget_fault is not None:
+        return err + budget_fault
+    for key, limit in (("UNMATCHED", ".40"), ("WINDOW_LOSS", ".50"), ("SIDE", "1")):
+        value = _dec(e.get("L5_BTC5M_STRADDLE_MAX_" + key + "_USD"))
+        if value is None or not ZERO < value <= D(limit):
+            return err + key
+    if arming or recovery:
+        try:
+            doc = json.loads(e.get("L5_PERSISTENT_ENVELOPE") or "null")
+        except (ValueError, TypeError):
+            return err + "ENVELOPE_UNREADABLE"
+        if not stage.stated_in(doc, e):
+            return err + "ENVELOPE_STAGE"
+        scope = doc.get("scope", {})
+        if (doc.get("taker_allowed") is not recovery or not isinstance(scope, dict)
+                or scope.get("taker_allowed", recovery) is not recovery):
+            return err + "TAKER_PERMISSION_MISMATCH"
+        # An old permission for a 30-second wait must never become a
+        # zero-wait permission by changing just one service variable.
+        first = recovery and e.get(WW_OPEN_TAKER_WAIT_ENV) == "0"
+        if first or pinned:
+            if (not e.get("L5_CAMPAIGN_APPROVAL_BTC5M") or e.get("L5_CAMPAIGN_APPROVAL")
+                    != e["L5_CAMPAIGN_APPROVAL_BTC5M"]):
+                return err + "FIRST_CHECK_APPROVAL_MISMATCH"
+            for key in FIRST_CHECK_DOCS:
+                try:
+                    grant = json.loads(e.get(key) or "null")
+                except (ValueError, TypeError):
+                    return err + "FIRST_CHECK_DOCUMENT"
+                if not first or not isinstance(grant, dict) or grant.get(
+                        FIRST_CHECK_FIELD) != FIRST_CHECK_POLICY:
+                    return err + "FIRST_CHECK_DOCUMENT"
+                bounds = grant.get(CYCLE_BOUNDS_FIELD)
+                expected = dict(CYCLE_BOUNDS)
+                if (not isinstance(bounds, dict) or bounds != expected
+                        or any(type(v) is not int for v in bounds.values())):
+                    return err + "FIRST_CHECK_BOUNDS"
+    return None
 
 
 def inventory_first_fault(env: Optional[Mapping[str, str]] = None,
@@ -5918,9 +6227,16 @@ class Btc5mExecutor:
         """Fees paid on `market`'s fills that `inventory()` does NOT carry:
         all of them (`fees_paid`) unless dynamic payoff sizing puts them in
         the cost. What a worst case built on `inventory()` must add."""
-        if straddle_payoff_sizing():
-            return ZERO
-        return sum(Btc5mExecutor.fees_paid(self, market).values(), ZERO)
+        paid = (ZERO if straddle_payoff_sizing()
+                else sum(Btc5mExecutor.fees_paid(self, market).values(), ZERO))
+        if first_check_active():
+            coef = taker_fee_coef_floor() or D(".11")
+            for r in self._ledger["orders"].values():
+                if r.get("market") == market and r.get("reason") == TAKER_OPEN_COMPLETE_REASON:
+                    q = _dec(r.get("filled_qty")) or ZERO
+                    if q > 0:
+                        paid += _pending_risk_fee(r, q, coef) - booked_order_fee(r, q, coef)
+        return paid
 
     def _working_fees(self, market: Any = None
                       ) -> Optional[Dict[str, Dict[str, Decimal]]]:
@@ -6318,7 +6634,7 @@ class Btc5mExecutor:
         unmatched quantity (with what already works there) is counted as
         risk-adding. Only ever stricter, and only in that mode."""
         out = self._reduces_exposure(market, side, qty)
-        if out and inventory_first_on():
+        if out and (inventory_first_on() or os.getenv(POSITION_CYCLE_ENV) == "ON"):
             try:
                 out = bool(self._order_class(market, side, D(str(qty)))[1])
             except BaseException:                              # noqa: BLE001
@@ -6674,6 +6990,10 @@ class Btc5mExecutor:
         # conflicting reply cannot become evidence just because it recurs.
         retry_proof = row.get("reason") == TAKER_OPEN_COMPLETE_REASON and (
             row.get("zero_fill_retry_refused") is not None or ww_open_taker_retry_total())
+        if first_check_active():
+            fault = _retry_order_fault(got, row)
+            if fault:
+                return bad("FIRST_CHECK:" + fault)
         if retry_proof:
             fault = _retry_order_fault(got, row)
             if fault:
@@ -6791,6 +7111,16 @@ class Btc5mExecutor:
                     _LAT().note_fill(self, got)
                 if row.get("cancel_requested"):
                     _LAT().note_fill_in_flight(self, coid, delta)
+        # A rejected cancellation can leave a maker working. Never drop its
+        # hold or authorize a first-check IOC on a substring such as CANCEL.
+        # Keep any confirmed fill above while waiting for coherent evidence.
+        if first_check_active() and terminal:
+            state = got.get("state")
+            if _dec(got.get("leavesQuantity")) != ZERO or not (
+                    (state == "ORDER_STATE_FILLED" and cum == qty)
+                    or (state in ("ORDER_STATE_CANCELED", "ORDER_STATE_EXPIRED") and cum < qty)
+                    or (state == "ORDER_STATE_REJECTED" and cum == ZERO)):
+                return bad("FIRST_CHECK:TERMINAL_UNCONFIRMED")
         # Preserve an identity-checked fill above, but do not lift a halt
         # on a cancel rejection or any other ambiguous terminal response.
         if retry_proof and terminal and not (
@@ -6806,7 +7136,8 @@ class Btc5mExecutor:
         # Evidence for pre-pair adds and opening bid retention. Never infer
         # working size from a submit, a prior poll, or a contradictory read.
         # Booking, uncertainty and reservations use their usual rules.
-        if not terminal and (os.getenv("L5_BTC5M_WW_PREPAIR_ACCUM") == "ON"
+        if not terminal and (os.getenv(POSITION_CYCLE_ENV) == "ON"
+                             or os.getenv("L5_BTC5M_WW_PREPAIR_ACCUM") == "ON"
                              or os.getenv("L5_BTC5M_OPEN_KEEP_BID") == "ON"):
             echo = _first(got, ("id", "orderId", "order_id"))
             if (echo is not None and str(echo) == str(vid)
@@ -7512,6 +7843,11 @@ class Btc5mExecutor:
         fault = self._order_fault(order, taker_ok)
         if fault:
             return refuse(fault)
+        if first_check_active():
+            fault = first_check_order_fault(getattr(self, "_step_book", None),
+                                            order["price"], order["qty"], taker_ok)
+            if fault:
+                return refuse(fault)
         if (os.getenv(FIRST_RUNG_ENV) == "ON" and STRATEGY == ORIGIN.BTC5M
                 and order.get("post_only") is True and _dec(order["qty"]) == CENT
                 and order.get("reason") == "WINWIN_SEED"):
@@ -7562,22 +7898,65 @@ class Btc5mExecutor:
                 if self.params.entry_mode == C.STRADDLE else CLIP_MAX_USD)
             if _cur:
                 return refuse(_cur)
+        _cyc = None
+        if os.getenv(POSITION_CYCLE_ENV) == "ON":
+            # Per-class budgets of this profile, from the durable rows.
+            _cn = cycle_window_counts(self._ledger["orders"], market)
+            _cx = self._cap_exempt(market, side, qty)
+            _cw = window_order_cap()
+            if _cw[1] or _cw[0] is None:
+                return refuse(_cw[1] or "WINDOW_ORDER_CAP_UNREADABLE",
+                              env=WINDOW_ORDER_CAP_ENV)
+            if taker_ok:
+                # One crossing per window, only to cover a confirmed gap.
+                # A recorded attempt of any outcome spends it.
+                if (_cn[CYCLE_TAKER] >= CYCLE_TAKER_SEND_LIMIT or not _cx
+                        or order.get("reason") != TAKER_OPEN_COMPLETE_REASON):
+                    return refuse("WINDOW_TAKER_LIMIT", taker=_cn[CYCLE_TAKER],
+                                  cap=CYCLE_TAKER_SEND_LIMIT)
+                _cyc = {CYCLE_CLASS_KEY: CYCLE_TAKER}
+            else:
+                _cyc = {CYCLE_CLASS_KEY: CYCLE_REDUCE if _cx else CYCLE_RISK}
+                if cycle_replaces_unfilled(self._ledger["orders"], market, side):
+                    if _cn["replaced"] >= CYCLE_UNFILLED_REPLACE_LIMIT:
+                        return refuse("WINDOW_UNFILLED_REPLACE_LIMIT",
+                                      replaced=_cn["replaced"],
+                                      cap=CYCLE_UNFILLED_REPLACE_LIMIT)
+                    _cyc[CYCLE_REPLACE_KEY] = True
+                if _cx and _cn[CYCLE_REDUCE] >= CYCLE_REDUCING_SEND_BUDGET:
+                    return refuse("WINDOW_REDUCING_BUDGET", sent=_cn[CYCLE_REDUCE],
+                                  cap=CYCLE_REDUCING_SEND_BUDGET)
+                if _cx and _cn["aborted_reducing"] >= WINDOW_ABORT_LIMIT:
+                    return refuse("WINDOW_PRESEND_ABORT_CAP",
+                                  aborted=_cn["aborted_reducing"],
+                                  cap=WINDOW_ABORT_LIMIT, reducing=True)
         _wcap, _wbad = window_order_cap()
-        if (_wcap is not None or _wbad) and not self._cap_exempt(
-                market, side, qty):
+        if not self._cap_exempt(market, side, qty):
             if _wbad:
                 return refuse(_wbad, env=WINDOW_ORDER_CAP_ENV)
             #: ONLY ORDERS THAT WERE SENT COUNT. A row closed by a pre-send
             #: abort was never POSTed. Live 2026-12-25 19:15Z: one order
             #: sent, three aborted before sending, and the ceiling of 4
             #: then refused every opening for the rest of the window.
-            _sent = sum(1 for r in self._ledger["orders"].values()
-                        if r.get("market") == market
-                        and not r.get("presend_abort"))
-            if _sent >= _wcap:
+            #: (Position cycle: the same, over the orders that add new risk.)
+            _sent = (_cn[CYCLE_RISK] if _cyc is not None else
+                     sum(1 for r in self._ledger["orders"].values()
+                         if r.get("market") == market
+                         and not r.get("presend_abort")))
+            if _wcap is not None and _sent >= _wcap:
                 return refuse("WINDOW_ORDER_CAP", sent=_sent, cap=_wcap,
                               note="orders that reduce unmatched inventory "
                                    "are not refused by this ceiling")
+            #: THE ABORTED ATTEMPTS HAVE THEIR OWN BOUND, in every mode and
+            #: with or without a configured ceiling: they do not spend the
+            #: ceiling above, and they are not unlimited either.
+            _aborts = (_cn["aborted"] if _cyc is not None else
+                       sum(1 for r in self._ledger["orders"].values()
+                           if r.get("market") == market
+                           and r.get("presend_abort")))
+            if _aborts >= WINDOW_ABORT_LIMIT:
+                return refuse("WINDOW_PRESEND_ABORT_CAP", aborted=_aborts,
+                              cap=WINDOW_ABORT_LIMIT, sent=_sent)
         _own_cap = self.own_exposure_cap()
         if exp["total_exposure_usd"] + notional > _own_cap:
             return refuse("BTC5M_EXPOSURE_CAP",
@@ -7611,6 +7990,11 @@ class Btc5mExecutor:
             #: or an opt-in STRADDLE_RECOVERY that passed
             #: `recovery_taker_fault`.
             intent.update(mode="TAKER", post_only=False)
+            if first_check_active() and order.get("reason") == TAKER_OPEN_COMPLETE_REASON:
+                # A crossing GTC plus a subsequent client cancellation can
+                # leave an order resting. Request native IOC on this profile.
+                # The existing exact-id reconciliation is still mandatory.
+                intent["btc5m_first_check_ioc"] = True
         blocked = self.arming_refusal(market, now)
         if blocked:
             report["would_submit"].append(dict(intent, blocked_by=blocked))
@@ -7619,6 +8003,19 @@ class Btc5mExecutor:
         # shorten a deadline during preview but must never extend this one.
         cutoff = HX.effective()["expiry"]
         start = HX.slug_window_start(market)
+        # Pin the order's role before reserving it. A slow pre-send read
+        # cannot extend either phase, even if deployment settings change.
+        cycle_stop_s = None
+        if os.getenv(POSITION_CYCLE_ENV) == "ON":
+            cycle_stop_s = (CYCLE_RUNNER_STOP_S if self._cap_exempt(market, side, qty)
+                            else CYCLE_ADD_STOP_S)
+        # Capture on the executor thread. The transport calls _order_check
+        # again after preview and limiter wait, immediately before HTTP.
+        maker_proof = None
+        if cycle_stop_s is not None and intent.get("post_only") is True:
+            iq = getattr(self, "_if_quote", None) or {}
+            if iq.get("market") == market:
+                maker_proof = iq.get("auth_book_proof")
         recovery_end = recovery_age = timed_until = None
         if intent["reason"] == TAKER_OPEN_COMPLETE_REASON:
             recovery = getattr(self, "_mh_fb_ctx", None) or {}
@@ -7919,6 +8316,9 @@ class Btc5mExecutor:
             #: is the only thing handed to the transport.
             "post_only": intent.get("post_only"),
             "mode": intent.get("mode")}
+        if _cyc is not None:
+            #: position cycle only: the class this order was admitted under
+            self._ledger["orders"][coid].update(_cyc)
         if open_sibling_resync_on():
             #: the book this order was priced on (exec correction #2 only)
             _pb = getattr(self, "_step_book", None)
@@ -8035,6 +8435,8 @@ class Btc5mExecutor:
                 elif (cutoff is None or at >= cutoff or
                       at >= start + dt.timedelta(seconds=HX.WINDOW_S)):
                     why = HX.EXPIRED
+                elif cycle_stop_s is not None and at >= start + dt.timedelta(seconds=cycle_stop_s):
+                    why = "POSITION_CYCLE_SEND_CUTOFF"
                 elif (intent["reason"] == TAKER_OPEN_COMPLETE_REASON and
                       (recovery_end is None or
                        D(str((at - start).total_seconds())) > recovery_end or
@@ -8044,6 +8446,8 @@ class Btc5mExecutor:
                 elif (recovery_age is not None and
                       recovery_age + D(str((at - now).total_seconds())) > D(str(TAKER_BOOK_MAX_AGE_S))):
                     why = "OPEN_RECOVERY_BOOK_STALE"
+                elif maker_proof is not None and not self._recovery_frame_fresh(maker_proof, at):
+                    why = "POST_REFUSAL_BOOK_STALE"
                 elif (os.getenv(AUTH.SUBMIT_PAUSE_ENV) or "").strip().lower() not in (
                         "", "0", "false", "no", "off"):
                     why = "SUBMISSION_PAUSED_FOR_DEPLOY"
@@ -8081,7 +8485,24 @@ class Btc5mExecutor:
             token = HX.ORDER_CHECK.set(_wire_check if paired else _order_check)
             try:
                 _order_check(market, intent["market"])
-                return self.transport.submit(dict(intent)), None
+                # ONE call site reaches the wire, for every order. The
+                # opening recovery IOC only adds its preview proof around it.
+                request = dict(intent)
+                attempt = proof_token = None
+                if intent.get("btc5m_first_check_ioc") is True:
+                    attempt = HX.PreviewAttempt(self.transport, request)
+                    saved = dict(self._ledger["orders"][coid])
+                    proof_token = HX.IOC_PREVIEW.set(attempt)
+                try:
+                    return self.transport.submit(request), None
+                except Exception as exc:
+                    if attempt is not None and attempt.proved(exc):
+                        _sent["preview_refused"] = exc
+                        _sent["preview_row"] = saved
+                    raise
+                finally:
+                    if proof_token is not None:
+                        HX.IOC_PREVIEW.reset(proof_token)
             except Exception as exc:                           # noqa: BLE001
                 if paired:
                     defer.barrier.abort()
@@ -8098,6 +8519,28 @@ class Btc5mExecutor:
                                    _sent.get("worker_return"))
             if exc is not None and exc is _sent.get("veto"):
                 return _presend_abort({"why": str(exc)}, "ORDER_CHECK:" + str(exc))
+            if exc is not None and exc is _sent.get("preview_refused") and ack is None:
+                row = self._ledger["orders"].get(coid)
+                if (row and row == _sent["preview_row"] and row.get("state") == NEW
+                        and row.get("client_order_id") == coid and row.get("market") == market
+                        and row.get("reason") == TAKER_OPEN_COMPLETE_REASON
+                        and "venue_order_id" in row and row["venue_order_id"] is None
+                        and _dec(row.get("filled_qty")) == _dec(row.get("filled_cost")) == ZERO
+                        and not row.get("uncertain_reason") and not row.get("presend_abort")):
+                    # A local abort, never a venue cancellation. Persist before
+                    # releasing anything. Keep the claim and IOC attempt spent.
+                    now_checked = self._now()
+                    fault = {"why": "FIRST_CHECK_IOC_PREVIEW_REFUSED",
+                             "refused_at_s": (str(now_checked.timestamp())
+                                              if now_checked is not None else None)}
+                    row.update(state=CANCELLED, presend_abort=fault)
+                    if self._save_or_halt():
+                        return _report_abort(fault, fault["why"])
+                    # The durable row may still say NEW. Preserve the hold.
+                    row.pop("presend_abort", None)
+                    self._uncertain(coid, "PREVIEW_ABORT_WRITE_FAILED")
+                    self._save_or_halt()
+                    return refuse("LEDGER_WRITE_FAILED", client_order_id=coid)
             _t_send = _sent.get("t_send", _t_send)
             _lat_t0 = _sent.get("lat_t0", 0.0)
             return _finish_inner(ack, exc, _lat_t0)
@@ -8588,9 +9031,12 @@ class Btc5mExecutor:
                 if cost is not None and cost > ZERO \
                         and resv_gross_loss_split_on() and self.size_scaled():
                     #: GROSS/LOSS SPLIT: the filled part keeps its fee too
-                    cost += booked_order_fee(
-                        r, filled, max(taker_fee_coef_floor() or D("0.11"),
-                                       D("0.11")))
+                    try:
+                        cost += _pending_risk_fee(
+                            r, filled, max(taker_fee_coef_floor() or D("0.11"),
+                                           D("0.11")))
+                    except ValueError:
+                        cost = None  # retain the entire existing hold
                 #: an unreadable cost keeps the WHOLE hold, never a guess
                 keep[c] = cost if cost is not None and cost > ZERO else None
         return RESV.settle_to(lane=STRATEGY, keep=keep)
@@ -9059,7 +9505,8 @@ class Btc5mExecutor:
         #: INVENTORY FIRST owns its one order the same way, but ONLY on a
         #: book proven fresh: on a stale or unknown book the core's cancels
         #: run untouched and the mode itself withdraws its order below.
-        _ifm = inventory_first_on()
+        _cycle = position_cycle_requested(os.environ)
+        _ifm = inventory_first_on() or _cycle
         _if_book = self._inventory_first_book(now) if _ifm else None
         if self._winwin_two_sided_on() or (_ifm and _if_book is not None):
             _wwo = {c_ for c_, r in self._ledger["orders"].items()
@@ -9095,6 +9542,10 @@ class Btc5mExecutor:
         if report["cancelled"]:
             self._refresh_halt()
             self._save_or_halt()
+        if _cycle:
+            # Only the seed set owns maker placement. Even a malformed
+            # selector must never fall through to another submitting path.
+            todo = [o for o in todo if o.get("op") != "PLACE"]
         # 4. places. A fill found while cancelling changed the inventory the
         #    decision was made on, so that decision's orders are not sent.
         for op in (o for o in todo if o.get("op") == "PLACE"):
@@ -9156,10 +9607,11 @@ class Btc5mExecutor:
                 #: the same verdict; they are not attempted
                 break
         if _ifm:
-            #: INVENTORY FIRST: the ONLY path that may send from here on.
-            #: Everything after this block (profit accumulation, maker
-            #: hybrid, every taker and recovery step) is never reached.
-            _iff = inventory_first_fault()
+            # Each selector owns all placement. Only the opt-in position
+            # cycle with its separate grant can run opening recovery here.
+            _iff = position_cycle_fault() if _cycle else inventory_first_fault()
+            if _cycle and decision["action"] == C.DISABLED:
+                _iff = "POSITION_CYCLE_DISABLED"
             if _iff is None and self._profit_accum_on(market):
                 _iff = INVENTORY_FIRST_INVALID + ":PROFIT_ACCUM"
             if _iff is not None:
@@ -9175,12 +9627,42 @@ class Btc5mExecutor:
                 self._if_quote = {"market": market, "prev": None,
                                   "need": True, "stable": {}}
             elif not raced and getattr(self, "_campaign_terminal", None) is None:
-                _q = self._inventory_first_quote(market, _if_book)
+                _q = self._inventory_first_quote(market, _if_book, self._ledger["orders"].values())
                 _na = len(report.get("presend_aborted") or ())
                 try:
-                    self._winwin_step(market, now, t_in_window_s, report)
+                    hold = False
+                    if _cycle and os.environ.get(WW_OPEN_TAKER_ENV) == "ON":
+                        # Call the same bounded recovery path as other seed
+                        # packages. Let it see the flat book to anchor the
+                        # opening bid. Never cross to fund a later cycle.
+                        rows = self._taker_open_rows(market)
+                        pending = any(r.get("reason") == TAKER_OPEN_COMPLETE_REASON
+                                      and r.get("state") in OPEN for _, r in rows)
+                        inv = self.inventory(market)
+                        if pending or any(inv[s]["qty"] == ZERO for s in C.SIDES):
+                            fb = self._mh_fallback_step(
+                                market, now, t_in_window_s, report, loss_room_usd)
+                            hold = bool(fb.get("hold_maker") or report.get("placed"))
+                    if not hold and getattr(self, "_campaign_terminal", None) is None:
+                        # The maker set can discover the first fill while
+                        # withdrawing an opening. The normal check above
+                        # would have seen flat inventory in that case.
+                        nf, nc = len(report["fills"]), len(report["cancelled"])
+                        self._winwin_step(market, now, t_in_window_s, report)
+                        if (_cycle and os.getenv(WW_OPEN_TAKER_ENV) == "ON"
+                                and os.getenv(WW_OPEN_TAKER_WAIT_ENV) == "0"
+                                and len(report["fills"]) > nf
+                                and len(report["cancelled"]) > nc
+                                and not report["placed"] and not report["refused"]):
+                            self._cycle_cancel_fill_check(
+                                market, now, t_in_window_s, report, loss_room_usd, nf, nc)
                 except Exception as exc:                       # noqa: BLE001
                     report["winwin"] = {"why": "INVENTORY_FIRST_ERROR:%s" % type(exc).__name__}
+                    if _cycle:
+                        self._mh_fb_ctx = None
+                        self._inventory_first_withdraw(market, now, report)
+                if _cycle and report.get("placed"):
+                    _q["need"] = False
                 if len(report.get("presend_aborted") or ()) > _na:
                     _q["need"] = True                  # a pre-send abort
             else:
@@ -9357,9 +9839,10 @@ class Btc5mExecutor:
         except Exception:                                      # noqa: BLE001
             return None
 
-    def _inventory_first_quote(self, market: str, book: Any) -> Dict[str, Any]:
+    def _inventory_first_quote(self, market: str, book: Any, orders=()) -> Dict[str, Any]:
         """FRESH AND STABLE QUOTE (in memory: after a restart no side is
-        stable on the first step and nothing is owed).
+        stable on the first step. A durable first-check refusal requires
+        two fresh observations again, even on a new executor).
         `stable[side]`: the step before this one also had a fresh book of
         this market and that side's best bid then agrees with now within
         the existing pre-send touch tolerance (`presend_touch_tol`, ticks
@@ -9370,8 +9853,18 @@ class Btc5mExecutor:
         `need` or not. No threshold of its own."""
         from src import l5_btc5m_winwin_seed as WW
         was = getattr(self, "_if_quote", None)
-        if not isinstance(was, dict) or was.get("market") != market:
-            was = {"prev": None, "need": getattr(self, "_if_quote", 0) is None}
+        reset = not isinstance(was, dict) or was.get("market") != market
+        # A stale step or executor restart erases the in-memory observation.
+        # Recover the obligation, never a previous quote, from this market.
+        refusal = None
+        if reset or was.get("need"):
+            refusal = next((r["presend_abort"] for r in orders
+                            if r.get("market") == market
+                            and r.get("reason") == TAKER_OPEN_COMPLETE_REASON
+                            and _confirmed_abort(r)
+                            and r["presend_abort"]["why"] == "FIRST_CHECK_IOC_PREVIEW_REFUSED"), None)
+        if reset:
+            was = {"prev": None, "need": bool(refusal) or getattr(self, "_if_quote", 0) is None}
         bids = {s_: WW.bid_of(s_, book) for s_ in C.SIDES}
         down, up = presend_touch_tol()
         stable = {}
@@ -9379,9 +9872,42 @@ class Btc5mExecutor:
             p0, p1 = (was.get("prev") or {}).get(s_), bids[s_]
             stable[s_] = (p0 is not None and p1 is not None
                           and -down <= (p1 - p0) / PRESEND_TICK <= up)
-        self._if_quote = {"market": market, "prev": bids,
-                          "need": bool(was.get("need")), "stable": stable}
-        return self._if_quote
+        quote = {"market": market, "prev": bids, "need": bool(was.get("need")), "stable": stable}
+        if refusal and first_check_active():
+            # Socket activity alone cannot establish two observations of
+            # this market. Both must be fresh when sampled, after refusal.
+            current = self._post_refusal_frame(book, refusal)
+            prior = was.get("auth_book_proof")
+            if (current is None or prior is None
+                    or current[0] <= prior[0] or current[1] <= prior[1]
+                    or current[2] <= prior[2]):
+                quote["stable"] = dict.fromkeys(C.SIDES, False)
+            quote["auth_book_proof"] = current
+        self._if_quote = quote
+        return quote
+
+    @staticmethod
+    def _recovery_frame_fresh(proof, checked):
+        from src import l5_live_safety as safety
+        _, receipt, venue = proof
+        now = D(str(checked.timestamp()))
+        return now - safety.AUTH_PRICING_MAX_STREAM_AGE_S <= venue <= receipt <= now
+
+    def _post_refusal_frame(self, book, refusal):
+        proof = book.get("auth_book_proof")
+        if (book.get("price_source") != "AUTH_WS" or not isinstance(proof, tuple)
+                or len(proof) != 3):
+            return None
+        count, receipt = map(_dec, proof[:2])
+        venue = _btc5m_frame_epoch(proof[2])
+        after = _dec(refusal.get("refused_at_s"))
+        checked = self._now()
+        if (count is None or count <= ZERO or count != count.to_integral_value()
+                or receipt is None or after is None or checked is None
+                or venue is None or not ZERO < after < venue):
+            return None
+        current = (count, receipt, venue)
+        return current if self._recovery_frame_fresh(current, checked) else None
 
     def _inventory_first_withdraw(self, market: str,
                                   now: Optional[dt.datetime],
@@ -9468,7 +9994,7 @@ class Btc5mExecutor:
                 if q > 0:
                     if c is None:
                         return no(PL.R_STATE, "ROW_COST_UNREADABLE")
-                    f = booked_order_fee(r, q, coef)
+                    f = _pending_risk_fee(r, q, coef)
                     fills.append((side, q, c + f))
                     rq[side] += q
                     fee_side[side] += f
@@ -11009,11 +11535,20 @@ class Btc5mExecutor:
                and r.get("state") in OPEN
                for r in self._ledger["orders"].values()):
             return "MH_FALLBACK_SIDE_ORDER_OPEN"
-        if ww_combined_on() and any(
+        if (ww_combined_on() or os.getenv(POSITION_CYCLE_ENV) == "ON") and any(
                 r.get("market") == market and r.get("state") in OPEN
                 for r in self._ledger["orders"].values()):
             #: COMBINED: the gap may not move under the crossing
             return "MH_FALLBACK_MARKET_ORDER_OPEN"
+        if os.getenv(POSITION_CYCLE_ENV) == "ON" and os.getenv(WW_OPEN_TAKER_WAIT_ENV) == "0":
+            if position_cycle_fault() or not self.size_scaled():
+                return "MH_FALLBACK_FIRST_CHECK_INVALID"
+            inv = self.inventory(market)
+            side = order.get("side")
+            q = _dec(order.get("qty"))
+            if (side not in C.SIDES or inv[side]["qty"] != ZERO or q is None
+                    or not ZERO < q <= inv[C.DOWN if side == C.UP else C.UP]["qty"]):
+                return "MH_FALLBACK_EMPTY_SIDE_REQUIRED"
         ctx = getattr(self, "_mh_fb_ctx", None)
         if not isinstance(ctx, dict) or ctx.get("market") != market:
             return "MH_FALLBACK_NOT_PLANNED"
@@ -11123,6 +11658,67 @@ class Btc5mExecutor:
             why = "ERROR:%s" % type(exc).__name__
         tr["combined_adds"] = {"ok": why is None, "why": why}
         return why is None
+
+    def _cycle_cancel_fill_check(self, market, now, t_in_window_s, report,
+                                 loss_room_usd, nf, nc):
+        """One evaluation after a confirmed opening fill during a maker cancel.
+
+        This never places directly, retries an IOC, or reruns the maker set.
+        Reconcile terminal orders by exact ID, refresh reservation and quote,
+        then let the usual bounded opening path recheck every condition.
+        """
+        tr = report["opening_cancel_fill"] = {"outcome": "HELD"}
+        def eligible():
+            return (os.getenv(POSITION_CYCLE_ENV) == "ON"
+                    and os.getenv(WW_OPEN_TAKER_ENV) == "ON"
+                    and os.getenv(WW_OPEN_TAKER_WAIT_ENV) == "0"
+                    and not position_cycle_fault() and self._ledger_ok
+                    and not self.halted_reason and self._ledger.get("halt_kind") != HALT_WRITE
+                    and getattr(self, "_campaign_terminal", None) is None
+                    and resv_gross_loss_split_on() and self.size_scaled()
+                    and self._taker_open_probe_ok()
+                    and not any(r.get("reason") == TAKER_OPEN_COMPLETE_REASON
+                                or r.get("state") == UNCERTAIN or r.get("cancel_requested")
+                                and r.get("state") in OPEN
+                                for _, r in self._taker_open_rows(market)))
+
+        cancels = report["cancelled"][nc:]
+        ids = [c.get("id") for c in cancels]
+        if (not ids or len(set(ids)) != len(ids)
+                or any(not c.get("terminal") or c.get("refused") or c.get("read_error")
+                       or c.get("market") != market or not self.owns(c.get("id")) for c in cancels)
+                or any(f.get("client_order_id") not in ids or f.get("market") != market
+                       or not self._ledger["orders"][f["client_order_id"]].get("open_pair")
+                       for f in report["fills"][nf:])):
+            tr["outcome"] = "OPENING_NOT_CONFIRMED"
+            return
+        t, ws = _dec(t_in_window_s), HX.slug_window_start(market)
+        if (not eligible() or now is None or t is None or ws is None
+                or not ZERO <= t <= D(120) or not self._taker_open_granted(now)):
+            return
+        why, bk = self._resv_after_withdraw(market, ids, report, tr)
+        if why:
+            tr["outcome"] = why
+            return
+        fresh = self._now()
+        start = _parse_utc(tr.get("reread_started_utc"))
+        if (fresh is None or start is None or not now <= start <= fresh
+                or not eligible() or not self._taker_open_granted(fresh)):
+            return
+        t = max(t + D(str((fresh - now).total_seconds())), D(str((fresh - ws).total_seconds())))
+        age = _dec(bk.get("age_s")) + D(str((fresh - start).total_seconds()))
+        if t > D(120) or fresh < ws or not ZERO <= age <= D(str(TAKER_BOOK_MAX_AGE_S)):
+            tr["outcome"] = "CLOCK_OR_AGE"
+            return
+        inv = self.inventory(market)
+        q = [inv[side]["qty"] for side in C.SIDES]
+        if min(q) != ZERO or max(q) <= ZERO:
+            tr["outcome"] = "NO_EMPTY_LEG_TO_COVER"
+            return
+        self._step_book = dict(bk, age_s=age)
+        tr["first_evaluation"] = (report.get("maker_hybrid") or {}).get("fallback")
+        fb = self._mh_fallback_step(market, fresh, t, report, loss_room_usd)
+        tr["outcome"] = fb.get("outcome")
 
     def _mh_fallback_step(self, market: str, now: Optional[dt.datetime],
                           t_in_window_s: Any, report: Dict[str, Any],
@@ -11236,7 +11832,8 @@ class Btc5mExecutor:
             wd_rest = light_rest + [
                 (c_, r) for c_, r in rows if c_ in opening
                 and r.get("side") == h and r.get("state") in OPEN]
-        _comb = bool(mcfg.get("seed_open_recovery")) and ww_combined_on()
+        _comb = bool(mcfg.get("seed_open_recovery")) and (
+            ww_combined_on() or os.getenv(POSITION_CYCLE_ENV) == "ON")
         if _comb:
             #: COMBINED: every resting order of ours in the market (the
             #: heavy-side pre-pair bid included), never a recovery order
@@ -11309,6 +11906,10 @@ class Btc5mExecutor:
             tr["placed_t_s"] = _s(_t0)
             _dl = min(_t0 + D(mcfg["fallback_deadline_s"]),
                       D(mcfg["ladder_until_s"]))
+            if os.getenv(POSITION_CYCLE_ENV) == "ON":
+                # The position-cycle package authorizes a crossing only
+                # through absolute window second 120, not placement+120.
+                _dl = min(_dl, D(mcfg["fallback_deadline_s"]))
             tr["deadline_s"] = _s(_dl)
             if t > _dl:
                 return out("HANDED_OVER:PAST_DEADLINE")
@@ -11320,6 +11921,10 @@ class Btc5mExecutor:
             _t0 = min([x for x in _pt if x is not None] or [ZERO])
             _dl = min(_t0 + D(mcfg["fallback_deadline_s"]),
                       D(mcfg["ladder_until_s"]))
+            if os.getenv(POSITION_CYCLE_ENV) == "ON":
+                # The position-cycle package authorizes a crossing only
+                # through absolute window second 120, not placement+120.
+                _dl = min(_dl, D(mcfg["fallback_deadline_s"]))
             tr["deadline_s"] = _s(_dl)
             if t > _dl:
                 return out("HANDED_OVER:PAST_DEADLINE")
@@ -11366,6 +11971,12 @@ class Btc5mExecutor:
                if r.get("side") == h and (_dec(r.get("filled_qty")) or ZERO) > 0
                and r.get("mh_first_fill_t") is not None]
         elapsed = (t - min(_ft)) if _ft else None
+        # A first fill seen at 16.97 is stamped 17.0 for the ledger.
+        # Honor a zero wait on that same observation without rounding
+        # the actual clock, book age, or any deadline.
+        if (first_check_active() and elapsed is not None and elapsed < ZERO
+                and min(_ft) == D(t).quantize(D("0.1"))):
+            elapsed = ZERO
         _rpx = [_dec(r.get("price")) for _c, r in light_rest
                 if _dec(r.get("price")) is not None]
         if mcfg.get("seed_open_recovery"):
@@ -11467,6 +12078,11 @@ class Btc5mExecutor:
             fee_preview = {}
 
         def risk_ok(legs: List[Any]) -> Tuple[bool, Any]:
+            if first_check_active():
+                for _, n, px, _fee in legs:
+                    why = first_check_order_fault(bk, px, n, True)
+                    if why:
+                        return False, why
             #: on every outstanding order EXCEPT the light-side ones this
             #: fallback withdraws (confirmed terminal before any POST)
             st2 = self._profit_lock_state(market)
@@ -11530,6 +12146,9 @@ class Btc5mExecutor:
             gap = (qq[h] - qq[lt]).quantize(CENT, rounding=ROUND_DOWN)
             if gap < MIN_QTY:
                 return {"ok": False, "why": "NO_GAP"}
+            # Include every booked opening commission in the average paid,
+            # including commissions newly observed during a cancellation.
+            basis = st0["cost"][h] if first_check_active() else inv_[h]["cost"]
             # Never price new or prior attempts below the booked fee floor.
             _vrkw = ({"venue_rounding": True}
                      if mcfg.get("seed_open_recovery") and os.environ.get(
@@ -11543,7 +12162,7 @@ class Btc5mExecutor:
                 #: PARTIAL RECOVERY (size-scaled stage only): the largest
                 #: quantity whose MARGINAL pair passes, against the opening's
                 #: cumulative recovery allowance (never reset)
-                _ha = inv_[h]["cost"] / qq[h]
+                _ha = basis / qq[h]
                 _sp = self._recovery_spent(
                     market, lt, _ha, coef, _vr,
                     (TAKER_OPEN_COMPLETE_REASON,), skip)
@@ -11592,6 +12211,19 @@ class Btc5mExecutor:
                     working_light_qty=_sp["working_light_qty"],
                     clip_booking_slip=_floor and not protect_pct and fee_limit is None,
                     **_vrkw)
+                if first_check_active() and priced.get("ok"):
+                    # The submitted quantity can pass the fee ceiling while
+                    # a smaller execution rounds to a higher cost per share.
+                    # For a straight, the venue caps cumulative commission
+                    # at the nearest cent on the exact fee (docs.polymarket.us/fees).
+                    # That is at most twice the exact fee. Since p*(1-p)
+                    # is at most 1/4, coefficient/2 bounds every fraction
+                    # of the order, including price improvement and splits.
+                    # Keep the conservative full-order checks above intact.
+                    if _ha + D(priced["limit"]) - D(1) + coef / 2 > D(".08"):
+                        return {"ok": False, "why": "FIRST_CHECK_PARTIAL_FEE",
+                                "heavy_avg": str(_ha), "limit": priced["limit"],
+                                "partial_fee_bound_per_contract": str(coef / 2)}
                 if protect_pct and priced.get("ok"):
                     # Do not burn the sole attempt on a silently downsized
                     # clip. Recalculate after fills before comparing sizes.
@@ -11605,7 +12237,7 @@ class Btc5mExecutor:
                 return {"ok": False, "why": "PROTECTION_NEEDS_PARTIAL_PLANNER"}
             return TO.plan_light(
                 book=bk, cfg=fcfg, light=lt, gap=gap,
-                heavy_avg=inv_[h]["cost"] / qq[h],
+                heavy_avg=basis / qq[h],
                 held_cost_usd=st0["cost"][C.UP] + st0["cost"][C.DOWN],
                 matched_after=qq[h], room_usd=room, coef=coef,
                 slip_ticks=taker_slippage_ticks(),
@@ -11957,6 +12589,11 @@ class Btc5mExecutor:
                 plan = smaller
                 tr["fee_fit"]["selected"] = _s(qty)
                 tr["plan"] = {k: v for k, v in plan.items() if k != "legs"}
+        # A partial maker fill during withdrawal changes the position
+        # into two-sided inventory. Only makers may manage that residual.
+        if (os.getenv(POSITION_CYCLE_ENV) == "ON" and os.getenv(WW_OPEN_TAKER_WAIT_ENV) == "0"
+                and self.inventory(market)[lt]["qty"] != ZERO):
+            return out("NO_EMPTY_LEG_TO_COVER", hold=True)
         recovery_age = _dec(bk.get("age_s"))
         if ev.get("by_rebound") or tr.get("fee_fit"):
             fresh_now = self._now()
@@ -13929,6 +14566,7 @@ class Btc5mExecutor:
             dcfg = None
         #: SIMPLE RULES (L5_BTC5M_SIMPLE_RULES=ON only; `_sr` False = every
         #: line below evaluates exactly as before)
+        _cycle = os.getenv(POSITION_CYCLE_ENV) == "ON"
         _sr = simple_rules_on()
         if _sr and simple_rules_fault(dcfg) is not None:
             #: fail closed, as above: with another proposer on, or without
@@ -14019,7 +14657,40 @@ class Btc5mExecutor:
                     and (_dec(r.get("qty")) or ZERO)
                     > (_dec(r.get("filled_qty")) or ZERO)]
             from src import l5_btc5m_base2 as B2
-            if _sr:
+            if _cycle:
+                _cn = cycle_window_counts(self._ledger["orders"], market)
+                sent, aborts = _cn[CYCLE_RISK], _cn["aborted"]
+                confirmed = [(r["side"], D(r["qty"]) - D(r["filled_qty"]), D(r["price"]))
+                             for _, r in mine if self._prepair_confirmed(r)]
+                quote = getattr(self, "_if_quote", None) or {}
+                # A confirmed recovery is a state transition. Its loss
+                # allowance never funds a subsequent maker order.
+                recovered = any(
+                    r.get("reason") == TAKER_OPEN_COMPLETE_REASON
+                    and (_dec(r.get("filled_qty")) or ZERO) > 0
+                    for _, r in self._taker_open_rows(market))
+                want, ptr = WW.position_cycle(
+                    qty=st_["qty"], cost=st_["cost"], fills=st_["fills"],
+                    pending=_pend, own=_mine_rest, confirmed=confirmed,
+                    book=self._inventory_first_book(now), t=t_in_window_s,
+                    cap=cap, cfg=cfg, limits=lims, peak=st_.get("ww_observed_peak", ZERO),
+                    fees=self._inventory_first_fees(max(f, st_["cfg"]["maker_fee_per_share"])),
+                    recovered=recovered,
+                    slots=0 if aborts >= WINDOW_ABORT_LIMIT else max(
+                        0, (window_order_cap()[0] or 0) - sent),
+                    reduce_left=(0 if _cn["aborted_reducing"] >= WINDOW_ABORT_LIMIT else max(
+                        0, CYCLE_REDUCING_SEND_BUDGET - _cn[CYCLE_REDUCE])),
+                    replace_left=max(0, CYCLE_UNFILLED_REPLACE_LIMIT - _cn["replaced"]),
+                    replaces=tuple(s_ for s_ in C.SIDES if cycle_replaces_unfilled(
+                        self._ledger["orders"], market, s_)),
+                    unsettled=bool(others or _own or len(mine) != len(_mine_rest)
+                                   or any(r.get("state") != LIVE for _, r in mine)),
+                    stable=not quote.get("need") or all(quote.get("stable", {}).get(s)
+                                                         for s in C.SIDES))
+                ptr.update(position_cycle=True, sent=sent, local_aborts=aborts,
+                           reducing_sent=_cn[CYCLE_REDUCE], replaced=_cn["replaced"],
+                           taker_attempts=_cn[CYCLE_TAKER])
+            elif _sr:
                 #: SIMPLE RULES: replaces only the proposal; every check
                 #: below and in `_place` still runs on it unchanged
                 _chk = getattr(self, "_now", None)
@@ -14096,7 +14767,7 @@ class Btc5mExecutor:
                     t_in_window_s=t_in_window_s, cfg=cfg, cap_usd=cap,
                     limits=lims, own=_mine_rest, **_lc_kw)
             tr.update(ptr)
-            _cl = None if (_MH().on() or _sr) else WW.cheap_ladder_config()
+            _cl = None if (_cycle or _MH().on() or _sr) else WW.cheap_ladder_config()
             if _cl == WW.INVALID:
                 tr["cheap_ladder"] = {"on": False, "why": "PARAMS_INVALID_OFF"}
             elif _cl is not None:
@@ -14233,10 +14904,10 @@ class Btc5mExecutor:
         keep: List[Any] = []
         left = list(want)
         cancelled = []
-        _mt = 0 if _sr else _LAT().reprice_min_ticks()
-        _pwait = None if _sr else _MH().open_patient_wait_s()
+        _mt = 0 if _sr or _cycle else _LAT().reprice_min_ticks()
+        _pwait = None if _sr or _cycle else _MH().open_patient_wait_s()
         _sc = {"ok": bool(mine), "fills0": len(report["fills"])}
-        _kvr = None if _sr else keep_valid_resting_ticks()
+        _kvr = None if _sr or _cycle else keep_valid_resting_ticks()
         #: OPENING SIBLING RESYNC (L5_BTC5M_OPEN_SIBLING_RESYNC=ON only)
         _rsync = None
         if want and open_sibling_resync_on():
@@ -14252,7 +14923,7 @@ class Btc5mExecutor:
         #: (L5_BTC5M_OPEN_KEEP_PARTIAL=ON only; default: `_kp` empty and
         #: every line below unchanged)
         _kp: Dict[str, Any] = {}
-        if want and st_.get("ok") and open_keep_partial_on() and not _sr:
+        if want and st_.get("ok") and open_keep_partial_on() and not (_sr or _cycle):
             def _kp_risk(legs: List[Any]) -> Tuple[bool, Any]:
                 #: the ACTUAL outstanding set: every other order + both
                 #: opening remainders at their real sizes
@@ -14425,6 +15096,8 @@ class Btc5mExecutor:
                 hit = None
             if _rsync is not None and coid == _rsync.get("withdraw"):
                 hit = None                   # withdrawn, re-proposed together
+            if hit is not None and _cycle and (hit["qty"] != rem or hit["price"] != _dec(r.get("price"))):
+                hit = None
             if hit is None and coid in _kp:
                 #: kept in place at its real remainder (queue position); the
                 #: wanted light leg it stands for is not placed again
@@ -15390,7 +16063,11 @@ class Btc5mExecutor:
         this market's own keys, so `RESV.reserve` compares worst-case loss
         plus every other hold to the loss room atomically, exactly as the
         pre-split cap did for gross. Anything unreadable refuses."""
-        fee = self._resv_fee(qty, price, post_only)
+        # In this small profile keep cash for an unexpected commission
+        # even on a resting maker. settle_to may shrink but cannot grow a
+        # hold after a fill. This is headroom only. Payout accounting still
+        # uses the actual fee booked on the confirmed venue row.
+        fee = self._resv_fee(qty, price, False if first_check_active() else post_only)
         q, p = _dec(qty), _dec(price)
         if fee is None or q is None or p is None:
             return "RESERVATION_FEE_UNREADABLE", None

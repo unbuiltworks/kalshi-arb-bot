@@ -31,6 +31,7 @@ arming package and must not widen any import closure.
 from __future__ import annotations
 
 from contextvars import ContextVar
+import threading
 import datetime as dt
 import json
 import os
@@ -43,6 +44,34 @@ WINDOW_S = 300
 # put a callback in a serialized order, a credential, or a shared field
 # on the transport. This is an additional veto, never a grant.
 ORDER_CHECK = ContextVar("l5_5m_order_check", default=None)
+
+# An observation of one synchronous preview, never a trading grant.
+IOC_PREVIEW = ContextVar("l5_btc5m_ioc_preview", default=None)
+
+
+class PreviewAttempt:
+    """One-use evidence. No shared last-request flags or serialized tokens."""
+
+    def __init__(self, transport, request):
+        self.owner = threading.current_thread()
+        self.transport = transport
+        self.request = request
+        self.expected = dict(request)
+        self.started = self.invalid = False
+        self.refusal = None
+
+    def begin(self, transport, request):
+        if (self.started or threading.current_thread() is not self.owner
+                or self.transport is not transport
+                or request is not self.request or request != self.expected):
+            self.invalid = True
+        self.started = True
+
+    def proved(self, exc):
+        return (not self.invalid and self.started and exc is not None
+                and threading.current_thread() is self.owner
+                and exc is self.refusal and self.request == self.expected)
+
 
 #: refusal reasons
 EXPIRED = "CAMPAIGN_HARD_EXPIRY"

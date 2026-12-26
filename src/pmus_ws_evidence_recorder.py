@@ -316,6 +316,13 @@ def apply_events(state: dict, msg: Any, now: float) -> None:
                 s["last_trade_px"] = _px(ev.get("last_trade_px"))
             if bid_qty is not None and ask_qty is not None:
                 s["both_sides_served"] = True
+            if (os.environ.get("L5_BTC5M_POSITION_CYCLE") == "ON"
+                    and ev["slug"].startswith("cpc-btc-updown-5m-")):
+                # Only the BTC5m position-cycle lane keeps this field: the
+                # recorder and every other reader see the state as before.
+                # Tie the timestamp to THIS accepted frame. transact_time is
+                # a high-water mark and survives frames without a timestamp.
+                s["btc5m_frame_time"] = tt if isinstance(tt, str) else None
             s["book_updates"] += 1
             # bounded TIME-ALIGNED snapshot history: slot replay must use
             # the book that actually existed at each slot, never the

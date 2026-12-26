@@ -297,24 +297,27 @@ def test_flag_off_all_nine_live_sets_are_refused_as_live(tmp_path,
     sim, sc, srr = run(tmp_path, monkeypatch, flag=None,
                        decisions=[d for d, _f in bks],
                        presend=[f for _d, f in bks for _leg in (0, 1)])
+    # REWRITTEN (owner requirement 2026-12-26: attempts aborted before
+    # sending are bounded per window in EVERY mode, X.WINDOW_ABORT_LIMIT = 6).
+    # This replay used to pin eighteen aborted legs (all nine live sets) and
+    # then a first POST. Now the first three sets are refused exactly as
+    # before, and after six aborted legs no further opening is attempted in
+    # the window: nothing is sent at all.
     ab = aborted(sim)
-    assert len(ab) == 2 * len(LIVE)
+    assert len(ab) == X.WINDOW_ABORT_LIMIT == 6 < 2 * len(LIVE)
     assert all(r["state"] == X.CANCELLED and r["venue_order_id"] is None
                for r in ab)
     sides = [r["side"] for r in ab]
-    assert sides.count(UP) == sides.count(DN) == len(LIVE)
+    assert sides.count(UP) == sides.count(DN) == 3
     whys = {r["presend_abort"]["why"] for r in ab}
     assert whys <= X.OPEN_REDECIDE_WHYS
-    assert srr["n"] == RUN.STALE_RECOMPUTE_MAX_PER_WINDOW_DEFAULT
+    assert srr["n"] <= RUN.STALE_RECOMPUTE_MAX_PER_WINDOW_DEFAULT
     assert srr["open_redecides"] is None
-    sent = {s["client_order_id"] for s in sim.venue.sent}
-    assert not sent & {c for c, r in sim.ex._ledger["orders"].items()
-                       if r.get("presend_abort")}
-    # the first POST only after all nine live books were spent
+    assert sim.venue.sent == []
+    assert len(sim.ex._ledger["orders"]) == X.WINDOW_ABORT_LIMIT
+    # the later live books were still decided on, and refused by the bound
     dec_n = len([e for e in sc.events if e[0] == "decision"])
-    t_first_dec = next(e for e in sc.events if e[0] == "decision")[1]
-    lat_off = first_submit(sc)[1] - t_first_dec
-    assert dec_n >= len(LIVE) + 1 and lat_off >= 25.0
+    assert dec_n >= 3 + 1
 
 
 def test_flag_on_stable_fresh_book_is_priced_and_sent_at_once(tmp_path,

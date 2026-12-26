@@ -375,3 +375,33 @@ def worst_cases(table: Mapping[str, Any]) -> Dict[str, str]:
         "funding_headroom_needed_usd": _s(gross + D(str(table["campaign_loss_usd"]))
                                           + D(str(table.get("taker_allowance_usd", "0")))),
     }
+
+
+# Fleet and executor must recognize the same pinned authorization documents.
+FIRST_CHECK_DOCS = ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M")
+FIRST_CHECK_FIELD = "btc5m_opening_recovery"
+CYCLE_BOUNDS_FIELD = "btc5m_position_cycle"
+
+
+def first_check_pinned(e):
+    """A cycle grant cannot silently fall through to a different policy.
+
+    Legacy authorization documents are validated by their existing parsers.
+    A Unicode escape or malformed unrelated grant is not a cycle selector.
+    """
+    for key in FIRST_CHECK_DOCS + ("L5_CAMPAIGN_APPROVAL",):
+        raw = e.get(key)
+        if not isinstance(raw, str):
+            continue
+        explicit = FIRST_CHECK_FIELD in raw or CYCLE_BOUNDS_FIELD in raw
+        if not explicit and r"\u" not in raw:
+            continue
+        try:
+            doc = json.loads(raw)
+        except (TypeError, ValueError, RecursionError):
+            if explicit:
+                return True
+            continue
+        if isinstance(doc, dict) and (FIRST_CHECK_FIELD in doc or CYCLE_BOUNDS_FIELD in doc):
+            return True
+    return False

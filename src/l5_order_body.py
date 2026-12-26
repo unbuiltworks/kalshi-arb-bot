@@ -189,9 +189,22 @@ def from_intent(intent: Mapping[str, Any], market_slug: str) -> Dict[str, Any]:
     """The L5 engine's intent -> the proven body. No reinterpretation:
     side, price, quantity and maker/taker are carried through as the frozen
     engine produced them."""
+    tif = None
+    if "btc5m_first_check_ioc" in intent:
+        # Do not let malformed marker data silently downgrade to GTC or
+        # change the lifetime of any maker, other strategy or other market.
+        if (intent["btc5m_first_check_ioc"] is not True
+                or intent.get("mode") != "TAKER" or intent.get("post_only") is not False
+                or intent.get("reason") != "TAKER_OPEN_COMPLETE"
+                or intent.get("action") != "BUY" or intent.get("side") not in ("UP", "DOWN")
+                or not isinstance(market_slug, str)
+                or not market_slug.startswith("cpc-btc-updown-5m-")
+                or intent.get("market") != market_slug):
+            raise ValueError("Invalid BTC5m opening recovery intent")
+        tif = TIF_IOC
     return build(slug=intent.get("market") or market_slug,
                  side=intent["side"], price=intent["price"],
-                 qty=intent["qty"],
+                 qty=intent["qty"], tif=tif,
                  post_only=str(intent.get("mode", "")).upper() == "MAKER")
 
 

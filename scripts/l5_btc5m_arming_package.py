@@ -11,7 +11,8 @@ consecutive; the package then ends at the end of the last listed window):
   L5_PERSISTENT_ENVELOPE              (l5_persistent_mode.parse_envelope)
   L5_CAMPAIGN_APPROVAL_BTC5M          (l5_campaign_approval.ApprovalGate;
                                        the fleet maps it into the child as
-                                       L5_CAMPAIGN_APPROVAL)
+                                       L5_CAMPAIGN_APPROVAL, also mirrored
+                                       for a direct first-check runner)
   L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN   (l5_behaviour_probe.read_campaign_document)
   L5_BTC5M_CAMPAIGN_LOSS_HALT         (l5_btc5m_execution.campaign_loss_verdict)
   L5_BTC5M_NOT_AFTER / L5_LIVE_AUTH_NOT_AFTER (last window end)
@@ -19,6 +20,11 @@ consecutive; the package then ends at the end of the last listed window):
 and then validates every document through the release's OWN parsers at
 each window's start, plus `PMODE.enter_armed` (against a throwaway state
 file in a temp dir) and the preflight's `self_closing_rows`.
+
+The first-check arm set describes the effective BTC5m child. Never replace
+an existing approval in a shared service. Its static closeout only disarms.
+Retiring documents requires an exact, reconciled BTC5m-only readback via
+first_check_retirement after disarm.
 
 NOT PRINTED, NOT NEEDED: PMUS_Q1_ARM. The owner sets it equal to the
 existing PMUS_Q1_SESSION_ID value; this script never reads either.
@@ -119,7 +125,7 @@ OVERLAP_NOTE = (
 
 def small_stage_table(windows, taker_allowance=True) -> dict:
     """The small stage's table for `windows` (1..SMALL_STAGE_MAX_WINDOWS).
-    `taker_allowance=False` (the inventory-first package only): the same
+    `taker_allowance=False` (inventory-first or maker-only position-cycle): the same
     limits WITHOUT the two taker-allowance keys."""
     try:
         n = int(windows)
@@ -688,26 +694,48 @@ INVENTORY_FIRST_ORDERS_PER_WINDOW = X.INVENTORY_FIRST_MAX_WINDOW_ORDERS
 #: keys the mode's package may never carry (absent, not merely "OFF")
 INVENTORY_FIRST_ABSENT = (CAMPAIGN_OVERLAP_ENV, X.SIMPLE_RULES_ENV,
                           "L5_BTC5M_WW_PREPAIR_ACCUM", X.WW_OPEN_TAKER_ENV)
+POSITION_CYCLE_RECOVERY = (
+    ("ww_open_taker_pair_cap", "1.15"),
+    ("ww_open_taker_max_loss_usd", "0.04"),
+    ("ww_open_taker_wait_s", "30"),
+    ("ww_open_taker_move_ticks", "8"),
+)
 
 
-def inventory_first_option_conflicts(a) -> list:
-    """Names of the options that contradict `--inventory-first` (what it
-    needs and is missing, then what it excludes and was given)."""
+def inventory_first_option_conflicts(a, *, position_cycle=False) -> list:
+    """A position cycle can separately request the bounded opening recovery."""
     g = lambda k: getattr(a, k, None)                        # noqa: E731
+    recovery = position_cycle and any(g(key) is not None for key, _ in POSITION_CYCLE_RECOVERY)
     need = [("NEEDS:--stage %s" % SMALL_STAGE, g("stage") == SMALL_STAGE),
             ("NEEDS:--window-starts", g("window_starts") is not None),
-            ("NEEDS:--maker-only", bool(g("maker_only"))),
+            ("NEEDS:--maker-only", bool(g("maker_only")) or recovery),
             ("NEEDS:--accumulation-all", bool(g("accumulation_all")))]
-    given = [("--two-sided-open", g("two_sided_open")),
-             ("--winwin-phased", g("winwin_phased") is not None),
-             ("--ww-open-taker-pair-cap",
-              g("ww_open_taker_pair_cap") is not None),
-             ("--ww-open-taker-max-loss-usd",
-              g("ww_open_taker_max_loss_usd") is not None),
-             ("--ww-open-taker-wait-s", g("ww_open_taker_wait_s") is not None),
-             ("--ww-open-taker-move-ticks",
-              g("ww_open_taker_move_ticks") is not None),
-             ("--ww-completion-payoff", g("ww_completion_payoff")),
+    if position_cycle:
+        need.extend([("NEEDS:--two-sided-open", g("two_sided_open")),
+                     ("NEEDS:--winwin-phased 2", g("winwin_phased") == "2"),
+                     ("NEEDS:--orders-per-window 4", g("orders_per_window") == "4"),
+                     ("NEEDS:--windows 3", g("windows") == 3),
+                     ("NEEDS:--live-max-windows 3", g("live_max_windows") == "3"),
+                     ("NEEDS:--hard-expiry", bool(g("hard_expiry"))),
+                     ("NEEDS:--release-sha", bool(g("release_sha")))])
+        given = [("--inventory-first", g("inventory_first")),
+                 ("--no-completion", g("no_completion"))]
+    else:
+        given = [("--two-sided-open", g("two_sided_open")),
+                 ("--winwin-phased", g("winwin_phased") is not None)]
+    if recovery:
+        given.append(("--maker-only", g("maker_only")))
+    for key, value in POSITION_CYCLE_RECOVERY:
+        flag = "--" + key.replace("_", "-")
+        if recovery and not g("maker_only"):
+            if key == "ww_open_taker_wait_s":
+                need.append(("NEEDS:%s 0 or 30" % flag, g(key) in ("0", "30")))
+            else:
+                need.append(("NEEDS:%s %s" % (flag, value),
+                             g(key) in (value, value.removeprefix("0"))))
+        else:
+            given.append((flag, g(key) is not None))
+    given += [("--ww-completion-payoff", g("ww_completion_payoff")),
              ("--selective-taker", g("selective_taker")),
              ("--taker-open-pair-cap", g("taker_open_pair_cap") is not None),
              ("--taker-open-max-loss-usd",
@@ -827,6 +855,14 @@ def arm_set(pkg: dict, also: dict) -> dict:
     # before the research-only list, so the reason names THIS mode).
     _merged = dict(pkg)
     _merged.update(also)
+    if any(source.get(X.POSITION_CYCLE_ENV) == "ON" and
+           source.get(X.WW_OPEN_TAKER_WAIT_ENV) == "0" for source in (pkg, also, _merged)):
+        # Neither source can mask a multi-asset or foreign target.
+        for source in (pkg, also):
+            _require_btc5m_scope(source)
+        for key in (*STAGE.AUTHORIZING_DOCS, CA.APPROVAL_ENV, PROBE.ACCUMULATION_DOC_SHA256_ENV):
+            if key in pkg and key in also and pkg[key] != also[key]:
+                raise ValueError("FIRST_CHECK_GRANT_CONFLICT:" + key)
     if str(_merged.get(X.INVENTORY_FIRST_ENV) or ""):
         fault = X.inventory_first_fault(_merged, arming=True)
         if fault:
@@ -844,11 +880,71 @@ def arm_set(pkg: dict, also: dict) -> dict:
     out.update(CONTROLLER_VARS)
     out.update(LOCK_RELEASE_VARS)
     out.update(PMUS_ARM_REFERENCE)
+    # The executor sees the merged set. Check the exact same controls here,
+    # including the envelope, stage, submission limits and placement owner.
+    if X.POSITION_CYCLE_ENV in out or X.first_check_pinned(out):
+        if (X.POSITION_CYCLE_ENV in pkg and X.POSITION_CYCLE_ENV in also
+                and pkg[X.POSITION_CYCLE_ENV] != also[X.POSITION_CYCLE_ENV]):
+            raise ValueError("POSITION_CYCLE_SELECTOR_CONFLICT")
+        if (out.get(X.POSITION_CYCLE_ENV) == "ON" and X.WINDOW_ORDER_CAP_ENV in pkg
+                and pkg[X.WINDOW_ORDER_CAP_ENV] != out[X.WINDOW_ORDER_CAP_ENV]):
+            raise ValueError("POSITION_CYCLE_ORDER_CAP_CONFLICT")
+        fault = X.position_cycle_fault(out, arming=True)
+        if fault:
+            raise ValueError(fault)
+        if out[X.POSITION_CYCLE_ENV] == "ON":
+            expected = small_stage_table(3, taker_allowance=out.get(X.WW_OPEN_TAKER_ENV) == "ON")
+            if (STAGE.parse(out.get(STAGE.ENV)) != STAGE.parse(expected)
+                    or stage_failures(out, complete=True)):
+                raise ValueError("POSITION_CYCLE_STAGE_INVALID")
     return out
 
 
 def closeout_set() -> dict:
     return dict(CLOSEOUT_VARS)
+
+
+def _require_btc5m_scope(env):
+    # The supervisor defaults to BTC5M alone. It sets the strategy on
+    # the child and removes L5_5M_FLEET. Never touch another child's grant.
+    if (env.get("L5_5M_FLEET", "") not in ("", "BTC5M")
+            or env.get("L5_5M_STRATEGY", "") not in ("", "BTC5M")
+            or any(k.startswith("L5_CAMPAIGN_APPROVAL_") and k != "L5_CAMPAIGN_APPROVAL_BTC5M"
+                   and v for k, v in env.items())):
+        raise ValueError("FIRST_CHECK_SHARED_SERVICE")
+
+
+def first_check_retirement(package, current, *, reconciled):
+    """Offline retirement delta after disarm. Supply a fresh service-local readback.
+
+    The caller must confirm reconciliation and compare the source revision
+    again before applying. No service reads or writes are performed here.
+    """
+    if reconciled is not True or any(current.get(k) != v for k, v in CLOSEOUT_VARS.items()):
+        raise ValueError("FIRST_CHECK_DISARM_AND_RECONCILE")
+    _require_btc5m_scope(current)
+    arm = package["arm_set"]
+    if (current.get("RAILWAY_SERVICE_NAME") != "l5-btc5m-live"
+            or package.get("validation") != {"ok": True, "failures": []}
+            or arm.get(X.POSITION_CYCLE_ENV) != "ON" or arm.get(X.WW_OPEN_TAKER_WAIT_ENV) != "0"
+            or X.position_cycle_fault(arm, arming=True)):
+        raise ValueError("FIRST_CHECK_SCOPE")
+    envelope = json.loads(arm["L5_PERSISTENT_ENVELOPE"])
+    grant = json.loads(arm["L5_CAMPAIGN_APPROVAL_BTC5M"])
+    if (envelope.get("series") != [SERIES] or grant.get("series") != SERIES
+            or not envelope.get("deployment") or not grant.get("release_sha")
+            or current.get("L5_DEPLOYMENT_ID") != envelope["deployment"]
+            or current.get("RAILWAY_GIT_COMMIT_SHA") != grant["release_sha"]):
+        raise ValueError("FIRST_CHECK_IDENTITY")
+    retire = (*STAGE.AUTHORIZING_DOCS, CA.APPROVAL_ENV, PROBE.ACCUMULATION_DOC_SHA256_ENV,
+              "L5_BTC5M_CAMPAIGN", "L5_BTC5M_ACCUMULATION", X.POSITION_CYCLE_ENV,
+              X.RESV_GROSS_LOSS_SPLIT_ENV, X.WW_OPEN_TAKER_ENV, X.WW_OPEN_TAKER_CAP_ENV,
+              X.WW_OPEN_TAKER_LOSS_ENV, X.WW_OPEN_TAKER_WAIT_ENV, X.WW_OPEN_TAKER_MOVE_ENV,
+              X.TAKER_SLIPPAGE_TICKS_ENV)
+    for key in retire:
+        if not arm.get(key) or current.get(key) != arm[key]:
+            raise ValueError("FIRST_CHECK_GRANT_CONFLICT:" + key)
+    return {key: "" for key in retire}
 
 
 def build(t0: dt.datetime, campaign_id: str, deployment: str,
@@ -1563,7 +1659,7 @@ def _validate_rest(pkg, *, env_doc, pdoc, starts, n, accumulation, selective_tak
     return bad
 
 
-def stage_failures(pkg: dict) -> list:
+def stage_failures(pkg: dict, *, complete=False) -> list:
     """THE HARD STAGE ASSERTION. With a stage selected, every limit in every
     generated document and lane variable must EQUAL the requested stage
     table, each document must carry the table, and the readiness rows
@@ -1650,14 +1746,16 @@ def stage_failures(pkg: dict) -> list:
             bad.append(("stage", "L5_BTC5M_WINWIN_SEED_PARAMS", "MAX_IMBALANCE_BELOW_STAGE_CONTRACTS"))
     if X.blocked_open_experiments(pkg) or _iff:
         return bad  # never construct an arm set from rejected inputs
-    arm = arm_set(pkg, {})
+    # A completed position-cycle arm is checked here directly by arm_set().
+    # Rebuilding it would both recurse and mask inconsistent executor keys.
+    arm = pkg if complete else arm_set(pkg, {})
     if D(arm["L5_BTC5M_STRADDLE_MAX_SIDE_USD"]) != D(st["side_usd"]):
         bad.append(("stage", "L5_BTC5M_STRADDLE_MAX_SIDE_USD", "NOT_THE_STAGE_SIDE"))
     bad += [("stage_readiness", key, why) for _, key, why in STAGE.readiness_failures(arm)]
     return bad
 
 
-def approval_summary(pkg: dict) -> list:
+def approval_summary(pkg: dict, *, position_cycle=False) -> list:
     """Human-readable lines the owner approves against (arithmetic of the
     stage table and the lane's own fee function; no forecast, no venue
     evidence). Empty without a stage."""
@@ -1679,7 +1777,10 @@ def approval_summary(pkg: dict) -> list:
         "  unmatched (lane + SIZE_ALL_LIMITS):                              %s USD" % st["unmatched_usd"],
         "  window loss (document, lane, SIZE_ALL_LIMITS):                   %s USD" % st["window_loss_usd"],
         "  campaign loss (document + loss halt):                            %s USD" % st["campaign_loss_usd"],
-        "  daily loss (envelope + approval) = campaign loss + exposure:     %s USD" % st["daily_loss_usd"],
+        ("  daily loss (envelope and approval)                              %s USD"
+         if position_cycle else
+         "  daily loss (envelope + approval) = campaign loss + exposure:     %s USD")
+        % st["daily_loss_usd"],
         "Worst cases (reference opening B: dearer leg 0.80, other 0.16; LIMITS_BY_SIZE.md):",
         "  one-sided loss per window (dearer leg fills alone, settles 0):  %s USD"
         % wc["worst_one_sided_loss_per_window_usd"],
@@ -1709,7 +1810,9 @@ def approval_summary(pkg: dict) -> list:
                      % (pair, fee, need,
                         "within" if need <= D(st["taker_allowance_usd"]) else "REFUSED (LOSS_ABOVE_MAX)"))
     lines += [
-        "Funding / headroom needed (one window's gross exposure + whole campaign loss + allowance): %s USD"
+        ("Illustrative opening cost plus campaign loss and allowance: %s USD"
+         if position_cycle else
+         "Funding / headroom needed (one window's gross exposure + whole campaign loss + allowance): %s USD")
         % wc["funding_headroom_needed_usd"],
         "  L5_ACCOUNT_MAX_EXPOSURE_USD and the shared reservation must cover %s USD across all lanes"
         % st["exposure_usd"],
@@ -1962,6 +2065,13 @@ def main(argv=None) -> int:
                          "to L5_BTC5M_WINWIN_SEED_PARAMS (default off)")
     ap.add_argument("--short-maker-review", action="store_true",
                     help="offline validation only, never emits arming variables")
+    ap.add_argument("--position-cycle", action="store_true",
+                    help="three listed windows using --stage 0.5, "
+                         "--winwin-phased 2, --two-sided-open, --accumulation-all "
+                         "and --orders-per-window 4. Existing cutoffs: no new risk "
+                         "from 210s, runner stop at 270s. Require --maker-only or all four "
+                         "--ww-open-taker options at pair cap 1.15, loss 0.04, "
+                         "wait 0s (first eligible check) or 30s, move 8 ticks")
     ap.add_argument(INVENTORY_FIRST_OPTION, action="store_true",
                     help="the maker-only inventory-first package: needs "
                          "--stage %s, --window-starts, --maker-only and "
@@ -1998,12 +2108,17 @@ def main(argv=None) -> int:
             or a.mh_taker_pair_last_resort or a.taker_open_pair_cap is not None
             or a.maker_hybrid or a.mh_fallback or a.mh_completion or a.taker_open_h2):
         raise SystemExit("short review requires exactly three maker-only windows")
+    if a.position_cycle:
+        conflicts = inventory_first_option_conflicts(a, position_cycle=True)
+        if conflicts:
+            raise SystemExit("POSITION_CYCLE_PACKAGE_REFUSED:" + ",".join(conflicts))
     if a.inventory_first:
         _ifc = inventory_first_option_conflicts(a)
         if _ifc:
             raise SystemExit(INVENTORY_FIRST_REFUSAL + ":" + ",".join(_ifc))
         a.orders_per_window = inventory_first_order_cap(a.orders_per_window)
-    set_stage(a.stage, a.windows, taker_allowance=not a.inventory_first)
+    set_stage(a.stage, a.windows, taker_allowance=not (
+        a.inventory_first or (a.position_cycle and a.maker_only)))
     if a.two_sided_open and a.winwin_phased != "2":
         raise SystemExit("--two-sided-open needs --winwin-phased 2")
     _ww_vars = winwin_phased_vars(a.winwin_phased is not None,
@@ -2022,6 +2137,19 @@ def main(argv=None) -> int:
     _pl_vars.update(_ww_vars)
     if a.inventory_first:
         _pl_vars.update(inventory_first_vars())
+    if a.position_cycle:
+        seed = "L5_BTC5M_WINWIN_SEED_PARAMS"
+        params = json.loads(_pl_vars[seed])
+        # The existing cutoffs, stated: no new risk from 210 s, completion
+        # parameter 295 s. The runner itself stops stepping at 270 s.
+        params.update(retain_frac=0.5, last_add_s=X.CYCLE_ADD_STOP_S,
+                      late_from_s=X.CYCLE_ADD_STOP_S,
+                      complete_until_s=X.CYCLE_COMPLETE_UNTIL_S)
+        _pl_vars.update({seed: json.dumps(params, sort_keys=True),
+                         X.POSITION_CYCLE_ENV: "ON",
+                         X.OPEN_PAIR_OR_SKIP_ENV: "ON",
+                         X.OPEN_PAIR_PREVALIDATE_ENV: "ON",
+                         X.PRESEND_REFRESH_ENV: "ON"})
     if a.accumulation_all:
         if a.accumulation:
             raise SystemExit("--accumulation and --accumulation-all are "
@@ -2091,6 +2219,23 @@ def main(argv=None) -> int:
                 ww_open_taker_move_ticks=a.ww_open_taker_move_ticks,
                 ww_completion_payoff=a.ww_completion_payoff,
                 window_starts=listed)
+    if a.position_cycle and pkg.get(X.WW_OPEN_TAKER_ENV) == "ON":
+        pkg[X.TAKER_SLIPPAGE_TICKS_ENV] = "0"
+        if pkg.get(X.WW_OPEN_TAKER_WAIT_ENV) == "0":
+            pkg[X.RESV_GROSS_LOSS_SPLIT_ENV] = "ON"
+            # Validate the entire first-check profile, including the owner
+            # of placement, on the initial and merged stage checks.
+            pkg.update(_pl_vars)
+            pkg["L5_BTC5M_ACCUMULATION"] = "ALL"
+            for key in X.FIRST_CHECK_DOCS:
+                grant = json.loads(pkg[key])
+                grant[X.FIRST_CHECK_FIELD] = X.FIRST_CHECK_POLICY
+                grant[X.CYCLE_BOUNDS_FIELD] = dict(X.CYCLE_BOUNDS)
+                pkg[key] = json.dumps(grant, separators=(",", ":"))
+            # The fleet already mirrors this value into its child. Direct
+            # runners read CA.APPROVAL_ENV for their ceremony and orders.
+            # One approval, including the same nonce, under both names.
+            pkg[CA.APPROVAL_ENV] = pkg["L5_CAMPAIGN_APPROVAL_BTC5M"]
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
@@ -2114,6 +2259,15 @@ def main(argv=None) -> int:
         **_pl_vars})
     if a.inventory_first:
         bad += inventory_first_failures(_arm)
+    if a.position_cycle and _arm.get(X.POSITION_CYCLE_ENV) != "ON":
+        bad.append(("position_cycle", X.POSITION_CYCLE_ENV, "MISSING_SELECTOR"))
+    closeout = closeout_set()
+    if a.position_cycle and _arm.get(X.WW_OPEN_TAKER_WAIT_ENV) != "0":
+        closeout[X.POSITION_CYCLE_ENV] = ""
+        if _arm.get(X.WW_OPEN_TAKER_ENV) == "ON":
+            for key in (X.WW_OPEN_TAKER_ENV, X.WW_OPEN_TAKER_CAP_ENV, X.WW_OPEN_TAKER_LOSS_ENV,
+                        X.WW_OPEN_TAKER_WAIT_ENV, X.WW_OPEN_TAKER_MOVE_ENV, X.TAKER_SLIPPAGE_TICKS_ENV):
+                closeout[key] = ""
     out_doc = {
         "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
         **({"window_starts_utc": [_z(t) for t in listed],
@@ -2125,7 +2279,8 @@ def main(argv=None) -> int:
         **({"overlap": {"package_carries_%s" % CAMPAIGN_OVERLAP_ENV: False,
                         "note": OVERLAP_NOTE}}
            if small_stage_selected() else {}),
-        **({"stage": STAGE_TABLE, "approval_summary": approval_summary(pkg)}
+        **({"stage": STAGE_TABLE, "approval_summary": approval_summary(
+            pkg, position_cycle=a.position_cycle)}
            if STAGE_TABLE is not None else {}),
         "hard_expiry_utc": pkg[HX.HARD_EXPIRY_ENV],
         "hard_expiry_source": ("OWNER (--hard-expiry)" if a.hard_expiry
@@ -2154,9 +2309,37 @@ def main(argv=None) -> int:
                      "(see `effective.not_honoured`): this tool reads no "
                      "service. Arming needs the owner's approval for an "
                      "exact SHA.")}} if a.inventory_first else {}),
-        "closeout_set": closeout_set(),
+        "closeout_set": closeout,
         "validation": {"ok": not bad, "failures": bad},
     }
+    if a.position_cycle:
+        out_doc["approval_summary"].extend([
+            "Position cycle adds new risk until %d seconds, then only reduces inventory "
+            "until the runner stops at %d seconds." % (X.CYCLE_ADD_STOP_S, X.CYCLE_RUNNER_STOP_S),
+            "At most %s risk-adding orders are sent per window. Beyond them only verified "
+            "gap-reducing maker orders, at most %d per window; at most %d re-sends after an "
+            "unfilled cancellation; at most %d crossing order. Worst case %d orders sent per window."
+            % (_arm[X.WINDOW_ORDER_CAP_ENV], X.CYCLE_REDUCING_SEND_BUDGET,
+               X.CYCLE_UNFILLED_REPLACE_LIMIT,
+               X.CYCLE_TAKER_SEND_LIMIT if _arm.get(X.WW_OPEN_TAKER_ENV) == "ON" else 0,
+               int(_arm[X.WINDOW_ORDER_CAP_ENV]) + X.CYCLE_REDUCING_SEND_BUDGET
+               + (X.CYCLE_TAKER_SEND_LIMIT if _arm.get(X.WW_OPEN_TAKER_ENV) == "ON" else 0)),
+            (("One opening recovery may cross on the first eligible check with no wait, "
+              "including a fill discovered during cancellation. "
+              if _arm.get(X.WW_OPEN_TAKER_WAIT_ENV) == "0" else
+              "One opening recovery may cross after 30 seconds or an adverse move of 8 ticks. ")
+             + "The deadline is 120 seconds. Slippage is fixed at zero ticks. "
+             "The all-in pair cap is 1.15 and the loss limit is $0.04.")
+            if _arm.get(X.WW_OPEN_TAKER_ENV) == "ON" else
+            "All orders must be maker orders. Opening recovery cannot cross.",
+        ])
+        if _arm.get(X.WW_OPEN_TAKER_WAIT_ENV) == "0":
+            out_doc["approval_summary"].append(
+                "Use only the stage limit of $0.08 per contract. No planner or numeric overrides. "
+                "The partial-fill fee check can refuse a cross even when the whole order fits. "
+                "The $0.04 limit applies to matched recovery. Unmatched inventory can lose more. "
+                "Only the BTC5m service may use these grants. Disarm first. After reconciliation, "
+                "use first_check_retirement with fresh matching settings to retire the exact grants.")
     if a.short_maker_review:
         print(json.dumps({k: out_doc[k] for k in (
             "t0_utc", "windows", "hard_expiry_utc", "validation")}))
@@ -2174,7 +2357,7 @@ def main(argv=None) -> int:
                 fh.write("Generated offline by scripts/l5_btc5m_arming_package.py "
                          "--stage %s. Synthetic campaign id; no account data; "
                          "nothing approved or armed.\n\n```\n" % a.stage)
-                fh.write("\n".join(approval_summary(pkg)) + "\n```\n\n")
+                fh.write("\n".join(out_doc["approval_summary"]) + "\n```\n\n")
                 fh.write("Validation: %s\n" % ("OK" if not bad else bad))
     return 0 if not bad else 2
 
