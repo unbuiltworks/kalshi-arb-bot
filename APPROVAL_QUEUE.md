@@ -1,5 +1,13 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-26 04:45Z) — position-cycle patch verified but NOT signed; owner decision needed
+
+- **Request:** #251 comment 8083369531, parent `d85bcbca4`, patch SHA-256 `b3ab1933…048e`, tree `2f48dfa42b5f355471647d582de3477ab3aa8f04`. Hash and tree match. Staged uncommitted on local branch `dev/l5-btc5m-position-cycle-1798256715`.
+- **Tests:** new and touched files 437 passed, 1 failed (the stale-recompute safety test already failing on the parent). Full regression not run; nothing signed.
+- **Why stopped:** opt-in taker (IOC) recovery up to pair 1.15 / 0.04 loss, above the 0.98 ceiling; 210 s add cutoff moved to 260 s and 295 s to 270 s; taker allowance reused for maker adds; three changes not behind the switch; package closeout blanks a shared approval variable name. Detail on #251.
+- **Owner decision:** (A, recommended) maker-only revision; (B) sign as is for offline verification only; (C) explicit approval of the taker recovery and moved cutoff.
+- **Production 04:45Z:** lane disarmed, watchdog halt clear, open orders 0.
+
 ## Update (2026-12-25 20:00Z) — inventory-first three-window test finished; lane disarmed; cap fix needs an owner decision
 
 - **Campaign `a23ef6de8`, 19:15/19:30/19:45Z, expired 19:50Z.** Live switches back to disarmed 19:57Z; lane MONITOR, cannot submit; watchdog halt clear, open orders 0, nothing submitted after expiry.
