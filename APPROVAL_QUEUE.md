@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## 15:00Z 27 Dec — BTC5m successor `663114052` signed; regression clean; awaiting owner inputs
+
+- Signed commit `663114052980e805937861e7ce65ad97f9f8a297` (parent `618961c01`), branch `dev/l5-btc5m-recovery-rc-1798307643`. Book-integrity tightenings, first-check closure, pre-send abort counting, honest simulated IOC model. Re-entry off.
+- Full regression: failing set identical to parent; 81 new ids pass; archive parity 167/167; cycle-off parity byte-identical.
+- Admission default package 2/6 on both venue models (tests unchanged, red). Earlier 6/6 at re-entry 2 was a simulator artifact.
+- Simulated IOC fills 5/3/1/0 of 5 at 0/1/2/3 s arrival latency; filled recovery −0.015 to −0.03 per window.
+- Production unchanged: lane disarmed, halt clear, 0 open orders.
+- Needed from owner for a three-window test: taker permission for the exact commit; three window starts + hard expiry; disarmed deployment approval; decision on one tick of IOC slippage (not applied); then fresh preflight and arming approval.
+
 ## Update (2026-12-27 07:45Z) — opt-in re-entry rule signed; regression clean; owner inputs needed for a live test
 
 - **Signed commit:** `618961c01a09cd5c821a321efebd73be566a08a9` (tree `7cfb011a…`, parent `2fe9d1f9b`), branch `dev/l5-btc5m-recovery-rc-1798307643`, GitHub-verified. Adds `WINWIN_SURPLUS_REENTRY_V1` behind `L5_BTC5M_CYCLE_WINWIN_REENTRY` (off by default). Not deployed.
