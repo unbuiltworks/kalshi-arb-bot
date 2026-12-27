@@ -3350,6 +3350,36 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     return dict(out, ok=True, reason=None)
 
 
+def _winwin_reentry_report(mine, market):
+    """{} unless the position cycle runs with the re-entry setting on; else
+    {"winwin_reentry": ...} from this market's durable order rows."""
+    setting = os.getenv(X.CYCLE_REENTRY_ENV)
+    if os.getenv(X.POSITION_CYCLE_ENV) != "ON" or setting in (None, ""):
+        return {}
+    try:
+        counts = X.cycle_reentry_counts(mine, market)
+        window = X.cycle_window_counts(mine, market)
+        rows = [(c, r) for c, r in sorted(mine.items())
+                if r.get("market") == market and r.get(X.CYCLE_REENTRY_KEY)]
+        return {"winwin_reentry": {
+            "policy": X.CYCLE_REENTRY_POLICY, "setting": setting,
+            "sent": counts["sent"],
+            "filled": sum(1 for _, r in rows if D(str(r.get("filled_qty") or "0")) > 0),
+            "stake_usd": str(counts["stake_usd"]),
+            "new_risk_sent": window[X.CYCLE_RISK], "sends": window["sent"],
+            "rows": [{"client_order_id": c, "side": r.get("side"), "qty": r.get("qty"),
+                      "price": r.get("price"), "filled_qty": r.get("filled_qty"),
+                      "stake": r.get(X.CYCLE_REENTRY_STAKE_KEY),
+                      "floor_before": r.get(X.CYCLE_REENTRY_FLOOR_KEY)} for c, r in rows],
+            "bounds": {"per_window": X.cycle_reentry_limit()[0],
+                       "new_risk_sends": X.CYCLE_REENTRY_NEW_RISK_SENDS,
+                       "sends": 4 + X.CYCLE_REDUCING_SEND_BUDGET,
+                       "window_usd": str(X.CYCLE_REENTRY_WINDOW_USD)}}}
+    except Exception as exc:                                   # noqa: BLE001
+        return {"winwin_reentry": {"policy": X.CYCLE_REENTRY_POLICY, "setting": setting,
+                                   "error": type(exc).__name__}}
+
+
 def submission_budget() -> Dict[str, Any]:
     """What the owner's per-class submission budgets allow and what is
     already spent. READ-ONLY: it composes `AUTH.max_of_class` with
@@ -8562,6 +8592,9 @@ class Session:
             **({"recovery_fee": self.ex.cycle_recovery_fee(self.market)}
                if os.getenv(X.POSITION_CYCLE_ENV) == "ON"
                and hasattr(self.ex, "cycle_recovery_fee") else {}),
+            #: WINWIN_SURPLUS_REENTRY_V1 ONLY (key absent unless its own
+            #: setting is on): what the rule sent, from the durable rows.
+            **_winwin_reentry_report(mine, self.market),
             #: with `fees_in_cost` (dynamic payoff sizing) the settlement
             #: figure ALREADY carries each filled order's fee in its cost
             #: (`Btc5mExecutor.inventory`); subtracting the venue's
@@ -9203,6 +9236,9 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             **execution_resolution_doc(),
             #: the newest default-off switches AS RESOLVED (absent unset)
             **newest_switches_doc(),
+            #: WINWIN_SURPLUS_REENTRY_V1: its own setting, only when set
+            **({"cycle_winwin_reentry": os.environ[X.CYCLE_REENTRY_ENV]}
+               if os.environ.get(X.CYCLE_REENTRY_ENV) not in (None, "") else {}),
             "labels": ("what the executor WOULD resolve this window, "
                        "emitted before the arming gate so it is on the "
                        "record even when the lane exits at boot. "

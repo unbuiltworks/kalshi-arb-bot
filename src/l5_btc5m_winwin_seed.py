@@ -4327,13 +4327,127 @@ def prepair_add(*, want, qty, cost, fills, pending, own, book, cfg, limits, cap_
     return (add if ok else None), why
 
 
+#: WINWIN_SURPLUS_REENTRY_V1 (position cycle, opt-in). The executor's
+#: constants of the same names are the source; a test holds the two equal.
+REENTRY_UNREADABLE = "REENTRY_UNREADABLE"
+REENTRY_QTY = D("0.01")
+REENTRY_NEW_RISK_SENDS, REENTRY_LAST_SENT, REENTRY_ABORT_LIMIT = 4, 7, 6
+REENTRY_WINDOW_USD = D("0.02")
+REENTRY_MAX_CEILING = D("0.98")
+REENTRY_MIN_RETAIN = D("0.5")
+#: the executor's CYCLE_UNFILLED_REPLACE_LIMIT: a re-entry is refused unless
+#: one re-send of an unfilled cancelled order is left for its cover
+REENTRY_REPLACE_LIMIT = 2
+
+
+def reentry_fault(*, n, sent, cap, new_risk_sent, reentry_sent, reentry_stake, aborted,
+                  working, qty, cost_incl_fees, crossing_filled, fee_state, t, add_stop_s,
+                  replaced, replaces, maker_fee_unstated, side=None, x=None, price=None, fee=None, retain_frac=None,
+                  other_ask=None, ceiling=None):
+    """None when ONE re-entry may be sent, else the first failing name.
+
+    A re-entry is one new-risk maker order of exactly 0.01 sent after the
+    fourth send of the window. It is allowed only from CONFIRMED inventory
+    (nothing of ours working) that is balanced and whose fee-inclusive
+    settlement floor F = matched quantity - all cost is above zero, priced
+    under its own side's average cost and under the all-in pair ceiling,
+    and staked at most half of F and 0.02 a window. No reward or rebate is
+    read anywhere. `side=None` checks the state only (every row before the
+    order's own, and the time). Anything unreadable, and any exception:
+    REENTRY_UNREADABLE.
+
+    `replaced` is the window's count of re-sends of an unfilled cancelled
+    maker order and `replaces[side]` whether the next maker order on that
+    side would be one. The re-entry and the first send of its cover spend
+    `replaces[UP] + replaces[DOWN]` of them whichever side the re-entry is
+    on; one more must be left to re-send the cover (REENTRY_REPLACE_RESERVE).
+    `maker_fee_unstated` is the number of filled maker orders of the window
+    whose commission no terminal venue read has stated: the floor is not
+    confirmed while it is not zero (REENTRY_FEE_UNVERIFIED)."""
+    try:
+        def whole(v):
+            if type(v) is not int or v < 0:
+                raise ValueError(v)
+            return v
+        n, sent, cap, new_risk_sent, reentry_sent, aborted, working = map(
+            whole, (n, sent, cap, new_risk_sent, reentry_sent, aborted, working))
+        replaced, maker_fee_unstated = whole(replaced), whole(maker_fee_unstated)
+        if any(type(replaces[s]) is not bool for s in SIDES):
+            return REENTRY_UNREADABLE
+        resends = replaced + sum(1 for s in SIDES if replaces[s])
+        used, t, stop = _d(reentry_stake), _d(t), _d(add_stop_s)
+        q = {s: _d(qty[s]) for s in SIDES}
+        c = {s: _d(cost_incl_fees[s]) for s in SIDES}
+        if (None in (used, t, stop) or used < ZERO or type(crossing_filled) is not bool
+                or not isinstance(fee_state, str) or None in q.values() or None in c.values()
+                or min(q.values()) < ZERO or min(c.values()) < ZERO):
+            return REENTRY_UNREADABLE
+        order = None
+        if side is not None:
+            order = [_d(v) for v in (x, price, fee, retain_frac, other_ask, ceiling)]
+            if side not in SIDES or None in order or order[2] < ZERO or order[0] <= ZERO:
+                return REENTRY_UNREADABLE
+        if n not in (1, 2):
+            return "REENTRY_SETTING_INVALID"
+        if cap != 4 or sent < cap:
+            return "REENTRY_NOT_PAST_FOURTH"
+        if sent > REENTRY_LAST_SENT:
+            return "REENTRY_SEND_RESERVE"
+        if reentry_sent >= n:
+            return "REENTRY_LIMIT"
+        if new_risk_sent >= REENTRY_NEW_RISK_SENDS:
+            return "REENTRY_NEW_RISK_LIMIT"
+        if aborted >= REENTRY_ABORT_LIMIT:
+            return "REENTRY_ABORT_LIMIT"
+        if resends >= REENTRY_REPLACE_LIMIT:
+            return "REENTRY_REPLACE_RESERVE"
+        if working != 0:
+            return "REENTRY_WORKING_ORDER"
+        if crossing_filled is not False:
+            return "REENTRY_AFTER_CROSSING"
+        if fee_state not in ("NONE", "VERIFIED") or maker_fee_unstated != 0:
+            return "REENTRY_FEE_UNVERIFIED"
+        if not q[UP] == q[DOWN] > ZERO:
+            return "REENTRY_NOT_BALANCED"
+        surplus = q[UP] - (c[UP] + c[DOWN])
+        if not surplus > ZERO:
+            return "REENTRY_NOT_WINWIN"
+        if order is not None:
+            x, price, fee, retain_frac, other_ask, ceiling = order
+            if x != REENTRY_QTY:
+                return "REENTRY_QTY"
+            if (not ZERO < price < ONE or price != _cent(price)
+                    or price > c[side] / q[side] - TICK - fee / x):
+                return "REENTRY_PRICE"
+            if (not ZERO < other_ask < ONE or ceiling > REENTRY_MAX_CEILING
+                    or price + other_ask + 2 * fee / x > ceiling):
+                return "REENTRY_PAIR_CEILING"
+            stake = x * price + fee
+            if stake > (ONE - max(retain_frac, REENTRY_MIN_RETAIN)) * surplus:
+                return "REENTRY_STAKE"
+            if used + stake > REENTRY_WINDOW_USD:
+                return "REENTRY_WINDOW_BUDGET"
+        if not ZERO <= t < stop:
+            return "REENTRY_LATE"
+        return None
+    except Exception:                                          # noqa: BLE001
+        return REENTRY_UNREADABLE
+
+
 def position_cycle(*, qty, cost, pending, own, confirmed, fills, book, t, cfg, limits,
                    cap, peak, fees, slots, unsettled, stable, recovered=False,
-                   reduce_left=None, replace_left=None, replaces=(), no_new_risk=False):
+                   reduce_left=None, replace_left=None, replaces=(), no_new_risk=False,
+                   reentry=None):
     """Reprice and replenish the existing two-sided maker set after a fill.
 
     Only the actual open quantity is backed. A posted hedge has zero
     guaranteed payout. No initial pair or reconstructed lot is required.
+
+    `reentry` (None = absent, the code below exactly as without it): the
+    executor found the window past its fourth send and the confirmed position
+    eligible for ONE re-entry (`reentry_fault`). Then at most one order of
+    `reentry["qty"]` is proposed, from a balanced position with nothing
+    resting, staked within `reentry["floor"]` and `reentry["stake_left"]`.
     """
     from src import l5_btc5m_inventory_first as IF
     t = _d(t)
@@ -4422,6 +4536,24 @@ def position_cycle(*, qty, cost, pending, own, confirmed, fills, book, t, cfg, l
     # opening or replenishment, including newly reported commission.
     if qty[UP] == qty[DOWN] and cover_fee_ceiling(max(cfg["min_qty"], TICK)) < TICK:
         return result([], "NO_MAKER_COVER_AFTER_FEE")
+
+    re_floor = re_left = re_keep = None
+    if reentry is not None:
+        try:
+            re_floor, re_left = _d(reentry["floor"]), _d(reentry["stake_left"])
+            re_keep = max(cfg["retain_frac"], _d(reentry.get("retain", REENTRY_MIN_RETAIN)),
+                          REENTRY_MIN_RETAIN)
+            readable = (_d(reentry["qty"]) == REENTRY_QTY and re_floor is not None
+                        and re_left is not None)
+        except Exception:                                      # noqa: BLE001
+            readable = False
+        if not readable:
+            return result([], REENTRY_UNREADABLE)
+        if qty[UP] != qty[DOWN] or qty[UP] <= ZERO or own:
+            return result([], "REENTRY_NOT_BALANCED")
+        if now_floor <= ZERO or re_floor <= ZERO:
+            return result([], "REENTRY_NOT_WINWIN")
+        re_floor = min(re_floor, now_floor)
 
     if not any(qty.values()):
         if late or t >= cfg["seed_until_s"] or (not own and slots < 2):
@@ -4575,6 +4707,8 @@ def position_cycle(*, qty, cost, pending, own, confirmed, fills, book, t, cfg, l
         if not held and no_replace and side in replaces:
             continue
         max_add = min(free, clip/5, held[0] if held else clip)
+        if reentry is not None:
+            max_add = min(max_add, REENTRY_QTY)        # exactly one lot
         for lots in range(int(max_add/TICK), 0, -1):
             x = lots*TICK
             charge = fee(x)
@@ -4590,6 +4724,11 @@ def position_cycle(*, qty, cost, pending, own, confirmed, fills, book, t, cfg, l
             if px < TICK or x < cfg["min_qty"]:
                 continue
             paid = px*x + charge
+            if reentry is not None and (x != REENTRY_QTY or paid > (ONE - re_keep) * re_floor
+                                        or paid > re_left):
+                # the executor's own stake test (`reentry_fault`), so the
+                # two cannot disagree where the observed peak lags the floor
+                continue
             if not keeps_cover_profit(x, px, charge):
                 continue
             future_gap = gap+x
@@ -4602,9 +4741,17 @@ def position_cycle(*, qty, cost, pending, own, confirmed, fills, book, t, cfg, l
                 continue
             w = order(side,x,px,"EXTEND", **{"class": "PREPAIR" if gap else "SURPLUS",
                                              "prepair_add": bool(gap)})
+            if reentry is not None:
+                w["reentry"] = True
             if safe(wanted + [w]):
                 candidates.append((bool(held), x, cost[side]/qty[side]-px, side, w, affordable))
                 break
+    if reentry is not None:
+        # One order only: never the two-sided surplus set.
+        if not candidates:
+            return result([], "RETAIN_SURPLUS")
+        _, _, _, side, extra, improved = max(candidates, key=lambda a: a[:4])
+        return result([extra], "WINWIN_REENTRY", add_side=side, next_ceiling=str(improved))
     if not gap and len(candidates) == 2:
         # The two orders share inventory but either can fill alone. Keep a
         # matched quantity so a complete execution cannot flip the imbalance.

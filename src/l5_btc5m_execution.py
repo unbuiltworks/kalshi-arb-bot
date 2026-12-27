@@ -742,7 +742,34 @@ def _window_counts(orders, market):
 # Attempts aborted before sending are bounded per class by
 # WINDOW_ABORT_LIMIT, so previews in one window never exceed
 # (4 + 6) + (6 + 6) + 1 = 23, one preview per ledger row.
+#
+# WINWIN_SURPLUS_REENTRY_V1 (separate, opt-in: CYCLE_REENTRY_ENV, absent =
+# everything above exactly). With the setting on, up to N (1 or 2) of the
+# six sends after the fourth may be RE-ENTRIES: one new-risk maker order of
+# CYCLE_REENTRY_QTY, sent only from confirmed, balanced inventory whose
+# fee-inclusive settlement floor is above zero, staked at most half of that
+# floor and CYCLE_REENTRY_WINDOW_USD a window (`WW.reentry_fault`). They are
+# taken OUT of the six, never added: the worst case stays 4 + 6 = 10 sends
+# and 23 previews. Independently of the row marker, no re-entry is sent once
+# CYCLE_REENTRY_NEW_RISK_SENDS new-risk maker orders were sent in the window.
+# Nor while a filled maker order of the window has no commission stated by a
+# terminal venue read, nor unless one unfilled-replace is left for the cover.
 CYCLE_REDUCING_SEND_BUDGET = 6
+CYCLE_REENTRY_ENV = "L5_BTC5M_CYCLE_WINWIN_REENTRY"
+CYCLE_REENTRY_POLICY = "WINWIN_SURPLUS_REENTRY_V1"
+CYCLE_REENTRY_ALLOWED = ("1", "2")
+#: pinned inside the grant documents' CYCLE_BOUNDS_FIELD, beside CYCLE_BOUNDS
+CYCLE_REENTRY_BOUND_KEY = "winwin_reentries_per_window"
+CYCLE_REENTRY_RULE_KEY = "winwin_reentry_rule"
+CYCLE_REENTRY_RULE_VERSION = 1
+#: row markers of a re-entry: the marker, its stake and the floor before it
+CYCLE_REENTRY_KEY = "cycle_reentry"
+CYCLE_REENTRY_STAKE_KEY = "cycle_reentry_stake"
+CYCLE_REENTRY_FLOOR_KEY = "cycle_reentry_floor"
+CYCLE_REENTRY_QTY = D("0.01")
+CYCLE_REENTRY_NEW_RISK_SENDS = 4
+CYCLE_REENTRY_LAST_SENT = 7
+CYCLE_REENTRY_WINDOW_USD = D("0.02")
 CYCLE_UNFILLED_REPLACE_LIMIT = 2
 CYCLE_TAKER_SEND_LIMIT = 1
 #: row markers written by `_place` under the position cycle only
@@ -788,6 +815,37 @@ def cycle_window_counts(orders, market):
         out[CYCLE_REDUCE if reducing else CYCLE_RISK] += 1
         if row.get(CYCLE_REPLACE_KEY):
             out["replaced"] += 1
+    return out
+
+
+def cycle_reentry_limit(env=None):
+    """(n, fault) of the opt-in re-entry rule. (None, None) when the setting
+    is absent or empty: the rule is off. (1 or 2, None) for exactly "1" or
+    "2". Anything else, however close, is a fault and never a number."""
+    raw = (os.environ if env is None else env).get(CYCLE_REENTRY_ENV)
+    if raw is None or raw == "":
+        return None, None
+    if type(raw) is str and raw in CYCLE_REENTRY_ALLOWED:
+        return int(raw), None
+    return None, "WINWIN_REENTRY"
+
+
+def cycle_reentry_counts(orders, market):
+    """Re-entries of this market from the durable rows: marked rows that are
+    not confirmed pre-send aborts and are not crossing rows. A marked row
+    whose stake cannot be read spends the whole window budget."""
+    out = {"sent": 0, "stake_usd": ZERO}
+    for row in orders.values():
+        if (row.get("market") != market or not row.get(CYCLE_REENTRY_KEY)
+                or _confirmed_abort(row)
+                or row.get("reason") == TAKER_OPEN_COMPLETE_REASON
+                or row.get("post_only") is False):
+            continue
+        out["sent"] += 1
+        stake = _dec(row.get(CYCLE_REENTRY_STAKE_KEY))
+        out["stake_usd"] += (CYCLE_REENTRY_WINDOW_USD
+                             if stake is None or not stake.is_finite() or stake <= ZERO
+                             else stake)
     return out
 
 
@@ -4219,6 +4277,14 @@ def position_cycle_fault(env=None, arming=False):
                 OPEN_PAIR_PREVALIDATE_ENV, PRESEND_REFRESH_ENV, WW.OPEN_QTY_STRICT_ENV):
         if e.get(key) != "ON":
             return err + key
+    # WINWIN_SURPLUS_REENTRY_V1: its own setting, a finite set of values,
+    # and only on the immediate-IOC profile whose grant documents pin it.
+    _ren, _ref = cycle_reentry_limit(e)
+    if _ref:
+        return err + _ref
+    if _ren is not None and not (e.get(WW_OPEN_TAKER_ENV) == "ON"
+                                 and e.get(WW_OPEN_TAKER_WAIT_ENV) == "0"):
+        return err + "WINWIN_REENTRY_PROFILE"
     if e.get(INVENTORY_FIRST_ENV) not in (None, ""):
         return err + INVENTORY_FIRST_ENV
     if e.get("L5_BTC5M_ACCUMULATION") != "ALL" or e.get(TAKER_COMPLETION_ENV) != "NO":
@@ -4329,6 +4395,11 @@ def position_cycle_fault(env=None, arming=False):
                     return err + "FIRST_CHECK_DOCUMENT"
                 bounds = grant.get(CYCLE_BOUNDS_FIELD)
                 expected = dict(CYCLE_BOUNDS)
+                if _ren is not None:
+                    # Setting and both documents must state the same N and
+                    # the same rule version; any difference refuses.
+                    expected.update({CYCLE_REENTRY_BOUND_KEY: _ren,
+                                     CYCLE_REENTRY_RULE_KEY: CYCLE_REENTRY_RULE_VERSION})
                 if (not isinstance(bounds, dict) or bounds != expected
                         or any(type(v) is not int for v in bounds.values())):
                     return err + "FIRST_CHECK_BOUNDS"
@@ -5837,6 +5908,94 @@ class Btc5mExecutor:
                                    key=(RECOVERY_FEE_NONE, RECOVERY_FEE_VERIFIED,
                                         RECOVERY_FEE_UNVERIFIED, RECOVERY_FEE_EXCEEDED).index)
             return out
+
+    def _cycle_reentry_inputs(self, market: str) -> Dict[str, Any]:
+        """The state inputs of `WW.reentry_fault`, all from the durable rows
+        and the confirmed inventory. RAISES on anything unreadable; the two
+        callers turn that into REENTRY_UNREADABLE. Cost carries the fees
+        once, by the convention of `cycle_recovery_fee`."""
+        n, bad = cycle_reentry_limit()
+        cap, cap_bad = window_order_cap()
+        if bad or n is None or cap_bad or cap is None:
+            raise ValueError("REENTRY_SETTING")
+        rows = self._ledger["orders"]
+        cn = cycle_window_counts(rows, market)
+        rc = cycle_reentry_counts(rows, market)
+        legs = self.inventory(market)
+        paid = {} if straddle_payoff_sizing() else self.fees_paid(market)
+        working, crossing, unstated = 0, False, 0
+        for _cid, r in self._taker_open_rows(market):
+            if (r.get("state") not in TERMINAL
+                    or (r.get("presend_abort") and not _confirmed_abort(r))):
+                working += 1          # open, uncertain, or not provably unsent
+            filled = _dec(r.get("filled_qty"))
+            if filled is None or not filled.is_finite() or filled < ZERO:
+                raise ValueError("REENTRY_ROW_UNREADABLE")
+            if (r.get("post_only") is not True
+                    or r.get("reason") == TAKER_OPEN_COMPLETE_REASON):
+                crossing = crossing or filled > ZERO
+            elif filled > ZERO:
+                # A MAKER FILL IS NOT FREE UNTIL THE VENUE SAYS SO. Its
+                # commission counts in the floor only as stated by a
+                # terminal read (a stated zero is evidence of zero); with
+                # none stated the floor is not confirmed.
+                stated = _dec(r.get("venue_fees_terminal"))
+                if stated is None or not stated.is_finite() or stated < ZERO:
+                    unstated += 1
+        return {"n": n, "sent": cn["sent"], "cap": cap, "new_risk_sent": cn[CYCLE_RISK],
+                "reentry_sent": rc["sent"], "reentry_stake": rc["stake_usd"],
+                "aborted": cn["aborted"], "working": working,
+                "qty": {s_: legs[s_]["qty"] for s_ in C.SIDES},
+                "cost_incl_fees": {s_: legs[s_]["cost"] + (paid.get(s_) or ZERO)
+                                   for s_ in C.SIDES},
+                "crossing_filled": crossing,
+                "fee_state": self.cycle_recovery_fee(market)["state"],
+                "replaced": cn["replaced"],
+                "replaces": {s_: cycle_replaces_unfilled(rows, market, s_) is True
+                             for s_ in C.SIDES},
+                "maker_fee_unstated": unstated}
+
+    def _cycle_reentry_state(self, market: str, t: Any) -> Optional[str]:
+        """None when the confirmed state of this market allows one re-entry
+        now (`WW.reentry_fault`, state rows only), else the failing name."""
+        try:
+            from src import l5_btc5m_winwin_seed as WW
+            return WW.reentry_fault(t=t, add_stop_s=CYCLE_ADD_STOP_S,
+                                    **self._cycle_reentry_inputs(market))
+        except Exception:                                      # noqa: BLE001
+            return "REENTRY_UNREADABLE"
+
+    def _cycle_reentry_place_fault(self, market: str, side: str, qty: Any,
+                                   price: Any) -> Tuple[Optional[str], Dict[str, Any]]:
+        """(name or None, row markers) for THIS order at send time: the
+        whole of `WW.reentry_fault` on the inventory as it is now and the
+        fee, book and ceiling of the planner call of this step. No such
+        call in this step, or anything unreadable: REENTRY_UNREADABLE."""
+        try:
+            from src import l5_btc5m_inventory_first as IF
+            from src import l5_btc5m_winwin_seed as WW
+            kw = self._cycle_reentry_inputs(market)
+            ctx = getattr(self, "_cycle_reentry_ctx", None)
+            if not isinstance(ctx, dict) or ctx.get("market") != market:
+                # Not proposed under the rule in this step: the state's own
+                # reason where it has one, and never a send.
+                return (WW.reentry_fault(t=ZERO, add_stop_s=CYCLE_ADD_STOP_S, **kw)
+                        or "REENTRY_UNREADABLE"), {}
+            qty, price = _dec(qty), _dec(price)
+            fee = IF.order_fee(qty, *ctx["fees"])
+            other = C.DOWN if side == C.UP else C.UP
+            name = WW.reentry_fault(
+                t=ctx["t"], add_stop_s=CYCLE_ADD_STOP_S, side=side, x=qty, price=price,
+                fee=fee, retain_frac=ctx["retain_frac"],
+                other_ask=WW.ask_of(other, ctx["book"]), ceiling=ctx["ceiling"], **kw)
+            if name is not None:
+                return name, {}
+            floor_ = kw["qty"][C.UP] - sum(kw["cost_incl_fees"].values())
+            return None, {CYCLE_REENTRY_KEY: True,
+                          CYCLE_REENTRY_STAKE_KEY: _s(qty * price + fee),
+                          CYCLE_REENTRY_FLOOR_KEY: _s(floor_)}
+        except Exception:                                      # noqa: BLE001
+            return "REENTRY_UNREADABLE", {}
 
     def _order_class(self, market: str, side: str, qty: Decimal) -> tuple:
         """(class, reducing) for the shared submission budgets.
@@ -8037,6 +8196,14 @@ class Btc5mExecutor:
                         or order.get("reason") != TAKER_OPEN_COMPLETE_REASON):
                     return refuse("WINDOW_TAKER_LIMIT", taker=_cn[CYCLE_TAKER],
                                   cap=CYCLE_TAKER_SEND_LIMIT)
+                if cycle_reentry_counts(self._ledger["orders"], market)["sent"] > 0:
+                    # WINWIN_SURPLUS_REENTRY_V1: a re-entry that was SENT (a
+                    # row that is not a confirmed pre-send abort) is covered
+                    # by the maker complement only, never by the crossing
+                    # order. Read from the rows whatever the setting says
+                    # now: no such row exists unless that rule was on.
+                    return refuse("WINDOW_TAKER_LIMIT", taker=_cn[CYCLE_TAKER],
+                                  cap=CYCLE_TAKER_SEND_LIMIT, reentry="REENTRY_NO_CROSSING")
                 if _cn["sent"] - _cw[0] >= CYCLE_REDUCING_SEND_BUDGET:
                     return refuse("WINDOW_REDUCING_BUDGET", sent=_cn["sent"],
                                   cap=_cw[0] + CYCLE_REDUCING_SEND_BUDGET, taker=True)
@@ -8087,10 +8254,27 @@ class Btc5mExecutor:
                      sum(1 for r in self._ledger["orders"].values()
                          if r.get("market") == market
                          and not r.get("presend_abort")))
-            if _wcap is not None and _sent >= _wcap:
-                return refuse("WINDOW_ORDER_CAP", sent=_sent, cap=_wcap,
-                              note="orders that reduce unmatched inventory "
-                                   "are not refused by this ceiling")
+            _rex: Dict[str, Any] = {}
+            _rmk = None
+            if _cyc is not None and _wcap is not None and _sent >= _wcap:
+                #: WINWIN_SURPLUS_REENTRY_V1 (position cycle, its own setting;
+                #: absent = `_rmk` stays None, `_rex` empty and the ceiling
+                #: below refuses as it always did): ONE named exception to
+                #: the ceiling, checked whole on the confirmed state now.
+                _ren, _rebad = cycle_reentry_limit()
+                if _rebad:
+                    _rex = {"reentry": "REENTRY_SETTING_INVALID"}
+                elif _ren is not None:
+                    _rname, _rmk = self._cycle_reentry_place_fault(market, side, qty, price)
+                    if _rname is not None or not _rmk:
+                        _rex, _rmk = {"reentry": _rname or "REENTRY_UNREADABLE"}, None
+            if _rmk:
+                _cyc.update(_rmk)
+            else:
+                if _wcap is not None and _sent >= _wcap:
+                    return refuse("WINDOW_ORDER_CAP", sent=_sent, cap=_wcap,
+                                  note="orders that reduce unmatched inventory "
+                                       "are not refused by this ceiling", **_rex)
             #: THE ABORTED ATTEMPTS HAVE THEIR OWN BOUND, in every mode and
             #: with or without a configured ceiling: they do not spend the
             #: ceiling above, and they are not unlimited either.
@@ -9287,6 +9471,8 @@ class Btc5mExecutor:
         # 1. the venue's word on our orders, before anything is decided
         report["fills"].extend(self.poll()["fills"])
         self._step_book = book
+        #: re-entry inputs belong to ONE step's planner call (set there only)
+        self._cycle_reentry_ctx = None
         if _MH().inv_recovery_on():
             #: INVENTORY RECOVERY (default off): this window's UP book per
             #: step, the past-only input of the recovery hazard
@@ -14822,15 +15008,50 @@ class Btc5mExecutor:
                     for _, r in self._taker_open_rows(market))
                 _rfee = self.cycle_recovery_fee(market)
                 _fee_stop = _rfee["state"] in (RECOVERY_FEE_UNVERIFIED, RECOVERY_FEE_EXCEEDED)
+                _cbook = self._inventory_first_book(now)
+                _cfees = self._inventory_first_fees(max(f, st_["cfg"]["maker_fee_per_share"]))
+                #: WINWIN_SURPLUS_REENTRY_V1: only with its own setting, past
+                #: the fourth send, from a confirmed eligible state. `_re`
+                #: None = the planner is called exactly as without the rule.
+                _re = _rtr = None
+                _ren, _rebad = cycle_reentry_limit()
+                if _rebad or _ren is not None:
+                    _rst = "REENTRY_SETTING_INVALID" if _rebad else \
+                        self._cycle_reentry_state(market, t_in_window_s)
+                    _rtr = {"reentry_setting": os.getenv(CYCLE_REENTRY_ENV),
+                            "reentry_state": _rst or "ELIGIBLE"}
+                    try:
+                        _rcn = cycle_reentry_counts(self._ledger["orders"], market)
+                        _rtr.update(reentry_sent=_rcn["sent"],
+                                    reentry_left=max(0, (_ren or 0) - _rcn["sent"]))
+                        if (_rst is None and max(0, _capn - sent) == 0
+                                and aborts < WINDOW_ABORT_LIMIT and not _fee_stop):
+                            from src import l5_btc5m_inventory_first as IF
+                            _rin = self._cycle_reentry_inputs(market)
+                            _re = {"qty": CYCLE_REENTRY_QTY,
+                                   "floor": _rin["qty"][C.UP] - sum(
+                                       _rin["cost_incl_fees"].values()),
+                                   "stake_left": CYCLE_REENTRY_WINDOW_USD - _rcn["stake_usd"],
+                                   "retain": D("0.5")}
+                            self._cycle_reentry_ctx = {
+                                "market": market, "t": t_in_window_s, "fees": _cfees,
+                                "book": _cbook, "retain_frac": cfg["retain_frac"],
+                                "ceiling": IF.complement_ceiling(
+                                    cfg, WW.lot_complement_ceiling())}
+                    except Exception:                          # noqa: BLE001
+                        _re, self._cycle_reentry_ctx = None, None
+                        _rtr["reentry_state"] = "REENTRY_UNREADABLE"
                 want, ptr = WW.position_cycle(
                     qty=st_["qty"], cost=st_["cost"], fills=st_["fills"],
                     pending=_pend, own=_mine_rest, confirmed=confirmed,
-                    book=self._inventory_first_book(now), t=t_in_window_s,
+                    book=_cbook, t=t_in_window_s,
                     cap=cap, cfg=cfg, limits=lims, peak=st_.get("ww_observed_peak", ZERO),
-                    fees=self._inventory_first_fees(max(f, st_["cfg"]["maker_fee_per_share"])),
+                    fees=_cfees,
                     recovered=recovered, no_new_risk=_fee_stop,
-                    slots=0 if aborts >= WINDOW_ABORT_LIMIT or _fee_stop else max(
-                        0, _capn - sent),
+                    slots=1 if _re is not None else (
+                        0 if aborts >= WINDOW_ABORT_LIMIT or _fee_stop else max(
+                            0, _capn - sent)),
+                    **({"reentry": _re} if _re is not None else {}),
                     reduce_left=(0 if _cn["aborted_reducing"] >= WINDOW_ABORT_LIMIT else max(
                         0, _capn + CYCLE_REDUCING_SEND_BUDGET - sent)),
                     replace_left=max(0, CYCLE_UNFILLED_REPLACE_LIMIT - _cn["replaced"]),
@@ -14843,6 +15064,8 @@ class Btc5mExecutor:
                 ptr.update(position_cycle=True, sent=sent, local_aborts=aborts,
                            reducing_sent=_cn[CYCLE_REDUCE], replaced=_cn["replaced"],
                            taker_attempts=_cn[CYCLE_TAKER], recovery_fee=_rfee)
+                if _rtr is not None:
+                    ptr.update(_rtr)
             elif _sr:
                 #: SIMPLE RULES: replaces only the proposal; every check
                 #: below and in `_place` still runs on it unchanged

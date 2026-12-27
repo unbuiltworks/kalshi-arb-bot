@@ -736,6 +736,16 @@ def inventory_first_option_conflicts(a, *, position_cycle=False) -> list:
                              g(key) in (value, value.removeprefix("0"))))
         else:
             given.append((flag, g(key) is not None))
+    if position_cycle and g("cycle_winwin_reentry") is not None:
+        # The re-entry rule exists only on the immediate-IOC profile, whose
+        # grant documents pin it. Never implied by another flag, never alone.
+        named = {n for n, _ in need}
+        for key, value in POSITION_CYCLE_RECOVERY:
+            name = "NEEDS:--%s %s" % (key.replace("_", "-"),
+                                      "0" if key == "ww_open_taker_wait_s" else value)
+            if name not in named:
+                need.append((name, g(key) in (value, value.removeprefix("0"))
+                             and not g("maker_only")))
     given += [("--ww-completion-payoff", g("ww_completion_payoff")),
              ("--selective-taker", g("selective_taker")),
              ("--taker-open-pair-cap", g("taker_open_pair_cap") is not None),
@@ -918,12 +928,16 @@ def _require_btc5m_scope(env):
 OWNERSHIP_SCHEMA = "l5-btc5m-first-check-ownership/1"
 
 
-def _retire_keys():
+def _retire_keys(arm=None):
+    """The settings a first-check package owns and its retirement blanks. A
+    package that set the re-entry rule's setting owns that one as well; for
+    every other package the keys are exactly what they were."""
     return (*STAGE.AUTHORIZING_DOCS, CA.APPROVAL_ENV, PROBE.ACCUMULATION_DOC_SHA256_ENV,
             "L5_BTC5M_CAMPAIGN", "L5_BTC5M_ACCUMULATION", X.POSITION_CYCLE_ENV,
             X.RESV_GROSS_LOSS_SPLIT_ENV, X.WW_OPEN_TAKER_ENV, X.WW_OPEN_TAKER_CAP_ENV,
             X.WW_OPEN_TAKER_LOSS_ENV, X.WW_OPEN_TAKER_WAIT_ENV, X.WW_OPEN_TAKER_MOVE_ENV,
-            X.TAKER_SLIPPAGE_TICKS_ENV)
+            X.TAKER_SLIPPAGE_TICKS_ENV,
+            *((X.CYCLE_REENTRY_ENV,) if (arm or {}).get(X.CYCLE_REENTRY_ENV) else ()))
 
 
 def _digest(value) -> str:
@@ -936,7 +950,7 @@ def ownership_record(campaign_id, arm) -> dict:
     digest of every setting its retirement may later blank. Keep it with the
     record of what was applied to the service: retirement needs it back."""
     body = {"schema": OWNERSHIP_SCHEMA, "campaign_id": str(campaign_id),
-            "keys": {k: _digest(arm[k]) for k in _retire_keys() if arm.get(k)}}
+            "keys": {k: _digest(arm[k]) for k in _retire_keys(arm) if arm.get(k)}}
     return dict(body, sha256=_digest(json.dumps(body, sort_keys=True, separators=(",", ":"))))
 
 
@@ -968,8 +982,14 @@ def first_check_retirement(package, current, *, reconciled, provenance=None):
             or current.get("L5_DEPLOYMENT_ID") != envelope["deployment"]
             or current.get("RAILWAY_GIT_COMMIT_SHA") != grant["release_sha"]):
         raise ValueError("FIRST_CHECK_IDENTITY")
-    retire = _retire_keys()
+    retire = _retire_keys(arm)
+    # The package's own closeout_set already blanks the re-entry setting;
+    # the static disarm alone does not. Blank is accepted, any other value
+    # must be this package's, owned like every other key.
+    blanked = {X.CYCLE_REENTRY_ENV} if current.get(X.CYCLE_REENTRY_ENV) in (None, "") else set()
     for key in retire:
+        if key in blanked:
+            continue
         if not arm.get(key) or current.get(key) != arm[key]:
             raise ValueError("FIRST_CHECK_GRANT_CONFLICT:" + key)
     own = package.get("ownership")
@@ -984,7 +1004,7 @@ def first_check_retirement(package, current, *, reconciled, provenance=None):
         if (provenance.get("schema") != OWNERSHIP_SCHEMA
                 or provenance.get("campaign_id") != own["campaign_id"]
                 or provenance["keys"].get(key) != own["keys"][key]
-                or _digest(current[key]) != own["keys"][key]):
+                or (key not in blanked and _digest(current[key]) != own["keys"][key])):
             raise ValueError("FIRST_CHECK_NOT_OWNER:" + key)
     if provenance != own:
         raise ValueError("FIRST_CHECK_NOT_OWNER:RECORD")
@@ -2124,6 +2144,13 @@ def main(argv=None) -> int:
                          "from 210s, runner stop at 270s. Require --maker-only or all four "
                          "--ww-open-taker options at pair cap 1.15, loss 0.04, "
                          "wait 0s only (immediate IOC on the first eligible check), move 8 ticks")
+    ap.add_argument("--cycle-winwin-reentry", default=None, choices=("1", "2"),
+                    help="with --position-cycle and the four --ww-open-taker options "
+                         "(wait 0) only: the separate opt-in rule %s. Up to this many "
+                         "of the six sends after the fourth may be one new-risk maker order "
+                         "of 0.01 from confirmed balanced inventory with a positive "
+                         "fee-inclusive floor. Never implied by another flag; absent = "
+                         "the chronological limit of four exactly" % X.CYCLE_REENTRY_POLICY)
     ap.add_argument(INVENTORY_FIRST_OPTION, action="store_true",
                     help="the maker-only inventory-first package: needs "
                          "--stage %s, --window-starts, --maker-only and "
@@ -2160,6 +2187,8 @@ def main(argv=None) -> int:
             or a.mh_taker_pair_last_resort or a.taker_open_pair_cap is not None
             or a.maker_hybrid or a.mh_fallback or a.mh_completion or a.taker_open_h2):
         raise SystemExit("short review requires exactly three maker-only windows")
+    if a.cycle_winwin_reentry is not None and not a.position_cycle:
+        raise SystemExit("POSITION_CYCLE_PACKAGE_REFUSED:NEEDS:--position-cycle")
     if a.position_cycle:
         conflicts = inventory_first_option_conflicts(a, position_cycle=True)
         if conflicts:
@@ -2202,6 +2231,8 @@ def main(argv=None) -> int:
                          X.OPEN_PAIR_OR_SKIP_ENV: "ON",
                          X.OPEN_PAIR_PREVALIDATE_ENV: "ON",
                          X.PRESEND_REFRESH_ENV: "ON"})
+        if a.cycle_winwin_reentry is not None:
+            _pl_vars[X.CYCLE_REENTRY_ENV] = str(a.cycle_winwin_reentry)
     if a.accumulation_all:
         if a.accumulation:
             raise SystemExit("--accumulation and --accumulation-all are "
@@ -2283,6 +2314,11 @@ def main(argv=None) -> int:
                 grant = json.loads(pkg[key])
                 grant[X.FIRST_CHECK_FIELD] = X.FIRST_CHECK_POLICY
                 grant[X.CYCLE_BOUNDS_FIELD] = dict(X.CYCLE_BOUNDS)
+                if a.cycle_winwin_reentry is not None:
+                    # the setting's own pin: N and the rule version, in both
+                    grant[X.CYCLE_BOUNDS_FIELD].update({
+                        X.CYCLE_REENTRY_BOUND_KEY: int(a.cycle_winwin_reentry),
+                        X.CYCLE_REENTRY_RULE_KEY: X.CYCLE_REENTRY_RULE_VERSION})
                 pkg[key] = json.dumps(grant, separators=(",", ":"))
             # The fleet already mirrors this value into its child. Direct
             # runners read CA.APPROVAL_ENV for their ceremony and orders.
@@ -2320,6 +2356,9 @@ def main(argv=None) -> int:
             for key in (X.WW_OPEN_TAKER_ENV, X.WW_OPEN_TAKER_CAP_ENV, X.WW_OPEN_TAKER_LOSS_ENV,
                         X.WW_OPEN_TAKER_WAIT_ENV, X.WW_OPEN_TAKER_MOVE_ENV, X.TAKER_SLIPPAGE_TICKS_ENV):
                 closeout[key] = ""
+    if a.cycle_winwin_reentry is not None:
+        # Otherwise a later package without the rule is refused on its bounds.
+        closeout[X.CYCLE_REENTRY_ENV] = ""
     out_doc = {
         "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
         **({"window_starts_utc": [_z(t) for t in listed],
@@ -2392,6 +2431,53 @@ def main(argv=None) -> int:
                 "Only the BTC5m service may use these grants. Disarm first. After reconciliation, "
                 "use first_check_retirement with fresh matching settings and this package's "
                 "ownership record to retire the exact grants.")
+        if a.cycle_winwin_reentry is not None:
+            out_doc["approval_summary"].extend([
+                "SEPARATE OPT-IN RULE %s (%s=%s), rule version %d, pinned in both grant "
+                "documents." % (X.CYCLE_REENTRY_POLICY, X.CYCLE_REENTRY_ENV,
+                                a.cycle_winwin_reentry, X.CYCLE_REENTRY_RULE_VERSION),
+                "Re-entries are new-risk orders sent after the fourth send: at most %s per "
+                "window, each one maker order of %s contract, only from confirmed balanced "
+                "inventory with nothing working and a fee-inclusive settlement floor above zero."
+                % (a.cycle_winwin_reentry, X.CYCLE_REENTRY_QTY),
+                "Each re-entry stakes at most half the confirmed fee-inclusive surplus and all "
+                "re-entries at most $%s per window. No uncredited reward or rebate is counted."
+                % X.CYCLE_REENTRY_WINDOW_USD,
+                "Re-entries are taken from the %d sends after the fourth, not added: still at "
+                "most %d orders per window, and at most %d new-risk maker orders per window. "
+                "A filled re-entry is covered only by the existing maker complement of exactly "
+                "its gap. No re-entry after a filled crossing order."
+                % (X.CYCLE_REDUCING_SEND_BUDGET,
+                   int(_arm[X.WINDOW_ORDER_CAP_ENV]) + X.CYCLE_REDUCING_SEND_BUDGET,
+                   X.CYCLE_REENTRY_NEW_RISK_SENDS),
+                "Scripted gain about $0.001 per paired window (simulated fills, zero maker "
+                "fee). This is no evidence of profit; stranded openings are not changed.",
+                "WHAT THE ADMISSION RESULT DOES NOT SHOW. The six admission grades count "
+                "orders, not size: they are met with orders of %s contract, at most %s "
+                "contract added per side to a 0.50 position in a window. They are not evidence "
+                "that accumulation works and not evidence of profit."
+                % (X.CYCLE_REENTRY_QTY, 2 * X.CYCLE_REENTRY_QTY),
+                "The rule can send only when both opening maker orders fill, or when the "
+                "crossing order does not fill and a maker re-send does. After a filled crossing "
+                "order the rule sends nothing (scripted: that window ends near -$0.025). The "
+                "scripted run in which it follows a recovery relies on a crossing order priced "
+                "at the ask that the simulated venue did not fill.",
+                "Break-even pairing rate about 96% with or without the rule (scripted: "
+                "+$0.0100 paired without it, at best +$0.0111 with it, -$0.24 to -$0.34 "
+                "when one side strands).",
+                "The floor counts the commission of every filled maker order of the window as "
+                "stated by a terminal venue read. While one is not stated no re-entry is sent "
+                "(REENTRY_FEE_UNVERIFIED); if the venue never states one, the rule never "
+                "sends. A commission stated or raised after a re-entry is not covered beyond "
+                "the retained half of the floor. Confirm the venue's maker commission, when it "
+                "is stated and its minimum order size before any live use.",
+                "A re-entry is sent only while one re-send of an unfilled cancelled order "
+                "is left for its cover (limit %d per window)." % X.CYCLE_UNFILLED_REPLACE_LIMIT,
+                "AFTER THIS PACKAGE: apply closeout_set or first_check_retirement (both blank "
+                "%s) before any later package. Left set, a later package without this rule "
+                "refuses to arm with %s:FIRST_CHECK_BOUNDS."
+                % (X.CYCLE_REENTRY_ENV, X.POSITION_CYCLE_INVALID),
+            ])
     if a.short_maker_review:
         print(json.dumps({k: out_doc[k] for k in (
             "t0_utc", "windows", "hard_expiry_utc", "validation")}))
