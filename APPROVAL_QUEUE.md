@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-27 00:20Z) — recovery successor signed; regression as expected; admission 2/6 by design of the four-send rule
+
+- **Signed successor:** `2fe9d1f9bc123d52fe8fdc14bff730076d66cd06` (tree `d0626971…`, parent `5c61cc2ff`), branch `dev/l5-btc5m-recovery-rc-1798307643`, GitHub-verified. Supersedes `5c61cc2ff`. Not deployed.
+- **Full regression (two runs):** baseline 43 ids plus exactly the two admission tests left red by owner direction; one known intermittent (opening-order arrival race, pre-existing) in run 1 only; archive parity 167/167.
+- **Admission:** 2/6 under the chronological four-send rule (opening and recovery submission pass; accumulation grades cannot fit). No new-risk send after the fourth; sends 4–5 per scenario, bound 10.
+- **Offline three-window rehearsal (adverse script, simulated):** campaign −0.48 (IOC unfilled), −0.265 (half filled), −0.075 (fully filled); stop never exceeded; third window refused when room is below worst case; retirement refused without own ownership record.
+- **Owner decisions open:** how to resolve the accumulation limit under four sends; taker permission for an exact SHA; window times; disarmed deployment. None given.
+- **Production 23:45Z:** lane disarmed, watchdog halt clear, open orders 0.
+
 ## Update (2026-12-26 21:45Z) — recovery candidate signed, regression clean; owner inputs needed for the package
 
 - **Signed candidate:** `5c61cc2fff3092da417b8bacce43bcd109d5a58d` (tree `55f24202…`, parent `d85bcbca4`), branch `dev/l5-btc5m-recovery-rc-1798307643`, GitHub-verified. Supersedes the unsigned 04:45Z position-cycle tree. Not deployed.
