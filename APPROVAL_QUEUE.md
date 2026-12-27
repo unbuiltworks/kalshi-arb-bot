@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## 19:25Z 27 Dec — BTC5m independent accumulation `43cb5b25c` signed; regression clean; awaiting owner decisions
+
+- Owner direction 16:5xZ: independent accumulation is primary; opening-pair line parked (`663114052` preserved).
+- Signed `43cb5b25c777dbaa39c9b774630a1fb091f967dd` on `dev/l5-btc5m-independent-accum-1798391049` (patch verbatim `8dba63362`, safety fixes `ca70aa6f4`, hardening + strategy admission).
+- Full regression: failing set identical to `663114052`; 269 new tests pass; parity 167/167; mode-absent parity byte-identical.
+- Strategy admission 31/31 (simulated). Legacy 43-line set 18/25, waived by listed reason only; waiver table not independently audited.
+- Production unchanged: lane disarmed, halt clear, 0 open orders.
+- Owner decisions: order cap (4), retention on thin locks, assumed fee reserve, closing the bare-set arming hole; then window times + hard expiry, disarmed deployment approval, preflight, arming approval.
+
 ## 15:00Z 27 Dec — BTC5m successor `663114052` signed; regression clean; awaiting owner inputs
 
 - Signed commit `663114052980e805937861e7ce65ad97f9f8a297` (parent `618961c01`), branch `dev/l5-btc5m-recovery-rc-1798307643`. Book-integrity tightenings, first-check closure, pre-send abort counting, honest simulated IOC model. Re-entry off.
