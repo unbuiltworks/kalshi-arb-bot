@@ -414,6 +414,7 @@ class AuthBook:
                 for k in ("bid", "bid_qty", "ask", "ask_qty", "transact_time"):
                     st[k] = None
                 st.pop("btc5m_frame_time", None)
+                st.pop("btc5m_full_t", None)
                 st.pop("bid_levels", None)
                 st.pop("ask_levels", None)
             # liveness marks are per connection, like the books
@@ -442,6 +443,16 @@ class AuthBook:
                     "ask_shares": s.get("ask_qty"),
                     "last_update_t": hist[-1]["t"] if hist else None,
                     **({"btc5m_frame_time": s["btc5m_frame_time"]}
+                       if "btc5m_frame_time" in s else {}),
+                    #: BTC5m position cycle only (key absent otherwise): age
+                    #: of the last frame that served BOTH sides of THIS
+                    #: market's book. None until one arrived on this
+                    #: connection. Unlike stream_age_s it is not refreshed
+                    #: by heartbeats, other markets, prints or a frame that
+                    #: served one side only.
+                    **({"btc5m_full_age_s": (
+                        round(now - s["btc5m_full_t"], 3)
+                        if s.get("btc5m_full_t") is not None else None)}
                        if "btc5m_frame_time" in s else {}),
                     "stream_age_s": (round(now - self.last_frame_t, 3)
                                      if self.last_frame_t else None),

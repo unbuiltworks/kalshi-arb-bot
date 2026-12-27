@@ -1028,6 +1028,11 @@ class PmusTransport:
             attempt = HX.IOC_PREVIEW.get()
             if attempt is not None:
                 attempt.invalid = True
+            # The maker observation ends here as well: from this line on an
+            # order may be on the wire and nothing proves otherwise.
+            attempt = HX.MAKER_PREVIEW.get()
+            if attempt is not None:
+                attempt.invalid = True
             check = HX.ORDER_CHECK.get()
             if check is None:
                 raise NotArmed("BTC5M_ORDER_CHECK_MISSING")
@@ -1933,6 +1938,14 @@ class PmusTransport:
             attempt = HX.IOC_PREVIEW.get()
             if attempt is not None:
                 attempt.begin(self, intent)
+        # POSITION CYCLE maker order (the executor sets the observation only
+        # with the cycle on; absent, every line below is as before).
+        mattempt = None
+        if intent.get("post_only") is True and self.series == "BTC5M":
+            from src import l5_btc5m_hard_expiry as HX
+            mattempt = HX.MAKER_PREVIEW.get()
+            if mattempt is not None:
+                mattempt.begin(self, intent)
         try:
             # The preview and its echo check stay here, in submit, for every
             # order exactly as before. The two helpers add checks for the
@@ -1956,9 +1969,17 @@ class PmusTransport:
                 # The actual order request is outside this handler.
                 attempt.refusal = PG.PreviewRefused("BTC5m IOC preview refused")
                 raise attempt.refusal from exc
+            if mattempt is not None and not mattempt.invalid:
+                # Same rule as the IOC: only a refusal raised inside the
+                # preview boundary is bound. A timeout, an HTTP error or
+                # anything from the order request is never bound here.
+                mattempt.refusal = PG.PreviewRefused("BTC5m maker preview refused")
+                raise mattempt.refusal from exc
             raise
         if attempt is not None:
             attempt.invalid = True
+        if mattempt is not None:
+            mattempt.invalid = True
         self.submit_stage = "ORDER_POST"
         if self.series != "BTC5M":
             self.order_post_attempted = True

@@ -698,6 +698,12 @@ WINDOW_ORDER_CAP_ENV = "L5_BTC5M_MAX_ORDERS_PER_WINDOW"
 # Bound retries independently of the send ceiling. Count durable abort
 # rows across process restarts. Uncertain submissions spend a send slot.
 WINDOW_ABORT_LIMIT = 6
+#: POSITION CYCLE: a maker order whose preview was refused before the order
+#: POST was attempted (proved by the one-use HX.MAKER_PREVIEW observation).
+CYCLE_MAKER_PREVIEW_REFUSED = "CYCLE_MAKER_PREVIEW_REFUSED"
+#: At most this many such aborts per market window; the next refused maker
+#: preview is UNCERTAIN, counted as sent and halts the lane, as before.
+CYCLE_MAKER_PREVIEW_ABORT_LIMIT = 1
 
 
 def _confirmed_abort(r):
@@ -4211,6 +4217,166 @@ def first_check_active():
             and os.getenv(WW_OPEN_TAKER_WAIT_ENV) == "0")
 
 
+#: POSITION CYCLE ONLY: the stream's own evidence that THIS market's book
+#: is live, carried from the authenticated snapshot to every decision.
+CYCLE_BOOK_LIVENESS_KEYS = ("connected", "gap_suspected", "btc5m_full_age_s",
+                            "slug_frame_age_s", "conn_age_s", "book_change_age_s")
+#: POSITION CYCLE ONLY: the oldest complete two-sided book of this market a
+#: maker decision may still be taken on. This is the authenticated stream's
+#: own bound for a dead socket (l5_pmus_auth_book.STALL_S; a legitimately
+#: quiet market was measured silent ~2.8 s). It does not replace any
+#: existing limit: the socket-age limits (2.0 s pricing, 3.0 s crossing)
+#: apply unchanged, and a crossing order additionally requires this market's
+#: own book within TAKER_BOOK_MAX_AGE_S (`first_check_crossing_book`).
+CYCLE_BOOK_MAX_MARKET_AGE_S = D("10")
+
+
+def cycle_book_liveness_fault(depth):
+    """POSITION CYCLE ONLY (None with the cycle off): why the authenticated
+    snapshot is not evidence of a live book for this market, or None.
+    Absent or unreadable evidence refuses: the real stream always states it."""
+    if os.getenv(POSITION_CYCLE_ENV) != "ON":
+        return None
+    if not isinstance(depth, Mapping):
+        return "AUTH_BOOK_UNREADABLE"
+    if depth.get("connected") is not True:
+        return "AUTH_BOOK_DISCONNECTED"
+    if depth.get("gap_suspected") is not False:
+        return "AUTH_BOOK_GAP_SUSPECTED"
+    age = depth.get("btc5m_full_age_s")
+    age = None if isinstance(age, bool) else _dec(age)
+    if age is None or not ZERO <= age <= CYCLE_BOOK_MAX_MARKET_AGE_S:
+        return "AUTH_BOOK_MARKET_STALE"
+    return None
+
+
+#: The refusals `cycle_book_liveness_fault` alone can produce. Each is
+#: reached only AFTER the shared authenticated-quote check passed, i.e. on a
+#: book the signed predecessor priced and traded on.
+CYCLE_LIVENESS_ONLY = ("AUTH_BOOK_UNREADABLE", "AUTH_BOOK_DISCONNECTED",
+                       "AUTH_BOOK_GAP_SUSPECTED", "AUTH_BOOK_MARKET_STALE")
+
+
+def cycle_liveness_keep(book, inventory, rows, t_in_window_s, reason):
+    """POSITION CYCLE ONLY. Ids of resting orders that stay in place while
+    the step's book is refused by the cycle's own liveness rule ALONE.
+
+    WHY. That refusal fed the fail-closed withdrawal of everything resting,
+    including the resting cover of a one-sided position. Each episode cost
+    a cancel, a chronological send and one of the two unfilled-replaces to
+    put the cover back; a third episode in one window left the position
+    unhedged with nothing resting and nothing allowed to be sent.
+
+    RULE. Nothing is placed and nothing is re-priced on such a book (the
+    caller's refusal is unchanged). Every order that could ADD exposure is
+    withdrawn as before: both opening legs while flat, anything on the held
+    side. Kept, at its own unchanged price and size, is only a resting
+    post-only order of this mode on the side the CONFIRMED inventory is
+    short of, when everything open on that side together does not exceed
+    the confirmed gap: it can only reduce the unmatched quantity, at a
+    price that was checked when it was placed. Any doubt keeps nothing.
+    A socket-stale, crossed, unreadable or mismatched book never reaches
+    this rule (`cycle_liveness_only` absent): everything is withdrawn."""
+    try:
+        if (not isinstance(book, Mapping)
+                or book.get("cycle_liveness_only") not in CYCLE_LIVENESS_ONLY
+                or book.get("bid") is not None or book.get("ask") is not None):
+            return set()
+        return cycle_cover_rows(inventory, rows, t_in_window_s, reason)
+    except Exception:                                          # noqa: BLE001
+        return set()
+
+
+def cycle_cover_rows(inventory, rows, t_in_window_s, reason):
+    """POSITION CYCLE ONLY. Ids of this mode's resting post-only orders that
+    can only reduce the CONFIRMED unmatched quantity (see
+    `cycle_liveness_keep`), or an empty set on any doubt."""
+    try:
+        if os.getenv(POSITION_CYCLE_ENV) != "ON":
+            return set()
+        t = _dec(t_in_window_s)
+        if t is None or not ZERO <= t < CYCLE_RUNNER_STOP_S:
+            return set()
+        qu, qd = inventory[C.UP]["qty"], inventory[C.DOWN]["qty"]
+        if qu == qd or min(qu, qd) < ZERO:
+            return set()
+        light = C.DOWN if qu > qd else C.UP
+        gap = abs(qu - qd)
+        keep, working = set(), ZERO
+        for coid, r in rows:
+            if r.get("state") not in OPEN or r.get("side") != light:
+                continue
+            rem = _dec(r.get("qty")) - (_dec(r.get("filled_qty")) or ZERO)
+            if (r.get("reason") != reason or r.get("state") != LIVE
+                    or r.get("post_only") is not True or not r.get("venue_order_id")
+                    or r.get("cancel_requested") or r.get("uncertain_reason")
+                    or rem <= ZERO):
+                return set()
+            working += rem
+            keep.add(coid)
+        return keep if keep and working <= gap else set()
+    except Exception:                                          # noqa: BLE001
+        return set()
+
+
+#: FIRST CHECK, "IMMEDIATE ONLY": durable mark (on a filled opening row of
+#: the market) that this window's crossing was closed without being sent.
+FIRST_CHECK_CLOSED_KEY = "first_check_closed"
+
+
+def first_check_closed(rows):
+    """The durable closure of this market's crossing, or None."""
+    for _c, r in rows:
+        v = r.get(FIRST_CHECK_CLOSED_KEY)
+        if v:
+            return v
+    return None
+
+
+def first_check_crossing_book(book):
+    """FIRST-CHECK CROSSING ONLY: (book to price the IOC on, None) or (None, why).
+
+    With the first check off: (book, None), nothing read. On: the missing
+    side's crossing order is priced and sized ONLY from a book that is
+    two-sided with both sizes readable AND whose last complete frame for
+    THIS market is no older than TAKER_BOOK_MAX_AGE_S. The returned copy
+    carries the OLDER of the socket age and that market age as `age_s`,
+    so every later age check of the crossing (decision delay, reservation,
+    placement, and the final check on the sending thread) runs on it."""
+    if not first_check_active():
+        return book, None
+    if not isinstance(book, Mapping):
+        return None, "BOOK_UNREADABLE"
+    age, own = _dec(book.get("age_s")), _dec(book.get("market_book_age_s"))
+    lim = D(str(TAKER_BOOK_MAX_AGE_S))
+    if age is None or own is None or not ZERO <= age <= lim or not ZERO <= own <= lim:
+        return None, "BOOK_STALE_FOR_MARKET"
+    b_, a_ = _dec(book.get("bid")), _dec(book.get("ask"))
+    if (b_ is None or a_ is None or not ZERO < b_ < a_ < D("1")
+            or _dec(book.get("ask_shares")) is None
+            or _dec(book.get("bid_shares")) is None):
+        return None, "BOOK_UNREADABLE_ONE_SIDE"
+    out = dict(book)
+    out["age_s"] = max(age, own)
+    return out, None
+
+
+def first_check_fee_fault(book):
+    """The crossing order's fee term alone: the venue's coefficient must be
+    stated on the book and no higher than the reserved maximum."""
+    from src import l5_venue_constraints as VC
+    if not isinstance(book, Mapping):
+        return "FIRST_CHECK_BOOK_UNREADABLE"
+    # An absent coefficient is unknown, not zero: never cross on it.
+    c = _dec(book.get(VC.BOOK_FEE))
+    # The shared reservation uses this maximum. Do not send where the
+    # venue may charge more, even if cent rounding happens to agree.
+    if c is None or not ZERO <= c <= min(D(".25"), max(
+            taker_fee_coef_floor() or D(".11"), D(".11"))):
+        return "FIRST_CHECK_UNRESERVED_FEE"
+    return None
+
+
 def first_check_order_fault(book, price, qty, crossing):
     """Enforce the current venue terms before withdrawal and again at placement."""
     from src import l5_venue_constraints as VC
@@ -4221,13 +4387,7 @@ def first_check_order_fault(book, price, qty, crossing):
         if why:
             return why
     if crossing:
-        # An absent coefficient is unknown, not zero: never cross on it.
-        c = _dec(book.get(VC.BOOK_FEE))
-        # The shared reservation uses this maximum. Do not send where the
-        # venue may charge more, even if cent rounding happens to agree.
-        if c is None or not ZERO <= c <= min(D(".25"), max(
-                taker_fee_coef_floor() or D(".11"), D(".11"))):
-            return "FIRST_CHECK_UNRESERVED_FEE"
+        return first_check_fee_fault(book)
     return None
 
 
@@ -8845,16 +9005,31 @@ class Btc5mExecutor:
                     attempt = HX.PreviewAttempt(self.transport, request)
                     saved = dict(self._ledger["orders"][coid])
                     proof_token = HX.IOC_PREVIEW.set(attempt)
+                # POSITION CYCLE maker order: the same one-use observation.
+                # A preview refused before the order POST never reached the
+                # venue; without this it was booked UNCERTAIN, counted as
+                # one of the four chronological sends and halted the lane.
+                mattempt = mtoken = None
+                if (attempt is None and os.getenv(POSITION_CYCLE_ENV) == "ON"
+                        and intent.get("post_only") is True):
+                    mattempt = HX.PreviewAttempt(self.transport, request)
+                    saved = dict(self._ledger["orders"][coid])
+                    mtoken = HX.MAKER_PREVIEW.set(mattempt)
                 try:
                     return self.transport.submit(request), None
                 except Exception as exc:
                     if attempt is not None and attempt.proved(exc):
                         _sent["preview_refused"] = exc
                         _sent["preview_row"] = saved
+                    if mattempt is not None and mattempt.proved(exc):
+                        _sent["maker_preview_refused"] = exc
+                        _sent["preview_row"] = saved
                     raise
                 finally:
                     if proof_token is not None:
                         HX.IOC_PREVIEW.reset(proof_token)
+                    if mtoken is not None:
+                        HX.MAKER_PREVIEW.reset(mtoken)
             except Exception as exc:                           # noqa: BLE001
                 if paired:
                     defer.barrier.abort()
@@ -8889,6 +9064,41 @@ class Btc5mExecutor:
                     if self._save_or_halt():
                         return _report_abort(fault, fault["why"])
                     # The durable row may still say NEW. Preserve the hold.
+                    row.pop("presend_abort", None)
+                    self._uncertain(coid, "PREVIEW_ABORT_WRITE_FAILED")
+                    self._save_or_halt()
+                    return refuse("LEDGER_WRITE_FAILED", client_order_id=coid)
+            if exc is not None and exc is _sent.get("maker_preview_refused") and ack is None:
+                row = self._ledger["orders"].get(coid)
+                if (row and row == _sent["preview_row"] and row.get("state") == NEW
+                        and row.get("client_order_id") == coid and row.get("market") == market
+                        and row.get("post_only") is True
+                        and row.get("reason") != TAKER_OPEN_COMPLETE_REASON
+                        and "venue_order_id" in row and row["venue_order_id"] is None
+                        and _dec(row.get("filled_qty")) == _dec(row.get("filled_cost")) == ZERO
+                        and not row.get("uncertain_reason") and not row.get("presend_abort")
+                        # ONE per window. A second refused maker preview in
+                        # the same market means the venue keeps reading our
+                        # order differently from what we built: that is
+                        # booked exactly as before this rule existed
+                        # (UNCERTAIN, counted as a send, lane halted) and is
+                        # never retried.
+                        and sum(1 for r_ in self._ledger["orders"].values()
+                                if r_.get("market") == market and _confirmed_abort(r_)
+                                and r_["presend_abort"].get("why")
+                                == CYCLE_MAKER_PREVIEW_REFUSED) < CYCLE_MAKER_PREVIEW_ABORT_LIMIT):
+                    # A local abort, never a venue cancellation: the order
+                    # POST was not attempted. The row is closed as a confirmed
+                    # pre-send abort (bounded by WINDOW_ABORT_LIMIT per class)
+                    # and is not one of the chronological sends. Any doubt
+                    # falls through to UNCERTAIN below, counted as sent.
+                    now_checked = self._now()
+                    fault = {"why": CYCLE_MAKER_PREVIEW_REFUSED,
+                             "refused_at_s": (str(now_checked.timestamp())
+                                              if now_checked is not None else None)}
+                    row.update(state=CANCELLED, presend_abort=fault)
+                    if self._save_or_halt():
+                        return _report_abort(fault, fault["why"])
                     row.pop("presend_abort", None)
                     self._uncertain(coid, "PREVIEW_ABORT_WRITE_FAILED")
                     self._save_or_halt()
@@ -9862,6 +10072,39 @@ class Btc5mExecutor:
         _cycle = position_cycle_requested(os.environ)
         _ifm = inventory_first_on() or _cycle
         _if_book = self._inventory_first_book(now) if _ifm else None
+        #: POSITION CYCLE, LIVENESS-ONLY REFUSAL (see `cycle_liveness_keep`):
+        #: the resting cover of a confirmed one-sided position stays in
+        #: place; nothing is placed or re-priced and everything else of ours
+        #: is withdrawn exactly as on any other unusable book.
+        _lh_keep: set = set()
+        if _cycle and _if_book is None:
+            _lh_keep = cycle_liveness_keep(
+                getattr(self, "_step_book", None), self._safe_inventory(market),
+                [(c_, r) for c_, r in self._ledger["orders"].items()
+                 if r.get("market") == market], t_in_window_s, "WINWIN_SEED")
+            #: remembered for the step(s) on which the book is back but not
+            #: yet shown stable (see the FRESH_STABLE_BOOK_REQUIRED keep)
+            self._cycle_lh = market if _lh_keep else None
+            _lo = (getattr(self, "_step_book", None) or {}).get("cycle_liveness_only") \
+                if isinstance(getattr(self, "_step_book", None), Mapping) else None
+            if _lo in CYCLE_LIVENESS_ONLY and first_check_active():
+                #: a CONFIRMED one-sided position on a book the cycle's own
+                #: liveness rule refuses: the first check cannot be made on
+                #: it, so the window's crossing is closed (never sent later)
+                _li = self._safe_inventory(market)
+                if (_li is not None and (_li[C.UP]["qty"] > ZERO) != (_li[C.DOWN]["qty"] > ZERO)
+                        and not any(r.get("market") == market and (
+                            r.get("reason") == TAKER_OPEN_COMPLETE_REASON
+                            or r.get("post_only") is False)
+                            for r in self._ledger["orders"].values())
+                        and self._first_check_close(market, _lo, t_in_window_s)):
+                    report["first_check_closed"] = _lo
+            if _lh_keep:
+                report["cycle_liveness_hold"] = {
+                    "why": self._step_book.get("cycle_liveness_only"),
+                    "kept": sorted(_lh_keep)}
+                todo = [o for o in todo if not (
+                    o.get("op") == "CANCEL" and o.get("id") in _lh_keep)]
         if self._winwin_two_sided_on() or (_ifm and _if_book is not None):
             _wwo = {c_ for c_, r in self._ledger["orders"].items()
                     if r.get("market") == market
@@ -9976,7 +10219,7 @@ class Btc5mExecutor:
                 #: FAIL CLOSED: nothing is sent on a stale or unknown book
                 #: and nothing of the mode's stays resting on one
                 report["winwin"] = {"why": "INVENTORY_FIRST_BOOK_STALE"}
-                self._inventory_first_withdraw(market, now, report)
+                self._inventory_first_withdraw(market, now, report, keep=_lh_keep)
                 #: and the next send needs a fresh AND stable quote
                 self._if_quote = {"market": market, "prev": None,
                                   "need": True, "stable": {}}
@@ -10265,15 +10508,16 @@ class Btc5mExecutor:
 
     def _inventory_first_withdraw(self, market: str,
                                   now: Optional[dt.datetime],
-                                  report: Dict[str, Any]) -> None:
+                                  report: Dict[str, Any], keep=()) -> None:
         """Cancel every open order of the mode in this market by exact id,
         then the same halt refresh and ledger save as the core cancel
-        loop."""
+        loop. `keep` (default none): ids `cycle_liveness_keep` proved to be
+        the resting cover of a confirmed gap; never set outside that rule."""
         from src import l5_btc5m_winwin_seed as WW
         n = 0
         for coid, row in list(self._ledger["orders"].items()):
             if (row.get("market") == market and row.get("reason") == WW.REASON
-                    and row.get("state") in OPEN
+                    and row.get("state") in OPEN and coid not in keep
                     and not row.get("cancel_requested")):
                 res = self._cancel(coid, now, report["fills"])
                 n += 1
@@ -10645,6 +10889,36 @@ class Btc5mExecutor:
         if asym >= self.TAKER_OPEN_STOP_ASYM_K:
             return {"why": "LEG2_FAILURES", "asym": asym, "of": len(first)}
         return None
+
+    def _first_check_close(self, market: str, why: str, t: Any) -> bool:
+        """FIRST CHECK, IMMEDIATE ONLY (stricter only). The crossing order is
+        the answer to the book seen when the one-sided fill is first acted
+        on. The book-integrity rules added for the position cycle (this
+        market's complete book too old, a reconnect backlog, no connection,
+        no fee coefficient) refused that first evaluation WITHOUT spending
+        the attempt, so the crossing was re-evaluated every step to the
+        120 s deadline and could be sent minutes later, priced on a later
+        book. Now such a refusal closes the window's crossing durably: it
+        is never sent, and the missing side is left to the maker cover.
+        The limit of one crossing per window and every price, loss and fee
+        bound are unchanged; this only removes sends. Refusals that already
+        existed (socket-stale book, cost) are exactly as they were."""
+        if not first_check_active():
+            return False
+        try:
+            rows = self._taker_open_rows(market)
+            if first_check_closed(rows):
+                return True
+            for _c, r in rows:
+                if ((_dec(r.get("filled_qty")) or ZERO) > ZERO
+                        and r.get("reason") != TAKER_OPEN_COMPLETE_REASON):
+                    r[FIRST_CHECK_CLOSED_KEY] = {
+                        "why": str(why), "t_s": None if _dec(t) is None else _s(_dec(t))}
+                    self._save_or_halt()
+                    return True
+        except Exception:                                      # noqa: BLE001
+            pass
+        return False
 
     def _taker_open_rows(self, market: str) -> List[Any]:
         if _fast_history_on():
@@ -12174,6 +12448,10 @@ class Btc5mExecutor:
             return out("FLAT" if q[C.UP] == 0 else "BALANCED")
         h = C.UP if q[C.UP] > q[C.DOWN] else C.DOWN
         lt = C.DOWN if h == C.UP else C.UP
+        _fcc = first_check_closed(rows) if first_check_active() else None
+        if _fcc and not fb:
+            tr["first_check_closed"] = dict(_fcc)
+            return out("HANDED_OVER:FIRST_CHECK_CLOSED")
         light_rest = [(c_, r) for c_, r in rows if r.get("side") == lt
                       and r.get("state") in OPEN]
         #: OPENING PARTIAL-FILL QUEUE PRESERVATION (default off: `wd_rest`
@@ -12320,6 +12598,25 @@ class Btc5mExecutor:
                 or _dec(bk.get("ask_shares")) is None
                 or _dec(bk.get("bid_shares")) is None):
             return out("REFUSED:BOOK_UNREADABLE_ONE_SIDE")
+        if first_check_active():
+            # Decided BEFORE anything is withdrawn: a crossing that cannot be
+            # sent must not cost the resting missing-side leg its place (and
+            # a chronological send to put it back).
+            bk, _cbw = first_check_crossing_book(bk)
+            if _cbw:
+                tr["book_age_s"] = None
+                if _cbw == "BOOK_STALE_FOR_MARKET":
+                    tr["first_check_closed"] = self._first_check_close(market, _cbw, t)
+                return out("REFUSED:%s" % _cbw)
+            age = _dec(bk.get("age_s"))
+            tr["book_age_s"] = float(age)
+            tr["market_book_age_s"] = str(bk.get("market_book_age_s"))
+            # Named here, once. Left to the pricing loop this refusal was
+            # reported as the smallest clip's PAIR_ABOVE_CEILING_ALL_IN.
+            _ffw = first_check_fee_fault(bk)
+            if _ffw:
+                tr["first_check_closed"] = self._first_check_close(market, _ffw, t)
+                return out("REFUSED:%s" % _ffw)
         self._mh_stamp(market, t)
         _ft = [_dec(r.get("mh_first_fill_t")) for _c, r in rows
                if r.get("side") == h and (_dec(r.get("filled_qty")) or ZERO) > 0
@@ -15090,6 +15387,35 @@ class Btc5mExecutor:
                                    or any(r.get("state") != LIVE for _, r in mine)),
                     stable=not quote.get("need") or all(quote.get("stable", {}).get(s)
                                                          for s in C.SIDES))
+                #: LIVENESS HOLD, CONTINUED. The step(s) right after a
+                #: liveness-only refusal have a fresh book that is not yet
+                #: shown stable: the planner proposes nothing, and an empty
+                #: proposal withdrew the cover the hold had just kept. The
+                #: same cover (re-proved against the confirmed inventory)
+                #: stays until the quote is stable; nothing is placed or
+                #: re-priced meanwhile. Any other planner outcome ends it.
+                self._cycle_lh_now = set()
+                if (ptr.get("why") == "FRESH_STABLE_BOOK_REQUIRED" and not want
+                        and getattr(self, "_cycle_lh", None) == market):
+                    self._cycle_lh_now = cycle_cover_rows(
+                        self._safe_inventory(market), mine, t_in_window_s, WW.REASON)
+                    if self._cycle_lh_now:
+                        ptr["cycle_liveness_hold"] = sorted(self._cycle_lh_now)
+                #: THE HOLD ENDS on the first fresh AND stable quote. When the
+                #: planner, deciding on that quote, leaves the same cover
+                #: resting (checked after the diff below), the obligation
+                #: "next send only on a stable quote" is met by that
+                #: decision exactly as by the re-send it replaces. Otherwise
+                #: the obligation stays.
+                self._cycle_lh_end = set()
+                if (not self._cycle_lh_now and getattr(self, "_cycle_lh", None) == market
+                        and ptr.get("why") != "FRESH_STABLE_BOOK_REQUIRED"
+                        and quote.get("need") and all(
+                            quote.get("stable", {}).get(s) for s in C.SIDES)):
+                    self._cycle_lh_end = cycle_cover_rows(
+                        self._safe_inventory(market), mine, t_in_window_s, WW.REASON)
+                if not self._cycle_lh_now:
+                    self._cycle_lh = None
                 ptr.update(position_cycle=True, sent=sent, local_aborts=aborts,
                            reducing_sent=_cn[CYCLE_REDUCE], replaced=_cn["replaced"],
                            taker_attempts=_cn[CYCLE_TAKER], recovery_fee=_rfee)
@@ -15348,6 +15674,55 @@ class Btc5mExecutor:
                 _kp, _kpt = {}, dict(_kpt, why="SIBLING_RESYNC_WITHDRAWS")
             if _kpt is not None:
                 tr["open_keep_partial"] = _kpt
+        #: POSITION CYCLE, THE RESTING OPENING PAIR IS A UNIT (stricter only;
+        #: no limit, price or size changes). While flat with both opening
+        #: legs resting and unfilled, one leg was cancelled alone to be
+        #: re-quoted a step later: the sibling then rested at the bid for a
+        #: whole step with nothing on the other side, and a fill in between
+        #: stranded the window by our own cancel, spending a chronological
+        #: send and an unfilled-replace on the re-quote. Now: when exactly
+        #: one leg would move and the move is only an upward chase of the
+        #: same quantity, BOTH legs stay (the cheaper, already-checked order
+        #: keeps resting; nothing is sent). In every other one-leg case
+        #: BOTH legs are withdrawn together and the pair is re-proposed.
+        #: SCOPE: only while the window's whole unfilled-replace allowance is
+        #: unused, i.e. the planner was free to move both legs and chose to
+        #: move one. Once a replace was spent the planner may be moving one
+        #: leg because one replace is all that is left; that re-send is the
+        #: existing bounded behaviour (tests/test_l5_btc5m_cycle_budgets.py::
+        #: test_unfilled_opening_is_not_resent_past_the_bound) and is left
+        #: exactly as it was.
+        _unit_keep: Dict[str, Any] = {}
+        _unit_withdraw = False
+        if (_cycle and len(mine) == 2 and st_.get("ok") and not _pend
+                and CYCLE_UNFILLED_REPLACE_LIMIT >= 2
+                and cycle_window_counts(self._ledger["orders"], market)["replaced"] == 0
+                and st_["qty"]["UP"] == ZERO == st_["qty"]["DOWN"] and not st_["fills"]
+                and {r_.get("side") for _c, r_ in mine} == set(C.SIDES)
+                and all(r_.get("state") == LIVE and not r_.get("cancel_requested")
+                        and r_.get("post_only") is True and r_.get("venue_order_id")
+                        and _dec(r_.get("filled_qty")) == ZERO for _c, r_ in mine)):
+            _ux, _um = [], []
+            for c_, r_ in mine:
+                w_ = [w for w in want if w.get("side") == r_.get("side")]
+                if (len(w_) == 1 and w_[0]["qty"] == _dec(r_.get("qty"))
+                        and w_[0]["price"] == _dec(r_.get("price"))):
+                    _ux.append(c_)
+                else:
+                    _um.append((c_, r_, w_))
+            if len(_ux) == 1 and len(_um) == 1:
+                c_, r_, w_ = _um[0]
+                _rp = _dec(r_.get("price"))
+                if (len(want) == 2 and len(w_) == 1 and _rp is not None
+                        and w_[0]["qty"] == _dec(r_.get("qty"))
+                        and w_[0].get("post_only") is True and w_[0]["price"] > _rp):
+                    _unit_keep[c_] = w_[0]
+                else:
+                    _unit_withdraw = True
+                tr["open_pair_unit"] = {
+                    "action": "KEEP_BOTH" if _unit_keep else "WITHDRAW_BOTH",
+                    "side": r_.get("side"), "resting_px": r_.get("price"),
+                    "wanted_px": str(w_[0]["price"]) if len(w_) == 1 else None}
         for coid, r in mine:
             rem = (_dec(r.get("qty")) or ZERO) - (_dec(r.get("filled_qty")) or ZERO)
             hit = next((w for w in left if w["side"] == r.get("side")
@@ -15503,6 +15878,18 @@ class Btc5mExecutor:
                 hit = None                   # withdrawn, re-proposed together
             if hit is not None and _cycle and (hit["qty"] != rem or hit["price"] != _dec(r.get("price"))):
                 hit = None
+            if (hit is None and _cycle and not r.get("cancel_requested")
+                    and coid in (getattr(self, "_cycle_lh_now", None) or ())):
+                keep.append(coid)            # liveness hold, continued
+                continue
+            if _unit_withdraw:
+                hit = None                   # the pair is withdrawn together
+            elif hit is None and coid in _unit_keep and _unit_keep[coid] in left:
+                #: kept at its own cheaper price; the wanted leg of that side
+                #: is dropped, so the side never has two orders
+                left.remove(_unit_keep[coid])
+                keep.append(coid)
+                continue
             if hit is None and coid in _kp:
                 #: kept in place at its real remainder (queue position); the
                 #: wanted light leg it stands for is not placed again
@@ -15545,6 +15932,14 @@ class Btc5mExecutor:
                     else "CONFIRMED_TERMINAL" if res.get("terminal")
                     else "PENDING_HOLD_RESERVATION")
         tr["kept"] = keep
+        _lhe = (getattr(self, "_cycle_lh_end", None) or set()) if _cycle else set()
+        if _lhe:
+            self._cycle_lh_end = set()
+            _iq = getattr(self, "_if_quote", None)
+            if (not cancelled and _lhe <= set(keep) and isinstance(_iq, dict)
+                    and _iq.get("market") == market):
+                _iq["need"] = False
+                tr["cycle_liveness_hold_ended"] = sorted(_lhe)
         if cancelled:
             tr["cancelled"] = cancelled
             #: the set is re-proposed next step on the new reservation --
@@ -16561,6 +16956,17 @@ class Btc5mExecutor:
                 or _dec(bk.get("ask_shares")) is None
                 or _dec(bk.get("bid_shares")) is None):
             return "BOOK_UNREADABLE_AFTER_WITHDRAW", None
+        if first_check_active():
+            # The re-read is held to the same rule as the decision: this
+            # market's own complete book, recently received.
+            bk, _cbw = first_check_crossing_book(bk)
+            if _cbw:
+                if _cbw == "BOOK_STALE_FOR_MARKET":
+                    self._first_check_close(market, _cbw + "_AFTER_WITHDRAW", None)
+                return "%s_AFTER_WITHDRAW" % _cbw, None
+            tr["book_after_withdraw"]["age_s"] = str(bk.get("age_s"))
+            tr["book_after_withdraw"]["market_book_age_s"] = str(
+                bk.get("market_book_age_s"))
         self._step_book = bk
         return None, bk
 

@@ -110,7 +110,13 @@ class MirrorAuthBook:
                 "bid_shares": "1000", "ask_shares": "1000",
                 "book_updates": str(self.calls), "stream_age_s": "0.05",
                 "market_state": "MARKET_STATE_OPEN",
-                "source": "authenticated_ws"}
+                "source": "authenticated_ws",
+                # the liveness evidence the real AuthBook.snapshot always
+                # states (read only with the position cycle on): a connected
+                # socket, no reconnect backlog, this market's complete book
+                # as fresh as the frame
+                "connected": True, "gap_suspected": False,
+                "btc5m_full_age_s": 0.05, "slug_frame_age_s": 0.05}
 
 
 class Rig:

@@ -105,6 +105,68 @@ SCENARIOS: Dict[str, Any] = {
 }
 
 
+#: ---------------------------------------------------------------------------------------------------------
+#: SIMULATED IOC MATCH (opt-in; SIMULATED, mechanism only: never venue, fill or economic evidence).
+#:
+#: The default simulated venue (IOC_FILL_LEGACY) never matches at submit and fills resting orders only at the
+#: NEXT book poll. Production reads a crossing order back and cancels its remainder in the SAME step, so on
+#: that venue an immediate-or-cancel order can never fill, whatever its price: every recovery showed zero
+#: fill. IOC_FILL_MODEL adds the missing venue behaviour and nothing else. It is selected explicitly
+#: (`ioc_fill_model=IOC_FILL_MODEL`); without it every run, grade and existing assertion is unchanged. The
+#: grader (_classify, recovery_check, REQUIRED_IN, SCENARIOS, CAPS) is not touched by it.
+#:
+#: Rules: an arriving non-post-only BUY is matched against the size DISPLAYED on its own side of the scripted
+#: book at that instant (UP: the ask and its size; DOWN: 1 - bid and the bid's size, the venue's single-
+#: instrument model; the same sizes the authenticated mirror publishes to the decision). Only levels priced AT
+#: OR BELOW the limit fill, cheapest first, each up to its displayed size: short size gives a partial fill and
+#: a limit below the ask gives nothing. The unfilled remainder is retired at once (immediate-or-cancel). The
+#: taker commission is coefficient x q x p x (1 - p) summed over the fills, rounded to the cent half-to-even
+#: (the venue's documented rule), and is reported on the order read. A scenario may state two latency cases:
+#: `sim_ioc_depth` (the size actually met on arrival, when smaller than displayed) and `sim_ioc_adverse_ticks`
+#: (the ask moved up that many ticks between the decision and the arrival). The simulated venue reports no
+#: average price, so production books the fill at its limit (never below the true cost).
+#:
+#: ARRIVAL LATENCY (`ioc_arrival_latency_s`, default 0). At 0 the order is matched against the scripted book
+#: of the very instant the decision priced on, with 1000 displayed against 0.50: that fill is GUARANTEED BY
+#: CONSTRUCTION and is not evidence that a recovery fills. With a stated latency the order is matched against
+#: the scripted book at decision time + latency instead (price and displayed size as of arrival), against
+#: the unchanged limit. `ioc_latency_sweep` reports the outcome per scenario for a list of latencies; that
+#: table, not the zero-latency one, is what may be cited about recovery.
+#:
+#: FEE. The simulated venue STATES the commission rounded to the nearest cent (half-even), which production
+#: then books. Production's own formula fee (`booked_order_fee` without a stated commission,
+#: `taker_fee_total`) rounds UP to the cent. Every audit row carries both (`fee`, `fee_formula_round_up`).
+IOC_FILL_MODEL = "SIMULATED_IOC_MATCH_DISPLAYED_DEPTH"
+IOC_FILL_LEGACY = "LEGACY_IOC_NEVER_MATCHED"
+SIM_DISPLAYED_SIZE = D("1000")          # what tests.test_l5_btc5m_runner.MirrorAuthBook publishes
+
+
+def simulated_ioc_match(limit: D, qty: D, levels: List[tuple], coef: Any) -> Dict[str, Any]:
+    """SIMULATED. Fill `qty` at prices <= `limit` against `levels` [(price, displayed size)], cheapest first.
+    Returns filled_qty, cost (at the level prices), fills [(price, qty)], fee_exact and fee (cent, half-even).
+    Never fills above the limit or beyond a level's displayed size. An unreadable coefficient raises."""
+    if coef is None:
+        raise ValueError("simulated IOC match needs the venue fee coefficient")
+    coef, limit, left = D(str(coef)), D(str(limit)), D(str(qty))
+    fills, cost, exact = [], D("0"), D("0")
+    for px, size in sorted((D(str(p)), D(str(z))) for p, z in levels):
+        if left <= 0 or px > limit:
+            break
+        take = min(left, max(D("0"), size))
+        if take <= 0:
+            continue
+        fills.append((px, take))
+        cost += take * px
+        exact += coef * take * px * (D("1") - px)
+        left -= take
+    filled = sum((q for _p, q in fills), D("0"))
+    from decimal import ROUND_CEILING, ROUND_HALF_EVEN
+    fee = exact.quantize(D("0.01"), rounding=ROUND_HALF_EVEN) if filled > 0 else D("0")
+    fee_up = exact.quantize(D("0.01"), rounding=ROUND_CEILING) if filled > 0 else D("0")
+    return {"filled_qty": filled, "cost": cost, "fills": fills, "fee_exact": exact, "fee": fee,
+            "fee_formula_round_up": fee_up}
+
+
 def load_lane(path: str) -> Dict[str, str]:
     with open(path) as fh:
         d = json.load(fh)
@@ -318,8 +380,23 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
                  service_env: Optional[Mapping[str, str]] = None,
                  prepare: Optional[Callable[[Any], None]] = None,
                  inspect: Optional[Callable[[Any, Dict[str, Any]], None]] = None,
-                 post_submit: Optional[Callable[[Any, str, Dict[str, Any]], None]] = None) -> Dict[str, Any]:
-    """One 5-minute window of the production Session on the simulated venue with `env`."""
+                 post_submit: Optional[Callable[[Any, str, Dict[str, Any]], None]] = None,
+                 ioc_fill_model: Optional[str] = None,
+                 ioc_arrival_latency_s: Any = 0) -> Dict[str, Any]:
+    """One 5-minute window of the production Session on the simulated venue with `env`.
+
+    `ioc_fill_model` None = the legacy simulated venue (a crossing order never matches); IOC_FILL_MODEL = the
+    SIMULATED displayed-depth match described at its definition. Any other value is refused.
+    `ioc_arrival_latency_s` (IOC_FILL_MODEL only): the crossing order meets the scripted book of decision
+    time + this many seconds. 0 = the decision's own instant (a fill by construction)."""
+    if ioc_fill_model not in (None, IOC_FILL_LEGACY, IOC_FILL_MODEL):
+        raise ValueError("unknown ioc_fill_model %r" % (ioc_fill_model,))
+    ioc_fill_model = ioc_fill_model or IOC_FILL_LEGACY
+    ioc_arrival_latency_s = float(ioc_arrival_latency_s)
+    if not 0 <= ioc_arrival_latency_s <= 30:
+        raise ValueError("ioc_arrival_latency_s must be within 0..30")
+    if ioc_arrival_latency_s and ioc_fill_model != IOC_FILL_MODEL:
+        raise ValueError("ioc_arrival_latency_s needs ioc_fill_model=IOC_FILL_MODEL")
     import pytest
     from src import l5_btc5m_execution as X
     from src import l5_btc5m_runner as R
@@ -457,6 +534,76 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
                 return r_
             sim.venue.submit = submit
 
+        ioc_audit: List[Dict[str, Any]] = []
+        if ioc_fill_model == IOC_FILL_MODEL:
+            #: SIMULATED IOC MATCH (see IOC_FILL_MODEL). The mirror publishes the scripted sizes when a
+            #: scenario states them, so the decision and the match see the same displayed book.
+            from src import l5_venue_constraints as _VCI
+            _sub, _ord, _snap = sim.venue.submit, sim.venue.order, sim.venue.ws_book.snapshot
+            _ioc_fee: Dict[str, D] = {}
+
+            def _scripted():
+                return dict(path(sim.clock() - t0))
+
+            def ioc_snapshot(slug):
+                snap_, bk_ = _snap(slug), _scripted()
+                if isinstance(snap_, dict):
+                    for k_ in ("bid_shares", "ask_shares"):
+                        if bk_.get(k_) is not None:
+                            snap_[k_] = str(bk_[k_])
+                return snap_
+
+            def ioc_submit(intent):
+                ack_ = _sub(intent)
+                if intent.get("post_only") is False and intent.get("action", "BUY") == "BUY":
+                    oid_, bk_ = str(ack_.get("order_id")), _scripted()
+                    up_ = intent["side"] == UP
+                    ask_ = D(str(bk_["ask"])) if up_ else D("1") - D(str(bk_["bid"]))
+                    shown_ = bk_.get("ask_shares" if up_ else "bid_shares")
+                    shown_ = SIM_DISPLAYED_SIZE if shown_ is None else D(str(shown_))
+                    #: the book the order MEETS: the scripted book at decision time + the stated latency
+                    arr_ = dict(path(sim.clock() - t0 + ioc_arrival_latency_s))
+                    arr_ask_ = D(str(arr_["ask"])) if up_ else D("1") - D(str(arr_["bid"]))
+                    arr_shown_ = arr_.get("ask_shares" if up_ else "bid_shares")
+                    arr_shown_ = SIM_DISPLAYED_SIZE if arr_shown_ is None else D(str(arr_shown_))
+                    met_ = arr_shown_ if bk_.get("sim_ioc_depth") is None else min(
+                        arr_shown_, D(str(bk_["sim_ioc_depth"])))
+                    venue_ask_ = arr_ask_ + D("0.01") * int(bk_.get("sim_ioc_adverse_ticks") or 0)
+                    lim_, q_ = D(str(intent["price"])), D(str(intent["qty"]))
+                    m_ = simulated_ioc_match(lim_, q_, [(venue_ask_, met_)], bk_.get(_VCI.BOOK_FEE))
+                    if m_["filled_qty"] > 0:
+                        sim.venue.fill(oid_, m_["filled_qty"])
+                    if m_["filled_qty"] < q_:
+                        sim.venue.retired.add(oid_)             # immediate-or-cancel: nothing rests
+                    _ioc_fee[oid_] = m_["fee"]
+                    inv_ = sim.ex.inventory(F.M0)
+                    ioc_audit.append({
+                        "simulated": True, "model": IOC_FILL_MODEL, "t": round(sim.clock() - t0, 2),
+                        "side": intent["side"], "limit": str(lim_), "qty": str(q_),
+                        "book_up": {"bid": str(bk_["bid"]), "ask": str(bk_["ask"])},
+                        "displayed_ask": str(ask_), "displayed_size": str(shown_),
+                        "arrival_latency_s": ioc_arrival_latency_s,
+                        "filled_by_construction": ioc_arrival_latency_s == 0 and not bk_.get(
+                            "sim_ioc_adverse_ticks") and bk_.get("sim_ioc_depth") is None,
+                        "book_up_at_arrival": {"bid": str(arr_["bid"]), "ask": str(arr_["ask"])},
+                        "venue_ask": str(venue_ask_), "venue_size": str(met_),
+                        "filled_qty": str(m_["filled_qty"]), "fee": str(m_["fee"]),
+                        "fee_rule": "VENUE_STATED_NEAREST_CENT_HALF_EVEN",
+                        "fee_formula_round_up": str(m_["fee_formula_round_up"]),
+                        "fee_exact": str(m_["fee_exact"]), "fee_coefficient": str(bk_.get(_VCI.BOOK_FEE)),
+                        "fills": [[str(p_), str(z_)] for p_, z_ in m_["fills"]],
+                        "inv_before": {s_: {"qty": str(inv_[s_]["qty"]), "cost": str(inv_[s_]["cost"])}
+                                       for s_ in (UP, DOWN)}})
+                return ack_
+
+            def ioc_order(oid):
+                row_ = _ord(oid)
+                if oid in _ioc_fee:
+                    row_["commissionNotionalTotalCollected"] = {"value": str(_ioc_fee[oid])}
+                return row_
+            sim.venue.submit, sim.venue.order = ioc_submit, ioc_order
+            sim.venue.ws_book.snapshot = ioc_snapshot
+
         recov: List[str] = []
 
         def step(**k):
@@ -530,6 +677,7 @@ def run_scenario(env: Mapping[str, str], name: str, points: List[tuple], *, cons
         first_reservation_refusal=next(({"t": r["t"], "reason": r["reason"], "detail": r["detail"]}
                                         for r in refusals if "RESERVATION" in str(r["reason"])), None),
         final_inventory={s: {"qty": str(inv[s]["qty"]), "cost": str(inv[s]["cost"])} for s in (UP, DOWN)},
+        ioc_fill_model=ioc_fill_model, ioc_audit=ioc_audit, ioc_arrival_latency_s=ioc_arrival_latency_s,
         orders=[{"t": s["t"], "side": s["side"], "price": str(s["price"]), "qty": str(s["qty"]),
                  "reason": s["reason"], "post_only": s["post_only"],
                  "inv_before": {k: str(v["qty"]) for k, v in s["inv_before"].items()}} for s in sends])
@@ -599,7 +747,8 @@ class _P(str):
 
 def simulate_admission(env: Mapping[str, str], scenarios: Optional[Mapping[str, List[tuple]]] = None, *,
                        conservative_headroom: Any = "0.7604", venue_headroom: Any = "20.7",
-                       workdir: Optional[str] = None) -> Dict[str, Any]:
+                       workdir: Optional[str] = None, ioc_fill_model: Optional[str] = None,
+                       ioc_arrival_latency_s: Any = 0) -> Dict[str, Any]:
     """Report: per scenario the run summary; per capability PASS/FAIL (admitted in EVERY scenario
     REQUIRED_IN names for it; the opening in every scenario); any shared-reservation refusal of the strategy's
     own orders (step refusals or a recovery blocked on reservation room); preflight / errors; post-only seed
@@ -612,7 +761,9 @@ def simulate_admission(env: Mapping[str, str], scenarios: Optional[Mapping[str, 
         for name, pts in scenarios.items():
             wd = os.path.join(base, name)
             os.makedirs(wd, exist_ok=True)
-            runs[name] = run_scenario(env, name, pts, conservative=cons, venue=ven, workdir=wd)
+            runs[name] = run_scenario(env, name, pts, conservative=cons, venue=ven, workdir=wd,
+                                      ioc_fill_model=ioc_fill_model,
+                                      ioc_arrival_latency_s=ioc_arrival_latency_s)
     caps = {}
     for c in CAPS:
         where = [n for n in REQUIRED_IN.get(c, ()) if n in runs] or list(runs)
@@ -636,6 +787,52 @@ def simulate_admission(env: Mapping[str, str], scenarios: Optional[Mapping[str, 
             failures.append("RUN_FAILED:%s:%s" % (n, r.get("error") or r.get("preflight_failed")))
     if not all(r.get("maker_only", True) for r in runs.values()):
         failures.append("SEED_ORDER_NOT_POST_ONLY")
-    return {"open_qty": env.get("L5_BTC5M_OPEN_QTY"), "campaign_cap_usd": None if cap is None else str(cap),
+    return {"ioc_fill_model": ioc_fill_model or IOC_FILL_LEGACY,
+            "ioc_arrival_latency_s": float(ioc_arrival_latency_s),
+            "open_qty": env.get("L5_BTC5M_OPEN_QTY"), "campaign_cap_usd": None if cap is None else str(cap),
             "conservative_headroom_usd": str(cons), "venue_headroom_usd": str(ven),
             "capabilities": caps, "reservation_refusals": resv, "runs": runs, "failures": failures, "ok": not failures}
+
+
+IOC_LATENCY_SWEEP_S = (0, 0.5, 1, 2, 3)
+
+
+def ioc_latency_sweep(env: Mapping[str, str], scenarios: Optional[Mapping[str, Any]] = None, *,
+                      latencies=IOC_LATENCY_SWEEP_S, conservative_headroom: Any = "1.00",
+                      venue_headroom: Any = "20.7", workdir: Optional[str] = None) -> Dict[str, Any]:
+    """SIMULATED (IOC_FILL_MODEL). Per arrival latency and scenario: the crossing order sent, the ask it met,
+    what filled, both fee columns, the final position and both settlement outcomes, and the grader's own
+    `recovery_check`. `filled_of_sent` per latency counts FULL fills among the scenarios that sent one."""
+    scenarios = dict(scenarios or SCENARIOS)
+    cons, ven = D(str(conservative_headroom)), D(str(venue_headroom))
+    out: Dict[str, Any] = {"model": IOC_FILL_MODEL, "simulated": True, "latencies_s": [float(x) for x in latencies],
+                           "rows": [], "filled_of_sent": {}}
+    with contextlib.ExitStack() as stack:
+        base = workdir or stack.enter_context(tempfile.TemporaryDirectory(prefix="l5lat-"))
+        for lat in latencies:
+            full = sent = 0
+            for name, pts in scenarios.items():
+                wd = os.path.join(base, "lat%s" % lat, name)
+                os.makedirs(wd, exist_ok=True)
+                r = run_scenario(env, name, pts, conservative=cons, venue=ven, workdir=wd,
+                                 ioc_fill_model=IOC_FILL_MODEL, ioc_arrival_latency_s=lat)
+                rec = r.get("reconcile") or {}
+                for a in r.get("ioc_audit") or [{}]:
+                    row = {"latency_s": float(lat), "scenario": name, "error": r.get("error"), "sent": r.get("sent"),
+                           "ioc_sent": bool(a), "t": a.get("t"), "side": a.get("side"), "limit": a.get("limit"),
+                           "qty": a.get("qty"), "ask_at_decision": a.get("displayed_ask"),
+                           "ask_at_arrival": a.get("venue_ask"), "filled_qty": a.get("filled_qty"),
+                           "fee_venue_stated": a.get("fee"), "fee_formula_round_up": a.get("fee_formula_round_up"),
+                           "final_qty": rec.get("rows_qty"), "payoff_if_up_usd": rec.get("payoff_if_up_usd"),
+                           "payoff_if_down_usd": rec.get("payoff_if_down_usd"),
+                           "matched_full_fill": (r.get("recovery_check") or {}).get("matched_full_fill"),
+                           "recovery_ok": (r.get("recovery_check") or {}).get("ok")}
+                    if a:
+                        sent += 1
+                        full += 1 if D(a["filled_qty"]) == D(a["qty"]) else 0
+                        d_ = D(a["fee_formula_round_up"]) - D(a["fee"])
+                        for k in ("payoff_if_up_usd", "payoff_if_down_usd"):
+                            row[k + "_fee_round_up"] = (None if rec.get(k) is None else str(D(rec[k]) - d_))
+                    out["rows"].append(row)
+            out["filled_of_sent"][str(float(lat))] = "%d/%d" % (full, sent)
+    return out
