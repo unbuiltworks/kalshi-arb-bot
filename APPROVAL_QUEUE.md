@@ -1,5 +1,16 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## Update (2026-12-27 07:45Z) — opt-in re-entry rule signed; regression clean; owner inputs needed for a live test
+
+- **Signed commit:** `618961c01a09cd5c821a321efebd73be566a08a9` (tree `7cfb011a…`, parent `2fe9d1f9b`), branch `dev/l5-btc5m-recovery-rc-1798307643`, GitHub-verified. Adds `WINWIN_SURPLUS_REENTRY_V1` behind `L5_BTC5M_CYCLE_WINWIN_REENTRY` (off by default). Not deployed.
+- **Full regression (two runs):** no new failures vs parent; one known load intermittent in run 1 only; archive parity 167/167; default-off admission byte-identical to parent.
+- **Admission, unchanged grader:** new package 6/6 at setting 2, 5/6 at 1; old package 2/6 (its two tests unchanged, red).
+- **Economics (simulated):** about +$0.001 per paired window; stranded outcomes unchanged (−0.48 / −0.265 / −0.075 over three adverse windows). A mechanism fix, not evidence of profit.
+- **Loss accounting with unstated fees:** tested; losses count in full against campaign, consecutive-loss and daily limits (inherited code). Residual: unstated maker fee booked at zero.
+- **Owner inputs needed for a live three-window test:** exact commit and setting (off recommended, or 2); taker permission in own words; window times and hard expiry; disarmed deployment approval. None given.
+- **Not received:** the paced-cover and maker-wire patches.
+- **Production 06:45Z:** lane disarmed, watchdog halt clear, open orders 0.
+
 ## Update (2026-12-27 00:20Z) — recovery successor signed; regression as expected; admission 2/6 by design of the four-send rule
 
 - **Signed successor:** `2fe9d1f9bc123d52fe8fdc14bff730076d66cd06` (tree `d0626971…`, parent `5c61cc2ff`), branch `dev/l5-btc5m-recovery-rc-1798307643`, GitHub-verified. Supersedes `5c61cc2ff`. Not deployed.
