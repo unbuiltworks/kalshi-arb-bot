@@ -1,5 +1,12 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## 21:10Z 27 Dec — BTC5m independent accumulation `94437d0a0` signed; regression clean; awaiting owner inputs
+
+- Signed `94437d0a075118211f44ce1d8fe3e7eb3fcd756b` (parent `43cb5b25c`): arming requires full pin; limits pinned by figure; waiver table audited; 37 strategy scenarios.
+- Full regression: failing set identical; 91 new ids pass; parity 167/167; every unpinned/loosened arming attempt refused.
+- Production unchanged: lane disarmed, halt clear, 0 open orders.
+- Needed from owner: order cap (4), retention on thin locks, fee reserve; three window starts + hard expiry; disarmed deployment approval for the exact commit; then preflight and arming approval.
+
 ## 19:25Z 27 Dec — BTC5m independent accumulation `43cb5b25c` signed; regression clean; awaiting owner decisions
 
 - Owner direction 16:5xZ: independent accumulation is primary; opening-pair line parked (`663114052` preserved).
