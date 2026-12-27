@@ -4188,6 +4188,51 @@ def inventory_first_window_cap(env: Mapping[str, str]) -> Optional[int]:
     return v if 1 <= v <= INVENTORY_FIRST_MAX_WINDOW_ORDERS else None
 
 
+def independent_v1_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    """INDEPENDENT ACCUMULATION V1 is the selected decider: the inventory-first
+    selector exactly ON and a readable seed configuration that carries
+    `independent_v1`. False on any doubt (the mode then does not run at all:
+    `inventory_first_fault`)."""
+    env = os.environ if env is None else env
+    if env.get(INVENTORY_FIRST_ENV) != "ON":
+        return False
+    try:
+        from src import l5_btc5m_winwin_seed as _seed
+        cfg = _seed.config(env)
+    except Exception:                                          # noqa: BLE001
+        return False
+    return isinstance(cfg, dict) and cfg.get("independent_v1") is True
+
+
+def market_book_integrity_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    """The per-market book-integrity rules (this market's own complete
+    two-sided book, stream gap, connection, numeric frame order, the
+    send-time book proof) apply: the position cycle, and independent
+    accumulation v1. Refusals only."""
+    env = os.environ if env is None else env
+    return env.get(POSITION_CYCLE_ENV) == "ON" or independent_v1_on(env)
+
+
+FEE_UNSTATED = "FEE_UNSTATED"
+
+
+def independent_new_risk_hold(orders, market) -> Optional[str]:
+    """INDEPENDENT V1 ONLY. FEE_UNSTATED while a post-only order of this
+    market holds a fill for which the venue has stated no readable
+    commission: retention, the downside bound and the loss gates would be
+    computed without a fee the venue may still state. None otherwise."""
+    for r in orders.values():
+        if r.get("market") != market or r.get("post_only") is not True:
+            continue
+        q = _dec(r.get("filled_qty"))
+        if q is None or q <= ZERO:
+            continue
+        f = _dec(r.get("venue_fees"))
+        if f is None or f < ZERO:
+            return FEE_UNSTATED
+    return None
+
+
 def inventory_first_on(env: Optional[Mapping[str, str]] = None) -> bool:
     env = os.environ if env is None else env
     return env.get(INVENTORY_FIRST_ENV) == "ON"
@@ -4234,8 +4279,10 @@ CYCLE_BOOK_MAX_MARKET_AGE_S = D("10")
 def cycle_book_liveness_fault(depth):
     """POSITION CYCLE ONLY (None with the cycle off): why the authenticated
     snapshot is not evidence of a live book for this market, or None.
-    Absent or unreadable evidence refuses: the real stream always states it."""
-    if os.getenv(POSITION_CYCLE_ENV) != "ON":
+    Absent or unreadable evidence refuses: the real stream always states it.
+    Applies to independent accumulation v1 as well (`market_book_integrity_on`)
+    : refusals only."""
+    if not market_book_integrity_on():
         return None
     if not isinstance(depth, Mapping):
         return "AUTH_BOOK_UNREADABLE"
@@ -4566,6 +4613,150 @@ def position_cycle_fault(env=None, arming=False):
     return None
 
 
+#: INDEPENDENT ACCUMULATION V1: the mode and its exact parameters, pinned in
+#: BOTH grant documents (FIRST_CHECK_DOCS: the standing envelope and the
+#: campaign approval) under INDEPENDENT_FIELD. An approval that does not
+#: state them is not an approval of this mode, and an approval that states
+#: them is an approval of nothing else. Whole numbers and text only.
+INDEPENDENT_FIELD = "btc5m_independent_accumulation"
+INDEPENDENT_POLICY = "INDEPENDENT_V1"
+INDEPENDENT_STAGE = "0.1x3"
+INDEPENDENT_BOUNDS = {
+    "policy": INDEPENDENT_POLICY, "stage": INDEPENDENT_STAGE,
+    "maker_only": True, "clip": "0.10", "late_clip": "0.05",
+    "late_clip_from_s": 240, "max_imbalance_shares": "0.20",
+    "modeled_downside_usd": "0.10", "retain_frac": "0.50", "swing": "0.05",
+    "last_new_risk_s": 260, "stop_s": 270, "risk_sends_per_window": 4,
+    "total_sends_per_window": 4 + CYCLE_REDUCING_SEND_BUDGET,
+    #: attempts given up BEFORE the order POST (no order at the venue), per
+    #: window and per class (risk-adding / gap-reducing): WINDOW_ABORT_LIMIT
+    "presend_aborts_per_class_per_window": WINDOW_ABORT_LIMIT}
+#: THE WHOLE SEED CONFIGURATION IS PINNED: the keys the package tool writes
+#: for this mode and no other. A key outside them (seed_max_pair, min_qty,
+#: maker_fee_per_share, ...) changes what the lane does and is refused at
+#: arming, tighter or not: the approval states one behaviour.
+INDEPENDENT_SEED_KEYS = frozenset((
+    "independent_v1", "phased", "retain_frac", "max_imbalance_shares",
+    "seed_until_s", "late_from_s", "last_add_s", "complete_until_s", "swing",
+    "seed_downside_usd", "seed_qty", "add_qty"))
+
+
+def independent_effective(env: Mapping[str, str], cfg: Mapping[str, Any]
+                          ) -> Dict[str, Any]:
+    """What this configuration would actually run, in the shape of
+    INDEPENDENT_BOUNDS (a value that cannot be stated is the text
+    "UNREADABLE", which equals no pinned value)."""
+    from src import l5_btc5m_winwin_seed as WW
+    from src import l5_btc5m_inventory_first as IF
+
+    def usd(v):
+        try:
+            return str(v.quantize(D("0.01"))) if v == v.quantize(D("0.01")) else str(v)
+        except Exception:                                      # noqa: BLE001
+            return "UNREADABLE"
+
+    def sec(*vals):
+        try:
+            return (int(vals[0]) if all(v == vals[0] for v in vals)
+                    and vals[0] == int(vals[0]) else "UNREADABLE")
+        except Exception:                                      # noqa: BLE001
+            return "UNREADABLE"
+    oq = WW.open_qty(env)
+    add, seed = ((oq, oq) if oq not in (None, WW.INVALID)
+                 else (cfg.get("add_qty"), cfg.get("seed_qty")))
+    cap = inventory_first_window_cap(env)
+    try:
+        table = json.loads(env.get("L5_BTC5M_STAGE_LIMITS") or "null")
+    except (ValueError, TypeError):
+        table = None
+    return {
+        "policy": INDEPENDENT_POLICY if cfg.get("independent_v1") is True else "UNREADABLE",
+        "stage": table.get("stage") if isinstance(table, Mapping) else "UNREADABLE",
+        "maker_only": True,
+        "clip": usd(add) if add == seed and WW.open_qty_strict(env) else "UNREADABLE",
+        "late_clip": usd(min(add, IF.IND_LATE_CLIP)) if isinstance(add, D) else "UNREADABLE",
+        "late_clip_from_s": int(IF.IND_LATE_CLIP_FROM_S),
+        "max_imbalance_shares": usd(cfg.get("max_imbalance_shares")),
+        "modeled_downside_usd": usd(cfg.get("seed_downside_usd")),
+        "retain_frac": usd(cfg.get("retain_frac")),
+        "swing": usd(cfg.get("swing")),
+        "last_new_risk_s": sec(cfg.get("last_add_s"), cfg.get("late_from_s"),
+                               cfg.get("seed_until_s")),
+        "stop_s": sec(cfg.get("complete_until_s")),
+        "risk_sends_per_window": cap if cap is not None else "UNREADABLE",
+        "total_sends_per_window": (cap + CYCLE_REDUCING_SEND_BUDGET
+                                   if cap is not None else "UNREADABLE"),
+        "presend_aborts_per_class_per_window": WINDOW_ABORT_LIMIT}
+
+
+def independent_grant_fault(env: Mapping[str, str], cfg: Mapping[str, Any],
+                            require: bool = False) -> Optional[str]:
+    """ARMING ONLY. None, or why the grant documents and the configuration
+    do not state the same independent-accumulation mode.
+
+    With `independent_v1` selected: the effective parameters must equal
+    INDEPENDENT_BOUNDS exactly (a looser value is refused here, not merely
+    clamped by the planner), and both grant documents must carry exactly
+    that under INDEPENDENT_FIELD. Without it: a document that carries the
+    field, or the independent stage table, is refused -- an approval of
+    this mode never runs another decider.
+
+    THE PIN IS REQUIRED WHENEVER THE MODE IS SELECTED UNDER A STAGE TABLE,
+    whatever stage it names: a legacy inventory-first approval (stage 0.5x3,
+    documents silent on this mode) does not arm INDEPENDENT_V1 because the
+    seed parameters and an opening quantity were changed on the service.
+    The seed parameters themselves must carry exactly INDEPENDENT_SEED_KEYS.
+
+    `require` (the package tool): refused as well with no stage table at
+    all. At the lane's own arming that ONE combination -- the mode selected,
+    NO stage table configured, the field in no document -- is left as it
+    was (None, bounded by the planner's fixed clamps and the module's own
+    ceilings): the owner-supplied tests/test_l5_btc5m_independent.py::
+    test_session arms exactly such a set. Every set the package tool emits
+    carries a stage table."""
+    docs = {}
+    for key in FIRST_CHECK_DOCS:
+        try:
+            docs[key] = json.loads(env.get(key) or "null")
+        except (ValueError, TypeError):
+            docs[key] = None
+    try:
+        table = json.loads(env.get("L5_BTC5M_STAGE_LIMITS") or "null")
+    except (ValueError, TypeError):
+        table = None
+    staged = isinstance(table, Mapping) and table.get("stage") == INDEPENDENT_STAGE
+    stated = any(isinstance(d, Mapping) and INDEPENDENT_FIELD in d
+                 for d in docs.values())
+    if cfg.get("independent_v1") is not True:
+        if staged or stated:
+            return "INDEPENDENT_GRANT_WITHOUT_MODE"
+        return None
+    if not (stated or require) and not str(
+            env.get("L5_BTC5M_STAGE_LIMITS") or "").strip():
+        return None
+    try:
+        _seed = json.loads(env.get("L5_BTC5M_WINWIN_SEED_PARAMS") or "null")
+    except (ValueError, TypeError):
+        _seed = None
+    if not isinstance(_seed, dict) or set(_seed) != INDEPENDENT_SEED_KEYS:
+        _odd = sorted(set(_seed) ^ INDEPENDENT_SEED_KEYS) if isinstance(
+            _seed, dict) else ["UNREADABLE"]
+        return "INDEPENDENT_PARAMS_NOT_PINNED:seed_key:" + str(_odd[0])
+    if _seed.get("phased") != 2 or isinstance(_seed.get("phased"), bool):
+        return "INDEPENDENT_PARAMS_NOT_PINNED:seed_key:phased"
+    eff = independent_effective(env, cfg)
+    for k, v in INDEPENDENT_BOUNDS.items():
+        if type(eff.get(k)) is not type(v) or eff.get(k) != v:
+            return "INDEPENDENT_PARAMS_NOT_PINNED:" + k
+    for key in FIRST_CHECK_DOCS:
+        got = docs[key].get(INDEPENDENT_FIELD) if isinstance(docs[key], Mapping) else None
+        if (not isinstance(got, dict) or set(got) != set(INDEPENDENT_BOUNDS)
+                or any(type(got[k]) is not type(v) or got[k] != v
+                       for k, v in INDEPENDENT_BOUNDS.items())):
+            return "INDEPENDENT_GRANT_NOT_PINNED:" + key
+    return None
+
+
 def inventory_first_fault(env: Optional[Mapping[str, str]] = None,
                           arming: bool = False) -> Optional[str]:
     """None, or the named reason this configuration may not run (or be
@@ -4639,6 +4830,9 @@ def inventory_first_fault(env: Optional[Mapping[str, str]] = None,
                 isinstance(doc.get("scope"), Mapping)
                 and doc["scope"].get("taker_allowed") is True):
             return bad + "TAKER_ALLOWED_IN_ENVELOPE"
+        _ig = independent_grant_fault(env, cfg)
+        if _ig is not None:
+            return bad + _ig
     return None
 
 
@@ -7083,6 +7277,13 @@ class Btc5mExecutor:
                 out = False
         return out
 
+    def _independent_reducing(self, market: str, side: str, qty: Any) -> bool:
+        """INDEPENDENT V1 ONLY: the class an order is counted under for the
+        per-class bound on attempts given up before the POST. Exactly the
+        quantity-aware `_cap_exempt` verdict (a buy of the light side no
+        larger than the unmatched quantity); anything else is new risk."""
+        return bool(self._cap_exempt(market, side, qty))
+
     def _reduces_exposure(self, market: str, side: str, qty: Any) -> bool:
         """True when this order buys the side we are NOT already long.
 
@@ -8340,16 +8541,29 @@ class Btc5mExecutor:
                 if self.params.entry_mode == C.STRADDLE else CLIP_MAX_USD)
             if _cur:
                 return refuse(_cur)
-        _independent_sent = _independent_stop = None
+        _independent_sent = _independent_stop = _independent_class = None
         if inventory_first_on():
             from src import l5_btc5m_winwin_seed as _seed
             _cfg = _seed.config()
             if isinstance(_cfg, dict) and _cfg.get("independent_v1"):
-                _independent_sent = cycle_window_counts(self._ledger["orders"], market)["sent"]
+                _ind_cn = cycle_window_counts(self._ledger["orders"], market)
+                _independent_sent = _ind_cn["sent"]
                 _limit = inventory_first_window_cap(os.environ)
                 if not _limit or _independent_sent >= _limit + CYCLE_REDUCING_SEND_BUDGET:
                     return refuse("WINDOW_ORDER_CAP", sent=_independent_sent, cap=_limit)
                 _independent_stop = 270
+                #: THE GAP-REDUCING CLASS HAS ITS OWN ATTEMPT BOUND. An order
+                #: given up before the POST spends no send; without this a
+                #: cover whose pre-send read keeps differing is attempted on
+                #: every step. Counted from the durable rows (the class is
+                #: written on the row), so a restart does not reset it.
+                _ind_cx = self._independent_reducing(market, side, qty)
+                if _ind_cx and _ind_cn["aborted_reducing"] >= WINDOW_ABORT_LIMIT:
+                    return refuse("WINDOW_PRESEND_ABORT_CAP",
+                                  aborted=_ind_cn["aborted_reducing"],
+                                  cap=WINDOW_ABORT_LIMIT, reducing=True)
+                _independent_class = {
+                    CYCLE_CLASS_KEY: CYCLE_REDUCE if _ind_cx else CYCLE_RISK}
         _cyc = None
         if os.getenv(POSITION_CYCLE_ENV) == "ON":
             # Per-class budgets of this profile, from the durable rows.
@@ -8828,6 +9042,10 @@ class Btc5mExecutor:
         if _cyc is not None:
             #: position cycle only: the class this order was admitted under
             self._ledger["orders"][coid].update(_cyc)
+        elif _independent_class is not None:
+            #: independent accumulation v1: the same durable class marker,
+            #: read back only by `cycle_window_counts` for the attempt bound
+            self._ledger["orders"][coid].update(_independent_class)
         if open_sibling_resync_on():
             #: the book this order was priced on (exec correction #2 only)
             _pb = getattr(self, "_step_book", None)
@@ -14259,6 +14477,33 @@ class Btc5mExecutor:
                     cfg = dict(cfg, add_qty=_oq, seed_qty=_oq)
                 _fps, _fpo, _frt = self._inventory_first_fees(
                     st_["cfg"]["maker_fee_per_share"])
+                _ind_kw: Dict[str, Any] = {}
+                _ind_hold = None
+                if cfg.get("independent_v1"):
+                    #: INDEPENDENT V1 ONLY. What the one resting order has
+                    #: already filled (its remainder is the same rung), and
+                    #: how many risk-adding sends the window still admits.
+                    _ind_sent = cycle_window_counts(
+                        self._ledger["orders"], market)["sent"]
+                    _ind_kw["risk_sends_left"] = max(0, (
+                        inventory_first_window_cap(os.environ) or 0) - _ind_sent)
+                    if _if_rest is not None:
+                        _fq0 = _dec(mine[0][1].get("filled_qty")) or ZERO
+                        if _fq0 > ZERO:
+                            _own0 = [f_ for f_ in st_["fills"]
+                                     if f_[0] == _if_rest[0]]
+                            #: rows are in creation order and one order rests
+                            #: at a time: its fill row is the last of its side
+                            _ind_kw["resting_filled"] = (
+                                (_own0[-1][1], _own0[-1][2])
+                                if _own0 and _own0[-1][1] == _fq0
+                                else (_fq0, None))
+                    _ind_hold = independent_new_risk_hold(
+                        self._ledger["orders"], market)
+                    #: the planner is TOLD about the hold, so it forms no
+                    #: risk-adding candidate and a resting cover is not given
+                    #: up for an add this step would then withhold
+                    _ind_kw["new_risk_hold"] = _ind_hold
                 #: the book is the step's FRESH one or nothing (B1)
                 prop, ptr = IF.propose(
                     qty=st_["qty"], cost=st_["cost"], pending=_pend,
@@ -14268,7 +14513,26 @@ class Btc5mExecutor:
                     observed_peak=st_.get("ww_observed_peak", ZERO),
                     fee_per_share=_fps, fee_per_order=_fpo, fee_rate=_frt,
                     lot_ceiling=None if _lot in (None, WW.INVALID) else _lot,
-                    strict_open=WW.open_qty_strict(), resting=_if_rest)
+                    strict_open=WW.open_qty_strict(), resting=_if_rest,
+                    **_ind_kw)
+                if (cfg.get("independent_v1") and prop is not None
+                        and _ind_hold is not None
+                        and prop["kind"] != IF.IMPROVE):
+                    #: no NEW risk (and no risk-adding order kept resting)
+                    #: while a filled maker order of this market has no
+                    #: commission stated by the venue; a buy of the light
+                    #: side is still judged as before
+                    prop = None
+                    ptr["why"] = _ind_hold
+                    ptr.pop("kept", None)
+                    if "resting" in ptr and ptr.get("resting_kind") != IF.IMPROVE:
+                        ptr["resting"] = _ind_hold
+                if (cfg.get("independent_v1") and prop is None
+                        and _ind_hold is not None
+                        and ptr.get("why") == "NO_BOUNDED_OPPORTUNITY"
+                        and _ind_hold in (ptr.get("skipped") or {}).values()):
+                    #: the hold is what stopped the step: named as before
+                    ptr["why"] = _ind_hold
                 if cfg.get("independent_v1") and prop is not None:
                     sent = cycle_window_counts(self._ledger["orders"], market)["sent"]
                     budget = inventory_first_window_cap(os.environ) or 0

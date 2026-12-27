@@ -866,6 +866,14 @@ def inventory_first_failures(arm: dict) -> list:
     if not D(str(cfg.get("retain_frac", "0"))) >= D("0.5"):
         bad.append(("inventory_first", "L5_BTC5M_WINWIN_SEED_PARAMS",
                     "RETENTION_BELOW_HALF"))
+    if cfg.get("independent_v1") is not None:
+        # the package states the mode with its stage and both pins, or nothing
+        from src import l5_btc5m_winwin_seed as _WW
+        _cfg = _WW.config(arm)
+        _ig = ("SEED_PARAMS_INVALID" if not isinstance(_cfg, dict)
+               else X.independent_grant_fault(arm, _cfg, require=True))
+        if _ig is not None:
+            bad.append(("inventory_first", X.INDEPENDENT_FIELD, _ig))
     if arm.get("L5_BTC5M_ACCUMULATION") != "ALL":
         bad.append(("inventory_first", "L5_BTC5M_ACCUMULATION", "NOT_ON"))
     return bad
@@ -1029,6 +1037,97 @@ def first_check_retirement(package, current, *, reconciled, provenance=None):
             raise ValueError("FIRST_CHECK_FOREIGN_DOCUMENT:" + key)
         if named is not None and named != own["campaign_id"]:
             raise ValueError("FIRST_CHECK_FOREIGN_DOCUMENT:" + key)
+    return {key: "" for key in retire}
+
+
+INDEPENDENT_OWNERSHIP_SCHEMA = "l5-btc5m-independent-ownership/1"
+#: what an INDEPENDENT ACCUMULATION V1 package sets that its retirement
+#: blanks: every authorizing document, the mode's selectors and parameters,
+#: its quantities, its send cap and its stage table. NOT blanked, on
+#: purpose: the dollar limits (L5_BTC5M_STRADDLE_MAX_*, SIZE_ALL_LIMITS),
+#: the expiry settings and the pre-send re-read -- each only restricts, and
+#: a blank there would mean a module default that is no tighter.
+INDEPENDENT_RETIRE_KEYS = (
+    *STAGE.AUTHORIZING_DOCS, PROBE.ACCUMULATION_DOC_SHA256_ENV,
+    "L5_BTC5M_CAMPAIGN", "L5_BTC5M_ACCUMULATION", X.INVENTORY_FIRST_ENV,
+    "L5_BTC5M_WINWIN_SEED", "L5_BTC5M_WINWIN_SEED_PARAMS",
+    "L5_BTC5M_OPEN_QTY", "L5_BTC5M_OPEN_QTY_STRICT",
+    X.WINDOW_ORDER_CAP_ENV, STAGE.ENV)
+
+
+def independent_ownership_record(campaign_id, arm) -> dict:
+    """What THIS independent-accumulation package set, written at build
+    time: its campaign id and the digest of every setting its retirement
+    may later blank. Keep it with the record of what was applied to the
+    service: `independent_retirement` needs it back."""
+    body = {"schema": INDEPENDENT_OWNERSHIP_SCHEMA, "campaign_id": str(campaign_id),
+            "keys": {k: _digest(arm[k]) for k in INDEPENDENT_RETIRE_KEYS if arm.get(k)}}
+    return dict(body, sha256=_digest(json.dumps(body, sort_keys=True, separators=(",", ":"))))
+
+
+def independent_retirement(package, current, *, reconciled, provenance=None):
+    """Offline retirement delta of an INDEPENDENT ACCUMULATION V1 package,
+    AFTER the static disarm (`closeout_set`) and reconciliation. `current`
+    is a fresh readback of the service's own settings. Reads and writes no
+    service; returns the settings to blank, or raises and returns nothing.
+
+    OWNERSHIP, as for `first_check_retirement`: equal values are never
+    enough. A setting is blanked only when `provenance` -- the ownership
+    record kept when this package was applied -- is this package's own
+    record and the current value still has that digest. One setting that
+    fails refuses the whole retirement; nothing is blanked in part, so the
+    service is never left with a selector on and its parameters gone."""
+    if reconciled is not True or any(current.get(k) != v for k, v in CLOSEOUT_VARS.items()):
+        raise ValueError("INDEPENDENT_DISARM_AND_RECONCILE")
+    _require_btc5m_scope(current)
+    arm = package.get("arm_set") if isinstance(package, dict) else None
+    from src import l5_btc5m_winwin_seed as _WW
+    _cfg = _WW.config(arm) if isinstance(arm, dict) else None
+    if (not isinstance(arm, dict)
+            or current.get("RAILWAY_SERVICE_NAME") != "l5-btc5m-live"
+            or package.get("validation") != {"ok": True, "failures": []}
+            or arm.get(X.INVENTORY_FIRST_ENV) != "ON"
+            or not isinstance(_cfg, dict) or _cfg.get("independent_v1") is not True
+            or X.inventory_first_fault(arm, arming=True)):
+        raise ValueError("INDEPENDENT_SCOPE")
+    try:
+        envelope = json.loads(arm["L5_PERSISTENT_ENVELOPE"])
+        grant = json.loads(arm["L5_CAMPAIGN_APPROVAL_BTC5M"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("INDEPENDENT_SCOPE")
+    if (envelope.get("series") != [SERIES] or grant.get("series") != SERIES
+            or not envelope.get("deployment") or not grant.get("release_sha")
+            or current.get("L5_DEPLOYMENT_ID") != envelope["deployment"]
+            or current.get("RAILWAY_GIT_COMMIT_SHA") != grant["release_sha"]):
+        raise ValueError("INDEPENDENT_IDENTITY")
+    retire = tuple(k for k in INDEPENDENT_RETIRE_KEYS if arm.get(k))
+    for key in retire:
+        if current.get(key) != arm[key]:
+            raise ValueError("INDEPENDENT_GRANT_CONFLICT:" + key)
+    own = package.get("ownership")
+    if (not isinstance(own, dict) or not package.get("campaign_id")
+            or own != independent_ownership_record(package["campaign_id"], arm)
+            or set(own["keys"]) != set(retire)):
+        raise ValueError("INDEPENDENT_OWNERSHIP_RECORD")
+    if not isinstance(provenance, dict) or not isinstance(provenance.get("keys"), dict):
+        raise ValueError("INDEPENDENT_PROVENANCE_REQUIRED")
+    # Every check before any key is returned: no partial retirement.
+    for key in retire:
+        if (provenance.get("schema") != INDEPENDENT_OWNERSHIP_SCHEMA
+                or provenance.get("campaign_id") != own["campaign_id"]
+                or provenance["keys"].get(key) != own["keys"][key]
+                or _digest(current[key]) != own["keys"][key]):
+            raise ValueError("INDEPENDENT_NOT_OWNER:" + key)
+    if provenance != own:
+        raise ValueError("INDEPENDENT_NOT_OWNER:RECORD")
+    for key in STAGE.AUTHORIZING_DOCS:
+        # A document that names a campaign must name this one.
+        try:
+            named = json.loads(current[key]).get("campaign_id")
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise ValueError("INDEPENDENT_FOREIGN_DOCUMENT:" + key)
+        if named is not None and named != own["campaign_id"]:
+            raise ValueError("INDEPENDENT_FOREIGN_DOCUMENT:" + key)
     return {key: "" for key in retire}
 
 
@@ -1840,12 +1939,86 @@ def stage_failures(pkg: dict, *, complete=False) -> list:
     return bad
 
 
-def approval_summary(pkg: dict, *, position_cycle=False) -> list:
+def independent_summary(pkg: dict) -> list:
+    """The owner-facing lines of the INDEPENDENT ACCUMULATION V1 package:
+    the pinned parameters and the unchanged hard limits. Arithmetic of the
+    stage table and X.INDEPENDENT_BOUNDS only; no forecast, no fill rate,
+    no venue evidence."""
+    st, b = STAGE_TABLE, X.INDEPENDENT_BOUNDS
+    n = int(st["windows"])
+    down = D(b["modeled_downside_usd"])
+    _ws = json.loads(pkg["L5_CAMPAIGN_APPROVAL_BTC5M"]).get("window_starts") or []
+    return [
+        "INDEPENDENT ACCUMULATION V1, stage %s: maker-only, %s windows (each window one BTC5m market)"
+        % (st["stage"], st["windows"]),
+        "NOT APPROVED, NOT ARMED: engineering package for owner review; every value below needs the "
+        "owner's approval in their own words for an exact SHA.",
+        "Strategy: no opening pair and no taker. ONE post-only bid at a time, one tick under that "
+        "side's best bid, on UP or DOWN independently; a pair forms only if the market fills both.",
+        "  clip %s contracts (%s from %s s); at most %s contracts one-sided (share imbalance)"
+        % (b["clip"], b["late_clip"], b["late_clip_from_s"], b["max_imbalance_shares"]),
+        "  same-side add only %s or more below the last fill and the average; opening only on the "
+        "side that is not the dearer one, while both sides can be quoted" % b["swing"],
+        "  modeled downside per window: %s USD (worst settlement over what is held and the one order "
+        "outstanding, commission stated by the venue included); whole campaign %s USD"
+        % (b["modeled_downside_usd"], down * n),
+        "  after a positive worst case is held: every later order keeps at least %s of the best one"
+        % b["retain_frac"],
+        "  sends per window: new risk only while fewer than %s orders were sent; at most %s of any kind "
+        "(the rest only reduce the unmatched quantity)"
+        % (b["risk_sends_per_window"], b["total_sends_per_window"]),
+        "  attempts given up before the order is posted (nothing at the venue): at most %s per window "
+        "for orders that add risk and %s for orders that reduce the unmatched quantity; at most %s "
+        "order records per window in all"
+        % (b["presend_aborts_per_class_per_window"], b["presend_aborts_per_class_per_window"],
+           b["total_sends_per_window"] + 2 * b["presend_aborts_per_class_per_window"]),
+        "  time: no order that adds risk from %s s; nothing sent from %s s; hard expiry unchanged"
+        % (b["last_new_risk_s"], b["stop_s"]),
+        "  no new risk while a filled order of the window has no commission stated by the venue "
+        "(a stated 0 is expected; the modeled downside EXCLUDES a commission not yet stated: a first "
+        "or larger commission on an order filled at the bound takes that window below %s USD by that "
+        "amount; the window-loss limit below still applies)" % b["modeled_downside_usd"],
+        "  book: this market's own complete two-sided frame within %s s, stream connected, no gap "
+        "suspected, on every decision and on the read made just before each send"
+        % X.CYCLE_BOOK_MAX_MARKET_AGE_S,
+        "Hard limits, UNCHANGED (the SAME table is in L5_BTC5M_STAGE_LIMITS and in every document's "
+        "size_stage_limits):",
+        "  gross exposure (envelope aggregate = per market = approval total): %s USD" % st["exposure_usd"],
+        "  per side (L5_BTC5M_STRADDLE_MAX_SIDE_USD, module side_usd):       %s USD" % st["side_usd"],
+        "  unmatched (lane + SIZE_ALL_LIMITS):                              %s USD" % st["unmatched_usd"],
+        "  window loss (document, lane, SIZE_ALL_LIMITS):                   %s USD" % st["window_loss_usd"],
+        "  campaign loss (document + loss halt):                            %s USD" % st["campaign_loss_usd"],
+        "  daily loss (envelope + approval) = campaign loss + exposure:     %s USD" % st["daily_loss_usd"],
+        "Taker: NONE. Envelope taker_allowed=%s; every order post-only; no IOC, no crossing price, "
+        "no forced recovery." % json.loads(pkg["L5_PERSISTENT_ENVELOPE"])["taker_allowed"],
+        "Pinned: the mode and the values above are stated under %s in the envelope and the campaign "
+        "approval; arming is refused on any difference in them, and on any seed parameter other than "
+        "the ones this package writes." % X.INDEPENDENT_FIELD,
+        "Retirement: the close-out set only disarms (it is safe on any service). After disarm and "
+        "reconciliation, independent_retirement blanks what this package set -- every authorizing "
+        "document, the mode's selectors, parameters, quantities, send cap and stage table -- only with "
+        "this package's ownership record and a fresh matching readback, all of it or nothing. Dollar "
+        "limits and expiry settings are left in place.",
+        "  L5_ACCOUNT_MAX_EXPOSURE_USD and the shared reservation must cover %s USD across all lanes"
+        % st["exposure_usd"],
+        "NOT EVIDENCED: fill rate and queue position of a bid one tick under the bid, adverse "
+        "selection, the venue's maker commission at this size, and any positive expectation. The "
+        "offline scenarios are SCRIPTED SIMULATION; a one-way market ends one-sided at a loss inside "
+        "the modeled downside.",
+        "Windows (exactly these, no other): %s; campaign ends %s"
+        % (", ".join(_ws), pkg.get(HX.HARD_EXPIRY_ENV)),
+        "Overlap: " + OVERLAP_NOTE,
+    ]
+
+
+def approval_summary(pkg: dict, *, position_cycle=False, independent=False) -> list:
     """Human-readable lines the owner approves against (arithmetic of the
     stage table and the lane's own fee function; no forecast, no venue
     evidence). Empty without a stage."""
     if STAGE_TABLE is None:
         return []
+    if independent:
+        return independent_summary(pkg)
     from src import l5_btc5m_taker_open as TO
     st = STAGE_TABLE
     q = D(st["contracts"])
@@ -2217,6 +2390,12 @@ def main(argv=None) -> int:
         if _ifc:
             raise SystemExit(INVENTORY_FIRST_REFUSAL + ":" + ",".join(_ifc))
         a.orders_per_window = inventory_first_order_cap(a.orders_per_window)
+        if a.independent_v1 and a.orders_per_window != str(
+                X.INDEPENDENT_BOUNDS["risk_sends_per_window"]):
+            raise SystemExit("%s:--orders-per-window must be %d with --independent-v1 "
+                             "(the mode is pinned with that value)"
+                             % (INVENTORY_FIRST_REFUSAL,
+                                X.INDEPENDENT_BOUNDS["risk_sends_per_window"]))
     set_stage(a.stage, a.windows, taker_allowance=not (
         a.inventory_first or (a.position_cycle and a.maker_only)))
     if a.two_sided_open and a.winwin_phased != "2":
@@ -2343,6 +2522,14 @@ def main(argv=None) -> int:
             # runners read CA.APPROVAL_ENV for their ceremony and orders.
             # One approval, including the same nonce, under both names.
             pkg[CA.APPROVAL_ENV] = pkg["L5_CAMPAIGN_APPROVAL_BTC5M"]
+    if a.independent_v1:
+        # The mode and its exact parameters, pinned in BOTH grant documents:
+        # the approval is of INDEPENDENT_V1 with these values and of nothing
+        # else (X.independent_grant_fault refuses any difference at arming).
+        for key in X.FIRST_CHECK_DOCS:
+            grant = json.loads(pkg[key])
+            grant[X.INDEPENDENT_FIELD] = dict(X.INDEPENDENT_BOUNDS)
+            pkg[key] = json.dumps(grant, separators=(",", ":"))
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
                    selective_taker=a.selective_taker,
@@ -2378,6 +2565,13 @@ def main(argv=None) -> int:
     if a.cycle_winwin_reentry is not None:
         # Otherwise a later package without the rule is refused on its bounds.
         closeout[X.CYCLE_REENTRY_ENV] = ""
+    #: INDEPENDENT ACCUMULATION V1: the close-out set stays the static disarm
+    #: (it is applied without any readback, so it must be safe on a service
+    #: whose documents belong to another campaign). What this package set is
+    #: retired afterwards by `independent_retirement`, which checks ownership
+    #: and blanks all of it or nothing.
+    _own_rec = (independent_ownership_record(a.campaign_id, _arm)
+                if a.independent_v1 else None)
     out_doc = {
         "campaign_id": a.campaign_id, "t0_utc": _z(t0), "windows": a.windows,
         **({"window_starts_utc": [_z(t) for t in listed],
@@ -2390,8 +2584,19 @@ def main(argv=None) -> int:
                         "note": OVERLAP_NOTE}}
            if small_stage_selected() else {}),
         **({"stage": STAGE_TABLE, "approval_summary": approval_summary(
-            pkg, position_cycle=a.position_cycle)}
+            pkg, position_cycle=a.position_cycle,
+            **({"independent": True} if a.independent_v1 else {}))}
            if STAGE_TABLE is not None else {}),
+        **({"independent_accumulation": {
+            "pinned_in": list(X.FIRST_CHECK_DOCS), "field": X.INDEPENDENT_FIELD,
+            "bounds": dict(X.INDEPENDENT_BOUNDS),
+            "retirement": {
+                "function": "scripts.l5_btc5m_arming_package.independent_retirement",
+                "blanks": [k for k in INDEPENDENT_RETIRE_KEYS if _arm.get(k)],
+                "left_in_place": "dollar limits, expiry settings and the pre-send re-read "
+                                 "(each only restricts)"}},
+            "ownership": _own_rec}
+           if a.independent_v1 else {}),
         "hard_expiry_utc": pkg[HX.HARD_EXPIRY_ENV],
         "hard_expiry_source": ("OWNER (--hard-expiry)" if a.hard_expiry
                                else "DERIVED FROM T0 -- NOT OWNER-CONFIRMED; "

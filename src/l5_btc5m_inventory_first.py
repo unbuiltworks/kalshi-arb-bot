@@ -132,7 +132,8 @@ def _admit(kind, s, q, px, *, qty, cost, floor, threshold, lim, cap,
 def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg,
             cap_usd, limits, observed_peak=ZERO, fee_per_share=ZERO,
             fee_per_order=ZERO, fee_rate=ZERO, lot_ceiling=None,
-            strict_open=False, resting=None):
+            strict_open=False, resting=None, resting_filled=None,
+            risk_sends_left=None, new_risk_hold=None):
     """Return at most one post-only BUY; wait while another order is pending.
 
     Once positive, retain half (or the configured stricter fraction) of the
@@ -192,7 +193,9 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg,
     if cfg.get("independent_v1"):
         return independent(qty=qty, cost=cost, fills=fills, book=book, t=t, cfg=cfg,
                            cap=cap, fees=fees, ceiling=ceiling, limits=limits, lim=lim,
-                           floor=floor, threshold=threshold, resting=resting, tr=tr, strict=strict_open)
+                           floor=floor, threshold=threshold, resting=resting, tr=tr, strict=strict_open,
+                           resting_filled=resting_filled, risk_sends_left=risk_sends_left,
+                           new_risk_hold=new_risk_hold)
     common = dict(qty=qty, cost=cost, floor=floor, threshold=threshold,
                   lim=lim, cap=cap, limits=limits, late=late, ceiling=ceiling,
                   swing=cfg["swing"], fees=fees)
@@ -279,96 +282,285 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg,
     return order, dict(tr, **details, why="OK")
 
 
+#: INDEPENDENT V1: the fixed bounds of the mode. A configured value can only
+#: tighten them (`independent` takes the stricter of the two everywhere).
+IND_DOWNSIDE_USD = D(".10")
+IND_MAX_IMBALANCE = D(".20")
+IND_CLIP = D(".10")
+IND_LATE_CLIP = D(".05")
+IND_LATE_CLIP_FROM_S = D(240)
+IND_LAST_ADD_S = D(260)
+IND_STOP_S = D(270)
+IND_SWING_MIN = D(".05")
+#: a resting risk-adding order the market has left by more than the swing is
+#: re-quoted only while at least this many risk-adding sends remain
+IND_REQUOTE_MIN_SENDS_LEFT = 3
+
+
 def independent(*, qty, cost, fills, book, t, cfg, cap, fees, ceiling,
-                limits, lim, floor, threshold, resting, tr, strict):
-    """One outstanding maker bid. Re-evaluate both directions after every fill.
-    No pair identity. Prices and sizes are Decimal. Never credit future fills.
+                limits, lim, floor, threshold, resting, tr, strict,
+                resting_filled=None, risk_sends_left=None,
+                new_risk_hold=None):
+    """One outstanding maker bid, one tick under the bid. Re-evaluate both
+    directions after every fill. No pair identity. Prices and sizes are
+    Decimal. Never credit future fills.
+
+    `resting` (side, remaining, price) is this policy's own order at the
+    venue; `resting_filled` (quantity, all-in cost) what that same order has
+    already filled (its row is then the last fill row of its side).
+    `risk_sends_left` is how many more risk-adding sends the window cap
+    still admits (None: unknown, no rule here; the executor still refuses).
+    `new_risk_hold` (None, or a reason such as FEE_UNSTATED): the executor
+    withholds every risk-adding order this step. Nothing risk-adding is
+    proposed or kept resting, and a resting buy of the light side is not
+    given up for an add that would not be sent.
+
+    THE RESTING ORDER IS JUDGED ON ITS OWN TERMS (its side, remainder and
+    its own price) against every rule a new order of its kind must pass
+    NOW, on the current inventory. Admitted, it is not given up to follow a
+    one-tick move of the bid:
+      * a resting buy of the light side (IMPROVE) is returned to the
+        executor's existing complement re-price rules (stable quote, band,
+        count); when no complement is admitted at the quote wanted now it
+        is kept as it is unless an add is admitted, which takes the slot;
+      * a resting risk-adding order is kept while its price is not above
+        this side's best bid (it may itself be that bid) and not more than
+        the ladder swing below the quote wanted now;
+        it is given up only for a buy of the light side, or outside that
+        band while at least IND_REQUOTE_MIN_SENDS_LEFT risk-adding sends
+        remain (one re-quote of the first order; the rest are kept).
+    The unfilled remainder of a partly filled order is the SAME RUNG: the
+    ladder step and the discount are judged against the fills before its
+    own. Every money rule uses the inventory actually held.
     """
     tr.update(policy="INDEPENDENT_V1")
-    if t >= D(270) or ceiling is None:
+    if t >= IND_STOP_S or ceiling is None:
         return None, dict(tr, why="CUTOFF_OR_CEILING")
     if (any(s not in WW.SIDES or q <= 0 or c < 0 for s, q, c in fills)
             or any(sum(q for s, q, c in fills if s == side) != qty[side]
                    or sum(c for s, q, c in fills if s == side) != cost[side]
                    for side in WW.SIDES)):
         return None, dict(tr, why="LEDGER_MISMATCH")
-    threshold = max(threshold, -D(".10"))
-    late = t >= min(cfg["last_add_s"], cfg["late_from_s"], D(260))
+    threshold = max(threshold, -IND_DOWNSIDE_USD)
+    late = t >= min(cfg["last_add_s"], cfg["late_from_s"], IND_LAST_ADD_S)
     tr.update(threshold=str(threshold), phase="LATE" if late else "EARLY")
     if floor < threshold:
         return None, dict(tr, why="FLOOR_ALREADY_BREACHED")
     minimum = WW.venue_min_qty(cfg, book)
     quotes = {s: WW.bid_of(s, book) - Q for s in WW.SIDES}
+    swing = max(cfg["swing"], IND_SWING_MIN)
+    max_imb = min(cfg["max_imbalance_shares"], IND_MAX_IMBALANCE)
+    phase_clip = IND_LATE_CLIP if t >= IND_LATE_CLIP_FROM_S else IND_CLIP
+    common = dict(qty=qty, cost=cost, floor=floor, threshold=threshold,
+                  lim=lim, cap=cap, limits=limits, ceiling=ceiling,
+                  swing=swing, fees=fees)
+
+    def other_of(side):
+        return WW.DOWN if side == WW.UP else WW.UP
+
+    def net(q, c):
+        # The price of a fill row, never above what was paid: its all-in
+        # cost less the commission reserved for that quantity. A dust fill
+        # carrying a flat commission must not lift the ladder reference.
+        return max(ZERO, c - order_fee(q, *fees)) / q
+
+    def rung(side, px, rows, heavier):
+        """A non-improving buy against the prior fills `rows` of its side."""
+        mine = [(q, c) for s, q, c in rows if s == side]
+        if not mine:
+            return None
+        if heavier and px > net(*mine[-1]) - swing:
+            return "LADDER_STEP"
+        if px > sum(net(q, c) * q for q, c in mine) / sum(
+                q for q, _ in mine) - swing:
+            return "NOT_DISCOUNTED"
+        return None
+
+    def package(side, q, px, kind):
+        fee = order_fee(q, *fees)
+        leg = (side, q, px, fee)
+        after = WW.all_fill(qty, cost, [leg])
+        reserved = min(min(WW.reserved(qty, cost, [leg]).values()),
+                       least_fill_payoff(*leg, qty, cost))
+        return (dict(side=side, price=px, qty=q, kind=kind,
+                     state="INVENTORY_FIRST", post_only=True),
+                dict(reserved_floor=str(reserved), reserved_fee=str(fee),
+                     if_filled={s: str(v) for s, v in after.items()}), after)
+
+    def cover_room(side, q, px, gap):
+        # Leave cash for the incremental complement even if the posted
+        # maker never gets filled on the opposite side.
+        need = q - gap
+        room = cap - sum(cost.values()) - q * px - order_fee(q, *fees)
+        return room >= need + order_fee(need, *fees)
+
+    def resting_verdict():
+        side, q, px = resting
+        if side not in WW.SIDES or not isinstance(q, D) or not isinstance(px, D):
+            return "UNREADABLE", None
+        other = other_of(side)
+        gap = qty[other] - qty[side]
+        own_q, own_c = resting_filled or (ZERO, ZERO)
+        rows = list(fills)
+        if own_q > ZERO:
+            idx = next((i for i in range(len(rows) - 1, -1, -1)
+                        if rows[i][0] == side), None)
+            if idx is None or rows[idx] != (side, own_q, own_c):
+                return "OWN_FILL_UNMATCHED", None
+            del rows[idx]
+        if gap > ZERO:
+            fee = order_fee(q, *fees)
+            why = _admit(IMPROVE, side, q, px, late=True, **common)
+            if why is None and least_fill_payoff(side, q, px, fee, qty, cost) < floor:
+                why = "PARTIAL_FEE"
+            return why, IMPROVE
+        base_side = qty[side] - own_q
+        kind = START if not (base_side > ZERO or qty[other] > ZERO) else ACCUMULATE
+        if new_risk_hold is not None:
+            return str(new_risk_hold), kind
+        if late:
+            return "LATE", kind
+        if q > phase_clip:
+            return "PHASE_SIZE", kind
+        if q > max_imb + gap:
+            return "IMBALANCE", kind
+        if kind == START and any(v < Q for v in quotes.values()):
+            return "START_BAND", kind
+        # the money rules, on what is held now (START: no discount test here)
+        why = _admit(START, side, q, px, late=False, **common)
+        if why is None and base_side > ZERO:
+            base_cost = cost[side] - own_c
+            if px + order_fee(q, *fees) / q > base_cost / base_side - swing:
+                why = "NOT_DISCOUNTED"
+            else:
+                why = rung(side, px, rows, qty[other] - base_side < ZERO)
+        if why is None and not cover_room(side, q, px, gap):
+            why = "COVER_ROOM"
+        return why, kind
+
     candidates, skipped = [], {}
-    if resting is not None:
-        tr["resting"] = "REASSESS"
+
+    def skip(side, why):
+        # the reason at the LARGEST size refused is the one that mattered
+        skipped.setdefault(side, why)
+
     for side in WW.SIDES:
-        other = WW.DOWN if side == WW.UP else WW.UP
+        other = other_of(side)
         gap = qty[other] - qty[side]
         px = quotes[side]
         improving = gap > ZERO
         kind = IMPROVE if improving else (START if not any(qty.values()) else ACCUMULATE)
         if px < Q or (not improving and (late or (kind == START and t >= cfg["seed_until_s"]))):
-            skipped[side] = "TIME_OR_PRICE"
+            skip(side, "TIME_OR_PRICE")
             continue
         # A reduction can use the entire gap within the configured clip.
         # Fresh risk halves in the final minute. At most two full clips
         # of imbalance, including all partial fills from prior steps.
         if improving:
-            size = min(gap, cfg["add_qty"], D(".20"))
+            size = min(gap, cfg["add_qty"], IND_MAX_IMBALANCE)
         else:
-            size = min(cfg["add_qty"], D(".05") if t >= 240 else D(".10"),
-                       min(cfg["max_imbalance_shares"], D(".20")) + gap)
+            if new_risk_hold is not None:
+                skip(side, str(new_risk_hold))
+                continue
+            if risk_sends_left is not None and risk_sends_left <= 0:
+                # the window's risk-adding sends are spent: nothing the
+                # executor would refuse is proposed
+                skip(side, "WINDOW_ORDER_CAP_SPENT")
+                continue
+            if (risk_sends_left == 1 and fills and t < IND_LATE_CLIP_FROM_S):
+                # the last risk-adding send is held for the final minute
+                # (the executor's INDEPENDENT_SEND_BUDGET): an add it would
+                # hold back must not take the slot from a resting cover
+                skip(side, "LAST_RISK_SEND_HELD")
+                continue
+            size = min(cfg["add_qty"], phase_clip, max_imb + gap)
+            if max_imb + gap < Q:
+                # at the share-imbalance cap: named, not merely sized to 0
+                skip(side, "IMBALANCE")
+                continue
             if kind == START:
                 size = min(size, cfg["seed_qty"])
-            if gap < 0:
-                last = next(c/q for s, q, c in reversed(fills) if s == side)
-                if px > last - max(cfg["swing"], D(".05")):
-                    skipped[side] = "LADDER_STEP"
+                # START BAND: an opening only while BOTH sides can be quoted
+                # and only on the side whose quote is not the dearer one.
+                if any(v < Q for v in quotes.values()) or px > quotes[other]:
+                    skip(side, "START_BAND")
                     continue
+            else:
+                why = rung(side, px, fills, gap < ZERO)
+                if why:
+                    skip(side, why)
+                    continue
+        found = False
         for ticks in range(int(size / Q), 0, -1):
             q = Q * ticks
             if q < minimum:
                 break
-            if strict and kind == START and q != D(".10"):
-                skipped[side] = "OPEN_QTY_STRICT"
+            if strict and kind == START and q != phase_clip:
+                # strict: an opening is exactly the clip of its phase
+                skip(side, "OPEN_QTY_STRICT")
                 break
             fee = order_fee(q, *fees)
             # The ceiling still applies to reductions. Allow a partial
             # reduction before a complete return to nonnegative settlement.
-            why = _admit(kind, side, q, px, qty=qty, cost=cost, floor=floor,
-                         threshold=threshold, lim=lim, cap=cap, limits=limits,
-                         late=improving or late, ceiling=ceiling,
-                         swing=max(cfg["swing"], D(".05")), fees=fees)
+            why = _admit(kind, side, q, px, late=improving or late, **common)
             if why:
-                skipped[side] = why
+                skip(side, why)
                 continue
             if improving and least_fill_payoff(side, q, px, fee, qty, cost) < floor:
-                skipped[side] = "PARTIAL_FEE"
+                skip(side, "PARTIAL_FEE")
                 continue
-            if not improving:
-                # Leave cash for the incremental complement even if the
-                # posted maker never gets filled on the opposite side.
-                need = q - gap
-                room = cap - sum(cost.values()) - q * px - fee
-                if room < need + order_fee(need, *fees):
-                    skipped[side] = "COVER_ROOM"
-                    continue
-            leg = (side, q, px, fee)
-            after = WW.all_fill(qty, cost, [leg])
-            reserved = min(min(WW.reserved(qty, cost, [leg]).values()),
-                           least_fill_payoff(*leg, qty, cost))
+            if not improving and not cover_room(side, q, px, gap):
+                skip(side, "COVER_ROOM")
+                continue
+            order, evidence, after = package(side, q, px, kind)
             rank = (improving, min(after.values()) if improving else -px, q)
-            candidates.append((rank, dict(side=side, price=px, qty=q, kind=kind,
-                                           state="INVENTORY_FIRST", post_only=True),
-                               dict(reserved_floor=str(reserved), reserved_fee=str(fee),
-                                    if_filled={s: str(v) for s, v in after.items()})))
-            skipped.pop(side, None)
-            if resting == (side, q, px):
-                tr["resting"] = None
+            candidates.append((rank, order, evidence))
+            found = True
             break
+        if found:
+            skipped.pop(side, None)
     tr["skipped"] = skipped
-    if not candidates:
+    best = max(candidates, key=lambda x: x[0]) if candidates else None
+    if resting is not None:
+        why, r_kind = resting_verdict()
+        r_side, r_q, r_px = resting
+        tr["resting"] = why
+        tr["resting_kind"] = r_kind
+        if why is None:
+            keep = None
+            if r_kind == IMPROVE:
+                fresh = [c for c in candidates
+                         if c[1]["side"] == r_side and c[1]["kind"] == IMPROVE]
+                if fresh:
+                    # the executor's existing complement rules decide a re-price
+                    _, order, evidence = fresh[0]
+                    return order, dict(tr, why="OK", **evidence)
+                if best is None:
+                    # nothing else is wanted now: the cover stays where it is
+                    keep = "RESTING_COMPLEMENT_KEPT"
+                else:
+                    # no complement is admitted at today's quote and an add
+                    # is: the one slot goes to the add (as before)
+                    tr["resting"] = "SLOT_FOR_ADD"
+            elif best is not None and best[1]["kind"] == IMPROVE:
+                pass                      # a buy of the light side takes the slot
+            elif r_px > quotes[r_side] + Q:
+                # above this side's best bid: not a book this order rests
+                # in (a resting order AT the bid may be the bid itself)
+                tr["resting"] = "ABOVE_QUOTE"
+            elif r_px >= quotes[r_side] - swing or (
+                    risk_sends_left is not None
+                    and risk_sends_left < IND_REQUOTE_MIN_SENDS_LEFT):
+                # inside the band, or the window's remaining risk-adding
+                # sends are kept for adds and the final minute: a bid the
+                # market has left is not chased with them
+                keep = "RESTING_KEPT"
+            else:
+                tr["resting"] = "REQUOTE_BAND"
+            if keep is not None:
+                order, evidence, _ = package(r_side, r_q, r_px, r_kind)
+                return order, dict(tr, why="OK", kept=keep, **evidence)
+    if best is None:
         return None, dict(tr, why="NO_BOUNDED_OPPORTUNITY")
-    _, order, evidence = max(candidates, key=lambda x: x[0])
+    _, order, evidence = best
     return order, dict(tr, why="OK", **evidence)

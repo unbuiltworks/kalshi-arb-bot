@@ -300,6 +300,33 @@ def _btc5m_time_key(value: Any):
     return int(second.timestamp()), int((fraction or "0").ljust(9, "0"))
 
 
+_BTC5M_INDEPENDENT_SEEN: dict = {}
+
+
+def _btc5m_integrity_on() -> bool:
+    """The BTC5m per-market book-integrity handling is on: the position
+    cycle, or independent accumulation v1 (the inventory-first selector
+    exactly ON with seed parameters that carry `independent_v1` true).
+    Same meaning as l5_btc5m_execution.market_book_integrity_on; kept local
+    so the recorder imports no executor. It only ever tightens the book."""
+    if os.environ.get("L5_BTC5M_POSITION_CYCLE") == "ON":
+        return True
+    if os.environ.get("L5_BTC5M_INVENTORY_FIRST") != "ON":
+        return False
+    raw = os.environ.get("L5_BTC5M_WINWIN_SEED_PARAMS") or ""
+    hit = _BTC5M_INDEPENDENT_SEEN.get(raw)
+    if hit is None:
+        try:
+            doc = json.loads(raw) if raw else None
+        except (ValueError, TypeError):
+            doc = None
+        hit = isinstance(doc, dict) and doc.get("independent_v1") is True
+        if len(_BTC5M_INDEPENDENT_SEEN) > 8:
+            _BTC5M_INDEPENDENT_SEEN.clear()
+        _BTC5M_INDEPENDENT_SEEN[raw] = hit
+    return hit
+
+
 def _btc5m_older(new: str, prev: str, cycle: bool) -> bool:
     """Is the frame stamped `new` older than the one already applied (`prev`)?
     Text comparison, exactly as before, unless this is the BTC5m position
@@ -341,7 +368,7 @@ def apply_events(state: dict, msg: Any, now: float) -> None:
             tt = ev.get("transact_time")
             #: BTC5m position-cycle lane only (False: every line below is
             #: exactly as before for the recorder and every other reader)
-            _cyc = (os.environ.get("L5_BTC5M_POSITION_CYCLE") == "ON"
+            _cyc = (_btc5m_integrity_on()
                     and ev["slug"].startswith("cpc-btc-updown-5m-"))
             if tt is not None:
                 tt = str(tt)

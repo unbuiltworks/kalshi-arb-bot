@@ -2104,8 +2104,8 @@ def depth_from_snapshot(snap: Mapping[str, Any]) -> Dict[str, Any]:
               "stream_age_s", "market_state", "source"):
         v = snap.get(k)
         out[k] = None if v is None else str(v)
-    if os.environ.get(X.POSITION_CYCLE_ENV) == "ON":
-        #: POSITION CYCLE (off: no key added): the stream's own liveness
+    if X.market_book_integrity_on():
+        #: POSITION CYCLE / INDEPENDENT V1 (off: no key added): the stream's own liveness
         #: evidence for THIS market, as given (booleans kept). Read by
         #: `cycle_auth_quote` on every decision and pre-send read.
         for k in X.CYCLE_BOOK_LIVENESS_KEYS:
@@ -2211,7 +2211,7 @@ def auth_priced_book(public: Mapping[str, Any], auth: Mapping[str, Any],
                    age_s=_dec(aq.get("stream_age_s")),
                    auth_bid=aq["bid"], auth_ask=aq["ask"],
                    price_source="AUTH_WS")
-        if os.environ.get(X.POSITION_CYCLE_ENV) == "ON":
+        if X.market_book_integrity_on():
             #: age of THIS market's last complete two-sided book frame
             #: (`age_s` above is the socket's last frame of any kind)
             out["market_book_age_s"] = _dec(auth.get("btc5m_full_age_s"))
@@ -2238,7 +2238,7 @@ def auth_priced_book(public: Mapping[str, Any], auth: Mapping[str, Any],
     out.update(bid=None, ask=None, price_source=None,
                book_reason=aq.get("reason"))
     out.pop("cycle_liveness_only", None)
-    if (os.environ.get(X.POSITION_CYCLE_ENV) == "ON"
+    if (X.market_book_integrity_on()
             and aq.get("cycle_liveness_only")):
         out["cycle_liveness_only"] = aq["cycle_liveness_only"]
     return out, {"ok": False, "reason": aq.get("reason"),

@@ -115,6 +115,14 @@ def main(argv=None) -> int:
     if ifa is not None:
         #: STRATEGY-SPECIFIC SET, selected only by the package's own selector (exactly "ON").
         ifa.extend(rep, env, conservative_headroom=a.conservative_headroom, venue_headroom=a.venue_headroom)
+        from tests import l5_btc5m_independent_admission as IA
+        if IA.selected(env):
+            #: INDEPENDENT ACCUMULATION V1 SET, selected only by the lane's own seed parameters. It ADDS its
+            #: scenarios; the legacy lines above ran and keep their verdicts in the report. A legacy failure
+            #: stops gating only where IA.LEGACY_43 names the scenarios of this set that replace or cover it,
+            #: every one of them passed, AND every reason the legacy line reports is one IA.LEGACY_EXPECTED
+            #: lists for it. A line that passes today has no allowance: if it fails, it gates.
+            IA.extend(rep, env)
     if env.get(SIMPLE_RULES_SELECTOR) == "ON":
         #: STRATEGY-SPECIFIC SET, selected only by the package's own selector (exactly "ON"). It ADDS scenarios
         #: and failures to the report; the six scenarios above ran and are judged exactly as without it.
@@ -147,6 +155,15 @@ def main(argv=None) -> int:
                     "scripted_loss_usd", "peak_held_floor", "settled_per_window", "campaign_stop",
                     "sends_per_window") if k in ln),
                 ln.get("label")))
+        _ia = rep.get("independent_accumulation") or {}
+        for c, v in _ia.get("capabilities", {}).items():
+            ln = _ia["lines"][c]
+            print("  %-34s %s  sends=%s fills=%s payoff=UP:%s,DOWN:%s worst=%s [%s]" % (
+                c, v, len(ln.get("sends") or ln.get("orders") or []), len(ln.get("fills") or []),
+                ln.get("payoff_if_up_wins_usd"), ln.get("payoff_if_down_wins_usd"),
+                ln.get("worst_modeled_downside_usd"), ln.get("label")))
+        for c, row in (_ia.get("legacy_43") or {}).get("table", {}).items():
+            print("  legacy %-27s %s -> %s" % (c, row["legacy"], row["outcome"]))
         for c, v in rep.get("simple_rules", {}).get("capabilities", {}).items():
             print("  %-34s %s" % (c, v))
         for n, v in rep["reservation_refusals"].items():
@@ -169,6 +186,11 @@ def main(argv=None) -> int:
             sr = rep["simple_rules"]
             print("SIMPLE_RULES_SCENARIOS=%s%s" % ("PASS" if sr["ok"] else "FAIL",
                                                    "" if sr["ok"] else " " + ",".join(sr["failures"])))
+        if _ia:
+            print("INDEPENDENT_ACCUMULATION_SCENARIOS=%s%s (%s)" % (
+                "PASS" if _ia["ok"] else "FAIL", "" if _ia["ok"] else " " + ",".join(_ia["failures"]),
+                _ia.get("label")))
+            print("LEGACY_LINES_STILL_GATING=%s" % (",".join(_ia["legacy_43"]["still_gating"]) or "none"))
         if "inventory_first" in rep:
             fi = rep["inventory_first"]
             print("INVENTORY_FIRST_SCENARIOS=%s%s" % ("PASS" if fi["ok"] else "FAIL",
