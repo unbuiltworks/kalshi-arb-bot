@@ -9,6 +9,7 @@ Where a fix can be switched off in-process, a CONTROL shows the same scenario fa
 import contextlib
 import io
 import json
+import os
 from decimal import Decimal as D
 
 import pytest
@@ -130,17 +131,48 @@ def test_the_pin_is_required_under_any_stage_table(stage):
     assert X.independent_grant_fault(arm, WW.config(arm)) is not None
 
 
-def test_the_one_set_left_as_it_was_is_the_bare_set_without_any_stage_table():
-    """NOT CLOSED, stated: the owner-supplied tests/test_l5_btc5m_independent.py::test_session arms a set
-    with the mode selected, NO stage table and no pin. That one combination still returns no fault at the
-    lane's arming; with a stage table of any kind, or the field in a document, the pin is required. The
-    package tool (`require`) refuses the bare set too."""
+def test_the_bare_set_without_any_stage_table_does_not_arm():
+    """CLOSED (was: "the one set left as it was"). A set with the mode selected, NO stage table and no pin
+    returned no fault at the lane's arming, so INDEPENDENT_V1 armed without any approval naming it. Now the
+    pin is required whenever the mode is selected: the bare set is refused at the lane's own arming exactly
+    as at the package tool, with or without a stage table, with or without `require`."""
     bare = L.env(**{WW.PARAMS_ENV: json.dumps(PARAMS)})
     assert "L5_BTC5M_STAGE_LIMITS" not in bare
     cfg = WW.config(bare)
-    assert X.independent_grant_fault(bare, cfg) is None
-    assert X.independent_grant_fault(bare, cfg, require=True) is not None
+    assert X.independent_grant_fault(bare, cfg) is not None
+    assert X.independent_grant_fault(bare, cfg) == X.independent_grant_fault(bare, cfg, require=True)
     assert X.independent_grant_fault(dict(bare, L5_BTC5M_STAGE_LIMITS='{"stage":"0.5x3"}'), cfg) is not None
+    #: the whole set the owner-supplied test_session armed: the harness arm set with these overrides
+    from tests import test_l5_btc5m_winwin_live_fix2 as F
+    whole = dict(F.package()[1], **bare)
+    assert "L5_BTC5M_STAGE_LIMITS" not in whole and X.independent_v1_on(whole)
+    assert all(X.INDEPENDENT_FIELD not in json.loads(whole[k]) for k in X.FIRST_CHECK_DOCS)
+    fault = X.inventory_first_fault(whole, arming=True)
+    assert fault is not None and fault.startswith(X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_"), fault
+    #: disarmed / shadow evaluation of the same set is not an arming and keeps working
+    assert X.inventory_first_fault(whole) is None and X.inventory_first_fault(whole, arming=False) is None
+
+
+def test_the_bare_set_with_the_exact_seed_keys_and_quantity_still_needs_both_pins():
+    """Every parameter right and the documents silent is still not an approval of this mode; one document
+    pinned is not two; and the package tool's own set arms."""
+    good = dict(package()["arm_set"])
+    assert X.inventory_first_fault(good, arming=True) is None
+    bare = {k: v for k, v in good.items() if k != "L5_BTC5M_STAGE_LIMITS"}
+    for key in X.FIRST_CHECK_DOCS:
+        doc = json.loads(bare[key])
+        doc.pop(X.INDEPENDENT_FIELD)
+        bare[key] = json.dumps(doc)
+    assert X.independent_v1_on(bare)
+    assert X.inventory_first_fault(bare, arming=True) == (
+        X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_PARAMS_NOT_PINNED:stage")
+    silent = dict(bare, L5_BTC5M_STAGE_LIMITS=good["L5_BTC5M_STAGE_LIMITS"])
+    assert X.inventory_first_fault(silent, arming=True) == (
+        X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_GRANT_NOT_PINNED:" + X.FIRST_CHECK_DOCS[0])
+    one = dict(silent, **{X.FIRST_CHECK_DOCS[0]: good[X.FIRST_CHECK_DOCS[0]]})
+    assert X.inventory_first_fault(one, arming=True) == (
+        X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_GRANT_NOT_PINNED:" + X.FIRST_CHECK_DOCS[1])
+    assert X.inventory_first_fault(bare) is None                    # not an arming
 
 
 @pytest.mark.parametrize("extra", [{"seed_max_pair": 0.9}, {"maker_fee_per_share": 0.01}, {"min_qty": 0.05},
@@ -455,3 +487,174 @@ def test_the_campaign_runs_state_their_fill_rule(tmp_path):
     assert ln["resting_just_before_restart"] == [["UP", "0.40", "0.06", False]]      # 0.04 filled, 0.06 resting
     assert "legacy multi-window driver" in IA.three_windows(env, str(tmp_path / "t"))["line"]["fill_rule"]
     assert "THE TWO CAMPAIGN RUNS" in IA.__doc__ and "AT_ALONE" in IA.__doc__
+
+
+# ------------------------------------------------- the stage's limit FIGURES are pinned, not only its label
+LIMIT_DOCS = ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M", "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN",
+              "L5_BTC5M_CAMPAIGN_LOSS_HALT")
+LOOSER = dict(exposure_usd="2.00", side_usd="2.00", unmatched_usd="0.80", window_loss_usd="1.00",
+              campaign_loss_usd="1.00")
+
+
+def _relabelled(table_over, docs=LIMIT_DOCS, env_over=None):
+    """The package's exact arm set (pin byte-identical) with the stage table changed under the SAME label
+    "0.1x3", the same change copied into `docs`, and the service limits in `env_over`."""
+    arm = dict(package()["arm_set"])
+    table = dict(json.loads(arm["L5_BTC5M_STAGE_LIMITS"]), **table_over)
+    assert table["stage"] == X.INDEPENDENT_STAGE
+    arm["L5_BTC5M_STAGE_LIMITS"] = json.dumps(table)
+    for key in docs:
+        doc = json.loads(arm[key])
+        doc["size_stage_limits"] = dict(doc["size_stage_limits"], **table_over)
+        arm[key] = json.dumps(doc)
+    arm.update(env_over or {})
+    return arm
+
+
+def _effective(arm, monkeypatch):
+    with monkeypatch.context() as m:
+        for k in list(os.environ):
+            if k.startswith("L5_"):
+                m.delenv(k)
+        for k, v in arm.items():
+            m.setenv(k, v)
+        return (X.straddle_max_side_usd(), X.straddle_max_unmatched_usd(), X.straddle_max_window_loss_usd())
+
+
+def test_the_pinned_stage_table_is_the_one_the_package_tool_writes():
+    arm = package()["arm_set"]
+    table = json.loads(arm["L5_BTC5M_STAGE_LIMITS"])
+    assert table == X.INDEPENDENT_STAGE_TABLE and all(type(v) is str for v in table.values())
+    #: the mode's stated hard limits: exposure 1.00, unmatched 0.40, loss 0.50
+    assert (table["exposure_usd"], table["side_usd"], table["unmatched_usd"], table["window_loss_usd"],
+            table["campaign_loss_usd"]) == ("1.00", "1.00", "0.40", "0.50", "0.50")
+    assert X._STAGE().parse(table) is not None
+    for key in LIMIT_DOCS:
+        assert json.loads(arm[key])["size_stage_limits"] == X.INDEPENDENT_STAGE_TABLE
+    assert X.inventory_first_fault(arm, arming=True) is None
+
+
+def test_a_looser_table_under_the_same_label_does_not_arm(monkeypatch):
+    """REVIEW (MAJOR): the pin named the stage only by its label. A table of 2.00 / 0.80 / 1.00 / 1.00 still
+    labelled "0.1x3", copied into the four owner documents with the pin byte-identical, armed and the lane
+    read back side 2.00 / unmatched 0.80 / window loss 1.00."""
+    env_over = {"L5_BTC5M_STRADDLE_MAX_SIDE_USD": "2.00", "L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD": "0.80",
+                "L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD": "1.00",
+                "L5_BTC5M_SIZE_ALL_LIMITS": '{"unmatched_usd":"0.80","window_loss_usd":"1.00"}'}
+    arm = _relabelled(LOOSER, env_over=env_over)
+    assert X._STAGE().parse(arm["L5_BTC5M_STAGE_LIMITS"]) is not None       # internally consistent
+    for key in X.FIRST_CHECK_DOCS:                                              # the pin itself is untouched
+        assert json.loads(arm[key])[X.INDEPENDENT_FIELD] == X.INDEPENDENT_BOUNDS
+    fault = X.inventory_first_fault(arm, arming=True)
+    assert fault == X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_PARAMS_NOT_PINNED:stage_limits:campaign_loss_usd"
+    #: the service limits alone, table and documents exact: clamped to the pinned figures
+    only_env = dict(package()["arm_set"], **env_over)
+    assert _effective(only_env, monkeypatch) == (D("1.00"), D("0.40"), D("0.50"))
+
+
+@pytest.mark.parametrize("key,value", [
+    ("exposure_usd", "2.00"), ("side_usd", "1.01"), ("unmatched_usd", "0.41"), ("window_loss_usd", "0.51"),
+    ("campaign_loss_usd", "0.51"), ("daily_loss_usd", "5"), ("contracts", "0.20"), ("windows", "4"),
+    #: tighter, or the same figure written another way, is still not the table the approval states
+    ("unmatched_usd", "0.30"), ("exposure_usd", "1.0"), ("exposure_usd", 1.0), ("scaling", None),
+    ("taker_allowance_usd", "0.005")])
+def test_every_figure_of_the_stage_table_is_pinned(key, value):
+    over = {key: value}
+    if key == "taker_allowance_usd":
+        over["taker_allowance_per_contract_usd"] = "0.08"
+    arm = _relabelled(over)
+    if value is None:
+        arm = _relabelled({})
+        table = json.loads(arm["L5_BTC5M_STAGE_LIMITS"])
+        table.pop(key)
+        arm["L5_BTC5M_STAGE_LIMITS"] = json.dumps(table)
+    named = "taker_allowance_per_contract_usd" if key == "taker_allowance_usd" else key
+    assert X.inventory_first_fault(arm, arming=True) == (
+        X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_PARAMS_NOT_PINNED:stage_limits:" + named)
+    assert X.inventory_first_fault(arm) is None                                 # not an arming
+
+
+@pytest.mark.parametrize("doc", LIMIT_DOCS)
+@pytest.mark.parametrize("how", ["looser", "absent", "document_absent"])
+def test_every_owner_document_states_the_pinned_table(doc, how):
+    """The table on the service exact, one owner document stating another (or none): refused by name."""
+    arm = dict(package()["arm_set"])
+    d = json.loads(arm[doc])
+    if how == "looser":
+        d["size_stage_limits"] = dict(d["size_stage_limits"], **LOOSER)
+    else:
+        d.pop("size_stage_limits")
+    arm[doc] = json.dumps(d)
+    if how == "document_absent":
+        arm.pop(doc)
+    fault = X.inventory_first_fault(arm, arming=True)
+    if how == "absent" and doc == "L5_BTC5M_CAMPAIGN_LOSS_HALT":
+        #: the loss-halt document silent on the table moves no ceiling; its own figure is still held to the
+        #: pinned campaign loss (test_a_document_figure_above_the_pinned_table_does_not_arm), silent or not
+        assert fault is None
+        d["max_loss_usd"] = "0.51"
+        assert X.inventory_first_fault(dict(arm, **{doc: json.dumps(d)}), arming=True) == (
+            X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_GRANT_NOT_PINNED:" + doc + ":max_loss_usd")
+        return
+    assert fault is not None
+    if how == "document_absent":
+        if doc not in X.FIRST_CHECK_DOCS:
+            assert fault == X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_GRANT_NOT_PINNED:" + doc + ":UNREADABLE"
+        return                                    # the two grant documents: refused earlier, by name
+    assert fault == X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_GRANT_NOT_PINNED:" + doc + ":stage_limits", fault
+
+
+@pytest.mark.parametrize("doc,field,pinned", [
+    ("L5_PERSISTENT_ENVELOPE", "max_aggregate_usd", "exposure_usd"),
+    ("L5_PERSISTENT_ENVELOPE", "max_per_market_usd", "exposure_usd"),
+    ("L5_CAMPAIGN_APPROVAL_BTC5M", "max_total_exposure_usd", "exposure_usd"),
+    ("L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN", "max_window_loss_usd", "window_loss_usd"),
+    ("L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN", "max_window_loss_usd_all", "window_loss_usd"),
+    ("L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN", "max_campaign_loss_usd", "campaign_loss_usd"),
+    ("L5_BTC5M_CAMPAIGN_LOSS_HALT", "max_loss_usd", "campaign_loss_usd")])
+def test_a_document_figure_above_the_pinned_table_does_not_arm(doc, field, pinned):
+    arm = dict(package()["arm_set"])
+    d = json.loads(arm[doc])
+    assert D(d[field]) == D(X.INDEPENDENT_STAGE_TABLE[pinned])
+    for bad in (str(D(d[field]) + D("0.01")), "many", None, True):
+        arm[doc] = json.dumps(dict(d, **{field: bad}))
+        assert X.inventory_first_fault(arm, arming=True) == (
+            X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_GRANT_NOT_PINNED:" + doc + ":" + field), (bad,)
+    #: a figure below the pinned one is a tighter limit and is not what this check refuses
+    arm[doc] = json.dumps(dict(d, **{field: str(D(d[field]) - D("0.01"))}))
+    assert "INDEPENDENT_" not in (X.inventory_first_fault(arm, arming=True) or "")
+
+
+@pytest.mark.parametrize("env,pinned", [
+    ("L5_BTC5M_STRADDLE_MAX_SIDE_USD", "side_usd"), ("L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD", "unmatched_usd"),
+    ("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD", "window_loss_usd")])
+def test_a_service_limit_above_the_pinned_table_does_not_arm(env, pinned):
+    arm = dict(package()["arm_set"])
+    assert D(arm[env]) == D(X.INDEPENDENT_STAGE_TABLE[pinned])
+    for bad in (str(D(arm[env]) + D("0.01")), "many", "-1", "0"):
+        assert X.inventory_first_fault(dict(arm, **{env: bad}), arming=True) == (
+            X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_PARAMS_NOT_PINNED:" + env), (bad,)
+    #: unset or blank is not a looser limit (the executor's reader keeps 0, which refuses); tighter is tighter
+    for ok in ("", str(D(arm[env]) - D("0.01"))):
+        assert "INDEPENDENT_" not in (X.inventory_first_fault(dict(arm, **{env: ok}), arming=True) or "")
+    for key, top in (("unmatched_usd", "0.40"), ("window_loss_usd", "0.50")):
+        prof = dict(json.loads(arm["L5_BTC5M_SIZE_ALL_LIMITS"]), **{key: str(D(top) + D("0.01"))})
+        assert X.inventory_first_fault(dict(arm, L5_BTC5M_SIZE_ALL_LIMITS=json.dumps(prof)), arming=True) == (
+            X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_PARAMS_NOT_PINNED:L5_BTC5M_SIZE_ALL_LIMITS")
+
+
+@pytest.mark.parametrize("key,value", [("add_qty", 0.2), ("add_qty", 0.05), ("seed_qty", 0.05), ("seed_qty", "0.1"),
+                                       ("seed_qty", None), ("add_qty", True), ("phased", 2.0), ("phased", True),
+                                       ("phased", "2")])
+def test_a_seed_value_other_than_the_package_value_is_refused(key, value):
+    """REVIEW (MINOR): the key set was pinned but add_qty, seed_qty (any value, a string included) and
+    phased=2.0 were not compared. No behaviour changed (the strict opening quantity overwrites both
+    quantities); the approval states one value for each all the same."""
+    arm = dict(package()["arm_set"])
+    seed = json.loads(arm[WW.PARAMS_ENV])
+    assert (seed["add_qty"], seed["seed_qty"], seed["phased"]) == (0.1, 0.1, 2) and type(seed["phased"]) is int
+    arm[WW.PARAMS_ENV] = json.dumps(dict(seed, **{key: value}))
+    fault = X.inventory_first_fault(arm, arming=True)
+    assert fault is not None
+    if isinstance(WW.config(arm), dict):
+        assert fault == X.INVENTORY_FIRST_INVALID + ":INDEPENDENT_PARAMS_NOT_PINNED:seed_key:" + key, fault

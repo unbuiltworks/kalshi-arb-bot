@@ -502,12 +502,17 @@ def _allpass():
 def test_a_legacy_failure_keeps_gating_unless_every_covering_scenario_passed():
     legacy = {"capabilities": {"if_e_stale_book": "FAIL", "if_new_unmapped": "FAIL", "if_g_one_way": "PASS"},
               "failures": ["if_e_stale_book:" + OLD[0], "if_new_unmapped:Y"]}
-    ok = {"capabilities": {"ia_feed_gap": "PASS", "ia_feed_gap_suspected": "PASS"}}
+    ok = {"capabilities": {"ia_feed_gap": "PASS", "ia_feed_gap_suspected": "PASS",
+                           "ia_stale_step_book": "PASS"}}
     rec = IA.reconcile_legacy(legacy, ok)
     assert rec["still_gating"] == ["if_new_unmapped"]
     assert rec["table"]["if_e_stale_book"]["legacy_failures"] == [OLD[0]]
-    half = {"capabilities": {"ia_feed_gap": "PASS", "ia_feed_gap_suspected": "FAIL"}}
+    half = {"capabilities": {"ia_feed_gap": "PASS", "ia_feed_gap_suspected": "FAIL",
+                             "ia_stale_step_book": "PASS"}}
     assert IA.reconcile_legacy(legacy, half)["still_gating"] == ["if_e_stale_book", "if_new_unmapped"]
+    # the step-book scenario added by the waiver audit is one of the covering scenarios: without it, gating
+    old = {"capabilities": {"ia_feed_gap": "PASS", "ia_feed_gap_suspected": "PASS"}}
+    assert IA.reconcile_legacy(legacy, old)["still_gating"] == ["if_e_stale_book", "if_new_unmapped"]
     assert IA.reconcile_legacy(legacy, {"capabilities": {}})["still_gating"] == [
         "if_e_stale_book", "if_new_unmapped"]
 

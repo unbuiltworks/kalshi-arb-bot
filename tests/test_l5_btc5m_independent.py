@@ -28,6 +28,44 @@ def args():
     return a
 
 
+def pinned_env(capsys, monkeypatch):
+    """What test_session arms: the package tool's own INDEPENDENT_V1 set (stage table, exact seed keys,
+    the mode pinned in both grant documents by the tool) carried onto the harness's documents the way
+    the admission harness carries a lane -- the lane's variables verbatim, the documents' limits and
+    grants onto the harness's own identities, dates and nonces. PARAMS is what that set runs."""
+    from src import l5_btc5m_execution as X
+    from tests import l5_btc5m_admission_check as AC
+    try:
+        rc, doc = P._main(capsys, args())
+        assert rc == 0 and doc["validation"]["ok"], doc["validation"]
+    finally:
+        P.P.set_stage(None)
+    lane = doc["arm_set"]
+    seed = json.loads(lane[WW.PARAMS_ENV])
+    assert set(seed) == X.INDEPENDENT_SEED_KEYS and all(seed[k] == v for k, v in PARAMS.items())
+    pkg, arm = F.package()
+    arm = dict(arm)
+    for key in X.FIRST_CHECK_DOCS + ("L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN",):
+        mine, theirs = json.loads(arm[key]), json.loads(lane[key])
+        assert theirs["size_stage_limits"] == X.INDEPENDENT_STAGE_TABLE
+        if key in X.FIRST_CHECK_DOCS:
+            assert theirs[X.INDEPENDENT_FIELD] == X.INDEPENDENT_BOUNDS
+        mine.update({k: v for k, v in theirs.items()
+                     if k not in AC.IDENTITY_KEYS and "nonce" not in k and "utc" not in k})
+        arm[key] = json.dumps(mine)
+    halt, lane_halt = json.loads(arm["L5_BTC5M_CAMPAIGN_LOSS_HALT"]), json.loads(lane["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
+    halt.update({k: lane_halt[k] for k in ("max_loss_usd", "stop_consecutive_losses", "stop_loss_per_window_usd")})
+    arm["L5_BTC5M_CAMPAIGN_LOSS_HALT"] = json.dumps(halt)
+    from src import l5_behaviour_probe as PROBE
+    if arm.get(PROBE.ACCUMULATION_DOC_SHA256_ENV):
+        arm[PROBE.ACCUMULATION_DOC_SHA256_ENV] = PROBE.campaign_document_sha256(arm[PROBE.CAMPAIGN_DOC_ENV])
+    monkeypatch.setattr(F, "package", lambda: (pkg, arm))
+    env = {k: v for k, v in lane.items() if k not in AC.DOC_KEYS and "ORDER_ID" not in k}
+    env.update({k: "" for k in arm if k not in lane})
+    assert X.inventory_first_fault(dict(arm, **env), arming=True) is None
+    return env
+
+
 def test_package(capsys):
     try:
         rc, doc = P._main(capsys, args())
@@ -51,9 +89,8 @@ def test_unpaired_then_reversal(flip):
 
 
 @pytest.mark.parametrize("path", [F.oscillating, F.one_way, lambda t: book(.45 if t < 40 else .34 if t < 90 else .25 if t < 160 else .78 if t < 210 else .90)])
-def test_session(tmp_path, monkeypatch, path):
-    sim = F.Sim(tmp_path, monkeypatch, path, extra_env=L.env(
-        **{WW.PARAMS_ENV:json.dumps(PARAMS)}))
+def test_session(tmp_path, monkeypatch, capsys, path):
+    sim = F.Sim(tmp_path, monkeypatch, path, extra_env=pinned_env(capsys, monkeypatch))
     sim.session.run()
     orders = F.ww_orders(sim)
     print([(o["side"],str(o["price"]),str(o["qty"])) for o in orders], sim.ex.inventory(F.M0))

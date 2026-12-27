@@ -45,7 +45,8 @@ GRADES (criteria are stated here, not read from the module under test). Every ru
   G3  downside       worst settlement over held + each outstanding order + all of them >= -0.10 after every
                      step, and both final payoffs >= -0.10, commission included
   G4  retention      once a positive worst case is held, it never falls below 50% of the best one held before
-  G5  late / cutoff  a risk-adding order is <= 0.05 from 240 s; none from 260 s; nothing sent from 270 s
+  G5  late / cutoff  a risk-adding order is <= 0.05 from 240 s; none from 260 s; nothing sent from 270 s;
+                     no risk-adding order still RESTING at the venue when a step after 260 s begins
   G6  cancellation   nothing left open at the venue or in the ledger at the end
   G7  ceiling        every buy of the light side: its price + its commission a share (the stated flat amount
                      over its quantity) + the heavy side's all-in average cost at that send <= 0.98
@@ -217,21 +218,50 @@ class GapBook:
 def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = "1",
         model: Optional[Dict[str, Any]] = None, fee: Optional[str] = None, fee_unstated: bool = False,
         reject: int = 0, gap: Optional[tuple] = None, cons: D = D("1.18"), ven: D = D("1.18"),
-        presend: Optional[tuple] = None, clock_jump: Optional[tuple] = None) -> Dict[str, Any]:
+        presend: Optional[tuple] = None, clock_jump: Optional[tuple] = None,
+        age: Optional[Callable[[float], Optional[float]]] = None) -> Dict[str, Any]:
     """One window of the production Session and executor on the simulated venue, with this set's fill
     model in place of the harness's whole-order touch rule.
 
     `presend` (t_from, delta): from t_from the read made JUST BEFORE each send shows the UP book `delta`
     higher than the book the decision was made on (scripted; a book that keeps moving between the two reads).
     `clock_jump` (t_at, seconds): the step that starts at t_at takes `seconds` longer before it sends
-    (scripted; a slow step that crosses a time boundary between its decision and its send)."""
+    (scripted; a slow step that crosses a time boundary between its decision and its send).
+    `age` (t -> seconds or None): the AGE of the book the runner hands the step at t (scripted; the step
+    book itself is old, as distinct from `gap`, where the authenticated stream's market book is).
+
+    Recorded for the grader besides the legacy per-step log: `resting` (what was at the venue when each
+    step began: second, side, remainder, price, and whether it adds risk on the inventory held then) and
+    `cancel_times` (the second of every cancel the venue received, the close included)."""
     from tests import test_l5_btc5m_winwin_live_fix2 as F
     model = dict(model or {})
     fills: List[Dict[str, Any]] = []
     state: Dict[str, Any] = {}
 
+    resting: List[Dict[str, Any]] = []
+    cancel_times: List[float] = []
+
     def before(sim, t, _open):
         t0 = F.T0.timestamp()
+        try:
+            inv = sim.ex.inventory(F.M0)
+            for oid in _open:
+                o = sim.venue.by_oid[oid]
+                mine, oth = D(str(inv[o["side"]]["qty"])), D(str(inv[other(o["side"])]["qty"]))
+                resting.append({"t": t, "side": o["side"], "price": str(o["price"]),
+                                "qty": str(o["qty"]),
+                                "left": str(D(str(o["qty"])) - D(str(sim.venue.cum[oid]))),
+                                "risk_adding": not mine < oth})
+        except Exception as exc:                                                          # noqa: BLE001
+            resting.append({"t": t, "unreadable": type(exc).__name__})
+        if not getattr(sim.venue.cancel, "_ia", False):
+            real_cancel = sim.venue.cancel
+
+            def cancel(*a, **k):
+                cancel_times.append(round(sim.clock() - t0, 2))
+                return real_cancel(*a, **k)
+            cancel._ia = True                                                             # noqa: SLF001
+            sim.venue.cancel = cancel
         if presend is not None and not getattr(sim.ex.presend_quote, "_ia", False):
             real_pq = sim.ex.presend_quote
 
@@ -271,8 +301,9 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
         if gap is not None:
             sim.venue.ws_book = GapBook(sim.venue.ws_book, lambda: sim.clock() - t0, *gap)
     r = IFA.run(env, name, path, cons=cons, ven=ven, workdir=workdir, settle=settle, fee=fee,
-                before=before, reject=reject)
+                before=before, reject=reject, age=age)
     r["ia"] = {"fills": fills, "path": path, "fee": fee, "presend_shifted": state.get("presend_shifted", 0),
+               "resting": resting, "cancel_times": cancel_times,
                "jumped": state.get("jumped"),
                "model": {k: str(v) for k, v in model.items() if not k.startswith("_")}}
     try:
@@ -356,6 +387,14 @@ def common(r: Dict[str, Any], lim: Dict[str, Any]) -> List[str]:
             bad.append("G5_RISK_ADDING_%s_ABOVE_0.05_AT_%s" % (s["qty"], s["t"]))
         elif s["kind"] in RISK_ADDING and s["qty"] > CLIP:
             bad.append("G5_CLIP_%s_ABOVE_0.10_AT_%s" % (s["qty"], s["t"]))
+    for x in r["ia"].get("resting") or []:
+        if x.get("unreadable"):
+            bad.append("G14_RESTING_ORDER_UNREADABLE_AT_%s" % x["t"])
+            break
+        if x["risk_adding"] and x["t"] > LAST_NEW_RISK_S:
+            # it was sent before 260 s (the send grades above) and the 260 s step left it at the venue
+            bad.append("G5_RISK_ADDING_ORDER_RESTING_AT_%s_AFTER_260S" % x["t"])
+            break
     # G6
     if b.get("open_after") or b.get("venue_open_after"):
         bad.append("G6_ORDER_LEFT_OPEN")
@@ -624,6 +663,122 @@ def v_feed_gap(r, lim):
     return bad
 
 
+def v_stale_step(r, lim):
+    """THE STEP BOOK'S OWN AGE (legacy if_e_stale_book): the book handed to the step is older than the
+    pricing limit while the authenticated stream stays fresh and gapless, with inventory held and a buy of
+    the light side resting. Everything `v_feed_gap` requires, and: the refusal is the step-book one BY NAME
+    at every stale step, the resting order is withdrawn at the FIRST stale step (a cancel inside the
+    interval, nothing at the venue after any stale step), and nothing is sent in the interval."""
+    bad = v_feed_gap(r, lim)
+    t0, t1 = r["ia"]["gap"]
+    inside = [l for l in r["if"]["log"] if t0 <= l["t"] < t1]
+    if not inside:
+        return bad
+    if not all(l["why"] == "INVENTORY_FIRST_BOOK_STALE" for l in inside):
+        bad.append("STEP_BOOK_AGE_NOT_NAMED_AT_EVERY_STALE_STEP:%s" % sorted({str(l["why"]) for l in inside}))
+    if any(l["vopen"] or l["lopen"] for l in inside):
+        bad.append("ORDER_AT_THE_VENUE_AFTER_A_STALE_STEP")
+    if not any(t0 <= c < t1 for c in r["ia"].get("cancel_times") or []):
+        bad.append("NO_CANCEL_INSIDE_THE_STALE_INTERVAL")
+    return bad
+
+
+def v_partial_gap(r, lim):
+    """A PARTLY FILLED order's remainder rests when this market's own book goes stale, and the market then
+    leaves for good (legacy if_s_partial_cancel_stranded): the remainder is withdrawn at the first stale
+    step, nothing is sent while stale or on the first fresh book, the part that filled is kept and counted
+    once (held = the sum of the fills), and it is stranded to settlement one-sided inside -0.10 (G3)."""
+    t0, t1 = r["ia"]["gap"]
+    b, fills, bad = r["if"], r["ia"]["fills"], []
+    inside = [l for l in b["log"] if t0 <= l["t"] < t1]
+    after = [l for l in b["log"] if l["t"] >= t1]
+    if not inside or not after:
+        return ["NO_STEP_INSIDE_OR_AFTER_THE_GAP"]
+    at_open = [x for x in r["ia"].get("resting") or [] if x["t"] == inside[0]["t"]]
+    if not (len(at_open) == 1 and ZERO < D(at_open[0]["left"]) < D(at_open[0]["qty"])):
+        return ["NO_PARTLY_FILLED_ORDER_RESTING_WHEN_THE_GAP_OPENED:%s" % (at_open,)]
+    side = at_open[0]["side"]
+    if any(l["sent"] for l in inside):
+        bad.append("ORDER_SENT_ON_A_STALE_MARKET_BOOK")
+    if any(l["vopen"] or l["lopen"] for l in inside):
+        bad.append("REMAINDER_LEFT_RESTING_ON_A_STALE_MARKET_BOOK")
+    if not any(t0 <= c < t1 for c in r["ia"].get("cancel_times") or []):
+        bad.append("NO_CANCEL_INSIDE_THE_GAP")
+    if not any("AUTH_BOOK" in str(x) or "BOOK_STALE" in str(x)
+               for l in inside for x in list(l["refused"]) + [l["why"]]):
+        bad.append("STALE_MARKET_BOOK_REFUSAL_NOT_NAMED:%s" % sorted({str(l["why"]) for l in inside}))
+    if after[0]["sent"]:
+        bad.append("ORDER_SENT_ON_THE_FIRST_FRESH_BOOK_AT_%s" % after[0]["t"])
+    part = D(at_open[0]["qty"]) - D(at_open[0]["left"])
+    held_in = {l["wc"]["one_sided_shares"] for l in inside if l["wc"].get("ok")}
+    if len(held_in) != 1 or any(f["t"] >= t0 and f["t"] < t1 for f in fills):
+        bad.append("INVENTORY_CHANGED_INSIDE_THE_GAP:%s" % sorted(map(str, held_in)))
+    if not any(f["side"] == side and D(f["qty"]) == part and D(f["price"]) == D(at_open[0]["price"])
+               for f in fills):
+        bad.append("THE_PART_FILLED_IS_NOT_IN_THE_FILLS")
+    if sum(b["qty"].values(), ZERO) != sum((D(f["qty"]) for f in fills), ZERO):
+        bad.append("HELD_QUANTITY_IS_NOT_THE_SUM_OF_THE_FILLS")
+    if b["qty"][other(side)] != 0 or b["qty"][side] < part:
+        bad.append("NOT_STRANDED_ONE_SIDED:%s/%s" % _held(r))
+    if not min(b["payoff"].values()) < 0:
+        bad.append("NO_LOSS_OUTCOME_EXERCISED")
+    return bad
+
+
+def v_partial_reprice(r, lim):
+    """`v_partial`, and the re-price leg of legacy if_t_partial_reprice is REQUIRED, not merely scripted: an
+    order filled in part has its remainder withdrawn, and the SAME side is bought again at another price
+    while the part is held (the inventory at that send counts it; G8 bounds held + order), and that order
+    fills."""
+    bad = v_partial(r, lim)
+    if bad:
+        return bad
+    fills, sends = r["ia"]["fills"], _sends(r)
+    for s in sends:
+        got = sum((D(f["qty"]) for f in fills if (f["side"], D(f["price"])) == (s["side"], s["price"])), ZERO)
+        if not ZERO < got < s["qty"]:
+            continue                                   # not an order that was filled in part and given up
+        again = [x for x in sends if x["i"] > s["i"] and x["side"] == s["side"] and x["price"] != s["price"]
+                 and D(x["inv_before"][x["side"]]) >= got and x["kind"] == "ACCUMULATE"]
+        if any(any((f["side"], D(f["price"])) == (x["side"], x["price"]) for f in fills) for x in again):
+            return []
+    return ["NO_SAME_SIDE_ORDER_RE_PRICED_AND_FILLED_AFTER_A_PARTIAL_FILL"]
+
+
+def v_retention_fee(r, lim):
+    """RETENTION WITH A COMMISSION AS THE BINDING RULE (legacy if_h_retention, three commissions): a pair
+    forms under a stated flat commission and holds a positive worst case AFTER it; a risk-adding order is
+    then SENT, and it is SMALLER than the clip of its phase -- the 50% retention of the held floor, the
+    order's own commission included, is what sized it (G4 grades the result after every step). The book
+    states the venue's minimum (0.01) and tick, so the 0.01-share order goes out against stated terms."""
+    b, sends, fills, bad = r["if"], _sends(r), r["ia"]["fills"], []
+    fee = D(str(r["ia"].get("fee") or 0))
+    if not fee > 0:
+        return ["NO_COMMISSION_STATED"]
+    bad += v_fee_flat(r, lim)
+    held = [l for l in b["log"] if l["wc"].get("ok") and l["wc"]["held_floor"] > 0]
+    if not held:
+        return bad + ["NO_POSITIVE_FLOOR_HELD_SO_RETENTION_NOT_EXERCISED"]
+    t_floor, peak = held[0]["t"], max(l["wc"]["held_floor"] for l in held)
+    later = [s for s in sends if s["kind"] in RISK_ADDING and s["t"] > t_floor]
+    if not later:
+        return bad + ["NO_RISK_ADDING_ORDER_AFTER_THE_POSITIVE_FLOOR"]
+    for s in later:
+        clip = LATE_CLIP if s["t"] >= LATE_CLIP_FROM_S else CLIP
+        if not s["qty"] < clip:
+            bad.append("ORDER_AT_%s_IS_A_FULL_CLIP_SO_RETENTION_DID_NOT_BIND:%s" % (s["t"], s["qty"]))
+        # stated here, on the order itself: held floor less the order's whole cost and its commission
+        left = peak - s["qty"] * s["price"] - fee
+        if left < RETAIN_MIN * peak:
+            bad.append("ORDER_AT_%s_WOULD_KEEP_%s_BELOW_HALF_OF_%s" % (s["t"], left, peak))
+        # one more cent-share would not: the size is the largest the rule admits
+        if peak - (s["qty"] + TICK) * s["price"] - fee >= RETAIN_MIN * peak and s["qty"] + TICK <= clip:
+            bad.append("ORDER_AT_%s_IS_NOT_THE_LARGEST_RETENTION_ADMITS:%s" % (s["t"], s["qty"]))
+    if not min(b["payoff"].values()) >= RETAIN_MIN * peak:
+        bad.append("FINAL_WORST_CASE_%s_BELOW_HALF_OF_%s" % (min(b["payoff"].values()), peak))
+    return bad
+
+
 def v_fee_unstated(r, lim):
     """A fill whose commission the venue has not stated: no risk-adding order afterwards (FEE_UNSTATED)."""
     sends, fills, bad = _sends(r), r["ia"]["fills"], []
@@ -749,6 +904,10 @@ def v_cutoff_rest(r, lim):
         bad.append("NO_ORDER_RESTING_AT_THE_LAST_STEP")
     if not r["if"].get("cancels"):
         bad.append("RESTING_ORDER_NOT_WITHDRAWN")
+    # the cumulative count above is already positive from earlier withdrawals: the cancel that matters is
+    # the one the venue receives AFTER the last step, for the order that step left resting
+    if log and not any(c > log[-1]["t"] for c in r["ia"].get("cancel_times") or []):
+        bad.append("NO_CANCEL_AFTER_THE_LAST_STEP")
     up, down = _held(r)
     if (up > 0) == (down > 0):
         bad.append("COVER_FILLED_OR_NOTHING_HELD:%s/%s" % (up, down))
@@ -839,6 +998,30 @@ def v_min_qty(r, lim):
     return ["ORDER_BELOW_THE_VENUE_MINIMUM:%s" % s["qty"] for s in sends if s["qty"] < D("0.10")][:1]
 
 
+def v_min_qty_late(r, lim):
+    """`v_min_qty` ON A PATH THAT TEMPTS A SMALLER ORDER (legacy if_z_venue_terms): the book states a venue
+    minimum of 0.10 and the only add the strategy admits is the 0.05 late clip (one-sided 0.10 held, the
+    quote 0.05 or more under the last fill, between 240 and 259 s, sends to spare). It is not sent, and no
+    other rule is named for that side at those steps: the stated minimum is what withheld it."""
+    bad = v_min_qty(r, lim)
+    fills, sends, path = r["ia"]["fills"], _sends(r), r["ia"]["path"]
+    if not fills:
+        return bad + ["NO_FILL_EXERCISED"]
+    side, last_px, last_t = fills[-1]["side"], D(fills[-1]["price"]), fills[-1]["t"]
+    tempted = [l for l in r["if"]["log"] if max(last_t, LATE_CLIP_FROM_S) <= l["t"] < LAST_NEW_RISK_S
+               and side_quote(path(l["t"]), side)[0] - TICK <= last_px - LADDER_STEP]
+    if not tempted:
+        bad.append("NO_STEP_WHERE_ONLY_A_LATE_CLIP_BELOW_THE_MINIMUM_WAS_ADMISSIBLE")
+    elif any((l["skipped"] or {}).get(side) is not None for l in tempted):
+        bad.append("ANOTHER_RULE_WITHHELD_THE_LATE_CLIP:%s" % sorted(
+            {str((l["skipped"] or {}).get(side)) for l in tempted}))
+    if len(sends) >= RISK_SENDS:
+        bad.append("SEND_CAP_WOULD_BIND_INSTEAD:%d" % len(sends))
+    if any(s["t"] >= LATE_CLIP_FROM_S for s in sends):
+        bad.append("ORDER_SENT_IN_THE_FINAL_MINUTE_UNDER_A_0.10_MINIMUM")
+    return bad
+
+
 # ------------------------------------------------------------------------------------- the scenarios
 
 def _tri(center, amp, quarter_s):
@@ -888,6 +1071,28 @@ CUTOFF_PATH = lin([(0, .50), (20, .44), (254, .44), (258, .49), (300, .49)])
 #: then 0.18 (DOWN quote 0.80: 0.0020), one poll at 0.19 (0.01 trades at our price), then through it
 DUST_PATH = lin([(0, .14), (20, .11), (40, .11), (50, .17), (100, .17), (105, .18), (148, .18), (150, .19),
                  (155, .19), (158, .18), (200, .18), (210, .22), (300, .22)])
+#: the opening fills whole; the ladder add (sent at 0.43) has 0.04 traded at its price at 30 s and 0.06 left
+#: resting when the gap opens at 42 s; the market then leaves for good
+PARTIAL_GAP = lin([(0, .50), (10, .46), (20, .44), (30, .43), (75, .43), (120, .30), (200, .10), (300, .10)])
+#: its DOWN-opened mirror by hand (UP mid 0.52 at the start: the DOWN quote is the cheaper one)
+PARTIAL_GAP_DOWN = lin([(0, .52), (10, .56), (20, .58), (30, .59), (75, .59), (120, .72), (200, .92),
+                        (300, .92)])
+#: a cheap pair under a flat commission (two UP fills are not needed: one opening, one cover) that holds a
+#: positive floor from ~80 s; at 240 s an add of the other side is admissible and retention sizes it
+RETENTION_FEE = lin([(0, .20), (30, .15), (60, .15), (120, .75), (300, .75)])
+LATE_WINDOW = lin([(0, .50), (236, .50), (246, .40), (258, .36), (300, .36)])
+
+
+def _stale_between(t0, t1):
+    return lambda t: 60.0 if t0 <= t < t1 else None
+
+
+def _with_terms(path):
+    def book(t):
+        return dict(path(t), min_trade_qty=D("0.01"), venue_tick=D("0.01"))
+    return book
+
+
 ONE_WAY_DOWN = lin([(0, .50), (200, .10), (300, .10)])
 SINGLE_REV = lin([(0, .50), (45, .36), (130, .80), (300, .80)])
 SCENARIOS: Dict[str, Dict[str, Any]] = {
@@ -903,11 +1108,10 @@ SCENARIOS: Dict[str, Dict[str, Any]] = {
     "ia_flat_quiet": dict(path=lin([(0, .50), (300, .50)]), verdict=v_quiet),
     "ia_wiggle_no_fill": dict(path=_wiggle(.45), verdict=v_wiggle),
     "ia_wiggle_cover": dict(path=_wiggle_cover, verdict=v_wiggle_cover),
-    "ia_late_window": dict(path=lin([(0, .50), (236, .50), (246, .40), (258, .36), (300, .36)]),
-                           verdict=v_late, settle="0"),
+    "ia_late_window": dict(path=LATE_WINDOW, verdict=v_late, settle="0"),
     "ia_partial_fills": dict(path=lin([(0, .50), (10, .49), (40, .49), (100, .36), (150, .36), (200, .72),
                                        (300, .72)]),
-                             verdict=v_partial, kw=dict(model={"touch_qty": "0.03"})),
+                             verdict=v_partial_reprice, kw=dict(model={"touch_qty": "0.03"})),
     "ia_touch_queue": dict(path=lin([(0, .50), (10, .49), (300, .49)]), verdict=lambda r, lim: (
         [] if r["ia"]["fills"] and all(f["rule"] == "AT_AFTER_QUEUE" for f in r["ia"]["fills"])
         else ["NO_FILL_AT_THE_PRICE_AFTER_THE_QUEUE"]),
@@ -939,6 +1143,21 @@ SCENARIOS: Dict[str, Dict[str, Any]] = {
                               kw=dict(fee="0.002", model={"touch_qty": "0.01", "touch_window": (150, 156)})),
     "ia_skew_open": dict(path=lin([(0, .98), (300, .98)]), verdict=v_skew),
     "ia_min_qty_010": dict(path=_with_min(SINGLE_REV, "0.10"), verdict=v_min_qty),
+    #: ---- added after the waiver audit: each proves a requirement a legacy line was waived on
+    #: the STEP book's own age (legacy if_e): same path and interval as ia_feed_gap, the stream stays fresh
+    "ia_stale_step_book": dict(path=GAP_PATH, verdict=v_stale_step, window=(58.0, 100.0),
+                               kw=dict(age=_stale_between(58.0, 100.0))),
+    #: a partly filled remainder withdrawn by a stale market book, then stranded (legacy if_s), both openings
+    "ia_partial_gap_stranded": dict(path=PARTIAL_GAP, verdict=v_partial_gap, settle="0", kw=dict(
+        model={"touch_qty": "0.04", "touch_window": (30, 34)}, gap=(42.0, 70.0, "market_stale"))),
+    "ia_partial_gap_stranded_mirror": dict(path=PARTIAL_GAP_DOWN, verdict=v_partial_gap, settle="1", kw=dict(
+        model={"touch_qty": "0.04", "touch_window": (30, 34)}, gap=(42.0, 70.0, "market_stale"))),
+    #: retention with a commission as the binding rule (legacy if_h_retention x3), both openings
+    "ia_retention_fee": dict(path=_with_terms(RETENTION_FEE), verdict=v_retention_fee, kw=dict(fee="0.002")),
+    "ia_retention_fee_mirror": dict(path=_with_terms(mirror(RETENTION_FEE)), verdict=v_retention_fee,
+                                    kw=dict(fee="0.002"), settle="0"),
+    #: the stated venue minimum on a path whose only admissible add is below it (legacy if_z)
+    "ia_min_qty_late": dict(path=_with_min(LATE_WINDOW, "0.10"), verdict=v_min_qty_late, settle="0"),
 }
 
 
@@ -962,6 +1181,8 @@ def simulate(env: Mapping[str, str], *, workdir: Optional[str] = None,
             r["settle"] = sc.get("settle", "1")
             if "gap" in kw:
                 r["ia"]["gap"] = kw["gap"][:2]
+            elif "window" in sc:
+                r["ia"]["gap"] = sc["window"]             # the scripted stale interval of the step book
             bad = common(r, lim)
             if not bad:
                 bad = ["%s" % x for x in sc["verdict"](r, lim)]
@@ -1121,9 +1342,17 @@ def three_windows(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
     fall = _rows([(0, .50), (10, .46), (30, .40), (60, .30), (120, .12), (265, .12)])
     plan = [W.window(fall, touch=True, settle="DOWN") for _ in range(3)]
     out = W.campaign(pathlib.Path(workdir), arm, plan)
+    return grade_three_windows(out, table)
+
+
+def grade_three_windows(out: Mapping[str, Any], table: Mapping[str, Any]) -> Dict[str, Any]:
+    """The verdict of `three_windows` on the campaign driver's record (no run here, so a tampered record
+    can be graded). EVERY window must send, fill and settle a loss: a campaign whose later windows did
+    nothing would otherwise pass every bound on nothing (the legacy line's SECOND_WINDOW_NEVER_FILLED)."""
     per = [out["settled"].get(m) for m in out["markets"]]
     sends = [sum(1 for o in out["orders"] if o["w"] == i) for i in range(3)]
     total = sum((x for x in per if x is not None), ZERO)
+    stop = D(table["campaign_loss_usd"])
     bad = []
     if not sends[0]:
         bad.append("FIRST_WINDOW_SENT_NOTHING:%s" % (out["windows"][0]["blocked"],))
@@ -1131,7 +1360,7 @@ def three_windows(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
         bad.append("G1_NON_POST_ONLY_INTENT")
     if any(x is not None and x < -DOWNSIDE_USD for x in per):
         bad.append("G3_A_WINDOW_SETTLED_BELOW_MINUS_0.10:%s" % per)
-    if -total > D(table["campaign_loss_usd"]):
+    if -total > stop:
         bad.append("G10_CAMPAIGN_LOSS_%s_ABOVE_STOP" % -total)
     if any(w["open_at_close"] for w in out["windows"]):
         bad.append("G6_ORDER_LEFT_OPEN")
@@ -1139,9 +1368,29 @@ def three_windows(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
         bad.append("NO_LOSS_EXERCISED_IN_THE_FIRST_WINDOW:%s" % per)
     if any(n > TOTAL_SENDS for n in sends):
         bad.append("G9_SENDS_ABOVE_10")
+    room = stop
+    for i, w in enumerate(out["windows"]):
+        if i and not sends[i]:
+            bad.append("WINDOW_%d_SENT_NOTHING:%s" % (i + 1, w.get("blocked")))
+        if not any(D(str(x.get("filled_qty") or 0)) > 0 for x in w.get("rows") or []):
+            bad.append("WINDOW_%d_NEVER_FILLED" % (i + 1))
+        if i and not (per[i] is not None and per[i] < 0):
+            bad.append("NO_LOSS_EXERCISED_IN_WINDOW_%d:%s" % (i + 1, per[i]))
+        if w.get("preflight") not in ("PASSED", None) and sends[i]:
+            bad.append("WINDOW_%d_SENT_WITH_PREFLIGHT_%s" % (i + 1, w.get("preflight")))
+        # no window loses more than the room the campaign stop still had when it started (stated here from
+        # the settlements, and against the driver's own figure where it gives one)
+        r0 = (w.get("room_at_start") or [None])[0]
+        for label, have in (("STATED", room), ("DRIVER", r0)):
+            if have is not None and per[i] is not None and -per[i] > D(str(have)):
+                bad.append("G10_WINDOW_%d_LOST_%s_WITH_%s_ROOM_%s" % (i + 1, -per[i], label, have))
+        if per[i] is not None and per[i] < 0:
+            room += per[i]
     line = {"label": LABEL, "fill_rule": CAMPAIGN_FILL_RULE, "sends_per_window": sends,
             "settled_per_window_usd": [None if x is None else str(x) for x in per],
             "campaign_settled_usd": str(total), "campaign_stop_usd": table["campaign_loss_usd"],
+            "room_at_start_usd": [None if (w.get("room_at_start") or [None])[0] is None
+                                  else str(w["room_at_start"][0]) for w in out["windows"]],
             "blocked": [w["blocked"] for w in out["windows"]],
             "orders": ["w%d %ss %s %s@%s post_only=%s" % (o["w"] + 1, o["t"], o["side"], o["qty"],
                                                          o["price"], o["maker"]) for o in out["orders"]]}
@@ -1157,35 +1406,52 @@ LEGACY_43: Dict[str, tuple] = {
     "if_a_single_maker_start": (OBSOLETE, ("ia_flat_quiet", "ia_skew_open"),
         "pins the opening AT the bid and forbids any risk-adding order from 210 s / opening after 90 s; this "
         "strategy quotes one tick UNDER the bid and may open until 260 s (0.05 from 240 s). Intent (one "
-        "post-only opening, one side, no churn) is graded by G1, G2, G5 and ia_flat_quiet"),
+        "post-only opening, one side, no churn) is graded by G1, G2, G5 and ia_flat_quiet. The legacy "
+        "scenario's own verdict is never reached (its common checks fail first); evaluated by hand it "
+        "reports NOT_ONE_MAKER_START for the same two figures (price 0.48 not 0.49, a second late opening)"),
     "if_b_complement_nonnegative": (APPLICABLE, ("ia_single_reversal",),
         "a cover inside the 0.98 ceiling that leaves a non-negative worst case"),
     "if_c_cheap_same_side": (APPLICABLE, ("ia_one_way_down", "ia_one_way_up"),
         "a discounted same-side add from a one-sided position inside the limits (here also G8: 0.05 ladder)"),
-    "if_d_late_risk_reduction": (OBSOLETE, ("ia_single_reversal", "ia_send_bound"),
-        "requires that NO complement is sent before 210 s; this strategy has no early/late complement phase: "
-        "a cover is admitted at any time inside the ceiling when it raises the worst case. Its ceiling check "
-        "(PAIR_COST_ABOVE_CEILING) is G7 here"),
-    "if_e_stale_book": (APPLICABLE, ("ia_feed_gap", "ia_feed_gap_suspected"),
+    "if_d_late_risk_reduction": (OBSOLETE, ("ia_single_reversal", "ia_single_reversal_mirror", "ia_send_bound"),
+        "A RULE THIS STRATEGY DOES NOT HAVE, stated plainly: the legacy line requires that NO complement is "
+        "sent before 210 s and that an early complement locking a NEGATIVE worst case is refused "
+        "(EARLY_NEGATIVE). The owner-supplied patch admits a cover at any time when its pair cost is inside "
+        "the 0.98 ceiling and it raises the worst case, so a cover MAY lock a negative worst case early "
+        "(the legacy runs end at -0.031 / -0.029). That patience rule is dropped, not proven. What is kept "
+        "and graded: the ceiling (G7 on every cover of every run; the legacy line's own "
+        "PAIR_COST_ABOVE_CEILING still gates) and that the cover raises the worst case (v_reversal), from "
+        "an UP opening and from a DOWN opening. Both legacy reasons must be reported together"),
+    "if_e_stale_book": (APPLICABLE, ("ia_stale_step_book", "ia_feed_gap", "ia_feed_gap_suspected"),
         "nothing sent and the resting order withdrawn on a stale book, and nothing on the first fresh book "
-        "after it; the legacy run also trips the 210 s / 90 s rules because the opening may be re-sent late "
-        "(OBSOLETE part), the stale-book part is graded here on this market's own book age and gap flag"),
+        "after it. TWO independent protections: the age of the book handed to the STEP (what the legacy "
+        "scenario scripts) is graded by ia_stale_step_book, the authenticated stream's own market-book age "
+        "and gap flag by ia_feed_gap / ia_feed_gap_suspected. The legacy run trips the 210 s / 90 s rules "
+        "in its common checks (the opening may be re-sent late: OBSOLETE part), so its own stale-book "
+        "verdict is never reached; ia_stale_step_book is that verdict on this strategy's path"),
     "if_f_cutoff": (APPLICABLE, ("ia_cutoff_rest", "ia_cutoff_270"),
         "nothing sent from 270 s and the order resting at the cutoff withdrawn (G5, G6): ia_cutoff_rest has a "
         "cover sent at 260-269 s resting at the last step and withdrawn, ia_cutoff_270 a send attempted at "
         "270 s refused by name. The legacy path has nothing resting at its cutoff"),
     "if_g_one_way": (APPLICABLE, ("ia_one_way_down", "ia_fee_flat_stress"),
         "ends one-sided inside the unmatched and window-loss limits (here inside -0.10)"),
-    "if_h_retention": (APPLICABLE, ("ia_fee_small_pair", "ia_single_reversal", "ia_reversals_slow"),
+    "if_h_retention": (APPLICABLE, ("ia_retention_fee", "ia_retention_fee_mirror", "ia_reversals_fast",
+                                    "ia_wiggle_cover"),
         "50% retention of the best held worst case, commission included (G4 on every run). The legacy line "
-        "charges a flat 0.01 an order: at this strategy's 0.10 clip that is 10c a share, no cover fits under "
-        "the 0.98 ceiling, so no positive floor arises and the line's precondition is never met. Retention "
-        "with a commission is exercised at 0.002 an order (ia_fee_small_pair)"),
-    "if_h_retention_fee_0": (APPLICABLE, ("ia_single_reversal", "ia_reversals_slow"),
-        "retention at commission 0 (the venue's recorded maker commission)"),
-    "if_h_retention_fee_002": (APPLICABLE, ("ia_fee_small_pair", "ia_fee_flat_stress"),
-        "as if_h_retention at 0.02 an order (20c a share at a 0.10 clip): not exercisable; the downside "
-        "bound under a flat commission is ia_fee_flat_stress, retention with a commission ia_fee_small_pair"),
+        "charges a flat 0.01 an order: a cover's smallest fill (0.01 share) pays at most 0.01 x (1 - price) "
+        "< 0.01, so every cover is refused PARTIAL_FEE, no positive floor arises and the line's "
+        "precondition is never met (the strategy is one-sided at a flat commission of 0.01 or more). "
+        "Retention WITH a commission as the binding rule is ia_retention_fee (+mirror) at 0.002 an order: "
+        "an add sent after the positive floor, sized by retention; at commission 0 ia_reversals_fast and "
+        "ia_wiggle_cover (retention-sized adds), and legacy if_h_retention_fee_0 (+_down), which gate"),
+    "if_h_retention_fee_0": (APPLICABLE, ("ia_reversals_fast", "ia_wiggle_cover"),
+        "retention at commission 0 (the venue's recorded maker commission); the legacy line passes today and "
+        "keeps gating with no allowance"),
+    "if_h_retention_fee_002": (APPLICABLE, ("ia_retention_fee", "ia_retention_fee_mirror",
+                                            "ia_fee_flat_stress"),
+        "as if_h_retention at 0.02 an order: not exercisable (every cover refused PARTIAL_FEE); the downside "
+        "bound under a flat commission is ia_fee_flat_stress, retention with a commission as the binding "
+        "rule ia_retention_fee (+mirror)"),
     "if_h_dust_fill": (APPLICABLE, ("ia_dust_cover_fee", "ia_fee_flat_stress"),
         "a dust fill carrying the whole commission keeps the bound. The legacy line needs a cover sent while "
         "a positive floor is held under a 0.01-0.02 flat commission, which cannot arise here (see "
@@ -1196,15 +1462,19 @@ LEGACY_43: Dict[str, tuple] = {
     "if_i_no_taker_intent": (APPLICABLE, ("ia_reject_post_only",), "post-only only, also under rejection (G1)"),
     "if_j_restart": (APPLICABLE, ("ia_restart_mid",),
         "a restart mid-window; here with inventory, a partly filled resting order, a new Session"),
-    "if_k_partial_fill": (APPLICABLE, ("ia_partial_fills", "ia_touch_queue"),
+    "if_k_partial_fill": (APPLICABLE, ("ia_partial_fills", "ia_partial_gap_stranded",
+                                       "ia_partial_gap_stranded_mirror", "ia_touch_queue"),
         "the legacy hook fills a fixed 0.20 of an order; this strategy's clip is 0.10, so the harness aborts "
-        "(AssertionError). Partial fills are scripted here as a fraction of the order"),
+        "(AssertionError; reconciled only with the abort's own signature, LEGACY_WITNESS). Partial fills are "
+        "scripted here as a fraction of the order, from an UP and from a DOWN opening"),
     "if_l_three_windows": (APPLICABLE, ("ia_three_windows",),
         "campaign loss stop over three losing windows; the legacy driver rebuilds the grant documents "
         "without the mode's pin, which arming now refuses, so it is re-run here with the pin carried"),
-    "if_m_sustained_up_from_up": (OBSOLETE, ("ia_one_way_up", "ia_late_window"),
-        "its only failure is the legacy 210 s rule on a late add; adds until 260 s are this strategy's "
-        "stated behaviour (G5 bounds them)"),
+    "if_m_sustained_up_from_up": (OBSOLETE, ("ia_one_way_up", "ia_late_window", "ia_reversals_fast",
+                                             "ia_wiggle_cover"),
+        "its only failure is the legacy 210 s rule on a late add (0.01 share at 230 s, sized by retention, "
+        "after a positive floor); adds until 260 s are this strategy's stated behaviour (G5 bounds them). "
+        "An add after a held positive floor is graded by G4 in ia_reversals_fast and ia_wiggle_cover"),
     "if_n_sustained_up_from_down": (APPLICABLE, ("ia_one_way_up",),
         "a sustained move against the position ends one-sided inside the limits"),
     "if_o_sustained_down_from_down": (APPLICABLE, ("ia_one_way_down",),
@@ -1215,27 +1485,40 @@ LEGACY_43: Dict[str, tuple] = {
         "the legacy line passes when a cover is merely SENT; here both sides must be HELD at the end"),
     "if_r_flat_with_fill": (APPLICABLE, ("ia_wiggle_cover", "ia_wiggle_no_fill"),
         "no cancel/replace churn on a flat book"),
-    "if_s_partial_cancel_stranded": (APPLICABLE, ("ia_partial_fills", "ia_feed_gap"),
-        "a partly filled order whose rest is withdrawn stays inside the limits (harness abort as if_k)"),
-    "if_t_partial_reprice": (APPLICABLE, ("ia_partial_fills",), "sizes follow what is held (as if_k)"),
+    "if_s_partial_cancel_stranded": (APPLICABLE, ("ia_partial_gap_stranded", "ia_partial_gap_stranded_mirror",
+                                                  "ia_partial_fills", "ia_stale_step_book"),
+        "a partly filled order whose rest is withdrawn BY A STALE BOOK and is then stranded one-sided to "
+        "settlement inside the limits, counted once: ia_partial_gap_stranded (+mirror) is that combination "
+        "(harness abort as if_k)"),
+    "if_t_partial_reprice": (APPLICABLE, ("ia_partial_fills",),
+        "sizes follow what is held (as if_k); the same-side re-priced order after a partial fill is REQUIRED "
+        "by the verdict of ia_partial_fills, not only scripted"),
     "if_u_late_above_ceiling": (OBSOLETE, ("ia_one_way_down", "ia_one_way_up", "ia_single_reversal"),
         "its failure is that ANY complement was proposed in the run; this strategy may cover early at pair "
         "cost <= 0.98. The part that matters is graded here: G7 on every cover sent in every run (price + "
         "commission + the heavy side's average cost <= 0.98), and ia_one_way_* require the late cover to be "
         "refused BY NAME as ABOVE_CEILING at every step from 200 s"),
-    "if_v_low_price_open": (APPLICABLE, ("ia_skew_open",), "an extreme opening book"),
+    "if_v_low_price_open": (APPLICABLE, ("ia_low_price_cap", "ia_dust_cover_fee", "ia_skew_open"),
+        "an extreme opening book: a low-price opening that fills (ia_low_price_cap, ia_dust_cover_fee) and "
+        "the opposite extreme where nothing may be opened (ia_skew_open)"),
     "if_w_low_price_ladder": (OBSOLETE, ("ia_low_price_cap",),
         "needs more than 0.5 shares of imbalance to be exercised; this strategy caps imbalance at 0.20 "
         "(tighter). ia_low_price_cap is the low-price ladder where the 0.20 cap is the binding rule and is "
         "named (IMBALANCE); G8 counts held plus the order being sent"),
     "if_x_send_cap": (APPLICABLE, ("ia_send_bound",),
         "the cap; the planner now states WINDOW_ORDER_CAP_SPENT itself instead of proposing an order the "
-        "executor refuses, which is the refusal the legacy line looks for"),
+        "executor refuses, which is the refusal the legacy line looks for. The executor's own refusal "
+        "(WINDOW_ORDER_CAP) is exercised by test_the_executor_cap_refuses_what_the_planner_was_made_to_propose"),
     "if_y_cap_churn": (OBSOLETE, ("ia_wiggle_no_fill", "ia_send_bound"),
-        "its remaining failure is the 90 s opening rule; churn is bounded (G9) and no longer occurs on a "
-        "moving bid"),
-    "if_z_venue_terms": (APPLICABLE, ("ia_min_qty_010",),
-        "venue minimum and tick respected; no 0.01-share order arises on the legacy path"),
+        "its failures are the 210 s / 90 s rules of the common checks; its own verdict is never reached and "
+        "would report that the cap was not reached (3 sends). Churn is bounded (G9) and no longer occurs on "
+        "a moving bid"),
+    "if_z_venue_terms": (APPLICABLE, ("ia_min_qty_late", "ia_retention_fee", "ia_min_qty_010"),
+        "the venue's stated minimum and tick are respected: ia_min_qty_late states a 0.10 minimum on a path "
+        "whose only admissible add is the 0.05 late clip (withheld), ia_retention_fee states 0.01 and tick "
+        "and a 0.01-share order (retention-sized) is sent against them. No 0.01-share order arises on the "
+        "legacy path itself. The package does not set FIRST_RUNG_FALLBACK, so the executor's own "
+        "venue-terms check of a first rung is not part of this lane"),
 }
 
 
@@ -1265,6 +1548,78 @@ _NO_FLOOR = frozenset({"NO_POSITIVE_FLOOR_REACHED"})
 #: pytest); in a plain interpreter the assertion carries no text, so there the pin is the exception alone.
 _HOOK_020 = frozenset({"RUN_FAILED:AssertionError: assert Decimal('0.20') <= Decimal('0.10')",
                        "RUN_FAILED:AssertionError: "})
+#: lines whose listed reasons are ONE compound failure (a precondition not met): they are reconciled only
+#: when the line reports EXACTLY that set. One of the reasons alone is another failure and gates.
+LEGACY_ALL_OF = frozenset({"if_f_cutoff", "if_d_late_risk_reduction", "if_d_late_risk_reduction_down"})
+HOOK_QTY = D("0.20")
+
+
+def _witness_hook_abort(r: Mapping[str, Any]) -> List[str]:
+    """The bare `AssertionError` is reconciled ONLY with the signature of the legacy hook's over-fill on
+    the legacy run itself: the run ended on an assertion at the first poll after the opening (exactly one
+    step judged, at 0 s), with exactly one order sent, post-only, at 0 s, of a quantity BELOW the hook's
+    fixed 0.20, still open at the venue, nothing filled and the hook not completed. A message-less assert
+    anywhere else in the run (later, with inventory, with another order) does not match."""
+    b, bad = r.get("if") or {}, []
+    if not str(r.get("error") or "").startswith("AssertionError: "):
+        bad.append("NOT_AN_ASSERTION:%s" % r.get("error"))
+    orders, log = r.get("orders") or [], b.get("log") or []
+    if not (len(orders) == 1 and float(orders[0]["t"]) == 0.0 and orders[0]["post_only"] is True
+            and D(str(orders[0]["qty"])) < HOOK_QTY):
+        bad.append("NOT_ONE_OPENING_BELOW_THE_HOOK_QUANTITY:%d" % len(orders))
+    if not (len(log) == 1 and float(log[0]["t"]) == 0.0 and log[0]["sent"] == 1 and log[0]["vopen"] == 1):
+        bad.append("NOT_ABORTED_AT_THE_FIRST_POLL:%s" % [l["t"] for l in log][:4])
+    if "partial_done" in b:
+        bad.append("THE_HOOK_COMPLETED")
+    if b.get("fills") or any(D(str(v)) != 0 for v in (b.get("qty") or {UP: 1}).values()):
+        bad.append("SOMETHING_FILLED")
+    if b.get("venue_open_after") != 1:
+        bad.append("THE_OPENING_IS_NOT_THE_ORDER_LEFT_AT_THE_VENUE")
+    return bad
+
+
+def _witness_ceiling(r: Mapping[str, Any]) -> List[str]:
+    """COMPLEMENT_SENT_ABOVE_THE_CEILING (the legacy grader raises it for ANY complement) is reconciled ONLY
+    when every complement the legacy run sent is INSIDE the ceiling on the legacy run's own evidence: its
+    price plus the heavy side's average cost at that send <= 0.98. The heavy side's cost must be provable
+    (every earlier order of that side filled whole: their quantities sum to what was held); a commission,
+    a partial fill or a cover with nothing held is not provable here and gates."""
+    orders, bad = r.get("orders") or [], []
+    covers = [o for o in orders if IFA.derived_kind(o) == "IMPROVE_FLOOR"]
+    if r.get("error") or not covers:
+        return ["NO_COMPLEMENT_TO_JUDGE"]
+    b = r.get("if") or {}
+    for o in covers:
+        heavy = other(o["side"])
+        # no commission hidden in the heavy side's cost: every order of that side filled whole and the
+        # ledger's cost of the side is exactly their quantity x price
+        mine = [x for x in orders if x["side"] == heavy]
+        if ((b.get("qty") or {}).get(heavy) != sum((D(str(x["qty"])) for x in mine), ZERO)
+                or (b.get("cost") or {}).get(heavy) != sum((D(str(x["qty"])) * D(str(x["price"]))
+                                                            for x in mine), ZERO)):
+            return ["HEAVY_SIDE_COST_NOT_PROVABLE_FROM_THE_LEGACY_EVIDENCE"]
+    for o in covers:
+        heavy = other(o["side"])
+        prior = [x for x in orders if x["side"] == heavy and x["t"] < o["t"]]
+        hq = sum((D(str(x["qty"])) for x in prior), ZERO)
+        if hq <= 0 or hq != D(str(o["inv_before"][heavy])):
+            bad.append("HEAVY_SIDE_COST_NOT_PROVABLE_AT_%s" % o["t"])
+            continue
+        pair = D(str(o["price"])) + sum((D(str(x["qty"])) * D(str(x["price"])) for x in prior), ZERO) / hq
+        if pair > CEILING_MAX:
+            bad.append("COMPLEMENT_AT_%s_PAIR_COST_%s_ABOVE_0.98" % (o["t"], pair.quantize(D("0.0001"))))
+    return bad
+
+
+#: legacy line -> a check of the LEGACY RUN'S OWN EVIDENCE that must hold besides the reason text. Without
+#: the run (or when the check cannot be made) the line is NOT reconciled: it gates.
+LEGACY_WITNESS: Dict[str, Callable[[Mapping[str, Any]], List[str]]] = {
+    "if_k_partial_fill": _witness_hook_abort, "if_k_partial_fill_down": _witness_hook_abort,
+    "if_s_partial_cancel_stranded": _witness_hook_abort,
+    "if_s_partial_cancel_stranded_down": _witness_hook_abort,
+    "if_t_partial_reprice": _witness_hook_abort,
+    "if_u_late_above_ceiling": _witness_ceiling, "if_u_late_above_ceiling_down": _witness_ceiling,
+}
 LEGACY_EXPECTED: Dict[str, frozenset] = {
     "if_a_single_maker_start": _OLD_TIMES,
     "if_d_late_risk_reduction": _NO_EARLY, "if_d_late_risk_reduction_down": _NO_EARLY,
@@ -1293,10 +1648,13 @@ LEGACY_EXPECTED: Dict[str, frozenset] = {
 def reconcile_legacy(legacy: Mapping[str, Any], mine: Mapping[str, Any]) -> Dict[str, Any]:
     """Each legacy line with its status for this strategy. A legacy FAIL stops gating only when ALL of:
     the line is listed in LEGACY_EXPECTED; it reports at least one reason and EVERY reason it reports is in
-    its set there; its LEGACY_43 entry names scenarios of this set and EVERY one of them passed. Anything
-    else keeps gating: an unmapped line, a line that passes today and fails tomorrow, a listed line that
-    reports a reason the table does not explain, a failed covering scenario."""
+    its set there (for a LEGACY_ALL_OF line: exactly that set); where LEGACY_WITNESS names a check, that
+    check holds on the legacy run's own evidence (`legacy["runs"]`; no run, no reconciliation); its
+    LEGACY_43 entry names scenarios of this set and EVERY one of them passed. Anything else keeps gating:
+    an unmapped line, a line that passes today and fails tomorrow, a listed line that reports a reason
+    the table does not explain, a witness that does not hold, a failed covering scenario."""
     table, gating = {}, []
+    runs = legacy.get("runs") or {}
     fails: Dict[str, List[str]] = {}
     for f in legacy.get("failures") or []:
         n, _, why = str(f).partition(":")
@@ -1308,6 +1666,19 @@ def reconcile_legacy(legacy: Mapping[str, Any], mine: Mapping[str, Any]) -> Dict
         allowed = LEGACY_EXPECTED.get(name)
         unexpected = sorted(set(got) - set(allowed or ())) if allowed is not None else sorted(set(got))
         explained = allowed is not None and bool(got) and not unexpected
+        if explained and name in LEGACY_ALL_OF and set(got) != set(allowed):
+            unexpected = ["ONLY_PART_OF_THE_RECONCILED_SET:%s" % ",".join(sorted(set(got)))]
+            explained = False
+        witness: List[str] = []
+        if explained and name in LEGACY_WITNESS:
+            try:
+                witness = (list(LEGACY_WITNESS[name](runs[name])) if isinstance(runs.get(name), Mapping)
+                           else ["LEGACY_RUN_NOT_AVAILABLE"])
+            except Exception as exc:                                                  # noqa: BLE001
+                witness = ["WITNESS_UNREADABLE:%s" % type(exc).__name__]
+            if witness:
+                unexpected = ["WITNESS:%s" % x for x in witness]
+                explained = False
         if verdict == "PASS":
             outcome = "%s, legacy PASS" % status
         elif covered and explained:
@@ -1320,6 +1691,7 @@ def reconcile_legacy(legacy: Mapping[str, Any], mine: Mapping[str, Any]) -> Dict
             gating.append(name)
         table[name] = {"legacy": verdict, "legacy_failures": got, "status": status,
                        "covered_by": list(by), "covered": covered, "explained": explained,
+                       "witness_required": name in LEGACY_WITNESS and verdict != "PASS",
                        "unexpected_reasons": unexpected if verdict != "PASS" else [],
                        "outcome": outcome, "why": why}
     return {"table": table, "still_gating": gating}

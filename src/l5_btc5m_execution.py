@@ -4631,6 +4631,106 @@ INDEPENDENT_BOUNDS = {
     #: attempts given up BEFORE the order POST (no order at the venue), per
     #: window and per class (risk-adding / gap-reducing): WINDOW_ABORT_LIMIT
     "presend_aborts_per_class_per_window": WINDOW_ABORT_LIMIT}
+#: THE STAGE'S LIMIT FIGURES ARE PINNED, not only its label: the exact table
+#: the package tool writes for this mode (exposure and per-side 1.00,
+#: unmatched 0.40, window loss 0.50, campaign loss 0.50, three windows of
+#: 0.10). L5_BTC5M_STAGE_LIMITS and the copy under `size_stage_limits` in
+#: every owner document must equal it key for key and text for text: a
+#: table with other figures under the label "0.1x3" is not this stage,
+#: looser or tighter. No taker-allowance keys: the mode is maker-only.
+INDEPENDENT_STAGE_TABLE = {
+    "stage": INDEPENDENT_STAGE, "contracts": "0.10", "windows": "3",
+    "scaling": "OPEN_QTY", "exposure_usd": "1.00", "side_usd": "1.00",
+    "unmatched_usd": "0.40", "window_loss_usd": "0.50",
+    "campaign_loss_usd": "0.50", "daily_loss_usd": "4"}
+#: the owner documents that must each carry that table
+INDEPENDENT_LIMIT_DOCS = (
+    "L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M",
+    "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN", "L5_BTC5M_CAMPAIGN_LOSS_HALT")
+#: THE LOSS-HALT DOCUMENT may be silent on the table: silent, it moves no
+#: ceiling (stage_limits.ceiling keeps today's constant for it) and its one
+#: figure, max_loss_usd, is held to the pinned campaign loss below either
+#: way. A table it does carry must be the pinned one.
+INDEPENDENT_TABLE_OPTIONAL_DOCS = ("L5_BTC5M_CAMPAIGN_LOSS_HALT",)
+#: each document's OWN dollar figures, and the pinned figure none may
+#: exceed (a lower one is a tighter limit; absent or unreadable refuses)
+INDEPENDENT_DOC_FIGURES = (
+    ("L5_PERSISTENT_ENVELOPE", "max_aggregate_usd", "exposure_usd"),
+    ("L5_PERSISTENT_ENVELOPE", "max_per_market_usd", "exposure_usd"),
+    ("L5_CAMPAIGN_APPROVAL_BTC5M", "max_total_exposure_usd", "exposure_usd"),
+    ("L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN", "max_window_loss_usd", "window_loss_usd"),
+    ("L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN", "max_window_loss_usd_all", "window_loss_usd"),
+    ("L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN", "max_campaign_loss_usd", "campaign_loss_usd"),
+    ("L5_BTC5M_CAMPAIGN_LOSS_HALT", "max_loss_usd", "campaign_loss_usd"))
+#: the service's own limit settings, and the pinned figure none may exceed
+INDEPENDENT_ENV_LIMITS = (
+    ("L5_BTC5M_STRADDLE_MAX_SIDE_USD", "side_usd"),
+    ("L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD", "unmatched_usd"),
+    ("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD", "window_loss_usd"))
+INDEPENDENT_PROFILE_ENV = "L5_BTC5M_SIZE_ALL_LIMITS"
+INDEPENDENT_PROFILE_KEYS = ("unmatched_usd", "window_loss_usd")
+
+
+def _independent_within(raw: Any, top: str) -> bool:
+    """True only for a readable positive dollar figure not above `top`."""
+    if isinstance(raw, bool) or not isinstance(raw, (str, int, float)):
+        return False
+    v = _dec(raw)
+    return v is not None and v.is_finite() and ZERO < v <= D(top)
+
+
+def independent_limits_fault(env: Mapping[str, str], table: Any
+                             ) -> Optional[str]:
+    """ARMING ONLY, mode selected. None, or why the limits this set would
+    run under are not the pinned stage's: the table on the service, the
+    copy in each owner document, each document's own dollar figures and
+    the service's own limit settings."""
+    pin = INDEPENDENT_STAGE_TABLE
+    if not isinstance(table, dict):
+        return "INDEPENDENT_PARAMS_NOT_PINNED:stage_limits:UNREADABLE"
+    for k in sorted(set(table) | set(pin)):
+        if k not in table or k not in pin or type(table[k]) is not str \
+                or table[k] != pin[k]:
+            return "INDEPENDENT_PARAMS_NOT_PINNED:stage_limits:" + k
+    for name, key in INDEPENDENT_ENV_LIMITS:
+        # unset or blank is not a looser limit: the executor's reader
+        # then keeps its default of 0, which refuses. Anything else must
+        # be a readable figure not above the pinned one.
+        if str(env.get(name) or "").strip() and not _independent_within(
+                env.get(name), pin[key]):
+            return "INDEPENDENT_PARAMS_NOT_PINNED:" + name
+    raw = env.get(INDEPENDENT_PROFILE_ENV)
+    if raw is not None and str(raw).strip():
+        try:
+            prof = json.loads(raw)
+        except (ValueError, TypeError):
+            prof = None
+        if not isinstance(prof, dict) or not prof \
+                or set(prof) - set(INDEPENDENT_PROFILE_KEYS) \
+                or any(not _independent_within(v, pin[k])
+                       for k, v in prof.items()):
+            return "INDEPENDENT_PARAMS_NOT_PINNED:" + INDEPENDENT_PROFILE_ENV
+    docs = {}
+    for name in INDEPENDENT_LIMIT_DOCS:
+        try:
+            docs[name] = json.loads(env.get(name) or "null")
+        except (ValueError, TypeError):
+            docs[name] = None
+        if not isinstance(docs[name], dict):
+            return "INDEPENDENT_GRANT_NOT_PINNED:%s:UNREADABLE" % name
+        got = docs[name].get("size_stage_limits")
+        if name in INDEPENDENT_TABLE_OPTIONAL_DOCS \
+                and "size_stage_limits" not in docs[name]:
+            continue
+        if not isinstance(got, dict) or set(got) != set(pin) or any(
+                type(got[k]) is not str or got[k] != v for k, v in pin.items()):
+            return "INDEPENDENT_GRANT_NOT_PINNED:%s:stage_limits" % name
+    for name, field, key in INDEPENDENT_DOC_FIGURES:
+        if not _independent_within(docs[name].get(field), pin[key]):
+            return "INDEPENDENT_GRANT_NOT_PINNED:%s:%s" % (name, field)
+    return None
+
+
 #: THE WHOLE SEED CONFIGURATION IS PINNED: the keys the package tool writes
 #: for this mode and no other. A key outside them (seed_max_pair, min_qty,
 #: maker_fee_per_share, ...) changes what the lane does and is refused at
@@ -4701,19 +4801,25 @@ def independent_grant_fault(env: Mapping[str, str], cfg: Mapping[str, Any],
     field, or the independent stage table, is refused -- an approval of
     this mode never runs another decider.
 
-    THE PIN IS REQUIRED WHENEVER THE MODE IS SELECTED UNDER A STAGE TABLE,
-    whatever stage it names: a legacy inventory-first approval (stage 0.5x3,
-    documents silent on this mode) does not arm INDEPENDENT_V1 because the
-    seed parameters and an opening quantity were changed on the service.
-    The seed parameters themselves must carry exactly INDEPENDENT_SEED_KEYS.
+    THE PIN IS REQUIRED WHENEVER THE MODE IS SELECTED, with or without a
+    stage table: a legacy inventory-first approval (stage 0.5x3, documents
+    silent on this mode) does not arm INDEPENDENT_V1 because the seed
+    parameters and an opening quantity were changed on the service, and a
+    bare set (the mode selected, NO stage table, the field in no document)
+    does not arm it either -- its stage is unreadable, which equals no
+    pinned value. The seed parameters themselves must carry exactly
+    INDEPENDENT_SEED_KEYS.
 
-    `require` (the package tool): refused as well with no stage table at
-    all. At the lane's own arming that ONE combination -- the mode selected,
-    NO stage table configured, the field in no document -- is left as it
-    was (None, bounded by the planner's fixed clamps and the module's own
-    ceilings): the owner-supplied tests/test_l5_btc5m_independent.py::
-    test_session arms exactly such a set. Every set the package tool emits
-    carries a stage table."""
+    THE STAGE IS PINNED BY ITS FIGURES, not only by its label
+    (`independent_limits_fault`): the table on the service and the copy in
+    every owner document must equal INDEPENDENT_STAGE_TABLE, and no
+    document figure or service limit setting may exceed it. A table of
+    2.00 / 0.80 / 1.00 still labelled "0.1x3" is refused.
+
+    `require` is kept for the package tool's call and changes nothing: the
+    lane's own arming is as strict as the package tool. Evaluation that is
+    not an arming (`inventory_first_fault(env)`, shadow) does not come
+    here."""
     docs = {}
     for key in FIRST_CHECK_DOCS:
         try:
@@ -4731,9 +4837,6 @@ def independent_grant_fault(env: Mapping[str, str], cfg: Mapping[str, Any],
         if staged or stated:
             return "INDEPENDENT_GRANT_WITHOUT_MODE"
         return None
-    if not (stated or require) and not str(
-            env.get("L5_BTC5M_STAGE_LIMITS") or "").strip():
-        return None
     try:
         _seed = json.loads(env.get("L5_BTC5M_WINWIN_SEED_PARAMS") or "null")
     except (ValueError, TypeError):
@@ -4742,8 +4845,14 @@ def independent_grant_fault(env: Mapping[str, str], cfg: Mapping[str, Any],
         _odd = sorted(set(_seed) ^ INDEPENDENT_SEED_KEYS) if isinstance(
             _seed, dict) else ["UNREADABLE"]
         return "INDEPENDENT_PARAMS_NOT_PINNED:seed_key:" + str(_odd[0])
-    if _seed.get("phased") != 2 or isinstance(_seed.get("phased"), bool):
+    if type(_seed.get("phased")) is not int or _seed.get("phased") != 2:
         return "INDEPENDENT_PARAMS_NOT_PINNED:seed_key:phased"
+    for _k in ("seed_qty", "add_qty"):
+        # the executor overwrites both with the strict opening quantity;
+        # the approval still states one value for each: the pinned clip
+        _q = _seed.get(_k)
+        if type(_q) not in (int, float) or _dec(_q) != D(INDEPENDENT_BOUNDS["clip"]):
+            return "INDEPENDENT_PARAMS_NOT_PINNED:seed_key:" + _k
     eff = independent_effective(env, cfg)
     for k, v in INDEPENDENT_BOUNDS.items():
         if type(eff.get(k)) is not type(v) or eff.get(k) != v:
@@ -4754,7 +4863,7 @@ def independent_grant_fault(env: Mapping[str, str], cfg: Mapping[str, Any],
                 or any(type(got[k]) is not type(v) or got[k] != v
                        for k, v in INDEPENDENT_BOUNDS.items())):
             return "INDEPENDENT_GRANT_NOT_PINNED:" + key
-    return None
+    return independent_limits_fault(env, table)
 
 
 def inventory_first_fault(env: Optional[Mapping[str, str]] = None,
