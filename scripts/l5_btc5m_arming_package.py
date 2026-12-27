@@ -111,7 +111,8 @@ SMALL_STAGE_LIMITS = {
     "window_loss_usd": "0.50", "unmatched_usd": "0.40",
     "taker_allowance_usd": "0.04",
     "taker_allowance_per_contract_usd": "0.08"}
-STAGE_CHOICES = list(STAGE.STAGES) + [SMALL_STAGE]
+INDEPENDENT_STAGE = "0.1"
+STAGE_CHOICES = list(STAGE.STAGES) + [SMALL_STAGE, INDEPENDENT_STAGE]
 #: the lane's consecutive-window overlap switch (l5_btc5m_runner
 #: CAMPAIGN_OVERLAP_ENV). The small stage is approved with overlap
 #: DISABLED: a variable set that carries this key at all is refused.
@@ -157,6 +158,8 @@ def small_stage_selected() -> bool:
         return False
     full = dict(SMALL_STAGE_LIMITS, windows=str(st["windows"]),
                 stage="%sx%s" % (SMALL_STAGE, st["windows"]))
+    if st.get("stage") == "0.1x3":
+        return dict(st) == dict(small_stage_table(3, False), stage="0.1x3", contracts="0.10")
     return dict(st) in (full, {k: v for k, v in full.items()
                                if k not in STAGE.ALLOWANCE_KEYS})
 
@@ -167,6 +170,11 @@ def set_stage(stage, windows=None, taker_allowance=True) -> None:
     global STAGE_TABLE
     if stage is None:
         STAGE_TABLE = None
+        return
+    if str(stage) == INDEPENDENT_STAGE:
+        if taker_allowance or str(windows) != "3":
+            raise SystemExit("independent stage needs three maker-only windows")
+        STAGE_TABLE = dict(small_stage_table(3, False), stage="0.1x3", contracts="0.10")
         return
     if str(stage) == SMALL_STAGE:
         STAGE_TABLE = small_stage_table(windows, taker_allowance)
@@ -706,7 +714,8 @@ def inventory_first_option_conflicts(a, *, position_cycle=False) -> list:
     """A position cycle can separately request the bounded opening recovery."""
     g = lambda k: getattr(a, k, None)                        # noqa: E731
     recovery = position_cycle and any(g(key) is not None for key, _ in POSITION_CYCLE_RECOVERY)
-    need = [("NEEDS:--stage %s" % SMALL_STAGE, g("stage") == SMALL_STAGE),
+    stage = INDEPENDENT_STAGE if g("independent_v1") else SMALL_STAGE
+    need = [("NEEDS:--stage %s" % stage, g("stage") == stage),
             ("NEEDS:--window-starts", g("window_starts") is not None),
             ("NEEDS:--maker-only", bool(g("maker_only")) or recovery),
             ("NEEDS:--accumulation-all", bool(g("accumulation_all")))]
@@ -774,7 +783,7 @@ def inventory_first_option_conflicts(a, *, position_cycle=False) -> list:
     return [n for n, ok in need if not ok] + [n for n, on in given if on]
 
 
-def inventory_first_vars() -> dict:
+def inventory_first_vars(independent=False) -> dict:
     """The mode's own variables (the stage must be selected first)."""
     if STAGE_TABLE is None or not small_stage_selected() \
             or any(k in STAGE_TABLE for k in STAGE.ALLOWANCE_KEYS):
@@ -783,6 +792,10 @@ def inventory_first_vars() -> dict:
                          % SMALL_STAGE)
     params = {"phased": 2, "retain_frac": INVENTORY_FIRST_RETAIN,
               "max_imbalance_shares": STAGE_TABLE["contracts"]}
+    if independent:
+        params.update(independent_v1=True, max_imbalance_shares=.20, seed_until_s=260, late_from_s=260,
+                      last_add_s=260, complete_until_s=270, swing=.05,
+                      seed_downside_usd=.10, seed_qty=.10, add_qty=.10)
     return {X.INVENTORY_FIRST_ENV: "ON",
             "L5_BTC5M_WINWIN_SEED": "ON",
             "L5_BTC5M_WINWIN_SEED_PARAMS": json.dumps(params, sort_keys=True),
@@ -2151,6 +2164,8 @@ def main(argv=None) -> int:
                          "of 0.01 from confirmed balanced inventory with a positive "
                          "fee-inclusive floor. Never implied by another flag; absent = "
                          "the chronological limit of four exactly" % X.CYCLE_REENTRY_POLICY)
+    ap.add_argument("--independent-v1", action="store_true",
+                    help="Inventory-first maker ladder, one pending order at a time")
     ap.add_argument(INVENTORY_FIRST_OPTION, action="store_true",
                     help="the maker-only inventory-first package: needs "
                          "--stage %s, --window-starts, --maker-only and "
@@ -2187,6 +2202,10 @@ def main(argv=None) -> int:
             or a.mh_taker_pair_last_resort or a.taker_open_pair_cap is not None
             or a.maker_hybrid or a.mh_fallback or a.mh_completion or a.taker_open_h2):
         raise SystemExit("short review requires exactly three maker-only windows")
+    if a.stage == INDEPENDENT_STAGE and not a.independent_v1:
+        raise SystemExit("--stage 0.1 needs --independent-v1")
+    if a.independent_v1 and not a.inventory_first:
+        raise SystemExit("--independent-v1 needs --inventory-first")
     if a.cycle_winwin_reentry is not None and not a.position_cycle:
         raise SystemExit("POSITION_CYCLE_PACKAGE_REFUSED:NEEDS:--position-cycle")
     if a.position_cycle:
@@ -2217,7 +2236,7 @@ def main(argv=None) -> int:
     _pl_vars.update(_abc_vars)
     _pl_vars.update(_ww_vars)
     if a.inventory_first:
-        _pl_vars.update(inventory_first_vars())
+        _pl_vars.update(inventory_first_vars(a.independent_v1))
     if a.position_cycle:
         seed = "L5_BTC5M_WINWIN_SEED_PARAMS"
         params = json.loads(_pl_vars[seed])

@@ -624,6 +624,11 @@ def config(env=None):
         if not isinstance(doc, dict):
             return INVALID
         for k, v in doc.items():
+            if k == "independent_v1":
+                if v is not True or env.get("L5_BTC5M_INVENTORY_FIRST") != "ON":
+                    return INVALID
+                out[k] = True
+                continue
             if k == "two_sided_open" and isinstance(v, bool):
                 out[k] = ONE if v else ZERO
                 continue
@@ -644,6 +649,11 @@ def config(env=None):
                 return INVALID
             out[k] = x
     except (ValueError, InvalidOperation, TypeError):
+        return INVALID
+    if out.get("independent_v1") and (
+            two_sided(out) or out["mode"] != "PCT" or out["retain_frac"] < D(".50")
+            or (open_qty_strict(env) and open_qty(env) != D(".10"))
+            or out["phased"] != PAIR_MODE):
         return INVALID
     if out["phased"] not in (ZERO, ONE, PAIR_MODE):
         return INVALID

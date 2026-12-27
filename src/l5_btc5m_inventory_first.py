@@ -189,6 +189,10 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg,
     if floor < threshold:
         # Do not hide an already-breached reservation by assuming a fill.
         return None, dict(tr, why="FLOOR_ALREADY_BREACHED")
+    if cfg.get("independent_v1"):
+        return independent(qty=qty, cost=cost, fills=fills, book=book, t=t, cfg=cfg,
+                           cap=cap, fees=fees, ceiling=ceiling, limits=limits, lim=lim,
+                           floor=floor, threshold=threshold, resting=resting, tr=tr, strict=strict_open)
     common = dict(qty=qty, cost=cost, floor=floor, threshold=threshold,
                   lim=lim, cap=cap, limits=limits, late=late, ceiling=ceiling,
                   swing=cfg["swing"], fees=fees)
@@ -273,3 +277,98 @@ def propose(*, qty, cost, pending, fills, book, t_in_window_s, cfg,
         return None, dict(tr, why="NO_BOUNDED_OPPORTUNITY")
     _, order, details = max(candidates, key=lambda x: x[0])
     return order, dict(tr, **details, why="OK")
+
+
+def independent(*, qty, cost, fills, book, t, cfg, cap, fees, ceiling,
+                limits, lim, floor, threshold, resting, tr, strict):
+    """One outstanding maker bid. Re-evaluate both directions after every fill.
+    No pair identity. Prices and sizes are Decimal. Never credit future fills.
+    """
+    tr.update(policy="INDEPENDENT_V1")
+    if t >= D(270) or ceiling is None:
+        return None, dict(tr, why="CUTOFF_OR_CEILING")
+    if (any(s not in WW.SIDES or q <= 0 or c < 0 for s, q, c in fills)
+            or any(sum(q for s, q, c in fills if s == side) != qty[side]
+                   or sum(c for s, q, c in fills if s == side) != cost[side]
+                   for side in WW.SIDES)):
+        return None, dict(tr, why="LEDGER_MISMATCH")
+    threshold = max(threshold, -D(".10"))
+    late = t >= min(cfg["last_add_s"], cfg["late_from_s"], D(260))
+    tr.update(threshold=str(threshold), phase="LATE" if late else "EARLY")
+    if floor < threshold:
+        return None, dict(tr, why="FLOOR_ALREADY_BREACHED")
+    minimum = WW.venue_min_qty(cfg, book)
+    quotes = {s: WW.bid_of(s, book) - Q for s in WW.SIDES}
+    candidates, skipped = [], {}
+    if resting is not None:
+        tr["resting"] = "REASSESS"
+    for side in WW.SIDES:
+        other = WW.DOWN if side == WW.UP else WW.UP
+        gap = qty[other] - qty[side]
+        px = quotes[side]
+        improving = gap > ZERO
+        kind = IMPROVE if improving else (START if not any(qty.values()) else ACCUMULATE)
+        if px < Q or (not improving and (late or (kind == START and t >= cfg["seed_until_s"]))):
+            skipped[side] = "TIME_OR_PRICE"
+            continue
+        # A reduction can use the entire gap within the configured clip.
+        # Fresh risk halves in the final minute. At most two full clips
+        # of imbalance, including all partial fills from prior steps.
+        if improving:
+            size = min(gap, cfg["add_qty"], D(".20"))
+        else:
+            size = min(cfg["add_qty"], D(".05") if t >= 240 else D(".10"),
+                       min(cfg["max_imbalance_shares"], D(".20")) + gap)
+            if kind == START:
+                size = min(size, cfg["seed_qty"])
+            if gap < 0:
+                last = next(c/q for s, q, c in reversed(fills) if s == side)
+                if px > last - max(cfg["swing"], D(".05")):
+                    skipped[side] = "LADDER_STEP"
+                    continue
+        for ticks in range(int(size / Q), 0, -1):
+            q = Q * ticks
+            if q < minimum:
+                break
+            if strict and kind == START and q != D(".10"):
+                skipped[side] = "OPEN_QTY_STRICT"
+                break
+            fee = order_fee(q, *fees)
+            # The ceiling still applies to reductions. Allow a partial
+            # reduction before a complete return to nonnegative settlement.
+            why = _admit(kind, side, q, px, qty=qty, cost=cost, floor=floor,
+                         threshold=threshold, lim=lim, cap=cap, limits=limits,
+                         late=improving or late, ceiling=ceiling,
+                         swing=max(cfg["swing"], D(".05")), fees=fees)
+            if why:
+                skipped[side] = why
+                continue
+            if improving and least_fill_payoff(side, q, px, fee, qty, cost) < floor:
+                skipped[side] = "PARTIAL_FEE"
+                continue
+            if not improving:
+                # Leave cash for the incremental complement even if the
+                # posted maker never gets filled on the opposite side.
+                need = q - gap
+                room = cap - sum(cost.values()) - q * px - fee
+                if room < need + order_fee(need, *fees):
+                    skipped[side] = "COVER_ROOM"
+                    continue
+            leg = (side, q, px, fee)
+            after = WW.all_fill(qty, cost, [leg])
+            reserved = min(min(WW.reserved(qty, cost, [leg]).values()),
+                           least_fill_payoff(*leg, qty, cost))
+            rank = (improving, min(after.values()) if improving else -px, q)
+            candidates.append((rank, dict(side=side, price=px, qty=q, kind=kind,
+                                           state="INVENTORY_FIRST", post_only=True),
+                               dict(reserved_floor=str(reserved), reserved_fee=str(fee),
+                                    if_filled={s: str(v) for s, v in after.items()})))
+            skipped.pop(side, None)
+            if resting == (side, q, px):
+                tr["resting"] = None
+            break
+    tr["skipped"] = skipped
+    if not candidates:
+        return None, dict(tr, why="NO_BOUNDED_OPPORTUNITY")
+    _, order, evidence = max(candidates, key=lambda x: x[0])
+    return order, dict(tr, why="OK", **evidence)

@@ -8180,6 +8180,16 @@ class Btc5mExecutor:
                 if self.params.entry_mode == C.STRADDLE else CLIP_MAX_USD)
             if _cur:
                 return refuse(_cur)
+        _independent_sent = _independent_stop = None
+        if inventory_first_on():
+            from src import l5_btc5m_winwin_seed as _seed
+            _cfg = _seed.config()
+            if isinstance(_cfg, dict) and _cfg.get("independent_v1"):
+                _independent_sent = cycle_window_counts(self._ledger["orders"], market)["sent"]
+                _limit = inventory_first_window_cap(os.environ)
+                if not _limit or _independent_sent >= _limit + CYCLE_REDUCING_SEND_BUDGET:
+                    return refuse("WINDOW_ORDER_CAP", sent=_independent_sent, cap=_limit)
+                _independent_stop = 270
         _cyc = None
         if os.getenv(POSITION_CYCLE_ENV) == "ON":
             # Per-class budgets of this profile, from the durable rows.
@@ -8244,16 +8254,21 @@ class Btc5mExecutor:
         if not self._cap_exempt(market, side, qty):
             if _wbad:
                 return refuse(_wbad, env=WINDOW_ORDER_CAP_ENV)
-            #: ONLY ORDERS THAT WERE SENT COUNT. A row closed by a pre-send
-            #: abort was never POSTed. Live 2026-12-25 19:15Z: one order
-            #: sent, three aborted before sending, and the ceiling of 4
-            #: then refused every opening for the rest of the window.
-            #: (Position cycle: every sent row of any class, and a row whose
-            #: abort is not confirmed counts as sent.)
+            # Count all sent rows.
+            # A local abort costs
+            # no send slot. Cycle
+            # and independent modes
+            # require confirmation
+            # before omitting it.
             _sent = (_cn["sent"] if _cyc is not None else
                      sum(1 for r in self._ledger["orders"].values()
                          if r.get("market") == market
                          and not r.get("presend_abort")))
+            if _independent_sent is not None:
+                # Preserve the quantity-aware role check above. New risk
+                # crossing a phase boundary in preview must be reconsidered.
+                _sent = _independent_sent
+                _independent_stop = 240 if qty > D(".05") else 260
             _rex: Dict[str, Any] = {}
             _rmk = None
             if _cyc is not None and _wcap is not None and _sent >= _wcap:
@@ -8769,6 +8784,9 @@ class Btc5mExecutor:
                 elif (cutoff is None or at >= cutoff or
                       at >= start + dt.timedelta(seconds=HX.WINDOW_S)):
                     why = HX.EXPIRED
+                elif (_independent_stop is not None
+                      and at >= start + dt.timedelta(seconds=_independent_stop)):
+                    why = "INDEPENDENT_SEND_CUTOFF"
                 elif cycle_stop_s is not None and at >= start + dt.timedelta(seconds=cycle_stop_s):
                     why = "POSITION_CYCLE_SEND_CUTOFF"
                 elif (intent["reason"] == TAKER_OPEN_COMPLETE_REASON and
@@ -13954,6 +13972,17 @@ class Btc5mExecutor:
                     fee_per_share=_fps, fee_per_order=_fpo, fee_rate=_frt,
                     lot_ceiling=None if _lot in (None, WW.INVALID) else _lot,
                     strict_open=WW.open_qty_strict(), resting=_if_rest)
+                if cfg.get("independent_v1") and prop is not None:
+                    sent = cycle_window_counts(self._ledger["orders"], market)["sent"]
+                    budget = inventory_first_window_cap(os.environ) or 0
+                    ptr["sent"] = sent
+                    # Preserve one late opportunity. An already valid resting
+                    # order needs no new send. Covers cannot open a new gap.
+                    if (not mine and st_["fills"] and budget > 1
+                            and sent == budget - 1 and t_in_window_s < 240
+                            and prop["kind"] != IF.IMPROVE):
+                        prop = None
+                        ptr["why"] = "INDEPENDENT_SEND_BUDGET"
             else:
                 prop, ptr = WW.propose(
                 qty=st_["qty"], cost=st_["cost"], pending=_pend,
