@@ -2092,6 +2092,61 @@ def account_exposure_of(ex: Any) -> Optional[Decimal]:
         return None
 
 
+def depth_from_snapshot(snap: Mapping[str, Any]) -> Dict[str, Any]:
+    """What `Session.book_depth` reports for one authenticated snapshot."""
+    out: Dict[str, Any] = {"read": True}
+    if X.first_check_active():
+        # Local receipt of the most recent book for this slug. Heartbeats
+        # and traffic for other markets refresh only the socket clock.
+        out["last_update_t"] = snap.get("last_update_t")
+        out["btc5m_frame_time"] = snap.get("btc5m_frame_time")
+    for k in ("bid", "ask", "bid_shares", "ask_shares", "book_updates",
+              "stream_age_s", "market_state", "source"):
+        v = snap.get(k)
+        out[k] = None if v is None else str(v)
+    if os.environ.get(X.POSITION_CYCLE_ENV) == "ON":
+        #: POSITION CYCLE (off: no key added): the stream's own liveness
+        #: evidence for THIS market, as given (booleans kept). Read by
+        #: `cycle_auth_quote` on every decision and pre-send read.
+        for k in X.CYCLE_BOOK_LIVENESS_KEYS:
+            if k in snap:
+                out[k] = snap.get(k)
+    _ogc = X._MH().open_gate_config()
+    if _ogc is not None and _ogc.get("max_spread_ticks") is not None:
+        #: OPENING SPREAD GATE on (default off: no key added): the
+        #: stream's liveness evidence, as given (booleans kept)
+        for k in ("connected", "gap_suspected", "conn_age_s",
+                  "slug_frame_age_s", "book_change_age_s"):
+            if k in snap:
+                out[k] = snap.get(k)
+    return out
+
+
+def cycle_auth_quote(depth: Any, **kw: Any) -> Dict[str, Any]:
+    """`SAFE.verified_auth_quote`, then (POSITION CYCLE only) the market's
+    own liveness evidence. With the cycle off this IS verified_auth_quote.
+
+    The shared check's age is the socket's last frame of ANY kind. With
+    the cycle on a verified quote is additionally refused when the socket
+    is not connected, a reconnect backlog is draining, or this market has
+    not sent a complete two-sided book within the stream's own dead-socket
+    bound (`X.cycle_book_liveness_fault`). Refusals only: the caller then
+    holds an unpriced book exactly as for any other refusal."""
+    aq = SAFE.verified_auth_quote(depth, **kw)
+    if not aq.get("ok"):
+        return aq
+    why = X.cycle_book_liveness_fault(depth)
+    if why is None:
+        return aq
+    return {"ok": False, "reason": why, "bid": None, "ask": None,
+            "source": "authenticated_ws",
+            #: the shared check PASSED; only the cycle's own liveness rule
+            #: refused (see `X.cycle_liveness_keep`)
+            "cycle_liveness_only": why,
+            "liveness": {k: (None if depth.get(k) is None else str(depth.get(k)))
+                         for k in X.CYCLE_BOOK_LIVENESS_KEYS}}
+
+
 def step_book(book: Mapping[str, Any],
               sized: Mapping[str, Any]) -> Dict[str, Any]:
     """The book the executor is stepped with: prices from the public record,
@@ -2118,6 +2173,11 @@ def step_book(book: Mapping[str, Any],
     for k in (VC.BOOK_MIN_QTY, VC.BOOK_TICK, VC.BOOK_FEE,
               "auth_bid", "auth_ask", "price_source",
               "auth_book_proof",
+              #: present only with the position cycle on
+              "market_book_age_s",
+              #: present only with the position cycle on AND a refusal
+              #: that came from the cycle's own liveness rule alone
+              "cycle_liveness_only",
               #: present only with the opening spread gate on
               "freshness",
               #: present only under L5_BTC5M_TAKER_OPEN=YES (with_ladder)
@@ -2151,6 +2211,10 @@ def auth_priced_book(public: Mapping[str, Any], auth: Mapping[str, Any],
                    age_s=_dec(aq.get("stream_age_s")),
                    auth_bid=aq["bid"], auth_ask=aq["ask"],
                    price_source="AUTH_WS")
+        if os.environ.get(X.POSITION_CYCLE_ENV) == "ON":
+            #: age of THIS market's last complete two-sided book frame
+            #: (`age_s` above is the socket's last frame of any kind)
+            out["market_book_age_s"] = _dec(auth.get("btc5m_full_age_s"))
         _ogc = X._MH().open_gate_config()
         if _ogc is not None and _ogc.get("max_spread_ticks") is not None:
             #: OPENING SPREAD GATE on (default off: key absent, the book
@@ -2173,6 +2237,10 @@ def auth_priced_book(public: Mapping[str, Any], auth: Mapping[str, Any],
         return out, sized
     out.update(bid=None, ask=None, price_source=None,
                book_reason=aq.get("reason"))
+    out.pop("cycle_liveness_only", None)
+    if (os.environ.get(X.POSITION_CYCLE_ENV) == "ON"
+            and aq.get("cycle_liveness_only")):
+        out["cycle_liveness_only"] = aq["cycle_liveness_only"]
     return out, {"ok": False, "reason": aq.get("reason"),
                  "bid_shares": None, "ask_shares": None}
 
@@ -6386,7 +6454,7 @@ def open_redecide_book(sess) -> Dict[str, Any]:
             return {"ok": False, "why": "NO_PUBLIC_RECORD"}
         public = dict(st["public"])
         depth = sess.book_depth()
-        aq = SAFE.verified_auth_quote(
+        aq = cycle_auth_quote(
             depth, public=public,
             prev_book_updates=getattr(sess, "_auth_prev_updates", None))
         if not aq.get("ok"):
@@ -7873,7 +7941,7 @@ class Session:
         #: before each POST through this reader. In-memory socket read; no
         #: venue request. Off: nothing is assigned.
         if X.presend_refresh_on():
-            self.ex.presend_quote = lambda: SAFE.verified_auth_quote(
+            self.ex.presend_quote = lambda: cycle_auth_quote(
                 self.book_depth(),
                 prev_book_updates=getattr(self, "_auth_prev_updates", None))
             #: OPENING PRE-SEND RE-DECIDE (default off): each re-decide is
@@ -7986,7 +8054,7 @@ class Session:
                 #: step prices on it (and sizes on it), whatever the public
                 #: quote says; when it does not, the step is given no
                 #: price and the controller holds BOOK_UNUSABLE.
-                aq = SAFE.verified_auth_quote(
+                aq = cycle_auth_quote(
                     depth, public=book,
                     prev_book_updates=getattr(self, "_auth_prev_updates",
                                               None))
@@ -8399,7 +8467,7 @@ class Session:
                     "reason": "BOOK_FOR_ANOTHER_MARKET"}
         public = read_book(self.book_fn, market)
         depth = self.book_depth()
-        aq = SAFE.verified_auth_quote(
+        aq = cycle_auth_quote(
             depth, public=public,
             prev_book_updates=getattr(self, "_auth_prev_updates", None))
         if aq.get("ok"):
@@ -8451,25 +8519,7 @@ class Session:
             return {"read": False, "reason": type(exc).__name__}
         if not isinstance(snap, Mapping):
             return {"read": False, "reason": "NO_SNAPSHOT"}
-        out = {"read": True}
-        if X.first_check_active():
-            # Local receipt of the most recent book for this slug. Heartbeats
-            # and traffic for other markets refresh only the socket clock.
-            out["last_update_t"] = snap.get("last_update_t")
-            out["btc5m_frame_time"] = snap.get("btc5m_frame_time")
-        for k in ("bid", "ask", "bid_shares", "ask_shares", "book_updates",
-                  "stream_age_s", "market_state", "source"):
-            v = snap.get(k)
-            out[k] = None if v is None else str(v)
-        _ogc = X._MH().open_gate_config()
-        if _ogc is not None and _ogc.get("max_spread_ticks") is not None:
-            #: OPENING SPREAD GATE on (default off: no key added): the
-            #: stream's liveness evidence, as given (booleans kept)
-            for k in ("connected", "gap_suspected", "conn_age_s",
-                      "slug_frame_age_s", "book_change_age_s"):
-                if k in snap:
-                    out[k] = snap.get(k)
-        return out
+        return depth_from_snapshot(snap)
 
     def fees(self) -> Dict[str, Any]:
         """The venue's own commission on each of our orders, read back."""

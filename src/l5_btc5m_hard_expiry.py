@@ -48,6 +48,12 @@ ORDER_CHECK = ContextVar("l5_5m_order_check", default=None)
 # An observation of one synchronous preview, never a trading grant.
 IOC_PREVIEW = ContextVar("l5_btc5m_ioc_preview", default=None)
 
+# POSITION CYCLE maker orders: the same one-use observation of one synchronous
+# preview. Set only by the BTC5m executor with the position cycle on; never a
+# grant. It can only prove that a refusal was raised inside the preview
+# boundary, on the sending thread, before the order POST was attempted.
+MAKER_PREVIEW = ContextVar("l5_btc5m_maker_preview", default=None)
+
 
 class PreviewAttempt:
     """One-use evidence. No shared last-request flags or serialized tokens."""

@@ -277,6 +277,55 @@ def _level(levels: Any) -> tuple[Optional[str], Optional[str]]:
     return None, None
 
 
+def _btc5m_time_key(value: Any):
+    """BTC5m POSITION CYCLE ONLY. A UTC venue timestamp as (whole seconds, nanoseconds), so that
+    "...:10Z" and "...:10.200Z" compare as times. None when the text is not exactly that form."""
+    if not isinstance(value, str) or len(value) > 35:
+        return None
+    if value.endswith("Z"):
+        raw = value[:-1]
+    elif value.endswith("+00:00"):
+        raw = value[:-6]
+    else:
+        return None
+    whole, dot, fraction = raw.partition(".")
+    if dot and (not fraction or len(fraction) > 9 or not fraction.isascii()
+                or not fraction.isdecimal()):
+        return None
+    try:
+        import datetime as _dt
+        second = _dt.datetime.fromisoformat(whole + "+00:00")
+    except (TypeError, ValueError):
+        return None
+    return int(second.timestamp()), int((fraction or "0").ljust(9, "0"))
+
+
+def _btc5m_older(new: str, prev: str, cycle: bool) -> bool:
+    """Is the frame stamped `new` older than the one already applied (`prev`)?
+    Text comparison, exactly as before, unless this is the BTC5m position
+    cycle AND both stamps parse as UTC times: then the times are compared.
+    Text order is wrong when the venue mixes precisions ("...:10Z" sorts
+    after "...:10.200Z"): later frames of that second were dropped and the
+    book froze while the socket still looked fresh; and an older frame
+    could be accepted over a newer one."""
+    if cycle:
+        a, b = _btc5m_time_key(new), _btc5m_time_key(prev)
+        if a is not None and b is not None:
+            return a < b
+    return new < prev
+
+
+def _btc5m_same_px(a: Any, b: Any) -> bool:
+    """BTC5m POSITION CYCLE ONLY. Are two price texts the same finite number?
+    Anything unreadable is not the same price (the size is then cleared)."""
+    from decimal import Decimal, InvalidOperation
+    try:
+        x, y = Decimal(str(a)), Decimal(str(b))
+    except (InvalidOperation, ValueError, TypeError):
+        return False
+    return x.is_finite() and y.is_finite() and x == y
+
+
 def apply_events(state: dict, msg: Any, now: float) -> None:
     """Fold one received message into per-market state (pure dict)."""
     events: list = []
@@ -290,9 +339,14 @@ def apply_events(state: dict, msg: Any, now: float) -> None:
             # stamped with the venue's transactTime; an older frame than
             # the one already applied must not overwrite it.
             tt = ev.get("transact_time")
+            #: BTC5m position-cycle lane only (False: every line below is
+            #: exactly as before for the recorder and every other reader)
+            _cyc = (os.environ.get("L5_BTC5M_POSITION_CYCLE") == "ON"
+                    and ev["slug"].startswith("cpc-btc-updown-5m-"))
             if tt is not None:
                 tt = str(tt)
-                if s.get("transact_time") is not None and tt < s["transact_time"]:
+                if s.get("transact_time") is not None and _btc5m_older(
+                        tt, s["transact_time"], _cyc):
                     s["out_of_order_dropped"] = s.get("out_of_order_dropped", 0) + 1
                     continue
                 s["transact_time"] = tt
@@ -308,6 +362,22 @@ def apply_events(state: dict, msg: Any, now: float) -> None:
                 s["bid"], s["bid_qty"] = bid, bid_qty
             if isinstance(ev.get("asks"), list):
                 s["ask"], s["ask_qty"] = ask, ask_qty
+            if _cyc:
+                # A bare best price moves the PRICE only. The size kept
+                # here belongs to the level it was served with; at any
+                # other price no size is known, and a crossing order must
+                # never be sized on depth displayed somewhere else.
+                # Compared as NUMBERS: "0.480" is the level "0.48" this very
+                # frame may have served with its size. Compared as text the
+                # size was cleared on such a frame, the book still counted
+                # as complete and fresh, and no crossing order could ever be
+                # sized. A price that does not parse is a different price.
+                if _px(ev.get("best_bid")) and not _btc5m_same_px(
+                        _px(ev.get("best_bid")), s["bid"]):
+                    s["bid_qty"] = None
+                if _px(ev.get("best_ask")) and not _btc5m_same_px(
+                        _px(ev.get("best_ask")), s["ask"]):
+                    s["ask_qty"] = None
             if _px(ev.get("best_bid")):
                 s["bid"] = _px(ev.get("best_bid"))
             if _px(ev.get("best_ask")):
@@ -316,13 +386,21 @@ def apply_events(state: dict, msg: Any, now: float) -> None:
                 s["last_trade_px"] = _px(ev.get("last_trade_px"))
             if bid_qty is not None and ask_qty is not None:
                 s["both_sides_served"] = True
-            if (os.environ.get("L5_BTC5M_POSITION_CYCLE") == "ON"
-                    and ev["slug"].startswith("cpc-btc-updown-5m-")):
-                # Only the BTC5m position-cycle lane keeps this field: the
+            if _cyc:
+                # Only the BTC5m position-cycle lane keeps these fields: the
                 # recorder and every other reader see the state as before.
                 # Tie the timestamp to THIS accepted frame. transact_time is
                 # a high-water mark and survives frames without a timestamp.
-                s["btc5m_frame_time"] = tt if isinstance(tt, str) else None
+                # A frame that serves ONE side leaves the other side as old
+                # as it was: it is not evidence of a current two-sided book,
+                # so it neither carries the proof timestamp nor refreshes the
+                # market's complete-book receipt time.
+                _both = (isinstance(ev.get("bids"), list)
+                         and isinstance(ev.get("asks"), list))
+                s["btc5m_frame_time"] = (tt if isinstance(tt, str) and _both
+                                         else None)
+                if _both:
+                    s["btc5m_full_t"] = now
             s["book_updates"] += 1
             # bounded TIME-ALIGNED snapshot history: slot replay must use
             # the book that actually existed at each slot, never the
