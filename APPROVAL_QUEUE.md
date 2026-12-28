@@ -1,5 +1,14 @@
 # Owner approval queue (consolidated) — updated 2026-12-16 17:05Z
 
+## 16:50Z 28 Dec — BTC5m independent accumulation `9bd68df20` signed (commission-evidence fix); regression running; awaiting owner approval
+
+- `a7d7e880d` was deployed disarmed at 13:10Z by owner approval; the 14:30/14:45/15:00Z windows were held by the owner and lapsed unarmed. No orders.
+- Finding: a stale commission value let new risk through when the terminal read omitted the commission, and an earlier window's unevidenced fill held nothing later.
+- Signed `9bd68df20b2420985019bce752f22892f96d65b6` (parent `a7d7e880d`, GitHub verified): same-window and later-window commission-evidence holds, covers preserved, settings fingerprint logged at boot. No strategy, sizing, timing or limit change.
+- Review: one blocker and one major found, repaired, confirmed closed. Admission 53/53 independent lines PASS. Full regression in progress.
+- Production: lane disarmed, envelope expired, halt clear, 0 open orders.
+- Needed from owner: approval to deploy `9bd68df20` disarmed for 19:00/19:15/19:30Z (expiry 19:35Z) and to set the watchdog BTC5m hard expiry and redeploy the watchdog; then fresh preflight with fingerprint comparison and a separate arming approval.
+
 ## 21:10Z 27 Dec — BTC5m independent accumulation `94437d0a0` signed; regression clean; awaiting owner inputs
 
 - Signed `94437d0a075118211f44ce1d8fe3e7eb3fcd756b` (parent `43cb5b25c`): arming requires full pin; limits pinned by figure; waiver table audited; 37 strategy scenarios.
