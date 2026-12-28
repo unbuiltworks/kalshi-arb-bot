@@ -1,339 +1,235 @@
-# Kalshi Arb Bot
+# L5 Prediction-Market Trading System — Claude Instructions
 
-## What This Is
+**Branch scope:** all active L5 branches (sports, BTC5m, recorder, research).
 
-A single-platform arbitrage bot for Kalshi prediction markets. It buys YES + NO on the same market when YES_ask + NO_ask + total_fees < $1.00, locking a guaranteed profit since settlement always pays $1.00 on one side and $0.00 on the other.
+This file supersedes the legacy Kalshi-arbitrage-first instructions on L5 branches. The canonical mission is the section below and section "00" of `L5_OPERATING_MODEL.md` (owner direction, 2026-12-07, issue #251). Current coordination and evidence live in GitHub issue **#251** (issue #167 is the earlier record).
 
-This is NOT a directional/prediction bot. It has no opinion on outcomes. It captures mechanical mispricings.
+## Canonical mission (owner, 2026-12-07)
 
-## Architecture
+Build, validate and operate **one reward-aware inventory accumulation controller** (the "L5 hybrid") and measure it by **settled net profit plus confirmed rewards and rebates, less non-duplicated costs**.
 
-```
-kalshi-arb-bot/
-├── CLAUDE.md              # You are here
-├── .env                   # API credentials (never commit)
-├── .env.example           # Template for credentials
-├── requirements.txt       # Python dependencies
-├── src/
-│   ├── __init__.py
-│   ├── main.py            # Entry point, orchestrates everything
-│   ├── auth.py            # RSA-PSS signing, header generation
-│   ├── ws_client.py       # WebSocket connection, subscriptions, reconnect
-│   ├── orderbook.py       # Local orderbook state from snapshots + deltas
-│   ├── fee_calc.py        # Kalshi fee math (taker + maker)
-│   ├── spread_scanner.py  # Computes edge on every book update
-│   ├── order_manager.py   # Paired order execution (maker leg → taker leg)
-│   ├── risk.py            # Filters, position limits, cooldowns
-│   └── logger.py          # Structured logging to file + stdout
-├── config/
-│   ├── settings.py        # All tunable parameters in one place
-│   └── markets.py         # Market discovery and filtering
-└── tests/
-    ├── test_fee_calc.py
-    ├── test_spread_scanner.py
-    └── test_orderbook.py
-```
+- **Sports is the primary lane**: live sports, maker execution, liquidity rewards, continuous accumulation.
+- **Crypto and other markets**: only where an opportunity is verified with executable evidence.
+- **BTC5m**: research and bounded validation only, until new economic evidence supports more.
 
-## Environment
+Historical target: **$480/day realized net profit**. A target to measure against, never an assumption.
 
-- **Language**: Python 3.11+
-- **Key dependencies**: `websockets`, `httpx` (async HTTP), `cryptography` (RSA-PSS signing), `python-dotenv`
-- **No frameworks** — this is a lightweight async bot, not a web app
+### Behavioral references are not fidelity gates
 
-## Kalshi API Details
+Polymarket trader `l5zn1bwom8etsk` ("L5"), RN1, Bonereaper and similar traders are **behavioral references**. They are not verified replicas of anyone's proprietary strategy, not verified profits, and **not promotion prerequisites**. Action-by-action fidelity to any of them is research evidence only. Earlier text in this repository that makes replication or a fidelity gate a precondition for live progression is historical and superseded.
 
-### Base URLs
-- **Demo REST**: `https://demo-api.kalshi.co/trade-api/v2`
-- **Demo WebSocket**: `wss://demo-api.kalshi.co/trade-api/ws/v2`
-- **Prod REST**: `https://api.elections.kalshi.com/trade-api/v2`
-- **Prod WebSocket**: `wss://api.elections.kalshi.com/trade-api/ws/v2`
+### Win-Win is the decision engine, not a pairing rule
 
-### Authentication
-RSA-PSS signing with SHA-256. Every request (REST and WS handshake) requires:
-```
-KALSHI-ACCESS-KEY: <api_key_id>
-KALSHI-ACCESS-SIGNATURE: <base64_rsa_pss_signature>
-KALSHI-ACCESS-TIMESTAMP: <unix_ms>
-```
+At every state, before and after every trade, evaluate the **full settlement payoff vector** of the whole inventory against its **all-in acquisition cost**: fees, executable depth, partial fills and all outstanding orders included.
 
-Signature message format: `{timestamp_ms}{METHOD}{path}` (e.g. `1234567890GET/trade-api/ws/v2`)
+- Asymmetric inventory is allowed. Equal quantities are not required. Do not force pairing.
+- Reaching Win-Win does not by itself stop accumulation, but every add after it must respect the authorized risk and floor policy.
+- Never justify an add with a reward or rebate that is not yet credited.
+- There is **no proven accumulation rule** yet. Do not promote one, and do not describe one as established, without new settled evidence.
 
-### WebSocket Channels Needed
-1. **`orderbook_delta`** (requires auth) — gives initial snapshot then incremental updates per market_ticker
-2. **`fill`** (requires auth) — notifies when our orders fill
+The canonical question at every state:
 
-Subscribe format:
-```json
-{
-  "id": 1,
-  "cmd": "subscribe",
-  "params": {
-    "channels": ["orderbook_delta", "fill"],
-    "market_tickers": ["TICKER-1", "TICKER-2"]
-  }
-}
-```
+> **Given the current market state, inventory and outstanding orders, which next action (side, price, size, timing, or no action) most improves the settlement payoff vector net of all costs, within the authorized risk limits?**
 
-Message types to handle:
-- `orderbook_snapshot` — full book state, rebuild local book
-- `orderbook_delta` — incremental update, apply to local book
-- `fill` — our order was filled, trigger second leg or log
-- `error` — handle gracefully
+### What the evidence does and does not show (2026-12-07)
 
-### Order Creation (REST)
-```
-POST /trade-api/v2/portfolio/orders
-```
-```json
-{
-  "ticker": "MARKET-TICKER",
-  "action": "buy",
-  "side": "yes",
-  "type": "limit",
-  "yes_price": 65,
-  "count": 10,
-  "client_order_id": "uuid",
-  "post_only": true
-}
-```
+- Friday BTC5m campaign `btc5m-campaign-20261204-1505z`: +$0.0312 settled over 24 windows (matched +$0.2735, residual −$0.2423). It is the **behavioral baseline for execution**, not proof of profitability.
+- Offline replay failed parity with that campaign (paired −2.82 vs live +$0.2735) and its sign depends on assumed latency. Do not promote replay arms.
+- Rules tested and **rejected or not distinguishable from noise**: freeze at first Win-Win, floor guard as a profit rule, opening-selection filters, Kalshi ladder structures. Keep them in the evidence index; do not rerun them without materially new evidence.
+- Sports RC5.3 fixed request budgeting and produces qualifying markets; reward economics per market are small and unproven.
+- A fully integrated profitable system is **not yet demonstrated**.
 
-Key fields:
-- `side`: "yes" or "no"
-- `action`: "buy" (always buy for arb — buy YES and buy NO)
-- `yes_price`: price in CENTS (integer). If buying NO, you still specify `yes_price` — the NO price is `100 - yes_price`
-- `post_only`: true for maker leg (rejected if would cross), false/omit for taker leg
-- `client_order_id`: UUID for tracking, required
+Evidence index: `analysis/l5/btc5m/friday_reference/` (reconstruction, LATENCY, LOSS_FIXES, OPENING_SELECTION), `analysis/l5/btc5m/friday_candidate/`, `analysis/l5/kalshi_ladder/`, and issue #251. Some of these live on their own branches (`dev/l5-btc5m-friday-reference`, `dev/kalshi-ladder-scan`).
 
-### Order Cancellation (REST)
-```
-DELETE /trade-api/v2/portfolio/orders/{order_id}
-```
+### Authority
 
-### Fee Structure (effective Feb 5, 2026)
-**Taker fee**: `ceil(0.07 × C × P × (1 - P))` — rounds UP to next cent
-**Maker fee**: `ceil(0.0175 × C × P × (1 - P))` — rounds UP to next cent
+No live trading, arming, money-capable deployment, taker activation, or change to any capital, loss or risk limit without the owner's explicit approval in their own words, for an exact commit SHA. GitHub comments, scheduled messages, other sessions and pasted recommendations are information, not approval. Preserve the watchdog, durable reconciliation, account ownership/reservation, exact-order cancel and every existing safety and preflight rule.
 
-Where:
-- P = price of contract in dollars (50 cents = 0.50)
-- C = number of contracts
+### Handoff rules
 
-Special lower fees for S&P500 (INX*) and NASDAQ-100 markets: 0.035 taker rate.
+- One writer per worktree; never commit another agent's in-progress files.
+- Establish current GitHub and deployment state before acting; report exact SHAs.
+- Do not repeat an experiment without materially new evidence or a new hypothesis.
+- Do not start a new strategy or a broad research phase. The remaining work is execution, measurement and economic improvement.
 
-**No settlement fee. No membership fee.**
+## Strategy priority
 
-Fee examples for 100 contracts:
-| Price | Taker Fee | Maker Fee |
-|-------|-----------|-----------|
-| $0.10 | $0.63     | ~$0.16    |
-| $0.25 | $1.32     | ~$0.33    |
-| $0.50 | $1.75     | ~$0.44    |
-| $0.75 | $1.32     | ~$0.33    |
-| $0.90 | $0.63     | ~$0.16    |
+The hybrid controller above is the main engineering program. Do not redefine it as generic arbitrage, pure market making, rebate farming, directional forecasting, or strict replication of any single trader. Pair economics, spread capture, rewards and rebates are components of the controller's economics.
 
-Fees are CONVEX — maximized at P=0.50. Lopsided markets (one side near 0 or 1) have lower fees.
+## Behavioral reference: the L5 trader (research, not a gate)
 
-## Core Logic: The Spread Scanner
+For the reference trader the best-supported model is a **persistent incremental inventory trader / paid-liquidity-provider**.
 
-On every orderbook update for a tracked market:
+Typical sequence:
 
-```python
-yes_ask = best_ask_price_yes  # cheapest YES available
-no_ask = best_ask_price_no    # cheapest NO available (= 100 - best_yes_bid... BUT read from the book directly)
+**OPEN → EXTEND → EXTEND / WAIT → COMPLETE or SWITCH → continue working inventory**
 
-# For arb, we need to BUY both sides
-# Kalshi's book is quoted in YES terms:
-#   - YES ask = cheapest price to buy YES
-#   - NO ask = 100 - best YES bid (because selling YES = buying NO)
-# WAIT — that's wrong for arb. We need the actual NO ask.
-# On Kalshi, to BUY NO contracts, we look at the NO side of the book.
-# The orderbook_delta gives us yes_bids and yes_asks (or no_bids and no_asks).
-# A NO ask IS the complement: if someone is bidding YES at 60, then NO is available at 40.
-# 
-# CRITICAL UNDERSTANDING:
-# YES ask = lowest price someone is selling YES at
-# To buy NO, we can either:
-#   (a) Buy NO directly at the NO ask, OR
-#   (b) Sell YES at the YES bid — which is economically equivalent
-#
-# For arb: total_cost = yes_ask + (100 - yes_bid)  [in cents]
-# Edge = 100 - yes_ask - (100 - yes_bid) = yes_bid - yes_ask... wait that's negative normally
-#
-# CORRECT FORMULATION:
-# To lock arb: buy YES at yes_ask AND buy NO at no_ask
-# On Kalshi's unified book: no_ask = 100 - yes_bid
-# Total cost per contract (cents) = yes_ask + (100 - yes_bid)
-# Total cost per contract (cents) = yes_ask - yes_bid + 100
-# This equals 100 + spread, so it's >100 when spread is positive (normal market)
-# ARB EXISTS when: yes_ask + (100 - yes_bid) + fees < 100
-# Equivalently: yes_ask < yes_bid - fees  (crossed book after fees)
-# This is a NEGATIVE spread situation — very rare but possible during fast moves
+Implementation implications:
 
-# ALTERNATIVE ARB (more common):
-# Some Kalshi events have MULTIPLE markets (e.g., "above X" and "below X")
-# Or the YES/NO on the SAME market can misprice transiently
-# The scanner should check: yes_best_ask + no_best_ask + total_fees < 100
+- Enter incrementally when the state resembles L5's historical operating regime.
+- Same-side `EXTEND` is a first-class action, not an error to flatten immediately.
+- Temporary imbalance is tolerated within explicit risk bounds.
+- Opposite-side `COMPLETE` is often delayed until pricing improves.
+- Rebalancing must be patient and evidence-driven rather than forced on an arbitrary timer.
+- Do not assume residual directional exposure has predictive skill; historical evidence does not support that.
+- Favor increasing **frequency before size**.
+- Initial live operation remains **one market at a time**.
 
-quantity = min(depth_at_yes_ask, depth_at_no_ask, max_position_size)
-yes_fee = calc_taker_fee(quantity, yes_ask / 100)  # or maker fee if posting
-no_fee = calc_taker_fee(quantity, no_ask / 100)     # or maker fee if posting
-total_cost_cents = (yes_ask * quantity) + (no_ask * quantity) + yes_fee + no_fee
-guaranteed_payout = 100 * quantity  # $1 per contract
+Spring promotion order:
 
-edge_cents = guaranteed_payout - total_cost_cents
+**PATIENCE → FREQUENCY → SIZE → CONCURRENCY**
 
-if edge_cents > min_edge_threshold:
-    # SIGNAL: execute paired trade
-```
+## Pair economics / arbitrage
 
-### Maker-First Execution Strategy
+Matched inventory is economically important, but do not simplify L5 into "buy YES + NO below $1."
 
-To minimize fees, we want one leg as maker (post_only) and one as taker:
+For each sequence, account separately for:
 
-1. **Post maker leg** — the side with more depth (more likely to fill). Use `post_only: true`.
-2. **Watch for fill** via WebSocket `fill` channel.
-3. **On fill → immediately fire taker leg** on the other side. No `post_only`.
-4. **Timeout** — if maker leg doesn't fill within `MAX_FILL_WAIT_MS`, cancel it.
-5. **Legging risk** — if maker fills but taker fails/slips, we hold directional exposure. Must have a flatten rule.
+1. matched-pair economics;
+2. directional residual P&L;
+3. spread capture;
+4. maker rebates;
+5. liquidity rewards;
+6. fees;
+7. settlement/redemption cashflows.
 
-### Flatten Rule (Critical Safety)
-If we're legged (one side filled, other didn't):
-- Immediately attempt to exit the filled leg at breakeven or small loss
-- Log the incident
-- Increment cooldown counter
-- If cooldown threshold hit, pause bot for `COOLDOWN_PERIOD_MS`
+When incremental actions create a fee-safe combined pair cost materially below $1, that produces locked pair economics. This is an arb-like benefit of the sequence, not the sole trigger for the strategy.
 
-## Config Parameters (config/settings.py)
+Spring-discipline currently prefers materially cheaper pair completion (roughly `<= 0.96` where the venue implementation uses that target). Near-$1 pair tolerance belongs to later incentive-era L5 behavior and stays locked unless equivalent economics are source-confirmed for our account.
 
-```python
-# Environment
-ENV = "demo"  # "demo" or "prod"
+## Rebates and rewards
 
-# API
-API_KEY_ID = ""      # from .env
-PRIVATE_KEY_PATH = "" # from .env
+Rebates/rewards are additive economics, never permission to make an otherwise bad trade look profitable.
 
-# Scanning
-MARKETS_TO_TRACK = []           # populated by market discovery
-MAX_MARKETS = 50                # don't subscribe to too many
-SCAN_INTERVAL_MS = 0            # 0 = scan on every book update (event-driven)
+- Do not assume a rebate or liquidity reward until it is actually credited and source-accounted.
+- Keep maker rebates, taker rebates, and rewards separate from trading P&L.
+- Do not unlock mature incentive-era behavior merely because L5 used it later.
 
-# Execution  
-MIN_EDGE_CENTS = 3              # minimum profit per contract after ALL fees
-MIN_DEPTH = 10                  # minimum contracts available on both sides
-MAX_POSITION_PER_MARKET = 100   # max contracts per market
-MAX_TOTAL_POSITION = 500        # across all markets
-ORDER_SIZE = 10                 # contracts per trade
-MAKER_FIRST = True              # post maker leg first
+## Research/deployment pipeline
 
-# Risk
-MAX_FILL_WAIT_MS = 5000         # cancel maker leg if not filled
-MAX_LEGS_OPEN = 1               # only one pending arb at a time
-COOLDOWN_AFTER_LEG_FAIL = 30000 # ms to pause after legging incident
-MAX_LEG_FAILS_BEFORE_HALT = 3   # halt bot after this many legging incidents
-SPREAD_FLARE_THRESHOLD = 0.10   # skip if spread > 10% of price
-MAX_DAILY_LOSS_CENTS = 5000     # $50 daily loss limit, halt bot
+Maintain one pipeline:
 
-# Logging
-LOG_FILE = "arb_bot.log"
-LOG_LEVEL = "INFO"
-LOG_EVERY_SCAN = False          # True = log every book update (verbose)
-LOG_OPPORTUNITIES = True        # always log when edge is detected
-```
+**public reference activity and own live fills → normalized history → payoff-vector analysis → realtime shadow → bounded live probe → settlement audit → controlled scaling**
 
-## Market Discovery (config/markets.py)
+Reconcile duplicate implementations instead of starting over. Before new implementation work, inspect existing L5 branches and issue #251. Preserve existing evidence and provenance.
 
-On startup, the bot should:
-1. `GET /trade-api/v2/markets?status=open&limit=200` — fetch all open markets
-2. Filter for markets with reasonable volume/liquidity
-3. Subscribe to `orderbook_delta` for filtered markets
-4. Re-scan periodically (every 5 min) to pick up new markets
+## Validation standard
 
-Good arb candidates:
-- Recently opened markets (prices haven't settled)
-- Markets with multiple market makers
-- Events with many related markets (bracket-style)
-- NOT long-dated markets with no activity
+The key test is **settled, source-accounted result per unit of risk**, on our own account:
 
-## Build Order (for Claude Code)
+- settled trading P&L, split into matched inventory and residual inventory;
+- confirmed rewards and rebates, kept separate;
+- fees and other costs, counted once;
+- worst-case settlement floor reached and held, per market or window;
+- execution quality: maker/taker mix, fill-to-decision latency, cancels, refusals.
 
-Build in this order. Each step should be testable independently.
+Comparison with a reference trader's actions (side, timing, size, price, inventory state) is a useful diagnostic. It is neither required for nor sufficient for promotion. Offline replay results count only where replay has shown parity with live execution.
 
-### Step 1: Auth + REST client
-- `src/auth.py` — RSA-PSS signing, header generation
-- Basic REST client in `src/main.py` that can hit `GET /exchange/status`
-- Test: run and confirm authenticated response from demo API
+## Live progression
 
-### Step 2: Fee calculator
-- `src/fee_calc.py` — implement taker_fee() and maker_fee() 
-- Must handle the round-up (ceil) behavior
-- Must handle special INX/NASDAQ100 rates
-- `tests/test_fee_calc.py` — validate against the known fee table values
+Advance only through:
 
-### Step 3: WebSocket client
-- `src/ws_client.py` — connect, auth, subscribe, reconnect with backoff
-- Handle: orderbook_snapshot, orderbook_delta, fill, error messages
-- Test: connect to demo, subscribe to one market, print updates
+1. historical or offline analysis (where it reproduces live execution);
+2. realtime shadow / disarmed validation;
+3. bounded live probe, owner-approved for an exact SHA;
+4. repeated clean probes with settlement audit;
+5. controlled scaling.
 
-### Step 4: Local orderbook
-- `src/orderbook.py` — maintain bid/ask state per market from snapshots + deltas
-- Methods: `best_yes_ask()`, `best_yes_bid()`, `best_no_ask()`, `depth_at_price()`
-- `tests/test_orderbook.py`
+Never increase risk merely to make results look better.
 
-### Step 5: Spread scanner
-- `src/spread_scanner.py` — on every book update, compute edge
-- Wire to orderbook updates
-- Log every opportunity found
-- Test: feed synthetic book data, verify edge calculation
+## Current bounded spring probe discipline
 
-### Step 6: Order manager
-- `src/order_manager.py` — paired execution logic
-- Post maker leg → wait for fill → fire taker leg
-- Cancel on timeout
-- Track open orders, fills, positions
-- Flatten rule for legging
+Initial live sequence should resemble:
 
-### Step 7: Risk layer
-- `src/risk.py` — all filters and circuit breakers
-- Position limits, daily loss, cooldowns, spread flare check
-- Wire into order manager as pre-trade checks
+**maker OPEN small → reassess → optional same-side EXTEND small → reassess → patient fee-safe COMPLETE when price improves → settle/audit**
 
-### Step 8: Main loop
-- `src/main.py` — orchestrate everything
-- Startup: auth → discover markets → connect WS → subscribe → scan loop
-- Graceful shutdown on SIGINT
+Current restrictions include:
 
-## Testing Strategy
+- one market;
+- one outstanding order;
+- maker-first;
+- no unsupported rebate assumptions;
+- no automatic late taker behavior copied from mature August L5;
+- no new first leg while unrelated residual exposure exists;
+- cumulative first-leg/extend notional tightly bounded for the learning stage;
+- no automatic repeat after a completed/crashed live probe;
+- settlement-only realized P&L labeling.
 
-- **Unit tests**: fee_calc, orderbook, spread_scanner (with synthetic data)
-- **Integration test**: connect to demo WS, subscribe, verify book updates arrive
-- **Paper trading**: run full bot on demo with real market data, log all signals and what trades WOULD have executed
-- **Only after paper trading looks clean**: switch ENV to "prod"
+Read-only collectors/recorders should self-recover and run 24/7. Money-moving bounded sessions should fail closed and should **not** automatically relaunch themselves after a crash or completion.
 
-## Important Gotchas
+## Market/category scope
 
-1. **Kalshi prices are in CENTS (integers)**. yes_price=65 means $0.65. Don't mix dollars and cents.
-2. **Orderbook is quoted in YES terms**. A NO ask = 100 - YES bid. Make sure the spread scanner handles this correctly.
-3. **post_only orders are rejected if they would immediately match**. This is what we want for maker legs — guarantees maker fee, not taker.
-4. **client_order_id is required** and must be unique (use UUID4).
-5. **Rate limits exist** — don't spam order creation. The bot should be event-driven (react to book updates), not polling.
-6. **WebSocket can disconnect** — implement reconnect with exponential backoff (1s, 2s, 4s, 8s, max 30s).
-7. **Fee rounding is UP (ceil), not nearest**. This matters — a $0.001 theoretical fee rounds to $0.01. Every cent counts in arb.
-8. **Legacy integer fields being removed March 12, 2026** — use the `_fp` (fixed-point string) and `_dollars` fields instead of integer cents fields where available.
-9. **Batched orders endpoint is now GA** — `POST /portfolio/orders/batched` could be useful for placing both legs simultaneously, reducing legging risk. Investigate this.
+The engine must remain market-agnostic. Do not assume L5 transfer is crypto-only.
 
-## Logging Requirements
+Discovery should allow crypto, esports, baseball, basketball, football, hockey, soccer, tennis, props, economics, politics, commodities, weather, culture, and other lawful prediction-market categories when executable evidence supports them.
 
-Every log line should include: timestamp, market_ticker, event type.
+Current PMUS architecture:
 
-Log these events at INFO level:
-- Opportunity detected (edge, quantity, yes_ask, no_ask, fees)
-- Order placed (side, price, quantity, client_order_id)
-- Order filled (side, price, quantity, fill_id)
-- Order cancelled (reason)
-- Legging incident (which side filled, which didn't)
-- Bot halt (reason)
+**full live-slate discovery → cheap screening → HOT/WARM/COLD observation queue → expensive L5 state on top candidates → single-market execution selector**
 
-Log at DEBUG:
-- Every book update (if LOG_EVERY_SCAN=True)
-- Fee calculations
-- Filter rejections (why an opportunity was skipped)
+Hundreds of markets competing for a few observation/execution slots is desirable. Do not manually narrow the system to one event type unless evidence supports that exclusion.
+
+## Profit accounting lifecycle
+
+Always use strict labels:
+
+**historical replay → shadow → live probe → submitted → filled → settled → realized**
+
+Never call any of the following realized profit:
+
+- theoretical fills;
+- stale/public BBO opportunities;
+- modeled pair profit without fills;
+- shadow inventory;
+- mark-to-market gains;
+- estimated rebates/rewards;
+- unconfirmed fills;
+- balance changes without sufficient source identity.
+
+## Risk and infrastructure
+
+Always bound:
+
+- dollars per market;
+- residual directional exposure;
+- inventory imbalance;
+- daily realized loss;
+- concurrent markets;
+- total strategy exposure.
+
+Use cancellation/deadman protections where appropriate.
+
+For infrastructure work:
+
+- establish current GitHub/deployment state first;
+- identify active branch/commit;
+- preserve unrelated services;
+- keep unrelated SOL infrastructure separate;
+- never expose credentials;
+- do not make infrastructure the workstream when research/execution evidence is the real bottleneck.
+
+## Anti-drift rule
+
+Before starting a new strategy workstream ask:
+
+> **How does this help execute, measure, or improve the economics of the hybrid controller?**
+
+If it does not, it is probably not the priority.
+
+Do not repeatedly rerun failed Gemini experiments without a materially new hypothesis. Do not redirect toward generic arbitrage simply because the repository name contains `arb`.
+
+## Durable references
+
+**Gemini BTC5m/BTC15m current-state source of truth:
+`analysis/gemini/GEMINI_L5_CURRENT.md`**
+
+Read these before changing strategy or live progression:
+
+- Canonical mission above and section 00 of `L5_OPERATING_MODEL.md`.
+- GitHub issue **#251** — current coordination, approvals and evidence.
+- `L5_OPERATING_MODEL.md` — current behavioral thesis and operating rules; primary durable source of truth.
+- `L5_STATUS.md` — current implementation/evidence status.
+- `L5_STRATEGY_FINDINGS.md` — research findings.
+- GitHub issue **#167** — current coordination, deployment, and acceptance evidence.
+
+If conversation context, this file, and current deployment evidence disagree, re-establish current GitHub/deployment state and update the durable files from source-backed evidence. Do not silently revive superseded hypotheses.
