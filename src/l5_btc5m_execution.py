@@ -4262,23 +4262,188 @@ def market_book_integrity_on(env: Optional[Mapping[str, str]] = None) -> bool:
 
 
 FEE_UNSTATED = "FEE_UNSTATED"
+#: the same refusal, named apart: the fill is in an EARLIER market that this
+#: campaign still counts (`independent_fee_market_counted`: every market but
+#: one settled before the UTC day on which the campaign started)
+FEE_UNSTATED_EARLIER = "FEE_UNSTATED_EARLIER_WINDOW"
+
+#: ---------------------------------------------------------------------------
+#: INDEPENDENT V1 ONLY: COMMISSION EVIDENCE THAT IS COHERENT WITH THE FILLS.
+#:
+#: `venue_fees` is written by ANY order read that states a commission --
+#: including the "0" a venue states on a NEW order with no fill -- and is
+#: never cleared by a later read that states none. As evidence for a fill it
+#: is therefore stale by construction: a value stated at a smaller filled
+#: quantity says nothing about the fills booked since. What counts for the
+#: new-risk hold of this mode is evidence about the fills the row HOLDS:
+#:
+#:   an ENDED order (FILLED / CANCELLED: a state only a venue read sets)
+#:       needs `venue_fees_terminal`: the commission stated by the read
+#:       that found it ended (`Btc5mExecutor._read`), or by a LATER read of
+#:       that same order that is about exactly this order, shows it ended
+#:       with exactly the filled quantity booked, and states a commission
+#:       (`independent_fee_reread_evidence`);
+#:   a WORKING order with a fill
+#:       needs a commission stated by a read that reported the CURRENT
+#:       filled quantity: `venue_fees` readable and FEE_AT_QTY_KEY (the
+#:       cumulative quantity of the read that stated it, written durably
+#:       on the row) equal to `filled_qty`.
+#:
+#: Unparseable, negative, null and absent are all NOT STATED. The need is a
+#: pure function of the durable row, so a restart recomputes the same hold.
+#: No commission is ever assumed, estimated or invented here: an unstated
+#: one withholds new risk until the venue states it.
+FEE_AT_QTY_KEY = "venue_fees_at_qty"
+FEE_NEED_TERMINAL, FEE_NEED_CURRENT = "TERMINAL_READ", "READ_AT_FILLED_QTY"
+#: THE BOUNDED, PACED RE-READ of an ended order whose terminal read stated
+#: no commission (`Btc5mExecutor._independent_fee_evidence_sweep`): at most
+#: ONE exact-id order read a step, at least FEE_REREAD_MIN_GAP_S after the
+#: previous one of any order, each order at the growing intervals below
+#: (then every 60 s) and never more than FEE_REREAD_MAX times in all. The
+#: count and the time of the last attempt are durable on the row
+#: (FEE_REREAD_KEY), so a restart neither repeats nor resets them. When the
+#: reads are spent the commission stays unstated and new risk stays
+#: withheld (fail closed); only a later report read-back of that order
+#: (`Session.fees`) can still supply it.
+FEE_REREAD_KEY = "fee_evidence_reread"
+INDEPENDENT_FEE_REREAD_S = (5.0, 10.0, 20.0, 40.0, 60.0)
+INDEPENDENT_FEE_REREAD_MAX = 20
+INDEPENDENT_FEE_REREAD_MIN_GAP_S = 5.0
+#: AN ORDER THAT HOLDS NOTHING (its market was settled before the UTC day on
+#: which this campaign started: `independent_fee_market_counted` is False)
+#: IS STILL ASKED ABOUT, so that its commission can reach the ledger and the
+#: reports, but gently: only in a step in which no order that DOES hold new
+#: risk is due a read, and never sooner than FEE_REREAD_UNHELD_GAP_S after
+#: the previous re-read of any order. The same read, the same intervals and
+#: the SAME durable count and bound on the row (FEE_REREAD_MAX in all,
+#: whatever the order was when each read was made); never a hold.
+INDEPENDENT_FEE_REREAD_UNHELD_GAP_S = 30.0
+FEE_EVIDENCE = "COMMISSION_EVIDENCE_RECORDED"
+FEE_EVIDENCE_NOT_NEEDED = "NOT_NEEDED"
+
+
+def independent_fee_evidence_need(r: Mapping[str, Any]) -> Optional[str]:
+    """INDEPENDENT V1 ONLY. What commission evidence a post-only order row
+    with a fill still lacks: FEE_NEED_TERMINAL (ended, no commission from
+    its terminal read or a read after it), FEE_NEED_CURRENT (working, no
+    commission stated at its current filled quantity), or None. Pure, from
+    the durable row alone. Rows that are not post-only, hold no fill or
+    whose filled quantity cannot be read are not judged here (as before)."""
+    if r.get("post_only") is not True:
+        return None
+    q = _dec(r.get("filled_qty"))
+    if q is None or q <= ZERO:
+        return None
+    if r.get("state") in TERMINAL:
+        f = _dec(r.get("venue_fees_terminal"))
+        return None if f is not None and f >= ZERO else FEE_NEED_TERMINAL
+    f, at = _dec(r.get("venue_fees")), _dec(r.get(FEE_AT_QTY_KEY))
+    if f is not None and f >= ZERO and at is not None and at == q:
+        return None
+    return FEE_NEED_CURRENT
 
 
 def independent_new_risk_hold(orders, market) -> Optional[str]:
     """INDEPENDENT V1 ONLY. FEE_UNSTATED while a post-only order of this
-    market holds a fill for which the venue has stated no readable
-    commission: retention, the downside bound and the loss gates would be
-    computed without a fee the venue may still state. None otherwise."""
+    market holds a fill for which the venue has stated no commission that
+    is coherent with that fill (`independent_fee_evidence_need`): retention,
+    the downside bound and the loss gates would be computed without a fee
+    the venue may still state. None otherwise."""
     for r in orders.values():
-        if r.get("market") != market or r.get("post_only") is not True:
+        if r.get("market") != market:
             continue
-        q = _dec(r.get("filled_qty"))
-        if q is None or q <= ZERO:
-            continue
-        f = _dec(r.get("venue_fees"))
-        if f is None or f < ZERO:
+        if independent_fee_evidence_need(r) is not None:
             return FEE_UNSTATED
     return None
+
+
+def independent_fee_market_counted(row_market: Any, settled: Any, now: Any,
+                                   doc: Any) -> bool:
+    """INDEPENDENT V1 ONLY. Does a fill of `row_market` without commission
+    evidence withhold new risk in a later market of THIS campaign? True
+    unless its settlement record is readable and it was settled BEFORE THE
+    UTC DAY ON WHICH THIS CAMPAIGN STARTED (the halt document's
+    `started_utc`, as `campaign_loss_verdict` reads it), and the halt
+    document does not name it in `venue_results`. Anything unsettled,
+    unreadable or undated is counted (fail closed).
+
+    JUDGED AGAINST THE CAMPAIGN START, NOT AGAINST THE CLOCK. A market
+    settled before the start day is counted by neither loss stop at any
+    moment of the campaign: it precedes `started_utc` (the campaign
+    figure) and its UTC day is over before the campaign begins (the daily
+    figure). Every other market stays counted FOR THE WHOLE CAMPAIGN --
+    also after 00:00 UTC, when the daily figure starts again: the answer
+    for a row cannot change while the document stands, so a hold is never
+    lifted by the date changing; only evidence lifts it. (`now` can only
+    add to what is counted: before the campaign starts, a market settled
+    on the current UTC day is counted as well, as the daily figure does.)"""
+    rec = settled.get(row_market) if isinstance(settled, Mapping) else None
+    if not isinstance(rec, Mapping):
+        return True
+    when, at = _parse_utc(rec.get("settled_at")), _utc(now)
+    start = _parse_utc(doc.get("started_utc")) if isinstance(doc, Mapping) \
+        else None
+    if when is None or at is None or start is None:
+        return True
+    if isinstance(doc.get("venue_results"), Mapping) \
+            and row_market in doc["venue_results"]:
+        return True
+    return not (when.date() < start.date() and when.date() < at.date())
+
+
+def independent_earlier_fee_hold(orders, market, settled, now, doc
+                                 ) -> Optional[str]:
+    """INDEPENDENT V1 ONLY. FEE_UNSTATED_EARLIER while a post-only order of
+    ANOTHER market of this ledger holds a fill without coherent commission
+    evidence and that market is counted by this campaign
+    (`independent_fee_market_counted`): the campaign and daily loss figures
+    read that commission as not yet stated, so nothing that adds risk is
+    sent on them. It stands until the evidence arrives or the campaign
+    ends; the date changing does not lift it. None otherwise. Pure."""
+    for r in orders.values():
+        m = r.get("market")
+        if m == market or independent_fee_evidence_need(r) is None:
+            continue
+        if independent_fee_market_counted(m, settled, now, doc):
+            return FEE_UNSTATED_EARLIER
+    return None
+
+
+def independent_fee_reread_evidence(got: Any, row: Mapping[str, Any]
+                                    ) -> tuple:
+    """INDEPENDENT V1 ONLY. (commission, None) when the venue order row
+    `got`, read by exact id AFTER the ledger row `row` ended, is evidence
+    of that order's commission; (None, reason) otherwise. It must echo this
+    order's own venue id and contradict nothing the ledger holds about the
+    order (`_retry_order_fault`: market, quantity, side, limit where
+    stated), state a readable non-negative commission, show the order
+    ENDED, and report exactly the filled quantity the ledger booked. Pure."""
+    if not isinstance(got, Mapping):
+        return None, "ORDER_ROW_UNREADABLE"
+    try:
+        fault = _retry_order_fault(got, row)
+    except Exception:                                          # noqa: BLE001
+        fault = "UNREADABLE"
+    if fault:
+        return None, ("ORDER_ROW_UNREADABLE" if fault == "UNREADABLE"
+                      else fault)
+    if got.get(FEE_FIELD) is None:
+        return None, "COMMISSION_NOT_STATED"
+    fee = _dec(got.get(FEE_FIELD))
+    if fee is None or fee < ZERO:
+        return None, "COMMISSION_UNREADABLE"
+    cum, booked = _dec(got.get("cumQuantity")), _dec(row.get("filled_qty"))
+    if cum is None or booked is None or cum != booked:
+        return None, "FILL_DIFFERS_FROM_LEDGER"
+    word = str(got.get("state") or "").upper()
+    ended = "PENDING" not in word and (
+        any(w in word for w in ("CANCEL", "EXPIRED", "REJECTED"))
+        or ("FILLED" in word and "PARTIAL" not in word))
+    if got.get("leavesQuantity") is not None:
+        ended = ended and _dec(got.get("leavesQuantity")) == ZERO
+    if not ended:
+        return None, "ORDER_NOT_ENDED"
+    return fee, None
 
 
 #: ---------------------------------------------------------------------------
@@ -7711,6 +7876,200 @@ class Btc5mExecutor:
         return {"refusal": left[0] if left else None, "tried": tried,
                 "fills": fills, "unresolved": left}
 
+    def _independent_fee_evidence_take(self, coid: Any, got: Any) -> str:
+        """INDEPENDENT V1 ONLY. Judge one exact-id read `got` of OUR ended
+        order `coid` as commission evidence and, when it is, record it on
+        the row IN MEMORY (the caller writes the ledger). FEE_EVIDENCE when
+        recorded, FEE_EVIDENCE_NOT_NEEDED when the row lacks nothing, else
+        the named reason it was not taken (row unchanged).
+
+        The commission is written as an order read writes it: `venue_fees`
+        (a change kept in `venue_fees_corrections`, never silently lost)
+        and `venue_fees_terminal`, so the cost, the loss limits and the
+        session report all read the venue's own figure from then on. The
+        row is NEVER LOWERED here: a commission below the one the row
+        already states is not taken (the stricter recorded figure stands
+        and the hold with it)."""
+        row = self._ledger["orders"].get(coid)
+        if not isinstance(row, dict) or row.get("state") not in TERMINAL \
+                or independent_fee_evidence_need(row) != FEE_NEED_TERMINAL:
+            return FEE_EVIDENCE_NOT_NEEDED
+        fee, why = independent_fee_reread_evidence(got, row)
+        if why:
+            return why
+        prev = _dec(row.get("venue_fees"))
+        if prev is not None and prev >= ZERO and fee < prev:
+            return "COMMISSION_BELOW_ROW"
+        if row.get("venue_fees") is not None and prev != fee:
+            row.setdefault("venue_fees_corrections", []).append(
+                {"from": row.get("venue_fees"), "to": _s(fee),
+                 "venue_state": str(got.get("state") or "") or None,
+                 "source": "ENDED_ORDER_REREAD"})
+        row["venue_fees"] = _s(fee)
+        row["venue_fees_terminal"] = _s(fee)
+        row[FEE_AT_QTY_KEY] = row.get("filled_qty")
+        return FEE_EVIDENCE
+
+    def independent_note_fee_evidence(self, coid: Any, got: Any) -> str:
+        """INDEPENDENT V1 ONLY: the report's read-back of an ended order
+        (`Session.fees`, a read it makes anyway) offered as commission
+        evidence. Recorded and written to the ledger when it is evidence
+        (`_independent_fee_evidence_take`); otherwise nothing changes.
+        Returns the outcome. Never raises; sends nothing to the venue."""
+        try:
+            if not self._ledger_ok or not independent_v1_on():
+                return FEE_EVIDENCE_NOT_NEEDED
+            keep = json.dumps(self._ledger["orders"].get(coid))
+            did = self._independent_fee_evidence_take(coid, got)
+            if did == FEE_EVIDENCE and not self._save_or_halt():
+                #: not on disk: no figure is read from it
+                self._ledger["orders"][coid].clear()
+                self._ledger["orders"][coid].update(json.loads(keep))
+                return "LEDGER_NOT_WRITTEN"
+            return did
+        except Exception as exc:                               # noqa: BLE001
+            return "NOT_TAKEN:%s" % type(exc).__name__
+
+    def _independent_fee_evidence_rows(self, market: Any,
+                                       now: Optional[dt.datetime],
+                                       held: bool) -> List[tuple]:
+        settled, doc = self._ledger.get("settled"), campaign_loss_halt_doc()
+        out = []
+        for coid, row in sorted(self._ledger["orders"].items()):
+            need = independent_fee_evidence_need(row)
+            if need is None:
+                continue
+            m = row.get("market")
+            if (m == market or independent_fee_market_counted(
+                    m, settled, now, doc)) is held:
+                out.append((coid, row, need))
+        return out
+
+    def independent_fee_evidence_missing(self, market: Any,
+                                         now: Optional[dt.datetime]
+                                         ) -> List[tuple]:
+        """INDEPENDENT V1 ONLY, read-only: (client order id, row, need) of
+        every order whose missing commission evidence withholds new risk in
+        `market` now: this market's own, and those of every other market
+        this campaign counts (`independent_fee_market_counted`)."""
+        return self._independent_fee_evidence_rows(market, now, True)
+
+    def independent_fee_evidence_unheld(self, market: Any,
+                                        now: Optional[dt.datetime]
+                                        ) -> List[tuple]:
+        """INDEPENDENT V1 ONLY, read-only: the orders that lack commission
+        evidence and WITHHOLD NOTHING (their market was settled before the
+        UTC day on which this campaign started). They are still asked
+        about, gently (INDEPENDENT_FEE_REREAD_UNHELD_GAP_S), and named in
+        the step log, so the gap is neither silent nor permanent."""
+        return self._independent_fee_evidence_rows(market, now, False)
+
+    def _independent_fee_evidence_sweep(self, market: str,
+                                        now: Optional[dt.datetime],
+                                        report: Dict[str, Any]) -> None:
+        """INDEPENDENT V1 ONLY: once a step, after the poll. Names every
+        order whose missing commission evidence withholds new risk
+        (report["fee_evidence"]; absent when there is none) and makes AT
+        MOST ONE paced exact-id read of an ENDED one of them, so the
+        evidence can arrive (FEE_REREAD_KEY: the pacing and the bound).
+        Orders that lack evidence and hold nothing
+        (`independent_fee_evidence_unheld`) are named apart and read only
+        when no holding order is due, fewer times and further apart.
+
+        READ-ONLY AT THE VENUE: one GET by exact id, nothing submitted or
+        cancelled. A failed or unusable read changes nothing but the
+        attempt count: the order stays ended, its fills stay booked, it is
+        never marked uncertain by this read. It depends on no book, gate or
+        planner verdict and cannot fail the step."""
+        if not self._ledger_ok:
+            return
+        missing = self.independent_fee_evidence_missing(market, now)
+        unheld = self.independent_fee_evidence_unheld(market, now)
+        if not missing and not unheld:
+            return
+
+        def tries(row):
+            rec = row.get(FEE_REREAD_KEY)
+            n = rec.get("n") if isinstance(rec, Mapping) else None
+            return n if isinstance(n, int) and not isinstance(n, bool) \
+                and n > 0 else 0
+
+        due = []
+        for free, rows in ((False, missing), (True, unheld)):
+            for coid, row, need in rows:
+                n = tries(row)
+                if (need != FEE_NEED_TERMINAL
+                        or row.get("state") not in TERMINAL
+                        or not row.get("venue_order_id")
+                        or n >= INDEPENDENT_FEE_REREAD_MAX or now is None):
+                    continue
+                rec = row.get(FEE_REREAD_KEY)
+                last = _parse_utc(rec.get("at")) \
+                    if isinstance(rec, Mapping) else None
+                if n == 0:
+                    last = _parse_utc(row.get("venue_ended_at"))
+                gap = INDEPENDENT_FEE_REREAD_S[
+                    min(n, len(INDEPENDENT_FEE_REREAD_S) - 1)]
+                if n and last is None:
+                    continue          # the pacing cannot be read: no read
+                if last is None or (now - last).total_seconds() >= gap:
+                    #: holding orders first; of those this market's first
+                    due.append((free, row.get("market") != market, n, coid))
+        did = None
+        prev = vars(self).get("_fee_reread_at")
+        if due and self.transport is not None:
+            free, _other, n, coid = min(due)
+            apart = (INDEPENDENT_FEE_REREAD_UNHELD_GAP_S if free
+                     else INDEPENDENT_FEE_REREAD_MIN_GAP_S)
+            if prev is not None \
+                    and abs((now - prev).total_seconds()) < apart:
+                due = []
+        if due and self.transport is not None:
+            row = self._ledger["orders"][coid]
+            self._fee_reread_at = now
+            try:
+                outcome = self._independent_fee_evidence_take(
+                    coid, self.transport.order(row["venue_order_id"]))
+            except Exception as exc:                           # noqa: BLE001
+                #: a refused, throttled or timed-out read is no evidence
+                outcome = "ORDER_READ_FAILED:%s" % type(exc).__name__
+            row[FEE_REREAD_KEY] = {"n": n + 1, "at": now.isoformat(),
+                                   "outcome": outcome}
+            did = {"id": coid, "market": row.get("market"), "read": n + 1,
+                   "outcome": outcome}
+            if free:
+                did["holds_new_risk"] = False
+            self._save_or_halt()
+            if outcome == FEE_EVIDENCE:
+                missing = self.independent_fee_evidence_missing(market, now)
+                unheld = self.independent_fee_evidence_unheld(market, now)
+        if not missing and not unheld and did is None:
+            return
+
+        def named(rows):
+            return [{"id": c, "market": r.get("market"), "needs": need,
+                     "rereads": tries(r),
+                     "rereads_spent": tries(r) >= INDEPENDENT_FEE_REREAD_MAX,
+                     "last": (r.get(FEE_REREAD_KEY) or {}).get("outcome")
+                     if isinstance(r.get(FEE_REREAD_KEY), Mapping) else None}
+                    for c, r, need in rows]
+
+        rows = named(missing)
+        report["fee_evidence"] = {
+            "missing": len(rows), "orders": rows[:8],
+            "this_market": sum(1 for x in rows if x["market"] == market),
+            "earlier_markets": sum(1 for x in rows if x["market"] != market),
+            "reread": did,
+            #: what the loss stops count meanwhile: nothing is assumed
+            "loss_stops_count_unstated_commission_as":
+                "NOT_COUNTED_UNTIL_STATED:NEW_RISK_WITHHELD"}
+        if unheld:
+            free = named(unheld)
+            #: said, not acted on: these withhold nothing in this campaign
+            report["fee_evidence"]["not_holding"] = {
+                "missing": len(free), "orders": free[:8],
+                "why": "MARKET_SETTLED_BEFORE_THE_UTC_DAY_THIS_CAMPAIGN_STARTED"}
+
     def _independent_deadline_sweep(self, market: str, now: Optional[dt.datetime],
                                     report: Dict[str, Any]) -> None:
         """INDEPENDENT V1 ONLY: at the start of every step, cancel by exact
@@ -8463,6 +8822,12 @@ class Btc5mExecutor:
                     {"from": _prev, "to": _s(_fee), "venue_state":
                      str(got.get("state") or "") or None})
             row["venue_fees"] = _s(_fee)
+            if row.get("post_only") is True and independent_v1_on():
+                #: INDEPENDENT V1 ONLY (key absent otherwise): the cumulative
+                #: filled quantity THIS read reported with that commission.
+                #: A commission stated at a smaller quantity is not evidence
+                #: for the fills booked since (`independent_fee_evidence_need`)
+                row[FEE_AT_QTY_KEY] = _s(cum)
         _avg = _dec(got.get("avgPx"))
         if _avg is not None:
             row["venue_avg_px_wire"] = _s(_avg)
@@ -10836,6 +11201,12 @@ class Btc5mExecutor:
             #: INDEPENDENT V1 ONLY: the deadlines, before any other branch
             #: of this step can return
             self._independent_deadline_sweep(market, now, report)
+            #: and the commission evidence of our filled orders (one paced
+            #: read at most; reporting and evidence only)
+            try:
+                self._independent_fee_evidence_sweep(market, now, report)
+            except Exception as exc:                           # noqa: BLE001
+                report["fee_evidence"] = {"error": type(exc).__name__}
         self._step_book = book
         #: re-entry inputs belong to ONE step's planner call (set there only)
         self._cycle_reentry_ctx = None
@@ -15456,6 +15827,11 @@ class Btc5mExecutor:
         from src import l5_btc5m_winwin_seed as WW
         tr: Dict[str, Any] = {}
         report["winwin"] = tr
+        if isinstance(report.get("fee_evidence"), Mapping):
+            #: INDEPENDENT V1 ONLY (key absent otherwise, and absent while
+            #: no commission evidence is missing): the step log names the
+            #: orders, the read made this step and, below, the hold
+            tr["fee_evidence"] = dict(report["fee_evidence"])
         mine = sorted((c_, r) for c_, r in self._ledger["orders"].items()
                       if r.get("market") == market and r.get("reason") == WW.REASON
                       and r.get("state") in OPEN)
@@ -15536,6 +15912,16 @@ class Btc5mExecutor:
                                 else (_fq0, None))
                     _ind_hold = independent_new_risk_hold(
                         self._ledger["orders"], market)
+                    if _ind_hold is None:
+                        #: a fill of an EARLIER market that a loss stop
+                        #: still counts, without commission evidence, holds
+                        #: NEW risk in this one the same way
+                        _ind_hold = independent_earlier_fee_hold(
+                            self._ledger["orders"], market,
+                            self._ledger.get("settled"), now,
+                            campaign_loss_halt_doc())
+                    if isinstance(tr.get("fee_evidence"), dict):
+                        tr["fee_evidence"]["hold"] = _ind_hold
                     if _ind_hold is None:
                         #: a venue rejection run holds NEW risk the same way
                         _ind_hold = independent_reject_hold(

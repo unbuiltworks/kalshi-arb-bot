@@ -18,8 +18,10 @@ is approved, armed or applied: it is arithmetic the owner may approve, edit or r
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Mapping, Optional
 
@@ -405,3 +407,235 @@ def first_check_pinned(e):
         if isinstance(doc, dict) and (FIRST_CHECK_FIELD in doc or CYCLE_BOUNDS_FIELD in doc):
             return True
     return False
+
+
+#: ===========================================================================
+#: BTC5m SETTINGS FINGERPRINT: the two digests the admission preflight prints
+#: for a lane variable set, and the same two computed by the lane at boot.
+#:
+#: WHY IT LIVES IN THIS MODULE. The lane image copies src files one by one
+#: (deploy/l5_btc5m_live/Dockerfile) and this module is one of them. The
+#: fingerprint reads the stage table named here and imports nothing of the
+#: lane, so it ships with the image as it stands: a module of its own would
+#: be one more COPY line, and an image built without that line would not
+#: start (the runner imports the fingerprint at module level).
+#:
+#: REPORTING ONLY. Nothing below is read by a decision, a gate, a ceiling or
+#: an arming rule, and nothing above reads it. HASHES, COUNTS AND VARIABLE
+#: NAMES ONLY: no variable value is ever returned, printed or logged.
+#:
+#: ONE ALGORITHM, TWO CALLERS. `lane_digest` is what
+#: `scripts/l5_btc5m_admission_preflight.py` prints as
+#:
+#:     INVENTORY_FIRST_LANE_SHA256      sha256 of the canonical JSON (sorted
+#:                                      keys, compact) of {"variables": every
+#:                                      variable handed in except DOC_KEYS and
+#:                                      any name containing ORDER_ID,
+#:                                      "limits": the judged limits}
+#:     INVENTORY_FIRST_LANE_ALL_SHA256  the same over EVERY variable handed in
+#:
+#: (both after `lane_env`, which states the three HARNESS_ONLY names as empty
+#: where the set is silent on them). The admission module
+#: (tests/l5_btc5m_inventory_first_admission.py) calls THIS function; the lane
+#: (`boot_line`, logged once as L5_BTC5M_SETTINGS_FINGERPRINT before anything
+#: can arm) calls the same function on its own process environment.
+#:
+#: WHAT THE LANE CAN AND CANNOT KNOW. The preflight digests are over the
+#: variables of the FILE handed to it. A running lane has no such file: it has
+#: its process environment, which also carries the interpreter's and the
+#: platform's variables, credentials, and service variables that are not part
+#: of a lane package (state paths, URLs, session ids). The lane therefore
+#: takes the variables of ITS SCOPE (`in_scope`):
+#:
+#:     every name beginning L5_ or PMUS_Q1_, except secret-named ones
+#:     (KEY, SECRET, TOKEN, PASSWORD, PASSPHRASE, CREDENTIAL)
+#:
+#: and the judged limits are recomputed from those same variables, so nothing
+#: the preflight judged is missing from the lane's line.
+#:
+#: WHAT AN OPERATOR COMPARES. The boot line's `sha256` / `all_sha256` EQUAL the
+#: preflight's two digests exactly when the lane's in-scope variables are the
+#: set the preflight was handed: same names, same values (test-pinned). They
+#: differ, by construction, whenever the process holds an in-scope variable
+#: the file does not (or the reverse), or any value differs -- including a
+#: variable the platform resolves from a reference (the file states the
+#: reference, the process the resolved value) and the arming switches while
+#: the lane is staged disarmed. `names_sha256` and the counts tell a different
+#: NAME set from a different VALUE; `empty` counts in-scope variables whose
+#: value is the empty string, and the `empty_absent` block is the same line
+#: with those variables treated as absent (a platform that does not pass an
+#: empty variable). `names` lists the in-scope NAMES (never a value).
+#:
+#: THE COMPARISON, STEP BY STEP (scripts/l5_btc5m_settings_fingerprint.py):
+#:   1. `... PACKAGE [--service-vars FILE]` prints the preflight's two digests
+#:      for that file and the line the lane logs when its in-scope variables
+#:      are exactly that file (`lane_will_log`, with its `empty_absent` block).
+#:      If the boot line's sha256 / all_sha256 (or, on a platform that drops
+#:      empty variables, the `empty_absent` pair) equal these: the lane runs
+#:      the set the preflight passed. Done.
+#:   2. Otherwise the process holds in-scope variables the package does not
+#:      (state paths, URLs, session ids, the arming switch). Diff the boot
+#:      line's `names` against the script's `names`; hand the script the
+#:      service's resolved variables (`--deployed FILE`, a flat JSON object as
+#:      the platform exports it). It then prints, NAMES ONLY, every package
+#:      variable the service lacks or holds with another value and every
+#:      in-scope variable the package does not carry, and the line the lane
+#:      logs for THAT set. The boot line equal to it proves the process holds
+#:      the export; `package_carried_verbatim: true` proves the export holds
+#:      the package.
+#: ===========================================================================
+FINGERPRINT_EVENT = "L5_BTC5M_SETTINGS_FINGERPRINT"
+
+#: lane keys the admission simulation never copies: identities, dates and
+#: authorizing documents (the harness supplies its own, consistent ones,
+#: with the lane's loss halt figures), and live-only plumbing the simulation
+#: cannot serve. Their LIMITS are read into the judged limits.
+DOC_KEYS = ("L5_CAMPAIGN_APPROVAL_BTC5M", "L5_PERSISTENT_ENVELOPE", "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN",
+            "L5_BTC5M_CAMPAIGN_LOSS_HALT", "L5_ARM_RESERVE_ALLOWLIST", "L5_ARM_RESERVE_ALLOWLIST_SHA256",
+            "L5_BTC5M_ACCUMULATION_DOC_SHA256", "L5_DEPLOYMENT_ID", "L5_EXPERIMENT_ID", "L5_BTC5M_HARD_EXPIRY_UTC",
+            "L5_BTC5M_NOT_AFTER", "L5_LIVE_AUTH_NOT_AFTER", "L5_LIVE_AUTH_MAX_WINDOWS", "PMUS_Q1_ARM",
+            "L5_BTC5M_LIVE", "L5_BTC5M_CAMPAIGN_RECON_ACCEPT_BOUND", "L5_BTC5M_AB_T0",
+            #: venue-published figure and the private order socket: not served by the simulated venue
+            "L5_VENUE_AUTHORITATIVE", "L5_BTC5M_PRIVATE_ORDER_STREAM")
+#: controls of other deciders that the admission harness's own arm set
+#: carries and the inventory-first mode refuses by name. A lane that does
+#: not state them has them stated EMPTY before the digest is taken.
+HARNESS_ONLY = ("L5_BTC5M_DYNAMIC_ACCUM", "L5_BTC5M_ADAPTIVE_COMPLETION", "L5_BTC5M_AC_LOSS_BUDGET_USD")
+WINDOW_ORDER_CAP_ENV = "L5_BTC5M_MAX_ORDERS_PER_WINDOW"
+CAMPAIGN_LOSS_HALT_ENV = "L5_BTC5M_CAMPAIGN_LOSS_HALT"
+
+#: THE LANE'S SCOPE (see the section text above)
+FINGERPRINT_PREFIXES = ("L5_", "PMUS_Q1_")
+_SECRET_NAMED = re.compile(r"(KEY|SECRET|TOKEN|PASSWORD|PASSPHRASE|CREDENTIAL)", re.I)
+FINGERPRINT_SCOPE = ("process environment: names beginning %s; secret-named (%s) excluded"
+         % (" or ".join(FINGERPRINT_PREFIXES), "KEY|SECRET|TOKEN|PASSWORD|PASSPHRASE|CREDENTIAL"))
+
+
+def lane_env(env: Mapping[str, str]) -> Dict[str, str]:
+    out = dict(env)
+    for k in HARNESS_ONLY:
+        out.setdefault(k, "")
+    return out
+
+
+def campaign_cap(env: Mapping[str, str]) -> Optional[D]:
+    try:
+        return D(str(json.loads(env.get(CAMPAIGN_LOSS_HALT_ENV) or "")["max_loss_usd"]))
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
+def judged_limits(env: Mapping[str, str]) -> Dict[str, Any]:
+    """The lane's OWN limits (never raised here). `exposure` is the stage table's; `cap` the per-window
+    ceiling on risk-adding orders (None when the lane does not carry one: the set then fails)."""
+    try:
+        table = json.loads(env.get(ENV) or "{}")
+    except ValueError:
+        table = {}
+    side = D(env.get("L5_BTC5M_STRADDLE_MAX_SIDE_USD") or "0")
+    raw = str(env.get(WINDOW_ORDER_CAP_ENV) or "").strip()
+    return {"unmatched": D(env.get("L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD") or "0"),
+            "window_loss": D(env.get("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD") or "0"),
+            "side": side,
+            "exposure": D(str(table.get("exposure_usd"))) if table.get("exposure_usd") else None,
+            "cap": int(raw) if raw.isdigit() and int(raw) > 0 else None,
+            "campaign": campaign_cap(env) or ZERO}
+
+
+def _h(doc: Any) -> str:
+    return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def lane_digest(env: Mapping[str, str]) -> Dict[str, Any]:
+    """What a PASS of the admission set is a PASS OF. `sha256`: the canonical (sorted keys, compact) JSON of
+    the lane variables the simulation takes verbatim (every variable but the authorizing documents and
+    identities of DOC_KEYS, whose LIMITS are read into `limits`) together with the judged limits.
+    `all_sha256`: the same over every variable handed in, documents included, to compare with the set that
+    is staged."""
+    full = {str(k): str(v) for k, v in lane_env(env).items()}
+    sim = {k: v for k, v in full.items() if k not in DOC_KEYS and "ORDER_ID" not in k}
+    lim = {k: (None if v is None else str(v)) for k, v in judged_limits(full).items()}
+    return {"sha256": _h({"variables": sim, "limits": lim}), "variables": len(sim), "limits": lim,
+            "all_sha256": _h(full), "all_variables": len(full)}
+
+
+def in_scope(name: Any) -> bool:
+    """Is `name` one of the variables the lane's boot line covers?"""
+    return (isinstance(name, str) and name.startswith(FINGERPRINT_PREFIXES)
+            and not _SECRET_NAMED.search(name))
+
+
+def scoped(env: Mapping[str, str]) -> Dict[str, str]:
+    """The in-scope variables of `env` (values kept in memory only)."""
+    return {str(k): ("" if v is None else str(v)) for k, v in env.items() if in_scope(k)}
+
+
+def _figures(env: Mapping[str, str]) -> Dict[str, Any]:
+    """`lane_digest` of one set WITHOUT the judged limit figures (those are
+    values), plus the digest of its sorted names."""
+    dg = lane_digest(env)
+    return {"sha256": dg["sha256"], "variables": dg["variables"],
+            "all_sha256": dg["all_sha256"], "all_variables": dg["all_variables"],
+            "names_sha256": _h(sorted(str(k) for k in lane_env(env)))}
+
+
+def fingerprint(env: Mapping[str, str]) -> Dict[str, Any]:
+    """What the boot line carries for the variable set `env` AS GIVEN (the
+    caller applies the scope): the two preflight digests, the counts, the
+    digest of the names, how many values are empty, and the same block with
+    the empty-valued variables absent. No value is returned."""
+    have = {str(k): ("" if v is None else str(v)) for k, v in env.items()}
+    out = _figures(have)
+    out["empty"] = sum(1 for v in have.values() if v == "")
+    out["empty_absent"] = _figures({k: v for k, v in have.items() if v != ""})
+    return out
+
+
+def boot_line(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
+    """The payload of L5_BTC5M_SETTINGS_FINGERPRINT for this process (or
+    for `env`). NEVER RAISES anything but KeyboardInterrupt / SystemExit:
+    an unreadable set is reported as {"ok": False, "error": type name}."""
+    try:
+        e = os.environ if env is None else env
+        names = [k for k in e if isinstance(k, str) and k.startswith(FINGERPRINT_PREFIXES)]
+        out: Dict[str, Any] = {"ok": True}
+        out.update(fingerprint(scoped(e)))
+        #: NAMES ONLY (never a value), so that an in-scope variable the process holds and a package does
+        #: not can be told apart by name: the secret-named ones are counted, not listed
+        out.update(names=sorted(scoped(e)))
+        out.update(scope=FINGERPRINT_SCOPE, secret_named_excluded=sum(1 for k in names if not in_scope(k)),
+                   compare_with=("INVENTORY_FIRST_LANE_SHA256 (sha256) and INVENTORY_FIRST_LANE_ALL_SHA256 "
+                                 "(all_sha256) of the admission preflight on the same variable set; "
+                                 "scripts/l5_btc5m_settings_fingerprint.py prints this line for a package"))
+        return out
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException as exc:                               # noqa: BLE001
+        return {"ok": False, "error": type(exc).__name__}
+
+
+def fingerprint_compare(package: Mapping[str, str], deployed: Mapping[str, str]) -> Dict[str, Any]:
+    """NAMES ONLY. How the variable set a service really holds (`deployed`: its resolved variables, by
+    name) relates to the set the preflight was handed (`package`): which package variables it lacks or
+    holds with another value, and which in-scope variables it holds that the package does not. `empty` /
+    absent are told apart from a different value, because a platform may not pass an empty variable on."""
+    pk = {str(k): ("" if v is None else str(v)) for k, v in package.items()}
+    dp = {str(k): ("" if v is None else str(v)) for k, v in deployed.items()}
+    missing = sorted(k for k in pk if k not in dp and pk[k] != "")
+    return {"package_names_absent": missing,
+            "package_names_absent_and_empty_in_package": sorted(k for k in pk if k not in dp and pk[k] == ""),
+            "package_names_with_another_value": sorted(k for k in pk if k in dp and dp[k] != pk[k]),
+            "in_scope_names_not_in_package": sorted(k for k in dp if in_scope(k) and k not in pk),
+            "package_names_out_of_scope": sorted(k for k in pk if not in_scope(k)),
+            "package_carried_verbatim": not missing and not any(k in dp and dp[k] != pk[k] for k in pk)}
+
+
+def emit_boot_line(emit: Any, env: Optional[Mapping[str, str]] = None) -> None:
+    """Log the boot line through `emit(kind, payload)`. Cannot stop the
+    lane: every failure but KeyboardInterrupt / SystemExit is swallowed."""
+    try:
+        emit(FINGERPRINT_EVENT, boot_line(env))
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException:                                      # noqa: BLE001
+        pass

@@ -44,14 +44,11 @@ CAPS = ("a_open", "b_stranded_recovery", "c_falling_accumulation", "d_complement
 RELEASE_SHA = "5bd29ab381bf1e9782262c11fdb1db8ba5339698"
 
 #: lane keys never copied: identities, dates and authorizing documents (the harness supplies its own,
-#: consistent ones, with the lane's loss halt figures), and live-only plumbing the simulation cannot serve
-DOC_KEYS = ("L5_CAMPAIGN_APPROVAL_BTC5M", "L5_PERSISTENT_ENVELOPE", "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN",
-            "L5_BTC5M_CAMPAIGN_LOSS_HALT", "L5_ARM_RESERVE_ALLOWLIST", "L5_ARM_RESERVE_ALLOWLIST_SHA256",
-            "L5_BTC5M_ACCUMULATION_DOC_SHA256", "L5_DEPLOYMENT_ID", "L5_EXPERIMENT_ID", "L5_BTC5M_HARD_EXPIRY_UTC",
-            "L5_BTC5M_NOT_AFTER", "L5_LIVE_AUTH_NOT_AFTER", "L5_LIVE_AUTH_MAX_WINDOWS", "PMUS_Q1_ARM",
-            "L5_BTC5M_LIVE", "L5_BTC5M_CAMPAIGN_RECON_ACCEPT_BOUND", "L5_BTC5M_AB_T0",
-            #: venue-published figure and the private order socket: not served by the simulated venue
-            "L5_VENUE_AUTHORITATIVE", "L5_BTC5M_PRIVATE_ORDER_STREAM")
+#: consistent ones, with the lane's loss halt figures), and live-only plumbing the simulation cannot serve.
+#: ONE DEFINITION, shared with the lane's boot fingerprint (the SETTINGS FINGERPRINT section of
+#: src/l5_btc5m_stage_limits.py): the
+#: digest the preflight prints and the one the lane logs are taken over the same names.
+from src.l5_btc5m_stage_limits import DOC_KEYS  # noqa: E402
 
 
 IDENTITY_KEYS = ("deployment", "campaign_id", "markets", "window_starts", "series", "experiment",
@@ -255,11 +252,8 @@ def limits_not_raised(before: Mapping[str, str], after: Mapping[str, str]) -> Li
     return out
 
 
-def campaign_cap(env: Mapping[str, str]) -> Optional[D]:
-    try:
-        return D(str(json.loads(env.get("L5_BTC5M_CAMPAIGN_LOSS_HALT") or "")["max_loss_usd"]))
-    except Exception:                                          # noqa: BLE001
-        return None
+#: shared with the lane's boot fingerprint (one definition)
+from src.l5_btc5m_stage_limits import campaign_cap  # noqa: E402
 
 
 def _account_doc(now: dt.datetime, conservative: D, venue: D) -> Dict[str, Any]:

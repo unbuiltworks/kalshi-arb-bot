@@ -340,14 +340,34 @@ def test_recorder_orders_frames_by_time_for_the_mode(monkeypatch):
 # ---------------------------------------------------------------------- commission not stated
 
 def test_no_new_risk_while_a_fill_has_no_stated_commission():
-    rows = {"a": {"market": "m", "post_only": True, "filled_qty": "0.10", "venue_fees": None},
+    """REBASELINED (commission evidence fix): this test used to accept ANY `venue_fees` value on the row as
+    the commission of its fill -- a value stated before the fill, or at a smaller filled quantity, released
+    the hold. The commission now has to be stated WITH the fill: for a working order by a read that
+    reported the row's current filled quantity, for an ended order by the read that found it ended (or a
+    later read of it). Every refusal the old test asserted is kept; what it accepted is narrowed."""
+    rows = {"a": {"market": "m", "post_only": True, "filled_qty": "0.10", "venue_fees": None, "state": "LIVE"},
             "b": {"market": "other", "post_only": True, "filled_qty": "0.10"}}
     assert X.independent_new_risk_hold(rows, "m") == X.FEE_UNSTATED
     rows["a"]["venue_fees"] = "0"
+    # (was: no hold) a value with no record of the filled quantity it was stated at is not evidence
+    assert X.independent_new_risk_hold(rows, "m") == X.FEE_UNSTATED
+    rows["a"][X.FEE_AT_QTY_KEY] = "0.04"                     # stated at a smaller fill: still not evidence
+    assert X.independent_new_risk_hold(rows, "m") == X.FEE_UNSTATED
+    rows["a"][X.FEE_AT_QTY_KEY] = "0.10"                     # stated by a read at the current fill
+    assert X.independent_new_risk_hold(rows, "m") is None
+    rows["a"]["state"] = "CANCELLED"                         # ended: the working-order value is not enough
+    assert X.independent_new_risk_hold(rows, "m") == X.FEE_UNSTATED
+    rows["a"]["venue_fees_terminal"] = "0"
     assert X.independent_new_risk_hold(rows, "m") is None
     rows["a"]["venue_fees"] = "-1"
+    rows["a"]["venue_fees_terminal"] = "-1"
     assert X.independent_new_risk_hold(rows, "m") == X.FEE_UNSTATED
     assert X.independent_new_risk_hold({"c": {"market": "m", "post_only": True, "filled_qty": "0"}}, "m") is None
+    # the row of the OTHER market is not this function's: it is `independent_earlier_fee_hold`'s, which
+    # holds for it (no settlement record: a loss stop may still count that market)
+    rows["a"].update(venue_fees="0", venue_fees_terminal="0")
+    assert X.independent_new_risk_hold(rows, "m") is None
+    assert X.independent_earlier_fee_hold(rows, "m", {}, None, None) == X.FEE_UNSTATED_EARLIER
 
 
 # ---------------------------------------------------------------------- the grant pins the mode

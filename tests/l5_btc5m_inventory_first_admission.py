@@ -134,30 +134,17 @@ NOT_GATING = {c: v[0][0] for c, v in REPLACES.items()}
 #: controls of other deciders that the harness's own arm set carries (tests/test_l5_btc5m_winwin_live_fix2
 #: `package`) and this mode refuses by name. A lane that does not state them gets them switched off HERE, so
 #: the run tests the lane and not the harness default; a lane that sets one is refused, as in production.
-HARNESS_ONLY = ("L5_BTC5M_DYNAMIC_ACCUM", "L5_BTC5M_ADAPTIVE_COMPLETION", "L5_BTC5M_AC_LOSS_BUDGET_USD")
+#: ONE DEFINITION of the names, of `lane_env` and of `lane_digest`, in the SETTINGS FINGERPRINT section of
+#: src/l5_btc5m_stage_limits.py:
+#: the lane logs the same two digests at boot from the same code (L5_BTC5M_SETTINGS_FINGERPRINT).
+from src import l5_btc5m_stage_limits as FP  # noqa: E402
 
-
-def lane_env(env: Mapping[str, str]) -> Dict[str, str]:
-    out = dict(env)
-    for k in HARNESS_ONLY:
-        out.setdefault(k, "")
-    return out
-
-
-def lane_digest(env: Mapping[str, str]) -> Dict[str, Any]:
-    """What a PASS of this set is a PASS OF. `sha256`: the canonical (sorted keys, compact) JSON of the lane
-    variables the simulation takes verbatim (every variable but the authorizing documents and identities of
-    A.DOC_KEYS, whose LIMITS are read into `limits`) together with the judged limits. `all_sha256`: the same
-    over every variable handed in, documents included, to compare with the set that is staged."""
-    import hashlib
-    full = {str(k): str(v) for k, v in lane_env(env).items()}
-    sim = {k: v for k, v in full.items() if k not in A.DOC_KEYS and "ORDER_ID" not in k}
-    lim = {k: (None if v is None else str(v)) for k, v in _limits(full).items()}
-
-    def h(doc):
-        return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return {"sha256": h({"variables": sim, "limits": lim}), "variables": len(sim), "limits": lim,
-            "all_sha256": h(full), "all_variables": len(full)}
+HARNESS_ONLY = FP.HARNESS_ONLY
+lane_env = FP.lane_env
+#: What a PASS of this set is a PASS OF (`FP.lane_digest`): `sha256` over the lane variables the simulation
+#: takes verbatim (every variable but A.DOC_KEYS, whose LIMITS are read into `limits`) together with the
+#: judged limits; `all_sha256` the same over every variable handed in, documents included.
+lane_digest = FP.lane_digest
 
 
 def plateau(points: List[tuple]) -> Callable[[float], Dict]:
@@ -168,21 +155,8 @@ def plateau(points: List[tuple]) -> Callable[[float], Dict]:
     return book
 
 
-def _limits(env: Mapping[str, str]) -> Dict[str, Any]:
-    """The lane's OWN limits (never raised here). `exposure` is the stage table's; `cap` the per-window
-    ceiling on risk-adding orders (None when the lane does not carry one: the set then fails)."""
-    try:
-        table = json.loads(env.get("L5_BTC5M_STAGE_LIMITS") or "{}")
-    except ValueError:
-        table = {}
-    side = D(env.get("L5_BTC5M_STRADDLE_MAX_SIDE_USD") or "0")
-    raw = str(env.get(WINDOW_ORDER_CAP_ENV) or "").strip()
-    return {"unmatched": D(env.get("L5_BTC5M_STRADDLE_MAX_UNMATCHED_USD") or "0"),
-            "window_loss": D(env.get("L5_BTC5M_STRADDLE_MAX_WINDOW_LOSS_USD") or "0"),
-            "side": side,
-            "exposure": D(str(table.get("exposure_usd"))) if table.get("exposure_usd") else None,
-            "cap": int(raw) if raw.isdigit() and int(raw) > 0 else None,
-            "campaign": A.campaign_cap(env) or ZERO}
+#: The lane's OWN limits (never raised here): `FP.judged_limits`, the figures the lane digest carries.
+_limits = FP.judged_limits
 
 
 def run(env: Mapping[str, str], name: str, path, *, cons: D, ven: D, workdir: str, settle: str = "1",

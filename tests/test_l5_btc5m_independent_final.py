@@ -664,7 +664,10 @@ def test_the_grader_refuses_a_pin_outside_the_table():
 
 # ============================================================== 5. every allowed configuration is graded
 
-CAMPAIGN = ("ia_restart_mid", "ia_three_windows", "ia_final_validator")
+CAMPAIGN = ("ia_restart_mid", "ia_three_windows", "ia_final_validator",
+            "ia_fee_cross_window_hold", "ia_fee_cross_window_release", "ia_fee_restart_mid_hold",
+            "ia_fee_replacement_over_midnight_hold", "ia_fee_replacement_release",
+            "ia_fee_replacement_next_utc_day")
 
 
 @pytest.mark.parametrize("cap,act", VARIANTS)

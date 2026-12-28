@@ -27,7 +27,10 @@ from tests import l5_btc5m_inventory_first_admission as IFA
 from tests import test_l5_btc5m_package_inventory_first as TP
 from tests.test_l5_btc5m_independent import args
 
-CAMPAIGN = ("ia_restart_mid", "ia_three_windows", "ia_final_validator")
+CAMPAIGN = ("ia_restart_mid", "ia_three_windows", "ia_final_validator",
+            "ia_fee_cross_window_hold", "ia_fee_cross_window_release", "ia_fee_restart_mid_hold",
+            "ia_fee_replacement_over_midnight_hold", "ia_fee_replacement_release",
+            "ia_fee_replacement_next_utc_day")
 
 
 def _package(argv):
@@ -619,6 +622,12 @@ def test_the_admission_preflight_on_the_exact_package(tmp_path, capsys):
     assert ia["legacy_43"]["still_gating"] == []
     assert len(ia["legacy_43"]["table"]) == 43
     assert rep["failures"] == [] and rep["ok"] is True and rc == 0
+    # SETTINGS FINGERPRINT: the digests THIS preflight run reports are the ones the lane logs at boot for
+    # the same variable set (src/l5_btc5m_stage_limits.py, SETTINGS FINGERPRINT: one function, two callers)
+    from src import l5_btc5m_stage_limits as FP
+    lane, boot = rep["inventory_first"]["lane"], FP.boot_line(env())
+    assert boot["ok"] is True and (boot["sha256"], boot["all_sha256"]) == (lane["sha256"], lane["all_sha256"])
+    assert (boot["variables"], boot["all_variables"]) == (lane["variables"], lane["all_variables"])
 
 
 def test_the_legacy_package_admission_is_not_touched_by_this_set(tmp_path, capsys):

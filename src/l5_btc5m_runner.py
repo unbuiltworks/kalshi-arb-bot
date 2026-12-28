@@ -69,6 +69,20 @@ from src import l5_btc5m_boundary_stop as BSTOP
 from src import l5_btc5m_stop_request as SREQ
 from src import l5_btc5m_stop_reconcile as SRECON
 from src import l5_btc5m_finished_loss as FL
+#: THE SETTINGS FINGERPRINT (reporting only) lives in the stage-limits module,
+#: which the lane image already ships: there is no module of its own for an
+#: image to leave out. Even so its import is not allowed to stop the lane:
+#: when it fails the boot line says so (`settings_fingerprint_line`) and
+#: everything else is as it was.
+try:
+    from src import l5_btc5m_stage_limits as SFP
+except (KeyboardInterrupt, SystemExit):
+    raise
+except BaseException as _sfp_exc:                              # noqa: BLE001
+    SFP = None
+    SFP_IMPORT_ERROR: Optional[str] = type(_sfp_exc).__name__
+else:
+    SFP_IMPORT_ERROR = None
 
 D = Decimal
 UTC = dt.timezone.utc
@@ -1593,6 +1607,35 @@ def next_step_log_seq() -> int:
 def emit(kind: str, doc: Mapping[str, Any]) -> None:
     print("%s %s" % (kind, json.dumps(dict(doc), sort_keys=True,
                                       default=str)), flush=True)
+
+
+SETTINGS_FINGERPRINT_EVENT = "L5_BTC5M_SETTINGS_FINGERPRINT"
+
+
+def settings_fingerprint_line() -> None:
+    """Log L5_BTC5M_SETTINGS_FINGERPRINT once (reporting only; hashes,
+    counts and names, never a value). CANNOT STOP THE LANE: whatever goes
+    wrong -- the module not imported, the settings unreadable, the log line
+    itself refused -- is swallowed, except KeyboardInterrupt / SystemExit.
+    A line that could not be built is logged as {"ok": false, "error":
+    <exception type>}, so its absence is never silent."""
+    try:
+        if SFP is None:
+            emit(SETTINGS_FINGERPRINT_EVENT, {
+                "ok": False, "error": "FINGERPRINT_MODULE_NOT_IMPORTED:%s"
+                % SFP_IMPORT_ERROR})
+            return
+        SFP.emit_boot_line(emit)
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException as exc:                               # noqa: BLE001
+        try:
+            emit(SETTINGS_FINGERPRINT_EVENT,
+                 {"ok": False, "error": type(exc).__name__})
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except BaseException:                                  # noqa: BLE001
+            pass
 
 
 def _dec(v: Any) -> Optional[Decimal]:
@@ -8627,6 +8670,14 @@ class Session:
     def fees(self) -> Dict[str, Any]:
         """The venue's own commission on each of our orders, read back."""
         total, per, unread, cached, prov = D(0), {}, [], [], {}
+        #: INDEPENDENT V1 ONLY (None otherwise: nothing below changes). A
+        #: NEGATIVE commission is not a stated commission (it would be
+        #: added to the net as a credit), and a read-back made here is
+        #: offered to the executor as the order's commission evidence
+        #: (`Btc5mExecutor.independent_note_fee_evidence`: no extra read).
+        _ind = (getattr(self.ex, "independent_note_fee_evidence", None)
+                if X.independent_v1_on() else None)
+        _noted: Dict[str, Any] = {}
         for coid, r in sorted(self.ex.orders().items()):
             vid = r.get("venue_order_id")
             if not vid or r.get("market") != self.market:
@@ -8660,14 +8711,24 @@ class Session:
                 unread.append(vid); prov[vid] = "UNREADABLE"
                 continue
             fee = _dec(row.get("commissionNotionalTotalCollected"))
-            if fee is None:
+            if fee is None or (callable(_ind) and fee < 0):
                 unread.append(vid); prov[vid] = "UNREADABLE"
                 continue
+            if callable(_ind):
+                try:
+                    _noted[vid] = _ind(coid, row)
+                except BaseException as exc:                   # noqa: BLE001
+                    if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                        raise
+                    _noted[vid] = "NOT_TAKEN:%s" % type(exc).__name__
             per[vid] = str(fee)
             total += fee
         return {"total_usd": str(total), "per_order": per,
                 "unreadable": unread, "complete": not unread,
-                "from_terminal_read": cached, "provenance": prov}
+                "from_terminal_read": cached, "provenance": prov,
+                #: INDEPENDENT V1 ONLY (key absent otherwise): what each
+                #: read-back was taken as by the executor
+                **({"commission_evidence": _noted} if callable(_ind) else {})}
 
     def run(self) -> Dict[str, Any]:
         st = self.start()
@@ -9055,6 +9116,12 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     from src import l5_btc_reference as REF
     from src import l5_series_registry as REG
     from src import l5_pmus_transport as T
+    #: SETTINGS FINGERPRINT (reporting only; hashes, counts and names, never
+    #: a value): the two digests the admission preflight prints for a lane
+    #: variable set, taken by the same code over this process's own
+    #: settings. Logged once, FIRST, before anything below can arm. It
+    #: reads the environment only and cannot stop the lane.
+    settings_fingerprint_line()
     #: SHADOW MEASUREMENT ONLY: time the signed calls this process makes
     #: anyway. Unset (the default): the transport's door is untouched.
     if OSTREAM.mode()["mode"] == OSTREAM.MODE_SHADOW:

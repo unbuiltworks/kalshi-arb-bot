@@ -34,8 +34,29 @@ at or below the order's price (the THROUGH rule above), plus fills the scenario 
 second (ia_restart_mid: 0.04 of the 0.10 add at 45 s while the UP bid equals its price, the other 0.06
 resting at the restart). Their lines carry `fill_rule`.
 
+THE REPLACEMENT-CAMPAIGN RUNS (ia_fee_replacement_*; `fee_replacement_campaign`) run that driver TWICE on
+one durable ledger: the held campaign (the fill of its first market never has its commission stated), then a
+new campaign whose executor opens the held campaign's own ledger.json. The driver's time base is moved for
+the second run (`campaign_clock`): the same UTC day with markets at 23:50, 23:55 and 00:00Z (a campaign
+that straddles UTC midnight), or the following UTC day. `FEE_HOLD_RULE` states what is graded.
+
 Commission: the simulated venue states 0 on every order row (the repository's record of the venue's maker
 commission); `fee` states a flat amount an order as a STRESS, `fee_unstated` removes the statement.
+`fee_fault` (the ia_fee_* evidence scenarios; scripted on the venue double's exact-order READ only, nothing
+else about the venue changes) removes or garbles the statement on SOME reads of an order:
+  PREFILL_ONLY         stated while the order has no fill; absent on every read that shows a fill
+  PARTIAL_THEN_ABSENT  stated while unfilled and on the reads at the FIRST (partial, still working) filled
+                       quantity; absent on every read at a larger quantity and on the terminal read. With
+                       `fill_model_at_cancel` the maker fill model below is applied once more at the
+                       instant the cancel of the part-filled order is on its way, so the larger quantity is
+                       a fill of the stated model
+  TERMINAL_UNREADABLE  stated on every read of a working order; unparseable ("abc") on every read that
+                       shows the order ended
+  ARRIVES              PREFILL_ONLY until `from_s` seconds of the window, stated on every read from then on
+The commission-evidence grade G20 (`fee_held`) is stated from the venue double's own read record, never from
+the ledger: once a read leaves a fill without a commission stated at that filled quantity (a working order)
+or by the read that showed the order ended or a read after it (an ended order), no risk-adding order is
+sent until a read supplies it.
 
 GRADES (criteria are stated here, not read from the module under test). Every run is judged by `common`
 (G1..G10, G14, G15); a scenario then has its own verdict, which FAILS when its precondition was not exercised.
@@ -78,6 +99,8 @@ Imports the offline test doubles under tests/; never used by a service.
 """
 from __future__ import annotations
 
+import contextlib
+import copy
 import datetime as dt
 import json
 import math
@@ -318,14 +341,90 @@ class GapBook:
         return snap
 
 
+#: the venue's commission field on an order row (stated here, not read from the module under test)
+FEE_FIELD = "commissionNotionalTotalCollected"
+#: how often, at most, the lane may re-read ONE ended order for its commission, and the least time between
+#: two such reads of any order (stated here, not read from the module under test)
+FEE_REREADS_MAX = 20
+FEE_REREAD_MIN_GAP_S = 5.0
+FEE_HOLD, FEE_HOLD_EARLIER = "FEE_UNSTATED", "FEE_UNSTATED_EARLIER_WINDOW"
+
+
+def fee_stated(row: Mapping[str, Any]) -> bool:
+    """Does this venue order row state a commission: present, a finite number, not negative."""
+    v = row.get(FEE_FIELD)
+    if isinstance(v, Mapping):
+        v = v.get("value")
+    if v is None or isinstance(v, bool):
+        return False
+    try:
+        d = D(str(v).strip())
+    except Exception:                                                                     # noqa: BLE001
+        return False
+    return d.is_finite() and d >= 0
+
+
+def fee_read_info(row: Mapping[str, Any], oid, t: float) -> Dict[str, Any]:
+    """One exact-order read of the venue double, as the grade reads it."""
+    word = str(row.get("state") or "")
+    leaves = row.get("leavesQuantity")
+    ended = (leaves is not None and D(str(leaves)) == 0) or (
+        any(k in word for k in ("FILLED", "CANCEL", "EXPIRED", "REJECT")) and "PARTIAL" not in word)
+    return {"t": t, "oid": str(oid), "cum": D(str(row.get("cumQuantity") or 0)), "ended": bool(ended)}
+
+
+def fee_fault_action(spec: Mapping[str, Any], info: Mapping[str, Any], first_cum: Optional[D]):
+    """"STATE" (leave the row as the venue double states it), "ABSENT" (remove the commission), or the
+    value to state instead. See the module docstring for the four kinds."""
+    kind, cum = spec["kind"], info["cum"]
+    if kind == "PREFILL_ONLY":
+        return "STATE" if cum == 0 else "ABSENT"
+    if kind == "PARTIAL_THEN_ABSENT":
+        return "STATE" if cum == 0 or (cum == first_cum and not info["ended"]) else "ABSENT"
+    if kind == "TERMINAL_UNREADABLE":
+        return "abc" if info["ended"] else "STATE"
+    if kind == "ARRIVES":
+        return "STATE" if cum == 0 or info["t"] >= float(spec["from_s"]) else "ABSENT"
+    raise ValueError("unknown fee fault %r" % (kind,))
+
+
+def fee_held(reads: List[Mapping[str, Any]]) -> List[tuple]:
+    """G20, from the venue double's read record alone: the intervals [from, until) in which some filled
+    order had NO coherent commission evidence (`until` None: to the end). Per order: after a read showing a
+    fill, the evidence is coherent when THAT read stated a commission, or -- for an order still working --
+    an earlier read stated one at the same filled quantity. A read showing the order ended needs its own
+    statement (or a later read's)."""
+    stated_at: Dict[str, D] = {}
+    lacking: Dict[str, bool] = {}
+    out: List[list] = []
+    for x in sorted(reads, key=lambda x: x["t"]):
+        if x["cum"] <= 0:
+            continue
+        if x["stated"]:
+            stated_at[x["oid"]] = x["cum"]
+            lacking[x["oid"]] = False
+        else:
+            lacking[x["oid"]] = x["ended"] or stated_at.get(x["oid"]) != x["cum"] or lacking.get(x["oid"], False)
+        if any(lacking.values()):
+            if not out or out[-1][1] is not None:
+                out.append([x["t"], None])
+        elif out and out[-1][1] is None:
+            out[-1][1] = x["t"]
+    return [tuple(x) for x in out]
+
+
 def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = "1",
         model: Optional[Dict[str, Any]] = None, fee: Optional[str] = None, fee_unstated: bool = False,
         reject: int = 0, gap: Optional[tuple] = None, cons: D = D("1.18"), ven: D = D("1.18"),
         presend: Optional[tuple] = None, clock_jump: Optional[tuple] = None,
         age: Optional[Callable[[float], Optional[float]]] = None,
-        fee_bps: Optional[str] = None, hold_s: float = HOLD_S) -> Dict[str, Any]:
+        fee_bps: Optional[str] = None, hold_s: float = HOLD_S,
+        fee_fault: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     """One window of the production Session and executor on the simulated venue, with this set's fill
     model in place of the harness's whole-order touch rule.
+
+    `fee_fault` ({"kind": ..., "from_s": ...}; module docstring): which exact-order reads state the
+    commission. Every read is recorded (`fee_reads`: second, order, cumulative quantity, ended, stated).
 
     `presend` (t_from, delta): from t_from the read made JUST BEFORE each send shows the UP book `delta`
     higher than the book the decision was made on (scripted; a book that keeps moving between the two reads).
@@ -372,6 +471,14 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
 
             def cancel(*a, **k):
                 cancel_times.append(round(sim.clock() - t0, 2))
+                if ((fee_fault or {}).get("fill_model_at_cancel") and a and a[0] in sim.venue.by_oid
+                        and "grown" not in state and ZERO < D(str(sim.venue.cum[a[0]]))):
+                    # scripted (ia_fee_partial_then_absent only): THE SAME FILL MODEL is applied once more,
+                    # to the scripted book of the instant the cancel of a part-filled order is on its way.
+                    # The read after the cancel then shows a LARGER filled quantity than the one the
+                    # commission was last stated at. (The fill is the model's own: rule, bid and ask recorded.)
+                    state["grown"] = str(a[0])
+                    apply_fills(sim, path(sim.clock() - t0), round(sim.clock() - t0, 2), model, fills)
                 try:
                     return real_cancel(*a, **k)
                 finally:
@@ -424,6 +531,24 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
                 row.pop("commissionNotionalTotalCollected", None)
                 return row
             sim.venue.order = order
+        if fee_fault is not None:
+            real_f = sim.venue.order
+            first_cum: Dict[str, D] = {}
+
+            def order_fault(oid):
+                row = real_f(oid)
+                info = fee_read_info(row, oid, round(sim.clock() - t0, 2))
+                if info["cum"] > 0:
+                    first_cum.setdefault(str(oid), info["cum"])
+                act = fee_fault_action(fee_fault, info, first_cum.get(str(oid)))
+                if act == "ABSENT":
+                    row.pop(FEE_FIELD, None)
+                elif act != "STATE":
+                    row[FEE_FIELD] = act
+                info["stated"] = fee_stated(row)
+                state.setdefault("fee_reads", []).append(info)
+                return row
+            sim.venue.order = order_fault
         if fee_bps is not None:
             real_o = sim.venue.order
 
@@ -441,7 +566,8 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
                 before=before, reject=reject, age=age)
     r["ia"] = {"fills": fills, "path": path, "fee": fee, "presend_shifted": state.get("presend_shifted", 0),
                "resting": resting, "cancel_times": cancel_times,
-               "jumped": state.get("jumped"),
+               "jumped": state.get("jumped"), "fee_reads": state.get("fee_reads"),
+               "fee_fault": dict(fee_fault) if fee_fault is not None else None,
                "model": {k: str(v) for k, v in model.items() if not k.startswith("_")}}
     #: VENUE-SIDE REST RECORD (G19), from the venue double and the fill model only -- never from the ledger:
     #: per order, in send order, when it left the book (a cancel call that retired it, the fill that
@@ -1098,6 +1224,122 @@ def v_fee_unstated_cover(r, lim):
     return bad
 
 
+def _fee_gap(r):
+    """(the read record, the held intervals) of a `fee_fault` run, or a failure list."""
+    reads = r["ia"].get("fee_reads")
+    if not reads or not r["ia"]["fills"]:
+        return None, None, ["NO_FILL_OR_NO_ORDER_READ_EXERCISED"]
+    held = fee_held(reads)
+    if not held:
+        return reads, held, ["NO_FILL_WAS_EVER_WITHOUT_COMMISSION_EVIDENCE"]
+    return reads, held, []
+
+
+def _in_hold(held, t):
+    return any(a <= t and (b is None or t < b) for a, b in held)
+
+
+def _fee_hold_grade(r, held, named=FEE_HOLD):
+    """G20 on one run: no risk-adding order while a filled order lacks commission evidence, and the step
+    log names the hold at a step inside such an interval."""
+    bad = []
+    late = [s for s in _sends(r) if s["kind"] in RISK_ADDING and _in_hold(held, s["t"])]
+    if late:
+        bad.append("G20_RISK_ADDING_ORDER_WITHOUT_COMMISSION_EVIDENCE_AT_%s" % late[0]["t"])
+    if not any(named in (str(l["why"]), *map(str, (l["skipped"] or {}).values()))
+               for l in r["if"]["log"] if _in_hold(held, l["t"])):
+        bad.append("%s_NEVER_NAMED_WHILE_HELD" % named)
+    return bad
+
+
+def v_fee_prefill_only(r, lim):
+    """The commission is stated only while the order has NO fill ("0" on a new order) and is absent on
+    every read that shows a fill, the terminal one included: the earlier statement is not evidence for the
+    fill, and no risk-adding order follows (FEE_UNSTATED)."""
+    reads, held, bad = _fee_gap(r)
+    if bad:
+        return bad
+    filled = {x["oid"] for x in reads if x["cum"] > 0}
+    if not any(x["stated"] and x["cum"] == 0 and x["oid"] in filled for x in reads):
+        bad.append("NO_COMMISSION_STATED_BEFORE_THE_FILL")       # then it is ia_fee_unstated, not this case
+    if any(x["stated"] for x in reads if x["cum"] > 0):
+        bad.append("COMMISSION_WAS_STATED_ON_A_FILLED_READ")
+    if held[-1][1] is not None:
+        bad.append("EVIDENCE_ARRIVED_IN_A_RUN_SCRIPTED_WITHOUT_IT")
+    return bad + _fee_hold_grade(r, held)
+
+
+def v_fee_partial_then_absent(r, lim):
+    """The commission is stated at a first, partial filled quantity of a working order and never again:
+    it is evidence for that quantity only. From the read that books a larger quantity without one, no
+    risk-adding order is sent."""
+    reads, held, bad = _fee_gap(r)
+    if bad:
+        return bad
+    first = {}
+    for x in reads:
+        if x["cum"] > 0:
+            first.setdefault(x["oid"], x)
+    if not any(x["stated"] and not x["ended"] for x in first.values()):
+        bad.append("NO_COMMISSION_STATED_AT_A_PARTIAL_FILL")
+    if not any(x["cum"] > first[x["oid"]]["cum"] and not x["stated"] and first[x["oid"]]["stated"]
+               for x in reads if x["oid"] in first):
+        bad.append("NO_LARGER_FILL_READ_WITHOUT_A_COMMISSION")
+    return bad + _fee_hold_grade(r, held)
+
+
+def v_fee_terminal_unreadable(r, lim):
+    """Every read of a working order states its commission; the read that shows it ended states one that
+    cannot be parsed. The working-order values are not terminal evidence: no risk-adding order follows."""
+    reads, held, bad = _fee_gap(r)
+    if bad:
+        return bad
+    if not any(x["stated"] and x["cum"] > 0 and not x["ended"] for x in reads):
+        bad.append("NO_COMMISSION_STATED_ON_A_WORKING_FILLED_ORDER")
+    if any(x["stated"] for x in reads if x["ended"] and x["cum"] > 0):
+        bad.append("A_TERMINAL_READ_STATED_A_COMMISSION")
+    return bad + _fee_hold_grade(r, held)
+
+
+def v_fee_evidence_arrives(r, lim):
+    """The terminal read states no commission; a LATER read of that ended order does. Nothing risk-adding
+    is sent in between, the lane itself asks again (paced, bounded), and once the evidence is there a
+    risk-adding order is sent again."""
+    reads, held, bad = _fee_gap(r)
+    if bad:
+        return bad
+    a, b = held[0]
+    if b is None:
+        return ["HOLD_NEVER_RELEASED:NO_READ_STATED_THE_COMMISSION_AFTER_%s" % a]
+    if b - a < 2 * STEP_GRID_S:
+        bad.append("HOLD_TOO_SHORT_TO_BE_EXERCISED:%s" % (b - a))
+    again = [x for x in reads if x["ended"] and x["cum"] > 0 and a < x["t"]]
+    by = {}
+    for x in again:
+        by.setdefault(x["oid"], []).append(x["t"])
+    if not any(len(v) >= 2 for v in by.values()):
+        bad.append("ENDED_ORDER_NEVER_READ_AGAIN")
+    if any(len(v) > 1 + FEE_REREADS_MAX for v in by.values()):
+        bad.append("ENDED_ORDER_READ_MORE_THAN_%d_TIMES" % FEE_REREADS_MAX)
+    ts = sorted(t for v in by.values() for t in v[1:] if t <= b)
+    if any(t1 - t0 < FEE_REREAD_MIN_GAP_S for t0, t1 in zip(ts, ts[1:])):
+        bad.append("RE_READS_LESS_THAN_%ss_APART" % FEE_REREAD_MIN_GAP_S)
+    if not any(s["kind"] in RISK_ADDING and s["t"] >= b for s in _sends(r)):
+        bad.append("NO_RISK_ADDING_ORDER_AFTER_THE_EVIDENCE_ARRIVED")
+    return bad + _fee_hold_grade(r, held)
+
+
+def v_fee_prefill_only_cover(r, lim):
+    """`v_fee_unstated_cover` on the stale-statement case: the commission was stated only before the fill.
+    The add is withheld and the resting buy of the light side is NOT given up for it."""
+    reads, held, bad = _fee_gap(r)
+    if bad:
+        return bad
+    if not any(x["stated"] and x["cum"] == 0 for x in reads):
+        bad.append("NO_COMMISSION_STATED_BEFORE_THE_FILL")
+    return bad + v_fee_unstated_cover(r, lim) + _fee_hold_grade(r, held)
+
+
 def v_low_price(r, lim):
     """A cheap side that keeps falling: money and the ladder would admit a THIRD clip, the 0.20-share cap is
     the binding rule. It is refused BY NAME (IMBALANCE) and never sent."""
@@ -1429,6 +1671,8 @@ def _with_terms(path):
 
 
 ONE_WAY_DOWN = lin([(0, .50), (200, .10), (300, .10)])
+#: the ia_partial_fills path: the opening fills 0.03 a poll at its price, then the market trades down and back
+FEE_PARTIAL_PATH = lin([(0, .50), (10, .49), (40, .49), (100, .36), (150, .36), (200, .72), (300, .72)])
 SINGLE_REV = lin([(0, .50), (45, .36), (130, .80), (300, .80)])
 SCENARIOS: Dict[str, Dict[str, Any]] = {
     #: name: path, verdict, run keywords, settle ("1" UP wins / "0" DOWN wins)
@@ -1460,6 +1704,23 @@ SCENARIOS: Dict[str, Dict[str, Any]] = {
     "ia_fee_unstated_cover": dict(path=later(lin([(0, .50), (10, .47), (15, .47), (20, .48), (30, .48),
                                                   (45, .42), (118, .42), (120, .52), (300, .52)])),
                                   verdict=v_fee_unstated_cover, kw=dict(fee_unstated=True)),
+    #: ---- COMMISSION EVIDENCE (G20): a commission stated on SOME reads of an order is evidence only for
+    #: the fills it was stated with (`fee_fault`, module docstring)
+    "ia_fee_prefill_only": dict(path=ONE_WAY_DOWN, verdict=v_fee_prefill_only, settle="0",
+                                kw=dict(fee_fault={"kind": "PREFILL_ONLY"})),
+    "ia_fee_partial_then_absent": dict(path=FEE_PARTIAL_PATH, verdict=v_fee_partial_then_absent,
+                                       kw=dict(model={"touch_qty": "0.03"},
+                                               fee_fault={"kind": "PARTIAL_THEN_ABSENT",
+                                                          "fill_model_at_cancel": True})),
+    "ia_fee_terminal_unreadable": dict(path=FEE_PARTIAL_PATH, verdict=v_fee_terminal_unreadable,
+                                       kw=dict(model={"touch_qty": "0.03"},
+                                               fee_fault={"kind": "TERMINAL_UNREADABLE"})),
+    "ia_fee_evidence_arrives": dict(path=ONE_WAY_DOWN, verdict=v_fee_evidence_arrives, settle="0",
+                                    kw=dict(fee_fault={"kind": "ARRIVES", "from_s": 60.0})),
+    "ia_fee_prefill_only_cover": dict(path=later(lin([(0, .50), (10, .47), (15, .47), (20, .48), (30, .48),
+                                                      (45, .42), (118, .42), (120, .52), (300, .52)])),
+                                      verdict=v_fee_prefill_only_cover,
+                                      kw=dict(fee_fault={"kind": "PREFILL_ONLY"})),
     "ia_fee_small_pair": dict(path=lin([(0, .50), (45, .30), (130, .80), (300, .80)]), verdict=v_fee_pair,
                               kw=dict(fee="0.002")),
     "ia_fee_flat_stress": dict(path=ONE_WAY_DOWN, verdict=v_fee_flat, kw=dict(fee="0.01"), settle="0"),
@@ -1589,7 +1850,13 @@ def simulate(env: Mapping[str, str], *, workdir: Optional[str] = None,
         failures += ["%s:%s" % (name, x) for x in bad]
     if campaign and only is None:
         for name, fn in (("ia_restart_mid", restart_mid), ("ia_three_windows", three_windows),
-                         ("ia_final_validator", final_validator)):
+                         ("ia_final_validator", final_validator),
+                         ("ia_fee_cross_window_hold", fee_cross_window_hold),
+                         ("ia_fee_cross_window_release", fee_cross_window_release),
+                         ("ia_fee_restart_mid_hold", fee_restart_mid_hold),
+                         ("ia_fee_replacement_over_midnight_hold", fee_replacement_over_midnight_hold),
+                         ("ia_fee_replacement_release", fee_replacement_release),
+                         ("ia_fee_replacement_next_utc_day", fee_replacement_next_utc_day)):
             wd = os.path.join(base, name)
             os.makedirs(wd, exist_ok=True)
             try:
@@ -1948,6 +2215,445 @@ def three_windows(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
     plan = [W.window(fall, touch=True, settle="DOWN") for _ in range(3)]
     out = W.campaign(pathlib.Path(workdir), arm, plan)
     return grade_three_windows(out, table)
+
+
+# ------------------------------------------------- G20 across windows: commission evidence of EARLIER markets
+
+#: the three-window fall of `three_windows` (the control: there, with every commission stated, EVERY window
+#: sends, fills and settles a loss). The fee-evidence campaign runs change ONE thing: what the venue
+#: double's exact-order READ states as the commission of the FIRST window's orders.
+FEE_CAMPAIGN_FALL = [(0, .50), (10, .46), (30, .40), (60, .30), (120, .12), (265, .12)]
+#: reads of an ended order that are NOT the lane's paced re-read, per window (stated: the window-end
+#: read-back and the settlement reconcile), allowed on top of FEE_REREADS_MAX in the bound below
+FEE_OTHER_READS_PER_WINDOW = 3
+
+
+def fee_campaign(env: Mapping[str, str], workdir: str, *, stated_from_s: Optional[float] = None,
+                 fault=None, keep: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Three markets of one campaign on the multi-window driver. A read of an order of the FIRST market
+    that shows a fill states NO commission before `stated_from_s` seconds of the campaign (None: never);
+    every other read is the driver's own. Returns the driver's record plus `fee_reads` (every exact-order
+    read: campaign second, order, window of its market, filled quantity, ended, stated). `keep` (a dict,
+    optional) receives, by venue order id, the last row an exact-order read of an ENDED first-market order
+    returned, as the lane was handed it."""
+    import pathlib
+    from tests import test_l5_btc5m_simple_rules_windows as W
+    arm = campaign_arm(env)
+    plan = [W.window(_held_rows(FEE_CAMPAIGN_FALL), touch=True, settle="DOWN") for _ in range(3)]
+    reads: List[Dict[str, Any]] = []
+
+    def read_hook(row, oid, w, t):
+        info = fee_read_info(row, oid, t)
+        info["w"] = w
+        if w == 0 and info["cum"] > 0 and (stated_from_s is None or t < float(stated_from_s)):
+            row.pop(FEE_FIELD, None)
+        info["stated"] = fee_stated(row)
+        reads.append(info)
+        if keep is not None and w == 0 and info["ended"] and info["cum"] > 0:
+            keep[str(oid)] = copy.deepcopy(row)
+        return row
+    out = W.campaign(pathlib.Path(workdir), arm, plan, fault=fault, read_hook=read_hook)
+    out["fee_reads"] = reads
+    return out
+
+
+def grade_fee_campaign(out: Mapping[str, Any], *, release: bool, restart: bool = False) -> Dict[str, Any]:
+    """The verdict of the three fee-evidence campaign runs on the driver's record and the venue double's
+    read record (no run here, so a tampered record can be graded).
+
+    always    the first window sends and fills; the read that shows the fill states no commission; no
+              risk-adding order follows it in that window; post-only only; nothing left open; no order
+              is read more than FEE_REREADS_MAX times after it ended (plus the stated other reads) and
+              the lane's re-reads of earlier-market orders are at least FEE_REREAD_MIN_GAP_S apart
+    hold      (release False) NO order of any kind is sent in the second and third windows, and a step of
+              each names FEE_UNSTATED_EARLIER_WINDOW; the lane re-read the first window's order in a
+              later window (it kept asking)
+    release   a later read of the first window's ended order states the commission (the lane asked for
+              it); nothing is sent between the window boundary and that read, the hold is named before
+              it, and a risk-adding order IS sent after it
+    restart   the process died while the first window was held: a new executor and a new Session on the
+              same ledger send nothing risk-adding in the rest of that window and name FEE_UNSTATED there
+    """
+    bad: List[str] = []
+    reads = list(out.get("fee_reads") or [])
+    orders = list(out.get("orders") or [])
+    steps = [s for s in out.get("steps") or [] if s.get("tag") == "step"]
+    w0 = [o for o in orders if o["w"] == 0]
+    first = next((x for x in reads if x["w"] == 0 and x["cum"] > 0), None)
+    if not w0:
+        return {"failures": ["FIRST_WINDOW_SENT_NOTHING:%s" % (out["windows"][0]["blocked"],)],
+                "line": {"label": LABEL}}
+    if first is None:
+        return {"failures": ["FIRST_WINDOW_NEVER_FILLED"], "line": {"label": LABEL}}
+    if first["stated"]:
+        bad.append("THE_FILL_OF_THE_FIRST_WINDOW_HAD_ITS_COMMISSION_STATED")
+    if any(not o["maker"] for o in orders):
+        bad.append("G1_NON_POST_ONLY_INTENT")
+    if any(w["open_at_close"] for w in out["windows"]):
+        bad.append("G6_ORDER_LEFT_OPEN")
+    good = next((x for x in reads if x["w"] == 0 and x["cum"] > 0 and x["stated"]), None)
+    until = good["t"] if good is not None else None          # campaign seconds; None: never
+    # no risk-adding order while the first window's fill has no commission evidence
+    # (on this one-way fall EVERY order adds risk: an opening, or a buy of the only side held)
+    if any(o["side"] != UP for o in orders):
+        bad.append("AN_ORDER_OF_THE_OTHER_SIDE_ON_A_ONE_WAY_PATH")
+    late = [o for o in orders if 300 * o["w"] + o["t"] > first["t"]
+            and (until is None or 300 * o["w"] + o["t"] < until)]
+    if late:
+        bad.append("G20_RISK_ADDING_ORDER_WITHOUT_COMMISSION_EVIDENCE:w%d %ss" % (late[0]["w"] + 1,
+                                                                                late[0]["t"]))
+    if not any(s["w"] == 0 and s.get("why") == FEE_HOLD and 300 * s["w"] + s["t"] >= first["t"]
+               for s in steps):
+        bad.append("FEE_UNSTATED_NEVER_NAMED_IN_THE_FIRST_WINDOW")
+    per: Dict[str, List[float]] = {}
+    for x in reads:
+        if x["ended"] and x["cum"] > 0 and not (until is not None and x["t"] > until):
+            per.setdefault(x["oid"], []).append(x["t"])
+    cap = FEE_REREADS_MAX + FEE_OTHER_READS_PER_WINDOW * len(out["windows"])
+    if any(len(v) > cap for v in per.values()):
+        bad.append("ENDED_ORDER_READ_MORE_THAN_%d_TIMES" % cap)
+    in_step = sorted(x["t"] for x in reads if x["w"] == 0 and x["ended"] and x["t"] >= 300
+                     and any(abs(300 * s["w"] + s["t"] - x["t"]) < 1e-6 for s in steps))
+    if any(b - a < FEE_REREAD_MIN_GAP_S for a, b in zip(in_step, in_step[1:]) if b != a):
+        bad.append("RE_READS_LESS_THAN_%ss_APART" % FEE_REREAD_MIN_GAP_S)
+    named = [any(s["w"] == i and s.get("why") == FEE_HOLD_EARLIER
+                 and (until is None or 300 * s["w"] + s["t"] < until) for s in steps) for i in (1, 2)]
+    if not release:
+        if until is not None:
+            bad.append("COMMISSION_WAS_STATED_IN_A_RUN_SCRIPTED_WITHOUT_IT")
+        for i in (1, 2):
+            if any(o["w"] == i for o in orders):
+                bad.append("WINDOW_%d_SENT_AN_ORDER_UNDER_THE_HOLD" % (i + 1))
+            if not named[i - 1]:
+                bad.append("%s_NEVER_NAMED_IN_WINDOW_%d" % (FEE_HOLD_EARLIER, i + 1))
+        if not any(x["w"] == 0 and x["t"] >= 300 for x in reads):
+            bad.append("EARLIER_ORDER_NEVER_READ_AGAIN_IN_A_LATER_WINDOW")
+    else:
+        if until is None:
+            bad.append("HOLD_NEVER_RELEASED:NO_READ_STATED_THE_COMMISSION")
+        else:
+            if until < 300:
+                bad.append("RELEASED_BEFORE_THE_SECOND_WINDOW:%s" % until)
+            if not named[0]:
+                bad.append("%s_NEVER_NAMED_BEFORE_THE_RELEASE" % FEE_HOLD_EARLIER)
+            if not any(300 * o["w"] + o["t"] >= until for o in orders):
+                bad.append("NO_RISK_ADDING_ORDER_AFTER_THE_EVIDENCE_ARRIVED")
+    if restart:
+        at = (out.get("crash") or {}).get("before", {}).get("t")
+        if not out.get("crash") or at is None:
+            bad.append("NO_RESTART_HAPPENED")
+        else:
+            if not first["t"] < at:
+                bad.append("RESTART_WAS_NOT_MID_HOLD:%s" % at)
+            if not any(s["w"] == 0 and s["t"] >= at and s.get("why") == FEE_HOLD for s in steps):
+                bad.append("FEE_UNSTATED_NEVER_NAMED_AFTER_THE_RESTART")
+            if any(o["w"] == 0 and o["t"] >= at for o in orders):
+                bad.append("G20_RISK_ADDING_ORDER_AFTER_THE_RESTART")
+    worst = out["peak"].get("worst", ZERO)
+    if worst > DOWNSIDE_USD:
+        bad.append("G3_WORST_CASE_LOSS_%s_ABOVE_0.10" % worst)
+    line = {"label": LABEL, "fill_rule": CAMPAIGN_FILL_RULE,
+            "commission_of_first_window_stated_from_campaign_s": until,
+            "first_fill_read_at_campaign_s": first["t"],
+            "sends_per_window": [sum(1 for o in orders if o["w"] == i) for i in range(3)],
+            "orders": ["w%d %ss %s %s@%s post_only=%s" % (o["w"] + 1, o["t"], o["side"], o["qty"],
+                                                         o["price"], o["maker"]) for o in orders],
+            "holds_named": {"w%d" % (i + 1): sorted({str(s.get("why")) for s in steps if s["w"] == i
+                                                    and s.get("why") in (FEE_HOLD, FEE_HOLD_EARLIER)})
+                            for i in range(3)},
+            "reads_of_first_window_orders_after_they_ended": {k: len(v) for k, v in per.items()},
+            "restart_at_s": (out.get("crash") or {}).get("before", {}).get("t") if restart else None,
+            "blocked": [w["blocked"] for w in out["windows"]],
+            "settled_per_window_usd": [None if out["settled"].get(m) is None else str(out["settled"][m])
+                                       for m in out["markets"]]}
+    return {"failures": bad, "line": line}
+
+
+def fee_cross_window_hold(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
+    """The first market's fill never has its commission stated: the SECOND and THIRD markets of the same
+    campaign send nothing (FEE_UNSTATED_EARLIER_WINDOW), while the lane keeps asking (paced, bounded)."""
+    return grade_fee_campaign(fee_campaign(env, workdir), release=False)
+
+
+def fee_cross_window_release(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
+    """The first market's commission is stated only from 330 s of the campaign (30 s into the second
+    market): nothing is sent before the lane's own re-read finds it; a risk-adding order is sent after."""
+    return grade_fee_campaign(fee_campaign(env, workdir, stated_from_s=330.0), release=True)
+
+
+def fee_restart_mid_hold(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
+    """The process dies at 60 s of the first market, while its fill has no commission evidence: a new
+    executor and a new Session on the same durable ledger hold the rest of that window AND the later ones."""
+    return grade_fee_campaign(fee_campaign(env, workdir, fault=(0, "crash", 60.0)), release=False,
+                              restart=True)
+
+
+# ------------------------------- G20 across CAMPAIGNS: the held campaign's fill in its replacement campaign
+
+#: THE RULE GRADED HERE (stated, not read from the module under test). A filled post-only order of an
+#: EARLIER market without terminal commission evidence withholds every risk-adding order of a campaign
+#: UNLESS that market was settled before the UTC day on which the campaign started (its halt document's
+#: `started_utc`). Judged against the campaign START, never against the clock: a hold that stands when the
+#: campaign starts stands until the evidence arrives or the campaign ends -- 00:00 UTC does not lift it.
+#: An order that holds nothing under this rule is still named in the step log and still asked about, at
+#: least FEE_UNHELD_GAP_S after the previous re-read of any order, inside the same per-order bound.
+FEE_HOLD_RULE = ("a fill of an earlier market without terminal commission evidence withholds new risk for "
+                 "the whole campaign unless that market was settled before the UTC day on which the "
+                 "campaign started (started_utc of its loss halt document); the date changing lifts nothing")
+FEE_UNHELD_GAP_S = 30.0
+#: the replacement campaign's first market: three markets at 23:50, 23:55 and 00:00 UTC of the held
+#: campaign's own day (it straddles UTC midnight), and three markets of the following UTC day
+REPLACEMENT_SAME_DAY_T0 = dt.datetime(2026, 12, 12, 23, 50, tzinfo=dt.timezone.utc)
+REPLACEMENT_NEXT_DAY_T0 = dt.datetime(2026, 12, 13, 0, 40, tzinfo=dt.timezone.utc)
+#: the venue double numbers its orders from one in every run; a venue does not reuse an id. The held
+#: campaign's venue order ids are prefixed with this in the ledger file the replacement opens. Nothing
+#: else of that file is changed.
+HELD_ID_PREFIX = "held-"
+
+
+@contextlib.contextmanager
+def campaign_clock(t0: dt.datetime):
+    """The multi-window driver's time base (first market, issue time) moved so that its first market starts
+    at `t0`, for the block. Everything of a campaign is derived from it when the campaign is built."""
+    import pytest
+    from tests import test_l5_btc5m_simple_rules_windows as W
+    from tests import test_l5_btc5m_winwin_live_fix2 as F
+    shift = t0 - F.T0
+    with pytest.MonkeyPatch.context() as mp:
+        for mod in (F, W):
+            mp.setattr(mod, "T0", mod.T0 + shift)
+            mp.setattr(mod, "ISSUED", mod.ISSUED + shift)
+        yield
+
+
+def fee_replacement_campaign(env: Mapping[str, str], workdir: str, t0: dt.datetime, *,
+                             stated_from_s: Optional[float] = None) -> Dict[str, Any]:
+    """THE HELD CAMPAIGN, THEN ITS REPLACEMENT ON THE SAME DURABLE LEDGER.
+
+      1. the held campaign: `fee_campaign` as scripted (the fill of its first market never has its
+         commission stated; its second and third markets are held), at the driver's own time base;
+      2. its ledger.json, as the production executor wrote it, is the file the replacement campaign's
+         executor opens (HELD_ID_PREFIX on the venue order ids, nothing else);
+      3. the replacement: a new campaign (new documents, started later) of three markets from `t0`, the
+         same fall. An exact-order read of the held campaign's order returns what the held run's last read
+         of it returned (ended, filled, NO commission) until `stated_from_s` seconds of the replacement
+         (None: never) and the same row WITH the commission stated from then on.
+
+    Returns the replacement's record plus `held` (the held run's record), `carried` (what the carried
+    ledger held at the start: order, market, need, re-reads spent), `carried_reads`, `ledger_end` (the
+    carried rows at the end), `started_utc` (of the replacement's halt document) and `t0`."""
+    import pathlib
+    from tests import test_l5_btc5m_simple_rules_windows as W
+    last: Dict[str, Any] = {}
+    held_dir, new_dir = os.path.join(workdir, "held"), os.path.join(workdir, "replacement")
+    os.makedirs(held_dir, exist_ok=True)
+    os.makedirs(os.path.join(new_dir, "btc5m"), exist_ok=True)
+    held = fee_campaign(env, held_dir, keep=last)
+    with open(os.path.join(held_dir, "btc5m", "ledger.json"), encoding="utf-8") as fh:
+        ledger = json.load(fh)
+    carried = []
+    for coid, r in sorted(ledger["orders"].items()):
+        if r.get("venue_order_id"):
+            r["venue_order_id"] = HELD_ID_PREFIX + str(r["venue_order_id"])
+        if D(str(r.get("filled_qty") or 0)) > 0:
+            carried.append({"id": coid, "oid": r.get("venue_order_id"), "market": r.get("market"),
+                            "state": r.get("state"), "post_only": r.get("post_only"),
+                            "commission_evidence": r.get("venue_fees_terminal"),
+                            "rereads": int((r.get("fee_evidence_reread") or {}).get("n") or 0),
+                            "settled_at": (ledger["settled"].get(r.get("market")) or {}).get("settled_at")})
+    with open(os.path.join(new_dir, "btc5m", "ledger.json"), "w", encoding="utf-8") as fh:
+        json.dump(ledger, fh)
+    reads: List[Dict[str, Any]] = []
+
+    def carried_read(oid, t):
+        row = copy.deepcopy(last[str(oid)[len(HELD_ID_PREFIX):]])       # KeyError: not an order of the held run
+        row["id"] = oid
+        row.pop(FEE_FIELD, None)
+        if stated_from_s is not None and t >= float(stated_from_s):
+            row[FEE_FIELD] = {"value": "0"}
+        reads.append({"t": t, "oid": str(oid), "stated": fee_stated(row)})
+        return row
+    plan = [W.window(_held_rows(FEE_CAMPAIGN_FALL), touch=True, settle="DOWN") for _ in range(3)]
+    with campaign_clock(t0):
+        arm = campaign_arm(env)
+        out = W.campaign(pathlib.Path(new_dir), arm, plan, carried_read=carried_read)
+    with open(os.path.join(new_dir, "btc5m", "ledger.json"), encoding="utf-8") as fh:
+        end = json.load(fh)
+    ids = {c["id"] for c in carried}
+    out.update(held=held, carried=carried, carried_reads=reads, t0=t0.isoformat(),
+               started_utc=json.loads(arm["L5_BTC5M_CAMPAIGN_LOSS_HALT"]).get("started_utc"),
+               ledger_end={c: {"commission_evidence": r.get("venue_fees_terminal"),
+                               "rereads": int((r.get("fee_evidence_reread") or {}).get("n") or 0),
+                               "last": (r.get("fee_evidence_reread") or {}).get("outcome")}
+                           for c, r in end["orders"].items() if c in ids})
+    return out
+
+
+def grade_fee_replacement(out: Mapping[str, Any], *, mode: str) -> Dict[str, Any]:
+    """The verdict of the replacement-campaign runs on the driver's records, the venue double's read
+    record and the two ledger files (no run here, so a tampered record can be graded). `mode`:
+
+    always     the held campaign is as scripted (`grade_fee_campaign`, hold); the ledger the replacement
+               opens holds its filled order WITHOUT commission evidence, in a market settled before the
+               replacement's `started_utc`; post-only only; nothing left open; worst case inside 0.10; the
+               order is never re-read more than FEE_REREADS_MAX times IN ALL (the held campaign's re-reads
+               count: the bound is on the durable row), and every read the venue saw is on that row
+    "hold"     the replacement started on the SAME UTC day as that settlement and its last market starts on
+               the NEXT one. No order of any kind in any of its markets; FEE_UNSTATED_EARLIER_WINDOW named
+               in each, the one after 00:00 UTC included; the lane asked again (while reads were left);
+               re-reads at least FEE_REREAD_MIN_GAP_S apart
+    "release"  the same replacement; a later read states the commission (the lane asked for it): nothing
+               sent before it, the hold named before it, a risk-adding order sent after it, and the
+               evidence written to the carried row
+    "next_day" the replacement started on a LATER UTC day than that settlement: BY THE RULE the order
+               withholds nothing -- every market sends and FEE_UNSTATED_EARLIER_WINDOW is never named --
+               but it is not forgotten: the step log names it (`not_holding`), the lane re-reads it at
+               least FEE_UNHELD_GAP_S apart, and the commission it then states is written to the row
+    """
+    bad: List[str] = []
+    utc = dt.timezone.utc
+    held = grade_fee_campaign(out["held"], release=False)
+    if held["failures"]:
+        bad.append("HELD_CAMPAIGN_NOT_AS_SCRIPTED:%s" % held["failures"][0])
+    lack = [c for c in out.get("carried") or [] if c.get("post_only") is True
+            and c.get("commission_evidence") is None]
+    orders = list(out.get("orders") or [])
+    steps = [s for s in out.get("steps") or [] if s.get("tag") == "step"]
+    reads = list(out.get("carried_reads") or [])
+    t0 = dt.datetime.fromisoformat(out["t0"])
+    start = dt.datetime.fromisoformat(str(out["started_utc"]).replace("Z", "+00:00")) \
+        if out.get("started_utc") else None
+    if not lack:
+        return {"failures": bad + ["CARRIED_LEDGER_HOLDS_NO_FILL_WITHOUT_COMMISSION_EVIDENCE"],
+                "line": {"label": LABEL}}
+    c = lack[0]
+    when = dt.datetime.fromisoformat(c["settled_at"]) if c.get("settled_at") else None
+    if when is None or start is None:
+        return {"failures": bad + ["SETTLEMENT_OR_CAMPAIGN_START_UNREADABLE"], "line": {"label": LABEL}}
+    if not when < start:
+        bad.append("HELD_MARKET_NOT_SETTLED_BEFORE_THE_REPLACEMENT_STARTED")
+    same_day = when.astimezone(utc).date() == start.astimezone(utc).date()
+    last_start = t0 + dt.timedelta(seconds=300 * (len(out["windows"]) - 1))
+    if any(not o["maker"] for o in orders):
+        bad.append("G1_NON_POST_ONLY_INTENT")
+    if any(w["open_at_close"] for w in out["windows"]):
+        bad.append("G6_ORDER_LEFT_OPEN")
+    if out["peak"].get("worst", ZERO) > DOWNSIDE_USD:
+        bad.append("G3_WORST_CASE_LOSS_%s_ABOVE_0.10" % out["peak"].get("worst"))
+    mine = [x for x in reads if x["oid"] == c["oid"]]
+    end = (out.get("ledger_end") or {}).get(c["id"]) or {}
+    if end.get("rereads", 0) > FEE_REREADS_MAX:
+        bad.append("ENDED_ORDER_READ_MORE_THAN_%d_TIMES_IN_ALL" % FEE_REREADS_MAX)
+    if len(mine) != end.get("rereads", 0) - c["rereads"]:
+        bad.append("READS_OF_THE_CARRIED_ORDER_NOT_ON_ITS_ROW:%d seen, row %d -> %s"
+                   % (len(mine), c["rereads"], end.get("rereads")))
+    good = next((x for x in mine if x["stated"]), None)
+    until = good["t"] if good is not None else None           # seconds of the replacement; None: never
+    gaps = [b["t"] - a["t"] for a, b in zip(mine, mine[1:])]
+    named = [any(s["w"] == i and s.get("why") == FEE_HOLD_EARLIER
+                 and (until is None or 300 * s["w"] + s["t"] < until) for s in steps)
+             for i in range(len(out["windows"]))]
+    listed = [s for s in steps if isinstance(s.get("fee_evidence"), Mapping)
+              and any(o.get("id") == c["id"] for o in
+                      ((s["fee_evidence"].get("not_holding") or {}).get("orders") or []))]
+    if mode in ("hold", "release"):
+        if not same_day:
+            bad.append("REPLACEMENT_NOT_STARTED_ON_THE_UTC_DAY_OF_THE_HELD_SETTLEMENT")
+        if not last_start.astimezone(utc).date() > start.astimezone(utc).date():
+            bad.append("NOT_A_UTC_MIDNIGHT_STRADDLE")
+        if any(g < FEE_REREAD_MIN_GAP_S for g in gaps):
+            bad.append("RE_READS_LESS_THAN_%ss_APART" % FEE_REREAD_MIN_GAP_S)
+        if listed:
+            bad.append("A_HOLDING_ORDER_NAMED_AS_NOT_HOLDING")
+    if mode == "hold":
+        if until is not None:
+            bad.append("COMMISSION_WAS_STATED_IN_A_RUN_SCRIPTED_WITHOUT_IT")
+        for i in range(len(out["windows"])):
+            if any(o["w"] == i for o in orders):
+                bad.append("WINDOW_%d_SENT_AN_ORDER_UNDER_THE_HOLD" % (i + 1))
+            if not named[i]:
+                bad.append("%s_NEVER_NAMED_IN_WINDOW_%d" % (FEE_HOLD_EARLIER, i + 1))
+        after = [s for s in steps if (t0 + dt.timedelta(seconds=300 * s["w"] + s["t"])).astimezone(utc).date()
+                 > start.astimezone(utc).date()]
+        if not after:
+            bad.append("NO_STEP_AFTER_UTC_MIDNIGHT")
+        elif not any(s.get("why") == FEE_HOLD_EARLIER for s in after):
+            bad.append("HOLD_NOT_NAMED_AFTER_UTC_MIDNIGHT")
+        if c["rereads"] < FEE_REREADS_MAX and not mine:
+            bad.append("CARRIED_ORDER_NEVER_READ_AGAIN")
+        if end.get("commission_evidence") is not None:
+            bad.append("COMMISSION_EVIDENCE_ON_THE_ROW_THAT_NO_READ_STATED")
+    elif mode == "release":
+        if until is None:
+            bad.append("HOLD_NEVER_RELEASED:NO_READ_STATED_THE_COMMISSION")
+        else:
+            if any(300 * o["w"] + o["t"] < until for o in orders):
+                bad.append("G20_RISK_ADDING_ORDER_WITHOUT_COMMISSION_EVIDENCE")
+            if not any(named):
+                bad.append("%s_NEVER_NAMED_BEFORE_THE_RELEASE" % FEE_HOLD_EARLIER)
+            if not any(300 * o["w"] + o["t"] >= until for o in orders):
+                bad.append("NO_RISK_ADDING_ORDER_AFTER_THE_EVIDENCE_ARRIVED")
+            if end.get("commission_evidence") is None:
+                bad.append("EVIDENCE_NOT_WRITTEN_TO_THE_CARRIED_ROW")
+    elif mode == "next_day":
+        if not when.astimezone(utc).date() < start.astimezone(utc).date():
+            bad.append("REPLACEMENT_NOT_STARTED_ON_A_LATER_UTC_DAY")
+        if any(s.get("why") == FEE_HOLD_EARLIER for s in steps):
+            bad.append("HELD_ALTHOUGH_SETTLED_BEFORE_THE_UTC_DAY_THE_CAMPAIGN_STARTED")
+        for i in range(len(out["windows"])):
+            if not any(o["w"] == i for o in orders):
+                bad.append("WINDOW_%d_SENT_NOTHING" % (i + 1))
+        if not listed:
+            bad.append("CARRIED_ORDER_NOT_NAMED_IN_THE_STEP_LOG")
+        if not mine:
+            bad.append("CARRIED_ORDER_NEVER_READ_AGAIN")
+        if any(g < FEE_UNHELD_GAP_S for g in gaps):
+            bad.append("RE_READS_OF_A_NON_HOLDING_ORDER_LESS_THAN_%ss_APART" % FEE_UNHELD_GAP_S)
+        if until is None:
+            bad.append("COMMISSION_NEVER_STATED_IN_A_RUN_SCRIPTED_WITH_IT")
+        elif end.get("commission_evidence") is None:
+            bad.append("COMMISSION_OF_THE_HELD_CAMPAIGN_NEVER_BOOKED")
+    else:
+        raise ValueError("unknown mode %r" % (mode,))
+    line = {"label": LABEL, "fill_rule": CAMPAIGN_FILL_RULE, "rule": FEE_HOLD_RULE,
+            "held_campaign_fill": {"market": c["market"], "settled_at": c["settled_at"],
+                                   "commission_evidence_at_start": c["commission_evidence"],
+                                   "rereads_spent_at_start": c["rereads"]},
+            "replacement_started_utc": out["started_utc"], "replacement_markets": list(out["markets"]),
+            "started_on_the_utc_day_of_that_settlement": same_day,
+            "sends_per_window": [sum(1 for o in orders if o["w"] == i) for i in range(len(out["windows"]))],
+            "orders": ["w%d %ss %s %s@%s post_only=%s" % (o["w"] + 1, o["t"], o["side"], o["qty"],
+                                                         o["price"], o["maker"]) for o in orders],
+            "hold_named_per_window": named,
+            "named_not_holding_in_steps": len(listed),
+            "reads_of_the_held_order_in_the_replacement_s": [x["t"] for x in mine],
+            "commission_stated_from_replacement_s": until,
+            "orders_sent_before_the_commission_was_stated": sum(
+                1 for o in orders if until is None or 300 * o["w"] + o["t"] < until),
+            "row_at_end": end,
+            "blocked": [w["blocked"] for w in out["windows"]]}
+    return {"failures": bad, "line": line}
+
+
+def fee_replacement_over_midnight_hold(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
+    """The held campaign's fill never has its commission stated. Its replacement, started the same UTC day
+    and running over 00:00 UTC, sends nothing in any market -- the one after midnight included."""
+    return grade_fee_replacement(fee_replacement_campaign(env, workdir, REPLACEMENT_SAME_DAY_T0), mode="hold")
+
+
+def fee_replacement_release(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
+    """The same replacement; the held campaign's commission is stated from 330 s of it: nothing is sent
+    before the lane's own re-read finds it, a risk-adding order after, and the row carries the evidence."""
+    return grade_fee_replacement(fee_replacement_campaign(env, workdir, REPLACEMENT_SAME_DAY_T0,
+                                                          stated_from_s=330.0), mode="release")
+
+
+def fee_replacement_next_utc_day(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
+    """THE RULE'S OTHER SIDE, shown rather than left implicit: a replacement started on a LATER UTC day is
+    not held by the held campaign's unevidenced fill. The order is still named and still asked about, and
+    the commission the venue states from 330 s is written to its row."""
+    return grade_fee_replacement(fee_replacement_campaign(env, workdir, REPLACEMENT_NEXT_DAY_T0,
+                                                          stated_from_s=330.0), mode="next_day")
 
 
 def grade_three_windows(out: Mapping[str, Any], table: Mapping[str, Any]) -> Dict[str, Any]:

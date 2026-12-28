@@ -177,7 +177,8 @@ def window(rows, *, touch=True, script=None, takes=None, settle="UP", publish=0)
                 publish=publish)
 
 
-def campaign(tmp_path, env, plan, *, extra=None, rooms=None, fault=None, room_usd=None):
+def campaign(tmp_path, env, plan, *, extra=None, rooms=None, fault=None, room_usd=None, read_hook=None,
+             carried_read=None):
     """`plan` (a list of `window`) traded as consecutive markets of ONE campaign on one scripted
     venue, clock, durable ledger, reservation file and authorization ledger.
 
@@ -189,7 +190,12 @@ def campaign(tmp_path, env, plan, *, extra=None, rooms=None, fault=None, room_us
       "crash"           the process dies before the first step at or after `argument` seconds (orders
                         stay at the venue); a new executor AND a new Session resume the same market
     `room_usd`: the campaign loss room the halt reports, for one probe of that gate (None: the
-    real one). `rooms`: the stand-in account document's loss rooms."""
+    real one). `rooms`: the stand-in account document's loss rooms.
+    `carried_read` (absent by default): the campaign runs on a durable ledger that ALREADY holds the
+    rows of an earlier campaign (the caller put that ledger file in `tmp_path` first). Those orders are
+    not this venue double's: carried_read(venue order id, seconds since T0) is what an exact-order read
+    of one of them returns (or raises). Rows of markets outside this campaign are left out of the
+    per-market usage cross-check below, which is about this campaign's markets."""
     rooms = dict(ROOMS, **(rooms or {}))
     starts = [T0 + dt.timedelta(seconds=300 * i) for i in range(len(plan))]
     markets = [P.slug(s) for s in starts]
@@ -271,6 +277,8 @@ def campaign(tmp_path, env, plan, *, extra=None, rooms=None, fault=None, room_us
             worst = {m: sim.ex.market_worst_loss(m, at()) for m in markets}
             again = {m: ZERO for m in markets}                  # the same figure, from the order rows alone
             for r in rows.values():
+                if carried_read is not None and r["market"] not in again:
+                    continue                                    # an earlier campaign's row (carried ledger)
                 done = D(r["filled_qty"])
                 again[r["market"]] += D(r["filled_cost"]) if r.get("filled_cost") is not None else done * D(r["price"])
                 if r["state"] in X.OPEN:
@@ -346,6 +354,15 @@ def campaign(tmp_path, env, plan, *, extra=None, rooms=None, fault=None, room_us
             return path(now())
 
         v.submit, v.order, v.cancel, v.settlement = send, order, on_cancel, settlement
+        if read_hook is not None:
+            #: scripted (absent by default): what an exact-order read returns, after the venue double has
+            #: built it -- read_hook(row, oid, window index of the order's market, seconds since T0)
+            v.order = lambda oid: read_hook(order(oid), oid, markets.index(v.by_oid[oid]["market"]),
+                                            round(now(), 2))
+        if carried_read is not None:
+            own_read = v.order
+            v.order = lambda oid: (own_read(oid) if oid in v.by_oid
+                                   else carried_read(oid, round(now(), 2)))
         #: the venue stops listing a settled market; the rows also carry the two decimal fields the
         #: runner's check of an earlier unsettled window reads
         v.positions = lambda: [dict(p, qtyBoughtDecimal=p["qtyBought"], qtySoldDecimal=p["qtySold"])
@@ -395,6 +412,9 @@ def campaign(tmp_path, env, plan, *, extra=None, rooms=None, fault=None, room_us
                 for o, kind in zip([o for o in mine if o["maker"]], ww.get("placed_kinds") or ()):
                     o["kind"] = kind
                 st = snap("step")
+                if carried_read is not None:
+                    #: what the step log says of commission evidence (carried-ledger runs only)
+                    st["fee_evidence"] = ww.get("fee_evidence")
                 st.update(simple=ww.get(SRM.KEY), why=ww.get("why"), kinds=list(ww.get("placed_kinds") or ()),
                           cancelled=len(ww.get("cancelled") or ()),
                           recovery=((rep.get("maker_hybrid") or {}).get("fallback") or {}).get("outcome"),
