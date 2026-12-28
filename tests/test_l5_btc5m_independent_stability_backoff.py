@@ -217,16 +217,93 @@ def test_the_backoff_is_read_from_the_ledger_rows_alone_10s_then_20s_then_the_li
     cov = [_row(i, 100 + 30 * i, klass=X.CYCLE_REDUCE) for i in range(2)]
     assert _hold(cov, X.CYCLE_REDUCE, 500.0) is None
     assert _hold(cov + [_row(2, 160, klass=X.CYCLE_REDUCE)], X.CYCLE_REDUCE, 500.0) == X.VENUE_REJECT_LIMIT
-    # an order that rested (cancelled at OUR request, or filled) is not a rejection and ends the run
-    rested = one + [_row(2, 120, asked=True)]
-    assert X.independent_reject_state({r["client_order_id"]: r for r in rested}, "m")["run"][X.CYCLE_RISK] == 0
-    assert _hold(rested + [_row(3, 130)], X.CYCLE_RISK, 500.0) is None
+    # REBASELINED (stricter). WAS: a zero-fill row cancelled at OUR request ended the run. NOW it neither
+    # counts nor ends the run (a rejection read late cannot be told from a rest); only a fill or an order
+    # still open ends it
+    def run_of(rows):
+        return X.independent_reject_state({r["client_order_id"]: r for r in rows}, "m")["run"][X.CYCLE_RISK]
+    asked = one + [_row(2, 120, asked=True)]
+    assert run_of(asked) == 1
+    assert _hold(asked + [_row(3, 130)], X.CYCLE_RISK, 500.0) == X.VENUE_REJECT_LIMIT
+    for ends in (_row(2, 120, state="FILLED", filled="0.10"), _row(2, 120, state="LIVE"),
+                 _row(2, 120, asked=True, filled="0.04")):
+        assert run_of(one + [ends]) == 0
+        assert _hold(one + [ends, _row(3, 130)], X.CYCLE_RISK, 500.0) is None
+    # a row the venue names REJECTED is a rejection even when a cancel of ours was asked first
+    late = [dict(_row(i, 100 + 10 * i, asked=True), venue_state="ORDER_STATE_REJECTED") for i in range(2)]
+    assert run_of(late[:1]) == 1 and _hold(late[:1], X.CYCLE_RISK, 109.9) == X.VENUE_REJECT_BACKOFF
+    assert _hold(late, X.CYCLE_RISK, 500.0) == X.VENUE_REJECT_LIMIT
     # a preview refusal counts as a rejection; another pre-send abort does not
     assert _hold([_row(1, 100, abort=X.INDEPENDENT_PREVIEW_REFUSED)], X.CYCLE_RISK, 105.0) == X.VENUE_REJECT_BACKOFF
     assert _hold([_row(1, 100, abort="PRESEND_BOOK_STALE")], X.CYCLE_RISK, 105.0) is None
     # a rejection whose time cannot be read holds (fail closed)
     bad = dict(_row(1, 100), created_at=None, venue_ended_at=None)
     assert _hold([bad], X.CYCLE_RISK, 9999.0) == X.VENUE_REJECT_BACKOFF
+
+
+def _late_read_rejections(monkeypatch, tmp_path, path, lag_s=7.0):
+    """The venue rejects every post-only order, but the exact-order read shows it OPEN for the first
+    `lag_s` seconds, so a cancel of ours is asked before any read shows the rejection."""
+    from tests import l5_btc5m_admission_check as A
+    from tests import l5_btc5m_inventory_first_admission as IFA
+    from tests import test_l5_btc5m_winwin_live_fix2 as F
+    real = A.run_scenario
+    box = {}
+
+    def run_scenario(env_, name_, points, **k):
+        prepare0 = k.get("prepare")
+
+        def prepare(sim):
+            box["sim"] = sim
+            v = sim.venue
+            sub0, ord0 = v.submit, v.order
+            born = {}
+
+            def now():
+                return sim.clock() - F.T0.timestamp()
+
+            def submit(intent):
+                out = sub0(intent)
+                oid = str(out.get("order_id"))
+                v.retired.add(oid)
+                born[oid] = now()
+                return out
+
+            def order(oid):
+                row = ord0(oid)
+                if oid in born and "CANCEL" in row["state"]:
+                    row = dict(row, state="ORDER_STATE_OPEN" if now() - born[oid] < lag_s
+                               else "ORDER_STATE_REJECTED")
+                return row
+            v.submit, v.order = submit, order
+            if prepare0:
+                prepare0(sim)
+        k["prepare"] = prepare
+        return real(env_, name_, points, **k)
+    monkeypatch.setattr(A, "run_scenario", run_scenario)
+    r = IA.run(IFA.lane_env(T.env()), "late_reject", path, workdir=str(tmp_path), settle="0")
+    rows = [x for x in box["sim"].ex._ledger["orders"].values() if x.get("market") == F.M0]   # noqa: SLF001
+    whys = {str(l["why"]) for l in r["if"]["log"]} | {str(x) for l in r["if"]["log"] for x in l["refused"]}
+    return r, rows, whys
+
+
+@pytest.mark.parametrize("path", ["reversal", "flat"])
+def test_a_rejection_read_only_after_our_own_cancel_still_counts(monkeypatch, tmp_path, path):
+    """WAS (reproduced, cases R9lag / R10lagflat): with the rejection visible only 7 s after the send,
+    each step cancelled first, the row was booked with cancel_requested set, and the run was reset: 4
+    new-risk sends at 5, 15, 25, 35 s and no backoff reason in the whole window. NOW: two, then the limit."""
+    pts = IA.SINGLE_REV if path == "reversal" else IA.lin([(0, .50), (300, .50)])
+    r, rows, whys = _late_read_rejections(monkeypatch, tmp_path, pts)
+    sends = [o["t"] for o in r["orders"]]
+    assert rows and all(x.get("cancel_requested") and "REJECT" in str(x.get("venue_state")) for x in rows), rows
+    assert len(sends) == 2 and sends[1] - sends[0] >= 10.0, sends
+    assert any(X.VENUE_REJECT_LIMIT in w for w in whys)
+
+
+def test_control_without_the_backoff_the_late_read_rejections_run_to_the_cap(monkeypatch, tmp_path):
+    monkeypatch.setattr(X, "independent_reject_hold", lambda *a, **k: None)
+    r, _rows, whys = _late_read_rejections(monkeypatch, tmp_path, IA.SINGLE_REV)
+    assert len(r["orders"]) == 4 and not any("VENUE_REJECT" in w for w in whys)
 
 
 def _preview(monkeypatch, tmp_path, case):

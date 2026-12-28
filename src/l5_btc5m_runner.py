@@ -7804,9 +7804,21 @@ class Session:
                 out: Dict[str, Any] = {"ok": False, "reason": "WINDOW_ALREADY_PAST"}
                 try:
                     self.t.cancel_owner_oracle = self.ex.owns_venue_order_id
-                    rep = self.ex.end_of_window(self.market)
-                    left = (rep.get("still_open") or []) + (rep.get("unresolved") or [])
+                    #: the same bounded retry the close makes: ask and read
+                    #: again every 2 s until every order reads ended, or
+                    #: the window end + CANCEL_GRACE_S (`_cancel` paces the
+                    #: requests and makes the deadline attempts)
+                    _until = ws.timestamp() + WINDOW_S + CANCEL_GRACE_S
+                    _tries = 0
+                    while True:
+                        rep = self.ex.end_of_window(self.market)
+                        _tries += 1
+                        left = (rep.get("still_open") or []) + (rep.get("unresolved") or [])
+                        if not left or self.clock() >= _until:
+                            break
+                        self.sleep(2.0)
                     out["late_cancel"] = {
+                        "reads": _tries,
                         "cancelled": [c.get("venue_order_id")
                                       for c in rep.get("cancelled") or ()],
                         "filled": [c.get("venue_order_id")

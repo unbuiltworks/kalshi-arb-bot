@@ -4339,9 +4339,11 @@ def independent_reject_state(orders, market) -> Dict[str, Any]:
 
     A REJECTION is a post-only row the venue ended with nothing filled and
     without our asking (state CANCELLED, no fill, no cancel requested, not a
-    pre-send abort), or a confirmed INDEPENDENT_PREVIEW_REFUSED abort. A row
-    of the class that rested (still open, any fill, or cancelled at our
-    request) ends that class's run. Other pre-send aborts do neither.
+    pre-send abort), a zero-fill row the venue names REJECTED whether or not
+    we asked for a cancel, or a confirmed INDEPENDENT_PREVIEW_REFUSED abort.
+    A row of the class that rested (still open, or any fill) ends that
+    class's run. A zero-fill row cancelled at our request, and other
+    pre-send aborts, do neither.
 
     events      rejections so far (a change resets the quote observation)
     run         consecutive rejections per class
@@ -4363,9 +4365,17 @@ def independent_reject_state(orders, market) -> Dict[str, Any]:
             _a = _dec(r["presend_abort"].get("refused_at_s"))
             at = float(_a) if _a is not None and _a.is_finite() else None
         elif (r.get("state") == CANCELLED and _dec(r.get("filled_qty")) == ZERO
-                and not r.get("cancel_requested")):
+                and (not r.get("cancel_requested")
+                     or "REJECT" in str(r.get("venue_state") or "").upper())):
+            #: a row the venue names REJECTED is a rejection even when a
+            #: cancel of ours was asked before the read showed it ended
             _e = _parse_utc(r.get("venue_ended_at")) or _parse_utc(r.get("created_at"))
             at = _e.timestamp() if _e is not None else None
+        elif r.get("state") == CANCELLED and _dec(r.get("filled_qty")) == ZERO:
+            #: nothing filled and cancelled at our request: a late-read
+            #: rejection cannot be told from a rest, so it neither counts
+            #: nor ends the run
+            continue
         else:
             if r.get("state") in (LIVE, FILLED, CANCELLED):
                 run[k] = 0

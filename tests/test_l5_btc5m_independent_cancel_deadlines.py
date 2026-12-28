@@ -542,7 +542,7 @@ def test_control_without_the_close_the_order_stays_at_the_venue_and_G6_fails(mon
 
 # ------------------------------------------------------------------------- a restart inside the window
 
-def _restart(tmp_path, crash_at, downtime):
+def _restart(tmp_path, crash_at, downtime, fault=None, lag=0):
     """The multi-window campaign driver: the process dies before the step at `crash_at` with the 0.05 add
     (sent 255 s) resting, and a NEW executor and Session come back `downtime` seconds later."""
     from tests import test_l5_btc5m_simple_rules_windows as W
@@ -558,6 +558,12 @@ def _restart(tmp_path, crash_at, downtime):
 
             def cancel(oid, market_slug=None):
                 rec["cancels"].append((round(self.clock() - W.T0.timestamp(), 2), oid))
+                if fault == "raise":
+                    raise ConnectionError("scripted cancel rejected")
+                if fault == "drop":
+                    return {"cancelled": oid}                   # acknowledged, never acted on
+                if lag:
+                    self.venue.lag[oid] = lag                   # taken; the next `lag` reads still show it open
                 return cancel0(oid, market_slug)
             self.venue.cancel = cancel
 
@@ -611,3 +617,43 @@ def test_FIXED_a_restart_after_270s_cancels_the_orphan_by_its_exact_id_and_does_
     assert rec["cancels"] == [(275.0, "v2")]                           # the first thing the new process does
     assert [(r_["qty"], r_["state"]) for r_ in w0["rows"]] == [("0.10", "FILLED"), ("0.05", "CANCELLED")]
     assert rec["venue_open"] == [] and w0["open_at_close"] == 0
+
+
+def _w(rec, i):
+    w = rec["out"]["windows"][i]
+    return (w["report"].get("started"), w["report"].get("reason"))
+
+
+def test_a_late_start_whose_cancel_is_confirmed_two_reads_later_keeps_reading_and_the_campaign_goes_on(tmp_path):
+    """WAS: one cancel and ONE read at 275 s; a confirmation that lagged two reads left the row LIVE and the
+    next window refused UNRESOLVED_ORDER (which ends the campaign in production). NOW: the late start reads
+    again every 2 s, as the close does, and the row is CANCELLED before the window is refused."""
+    rec = _restart(tmp_path, 258.0, 17.0, lag=2)
+    w0 = rec["out"]["windows"][0]
+    assert _w(rec, 0) == (False, "WINDOW_ALREADY_PAST") and rec["cancels"][0] == (275.0, "v2")
+    assert w0["report"]["late_cancel"]["unresolved"] == [] and w0["report"]["late_cancel"]["reads"] >= 2
+    assert [(r_["qty"], r_["state"]) for r_ in w0["rows"]] == [("0.10", "FILLED"), ("0.05", "CANCELLED")]
+    assert rec["venue_open"] == []
+    assert not str(_w(rec, 1)[1] or "").startswith(X.UNRESOLVED_ORDER)
+    assert rec["w0_sends"] == [(5.0, "UP", "0.10"), (255.0, "UP", "0.05")]
+
+
+@pytest.mark.parametrize("fault", ["drop", "raise"])
+def test_a_late_start_whose_cancel_the_venue_never_takes_keeps_asking_to_360s_and_refuses_the_next_window(
+        tmp_path, fault):
+    """WAS: one end-of-window call at 275 s (one cancel, two when it raised) and nothing more for the rest
+    of the window. NOW: the paced requests and the D300 attempt, to the window end + 60 s; the order is
+    never called cancelled, and the next window is refused by name."""
+    rec = _restart(tmp_path, 258.0, 17.0, fault=fault)
+    times = [t for t, oid in rec["cancels"] if oid == "v2"]
+    # (the loop reads every 2 s from 275 s, so the window-close attempt is the first call from 300 s)
+    assert times[0] == 275.0 and any(300.0 <= t <= 302.0 for t in times), times
+    assert 340.0 <= max(times) <= 362.0 and len(set(times)) >= 5, times
+    assert all(b - a <= 20.0 for a, b in zip(sorted(set(times)), sorted(set(times))[1:])), times
+    w0 = rec["out"]["windows"][0]
+    assert _w(rec, 0) == (False, "WINDOW_ALREADY_PAST")
+    assert w0["report"]["late_cancel"]["unresolved"] == ["v2"]
+    assert w0["rows"][1]["state"] != "CANCELLED" and rec["venue_open"] == ["v2"]
+    assert str(_w(rec, 1)[1]).startswith(X.UNRESOLVED_ORDER)
+    assert [o for o in rec["out"]["orders"] if o["w"] != 0] == []
+
