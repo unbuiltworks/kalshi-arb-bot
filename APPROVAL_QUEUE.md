@@ -2523,3 +2523,10 @@ Next package btc5m-base-20261218-1600z (16:00–16:30Z, six windows). Release 5b
 - Candidate review: final 3329892566 (regression on 8ee7023d9; the 45 failing names are identical to the baseline).
   - Fixes: durable asym floor budget and single-process lock.
   - Staged sequence is in analysis/l5/btc5m/RELEASE_REVIEW_8ee7023d9.md.
+
+## 2026-12-28 05:30Z — BTC5m independent accumulation, signed successor `a7d7e880d`
+
+- Release candidate: `a7d7e880d46b0adb39a8a9c3bd3e2a61eaf93070` (signed, GitHub-verified), on `dev/l5-btc5m-independent-accum-1798391049`.
+- Full regression clean (failing set = 45 baseline ids, 0 pass→fail); admission preflight PASS on the exact default package, 42/42.
+- Awaiting owner: (1) decision to stage three standing lane switches empty (own-fill wake, pre-send touch tolerance, first-rung fallback), without which admission fails for this mode; (2) approval to deploy `a7d7e880d` disarmed; (3) window times; (4) separate arming approval after a fresh preflight.
+- Nothing deployed or armed. Production lane still disarmed on `a23ef6de8`.
