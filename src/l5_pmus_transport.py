@@ -138,13 +138,13 @@ def _binds_final_intent(fn):
     made immediately before the order POST (the body alone does not say
     what the caller asked for)."""
     @functools.wraps(fn)
-    def submit(self, intent):
+    def bound(self, intent):
         token = _FINAL_INTENT.set(intent)
         try:
             return fn(self, intent)
         finally:
             _FINAL_INTENT.reset(token)
-    return submit
+    return bound
 
 
 class VenueThrottled(RuntimeError):

@@ -708,7 +708,14 @@ def test_a_research_variant_is_not_admitted_by_the_arming_preflight(cap, act, tm
                                   for f in ia["failures"]), [f for f in ia["failures"]][:3]
     assert sum(1 for f in ia["failures"] if X.INDEPENDENT_RESEARCH_OFFLINE_ONLY in f) >= len(IA.SCENARIOS)
     assert not any(v == "PASS" for v in ia["capabilities"].values())
-    # (b)
+
+
+@pytest.mark.parametrize("cap,act", [(12, "0"), (30, "0.10"), (4, "0.05")])
+def test_a_research_variant_is_not_admitted_by_the_arming_preflight_even_with_the_mark(cap, act, tmp_path,
+                                                                                       capsys):
+    """Layer (b) of the fence above, as its own test so that each preflight run has the whole per-test time
+    allowance: with the offline-simulation mark added by hand the preflight still fails."""
+    p = tmp_path / "arm.json"
     p.write_text(json.dumps(variant_env(cap, act)))
     rc = PF.main([str(p), "--conservative-headroom", "1.18", "--venue-headroom", "1.18", "--json"])
     rep = json.loads(capsys.readouterr().out)

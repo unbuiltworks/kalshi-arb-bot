@@ -8185,6 +8185,12 @@ class Session:
                                          self.ex.inventory(self.market))
                 except Exception:                       # noqa: BLE001
                     pass                                # reporting only
+                #: INDEPENDENT V1 ONLY: an order is listed as cancelled
+                #: only once an exact read shows it ended; None elsewhere
+                _ind_cancel = ([c.get("venue_order_id")
+                                for c in rep.get("cancelled") or ()
+                                if not c.get("terminal")]
+                               if X.independent_v1_on() else None)
                 #: THE LATE-WINDOW DECISION RECORD, reporting only.
                 #:
                 #: Everything here is already in hand: `est` is the
@@ -8257,12 +8263,6 @@ class Session:
                     #: already made and already acted on by this point; a
                     #: log field that cannot be built is named and dropped.
                     _late = {"error": type(exc).__name__}
-                #: INDEPENDENT V1 ONLY: an order is listed as cancelled
-                #: only once an exact read shows it ended; None elsewhere
-                _ind_cancel = ([c.get("venue_order_id")
-                                for c in rep.get("cancelled") or ()
-                                if not c.get("terminal")]
-                               if X.independent_v1_on() else None)
                 self._log("L5_BTC5M_STEP", {
                     "t_in_window_s": round(now - ws, 2),
                     "late": _late,
