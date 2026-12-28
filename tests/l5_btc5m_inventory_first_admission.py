@@ -191,7 +191,12 @@ def run(env: Mapping[str, str], name: str, path, *, cons: D, ven: D, workdir: st
     """One window through `A.run_scenario`, with the per-step record this set judges on."""
     from src import l5_btc5m_execution as X
     from tests import test_l5_btc5m_winwin_live_fix2 as F
-    box: Dict[str, Any] = {"log": [], "rejected": 0}
+    #: `hook_fills`: EVERY fill the scripted `before` hook asked the venue double for, written BEFORE the
+    #: venue judges it (second, order, quantity asked, the order's own quantity, and the exception when the
+    #: venue refused it); `hook_raised`: the step whose hook ended in an exception. Evidence only: nothing
+    #: here changes what the hook or the venue double does.
+    box: Dict[str, Any] = {"log": [], "rejected": 0, "hook_fills": []}
+    in_hook: Dict[str, Any] = {"t": None}
 
     def vopen(sim):
         v = sim.venue
@@ -201,6 +206,20 @@ def run(env: Mapping[str, str], name: str, path, *, cons: D, ven: D, workdir: st
         if fee is not None:
             sim.venue.fee = fee
         state = {"ex": sim.ex, "step": sim.ex.step}
+        venue_fill = sim.venue.fill
+
+        def fill(oid, qty=None):
+            if in_hook["t"] is None:
+                return venue_fill(oid, qty)
+            row = {"t": in_hook["t"], "oid": str(oid), "qty": None if qty is None else str(qty),
+                   "order_qty": str((sim.venue.by_oid.get(oid) or {}).get("qty"))}
+            box["hook_fills"].append(row)
+            try:
+                return venue_fill(oid, qty)
+            except BaseException as exc:
+                row["raised"] = type(exc).__name__
+                raise
+        sim.venue.fill = fill
 
         def step(**kw):
             t = float(kw["t_in_window_s"])
@@ -211,7 +230,14 @@ def run(env: Mapping[str, str], name: str, path, *, cons: D, ven: D, workdir: st
                                         if r.get("state") in X.OPEN)
                 state["ex"], state["step"] = box["new"], box["new"].step
             if before is not None:
-                before(sim, t, vopen(sim))
+                in_hook["t"] = t
+                try:
+                    before(sim, t, vopen(sim))
+                except BaseException as exc:
+                    box["hook_raised"] = {"t": t, "error": type(exc).__name__}
+                    raise
+                finally:
+                    in_hook["t"] = None
             if age is not None and age(t) is not None and isinstance(kw.get("book"), Mapping):
                 #: scripted: the age of the book the runner hands this step
                 kw = dict(kw, book=dict(kw["book"], age_s=age(t)))
@@ -245,6 +271,8 @@ def run(env: Mapping[str, str], name: str, path, *, cons: D, ven: D, workdir: st
                 wc = {"ok": False, "error": type(exc).__name__}
             refused = [str(x.get("reason") if isinstance(x, Mapping) else x) for x in rep.get("refused") or []]
             box["log"].append({"t": t, "sent": len(sim.venue.sent) - n0, "vopen": len(vopen(sim)),
+                               "book_age_s": (kw["book"].get("age_s") if isinstance(kw.get("book"), Mapping)
+                                              else "UNREADABLE"),
                                "lopen": sum(1 for r in rows if r.get("state") in X.OPEN),
                                "why": w.get("why"), "kind": w.get("placed_kind"),
                                "skipped": w.get("skipped") or {}, "phase": w.get("phase"),
@@ -855,7 +883,9 @@ def simulate(env: Mapping[str, str], *, conservative_headroom: Any, venue_headro
 
     def partial_into(box_):
         def partial(sim, t, open_):
-            if t == 5.0 and open_ and "partial_done" not in box_:
+            #: (independent_v1 only: its opening waits for a second agreeing book frame and is sent at
+            #: 5 s, so the opening is first found resting at 10 s; every other mode: 5 s, unchanged)
+            if t == (10.0 if X.independent_v1_on() else 5.0) and open_ and "partial_done" not in box_:
                 sim.venue.fill(open_[0], "0.20")
                 box_["partial_done"] = D("0.20")
         return partial

@@ -2173,6 +2173,8 @@ def step_book(book: Mapping[str, Any],
     for k in (VC.BOOK_MIN_QTY, VC.BOOK_TICK, VC.BOOK_FEE,
               "auth_bid", "auth_ask", "price_source",
               "auth_book_proof",
+              #: present only under independent accumulation v1
+              X.INDEPENDENT_QUOTE_FRAME_KEY,
               #: present only with the position cycle on
               "market_book_age_s",
               #: present only with the position cycle on AND a refusal
@@ -2207,6 +2209,13 @@ def auth_priced_book(public: Mapping[str, Any], auth: Mapping[str, Any],
             out["auth_book_proof"] = (aq.get("book_updates"),
                                       auth.get("last_update_t"),
                                       auth.get("btc5m_frame_time"))
+        if X.independent_v1_on():
+            #: INDEPENDENT V1 ONLY: which verified frame this book is (the
+            #: stream's update counter and its receipt time), so the
+            #: executor's stable-quote rule can tell two frames from one
+            #: frame read twice
+            out[X.INDEPENDENT_QUOTE_FRAME_KEY] = (aq.get("book_updates"),
+                                                  auth.get("last_update_t"))
         out.update(bid=aq["bid"], ask=aq["ask"],
                    age_s=_dec(aq.get("stream_age_s")),
                    auth_bid=aq["bid"], auth_ask=aq["ask"],
@@ -5908,6 +5917,29 @@ def cancel_reconcile_due(sess, rep, g, now, due, stop_at):
     return now + gap
 
 
+def independent_wait(sess, wait: float) -> None:
+    """INDEPENDENT V1 ONLY: the same wait, with ONE in-memory read of the
+    verified authenticated frame X.INDEPENDENT_QUOTE_OBSERVE_LEAD_S before
+    it ends, handed to the executor as the earlier observation of its
+    stable-quote rule. The step that follows reads its own frame as always;
+    the executor sends only when the two are distinct frames, the stable
+    period apart, that agree. No venue request; the step times are
+    unchanged; a read that fails records nothing."""
+    lead = X.INDEPENDENT_QUOTE_OBSERVE_LEAD_S
+    if wait <= lead:
+        sess.sleep(wait)
+        return
+    sess.sleep(wait - lead)
+    try:
+        sess.ex.independent_observe(sess.market, cycle_auth_quote(
+            sess.book_depth(),
+            prev_book_updates=getattr(sess, "_auth_prev_updates", None)))
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+    sess.sleep(lead)
+
+
 def wake_wait(sess, stop_at: float, prev: Any = None,
                g: Any = None, rep: Any = None) -> Optional[Dict[str, Any]]:
     """Wait for the next step. Returns None when the RECONCILIATION step
@@ -5930,7 +5962,10 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
         if prev is None and os.environ.get(X.CANCEL_RECONCILE_ENV) == "ON":
             due = cancel_reconcile_due(sess, rep, g, now, now + wait, stop_at)
             wait = min(wait, due - now)
-        sess.sleep(max(0.0, wait))
+        if X.independent_v1_on():
+            independent_wait(sess, max(0.0, wait))
+        else:
+            sess.sleep(max(0.0, wait))
         return None
     cfg = st["cfg"]
     fl = st["fill"]
@@ -7761,7 +7796,47 @@ class Session:
         if ws is None or not self.market.startswith(X.MARKET_PREFIX):
             return {"ok": False, "reason": "NOT_A_BTC5M_MARKET"}
         if self.clock() >= ws.timestamp() + WINDOW_S - CANCEL_LEAD_S:
+            if X.independent_v1_on():
+                #: INDEPENDENT V1 ONLY: a process that starts at or after
+                #: 270 s still withdraws, by exact id, whatever this window
+                #: left resting, BEFORE it refuses the window. No order is
+                #: sent and the transport is never armed.
+                out: Dict[str, Any] = {"ok": False, "reason": "WINDOW_ALREADY_PAST"}
+                try:
+                    self.t.cancel_owner_oracle = self.ex.owns_venue_order_id
+                    rep = self.ex.end_of_window(self.market)
+                    left = (rep.get("still_open") or []) + (rep.get("unresolved") or [])
+                    out["late_cancel"] = {
+                        "cancelled": [c.get("venue_order_id")
+                                      for c in rep.get("cancelled") or ()],
+                        "filled": [c.get("venue_order_id")
+                                   for c in rep.get("filled") or ()],
+                        "unresolved": [c.get("venue_order_id") for c in left]}
+                except BaseException as exc:                   # noqa: BLE001
+                    if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                        raise
+                    out["late_cancel"] = {"error": type(exc).__name__}
+                self._log("L5_BTC5M_LATE_START_CANCEL", out["late_cancel"])
+                return out
             return {"ok": False, "reason": "WINDOW_ALREADY_PAST"}
+        if X.independent_v1_on():
+            #: INDEPENDENT V1 ONLY: no window starts while an order of an
+            #: earlier window is not confirmed ended by an exact read. One
+            #: cancel attempt and one read are made first, so the refusal
+            #: clears itself once the venue shows the order ended.
+            try:
+                self.t.cancel_owner_oracle = self.ex.owns_venue_order_id
+                _un = self.ex.independent_resolve_earlier(self.market)
+            except BaseException as exc:                       # noqa: BLE001
+                if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                    raise
+                _un = {"refusal": X.UNRESOLVED_ORDER + ":ERROR:" + type(exc).__name__}
+            if _un.get("refusal"):
+                self._log("L5_BTC5M_UNRESOLVED_ORDER", {
+                    k: _un.get(k) for k in ("refusal", "tried", "unresolved")})
+                return {"ok": False, "reason": _un["refusal"],
+                        "unresolved": _un.get("unresolved"),
+                        "transport_armed": False}
         #: WINDOW-BOUNDARY STOP (default off: `requested()` is None). A
         #: session that has not armed yet opens nothing once a stop is
         #: requested: checked here, while waiting for the open, and again
@@ -8170,6 +8245,12 @@ class Session:
                     #: already made and already acted on by this point; a
                     #: log field that cannot be built is named and dropped.
                     _late = {"error": type(exc).__name__}
+                #: INDEPENDENT V1 ONLY: an order is listed as cancelled
+                #: only once an exact read shows it ended; None elsewhere
+                _ind_cancel = ([c.get("venue_order_id")
+                                for c in rep.get("cancelled") or ()
+                                if not c.get("terminal")]
+                               if X.independent_v1_on() else None)
                 self._log("L5_BTC5M_STEP", {
                     "t_in_window_s": round(now - ws, 2),
                     "late": _late,
@@ -8189,7 +8270,11 @@ class Session:
                                 p["venue_order_id"])
                                for p in rep.get("placed") or ()],
                     "cancelled": [c.get("venue_order_id")
-                                  for c in rep.get("cancelled") or ()],
+                                  for c in rep.get("cancelled") or ()
+                                  if _ind_cancel is None or c.get("terminal")],
+                    **({} if _ind_cancel is None else {
+                        #: asked and NOT yet read ended (independent v1)
+                        "cancel_pending": _ind_cancel}),
                     "fills": [(f["side"], str(f["qty"]), str(f["price"]),
                                f["venue_order_id"])
                               for f in rep.get("fills") or ()],
@@ -8393,6 +8478,12 @@ class Session:
             self.t.disarm("BTC5M_SESSION_CLOSED")
         except BaseException:                                  # noqa: BLE001
             pass
+        if isinstance(rep.get("independent"), dict):
+            #: INDEPENDENT V1 ONLY (the executor adds the key in no other
+            #: mode): the UNRESOLVED flag with its detail, and the window's
+            #: deadline record (latest cancel time, orders read ended late).
+            #: Reported under its own key of the window report.
+            self.independent_close = dict(rep["independent"])
         return {"clean": not left,
                 "unresolved": [c.get("venue_order_id") for c in left]}
 
@@ -8634,6 +8725,10 @@ class Session:
             "would_submit_not_sent": self.would_submit,
             "submission_budget": submission_budget(),
             "close": closed, "settlement": settled, "reconcile": recon,
+            #: INDEPENDENT V1 ONLY (key absent otherwise): flag UNRESOLVED
+            #: with the orders not read ended, and the deadline record
+            **({"independent_close": self.independent_close}
+               if getattr(self, "independent_close", None) is not None else {}),
             "reconcile_after_settlement": recon_after,
             "settle_recon": settle_recon,
             "venue_fees": fees,

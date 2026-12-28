@@ -783,7 +783,87 @@ def inventory_first_option_conflicts(a, *, position_cycle=False) -> list:
     return [n for n, ok in need if not ok] + [n for n, on in given if on]
 
 
-def inventory_first_vars(independent=False) -> dict:
+#: INDEPENDENT V1 RESEARCH FLAGS (owner direction 2026-12-27: compare order
+#: caps and retention activations OFFLINE). Absent, the package is exactly
+#: the default one: 4 risk-adding sends, retention from any positive floor.
+#: Each flag takes one value of a closed set and is refused by name
+#: otherwise. A flag changes the send count or the point the retention rule
+#: starts from, the pin stated in both grant documents, and nothing else:
+#: no dollar limit, no clip, no cutoff.
+INDEPENDENT_RESEARCH_REFUSAL = "INDEPENDENT_RESEARCH_REFUSED"
+RESEARCH_CAP_OPTION = "--research-orders-per-window"
+RESEARCH_RETAIN_OPTION = "--research-retention-from"
+#: the transport's request budget for one window's sending time: the
+#: limiter's burst plus its rate over the seconds a window may send in
+TRANSPORT_RPS, TRANSPORT_BURST = D("1.5"), D("4")
+
+
+def independent_research(cap_raw, retain_raw, *, independent, orders_per_window=None):
+    """(cap, retain_from) of the configuration the flags select: (4, "0")
+    when both are absent. Raises SystemExit naming the flag for a value
+    outside its closed set, for a flag without --independent-v1, and for
+    --orders-per-window stated beside a research cap."""
+    caps = [c for c in X.INDEPENDENT_WINDOW_CAPS if c != X.INDEPENDENT_WINDOW_CAPS[0]]
+    acts = list(X.INDEPENDENT_RETAIN_FROM[1:])
+    cap, act = X.INDEPENDENT_WINDOW_CAPS[0], X.INDEPENDENT_RETAIN_FROM[0]
+    if cap_raw is None and retain_raw is None:
+        return cap, act
+    if not independent:
+        raise SystemExit("%s:NEEDS:--independent-v1" % INDEPENDENT_RESEARCH_REFUSAL)
+    if cap_raw is not None:
+        if type(cap_raw) is not str or cap_raw not in [str(c) for c in caps]:
+            raise SystemExit("%s:%s must be one of %s (absent: %d)" % (
+                INDEPENDENT_RESEARCH_REFUSAL, RESEARCH_CAP_OPTION,
+                ", ".join(str(c) for c in caps), cap))
+        if orders_per_window is not None:
+            raise SystemExit("%s:%s excludes --orders-per-window" % (
+                INDEPENDENT_RESEARCH_REFUSAL, RESEARCH_CAP_OPTION))
+        cap = int(cap_raw)
+    if retain_raw is not None:
+        if type(retain_raw) is not str or retain_raw not in acts:
+            raise SystemExit("%s:%s must be one of %s (absent: the rule applies from any "
+                             "positive locked floor)" % (
+                                 INDEPENDENT_RESEARCH_REFUSAL, RESEARCH_RETAIN_OPTION,
+                                 ", ".join(acts)))
+        act = retain_raw
+    return cap, act
+
+
+def independent_request_budget(cap: int) -> dict:
+    """The derived per-window counts of a cap beside the transport's request
+    budget for one window (arithmetic of the pinned bounds and the limiter's
+    constants; no measurement of the venue).
+
+    Sends, order records and previews are enforced bounds. CANCEL REQUESTS
+    ARE NOT: `clean_window_cancels` and `clean_window_write_calls` describe
+    a window in which every cancel succeeds at once. A cancel the venue does
+    not acknowledge is requested again on every later step, so the figure
+    below is a clean-window comparison, not a limit, and `ok` says only that
+    the clean-window arithmetic fits."""
+    d = X.independent_derived(cap)
+    send_s = X.INDEPENDENT_BOUNDS["stop_s"]
+    budget = int(TRANSPORT_BURST + TRANSPORT_RPS * send_s)
+    return {**d, "transport_rps": str(TRANSPORT_RPS), "transport_burst": str(TRANSPORT_BURST),
+            "send_seconds": send_s, "transport_calls_per_window": budget,
+            "clean_window_left_for_reads": budget - d["clean_window_write_calls"],
+            "cancel_requests": "NOT BOUNDED BY A COUNTER (a failing cancel is requested again, "
+                               "paced 5 s then 10 s then every 20 s, once at once after a "
+                               "transport error and once at each deadline, until an exact-id "
+                               "read shows the order ended; an exact-id cancel is never withheld)",
+            "ok": d["clean_window_write_calls"] < budget}
+
+
+def independent_pin(pkg: dict) -> dict:
+    """The pin a package states (both grant documents carry the same one);
+    the default pin when a document is silent."""
+    try:
+        got = json.loads(pkg["L5_CAMPAIGN_APPROVAL_BTC5M"]).get(X.INDEPENDENT_FIELD)
+    except (KeyError, TypeError, ValueError):
+        got = None
+    return got if isinstance(got, dict) else dict(X.INDEPENDENT_BOUNDS)
+
+
+def inventory_first_vars(independent=False, retain_from=None) -> dict:
     """The mode's own variables (the stage must be selected first)."""
     if STAGE_TABLE is None or not small_stage_selected() \
             or any(k in STAGE_TABLE for k in STAGE.ALLOWANCE_KEYS):
@@ -796,6 +876,9 @@ def inventory_first_vars(independent=False) -> dict:
         params.update(independent_v1=True, max_imbalance_shares=.20, seed_until_s=260, late_from_s=260,
                       last_add_s=260, complete_until_s=270, swing=.05,
                       seed_downside_usd=.10, seed_qty=.10, add_qty=.10)
+        if retain_from not in (None, X.INDEPENDENT_RETAIN_FROM[0]):
+            # research variant only: the default seed has no such key
+            params["retain_from_usd"] = float(retain_from)
     return {X.INVENTORY_FIRST_ENV: "ON",
             "L5_BTC5M_WINWIN_SEED": "ON",
             "L5_BTC5M_WINWIN_SEED_PARAMS": json.dumps(params, sort_keys=True),
@@ -833,7 +916,8 @@ def inventory_first_failures(arm: dict) -> list:
     for k in sorted(arm):
         if "TAKER" in k and str(arm[k] or "").strip() not in ("", "NO", "OFF"):
             bad.append(("inventory_first", k, "TAKER_VARIABLE_SET"))
-    _cap = X.inventory_first_window_cap(arm)
+    _cap = (X.independent_window_cap(arm) if X.independent_v1_on(arm)
+            else X.inventory_first_window_cap(arm))
     if _cap is None:
         bad.append(("inventory_first", X.WINDOW_ORDER_CAP_ENV,
                     "NOT_1_TO_%d" % INVENTORY_FIRST_ORDERS_PER_WINDOW))
@@ -879,9 +963,14 @@ def inventory_first_failures(arm: dict) -> list:
     return bad
 
 
-def arm_set(pkg: dict, also: dict) -> dict:
+def arm_set(pkg: dict, also: dict, *, research_offline_listed: bool = False) -> dict:
     """ONE complete arm variable set: the package, its mode variables, the
-    executor arm, the lock release and the PMUS arm reference."""
+    executor arm, the lock release and the PMUS arm reference.
+
+    `research_offline_listed` (the one call in `main`, which then records
+    the same refusal as a validation failure): a research variant's set is
+    still PRINTED, for the offline comparison, although the service refuses
+    it -- the package is reported not ok and the tool exits non-zero."""
     # INVENTORY FIRST PROMOTION: a set that carries the selector is
     # refused by the name of its conflict (checked on the merged set,
     # before the research-only list, so the reason names THIS mode).
@@ -897,7 +986,8 @@ def arm_set(pkg: dict, also: dict) -> dict:
                 raise ValueError("FIRST_CHECK_GRANT_CONFLICT:" + key)
     if str(_merged.get(X.INVENTORY_FIRST_ENV) or ""):
         fault = X.inventory_first_fault(_merged, arming=True)
-        if fault:
+        if fault and not (research_offline_listed and fault.endswith(
+                ":" + X.INDEPENDENT_RESEARCH_OFFLINE_ONLY)):
             raise ValueError(fault)
     # Neither input may introduce or mask an experimental setting.
     for source in (pkg, also):
@@ -1944,7 +2034,7 @@ def independent_summary(pkg: dict) -> list:
     the pinned parameters and the unchanged hard limits. Arithmetic of the
     stage table and X.INDEPENDENT_BOUNDS only; no forecast, no fill rate,
     no venue evidence."""
-    st, b = STAGE_TABLE, X.INDEPENDENT_BOUNDS
+    st, b = STAGE_TABLE, independent_pin(pkg)
     n = int(st["windows"])
     down = D(b["modeled_downside_usd"])
     _ws = json.loads(pkg["L5_CAMPAIGN_APPROVAL_BTC5M"]).get("window_starts") or []
@@ -1962,8 +2052,13 @@ def independent_summary(pkg: dict) -> list:
         "  modeled downside per window: %s USD (worst settlement over what is held and the one order "
         "outstanding, commission stated by the venue included); whole campaign %s USD"
         % (b["modeled_downside_usd"], down * n),
-        "  after a positive worst case is held: every later order keeps at least %s of the best one"
-        % b["retain_frac"],
+        ("  after a positive worst case is held: every later order keeps at least %s of the best one"
+         % b["retain_frac"]) if "retention_from_usd" not in b or b["retention_from_usd"] == "0" else
+        ("  RESEARCH VARIANT, retention from %s USD: every later order keeps at least %s of the best "
+         "worst case held ONLY once that best one has reached %s USD. A smaller positive worst case "
+         "is NOT protected: later orders may take it back down to the modeled downside of -%s USD"
+         % (b["retention_from_usd"], b["retain_frac"], b["retention_from_usd"],
+            b["modeled_downside_usd"])),
         "  sends per window: new risk only while fewer than %s orders were sent; at most %s of any kind "
         "(the rest only reduce the unmatched quantity)"
         % (b["risk_sends_per_window"], b["total_sends_per_window"]),
@@ -1972,6 +2067,27 @@ def independent_summary(pkg: dict) -> list:
         "order records per window in all"
         % (b["presend_aborts_per_class_per_window"], b["presend_aborts_per_class_per_window"],
            b["total_sends_per_window"] + 2 * b["presend_aborts_per_class_per_window"]),
+        *(["  RESEARCH VARIANT %s (not the default package): %s risk-adding sends per window instead "
+           "of %s; dollar limits, modeled downside, clips, the one-sided cap and the cutoffs are the "
+           "default's. Enforced per window: at most %s order records and %s previews. Cancel "
+           "requests are NOT bounded by a counter (one per sent order when every cancel succeeds at "
+           "once; a failing cancel is requested again, paced 5/10/20 s and at each deadline, until "
+           "read ended). Clean-window arithmetic only, "
+           "not a limit: %s write requests of the transport's %s. A venue that rejects every order "
+           "is sent at most %s consecutive rejected orders in a window, at least %s s apart (the "
+           "rejection backoff, whatever the cap: %s here, the default %s); then no new risk is sent "
+           "in that window"
+           % (b["research_variant"], b["risk_sends_per_window"],
+              X.INDEPENDENT_BOUNDS["risk_sends_per_window"], b["ledger_rows_per_window"],
+              b["previews_per_window"],
+              independent_request_budget(b["risk_sends_per_window"])["clean_window_write_calls"],
+              independent_request_budget(b["risk_sends_per_window"])["transport_calls_per_window"],
+              X.INDEPENDENT_REJECT_LIMIT[X.CYCLE_RISK], int(X.INDEPENDENT_REJECT_DELAYS_S[0]),
+              b["risk_sends_per_window"], X.INDEPENDENT_BOUNDS["risk_sends_per_window"]),
+           "  NOT ARMABLE -- OFFLINE COMPARISON ONLY: the service refuses this variant at arming and "
+           "on every step (%s), and the transport refuses its orders. This package is not an "
+           "approval request" % X.INDEPENDENT_RESEARCH_OFFLINE_ONLY]
+          if "research_variant" in b else []),
         "  time: no order that adds risk from %s s; nothing sent from %s s; hard expiry unchanged"
         % (b["last_new_risk_s"], b["stop_s"]),
         "  no new risk while a filled order of the window has no commission stated by the venue "
@@ -2339,6 +2455,16 @@ def main(argv=None) -> int:
                          "the chronological limit of four exactly" % X.CYCLE_REENTRY_POLICY)
     ap.add_argument("--independent-v1", action="store_true",
                     help="Inventory-first maker ladder, one pending order at a time")
+    ap.add_argument(RESEARCH_CAP_OPTION, default=None,
+                    help="RESEARCH VARIANT of --independent-v1: risk-adding sends per "
+                         "window, exactly one of 12, 20, 30 (absent: the mode's 4). "
+                         "Pinned in both grant documents; changes no dollar limit")
+    ap.add_argument(RESEARCH_RETAIN_OPTION, default=None,
+                    help="RESEARCH VARIANT of --independent-v1: the 50%% retention rule "
+                         "applies only once the best locked worst case has reached this "
+                         "many USD, exactly one of 0.05, 0.10 (absent: from any positive "
+                         "one). Pinned in both grant documents; the modeled downside is "
+                         "unchanged")
     ap.add_argument(INVENTORY_FIRST_OPTION, action="store_true",
                     help="the maker-only inventory-first package: needs "
                          "--stage %s, --window-starts, --maker-only and "
@@ -2379,6 +2505,9 @@ def main(argv=None) -> int:
         raise SystemExit("--stage 0.1 needs --independent-v1")
     if a.independent_v1 and not a.inventory_first:
         raise SystemExit("--independent-v1 needs --inventory-first")
+    _r_cap, _r_act = independent_research(
+        a.research_orders_per_window, a.research_retention_from,
+        independent=a.independent_v1, orders_per_window=a.orders_per_window)
     if a.cycle_winwin_reentry is not None and not a.position_cycle:
         raise SystemExit("POSITION_CYCLE_PACKAGE_REFUSED:NEEDS:--position-cycle")
     if a.position_cycle:
@@ -2396,6 +2525,9 @@ def main(argv=None) -> int:
                              "(the mode is pinned with that value)"
                              % (INVENTORY_FIRST_REFUSAL,
                                 X.INDEPENDENT_BOUNDS["risk_sends_per_window"]))
+        if a.independent_v1 and _r_cap != X.INDEPENDENT_BOUNDS["risk_sends_per_window"]:
+            # the explicit research cap, from its closed set only
+            a.orders_per_window = str(_r_cap)
     set_stage(a.stage, a.windows, taker_allowance=not (
         a.inventory_first or (a.position_cycle and a.maker_only)))
     if a.two_sided_open and a.winwin_phased != "2":
@@ -2415,7 +2547,9 @@ def main(argv=None) -> int:
     _pl_vars.update(_abc_vars)
     _pl_vars.update(_ww_vars)
     if a.inventory_first:
-        _pl_vars.update(inventory_first_vars(a.independent_v1))
+        _pl_vars.update(inventory_first_vars(a.independent_v1, _r_act)
+                        if _r_act != X.INDEPENDENT_RETAIN_FROM[0]
+                        else inventory_first_vars(a.independent_v1))
     if a.position_cycle:
         seed = "L5_BTC5M_WINWIN_SEED_PARAMS"
         params = json.loads(_pl_vars[seed])
@@ -2528,7 +2662,7 @@ def main(argv=None) -> int:
         # else (X.independent_grant_fault refuses any difference at arming).
         for key in X.FIRST_CHECK_DOCS:
             grant = json.loads(pkg[key])
-            grant[X.INDEPENDENT_FIELD] = dict(X.INDEPENDENT_BOUNDS)
+            grant[X.INDEPENDENT_FIELD] = dict(X.independent_bounds(_r_cap, _r_act))
             pkg[key] = json.dumps(grant, separators=(",", ":"))
     bad = validate(pkg, t0=t0, deployment=a.deployment, issued=issued,
                    n=a.windows, accumulation=a.accumulation,
@@ -2550,9 +2684,16 @@ def main(argv=None) -> int:
         "L5_BTC5M_CAMPAIGN": "ON",
         **({"L5_BTC5M_ACCUMULATION": "ALL" if a.accumulation_all
             else "ALTERNATE"} if a.accumulation else {}),
-        **_pl_vars})
+        **_pl_vars}, research_offline_listed=True)
+    if X.INDEPENDENT_RESEARCH_OFFLINE_ENV in _arm:
+        # the tool never writes the offline-simulation mark
+        bad.append(("independent_research", X.INDEPENDENT_RESEARCH_OFFLINE_ENV,
+                    "OFFLINE_MARK_IN_AN_ARM_SET"))
     if a.inventory_first:
         bad += inventory_first_failures(_arm)
+    if a.independent_v1 and not independent_request_budget(_r_cap)["ok"]:
+        bad.append(("independent_research", RESEARCH_CAP_OPTION,
+                    "CLEAN_WINDOW_WRITE_REQUESTS_ABOVE_THE_TRANSPORT_BUDGET"))
     if a.position_cycle and _arm.get(X.POSITION_CYCLE_ENV) != "ON":
         bad.append(("position_cycle", X.POSITION_CYCLE_ENV, "MISSING_SELECTOR"))
     closeout = closeout_set()
@@ -2589,7 +2730,18 @@ def main(argv=None) -> int:
            if STAGE_TABLE is not None else {}),
         **({"independent_accumulation": {
             "pinned_in": list(X.FIRST_CHECK_DOCS), "field": X.INDEPENDENT_FIELD,
-            "bounds": dict(X.INDEPENDENT_BOUNDS),
+            "bounds": dict(X.independent_bounds(_r_cap, _r_act)),
+            **({"research": {
+                "variant": X.independent_bounds(_r_cap, _r_act)["research_variant"],
+                "label": "RESEARCH VARIANT -- not the default package; offline comparison only",
+                "armable": False,
+                "runtime_refusal": X.INDEPENDENT_RESEARCH_OFFLINE_ONLY,
+                "orders_per_window": _r_cap, "retention_from_usd": _r_act,
+                "unchanged": "dollar limits (stage table), modeled downside, clips, one-sided "
+                             "cap, cutoffs",
+                "derived_per_window": independent_request_budget(_r_cap)}}
+               if (_r_cap, _r_act) != (X.INDEPENDENT_WINDOW_CAPS[0],
+                                       X.INDEPENDENT_RETAIN_FROM[0]) else {}),
             "retirement": {
                 "function": "scripts.l5_btc5m_arming_package.independent_retirement",
                 "blanks": [k for k in INDEPENDENT_RETIRE_KEYS if _arm.get(k)],

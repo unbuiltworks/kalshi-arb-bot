@@ -27,7 +27,7 @@ from tests import l5_btc5m_inventory_first_admission as IFA
 from tests import test_l5_btc5m_package_inventory_first as TP
 from tests.test_l5_btc5m_independent import args
 
-CAMPAIGN = ("ia_restart_mid", "ia_three_windows")
+CAMPAIGN = ("ia_restart_mid", "ia_three_windows", "ia_final_validator")
 
 
 def _package(argv):
@@ -208,6 +208,14 @@ def test_control_loosened_limits_fail_the_grades(monkeypatch, tmp_path, seed, po
     doc = json.loads(e["L5_BTC5M_WINWIN_SEED_PARAMS"])
     doc.update(seed)
     e["L5_BTC5M_WINWIN_SEED_PARAMS"] = json.dumps(doc)
+    # THE FINAL VALIDATOR is a third place that holds the pinned figures (its own copy, not the planner's):
+    # with it in force the loosened planner's order is refused by name and the window stays inside the grades
+    res = IA.simulate(e, workdir=str(tmp_path / "validator"), only=["ia_control"], campaign=False)
+    assert res["capabilities"]["ia_control"] == "PASS", res["failures"]
+    assert any(k.startswith("FINAL_") for k in res["lines"]["ia_control"]["counts"]["refusals"]), \
+        res["lines"]["ia_control"]["counts"]
+    # the control proper: that line out of the way too, and the grades catch the result
+    monkeypatch.setattr(X.Btc5mExecutor, "_independent_final_fault", lambda self, *a, **k: None)
     res = IA.simulate(e, workdir=str(tmp_path / "loosened"), only=["ia_control"], campaign=False)
     assert res["capabilities"]["ia_control"] == "FAIL", res["lines"]["ia_control"]
     assert any(grade in f for f in res["failures"]), res["failures"]
@@ -483,7 +491,7 @@ def test_legacy_table_names_every_legacy_scenario_and_only_real_ones():
 LEGACY_PASS = [
     "if_b_complement_nonnegative", "if_c_cheap_same_side", "if_c_cheap_same_side_down", "if_g_one_way",
     "if_g_one_way_fee_001", "if_g_one_way_fee_002", "if_h_retention_fee_0", "if_h_retention_fee_0_down",
-    "if_i_no_taker_intent", "if_j_restart", "if_n_sustained_up_from_down", "if_o_sustained_down_from_down",
+    "if_j_restart", "if_n_sustained_up_from_down", "if_o_sustained_down_from_down",
     "if_p_single_reversal", "if_p_single_reversal_down", "if_q_repeated_reversals",
     "if_q_repeated_reversals_down", "if_r_flat_with_fill", "if_v_low_price_open"]
 LEGACY_OBSOLETE = [
@@ -546,12 +554,12 @@ def test_a_legacy_line_is_reconciled_only_for_the_reasons_the_table_explains():
 @pytest.mark.parametrize("name", [
     "if_b_complement_nonnegative", "if_c_cheap_same_side", "if_c_cheap_same_side_down", "if_g_one_way",
     "if_g_one_way_fee_001", "if_g_one_way_fee_002", "if_h_retention_fee_0", "if_h_retention_fee_0_down",
-    "if_i_no_taker_intent", "if_j_restart", "if_n_sustained_up_from_down", "if_o_sustained_down_from_down",
+    "if_j_restart", "if_n_sustained_up_from_down", "if_o_sustained_down_from_down",
     "if_p_single_reversal", "if_p_single_reversal_down", "if_q_repeated_reversals",
     "if_q_repeated_reversals_down", "if_r_flat_with_fill", "if_v_low_price_open"])
 @pytest.mark.parametrize("why", ["RISK_ADDING_ORDER_FROM_210S", "TAKER_INTENT_SENT", "RUN_FAILED:AssertionError: "])
 def test_a_legacy_line_that_passes_today_has_no_allowance(name, why):
-    """Every one of the 18 lines that pass today gates the day it fails, for ANY reason, also for a reason
+    """Every one of the 17 lines that pass today gates the day it fails, for ANY reason, also for a reason
     that is reconciled on another line."""
     assert name not in IA.LEGACY_EXPECTED
     rec = IA.reconcile_legacy({"capabilities": {name: "FAIL"}, "failures": ["%s:%s" % (name, why)]}, _allpass())
@@ -567,7 +575,7 @@ def test_the_reconciled_reasons_are_exactly_what_the_legacy_set_reports_today():
         n, _, why = f.partition(":")
         got.setdefault(n, set()).add(why)
     failing = {n for n, v in legacy["capabilities"].items() if v != "PASS"}
-    assert failing == set(IA.LEGACY_EXPECTED) == set(got) and len(failing) == 25
+    assert failing == set(IA.LEGACY_EXPECTED) == set(got) and len(failing) == 26
     for n in failing:
         assert got[n] <= IA.LEGACY_EXPECTED[n], (n, got[n])
         if IA.LEGACY_EXPECTED[n] is not IA._HOOK_020:                                   # noqa: SLF001

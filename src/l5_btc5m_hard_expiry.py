@@ -44,6 +44,11 @@ WINDOW_S = 300
 # put a callback in a serialized order, a credential, or a shared field
 # on the transport. This is an additional veto, never a grant.
 ORDER_CHECK = ContextVar("l5_5m_order_check", default=None)
+#: INDEPENDENT ACCUMULATION V1: the executor's final maker validator for the
+#: order being sent, callable(stage, intent, body). The transport calls it on
+#: the exact body immediately before the preview ("PREVIEW") and again
+#: immediately before the order POST ("POST"). Absent in every other mode.
+FINAL_CHECK = ContextVar("l5_btc5m_final_check", default=None)
 
 # An observation of one synchronous preview, never a trading grant.
 IOC_PREVIEW = ContextVar("l5_btc5m_ioc_preview", default=None)

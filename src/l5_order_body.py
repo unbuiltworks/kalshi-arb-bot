@@ -208,6 +208,153 @@ def from_intent(intent: Mapping[str, Any], market_slug: str) -> Dict[str, Any]:
                  post_only=str(intent.get("mode", "")).upper() == "MAKER")
 
 
+#: THE FINAL MAKER VALIDATOR (BTC5m independent accumulation v1).
+#:
+#: `from_intent` above takes the wire post-only flag from `mode` and never
+#: reads `post_only`, `action` or the vocabulary of `side`; it is shared by
+#: every lane and is left exactly as it is. An intent that says
+#: post_only True with mode TAKER was therefore previewed and POSTed with
+#: participateDontInitiate false, and side "up" / "YES", a quantity of
+#: 0.001 or a price of 1.5 were serialized and sent. `final_fault` is the
+#: one pure rule set the maker-only lane holds the EXACT intent and the
+#: EXACT body to, immediately before the preview and again immediately
+#: before the order POST. It reads nothing but its arguments.
+FINAL_BODY_KEYS = frozenset((
+    "marketSlug", "type", "price", "quantity", "tif",
+    "participateDontInitiate", "outcomeSide", "action",
+    "manualOrderIndicator"))
+FINAL_ENGINE_SIDES = {"UP": "OUTCOME_SIDE_YES", "DOWN": "OUTCOME_SIDE_NO"}
+FINAL_TICK = D("0.01")
+FINAL_PRICE_MIN, FINAL_PRICE_MAX = D("0.01"), D("0.99")
+FINAL_QTY_MIN = D("0.01")
+#: the intent keys a maker order may not carry at all
+FINAL_TAKER_KEYS = ("btc5m_first_check_ioc", "tif", "slippage_ticks",
+                    "slippageTolerance")
+FINAL_ENV = "L5_BTC5M_INVENTORY_FIRST"
+FINAL_PARAMS_ENV = "L5_BTC5M_WINWIN_SEED_PARAMS"
+
+
+def maker_final_required(env: Mapping[str, Any]) -> bool:
+    """True when the environment selects the maker-only independent mode,
+    read conservatively (the selector exactly ON and the seed parameters
+    naming `independent_v1` at all): the transport then sends nothing that
+    has not passed `final_fault` AND the executor's own final check."""
+    return (env.get(FINAL_ENV) == "ON"
+            and "independent_v1" in str(env.get(FINAL_PARAMS_ENV) or ""))
+
+
+#: A RESEARCH VARIANT IS OFFLINE-ONLY. The executor refuses one at arming
+#: and on every step; independently of it the real transport refuses every
+#: BTC5m order of a process that carries the offline-simulation mark, or
+#: whose independent-mode settings are a research variant at all.
+FINAL_OFFLINE_ENV = "L5_BTC5M_RESEARCH_OFFLINE_SIMULATION"
+FINAL_CAP_ENV = "L5_BTC5M_MAX_ORDERS_PER_WINDOW"
+FINAL_RESEARCH_SEED_KEY = "retain_from_usd"
+
+
+def research_offline_fault(env: Mapping[str, Any]):
+    """None, or the named reason the real transport sends no BTC5m order
+    from this process: it is marked as an offline simulation, or it selects
+    the maker-only independent mode with a window cap that is not plainly
+    1..4 or with a retention activation in the seed (a research variant).
+    Read as text, conservatively; never depends on the executor."""
+    if env.get(FINAL_OFFLINE_ENV) not in (None, ""):
+        return "RESEARCH_OFFLINE_SIMULATION_SENDS_NOTHING"
+    if not maker_final_required(env):
+        return None
+    cap = str(env.get(FINAL_CAP_ENV) or "").strip()
+    if cap not in ("1", "2", "3", "4") \
+            or FINAL_RESEARCH_SEED_KEY in str(env.get(FINAL_PARAMS_ENV) or ""):
+        return "RESEARCH_VARIANT_OFFLINE_ONLY"
+    return None
+
+
+def _final_dec(raw: Any):
+    """A finite Decimal from text or a Decimal; anything else is None (a
+    bool, a float and None are not a stated price or quantity)."""
+    if isinstance(raw, bool) or not isinstance(raw, (str, D)):
+        return None
+    try:
+        v = D(raw) if isinstance(raw, str) else raw
+    except Exception:                                          # noqa: BLE001
+        return None
+    return v if v.is_finite() else None
+
+
+def final_fault(intent: Any, body: Any, market_slug: Any):
+    """None, or the NAMED reason this intent and this body are not one
+    consistent post-only BUY of UP or DOWN in `market_slug`. Pure, and
+    fail-closed: anything that cannot be read is a refusal.
+
+      post-only   intent post_only is True, mode exactly MAKER, the body's
+                  participateDontInitiate is True, tif good-till-cancel,
+                  no taker key and no slippage tolerance, in the intent or
+                  in the body
+      buy only    intent action BUY, body ORDER_ACTION_BUY, limit order
+      side        exactly UP or DOWN, and the body's outcome side is its
+                  mapping
+      market      intent market == body marketSlug == `market_slug`
+      price       text or Decimal, finite, on the cent grid, 0.01..0.99,
+                  and the body's long-side value is exactly its mapping
+      quantity    text or Decimal, finite, on the cent grid, >= 0.01, and
+                  the body's number is exactly that quantity
+      body        exactly the proven keys, nothing else
+    """
+    if not isinstance(intent, Mapping) or not isinstance(body, Mapping):
+        return "FINAL_ORDER_UNREADABLE"
+    if intent.get("post_only") is not True:
+        return "FINAL_POST_ONLY_NOT_TRUE"
+    if intent.get("mode") != "MAKER":
+        return "FINAL_POST_ONLY_CONFLICT:mode"
+    if body.get("participateDontInitiate") is not True:
+        return "FINAL_POST_ONLY_CONFLICT:participateDontInitiate"
+    if ("participateDontInitiate" in intent
+            and intent["participateDontInitiate"] is not True):
+        return "FINAL_POST_ONLY_CONFLICT:participateDontInitiate"
+    for k in FINAL_TAKER_KEYS:
+        if k in intent:
+            return "FINAL_POST_ONLY_CONFLICT:" + k
+    if body.get("tif") != TIF_GTC:
+        return "FINAL_POST_ONLY_CONFLICT:tif"
+    if "slippageTolerance" in body:
+        return "FINAL_POST_ONLY_CONFLICT:slippageTolerance"
+    if intent.get("action") != "BUY" or intent.get("intent", "BUY") != "BUY" \
+            or body.get("action") != "ORDER_ACTION_BUY":
+        return "FINAL_NOT_BUY"
+    if body.get("type") != "ORDER_TYPE_LIMIT":
+        return "FINAL_NOT_LIMIT"
+    side = intent.get("side")
+    if not isinstance(side, str) or side not in FINAL_ENGINE_SIDES:
+        return "FINAL_SIDE_UNREADABLE"
+    if body.get("outcomeSide") != FINAL_ENGINE_SIDES[side]:
+        return "FINAL_SIDE_MISMATCH"
+    if (not isinstance(market_slug, str) or not market_slug
+            or intent.get("market") != market_slug
+            or body.get("marketSlug") != market_slug):
+        return "FINAL_MARKET_MISMATCH"
+    px = _final_dec(intent.get("price"))
+    if (px is None or not FINAL_PRICE_MIN <= px <= FINAL_PRICE_MAX
+            or px % FINAL_TICK != 0):
+        return "FINAL_PRICE_OFF_GRID"
+    wire = body.get("price")
+    if (not isinstance(wire, Mapping) or set(wire) != {"value", "currency"}
+            or wire.get("currency") != "USD"
+            or _final_dec(wire.get("value")) is None
+            or _final_dec(wire["value"]) != (px if side == "UP" else ONE - px)):
+        return "FINAL_PRICE_MISMATCH"
+    qty = _final_dec(intent.get("qty"))
+    if qty is None or qty < FINAL_QTY_MIN or qty % FINAL_TICK != 0:
+        return "FINAL_QTY_OFF_GRID_OR_BELOW_MIN"
+    wq = body.get("quantity")
+    if isinstance(wq, bool) or not isinstance(wq, (int, float)) \
+            or wq != wq or wq in (float("inf"), float("-inf")) \
+            or D(str(wq)) != qty:
+        return "FINAL_QTY_MISMATCH"
+    if set(body) != FINAL_BODY_KEYS:
+        return "FINAL_BODY_FIELDS"
+    return None
+
+
 def preview_envelope(body: Mapping[str, Any]) -> Dict[str, Any]:
     """The preview endpoint takes the same body under `request`, exactly as
     the proven executor sends it."""

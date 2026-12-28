@@ -4188,6 +4188,54 @@ def inventory_first_window_cap(env: Mapping[str, str]) -> Optional[int]:
     return v if 1 <= v <= INVENTORY_FIRST_MAX_WINDOW_ORDERS else None
 
 
+#: INDEPENDENT V1 RESEARCH PARAMETERS (owner direction 2026-12-27: compare
+#: 4, 12, 20 and 30 orders per window, and retention from 0.05 / 0.10 USD of
+#: locked profit, OFFLINE). Two closed sets. The default, and the only value
+#: a package without the explicit research flags carries, is the first of
+#: each: 4 risk-adding sends, retention from any positive floor. Every other
+#: member is a RESEARCH VARIANT: it changes the send count or the point from
+#: which the 50% retention rule applies and NOTHING else -- the dollar
+#: limits (INDEPENDENT_STAGE_TABLE), the 0.10 modeled downside, the clips,
+#: the 0.20 one-sided cap and the cutoffs are the same pinned values. A
+#: VARIANT IS OFFLINE-ONLY: it is refused at arming and on every step
+#: unless the offline-simulation variable names it
+#: (`independent_offline_fault`), and then the real transport sends
+#: nothing. Under that mark it runs only when BOTH grant documents state it
+#: (`independent_bounds`, `independent_grant_fault`), at arming and on every
+#: step; a value outside the sets is not a value of this mode at all.
+INDEPENDENT_WINDOW_CAPS = (4, 12, 20, 30)
+INDEPENDENT_RETAIN_FROM = ("0", "0.05", "0.10")
+
+
+def independent_window_cap(env: Mapping[str, str]) -> Optional[int]:
+    """INDEPENDENT V1: the lane's window order cap. 1..4 exactly as
+    `inventory_first_window_cap` reads it (unchanged), or exactly one of
+    the research caps 12, 20, 30 written in plain digits; else None."""
+    v = inventory_first_window_cap(env)
+    if v is not None:
+        return v
+    raw = str(env.get(WINDOW_ORDER_CAP_ENV) or "").strip()
+    if raw.isascii() and raw.isdecimal() and raw == str(int(raw)) \
+            and int(raw) in INDEPENDENT_WINDOW_CAPS:
+        return int(raw)
+    return None
+
+
+def independent_retain_from(cfg: Any) -> str:
+    """The retention activation this configuration runs, as the text the
+    grant states: "0" (key absent: the rule applies from any positive
+    floor), "0.05" or "0.10"; anything else "UNREADABLE"."""
+    from src import l5_btc5m_winwin_seed as _seed
+    if not isinstance(cfg, Mapping):
+        return "UNREADABLE"
+    if _seed.RETAIN_FROM_KEY not in cfg:
+        return "0"
+    v = cfg.get(_seed.RETAIN_FROM_KEY)
+    if isinstance(v, D) and v in _seed.RETAIN_FROM_ALLOWED:
+        return str(v.quantize(D("0.01")))
+    return "UNREADABLE"
+
+
 def independent_v1_on(env: Optional[Mapping[str, str]] = None) -> bool:
     """INDEPENDENT ACCUMULATION V1 is the selected decider: the inventory-first
     selector exactly ON and a readable seed configuration that carries
@@ -4230,6 +4278,120 @@ def independent_new_risk_hold(orders, market) -> Optional[str]:
         f = _dec(r.get("venue_fees"))
         if f is None or f < ZERO:
             return FEE_UNSTATED
+    return None
+
+
+#: ---------------------------------------------------------------------------
+#: INDEPENDENT V1 ONLY: the stable-quote, rejection and cancel rules. Each is a
+#: refusal or a delay; none is read by any other mode.
+#:
+#: STABLE QUOTE. Every send (new risk, cover, re-quote) needs its side's best
+#: bid seen on at least two DISTINCT book frames (the stream's update counter
+#: advanced; one frame read twice is one observation) that agree within the
+#: existing pre-send touch tolerance and are at least this far apart on the
+#: clock. Both frames are fresh steps of this market (`simple_rules_book`).
+INDEPENDENT_QUOTE_STABLE_S = 1.0
+#: how long before each step the runner takes the earlier of the two
+#: observations (an in-memory read of the verified authenticated frame; no
+#: venue request). At least the stable period, with margin; the two reads
+#: are then both inside the existing freshness limit at the step.
+INDEPENDENT_QUOTE_OBSERVE_LEAD_S = 1.25
+#: the step book's key for (update counter, receipt time) of the verified
+#: authenticated frame it was priced on; written by the runner in this mode
+INDEPENDENT_QUOTE_FRAME_KEY = "quote_frame"
+QUOTE_NOT_STABLE = "QUOTE_NOT_STABLE"
+#: REJECTION BACKOFF, from the durable rows. After the venue rejects a
+#: post-only order (or refuses its preview before any order POST): a new
+#: stable quote and this delay after the first / every later consecutive
+#: rejection of the class; at the limit the class sends nothing more this
+#: window.
+INDEPENDENT_REJECT_DELAYS_S = (10.0, 20.0)
+INDEPENDENT_REJECT_LIMIT = {CYCLE_RISK: 2, CYCLE_REDUCE: 3}
+VENUE_REJECT_BACKOFF, VENUE_REJECT_LIMIT = "VENUE_REJECT_BACKOFF", "VENUE_REJECT_LIMIT"
+#: a preview / throttle refusal proven to precede any order POST
+INDEPENDENT_PREVIEW_REFUSED = "INDEPENDENT_PREVIEW_REFUSED"
+#: PACED CANCEL RETRIES: seconds after attempt 1, 2, 3 and every later one
+INDEPENDENT_CANCEL_RESEND_S = (5.0, 10.0, 20.0)
+#: one attempt is always made at each of these seconds of the window (and at
+#: the hard expiry), whatever the pacing says
+INDEPENDENT_CANCEL_DEADLINES_S = (260, 270, 300)
+UNRESOLVED_ORDER = "UNRESOLVED_ORDER"
+#: one step period: how far past its deadline an order may be read ended
+#: before the window's deadline record lists it as late
+INDEPENDENT_DEADLINE_SLACK_S = 5.0
+
+
+def independent_quote_obs_stable(obs: Any) -> bool:
+    """One side's observation run (`_independent_quote`) proves a stable
+    quote: a later DISTINCT frame, at least INDEPENDENT_QUOTE_STABLE_S after
+    the first, agreeing on the bid. False on anything unreadable."""
+    try:
+        return (isinstance(obs, Mapping)
+                and obs["last_frame"] > obs["frame"]
+                and obs["last_t"] - obs["t"] >= INDEPENDENT_QUOTE_STABLE_S)
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
+def independent_reject_state(orders, market) -> Dict[str, Any]:
+    """INDEPENDENT V1 ONLY. The venue-rejection state of this market, from
+    the durable rows alone (a restart changes nothing).
+
+    A REJECTION is a post-only row the venue ended with nothing filled and
+    without our asking (state CANCELLED, no fill, no cancel requested, not a
+    pre-send abort), or a confirmed INDEPENDENT_PREVIEW_REFUSED abort. A row
+    of the class that rested (still open, any fill, or cancelled at our
+    request) ends that class's run. Other pre-send aborts do neither.
+
+    events      rejections so far (a change resets the quote observation)
+    run         consecutive rejections per class
+    not_before  epoch second before which nothing is sent (None: no delay)
+    unknown     a rejection whose time is unreadable: hold (fail closed)"""
+    run = {CYCLE_RISK: 0, CYCLE_REDUCE: 0}
+    out: Dict[str, Any] = {"events": 0, "run": run, "not_before": None,
+                           "unknown": False}
+    rows = sorted((r for r in orders.values() if r.get("market") == market
+                   and r.get("post_only") is True),
+                  key=lambda r: (str(r.get("created_at") or ""),
+                                 str(r.get("client_order_id") or "")))
+    for r in rows:
+        k = CYCLE_REDUCE if r.get(CYCLE_CLASS_KEY) == CYCLE_REDUCE else CYCLE_RISK
+        at = None
+        if _confirmed_abort(r):
+            if r["presend_abort"].get("why") != INDEPENDENT_PREVIEW_REFUSED:
+                continue
+            _a = _dec(r["presend_abort"].get("refused_at_s"))
+            at = float(_a) if _a is not None and _a.is_finite() else None
+        elif (r.get("state") == CANCELLED and _dec(r.get("filled_qty")) == ZERO
+                and not r.get("cancel_requested")):
+            _e = _parse_utc(r.get("venue_ended_at")) or _parse_utc(r.get("created_at"))
+            at = _e.timestamp() if _e is not None else None
+        else:
+            if r.get("state") in (LIVE, FILLED, CANCELLED):
+                run[k] = 0
+            continue
+        run[k] += 1
+        out["events"] += 1
+        if at is None:
+            out["unknown"] = True
+            continue
+        d = INDEPENDENT_REJECT_DELAYS_S[min(run[k], len(INDEPENDENT_REJECT_DELAYS_S)) - 1]
+        out["not_before"] = max(out["not_before"] or 0.0, at + d)
+    return out
+
+
+def independent_reject_hold(orders, market, klass, now) -> Optional[str]:
+    """VENUE_REJECT_LIMIT / VENUE_REJECT_BACKOFF, or None: whether an order
+    of `klass` may be sent now (`independent_reject_state`)."""
+    st = independent_reject_state(orders, market)
+    if not st["events"]:
+        return None
+    if st["run"].get(klass, 0) >= INDEPENDENT_REJECT_LIMIT.get(klass, 1):
+        return VENUE_REJECT_LIMIT
+    at = _utc(now)
+    if st["unknown"] or at is None or (
+            st["not_before"] is not None and at.timestamp() < st["not_before"]):
+        return VENUE_REJECT_BACKOFF
     return None
 
 
@@ -4631,6 +4793,114 @@ INDEPENDENT_BOUNDS = {
     #: attempts given up BEFORE the order POST (no order at the venue), per
     #: window and per class (risk-adding / gap-reducing): WINDOW_ABORT_LIMIT
     "presend_aborts_per_class_per_window": WINDOW_ABORT_LIMIT}
+#: what a research variant's pin states BESIDES the keys above (absent from
+#: the default pin, whose bytes do not change)
+INDEPENDENT_RESEARCH_KEYS = (
+    "retention_from_usd", "research_variant", "ledger_rows_per_window",
+    "previews_per_window")
+#: A RESEARCH VARIANT IS OFFLINE-ONLY (owner direction 2026-12-27: "build and
+#: compare ... offline"; no arming without explicit approval). It is refused
+#: at arming AND on every step unless this variable names exactly the
+#: variant the configuration is ("cap<N>_ret<A>"). The package tool NEVER
+#: writes the variable (it refuses an arm set that carries it); only the
+#: offline simulation harness sets it. The same variable makes the real
+#: transport refuse every BTC5m order before any request
+#: (`l5_pmus_transport._final_gate`), so a process that carries it cannot
+#: place an order at the venue. The grant pin is NOT the authorisation of a
+#: variant: nothing in this build arms one.
+INDEPENDENT_RESEARCH_OFFLINE_ENV = "L5_BTC5M_RESEARCH_OFFLINE_SIMULATION"
+INDEPENDENT_RESEARCH_OFFLINE_ONLY = "INDEPENDENT_RESEARCH_VARIANT_OFFLINE_ONLY"
+
+
+def independent_derived(cap: int) -> Dict[str, int]:
+    """The per-window counts that follow from a cap of `cap` risk-adding
+    sends, by the rules `_place` enforces on the durable rows: new risk only
+    while fewer than `cap` orders were sent; at most cap +
+    CYCLE_REDUCING_SEND_BUDGET sends of any kind; at most WINDOW_ABORT_LIMIT
+    attempts given up before the POST per class (two classes). One row, and
+    at most one preview, per attempt; one order POST per send. Those four
+    counts are ENFORCED from the durable rows.
+
+    CANCEL CALLS ARE NOT BOUNDED BY ANY COUNTER, and must not be: an
+    exact-id cancel is never withheld. `clean_window_cancels` (one call
+    per sent order) and `clean_window_write_calls` are ARITHMETIC FOR A
+    WINDOW IN WHICH EVERY CANCEL SUCCEEDS AT ONCE, not limits: a cancel the
+    venue fails to acknowledge is asked for again on every later step, for
+    as long as the order is open (47 cancel calls in one simulated window
+    with the cancel endpoint failing throughout, at every cap including 4).
+    Neither figure is stated in a grant."""
+    total = cap + CYCLE_REDUCING_SEND_BUDGET
+    rows = total + 2 * WINDOW_ABORT_LIMIT
+    return {"risk_sends_per_window": cap, "total_sends_per_window": total,
+            "ledger_rows_per_window": rows, "previews_per_window": rows,
+            "clean_window_cancels": total,
+            #: preview + order POST at their enforced bounds, plus one
+            #: cancel per sent order (clean window only; not a bound)
+            "clean_window_write_calls": rows + total + total}
+
+
+def independent_bounds(cap: Any, retain_from: Any = "0"
+                       ) -> Optional[Dict[str, Any]]:
+    """THE PIN of one allowed configuration, or None when (cap,
+    retain_from) is not in the two closed sets. (4, "0") is
+    INDEPENDENT_BOUNDS itself, key for key. Any other pair is that with the
+    send counts of its cap and the INDEPENDENT_RESEARCH_KEYS: the
+    activation amount, the variant's name and the derived per-window
+    counts. Dollar figures and every other value are the same."""
+    if type(cap) is not int or cap not in INDEPENDENT_WINDOW_CAPS \
+            or type(retain_from) is not str \
+            or retain_from not in INDEPENDENT_RETAIN_FROM:
+        return None
+    out = dict(INDEPENDENT_BOUNDS)
+    if cap == INDEPENDENT_WINDOW_CAPS[0] and retain_from == INDEPENDENT_RETAIN_FROM[0]:
+        return out
+    d = independent_derived(cap)
+    out.update(risk_sends_per_window=d["risk_sends_per_window"],
+               total_sends_per_window=d["total_sends_per_window"],
+               retention_from_usd=retain_from,
+               research_variant="cap%d_ret%s" % (cap, retain_from),
+               ledger_rows_per_window=d["ledger_rows_per_window"],
+               previews_per_window=d["previews_per_window"])
+    return out
+
+
+def independent_research(env: Mapping[str, str], cfg: Any) -> bool:
+    """True when this configuration is NOT the default pair: a window cap
+    above the mode's 4, or a retention activation key present at all."""
+    from src import l5_btc5m_winwin_seed as _seed
+    cap = independent_window_cap(env)
+    return (cap is not None and cap > INVENTORY_FIRST_MAX_WINDOW_ORDERS) or (
+        isinstance(cfg, Mapping) and _seed.RETAIN_FROM_KEY in cfg)
+
+
+def independent_offline_fault(env: Mapping[str, str], cfg: Any
+                              ) -> Optional[str]:
+    """None, or why this configuration may not run here. The default
+    configuration: never with the offline-simulation variable set (a process
+    marked offline places nothing, and the default is not a variant). A
+    research variant: ONLY with that variable naming exactly this variant.
+    Fail-closed at arming and on every step (`inventory_first_fault`)."""
+    raw = env.get(INDEPENDENT_RESEARCH_OFFLINE_ENV)
+    mark = raw if isinstance(raw, str) else ("" if raw is None else "UNREADABLE")
+    if not independent_research(env, cfg):
+        return ("INDEPENDENT_RESEARCH_OFFLINE_MARK_ON_THE_DEFAULT"
+                if mark != "" else None)
+    name = "cap%s_ret%s" % (independent_window_cap(env),
+                            independent_retain_from(cfg))
+    if independent_bounds(independent_window_cap(env),
+                          independent_retain_from(cfg)) is None or mark != name:
+        return INDEPENDENT_RESEARCH_OFFLINE_ONLY
+    return None
+
+
+def independent_grant_states_research(env: Mapping[str, str]) -> bool:
+    """True when either grant document of this environment carries a
+    research key at all (read as text, conservatively): the per-step pin
+    check then runs whatever the running configuration is."""
+    return any(('"%s"' % k) in str(env.get(key) or "")
+               for key in FIRST_CHECK_DOCS for k in INDEPENDENT_RESEARCH_KEYS)
+
+
 #: THE STAGE'S LIMIT FIGURES ARE PINNED, not only its label: the exact table
 #: the package tool writes for this mode (exposure and per-side 1.00,
 #: unmatched 0.40, window loss 0.50, campaign loss 0.50, three windows of
@@ -4764,12 +5034,23 @@ def independent_effective(env: Mapping[str, str], cfg: Mapping[str, Any]
     oq = WW.open_qty(env)
     add, seed = ((oq, oq) if oq not in (None, WW.INVALID)
                  else (cfg.get("add_qty"), cfg.get("seed_qty")))
-    cap = inventory_first_window_cap(env)
+    cap = independent_window_cap(env)
     try:
         table = json.loads(env.get("L5_BTC5M_STAGE_LIMITS") or "null")
     except (ValueError, TypeError):
         table = None
+    extra: Dict[str, Any] = {}
+    if independent_research(env, cfg):
+        # a research variant states its activation, its name and its
+        # derived counts; the default states none of them (unchanged)
+        act = independent_retain_from(cfg)
+        d = independent_derived(cap) if cap is not None else {}
+        extra = {"retention_from_usd": act,
+                 "research_variant": "cap%s_ret%s" % (cap, act),
+                 **{k: d.get(k, "UNREADABLE") for k in (
+                     "ledger_rows_per_window", "previews_per_window")}}
     return {
+        **extra,
         "policy": INDEPENDENT_POLICY if cfg.get("independent_v1") is True else "UNREADABLE",
         "stage": table.get("stage") if isinstance(table, Mapping) else "UNREADABLE",
         "maker_only": True,
@@ -4841,8 +5122,17 @@ def independent_grant_fault(env: Mapping[str, str], cfg: Mapping[str, Any],
         _seed = json.loads(env.get("L5_BTC5M_WINWIN_SEED_PARAMS") or "null")
     except (ValueError, TypeError):
         _seed = None
-    if not isinstance(_seed, dict) or set(_seed) != INDEPENDENT_SEED_KEYS:
-        _odd = sorted(set(_seed) ^ INDEPENDENT_SEED_KEYS) if isinstance(
+    from src import l5_btc5m_winwin_seed as _WWS
+    _keys = INDEPENDENT_SEED_KEYS
+    if isinstance(_seed, dict) and _WWS.RETAIN_FROM_KEY in _seed:
+        # the one research seed key: a JSON number of the closed set that the
+        # configuration reads as the same amount, or it is not this mode
+        if type(_seed[_WWS.RETAIN_FROM_KEY]) is not float \
+                or independent_retain_from(cfg) not in INDEPENDENT_RETAIN_FROM[1:]:
+            return "INDEPENDENT_PARAMS_NOT_PINNED:seed_key:" + _WWS.RETAIN_FROM_KEY
+        _keys = INDEPENDENT_SEED_KEYS | {_WWS.RETAIN_FROM_KEY}
+    if not isinstance(_seed, dict) or set(_seed) != _keys:
+        _odd = sorted(set(_seed) ^ _keys) if isinstance(
             _seed, dict) else ["UNREADABLE"]
         return "INDEPENDENT_PARAMS_NOT_PINNED:seed_key:" + str(_odd[0])
     if type(_seed.get("phased")) is not int or _seed.get("phased") != 2:
@@ -4854,14 +5144,21 @@ def independent_grant_fault(env: Mapping[str, str], cfg: Mapping[str, Any],
         if type(_q) not in (int, float) or _dec(_q) != D(INDEPENDENT_BOUNDS["clip"]):
             return "INDEPENDENT_PARAMS_NOT_PINNED:seed_key:" + _k
     eff = independent_effective(env, cfg)
-    for k, v in INDEPENDENT_BOUNDS.items():
+    #: THE PIN THIS CONFIGURATION MUST EQUAL: the default one, or -- only
+    #: for a cap and an activation inside the two closed sets -- that
+    #: research variant's. A value outside them equals no pin.
+    _pin = independent_bounds(eff.get("risk_sends_per_window"),
+                              eff.get("retention_from_usd", "0")) or INDEPENDENT_BOUNDS
+    for k, v in _pin.items():
         if type(eff.get(k)) is not type(v) or eff.get(k) != v:
             return "INDEPENDENT_PARAMS_NOT_PINNED:" + k
+    for k in sorted(set(eff) - set(_pin)):
+        return "INDEPENDENT_PARAMS_NOT_PINNED:" + k
     for key in FIRST_CHECK_DOCS:
         got = docs[key].get(INDEPENDENT_FIELD) if isinstance(docs[key], Mapping) else None
-        if (not isinstance(got, dict) or set(got) != set(INDEPENDENT_BOUNDS)
+        if (not isinstance(got, dict) or set(got) != set(_pin)
                 or any(type(got[k]) is not type(v) or got[k] != v
-                       for k, v in INDEPENDENT_BOUNDS.items())):
+                       for k, v in _pin.items())):
             return "INDEPENDENT_GRANT_NOT_PINNED:" + key
     return independent_limits_fault(env, table)
 
@@ -4925,9 +5222,27 @@ def inventory_first_fault(env: Optional[Mapping[str, str]] = None,
     _bf = inventory_first_budget_fault(env)
     if _bf is not None:
         return bad + _bf
-    if inventory_first_window_cap(env) is None:
+    if (independent_window_cap(env) if cfg.get("independent_v1") is True
+            else inventory_first_window_cap(env)) is None:
         return bad + "WINDOW_ORDER_CAP_NOT_1_TO_%d" % (
             INVENTORY_FIRST_MAX_WINDOW_ORDERS)
+    if cfg.get("independent_v1") is True:
+        #: A RESEARCH VARIANT IS OFFLINE-ONLY: refused at arming and on
+        #: every step unless the offline-simulation variable names it.
+        _off = independent_offline_fault(env, cfg)
+        if _off is not None:
+            return bad + _off
+    if not arming and cfg.get("independent_v1") is True \
+            and (independent_research(env, cfg)
+                 or independent_grant_states_research(env)):
+        #: A RESEARCH VARIANT IS HELD TO ITS PIN ON EVERY STEP, not only at
+        #: arming: a cap of 12 / 20 / 30 or a retention activation runs
+        #: only while both grant documents state exactly that variant. The
+        #: same check runs when a grant document states a variant and the
+        #: running configuration is the default (the two must agree).
+        _ig = independent_grant_fault(env, cfg)
+        if _ig is not None:
+            return bad + _ig
     if arming:
         try:
             doc = json.loads(env.get("L5_PERSISTENT_ENVELOPE") or "{}")
@@ -7334,7 +7649,134 @@ class Btc5mExecutor:
             return "TRANSPORT_MISSING"
         if getattr(self.transport, "armed", None) is not True:
             return "TRANSPORT_NOT_ARMED"
+        if independent_v1_on():
+            #: INDEPENDENT V1 ONLY: an order of ANOTHER window that no exact
+            #: read has shown ended. Nothing is sent anywhere until it is
+            #: (cancels and reads never pass through this gate).
+            #: (the readiness check's stand-in has no ledger: it answers
+            #: for the environment only, and the Session asks the real one)
+            _un = (Btc5mExecutor.independent_unresolved(self, market)
+                   if getattr(self, "_ledger", None) is not None else None)
+            if _un:
+                return _un[0]
         return None
+
+    # ------------------------------------------- independent v1: deadlines
+
+    def independent_unresolved(self, market: Any) -> List[str]:
+        """INDEPENDENT V1 ONLY, read-only: "UNRESOLVED_ORDER:<market>:<venue
+        id>" for every row of a market other than `market` still in an open
+        state in the durable ledger."""
+        try:
+            return sorted(
+                "%s:%s:%s" % (UNRESOLVED_ORDER, r.get("market"), r.get("venue_order_id"))
+                for r in self._ledger["orders"].values()
+                if r.get("market") != market and r.get("state") in OPEN)
+        except Exception:                                      # noqa: BLE001
+            return [UNRESOLVED_ORDER + ":LEDGER_UNREADABLE"]
+
+    def independent_resolve_earlier(self, market: Any) -> Dict[str, Any]:
+        """INDEPENDENT V1 ONLY. Before a window may start: one cancel attempt
+        (paced; the deadline attempts are always made) and one exact-id read
+        of every open order of an EARLIER window, booking what the read
+        shows. `refusal` names the first order still not read terminal, or
+        is None. Sends no order."""
+        now = self._now()
+        fills: List[Dict[str, Any]] = []
+        tried = []
+        if self._ledger_ok:
+            for coid, row in sorted(self._ledger["orders"].items()):
+                if row.get("market") == market or row.get("state") not in OPEN:
+                    continue
+                res = self._cancel(coid, now, fills)
+                tried.append({"venue_order_id": row.get("venue_order_id"),
+                              "market": row.get("market"),
+                              "terminal": bool(res.get("terminal")),
+                              "refused": res.get("refused"),
+                              "attempts": row.get("cancel_attempts")})
+            if tried:
+                self._refresh_halt()
+                self._save_or_halt()
+        left = self.independent_unresolved(market)
+        return {"refusal": left[0] if left else None, "tried": tried,
+                "fills": fills, "unresolved": left}
+
+    def _independent_deadline_sweep(self, market: str, now: Optional[dt.datetime],
+                                    report: Dict[str, Any]) -> None:
+        """INDEPENDENT V1 ONLY: at the start of every step, cancel by exact
+        id what may not rest any longer: from 260 s every order that adds
+        risk on the inventory held now, from 270 s every order. It depends
+        on no book, gate or planner verdict. RESIDUAL: it runs when a step
+        runs. A process that is not running cancels nothing; that case is
+        the watchdog's."""
+        from src import l5_btc5m_winwin_seed as WW
+        start = HX.slug_window_start(market) if isinstance(market, str) else None
+        if start is None or now is None or not self._ledger_ok:
+            return
+        t = (now - start).total_seconds()
+        if t < INDEPENDENT_BOUNDS["last_new_risk_s"]:
+            return
+        for coid, row in sorted(self._ledger["orders"].items()):
+            if (row.get("market") != market or row.get("state") not in OPEN
+                    or row.get("reason") != WW.REASON
+                    or not row.get("venue_order_id")):
+                continue
+            if t < INDEPENDENT_BOUNDS["stop_s"]:
+                try:
+                    #: a buy of the light side no larger than the unmatched
+                    #: quantity HELD (confirmed fills only; the order itself
+                    #: is not counted against it)
+                    left = _dec(row.get("qty")) - (_dec(row.get("filled_qty")) or ZERO)
+                    inv = self.inventory(market)
+                    oth = C.DOWN if row["side"] == C.UP else C.UP
+                    if ZERO < left <= inv[oth]["qty"] - inv[row["side"]]["qty"]:
+                        continue                      # a cover may rest to 270 s
+                except Exception:                              # noqa: BLE001
+                    pass                              # unreadable: withdrawn
+            res = self._cancel(coid, now, report["fills"])
+            if res.get("refused"):
+                report["refused"].append({"order": {"op": "CANCEL", "id": coid},
+                                          "reason": res["refused"]})
+            elif res.get("sent") or res.get("terminal"):
+                report["cancelled"].append(res)
+            report.setdefault("deadline_cancel", []).append(coid)
+
+    def independent_deadline_record(self, market: str) -> Dict[str, Any]:
+        """INDEPENDENT V1 ONLY, read-only, from the durable rows: per sent
+        order its class, its deadline (260 s when it was sent as new risk,
+        else 270 s), when a cancel was first and last asked, how often, and
+        when an exact read first showed it ended; `latest_cancel_s`; and
+        `late`: orders not read ended within INDEPENDENT_DEADLINE_SLACK_S of
+        their deadline. Seconds of the window."""
+        start = HX.slug_window_start(market) if isinstance(market, str) else None
+
+        def rel(raw):
+            at = _parse_utc(raw)
+            return (round((at - start).total_seconds(), 2)
+                    if at is not None and start is not None else None)
+        rows, late, latest = [], [], None
+        for r in self._ledger["orders"].values():
+            if r.get("market") != market or not r.get("venue_order_id"):
+                continue
+            dl = (INDEPENDENT_BOUNDS["stop_s"] if r.get(CYCLE_CLASS_KEY) == CYCLE_REDUCE
+                  else INDEPENDENT_BOUNDS["last_new_risk_s"])
+            ended = rel(r.get("venue_ended_at")) if r.get("state") in TERMINAL else None
+            last = rel(r.get("cancel_sent_at"))
+            if last is not None:
+                latest = last if latest is None else max(latest, last)
+            rec = {"venue_order_id": r.get("venue_order_id"),
+                   "class": r.get(CYCLE_CLASS_KEY), "deadline_s": dl,
+                   "state": r.get("state"), "venue_state": r.get("venue_state"),
+                   "cancel_first_s": rel(r.get("cancel_first_at")),
+                   "cancel_last_s": last,
+                   "cancel_attempts": r.get("cancel_attempts") or 0,
+                   "cancel_deadlines": list(r.get("cancel_deadlines") or ()),
+                   "ended_s": ended}
+            rows.append(rec)
+            if ended is None or ended > dl + INDEPENDENT_DEADLINE_SLACK_S:
+                late.append(rec["venue_order_id"])
+        return {"orders": rows, "latest_cancel_s": latest, "late": late,
+                "slack_s": INDEPENDENT_DEADLINE_SLACK_S}
 
     # ------------------------------------------------------ account-wide
 
@@ -7392,6 +7834,222 @@ class Btc5mExecutor:
         quantity-aware `_cap_exempt` verdict (a buy of the light side no
         larger than the unmatched quantity); anything else is new risk."""
         return bool(self._cap_exempt(market, side, qty))
+
+    #: keys an order handed to `_place` in independent mode may carry only
+    #: with the one value a post-only BUY of this window has
+    _FINAL_PROPOSAL_FIXED = (("post_only", True), ("intent", "BUY"),
+                             ("action", "BUY"), ("mode", "MAKER"),
+                             ("participateDontInitiate", True))
+    #: keys it may not carry at all
+    _FINAL_PROPOSAL_NEVER = ("tif", "btc5m_first_check_ioc", "slippage_ticks",
+                             "slippageTolerance")
+
+    def _independent_final_fault(self, stage: str, market: str,
+                                 proposal: Any, intent: Any, body: Any,
+                                 coid: Optional[str],
+                                 at: Optional[dt.datetime],
+                                 fresh: Any = None,
+                                 need_fresh: bool = False) -> Optional[str]:
+        """INDEPENDENT V1 ONLY: THE FINAL MAKER VALIDATOR. None, or the named
+        reason this order is not sent. Fail-closed; it only refuses.
+
+        INDEPENDENT OF THE PLANNER: it reads the order handed to `_place`
+        (`proposal`), the intent built from it, the serialized body, the
+        durable ledger, the step's book, the read made just before the send
+        (`fresh`) and the pinned INDEPENDENT_BOUNDS. It never reads the
+        planner's trace, its kind or its verdict.
+
+        Stages: "PLACE" (before the claim and the reservation; no row yet),
+        "SEND" (immediately before the transport is called), and from the
+        transport on the exact body "PREVIEW" (immediately before the
+        preview request) and "POST" (immediately before the order POST).
+
+          fields     the order carries no key that contradicts a post-only
+                     BUY of this window (mode, action, tif, the IOC marker,
+                     another market, another reason)
+          wire       `OB.final_fault`: post-only true in every
+                     representation, BUY only, side UP or DOWN, the window's
+                     market, price and quantity on the grid, body == intent
+          proposal   side, price and quantity are the order's own
+          row        (from "SEND") the durable row is this order: NEW, never
+                     sent, post-only, same side and price, and its REMAINING
+                     quantity is positive and equals the quantity sent
+          book       price AT MOST its side's bid minus one tick (one tick
+                     under the bid or lower; an exact distance is NOT
+                     enforced, a deeper bid is allowed) and strictly below
+                     its side's ask on the step's book; strictly below its
+                     side's ask on the one read made before the send;
+                     quantity at least the venue minimum the book states.
+                     NO BOOK IS READ AGAIN AFTER THE PREVIEW ROUND TRIP: the
+                     "POST" run judges the same step book and the same
+                     pre-send read. If the ask falls to the order's price
+                     during the preview, the order is still POSTed and only
+                     the venue's post-only flag (participateDontInitiate
+                     true, checked on the exact body) keeps it from taking
+          one order  no other order of this market is open
+          side       a buy of the LIGHT side no larger than the unmatched
+                     quantity, or else new risk: no larger than the clip and
+                     never taking the one-sided quantity above the pinned
+                     imbalance; from the send on also before 260 s, 0.05 from
+                     240 s, and nothing from 270 s
+          downside   the worst settlement over what is held and this order
+                     (whole, or its smallest fill with the whole reserved
+                     commission) is not below the pinned modeled downside
+        """
+        from src import l5_order_body as OB
+        from src import l5_btc5m_winwin_seed as WW
+        from src import l5_btc5m_inventory_first as IF
+        try:
+            if not isinstance(proposal, Mapping) or not isinstance(intent, Mapping):
+                return "FINAL_ORDER_UNREADABLE"
+            for k, v in self._FINAL_PROPOSAL_FIXED:
+                if k in proposal and (proposal[k] is not v if isinstance(v, bool)
+                                      else proposal[k] != v):
+                    return "FINAL_FIELDS_CONFLICT:" + k
+            if proposal.get("post_only") is not True:
+                return "FINAL_FIELDS_CONFLICT:post_only"
+            for k in self._FINAL_PROPOSAL_NEVER:
+                if k in proposal:
+                    return "FINAL_FIELDS_CONFLICT:" + k
+            for k in ("market", "marketSlug"):
+                if k in proposal and proposal[k] != market:
+                    return "FINAL_FIELDS_CONFLICT:" + k
+            if proposal.get("reason") != WW.REASON or intent.get("reason") != WW.REASON:
+                return "FINAL_FIELDS_CONFLICT:reason"
+            if body is None:
+                try:
+                    body = OB.from_intent(intent, market)
+                except Exception:                              # noqa: BLE001
+                    return "FINAL_BODY_UNBUILDABLE"
+            why = OB.final_fault(intent, body, market)
+            if why:
+                return why
+            side = intent["side"]
+            other = C.DOWN if side == C.UP else C.UP
+            px, qty = D(str(intent["price"])), D(str(intent["qty"]))
+            if proposal.get("side") != side:
+                return "FINAL_SIDE_NOT_THE_PROPOSAL"
+            if _dec(proposal.get("price")) != px:
+                return "FINAL_PRICE_NOT_THE_PROPOSAL"
+            if _dec(proposal.get("qty")) != qty:
+                return "FINAL_QTY_NOT_THE_PROPOSAL"
+            # ---- the durable row (from the send on)
+            if stage != "PLACE":
+                row = self._ledger["orders"].get(coid) if coid else None
+                if not isinstance(row, Mapping):
+                    return "FINAL_ROW_MISSING"
+                if (row.get("market") != market or row.get("state") != NEW
+                        or row.get("venue_order_id") is not None
+                        or row.get("presend_abort") or row.get("cancel_requested")
+                        or row.get("client_order_id") != coid
+                        or intent.get("client_order_id") != coid):
+                    return "FINAL_ROW_NOT_THIS_UNSENT_ORDER"
+                if row.get("post_only") is not True or row.get("mode") != "MAKER":
+                    return "FINAL_ROW_NOT_POST_ONLY"
+                if row.get("side") != side:
+                    return "FINAL_SIDE_NOT_THE_ROW"
+                if _dec(row.get("price")) != px:
+                    return "FINAL_PRICE_NOT_THE_ROW"
+                _rq, _rf = _dec(row.get("qty")), _dec(row.get("filled_qty"))
+                if _rq is None or _rf is None or _rq - _rf <= ZERO:
+                    return "FINAL_ROW_REMAINING_NOT_POSITIVE"
+                if _rq - _rf != qty:
+                    return "FINAL_QTY_NOT_THE_ROW_REMAINING"
+            # ---- the window and the clock
+            start = HX.slug_window_start(market)
+            if start is None or at is None:
+                return "FINAL_CLOCK_OR_WINDOW_UNREADABLE"
+            t = D(str((at - start).total_seconds()))
+            b = INDEPENDENT_BOUNDS
+            #: THE TIME RULES ARE JUDGED FROM THE SEND ON, on the clock read
+            #: then. Before the claim ("PLACE") the existing send-time check
+            #: (`_order_check`: INDEPENDENT_SEND_CUTOFF, booked as an attempt
+            #: given up) keeps the first say, exactly as before.
+            timed = stage != "PLACE"
+            if timed and not ZERO <= t < D(b["stop_s"]):
+                return "FINAL_OUTSIDE_THE_SEND_WINDOW"
+            cfg = WW.config()
+            if not isinstance(cfg, dict) or cfg.get("independent_v1") is not True:
+                return "FINAL_MODE_UNREADABLE"
+            # ---- the book
+            book = getattr(self, "_step_book", None)
+            if not isinstance(book, Mapping):
+                return "FINAL_BOOK_UNREADABLE"
+            book = dict(book)
+            if WW.bid_of(C.UP, book) is None:
+                return "FINAL_BOOK_UNREADABLE"
+            own_bid, own_ask = _own_side_bid_ask(side, book.get("bid"), book.get("ask"))
+            if own_bid is None or own_ask is None:
+                return "FINAL_BOOK_UNREADABLE"
+            if px >= own_ask:
+                return "FINAL_PRICE_NOT_BELOW_THE_ASK"
+            if px > own_bid - CENT:
+                return "FINAL_PRICE_NOT_UNDER_THE_BID"
+            if stage == "PLACE":
+                #: THE STABLE QUOTE, judged here from the executor's own
+                #: observation of this market and side (never the planner's
+                #: verdict): two distinct frames, the period apart, and the
+                #: later one is this step's bid
+                _iq = getattr(self, "_if_quote", None)
+                _ob = (_iq.get("obs") or {}).get(side) if (
+                    isinstance(_iq, dict) and _iq.get("market") == market
+                    and not _iq.get("reset")) else None
+                if (not independent_quote_obs_stable(_ob)
+                        or _ob.get("last_bid") != own_bid):
+                    return "FINAL_QUOTE_NOT_STABLE"
+            if stage != "PLACE" and need_fresh:
+                if not isinstance(fresh, Mapping) or fresh.get("ok") is not True:
+                    return "FINAL_FRESH_BOOK_MISSING"
+                _fb, _fa = _own_side_bid_ask(side, fresh.get("bid"), fresh.get("ask"))
+                if _fb is None or _fa is None:
+                    return "FINAL_FRESH_BOOK_MISSING"
+                if px >= _fa:
+                    return "FINAL_PRICE_NOT_BELOW_THE_ASK"
+            if "min_trade_qty" in book and book["min_trade_qty"] is not None:
+                _mq = _dec(book["min_trade_qty"])
+                if _mq is None or not _mq.is_finite() or _mq <= ZERO:
+                    return "FINAL_VENUE_MIN_UNREADABLE"
+            if qty < WW.venue_min_qty(cfg, book):
+                return "FINAL_QTY_BELOW_THE_VENUE_MIN"
+            # ---- the durable inventory and every outstanding order
+            st = self._profit_lock_state(market)
+            if not st.get("ok"):
+                return "FINAL_STATE_UNREADABLE"
+            pend = list(st["pending"])
+            if stage != "PLACE":
+                mine = next((p_ for p_ in pend if tuple(p_[:3]) == (side, qty, px)), None)
+                if mine is None:
+                    return "FINAL_ROW_NOT_IN_THE_LEDGER_STATE"
+                pend.remove(mine)
+            if pend:
+                return "FINAL_OTHER_ORDER_OPEN"
+            q, cost = st["qty"], st["cost"]
+            gap = q[other] - q[side]
+            clip, late_clip = D(b["clip"]), D(b["late_clip"])
+            if gap > ZERO:
+                # a buy of the light side: only ever up to the unmatched quantity
+                if qty > gap:
+                    return "FINAL_COVER_ABOVE_THE_UNMATCHED_QUANTITY"
+            else:
+                if timed and t >= D(b["last_new_risk_s"]):
+                    return "FINAL_NEW_RISK_FROM_%s_S" % b["last_new_risk_s"]
+                if qty > clip:
+                    return "FINAL_CLIP"
+                if timed and t >= D(b["late_clip_from_s"]) and qty > late_clip:
+                    return "FINAL_LATE_CLIP"
+                if q[side] + qty - q[other] > D(b["max_imbalance_shares"]):
+                    return "FINAL_IMBALANCE"
+            _fps, _fpo, _frt = self._inventory_first_fees(
+                st["cfg"]["maker_fee_per_share"])
+            fee = IF.order_fee(qty, max(cfg["maker_fee_per_share"], _fps), _fpo, _frt)
+            leg = (side, qty, px, fee)
+            worst = min(min(WW.reserved(q, cost, [leg]).values()),
+                        IF.least_fill_payoff(side, qty, px, fee, q, cost))
+            if worst < -D(b["modeled_downside_usd"]):
+                return "FINAL_DOWNSIDE"
+            return None
+        except Exception:                                      # noqa: BLE001
+            return "FINAL_CHECK_UNREADABLE"
 
     def _reduces_exposure(self, market: str, side: str, qty: Any) -> bool:
         """True when this order buys the side we are NOT already long.
@@ -7885,6 +8543,12 @@ class Btc5mExecutor:
         row["venue_state"] = word or None
         row["venue_evidence"] = venue_order_evidence(got)
         row["state"] = ((FILLED if cum == qty else CANCELLED) if terminal else LIVE)
+        if terminal and "venue_ended_at" not in row and CYCLE_CLASS_KEY in row \
+                and independent_v1_on():
+            #: INDEPENDENT V1 ONLY: when this exact read first showed the
+            #: order ended (the rejection backoff and the deadline record)
+            _ended = self._now()
+            row["venue_ended_at"] = _ended.isoformat() if _ended is not None else None
         # Evidence for pre-pair adds and opening bid retention. Never infer
         # working size from a submit, a prior poll, or a contradictory read.
         # Booking, uncertainty and reservations use their usual rules.
@@ -8061,6 +8725,28 @@ class Btc5mExecutor:
 
     # ------------------------------------------------------------- cancel
 
+    def _independent_cancel_deadline(self, row: Mapping[str, Any],
+                                     now: Optional[dt.datetime]) -> Optional[str]:
+        """INDEPENDENT V1 ONLY: the latest deadline of the order's window
+        that `now` has reached and at which no cancel attempt was made yet
+        ("D260", "D270", "D300", "HX" for the hard expiry), or None."""
+        if now is None:
+            return None
+        done = row.get("cancel_deadlines") or ()
+        try:
+            if HX.passed(now) and "HX" not in done:
+                return "HX"
+        except Exception:                                      # noqa: BLE001
+            pass
+        start = HX.slug_window_start(row.get("market"))
+        if start is None:
+            return None
+        t = (now - start).total_seconds()
+        for d in sorted(INDEPENDENT_CANCEL_DEADLINES_S, reverse=True):
+            if t >= d:
+                return None if ("D%d" % d) in done else "D%d" % d
+        return None
+
     def _cancel(self, coid: Any, now: Optional[dt.datetime],
                 fills: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Cancel ONE order of ours by its exact venue id, then re-read it.
@@ -8086,21 +8772,64 @@ class Btc5mExecutor:
             out["refused"] = "TRANSPORT_MISSING"
             return out
         sent_at = _parse_utc(row.get("cancel_sent_at"))
-        due = (sent_at is None or row.get("cancel_error") is not None
-               or now is None
-               or (now - sent_at).total_seconds() >= CANCEL_RESEND_S)
+        _paced = CYCLE_CLASS_KEY in row and independent_v1_on()
+        _tag = _retry = None
+        if _paced:
+            #: INDEPENDENT V1 ONLY: PACED, COUNTED, NEVER ABANDONED. The
+            #: interval grows 5, 10, 20, 20... s; one immediate retry after a
+            #: transport error; and ONE attempt at each deadline of the
+            #: window (and at the hard expiry) whatever the pacing says.
+            #: Every call still ends in the exact-id read below, which is
+            #: what books a fill or a cancellation between attempts.
+            _n = row.get("cancel_attempts")
+            _n = _n if isinstance(_n, int) and _n > 0 else 0
+            #: (the one immediate retry does not lengthen the next interval)
+            _np = _n - (1 if row.get("cancel_error_retried") else 0)
+            _gap = INDEPENDENT_CANCEL_RESEND_S[
+                min(max(_np, 1), len(INDEPENDENT_CANCEL_RESEND_S)) - 1]
+            _tag = self._independent_cancel_deadline(row, now)
+            _retry = (row.get("cancel_error") is not None
+                      and not row.get("cancel_error_retried"))
+            due = (sent_at is None or now is None or _retry
+                   or _tag is not None
+                   or (now - sent_at).total_seconds() >= _gap)
+        else:
+            due = (sent_at is None or row.get("cancel_error") is not None
+                   or now is None
+                   or (now - sent_at).total_seconds() >= CANCEL_RESEND_S)
         if due:
             if _LAT().measure_on():
                 _LAT().note_cancel_sent(self, coid)
             row["cancel_requested"] = True
             row["cancel_sent_at"] = now.isoformat() if now is not None else None
+            if _paced:
+                row["cancel_attempts"] = _n + 1
+                row.setdefault("cancel_first_at", row["cancel_sent_at"])
+                if _tag is not None:
+                    row["cancel_deadlines"] = list(
+                        row.get("cancel_deadlines") or ()) + [_tag]
+                if _retry:
+                    row["cancel_error_retried"] = True      # once an order
             try:
                 self.transport.cancel(vid, market_slug=row["market"])
                 row["cancel_error"] = None
             except Exception as exc:                           # noqa: BLE001
                 # not a failure yet: the venue may already have retired it
                 row["cancel_error"] = type(exc).__name__
+            if (_paced and row["cancel_error"] is not None
+                    and not row.get("cancel_error_retried")):
+                #: INDEPENDENT V1 ONLY: the ONE immediate retry an order gets
+                #: after a transport error, here and now (counted)
+                row["cancel_error_retried"] = True
+                row["cancel_attempts"] += 1
+                try:
+                    self.transport.cancel(vid, market_slug=row["market"])
+                    row["cancel_error"] = None
+                except Exception as exc:                       # noqa: BLE001
+                    row["cancel_error"] = type(exc).__name__
             out["sent"], out["cancel_error"] = True, row["cancel_error"]
+            if _paced:
+                out["attempts"] = row["cancel_attempts"]
         res = self._read(coid, fills)
         out["terminal"], out["filled"] = res["terminal"], res["filled"]
         out["state"], out["read_error"] = row["state"], res["error"]
@@ -8657,7 +9386,7 @@ class Btc5mExecutor:
             if isinstance(_cfg, dict) and _cfg.get("independent_v1"):
                 _ind_cn = cycle_window_counts(self._ledger["orders"], market)
                 _independent_sent = _ind_cn["sent"]
-                _limit = inventory_first_window_cap(os.environ)
+                _limit = independent_window_cap(os.environ)
                 if not _limit or _independent_sent >= _limit + CYCLE_REDUCING_SEND_BUDGET:
                     return refuse("WINDOW_ORDER_CAP", sent=_independent_sent, cap=_limit)
                 _independent_stop = 270
@@ -8667,6 +9396,11 @@ class Btc5mExecutor:
                 #: every step. Counted from the durable rows (the class is
                 #: written on the row), so a restart does not reset it.
                 _ind_cx = self._independent_reducing(market, side, qty)
+                _ind_rh = independent_reject_hold(
+                    self._ledger["orders"], market,
+                    CYCLE_REDUCE if _ind_cx else CYCLE_RISK, now)
+                if _ind_rh is not None:
+                    return refuse(_ind_rh)
                 if _ind_cx and _ind_cn["aborted_reducing"] >= WINDOW_ABORT_LIMIT:
                     return refuse("WINDOW_PRESEND_ABORT_CAP",
                                   aborted=_ind_cn["aborted_reducing"],
@@ -8827,6 +9561,14 @@ class Btc5mExecutor:
                 # leave an order resting. Request native IOC on this profile.
                 # The existing exact-id reconciliation is still mandatory.
                 intent["btc5m_first_check_ioc"] = True
+        if _independent_class is not None:
+            #: THE FINAL MAKER VALIDATOR, first of four runs: before the
+            #: claim, the reservation and the ledger row (a refusal here
+            #: spends nothing). `_independent_final_fault`.
+            _fin = self._independent_final_fault(
+                "PLACE", market, order, intent, None, None, now)
+            if _fin:
+                return refuse(_fin)
         blocked = self.arming_refusal(market, now)
         if blocked:
             report["would_submit"].append(dict(intent, blocked_by=blocked))
@@ -9304,6 +10046,24 @@ class Btc5mExecutor:
                 _sent["veto"] = RuntimeError(str(why))
                 raise _sent["veto"]
 
+        def _final_check(stage: str, intent_in: Any, body: Any) -> None:
+            # INDEPENDENT V1: the final maker validator on the sending
+            # thread. "SEND" from `_send`; "PREVIEW" and "POST" from the
+            # transport on the exact body. A refusal is this order's local
+            # veto: nothing went on the wire from the call it guards.
+            try:
+                why = ("FINAL_INTENT_CHANGED"
+                       if not isinstance(intent_in, Mapping)
+                       or dict(intent_in) != intent else
+                       self._independent_final_fault(
+                           stage, market, order, intent_in, body, coid,
+                           self._now(), _pf_seen.get("fresh"), _pre_on))
+            except Exception:                                  # noqa: BLE001
+                why = "FINAL_CHECK_UNREADABLE"
+            if why:
+                _sent["veto"] = RuntimeError(str(why))
+                raise _sent["veto"]
+
         def _wire_check(slug: str, body_slug: str) -> None:
             _order_check(slug, body_slug)
             why = defer.rendezvous()
@@ -9327,6 +10087,12 @@ class Btc5mExecutor:
                 # ONE call site reaches the wire, for every order. The
                 # opening recovery IOC only adds its preview proof around it.
                 request = dict(intent)
+                ftoken = None
+                if _independent_class is not None:
+                    # second run, immediately before the transport; the
+                    # transport runs it twice more on the exact body
+                    _final_check("SEND", request, None)
+                    ftoken = HX.FINAL_CHECK.set(_final_check)
                 attempt = proof_token = None
                 if intent.get("btc5m_first_check_ioc") is True:
                     attempt = HX.PreviewAttempt(self.transport, request)
@@ -9342,9 +10108,35 @@ class Btc5mExecutor:
                     mattempt = HX.PreviewAttempt(self.transport, request)
                     saved = dict(self._ledger["orders"][coid])
                     mtoken = HX.MAKER_PREVIEW.set(mattempt)
+                elif (attempt is None and _independent_class is not None
+                        and intent.get("post_only") is True):
+                    #: INDEPENDENT V1: the same one-use observation, and the
+                    #: mark that lets the transport bind a preview-route 4xx
+                    #: or its own cool-off refusal (nothing reached the
+                    #: order route). Booked below as a pre-send abort.
+                    mattempt = HX.PreviewAttempt(self.transport, request)
+                    mattempt.bind_refused_request = True
+                    saved = dict(self._ledger["orders"][coid])
+                    mtoken = HX.MAKER_PREVIEW.set(mattempt)
                 try:
                     return self.transport.submit(request), None
                 except Exception as exc:
+                    if ftoken is not None and "veto" not in _sent:
+                        #: THE TRANSPORT'S OWN FINAL GATE REFUSED (its pure
+                        #: rule set, another window's transport object, a
+                        #: missing check, an offline-only process): that
+                        #: exception type is raised ONLY by the gate, before
+                        #: the request it guards and before
+                        #: `order_post_attempted`. It is the same local
+                        #: veto as the executor's own -- a pre-send abort,
+                        #: never SUBMIT_UNCERTAIN. Anything else, and any
+                        #: refusal after an order POST was attempted, stays
+                        #: uncertain.
+                        from src import l5_pmus_transport as _PT
+                        if (type(exc) is _PT.FinalRefused and vars(
+                                self.transport).get(
+                                    "order_post_attempted") is not True):
+                            _sent["veto"] = exc
                     if attempt is not None and attempt.proved(exc):
                         _sent["preview_refused"] = exc
                         _sent["preview_row"] = saved
@@ -9353,6 +10145,8 @@ class Btc5mExecutor:
                         _sent["preview_row"] = saved
                     raise
                 finally:
+                    if ftoken is not None:
+                        HX.FINAL_CHECK.reset(ftoken)
                     if proof_token is not None:
                         HX.IOC_PREVIEW.reset(proof_token)
                     if mtoken is not None:
@@ -9410,17 +10204,20 @@ class Btc5mExecutor:
                         # booked exactly as before this rule existed
                         # (UNCERTAIN, counted as a send, lane halted) and is
                         # never retried.
-                        and sum(1 for r_ in self._ledger["orders"].values()
-                                if r_.get("market") == market and _confirmed_abort(r_)
-                                and r_["presend_abort"].get("why")
-                                == CYCLE_MAKER_PREVIEW_REFUSED) < CYCLE_MAKER_PREVIEW_ABORT_LIMIT):
+                        and (_independent_class is not None or sum(
+                            1 for r_ in self._ledger["orders"].values()
+                            if r_.get("market") == market and _confirmed_abort(r_)
+                            and r_["presend_abort"].get("why")
+                            == CYCLE_MAKER_PREVIEW_REFUSED) < CYCLE_MAKER_PREVIEW_ABORT_LIMIT)):
                     # A local abort, never a venue cancellation: the order
                     # POST was not attempted. The row is closed as a confirmed
                     # pre-send abort (bounded by WINDOW_ABORT_LIMIT per class)
                     # and is not one of the chronological sends. Any doubt
                     # falls through to UNCERTAIN below, counted as sent.
                     now_checked = self._now()
-                    fault = {"why": CYCLE_MAKER_PREVIEW_REFUSED,
+                    fault = {"why": (INDEPENDENT_PREVIEW_REFUSED
+                                     if _independent_class is not None
+                                     else CYCLE_MAKER_PREVIEW_REFUSED),
                              "refused_at_s": (str(now_checked.timestamp())
                                               if now_checked is not None else None)}
                     row.update(state=CANCELLED, presend_abort=fault)
@@ -10025,6 +10822,10 @@ class Btc5mExecutor:
             self._save_or_halt()                  # the disk may be back
         # 1. the venue's word on our orders, before anything is decided
         report["fills"].extend(self.poll()["fills"])
+        if independent_v1_on():
+            #: INDEPENDENT V1 ONLY: the deadlines, before any other branch
+            #: of this step can return
+            self._independent_deadline_sweep(market, now, report)
         self._step_book = book
         #: re-entry inputs belong to ONE step's planner call (set there only)
         self._cycle_reentry_ctx = None
@@ -10551,7 +11352,8 @@ class Btc5mExecutor:
                 self._if_quote = {"market": market, "prev": None,
                                   "need": True, "stable": {}}
             elif not raced and getattr(self, "_campaign_terminal", None) is None:
-                _q = self._inventory_first_quote(market, _if_book, self._ledger["orders"].values())
+                _q = self._inventory_first_quote(market, _if_book, self._ledger["orders"].values(),
+                                                 now=now)
                 _na = len(report.get("presend_aborted") or ())
                 try:
                     hold = False
@@ -10589,6 +11391,9 @@ class Btc5mExecutor:
                     _q["need"] = False
                 if len(report.get("presend_aborted") or ()) > _na:
                     _q["need"] = True                  # a pre-send abort
+                    if "obs" in _q:
+                        #: independent v1: the observation starts again
+                        _q["reset"] = True
             else:
                 self._if_quote = None
             if getattr(self, "_campaign_terminal", None) is not None:
@@ -10763,7 +11568,117 @@ class Btc5mExecutor:
         except Exception:                                      # noqa: BLE001
             return None
 
-    def _inventory_first_quote(self, market: str, book: Any, orders=()) -> Dict[str, Any]:
+    def _independent_quote(self, market: str, book: Any, orders=(),
+                           now: Optional[dt.datetime] = None,
+                           step: bool = True) -> Dict[str, Any]:
+        """INDEPENDENT V1 ONLY: the fresh AND stable quote every send needs
+        (INDEPENDENT_QUOTE_STABLE_S). In memory only: a new executor, another
+        market, a stale step (the caller drops the state), a pre-send abort
+        (`reset`) and a venue rejection (a change in the rows' rejection
+        count) all start the observation again, so the first quote after any
+        of them is never acted on. `need` is always set: no send, of any
+        kind, without `stable[side]`. An unreadable frame counter or clock is
+        never stable."""
+        from src import l5_btc5m_winwin_seed as WW
+        was = getattr(self, "_if_quote", None)
+        try:
+            rej = independent_reject_state(
+                {i: r for i, r in enumerate(orders)}, market)["events"]
+        except Exception:                                      # noqa: BLE001
+            rej = None
+        old: Mapping[str, Any] = {}
+        if (isinstance(was, dict) and was.get("market") == market
+                and not was.get("reset") and rej is not None
+                and was.get("rejections") == rej
+                and isinstance(was.get("obs"), dict)):
+            old = was["obs"]
+        frame = None
+        fr = book.get(INDEPENDENT_QUOTE_FRAME_KEY) if isinstance(book, Mapping) else None
+        if isinstance(fr, (tuple, list)) and fr:
+            frame = _dec(fr[0])
+            if frame is None or not frame.is_finite() or frame <= ZERO \
+                    or frame != frame.to_integral_value():
+                frame = None
+        at = _utc(now) if now is not None else self._now()
+        ts = at.timestamp() if at is not None else None
+        bids = {s_: WW.bid_of(s_, book) for s_ in C.SIDES}
+        down, up = presend_touch_tol()
+        obs: Dict[str, Any] = {}
+        stable: Dict[str, bool] = {}
+        for s_ in C.SIDES:
+            p1, o = bids[s_], old.get(s_)
+            if frame is None or ts is None or p1 is None:
+                obs[s_], stable[s_] = None, False
+                continue
+            if (isinstance(o, dict) and frame >= o["last_frame"] and ts >= o["last_t"]
+                    and -down <= (p1 - o["bid"]) / PRESEND_TICK <= up):
+                obs[s_] = dict(o, last_frame=frame, last_t=ts, last_bid=p1)
+            else:
+                obs[s_] = {"bid": p1, "frame": frame, "t": ts,
+                           "last_frame": frame, "last_t": ts, "last_bid": p1}
+            stable[s_] = independent_quote_obs_stable(obs[s_])
+        #: `step_stable`: the rule a resting complement was always re-priced
+        #: under (the STEP before this one also saw this side's bid here).
+        #: A re-price needs it AS WELL, so a bid that wobbles from step to
+        #: step still does not use the cover up.
+        last = (was.get("step_bids") if isinstance(was, dict)
+                and was.get("market") == market and old else None) or {}
+        if step:
+            step_stable = {s_: bool(
+                stable[s_] and last.get(s_) is not None and bids[s_] is not None
+                and -down <= (bids[s_] - last[s_]) / PRESEND_TICK <= up)
+                for s_ in C.SIDES}
+            step_bids = dict(bids)
+        else:
+            step_stable = dict.fromkeys(C.SIDES, False)
+            step_bids = last
+        quote = {"market": market, "prev": bids, "need": True, "stable": stable,
+                 "obs": obs, "rejections": rej, "step_stable": step_stable,
+                 "step_bids": step_bids}
+        self._if_quote = quote
+        return quote
+
+    def independent_observe(self, market: Any, quote: Any) -> bool:
+        """INDEPENDENT V1 ONLY: record one verified authenticated frame taken
+        BETWEEN two steps as an observation of the stable-quote rule. True
+        when it was recorded. Only a verified quote (`ok`), with a stream age
+        inside the existing freshness limit, of the market being traded is
+        recorded; anything else records nothing (and resets nothing). It
+        sends nothing, cancels nothing and reads no venue."""
+        try:
+            if (not independent_v1_on() or not isinstance(market, str)
+                    or not isinstance(quote, Mapping) or quote.get("ok") is not True
+                    or not self._ledger_ok):
+                return False
+            from src import l5_btc5m_winwin_seed as WW
+            from src import l5_live_safety as _SAFE
+            age = _dec(quote.get("stream_age_s"))
+            if age is None or not age.is_finite() or age < ZERO or age > min(
+                    _SAFE.AUTH_PRICING_MAX_STREAM_AGE_S, WW.wholepos_stale_s()):
+                return False
+            book = {"bid": quote.get("bid"), "ask": quote.get("ask"),
+                    INDEPENDENT_QUOTE_FRAME_KEY: (quote.get("book_updates"), None)}
+            if WW.bid_of(C.UP, book) is None:
+                return False
+            #: ONLY AFTER A STEP HAS OBSERVED THIS MARKET SINCE THE LAST
+            #: RESET. A new executor, a new market, a stale step, a pre-send
+            #: abort or a venue rejection leaves no such state, so the first
+            #: fresh STEP after any of them is never acted on.
+            was = getattr(self, "_if_quote", None)
+            if (not isinstance(was, dict) or was.get("market") != market
+                    or was.get("reset") or not isinstance(was.get("obs"), dict)
+                    or was.get("rejections") is None
+                    or was["rejections"] != independent_reject_state(
+                        self._ledger["orders"], market)["events"]):
+                return False
+            self._independent_quote(market, book, self._ledger["orders"].values(),
+                                    self._now(), step=False)
+            return True
+        except Exception:                                      # noqa: BLE001
+            return False
+
+    def _inventory_first_quote(self, market: str, book: Any, orders=(),
+                               now: Optional[dt.datetime] = None) -> Dict[str, Any]:
         """FRESH AND STABLE QUOTE (in memory: after a restart no side is
         stable on the first step. A durable first-check refusal requires
         two fresh observations again, even on a new executor).
@@ -10776,6 +11691,8 @@ class Btc5mExecutor:
         stable. A resting complement is re-priced only on a stable quote,
         `need` or not. No threshold of its own."""
         from src import l5_btc5m_winwin_seed as WW
+        if independent_v1_on():
+            return self._independent_quote(market, book, orders, now)
         was = getattr(self, "_if_quote", None)
         reset = not isinstance(was, dict) or was.get("market") != market
         # A stale step or executor restart erases the in-memory observation.
@@ -14595,7 +15512,7 @@ class Btc5mExecutor:
                     _ind_sent = cycle_window_counts(
                         self._ledger["orders"], market)["sent"]
                     _ind_kw["risk_sends_left"] = max(0, (
-                        inventory_first_window_cap(os.environ) or 0) - _ind_sent)
+                        independent_window_cap(os.environ) or 0) - _ind_sent)
                     if _if_rest is not None:
                         _fq0 = _dec(mine[0][1].get("filled_qty")) or ZERO
                         if _fq0 > ZERO:
@@ -14609,6 +15526,10 @@ class Btc5mExecutor:
                                 else (_fq0, None))
                     _ind_hold = independent_new_risk_hold(
                         self._ledger["orders"], market)
+                    if _ind_hold is None:
+                        #: a venue rejection run holds NEW risk the same way
+                        _ind_hold = independent_reject_hold(
+                            self._ledger["orders"], market, CYCLE_RISK, now)
                     #: the planner is TOLD about the hold, so it forms no
                     #: risk-adding candidate and a resting cover is not given
                     #: up for an add this step would then withhold
@@ -14644,7 +15565,7 @@ class Btc5mExecutor:
                     ptr["why"] = _ind_hold
                 if cfg.get("independent_v1") and prop is not None:
                     sent = cycle_window_counts(self._ledger["orders"], market)["sent"]
-                    budget = inventory_first_window_cap(os.environ) or 0
+                    budget = independent_window_cap(os.environ) or 0
                     ptr["sent"] = sent
                     # Preserve one late opportunity. An already valid resting
                     # order needs no new send. Covers cannot open a new gap.
@@ -14693,7 +15614,20 @@ class Btc5mExecutor:
                         prop = None
                     else:
                         prop = dict(prop, qty=_q)
+        _ret_on = True
+        if (prop is not None and st_.get("ok") and isinstance(cfg, dict)
+                and cfg.get(WW.RETAIN_FROM_KEY) is not None):
+            #: RETENTION ACTIVATION (research variant only; the key is
+            #: absent otherwise and this is skipped): the SAME test the
+            #: planner applies (`IF._state`), on the same greatest locked
+            #: floor, so the two sites agree at every step.
+            _ret_on = WW.retention_active(cfg, max(
+                ZERO, min(WW.payoffs(st_["qty"], st_["cost"]).values()),
+                WW.high_water(st_["fills"]) or ZERO,
+                st_.get("ww_observed_peak", ZERO)))
+            tr["retention_active"] = _ret_on
         if (prop is not None and st_.get("ok") and cfg != WW.INVALID
+                and _ret_on
                 and WW.reserve_breach(qty=st_["qty"], cost=st_["cost"],
                                       pending=st_["pending"],
                                       fills=st_["fills"], cfg=cfg)):
@@ -14768,12 +15702,20 @@ class Btc5mExecutor:
                               if o_.get("market") == market
                               and o_.get("klass") == "COMPLETE")
                     _cap_n = inventory_first_window_cap(os.environ) or 0
+                    if isinstance(cfg, dict) and cfg.get("independent_v1"):
+                        #: a research cap raises the count of risk-adding
+                        #: sends only: downward complement re-prices keep
+                        #: the mode's own 4
+                        _cap_n = min(independent_window_cap(os.environ) or 0,
+                                     INVENTORY_FIRST_MAX_WINDOW_ORDERS)
                     _d = (prop["price"] - _rp
                           if prop is not None
                           and r.get("side") == prop["side"] else ZERO)
                     _band = D("0.01") * (_kv or 0)
-                    _stb = bool(((getattr(self, "_if_quote", None) or {})
-                                 .get("stable") or {}).get(r.get("side")))
+                    _iq0 = getattr(self, "_if_quote", None) or {}
+                    _stb = bool((_iq0.get(
+                        "step_stable" if "step_stable" in _iq0 else "stable")
+                        or {}).get(r.get("side")))
                     #: UP: necessary risk reduction, no count. DOWN: only
                     #: cheaper for us, bounded by the count
                     _go = _stb and (_d > _band
@@ -14807,6 +15749,24 @@ class Btc5mExecutor:
                     "wanted_px": str(prop["price"]), "min_ticks": _mt}
                 return
             if r.get("cancel_requested"):
+                if isinstance(cfg, dict) and cfg.get("independent_v1"):
+                    #: INDEPENDENT V1 ONLY. A cancel this step loop asked for
+                    #: and the venue has not confirmed is asked for AGAIN on
+                    #: every later step, by the same exact id (`_cancel`
+                    #: re-sends at once after a transport error, otherwise
+                    #: no sooner than CANCEL_RESEND_S, and always re-reads
+                    #: the order). Before, the row was skipped until the
+                    #: close at 270 s: one failed cancel at 240 s left a
+                    #: risk-adding order resting through the late phase.
+                    #: Only ever a cancel of our own order; nothing is sent.
+                    res = self._cancel(coid, now, report["fills"])
+                    if res.get("refused"):
+                        report["refused"].append(
+                            {"order": {"op": "CANCEL", "id": coid},
+                             "reason": res["refused"]})
+                    elif res.get("sent") or res.get("terminal"):
+                        report["cancelled"].append(res)
+                    tr["cancel_again"] = coid
                 _sc["ok"] = False
                 continue
             res = self._cancel(coid, now, report["fills"])
@@ -14840,6 +15800,15 @@ class Btc5mExecutor:
                     tr["why"] = "QUOTE_NOT_STABLE"
                     return
                 _iq["need"] = False
+            if isinstance(cfg, dict) and cfg.get("independent_v1"):
+                #: REJECTION BACKOFF (independent v1 only), from the rows
+                _rh = independent_reject_hold(
+                    self._ledger["orders"], market,
+                    CYCLE_REDUCE if self._independent_reducing(
+                        market, prop["side"], prop["qty"]) else CYCLE_RISK, now)
+                if _rh is not None:
+                    tr["why"] = _rh
+                    return
         op = {"op": "PLACE", "side": prop["side"], "price": prop["price"],
               "qty": prop["qty"], "post_only": True, "intent": "BUY",
               "reason": WW.REASON, "slot": 8}
@@ -18478,6 +19447,26 @@ class Btc5mExecutor:
                     report["filled"].append(res)
                 else:
                     report["cancelled"].append(res)
+            if independent_v1_on():
+                #: INDEPENDENT V1 ONLY: an order this close could not read
+                #: ended is FLAGGED on its durable row and stays tracked
+                _left = {x.get("id") for x in
+                         report["still_open"] + report["unresolved"]}
+                for coid in _left:
+                    row = self._ledger["orders"].get(coid)
+                    if row is not None and row.get("state") in OPEN:
+                        row["cancel_unresolved"] = {
+                            "since": row.get("cancel_first_at"),
+                            "attempts": row.get("cancel_attempts") or 0,
+                            "last_venue_state": row.get("venue_state")}
+                report["independent"] = {
+                    "flag": "UNRESOLVED" if _left else None,
+                    "unresolved": [dict(self._ledger["orders"][c]["cancel_unresolved"],
+                                        venue_order_id=self._ledger["orders"][c].get(
+                                            "venue_order_id"))
+                                   for c in sorted(_left)
+                                   if "cancel_unresolved" in self._ledger["orders"].get(c, {})],
+                    "deadline": self.independent_deadline_record(market)}
             self._refresh_halt()
             self._save_or_halt()
             report["inventory"] = self.inventory(market)

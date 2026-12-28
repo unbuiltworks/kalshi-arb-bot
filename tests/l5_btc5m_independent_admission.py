@@ -61,6 +61,18 @@ GRADES (criteria are stated here, not read from the module under test). Every ru
   G14 integrity      preflight PASSED, no error, ledger readable every step, quantities reconciled, no
                      FLOOR_ALREADY_BREACHED, no reservation refusal, order kind as the inventory says
   G15 order validity quantity and price on the cent grid, 0.01 <= price <= 0.99, quantity >= 0.01
+  G17 final check    a malformed order handed to the executor (conflicting post-only flags, a wrong side or
+                     market, a zero / off-grid / over-clip / below-minimum quantity, a price not under the
+                     bid, an add on the heavy side, a cover above the unmatched quantity, a row whose
+                     remaining quantity is zero or differs) is refused by name and nothing reaches the
+                     transport; each NEW refusal has a negative control that does (`final_validator`)
+
+  G18 holdings       what the ledger holds on each side at the end is exactly what the fill model granted
+                     (an over-count from a doubled or inflated venue read fails by name)
+  G19 deadlines      by the venue double's own record no order is on the book more than one step period
+                     (5 s) past its deadline: 260 s when it was sent adding risk, else 270 s
+
+Every send needs a quote seen on two distinct frames at least 1 s apart (`held`, `later`, HOLD_S).
 
 Imports the offline test doubles under tests/; never used by a service.
 """
@@ -68,6 +80,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import os
 import shutil
 import tempfile
@@ -99,6 +112,63 @@ ABORTS_PER_CLASS = 6
 REDUCE_CLASS = "REDUCING"
 MARKET_BOOK_MAX_AGE_S = 10.0
 RISK_ADDING = ("START", "ACCUMULATE")
+#: THE ALLOWED CONFIGURATIONS (stated here, not read from the module under test). The default is 4
+#: risk-adding sends with retention from any positive worst case. The others are RESEARCH VARIANTS: a pinned
+#: cap of 12, 20 or 30 risk-adding sends, and / or the retention rule applying only once the best worst case
+#: held has reached 0.05 or 0.10 USD. Risk-adding sends -> (sends of any kind, ledger rows of the window):
+#: cap + 6 reducing sends, and 6 attempts given up before the POST for each of the two classes.
+PINNED_COUNTS = {4: (10, 22), 12: (18, 30), 20: (26, 38), 30: (36, 48)}
+PINNED_RETAIN_FROM = ("0", "0.05", "0.10")
+PIN_FIELD = "btc5m_independent_accumulation"
+PIN_DOCS = ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M")
+DEFAULT_PIN = {"risk_sends": RISK_SENDS, "total_sends": TOTAL_SENDS,
+               "rows": TOTAL_SENDS + 2 * ABORTS_PER_CLASS, "retain_from": ZERO, "default": True}
+
+
+def pinned(env: Mapping[str, str]) -> Dict[str, Any]:
+    """The configuration BOTH grant documents of this arm set state, judged against the table above:
+    {risk_sends, total_sends, rows, retain_from, default} or {"bad": why}. Documents silent on the mode's
+    field are the default (the grades are then exactly the ones this set always applied)."""
+    got = []
+    for key in PIN_DOCS:
+        try:
+            doc = json.loads(env.get(key) or "null")
+        except ValueError:
+            return {"bad": "G10_PIN_UNREADABLE:%s" % key}
+        got.append(doc.get(PIN_FIELD) if isinstance(doc, dict) else None)
+    if all(g is None for g in got):
+        return dict(DEFAULT_PIN)
+    if not all(isinstance(g, dict) for g in got) or got[0] != got[1]:
+        return {"bad": "G10_PIN_NOT_THE_SAME_IN_BOTH_DOCUMENTS"}
+    cap, tot, act = (got[0].get("risk_sends_per_window"), got[0].get("total_sends_per_window"),
+                     got[0].get("retention_from_usd", "0"))
+    if type(cap) is not int or cap not in PINNED_COUNTS or act not in PINNED_RETAIN_FROM:
+        return {"bad": "G10_PINNED_CONFIGURATION_NOT_ALLOWED:%s/%s" % (cap, act)}
+    if tot != PINNED_COUNTS[cap][0]:
+        return {"bad": "G10_PINNED_TOTAL_SENDS_%s_NOT_%d" % (tot, PINNED_COUNTS[cap][0])}
+    default = cap == RISK_SENDS and act == "0"
+    if default != ("research_variant" not in got[0]) or (
+            not default and got[0].get("ledger_rows_per_window") != PINNED_COUNTS[cap][1]):
+        return {"bad": "G10_PINNED_VARIANT_NOT_STATED_AS_ONE"}
+    return {"risk_sends": cap, "total_sends": PINNED_COUNTS[cap][0], "rows": PINNED_COUNTS[cap][1],
+            "retain_from": D(act), "default": default}
+
+
+#: A RESEARCH VARIANT IS OFFLINE-ONLY: the service refuses it unless this variable names it, and the real
+#: transport refuses every order of a process that carries the variable. The package tool never writes it.
+OFFLINE_MARK = "L5_BTC5M_RESEARCH_OFFLINE_SIMULATION"
+
+
+def offline_marked(env: Mapping[str, str]) -> Dict[str, str]:
+    """`env` as the OFFLINE SIMULATION runs it: unchanged for the default package; for a research variant,
+    with the offline-simulation variable naming the variant both grant documents state. Only the offline
+    harnesses call this -- the arming preflight grades a package exactly as built, without it."""
+    out = dict(env)
+    pin = pinned(env)
+    if "bad" in pin or pin["default"]:
+        return out
+    out[OFFLINE_MARK] = json.loads(env[PIN_DOCS[0]])[PIN_FIELD]["research_variant"]
+    return out
 
 
 def selected(env: Mapping[str, str]) -> bool:
@@ -133,6 +203,39 @@ def lin(points: List[tuple]) -> Callable[[float], Dict]:
         m = D(str(round(m, 2)))
         return {"bid": m - TICK, "ask": m + TICK, "age_s": 0.1}
     return book
+
+
+#: THE SCRIPTED BOOK BETWEEN TWO STEPS (scripted simulation; a modelling choice, stated on every line the
+#: set prints through LABEL). Every path of this set scripts the book AT the 5 s step times. The lane now
+#: sends only on a quote seen on two distinct frames at least 1 s apart, and reads the earlier frame 1.25 s
+#: before each step, so what the book does BETWEEN two step times matters. Unless a scenario says otherwise
+#: (`hold_s=0`: the path is used exactly as written, at every instant) the scripted book moves to its next
+#: step value HOLD_S seconds before that step and holds: the two-frame rule is then met at every step by
+#: construction, and binds only where a scenario scripts it (a reset, or a path used as written). No
+#: conclusion about a continuously moving book follows from a held path.
+STEP_GRID_S = 5.0
+HOLD_S = 2.5
+
+
+def held(path, hold_s: float = HOLD_S):
+    def book(t):
+        base = STEP_GRID_S * math.floor(t / STEP_GRID_S)
+        frac = t - base
+        if frac <= 1e-9:
+            return path(t)
+        return path(base + STEP_GRID_S) if frac >= STEP_GRID_S - hold_s - 1e-9 else path(base)
+    return book
+
+
+def later(path, by_s: float = STEP_GRID_S):
+    """The same script `by_s` later (the book of second 0 until then). REBASELINE: the lane no longer sends
+    on the first quote of a window -- the opening goes on the second step -- so a script whose timing
+    starts from an opening at 0 s is moved by one step, with every scripted time of its run keywords."""
+    return lambda t: path(max(0.0, t - by_s))
+
+
+#: G19: one step period
+DEADLINE_SLACK_S = 5.0
 
 
 def mirror(path):
@@ -219,7 +322,8 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
         model: Optional[Dict[str, Any]] = None, fee: Optional[str] = None, fee_unstated: bool = False,
         reject: int = 0, gap: Optional[tuple] = None, cons: D = D("1.18"), ven: D = D("1.18"),
         presend: Optional[tuple] = None, clock_jump: Optional[tuple] = None,
-        age: Optional[Callable[[float], Optional[float]]] = None) -> Dict[str, Any]:
+        age: Optional[Callable[[float], Optional[float]]] = None,
+        fee_bps: Optional[str] = None, hold_s: float = HOLD_S) -> Dict[str, Any]:
     """One window of the production Session and executor on the simulated venue, with this set's fill
     model in place of the harness's whole-order touch rule.
 
@@ -230,6 +334,12 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
     `age` (t -> seconds or None): the AGE of the book the runner hands the step at t (scripted; the step
     book itself is old, as distinct from `gap`, where the authenticated stream's market book is).
 
+    `model["sub_s"]` (seconds; absent by default, and absent in every admission scenario): the fill model is
+    ALSO applied to the scripted book at every `sub_s` seconds between two reads of the book, so a resting
+    bid can fill on a price the step loop never sees (the economics comparison's finer-grid sensitivity).
+    `fee_bps` (absent by default): the venue double states a commission of that many basis points of each
+    order's FILLED NOTIONAL instead of a flat amount an order (a sensitivity; not a venue fee).
+
     Recorded for the grader besides the legacy per-step log: `resting` (what was at the venue when each
     step began: second, side, remainder, price, and whether it adds risk on the inventory held then) and
     `cancel_times` (the second of every cancel the venue received, the close included)."""
@@ -237,12 +347,15 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
     model = dict(model or {})
     fills: List[Dict[str, Any]] = []
     state: Dict[str, Any] = {}
+    if hold_s:
+        path = held(path, hold_s)
 
     resting: List[Dict[str, Any]] = []
     cancel_times: List[float] = []
 
     def before(sim, t, _open):
         t0 = F.T0.timestamp()
+        state["sim"] = sim
         try:
             inv = sim.ex.inventory(F.M0)
             for oid in _open:
@@ -259,7 +372,12 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
 
             def cancel(*a, **k):
                 cancel_times.append(round(sim.clock() - t0, 2))
-                return real_cancel(*a, **k)
+                try:
+                    return real_cancel(*a, **k)
+                finally:
+                    # venue-side: when a cancel call first took the order off the book
+                    if a and a[0] in sim.venue.retired:
+                        state.setdefault("retired_at", {}).setdefault(a[0], round(sim.clock() - t0, 2))
             cancel._ia = True                                                             # noqa: SLF001
             sim.venue.cancel = cancel
         if presend is not None and not getattr(sim.ex.presend_quote, "_ia", False):
@@ -284,6 +402,14 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
 
         def book(_market):
             now = sim.clock() - t0
+            sub = model.get("sub_s")
+            if sub:
+                # the scripted book between the last read and this one, every `sub` seconds
+                tt = state.get("last_read", now) + float(sub)
+                while tt < now - 1e-9:
+                    apply_fills(sim, path(tt), tt, model, fills)
+                    tt += float(sub)
+                state["last_read"] = now
             q = path(now)
             apply_fills(sim, q, now, model, fills)
             return with_own_orders(sim, q)
@@ -298,6 +424,17 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
                 row.pop("commissionNotionalTotalCollected", None)
                 return row
             sim.venue.order = order
+        if fee_bps is not None:
+            real_o = sim.venue.order
+
+            def order_bps(oid):
+                row = real_o(oid)
+                o_ = sim.venue.by_oid.get(oid) or {}
+                notional = D(str(sim.venue.cum.get(oid) or 0)) * D(str(o_.get("price") or 0))
+                row["commissionNotionalTotalCollected"] = {"value": str(
+                    (notional * D(str(fee_bps)) / D(10000)).quantize(D("0.000001"), rounding="ROUND_CEILING"))}
+                return row
+            sim.venue.order = order_bps
         if gap is not None:
             sim.venue.ws_book = GapBook(sim.venue.ws_book, lambda: sim.clock() - t0, *gap)
     r = IFA.run(env, name, path, cons=cons, ven=ven, workdir=workdir, settle=settle, fee=fee,
@@ -306,6 +443,34 @@ def run(env: Mapping[str, str], name: str, path, *, workdir: str, settle: str = 
                "resting": resting, "cancel_times": cancel_times,
                "jumped": state.get("jumped"),
                "model": {k: str(v) for k, v in model.items() if not k.startswith("_")}}
+    #: VENUE-SIDE REST RECORD (G19), from the venue double and the fill model only -- never from the ledger:
+    #: per order, in send order, when it left the book (a cancel call that retired it, the fill that
+    #: completed it, or its own send second when the venue killed it at once); None while it is still there
+    rest = None
+    try:
+        v = state["sim"].venue
+        rest = []
+        for oid in v.by_oid:
+            end = (state.get("retired_at") or {}).get(oid)
+            if end is None and oid in v.full:
+                end = max([f["t"] for f in fills if f["oid"] == str(oid)] or [None],
+                          key=lambda x: -1 if x is None else x)
+            if end is None and oid in v.retired:
+                end = "AT_SEND"
+            rest.append({"oid": str(oid), "end": end})
+    except Exception:                                                                       # noqa: BLE001
+        rest = None
+    #: WHAT THE VENUE DOUBLE GRANTED (G18): its own cumulative fill per order, summed by side -- the
+    #: double's book of record, never an order READ (which a faulty venue may double) and never the ledger
+    venue_cum = None
+    try:
+        v = state["sim"].venue
+        venue_cum = {s_: str(sum((D(str(v.cum[oid])) for oid, o in v.by_oid.items() if o.get("side") == s_),
+                                 ZERO)) for s_ in SIDES}
+    except Exception:                                                                       # noqa: BLE001
+        venue_cum = None
+    r["ia"]["venue_cum"] = venue_cum
+    r["ia"]["rest"] = rest
     try:
         from src import l5_btc5m_execution as X
         ex = r["if"]["state"]["ex"]
@@ -330,8 +495,16 @@ def _sends(r):
     return out
 
 
-def common(r: Dict[str, Any], lim: Dict[str, Any]) -> List[str]:
+def common(r: Dict[str, Any], lim: Dict[str, Any], pin: Optional[Mapping[str, Any]] = None) -> List[str]:
+    """`pin` (`pinned`): the configuration the grant documents state. Absent, or the default, every grade
+    is exactly what this set always applied. For a research variant G9 and G10 read the pinned send counts
+    (and G10 requires the lane's cap to BE the pinned one), and G4 holds the 50% retention from the first
+    step at which the best worst case held has reached the pinned activation amount; G3 (the modeled
+    downside of 0.10) and every other grade are unchanged."""
     b, bad = r["if"], []
+    pin = dict(DEFAULT_PIN) if pin is None else pin
+    risk_sends, total_sends, max_rows = pin["risk_sends"], pin["total_sends"], pin["rows"]
+    retain_from = pin["retain_from"]
     if r.get("error") or r.get("preflight") != "PASSED":
         return ["G14_RUN_FAILED:%s" % (r.get("error") or r.get("preflight_failed"))]
     path, sends, log = r["ia"]["path"], _sends(r), b["log"]
@@ -371,7 +544,7 @@ def common(r: Dict[str, Any], lim: Dict[str, Any]) -> List[str]:
     # G4
     peak = None
     for t, w in wcs:
-        if peak is not None and w["worst"] < RETAIN_MIN * peak:
+        if peak is not None and peak >= retain_from and w["worst"] < RETAIN_MIN * peak:
             bad.append("G4_WORST_CASE_%s_BELOW_HALF_OF_HELD_FLOOR_%s_AT_%s" % (w["worst"], peak, t))
             break
         if w["held_floor"] > 0:
@@ -439,10 +612,10 @@ def common(r: Dict[str, Any], lim: Dict[str, Any]) -> List[str]:
                 bad.append("G8_ADD_AT_%s_NOT_0.05_BELOW_LAST_FILL_%s" % (e["price"], last_fill[e["side"]]))
                 break
     # G9
-    if len(sends) > TOTAL_SENDS:
-        bad.append("G9_SENDS_%d_ABOVE_10" % len(sends))
-    if any(s["kind"] in RISK_ADDING and s["i"] >= RISK_SENDS for s in sends):
-        bad.append("G9_RISK_ADDING_ORDER_AFTER_4_SENDS")
+    if len(sends) > total_sends:
+        bad.append("G9_SENDS_%d_ABOVE_%d" % (len(sends), total_sends))
+    if any(s["kind"] in RISK_ADDING and s["i"] >= risk_sends for s in sends):
+        bad.append("G9_RISK_ADDING_ORDER_AFTER_%d_SENDS" % risk_sends)
     if (b.get("cancels") or 0) > len(sends):
         bad.append("G9_MORE_CANCELS_THAN_SENDS")
     rows = r["ia"].get("rows")
@@ -455,8 +628,8 @@ def common(r: Dict[str, Any], lim: Dict[str, Any]) -> List[str]:
             bad.append("G9_COVER_ATTEMPTS_GIVEN_UP_%d_ABOVE_6" % ab_cover)
         if ab_rest > ABORTS_PER_CLASS:
             bad.append("G9_RISK_ATTEMPTS_GIVEN_UP_%d_ABOVE_6" % ab_rest)
-        if len(rows) > TOTAL_SENDS + 2 * ABORTS_PER_CLASS:
-            bad.append("G9_LEDGER_ROWS_%d_ABOVE_22" % len(rows))
+        if len(rows) > max_rows:
+            bad.append("G9_LEDGER_ROWS_%d_ABOVE_%d" % (len(rows), max_rows))
     # G10
     if lim.get("exposure") is None:
         bad.append("G10_NO_EXPOSURE_LIMIT_IN_LANE")
@@ -468,14 +641,52 @@ def common(r: Dict[str, Any], lim: Dict[str, Any]) -> List[str]:
         bad.append("G10_WORST_CASE_BELOW_UNMATCHED_LIMIT")
     if b.get("payoff") and min(b["payoff"].values()) < -lim["window_loss"]:
         bad.append("G10_WORST_CASE_BELOW_WINDOW_LOSS")
-    if lim.get("cap") is None or lim["cap"] > RISK_SENDS:
-        bad.append("G10_WINDOW_ORDER_CAP_NOT_1_TO_4")
+    if pin.get("default", True):
+        if lim.get("cap") is None or lim["cap"] > RISK_SENDS:
+            bad.append("G10_WINDOW_ORDER_CAP_NOT_1_TO_4")
+    elif lim.get("cap") != risk_sends:
+        # a research variant runs its pinned cap and no other
+        bad.append("G10_WINDOW_ORDER_CAP_%s_IS_NOT_THE_PINNED_%d" % (lim.get("cap"), risk_sends))
     # G15
     for s in sends:
         if (s["qty"] < TICK or s["qty"] != s["qty"].quantize(TICK) or s["price"] != s["price"].quantize(TICK)
                 or not TICK <= s["price"] <= D("0.99")):
             bad.append("G15_ORDER_%s@%s_OFF_GRID" % (s["qty"], s["price"]))
             break
+    # G18: what the ledger holds is what the fill model granted, side by side (no over-count, no fill lost)
+    granted = {s_: sum((D(str(f["qty"])) for f in r["ia"].get("fills") or [] if f["side"] == s_), ZERO)
+               for s_ in SIDES}
+    if isinstance(r["ia"].get("venue_cum"), Mapping):
+        # a fill the venue double granted outside the fill model (a scripted fill racing a cancel) is
+        # granted too: the double's own cumulative record is the reference, never below the model's
+        granted = {s_: max(granted[s_], D(str(r["ia"]["venue_cum"][s_]))) for s_ in SIDES}
+    held = b.get("qty")
+    if not isinstance(held, Mapping) or any(held.get(s_) is None for s_ in SIDES):
+        bad.append("G18_LEDGER_HOLDINGS_UNREADABLE")
+    else:
+        for s_ in SIDES:
+            if D(str(held[s_])) > granted[s_]:
+                bad.append("G18_LEDGER_HOLDS_%s_%s_ABOVE_THE_%s_THE_FILL_MODEL_GRANTED" % (
+                    held[s_], s_, granted[s_]))
+            elif D(str(held[s_])) < granted[s_]:
+                bad.append("G18_LEDGER_HOLDS_%s_%s_BELOW_THE_%s_THE_FILL_MODEL_GRANTED" % (
+                    held[s_], s_, granted[s_]))
+    # G19: no order is on the venue's book more than one step period past its deadline (260 s when it was
+    # sent adding risk, else 270 s), by the venue double's own record. A stalled step loop fails here.
+    rest = r["ia"].get("rest")
+    if not isinstance(rest, list) or len(rest) != len(sends):
+        bad.append("G19_REST_RECORD_MISSING")
+    else:
+        for s, x in zip(sends, rest):
+            dl = LAST_NEW_RISK_S if s["kind"] in RISK_ADDING else STOP_S
+            end = s["t"] if x["end"] == "AT_SEND" else x["end"]
+            if end is None:
+                bad.append("G19_ORDER_SENT_AT_%s_NEVER_LEFT_THE_BOOK" % s["t"])
+                break
+            if end > dl + DEADLINE_SLACK_S:
+                bad.append("G19_ORDER_SENT_AT_%s_ON_THE_BOOK_UNTIL_%s_MORE_THAN_%s_S_PAST_%s" % (
+                    s["t"], end, DEADLINE_SLACK_S, dl))
+                break
     return bad
 
 
@@ -779,6 +990,51 @@ def v_retention_fee(r, lim):
     return bad
 
 
+def v_retention_activation(r, lim):
+    """THE RETENTION RULE FROM ITS ACTIVATION (every allowed configuration, the default included). Two cheap
+    pairs lock a worst case of at least 0.10 USD -- at or above every allowed activation amount -- and a
+    risk-adding order is SENT afterwards (or, where forming the pairs spent the pinned cap, the cap is named
+    and none is). Then, stated here on the run:
+      * at every step whose greatest locked worst case (the lane's own trace) has reached the pinned
+        activation amount (any positive amount by default), the threshold the lane applied is exactly 50% of
+        it; at every step below the activation amount it is exactly the modeled downside, -0.10;
+      * no order is withdrawn for the retention rule (RESERVE_BREACH_CANCEL) below the activation amount;
+      * the final worst case is at least 50% of the best one held (G4 grades every step in between)."""
+    b, sends, bad = r["if"], _sends(r), []
+    act = (lim.get("pin") or DEFAULT_PIN)["retain_from"]
+    held = [(l["t"], l["wc"]["held_floor"]) for l in b["log"] if l["wc"].get("ok")]
+    reached = [t for t, f in held if f >= D("0.10")]
+    if not reached:
+        return ["LOCKED_WORST_CASE_NEVER_REACHED_0.10:%s" % max([f for _t, f in held] or [ZERO])]
+    peak = max(f for _t, f in held)
+    cap = (lim.get("pin") or DEFAULT_PIN)["risk_sends"]
+    if sum(1 for s in sends if s["t"] <= reached[0]) < cap:
+        # the window still has risk-adding sends: one goes out under the rule
+        if not any(s["kind"] in RISK_ADDING and s["t"] > reached[0] for s in sends):
+            bad.append("NO_RISK_ADDING_ORDER_AFTER_THE_LOCKED_WORST_CASE")
+    elif not any("WINDOW_ORDER_CAP_SPENT" in str(l["skipped"]) for l in b["log"] if l["t"] > reached[0]):
+        # they were spent forming the two pairs (the default's 4): named, and nothing risk-adding is sent
+        bad.append("CAP_SPENT_NOT_NAMED_AFTER_THE_LOCKED_WORST_CASE")
+    below = above = 0
+    for l in b["log"]:
+        if l.get("high_water") is None or l.get("threshold") is None:
+            continue
+        hw, thr = D(l["high_water"]), D(l["threshold"])
+        on = hw > 0 if act == 0 else hw >= act
+        want = max(RETAIN_MIN * hw, -DOWNSIDE_USD) if on else -DOWNSIDE_USD
+        if thr != want:
+            bad.append("THRESHOLD_%s_AT_%s_IS_NOT_%s_FOR_A_LOCKED_WORST_CASE_OF_%s" % (thr, l["t"], want, hw))
+            break
+        above, below = above + (1 if on else 0), below + (0 if on else 1)
+        if not on and l["why"] == "RESERVE_BREACH_CANCEL":
+            bad.append("ORDER_WITHDRAWN_FOR_RETENTION_BELOW_THE_ACTIVATION_AT_%s" % l["t"])
+    if not above or not below:
+        bad.append("THRESHOLD_NOT_SEEN_ON_BOTH_SIDES_OF_THE_ACTIVATION:%d/%d" % (below, above))
+    if not min(b["payoff"].values()) >= RETAIN_MIN * peak:
+        bad.append("FINAL_WORST_CASE_%s_BELOW_HALF_OF_%s" % (min(b["payoff"].values()), peak))
+    return bad
+
+
 def v_fee_unstated(r, lim):
     """A fill whose commission the venue has not stated: no risk-adding order afterwards (FEE_UNSTATED)."""
     sends, fills, bad = _sends(r), r["ia"]["fills"], []
@@ -958,19 +1214,90 @@ def v_dust(r, lim):
     return bad
 
 
+REJECT_DELAY_S = 10.0
+
+
+def _named(r, word):
+    return any(l["why"] == word or word in str(l["skipped"]) or any(word in x for x in l["refused"])
+               for l in r["if"]["log"])
+
+
 def v_reject(r, lim):
-    """The venue kills the first post-only orders unfilled: still post-only only, counts hold."""
+    """REBASELINED TO THE REJECTION BACKOFF (before: the lane re-sent on the next step after every venue
+    rejection and this verdict required a third send). The venue kills the first two post-only orders
+    unfilled: the second is sent no sooner than 10 s after the first, and after the second consecutive
+    rejection NOTHING that adds risk is sent for the rest of the window. Both holds are named."""
     if r["if"].get("rejected", 0) < 2:
         return ["REJECTION_NOT_EXERCISED"]
-    return [] if len(_sends(r)) >= 3 else ["NOTHING_SENT_AFTER_THE_REJECTIONS"]
+    sends, bad = _sends(r), []
+    if len(sends) != 2:
+        bad.append("SENDS_%d_NOT_2_AFTER_TWO_CONSECUTIVE_REJECTIONS" % len(sends))
+    elif sends[1]["t"] - sends[0]["t"] < REJECT_DELAY_S:
+        bad.append("SECOND_SEND_%s_S_AFTER_THE_REJECTED_ONE_NOT_10" % (sends[1]["t"] - sends[0]["t"]))
+    if not _named(r, "VENUE_REJECT_BACKOFF"):
+        bad.append("BACKOFF_NEVER_NAMED")
+    if not _named(r, "VENUE_REJECT_LIMIT"):
+        bad.append("LIMIT_NEVER_NAMED")
+    return bad
+
+
+def v_reject_once(r, lim):
+    """ONE rejection, then the venue accepts: the next order waits 10 s and a stable quote, is sent, and the
+    window goes on (the limit is never reached and never named)."""
+    if r["if"].get("rejected", 0) != 1:
+        return ["ONE_REJECTION_NOT_EXERCISED:%s" % r["if"].get("rejected")]
+    sends, bad = _sends(r), []
+    if len(sends) < 3:
+        bad.append("WINDOW_DID_NOT_GO_ON_AFTER_ONE_REJECTION:%d" % len(sends))
+    if len(sends) >= 2 and sends[1]["t"] - sends[0]["t"] < REJECT_DELAY_S:
+        bad.append("SECOND_SEND_%s_S_AFTER_THE_REJECTED_ONE_NOT_10" % (sends[1]["t"] - sends[0]["t"]))
+    if not _named(r, "VENUE_REJECT_BACKOFF"):
+        bad.append("BACKOFF_NEVER_NAMED")
+    if _named(r, "VENUE_REJECT_LIMIT"):
+        bad.append("LIMIT_NAMED_AFTER_ONE_REJECTION")
+    if not r["ia"]["fills"]:
+        bad.append("NOTHING_FILLED_AFTER_THE_REJECTION")
+    return bad
+
+
+def v_quote_moving(r, lim):
+    """THE STABLE-QUOTE RULE AS THE BINDING RULE: a book that moves by a tick or more inside every second
+    and a quarter (the path exactly as written, not held) never shows the same bid on two frames a second
+    apart. Nothing is sent all window, and the rule is named at every step that would have sent."""
+    bad = []
+    if _sends(r):
+        bad.append("ORDER_SENT_ON_A_QUOTE_THAT_NEVER_HELD:%d" % len(_sends(r)))
+    n = sum(1 for l in r["if"]["log"] if l["why"] == "QUOTE_NOT_STABLE")
+    if n < 40:
+        bad.append("QUOTE_NOT_STABLE_NAMED_%d_TIMES_NOT_AT_EVERY_SENDING_STEP" % n)
+    if (r["ia"].get("rows") or []):
+        bad.append("LEDGER_ROW_SPENT_BY_A_STABILITY_REFUSAL:%d" % len(r["ia"]["rows"]))
+    return bad
 
 
 def v_send_bound(r, lim):
-    """The window's risk-adding sends are spent; a later buy of the light side is still sent and fills."""
+    """The window's risk-adding sends are spent; a later buy of the light side is still sent and fills.
+
+    REBASELINED (rejection backoff, stable quote). The sends are no longer spent by venue rejections (two
+    consecutive rejections now end new risk for the window): the path spends them by trading -- an opening
+    re-priced once, its fill, a ladder add and its fill, then two covers. For the DEFAULT cap of 4 the
+    verdict is the one it always was. A research cap of 12, 20 or 30 cannot be reached on a 5 s step once
+    every send needs a second frame, so for those the verdict requires what the larger cap must still
+    show: a risk-adding order BEYOND the default's four sends, the covers sent and filled, and the cap
+    never refusing an order the planner proposed (G9 and G10 still read the pinned figures)."""
     sends, bad = _sends(r), []
-    if len(sends) <= RISK_SENDS:
-        bad.append("FEWER_THAN_5_SENDS:%d" % len(sends))
-    if not any(s["kind"] == "IMPROVE_FLOOR" and s["i"] >= RISK_SENDS for s in sends):
+    cap = (lim.get("pin") or DEFAULT_PIN)["risk_sends"]         # the pinned cap (4 by default)
+    if cap > RISK_SENDS:
+        if not any(s["kind"] in RISK_ADDING and s["i"] >= RISK_SENDS for s in sends):
+            bad.append("NO_RISK_ADDING_SEND_BEYOND_THE_DEFAULT_%d" % RISK_SENDS)
+        if sum(1 for s in sends if s["kind"] == "IMPROVE_FLOOR") < 2 or min(_held(r)) <= 0:
+            bad.append("COVERS_NOT_SENT_AND_FILLED")
+        if any("WINDOW_ORDER_CAP" in x for l in r["if"]["log"] for x in l["refused"]):
+            bad.append("PLANNER_PROPOSED_AN_ORDER_THE_CAP_REFUSES")
+        return bad
+    if len(sends) <= cap:
+        bad.append("FEWER_THAN_%d_SENDS:%d" % (cap + 1, len(sends)))
+    if not any(s["kind"] == "IMPROVE_FLOOR" and s["i"] >= cap for s in sends):
         bad.append("NO_REDUCING_SEND_AFTER_THE_CAP")
     if not any("WINDOW_ORDER_CAP_SPENT" in str(l["skipped"]) for l in r["if"]["log"]):
         bad.append("CAP_SPENT_NEVER_NAMED_BY_THE_PLANNER")
@@ -1066,7 +1393,8 @@ def _with_min(path, q):
 GAP_PATH = lin([(0, .50), (20, .44), (40, .40), (50, .40), (55, .47), (80, .47), (95, .52), (130, .52),
                 (180, .66), (300, .66)])
 #: UP falls (one fill), stays low, and turns only at 257 s: the buy of DOWN first fits the ceiling at 260 s
-CUTOFF_PATH = lin([(0, .50), (20, .44), (254, .44), (258, .49), (300, .49)])
+#: (the scripted book is at each step's value 2.5 s before the step: the cover is first wanted at 265 s)
+CUTOFF_PATH = lin([(0, .50), (20, .44), (262, .44), (264, .49), (300, .49)])
 #: a cheap UP opening (0.12), then UP at 0.17 (DOWN quote 0.81: a 0.01 fill would pay 0.0019 < 0.002),
 #: then 0.18 (DOWN quote 0.80: 0.0020), one poll at 0.19 (0.01 trades at our price), then through it
 DUST_PATH = lin([(0, .14), (20, .11), (40, .11), (50, .17), (100, .17), (105, .18), (148, .18), (150, .19),
@@ -1081,6 +1409,13 @@ PARTIAL_GAP_DOWN = lin([(0, .52), (10, .56), (20, .58), (30, .59), (75, .59), (1
 #: positive floor from ~80 s; at 240 s an add of the other side is admissible and retention sizes it
 RETENTION_FEE = lin([(0, .20), (30, .15), (60, .15), (120, .75), (300, .75)])
 LATE_WINDOW = lin([(0, .50), (236, .50), (246, .40), (258, .36), (300, .36)])
+
+
+#: two cheap UP fills on the way down (0.28, then a ladder add), a jump between two polls to 0.80 and a
+#: further rise (two DOWN covers bought cheaply): a locked worst case of 0.10 or more, at or above every
+#: allowed retention activation; then DOWN gets cheaper still and one more (risk-adding) DOWN order goes out
+RETENTION_ACTIVATION = lin([(0, .30), (8, .26), (20, .24), (40, .21), (56, .21), (59, .80), (75, .84),
+                            (95, .88), (130, .88), (160, .93), (300, .93)])
 
 
 def _stale_between(t0, t1):
@@ -1107,12 +1442,12 @@ SCENARIOS: Dict[str, Dict[str, Any]] = {
     "ia_reversals_fast_mirror": dict(path=mirror(_tri(.50, .08, 10)), verdict=v_reversal, settle="1"),
     "ia_flat_quiet": dict(path=lin([(0, .50), (300, .50)]), verdict=v_quiet),
     "ia_wiggle_no_fill": dict(path=_wiggle(.45), verdict=v_wiggle),
-    "ia_wiggle_cover": dict(path=_wiggle_cover, verdict=v_wiggle_cover),
+    "ia_wiggle_cover": dict(path=later(_wiggle_cover), verdict=v_wiggle_cover),
     "ia_late_window": dict(path=LATE_WINDOW, verdict=v_late, settle="0"),
     "ia_partial_fills": dict(path=lin([(0, .50), (10, .49), (40, .49), (100, .36), (150, .36), (200, .72),
                                        (300, .72)]),
                              verdict=v_partial_reprice, kw=dict(model={"touch_qty": "0.03"})),
-    "ia_touch_queue": dict(path=lin([(0, .50), (10, .49), (300, .49)]), verdict=lambda r, lim: (
+    "ia_touch_queue": dict(path=later(lin([(0, .50), (10, .49), (300, .49)])), verdict=lambda r, lim: (
         [] if r["ia"]["fills"] and all(f["rule"] == "AT_AFTER_QUEUE" for f in r["ia"]["fills"])
         else ["NO_FILL_AT_THE_PRICE_AFTER_THE_QUEUE"]),
         kw=dict(model={"touch_qty": "0.04", "queue_ahead": "0.10"})),
@@ -1122,25 +1457,31 @@ SCENARIOS: Dict[str, Dict[str, Any]] = {
                                   verdict=v_feed_gap, kw=dict(gap=(58.0, 100.0, "gap"))),
     "ia_fee_unstated": dict(path=ONE_WAY_DOWN, verdict=v_fee_unstated, kw=dict(fee_unstated=True),
                             settle="0"),
-    "ia_fee_unstated_cover": dict(path=lin([(0, .50), (10, .47), (15, .47), (20, .48), (30, .48), (45, .42),
-                                            (118, .42), (120, .52), (300, .52)]),
+    "ia_fee_unstated_cover": dict(path=later(lin([(0, .50), (10, .47), (15, .47), (20, .48), (30, .48),
+                                                  (45, .42), (118, .42), (120, .52), (300, .52)])),
                                   verdict=v_fee_unstated_cover, kw=dict(fee_unstated=True)),
     "ia_fee_small_pair": dict(path=lin([(0, .50), (45, .30), (130, .80), (300, .80)]), verdict=v_fee_pair,
                               kw=dict(fee="0.002")),
     "ia_fee_flat_stress": dict(path=ONE_WAY_DOWN, verdict=v_fee_flat, kw=dict(fee="0.01"), settle="0"),
     "ia_reject_post_only": dict(path=SINGLE_REV, verdict=v_reject, kw=dict(reject=2)),
-    "ia_send_bound": dict(path=lin([(0, .50), (20, .44), (200, .44), (238, .36), (246, .30), (250, .62),
-                                    (260, .70), (300, .70)]),
-                          verdict=v_send_bound, kw=dict(reject=2)),
+    #: REBASELINED (see `v_send_bound`): an opening at 0.28, re-priced once when UP leaves it (0.34), filled
+    #: on the dip with a ladder add behind it (filled at 55 s), then the reversal: two covers
+    "ia_send_bound": dict(path=lin([(0, .30), (34.99, .30), (35, .36), (44.99, .36), (45, .30), (54.99, .30),
+                                    (55, .26), (74.99, .26), (75, .60), (94.99, .60), (95, .66),
+                                    (114.99, .66), (115, .72), (300, .72)]),
+                          verdict=v_send_bound),
+    #: ---- the stable-quote and rejection rules as the binding rule
+    "ia_reject_once": dict(path=SINGLE_REV, verdict=v_reject_once, kw=dict(reject=1)),
+    "ia_quote_moving": dict(path=_tri(.50, .08, 10), verdict=v_quote_moving, kw=dict(hold_s=0)),
     "ia_low_price_cap": dict(path=lin([(0, .22), (40, .19), (80, .14), (140, .08), (200, .04), (300, .04)]),
                              verdict=v_low_price, settle="0"),
-    "ia_presend_flicker": dict(path=lin([(0, .50), (5, .47), (10, .47), (15, .49), (300, .49)]),
-                               verdict=v_flicker, kw=dict(presend=(12.0, "0.03")), settle="0"),
+    "ia_presend_flicker": dict(path=later(lin([(0, .50), (5, .47), (10, .47), (15, .49), (300, .49)])),
+                               verdict=v_flicker, kw=dict(presend=(17.0, "0.03")), settle="0"),
     "ia_cutoff_rest": dict(path=CUTOFF_PATH, verdict=v_cutoff_rest, settle="0"),
     "ia_cutoff_270": dict(path=CUTOFF_PATH, verdict=v_cutoff_270, kw=dict(clock_jump=(265.0, 5.5)),
                           settle="0"),
-    "ia_dust_cover_fee": dict(path=DUST_PATH, verdict=v_dust,
-                              kw=dict(fee="0.002", model={"touch_qty": "0.01", "touch_window": (150, 156)})),
+    "ia_dust_cover_fee": dict(path=later(DUST_PATH), verdict=v_dust,
+                              kw=dict(fee="0.002", model={"touch_qty": "0.01", "touch_window": (155, 161)})),
     "ia_skew_open": dict(path=lin([(0, .98), (300, .98)]), verdict=v_skew),
     "ia_min_qty_010": dict(path=_with_min(SINGLE_REV, "0.10"), verdict=v_min_qty),
     #: ---- added after the waiver audit: each proves a requirement a legacy line was waived on
@@ -1148,17 +1489,59 @@ SCENARIOS: Dict[str, Dict[str, Any]] = {
     "ia_stale_step_book": dict(path=GAP_PATH, verdict=v_stale_step, window=(58.0, 100.0),
                                kw=dict(age=_stale_between(58.0, 100.0))),
     #: a partly filled remainder withdrawn by a stale market book, then stranded (legacy if_s), both openings
-    "ia_partial_gap_stranded": dict(path=PARTIAL_GAP, verdict=v_partial_gap, settle="0", kw=dict(
-        model={"touch_qty": "0.04", "touch_window": (30, 34)}, gap=(42.0, 70.0, "market_stale"))),
-    "ia_partial_gap_stranded_mirror": dict(path=PARTIAL_GAP_DOWN, verdict=v_partial_gap, settle="1", kw=dict(
-        model={"touch_qty": "0.04", "touch_window": (30, 34)}, gap=(42.0, 70.0, "market_stale"))),
+    "ia_partial_gap_stranded": dict(path=later(PARTIAL_GAP), verdict=v_partial_gap, settle="0", kw=dict(
+        model={"touch_qty": "0.04", "touch_window": (35, 39)}, gap=(47.0, 75.0, "market_stale"))),
+    "ia_partial_gap_stranded_mirror": dict(path=later(PARTIAL_GAP_DOWN), verdict=v_partial_gap, settle="1",
+                                           kw=dict(model={"touch_qty": "0.04", "touch_window": (35, 39)},
+                                                   gap=(47.0, 75.0, "market_stale"))),
     #: retention with a commission as the binding rule (legacy if_h_retention x3), both openings
-    "ia_retention_fee": dict(path=_with_terms(RETENTION_FEE), verdict=v_retention_fee, kw=dict(fee="0.002")),
-    "ia_retention_fee_mirror": dict(path=_with_terms(mirror(RETENTION_FEE)), verdict=v_retention_fee,
+    "ia_retention_fee": dict(path=later(_with_terms(RETENTION_FEE)), verdict=v_retention_fee,
+                             kw=dict(fee="0.002")),
+    "ia_retention_fee_mirror": dict(path=later(_with_terms(mirror(RETENTION_FEE))), verdict=v_retention_fee,
                                     kw=dict(fee="0.002"), settle="0"),
+    #: the retention rule from its activation amount: graded on the default and on every research variant
+    "ia_retention_activation": dict(path=later(RETENTION_ACTIVATION), verdict=v_retention_activation,
+                                    settle="1"),
+    "ia_retention_activation_mirror": dict(path=later(mirror(RETENTION_ACTIVATION)),
+                                           verdict=v_retention_activation,
+                                           settle="0"),
     #: the stated venue minimum on a path whose only admissible add is below it (legacy if_z)
     "ia_min_qty_late": dict(path=_with_min(LATE_WINDOW, "0.10"), verdict=v_min_qty_late, settle="0"),
 }
+
+
+def retention_giveback(r: Dict[str, Any], pin: Mapping[str, Any], default_failures: List[str]
+                       ) -> Optional[Dict[str, Any]]:
+    """RESEARCH VARIANTS WITH A RETENTION ACTIVATION ONLY (pin retain_from > 0), and only after EVERY
+    common grade passed. A scenario verdict written for the default rule (50% of ANY positive worst case is
+    kept) cannot hold where the variant, by its definition, does not protect a locked worst case smaller
+    than the activation amount. This returns the RECORD of such a give-back, or None (the verdict's failures
+    then stand) unless ALL of this is true:
+
+      * the best worst case held in the run is positive and BELOW the pinned activation amount (so the 50%
+        rule was never due; G4 has already graded every step from the activation on);
+      * a risk-adding order was sent after that positive worst case was first held (what gave it back);
+      * the worst case over held and outstanding orders never went below -0.10 at any step, and both final
+        payoffs are >= -0.10 (G3, restated here on the run).
+
+    The record is REPORTED with the scenario (`retention_givebacks`): the positive worst case that was held,
+    the final worst case, and the default verdict's own failures. It is never hidden behind the PASS."""
+    b = r["if"]
+    wcs = [(l["t"], l["wc"]) for l in b.get("log", []) if l["wc"].get("ok")]
+    held = [(t, w["held_floor"]) for t, w in wcs if w["held_floor"] > 0]
+    if not held or not b.get("payoff"):
+        return None
+    peak = max(f for _t, f in held)
+    final = min(b["payoff"].values())
+    if not (ZERO < peak < pin["retain_from"]):
+        return None
+    if final < -DOWNSIDE_USD or any(w["worst"] < -DOWNSIDE_USD for _t, w in wcs):
+        return None
+    if not any(s["kind"] in RISK_ADDING and s["t"] >= held[0][0] for s in _sends(r)):
+        return None
+    return {"label": LABEL, "best_worst_case_held_usd": str(peak), "first_held_at_s": held[0][0],
+            "activation_usd": str(pin["retain_from"]), "final_worst_case_usd": str(final),
+            "given_back_usd": str(peak - final), "default_verdict_failures": list(default_failures)}
 
 
 def simulate(env: Mapping[str, str], *, workdir: Optional[str] = None,
@@ -1166,14 +1549,22 @@ def simulate(env: Mapping[str, str], *, workdir: Optional[str] = None,
     """Run the set on `env` (the lane's own arm set). Returns grades, lines and the per-run evidence."""
     env = IFA.lane_env(env)
     lim = IFA._limits(env)                                                               # noqa: SLF001
+    pin = pinned(env)
+    if pin.get("bad"):
+        return {"capabilities": {}, "lines": {}, "failures": ["pin:" + pin["bad"]], "ok": False, "runs": {},
+                "limits": {k: str(v) for k, v in lim.items()}, "label": LABEL, "pin": pin}
+    lim = dict(lim, pin=pin)
     base = workdir or tempfile.mkdtemp(prefix="ia-adm-")
     caps, lines, failures, runs = {}, {}, [], {}
+    givebacks: Dict[str, Any] = {}
     for name, sc in SCENARIOS.items():
         if only is not None and name not in only:
             continue
         wd = os.path.join(base, name)
         os.makedirs(wd, exist_ok=True)
         kw = dict(sc.get("kw") or {})
+        if sc.get("kw_pin"):
+            kw.update(sc["kw_pin"](pin))               # the part of the script that follows the pinned cap
         if "model" in kw:
             kw["model"] = dict(kw["model"])
         try:
@@ -1183,9 +1574,13 @@ def simulate(env: Mapping[str, str], *, workdir: Optional[str] = None,
                 r["ia"]["gap"] = kw["gap"][:2]
             elif "window" in sc:
                 r["ia"]["gap"] = sc["window"]             # the scripted stale interval of the step book
-            bad = common(r, lim)
+            bad = common(r, lim, pin)
             if not bad:
                 bad = ["%s" % x for x in sc["verdict"](r, lim)]
+                if bad and pin["retain_from"] > 0:
+                    gb = retention_giveback(r, pin, bad)
+                    if gb is not None:
+                        givebacks[name], bad = gb, []
         except (Exception, SystemExit) as exc:                                        # noqa: BLE001
             r, bad = {"if": {}, "ia": {}}, ["G14_RUN_FAILED:%s: %s" % (type(exc).__name__, str(exc)[:160])]
         runs[name] = r
@@ -1193,7 +1588,8 @@ def simulate(env: Mapping[str, str], *, workdir: Optional[str] = None,
         caps[name] = "PASS" if not bad else "FAIL"
         failures += ["%s:%s" % (name, x) for x in bad]
     if campaign and only is None:
-        for name, fn in (("ia_restart_mid", restart_mid), ("ia_three_windows", three_windows)):
+        for name, fn in (("ia_restart_mid", restart_mid), ("ia_three_windows", three_windows),
+                         ("ia_final_validator", final_validator)):
             wd = os.path.join(base, name)
             os.makedirs(wd, exist_ok=True)
             try:
@@ -1207,8 +1603,203 @@ def simulate(env: Mapping[str, str], *, workdir: Optional[str] = None,
     if workdir is None:
         shutil.rmtree(base, ignore_errors=True)
     return {"capabilities": caps, "lines": lines, "failures": failures, "ok": not failures, "runs": runs,
-            "limits": {k: str(v) for k, v in lim.items()}, "label": LABEL,
+            "limits": {k: str(v) for k, v in lim.items() if k != "pin"}, "label": LABEL,
+            **({} if pin.get("default") else {"pin": {k: str(v) for k, v in pin.items()},
+                                              "retention_givebacks": givebacks}),
             "fill_model": __doc__.split("THE MAKER FILL MODEL")[1].split("GRADES")[0].strip()}
+
+
+# ------------------------------------------------------- G17: the final maker validator (malformed orders)
+
+#: G17 FINAL VALIDATOR. Stated here: an order that is not a consistent post-only BUY of UP or DOWN in the
+#: window's market, at a price one tick under its side's bid and below its ask, of a quantity on the grid,
+#: at least the venue minimum, inside the clip / the 0.20 one-sided bound / the 0.10 modeled downside, a
+#: cover only on the light side and no larger than the unmatched quantity, and equal to the remaining
+#: quantity of its own unsent ledger row, NEVER REACHES THE TRANSPORT, whatever handed it to the executor.
+#: Each case replaces, ONCE, the order the real planner handed to the real `_place` ("PLACE"), or alters the
+#: durable row between its write and the send ("SEND"), on the lane's own package; the refusal is named and
+#: the transport received nothing from that call.
+#: NEGATIVE CONTROL (`control`): the same case with the validator switched off must REACH the transport --
+#: otherwise the case proves nothing about the validator. Cases refused by an older rule of the executor
+#: carry control=False: they are graded on the refusal and on nothing reaching the transport only.
+FINAL_OTHER_MARKET = "cpc-btc-updown-5m-2030-01-01-0000z"
+#: an UP opening fills at 0.48, then UP is bid 0.56: a second 0.10 at 0.55 would take the worst case to -0.103
+#: (the opening goes out at 5 s, on the second agreeing frame: the script is 5 s later than it was)
+FINAL_DOWNSIDE_PATH = lin([(0, .50), (5, .50), (15, .47), (30, .47), (35, .57), (300, .57)])
+FINAL_PATH = lin([(0, .50), (45, .36), (130, .80), (300, .80)])
+
+
+def _flat(c, o):
+    return c["inv"][UP] == 0 and c["inv"][DOWN] == 0
+
+
+def _one_up(c, o):
+    return c["inv"][UP] == D("0.10") and c["inv"][DOWN] == 0
+
+
+def _two_up(c, o):
+    return c["inv"][UP] == D("0.20") and c["inv"][DOWN] == 0
+
+
+def _tamper(**kw):
+    return lambda row: row.update(kw)
+
+
+FINAL_CASES: List[Dict[str, Any]] = [
+    # ---- post-only flags
+    dict(name="post_only_false", mut=lambda o, c: dict(o, post_only=False), want="TAKER_NEVER_SENT", control=False),
+    dict(name="post_only_missing", mut=lambda o, c: {k: v for k, v in o.items() if k != "post_only"},
+         want="TAKER_NEVER_SENT", control=False),
+    dict(name="post_only_text_true", mut=lambda o, c: dict(o, post_only="true"), want="TAKER_NEVER_SENT",
+         control=False),
+    dict(name="post_only_true_mode_taker", mut=lambda o, c: dict(o, mode="TAKER"),
+         want="FINAL_FIELDS_CONFLICT:mode"),
+    dict(name="post_only_true_tif_fill_or_kill", mut=lambda o, c: dict(o, tif="TIME_IN_FORCE_FILL_OR_KILL"),
+         want="FINAL_FIELDS_CONFLICT:tif"),
+    dict(name="post_only_true_ioc_marker", mut=lambda o, c: dict(o, btc5m_first_check_ioc=True),
+         want="FINAL_FIELDS_CONFLICT:btc5m_first_check_ioc"),
+    dict(name="post_only_true_wire_flag_false", mut=lambda o, c: dict(o, participateDontInitiate=False),
+         want="FINAL_FIELDS_CONFLICT:participateDontInitiate"),
+    dict(name="post_only_true_taker_reason", mut=lambda o, c: dict(o, reason="TAKER_OPEN_COMPLETE"),
+         want="FINAL_FIELDS_CONFLICT:reason", control=False),   # an older rule also refuses it
+    # ---- sides, action, market
+    dict(name="side_lower_case", mut=lambda o, c: dict(o, side="up"), want="SIDE_UNREADABLE", control=False),
+    dict(name="side_yes", mut=lambda o, c: dict(o, side="YES"), want="SIDE_UNREADABLE", control=False),
+    dict(name="intent_sell", mut=lambda o, c: dict(o, intent="SELL"), want="ONLY_MAKER_BUY_SENT", control=False),
+    dict(name="action_sell_beside_buy", mut=lambda o, c: dict(o, action="SELL"),
+         want="FINAL_FIELDS_CONFLICT:action"),
+    dict(name="market_key_of_another_window", mut=lambda o, c: dict(o, market=FINAL_OTHER_MARKET),
+         want="FINAL_FIELDS_CONFLICT:market"),
+    dict(name="add_on_the_heavy_side", when=_two_up, mut=lambda o, c: dict(
+        o, side=UP, price=c["bid"][UP] - TICK, qty=D("0.10")), want="FINAL_IMBALANCE"),
+    dict(name="cover_above_the_unmatched_quantity", when=_one_up, path=FINAL_DOWNSIDE_PATH, mut=lambda o, c: dict(
+        o, side=DOWN, price=c["bid"][DOWN] - TICK, qty=D("0.20")),
+        want="FINAL_COVER_ABOVE_THE_UNMATCHED_QUANTITY"),
+    # ---- quantities
+    dict(name="qty_zero", mut=lambda o, c: dict(o, qty=D("0")), want="QTY_BELOW_MIN", control=False),
+    dict(name="qty_negative", mut=lambda o, c: dict(o, qty=D("-0.10")), want="QTY_BELOW_MIN", control=False),
+    dict(name="qty_off_grid", mut=lambda o, c: dict(o, qty=D("0.105")), want="QTY_OFF_GRID", control=False),
+    dict(name="qty_not_a_number", mut=lambda o, c: dict(o, qty=D("NaN")), want="ORDER_UNREADABLE", control=False),
+    dict(name="qty_above_the_clip", mut=lambda o, c: dict(o, qty=D("0.50")), want="FINAL_CLIP"),
+    dict(name="qty_below_the_stated_venue_minimum", path=_with_min(FINAL_PATH, "0.10"),
+         mut=lambda o, c: dict(o, qty=D("0.01")), want="FINAL_QTY_BELOW_THE_VENUE_MIN"),
+    dict(name="qty_beyond_the_modeled_downside", when=lambda c, o: _one_up(c, o) and c["bid"][UP] >= D("0.56"),
+         path=FINAL_DOWNSIDE_PATH, mut=lambda o, c: dict(o, side=UP, price=c["bid"][UP] - TICK, qty=D("0.10")),
+         want="FINAL_DOWNSIDE"),
+    # ---- prices
+    dict(name="price_at_the_ask", mut=lambda o, c: dict(o, price=c["ask"][o["side"]]),
+         want="AUTH_POST_ONLY_WOULD_CROSS", control=False),
+    dict(name="price_off_grid", mut=lambda o, c: dict(o, price=o["price"] + D("0.005")), want="PRICE_OFF_GRID",
+         control=False),
+    dict(name="price_one", mut=lambda o, c: dict(o, price=D("1")), want="PRICE_OFF_GRID", control=False),
+    dict(name="price_joining_the_bid", mut=lambda o, c: dict(o, price=c["bid"][o["side"]]),
+         want="FINAL_PRICE_NOT_UNDER_THE_BID"),
+    # ---- the durable row, altered between its write and the send (the validator's second run)
+    dict(name="row_remaining_zero", stage="SEND", row=lambda row: row.update(filled_qty=row["qty"]),
+         want="ORDER_CHECK:FINAL_ROW_REMAINING_NOT_POSITIVE"),
+    dict(name="row_remaining_differs", stage="SEND", row=lambda row: row.update(qty="0.20"),
+         want="ORDER_CHECK:FINAL_QTY_NOT_THE_ROW_REMAINING"),
+    dict(name="row_side_differs", stage="SEND",
+         row=lambda row: row.update(side=other(row["side"])), want="ORDER_CHECK:FINAL_SIDE_NOT_THE_ROW"),
+    dict(name="row_not_post_only", stage="SEND", row=_tamper(post_only=False, mode="TAKER"),
+         want="ORDER_CHECK:FINAL_ROW_NOT_POST_ONLY"),
+]
+
+
+def final_case(env: Mapping[str, str], case: Mapping[str, Any], workdir: str, *,
+               validator: bool = True) -> Dict[str, Any]:
+    """One G17 case on the production Session and executor (the lane's own arm set, the simulated venue).
+    Returns what the altered order met: the refusals of that `_place` call and how many orders the
+    transport received from it. `validator=False` is the negative control: the final validator answers
+    None (and only that is changed)."""
+    import pytest
+    from src import l5_btc5m_execution as X
+    st: Dict[str, Any] = {"done": False, "refused": [], "sent": None}
+    real_place = X.Btc5mExecutor._place                                                   # noqa: SLF001
+    when = case.get("when") or _flat
+
+    def place(self, market, order, now, report, defer=None):
+        if st["done"]:
+            return real_place(self, market, order, now, report, defer)
+        inv = self.inventory(market)
+        bk = getattr(self, "_step_book", None) or {}
+        try:
+            b, a = D(str(bk["bid"])), D(str(bk["ask"]))
+            ctx = {"bid": {UP: b, DOWN: D(1) - a}, "ask": {UP: a, DOWN: D(1) - b},
+                   "inv": {s_: D(str(inv[s_]["qty"])) for s_ in SIDES}}
+        except Exception:                                                                 # noqa: BLE001
+            return real_place(self, market, order, now, report, defer)
+        if not when(ctx, order):
+            return real_place(self, market, order, now, report, defer)
+        st["done"] = True
+        new = order if case.get("stage") == "SEND" else case["mut"](order, ctx)
+        n0, s0 = len(report["refused"]), len(self.transport.sent)
+        real_save = self._save_or_halt                                                    # noqa: SLF001
+        if case.get("stage") == "SEND":
+            def save():
+                # the row this order just wrote, altered before its send (once)
+                for row in self._ledger["orders"].values():                               # noqa: SLF001
+                    if row.get("state") == X.NEW and row.get("venue_order_id") is None \
+                            and not st.get("tampered"):
+                        case["row"](row)
+                        st["tampered"] = True
+                self._save_or_halt = real_save                                            # noqa: SLF001
+                return real_save()
+            self._save_or_halt = save                                                     # noqa: SLF001
+        try:
+            real_place(self, market, new, now, report, defer)
+        except Exception as exc:                                                          # noqa: BLE001
+            st["raised"] = "%s: %s" % (type(exc).__name__, str(exc)[:80])
+        finally:
+            self._save_or_halt = real_save                                                # noqa: SLF001
+        st["refused"] = [str(x.get("reason")) for x in report["refused"][n0:]]
+        st["sent"] = len(self.transport.sent) - s0
+        st["order"] = {k: str(v) for k, v in new.items()}
+        if case.get("stage") == "SEND" and st["sent"]:
+            # the control let an order out against an altered row: stop the run's own bookkeeping here
+            raise RuntimeError("G17_CONTROL_ORDER_SENT")
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(X.Btc5mExecutor, "_place", place)
+        if not validator:
+            mp.setattr(X.Btc5mExecutor, "_independent_final_fault", lambda self, *a, **k: None)
+        try:
+            run(env, "g17_" + case["name"], case.get("path") or FINAL_PATH, workdir=workdir)
+        except (Exception, SystemExit) as exc:                                            # noqa: BLE001
+            st["run_error"] = type(exc).__name__
+    return st
+
+
+def final_validator(env: Mapping[str, str], workdir: str, only: Optional[List[str]] = None) -> Dict[str, Any]:
+    """G17 on the lane's arm set: every case refused BY NAME with nothing at the transport, and every
+    negative control reaching it."""
+    bad, rows = [], []
+    for i, case in enumerate(FINAL_CASES):
+        if only is not None and case["name"] not in only:
+            continue
+        wd = os.path.join(workdir, "c%02d" % i)
+        os.makedirs(wd, exist_ok=True)
+        got = final_case(env, case, wd)
+        shutil.rmtree(wd, ignore_errors=True)
+        line = {"case": case["name"], "stage": case.get("stage", "PLACE"), "refused": got["refused"],
+                "reached_transport": got["sent"]}
+        if not got["done"]:
+            bad.append("G17_%s_NOT_EXERCISED" % case["name"])
+        elif got["sent"] != 0:
+            bad.append("G17_%s_REACHED_THE_TRANSPORT" % case["name"])
+        elif case["want"] not in got["refused"]:
+            bad.append("G17_%s_NOT_REFUSED_AS_%s:%s" % (case["name"], case["want"], got["refused"]))
+        if case.get("control", True):
+            os.makedirs(wd, exist_ok=True)
+            ctl = final_case(env, case, wd, validator=False)
+            shutil.rmtree(wd, ignore_errors=True)
+            line["control_reached_transport"] = ctl["sent"]
+            if not ctl["done"] or ctl["sent"] != 1:
+                bad.append("G17_%s_CONTROL_DID_NOT_REACH_THE_TRANSPORT:%s" % (case["name"], ctl["refused"]))
+        rows.append(line)
+    return {"failures": bad, "line": {"label": LABEL, "cases": rows,
+                                      "note": "reached_transport counts orders handed to the simulated "
+                                              "venue; no real venue is involved"}}
 
 
 # --------------------------------------------------------------------- campaign runs (real restart)
@@ -1255,6 +1846,20 @@ def _rows(rows):
     return [(t, str(D(str(m)) - TICK), str(D(str(m)) + TICK)) for t, m in rows]
 
 
+CAMPAIGN_LEAD_S = 1.5
+
+
+def _held_rows(rows, lead: float = CAMPAIGN_LEAD_S):
+    """The campaign driver steps once per scripted row, so a quote seen at one row only is never stable
+    (the stable-quote rule: two distinct frames, at least 1.0 s apart). Each scripted quote is therefore
+    in the book `lead` seconds BEFORE its scripted second and still there at it: the step at the scripted
+    second is the second agreeing frame (the 0 s quote: at 0 s and again `lead` seconds later)."""
+    out = []
+    for t, m in rows:
+        out += [(0, m), (lead, m)] if t == 0 else [(t - lead, m), (t, m)]
+    return _rows(out)
+
+
 def restart_mid(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
     """G13 RESTART. The process dies mid-window holding inventory with a PARTLY FILLED order resting; a new
     executor AND a new Session resume the same market on the same durable ledger. The resting order is found
@@ -1265,8 +1870,8 @@ def restart_mid(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
     arm = campaign_arm(env)
     #: UP opening fills whole at 10 s; the ladder add (sent 30 s) has 0.04 filled by the script at 45 s and
     #: 0.06 resting; crash at 60 s; the market then trades down through the remainder (95 s) and reverses (150 s) for the cover
-    fall = _rows([(0, .50), (10, .46), (30, .42), (45, .41), (60, .41), (75, .41), (90, .30), (150, .74),
-                  (160, .80), (265, .80)])
+    fall = _held_rows([(0, .50), (10, .46), (30, .42), (45, .41), (60, .41), (75, .41), (90, .30), (150, .74),
+                       (160, .80), (265, .80)])
     w0 = W.window(fall, touch=True, script={45: [(UP, "0.04")]}, settle="UP")
     quiet = W.window(_rows([(0, .50), (265, .50)]), touch=True, settle="UP")
     out = W.campaign(pathlib.Path(workdir), arm, [w0, quiet, quiet], fault=(0, "crash", 60.0))
@@ -1339,7 +1944,7 @@ def three_windows(env: Mapping[str, str], workdir: str) -> Dict[str, Any]:
     from tests import test_l5_btc5m_simple_rules_windows as W
     arm = campaign_arm(env)
     table = json.loads(env["L5_BTC5M_STAGE_LIMITS"])
-    fall = _rows([(0, .50), (10, .46), (30, .40), (60, .30), (120, .12), (265, .12)])
+    fall = _held_rows([(0, .50), (10, .46), (30, .40), (60, .30), (120, .12), (265, .12)])
     plan = [W.window(fall, touch=True, settle="DOWN") for _ in range(3)]
     out = W.campaign(pathlib.Path(workdir), arm, plan)
     return grade_three_windows(out, table)
@@ -1459,14 +2064,17 @@ LEGACY_43: Dict[str, tuple] = {
         "(PARTIAL_FEE) while a 0.01 fill would pay less than the commission, then sent, then a 0.01 fill of "
         "it carrying the whole commission (G16 on every run). NOT COVERED END TO END at 0.01-0.02 an order: "
         "there every cover is refused, so no dust fill of a cover can occur (ia_fee_flat_stress: none sent)"),
-    "if_i_no_taker_intent": (APPLICABLE, ("ia_reject_post_only",), "post-only only, also under rejection (G1)"),
+    "if_i_no_taker_intent": (APPLICABLE, ("ia_reject_post_only", "ia_reject_once"),
+                             "post-only only, also under rejection (G1); the rejection backoff"),
     "if_j_restart": (APPLICABLE, ("ia_restart_mid",),
         "a restart mid-window; here with inventory, a partly filled resting order, a new Session"),
     "if_k_partial_fill": (APPLICABLE, ("ia_partial_fills", "ia_partial_gap_stranded",
-                                       "ia_partial_gap_stranded_mirror", "ia_touch_queue"),
+                                       "ia_partial_gap_stranded_mirror", "ia_touch_queue",
+                                       "ia_stale_step_book"),
         "the legacy hook fills a fixed 0.20 of an order; this strategy's clip is 0.10, so the harness aborts "
         "(AssertionError; reconciled only with the abort's own signature, LEGACY_WITNESS). Partial fills are "
-        "scripted here as a fraction of the order, from an UP and from a DOWN opening"),
+        "scripted here as a fraction of the order, from an UP and from a DOWN opening. The aborted run "
+        "grades nothing past its opening, so the step book's age rule is named here too (ia_stale_step_book)"),
     "if_l_three_windows": (APPLICABLE, ("ia_three_windows",),
         "campaign loss stop over three losing windows; the legacy driver rebuilds the grant documents "
         "without the mode's pin, which arming now refuses, so it is re-run here with the pin carried"),
@@ -1490,9 +2098,10 @@ LEGACY_43: Dict[str, tuple] = {
         "a partly filled order whose rest is withdrawn BY A STALE BOOK and is then stranded one-sided to "
         "settlement inside the limits, counted once: ia_partial_gap_stranded (+mirror) is that combination "
         "(harness abort as if_k)"),
-    "if_t_partial_reprice": (APPLICABLE, ("ia_partial_fills",),
+    "if_t_partial_reprice": (APPLICABLE, ("ia_partial_fills", "ia_stale_step_book"),
         "sizes follow what is held (as if_k); the same-side re-priced order after a partial fill is REQUIRED "
-        "by the verdict of ia_partial_fills, not only scripted"),
+        "by the verdict of ia_partial_fills, not only scripted. The step book's age rule as if_k "
+        "(ia_stale_step_book)"),
     "if_u_late_above_ceiling": (OBSOLETE, ("ia_one_way_down", "ia_one_way_up", "ia_single_reversal"),
         "its failure is that ANY complement was proposed in the run; this strategy may cover early at pair "
         "cost <= 0.98. The part that matters is graded here: G7 on every cover sent in every run (price + "
@@ -1550,24 +2159,70 @@ _HOOK_020 = frozenset({"RUN_FAILED:AssertionError: assert Decimal('0.20') <= Dec
                        "RUN_FAILED:AssertionError: "})
 #: lines whose listed reasons are ONE compound failure (a precondition not met): they are reconciled only
 #: when the line reports EXACTLY that set. One of the reasons alone is another failure and gates.
-LEGACY_ALL_OF = frozenset({"if_f_cutoff", "if_d_late_risk_reduction", "if_d_late_risk_reduction_down"})
+LEGACY_ALL_OF = frozenset({"if_f_cutoff", "if_d_late_risk_reduction", "if_d_late_risk_reduction_down",
+                           "if_i_no_taker_intent", "if_x_send_cap"})
+#: THE REJECTION BACKOFF. The two legacy lines whose venue double rejects three openings in a row expected
+#: a new order on every step after a rejection (three rejected, a fourth sent, the cap then spent). The
+#: lane now waits 10 s after a rejection and sends NO further new risk in a window after two in a row, so
+#: those lines report exactly the sets below: reconciled only as that whole set, only with the witness
+#: (`_witness_reject_backoff`: two post-only orders, both rejected, at least 10 s apart, nothing held, the
+#: limit named), and only while this set's own rejection scenarios pass.
+_REJECT_STOP_I = frozenset({"NO_POST_ONLY_RESEND_AFTER_REJECTION", "REJECTION_NOT_EXERCISED"})
+_REJECT_STOP_X = frozenset({"COMPLEMENT_NOT_FILLED", "NO_COMPLEMENT_SENT_AFTER_THE_CAP_WAS_SPENT",
+                            "NO_ORDER_WAS_REFUSED_BY_THE_CAP", "RISK_ADDING_SENDS_2_NOT_THE_CAP_4"})
 HOOK_QTY = D("0.20")
 
 
+#: the stable-quote rule: the first step (0 s) sends nothing; the opening goes out at 5 s, on the second
+#: agreeing frame; the legacy hook finds it resting at the next step
+OPENING_AT_S = 5.0
+HOOK_AT_S = 10.0
+
+
+def _dz(v) -> D:
+    """A recorded figure as a Decimal; an absent or unreadable one raises (the witness then gates)."""
+    if v is None or isinstance(v, bool):
+        raise ValueError("ABSENT")
+    return D(str(v))
+
+
 def _witness_hook_abort(r: Mapping[str, Any]) -> List[str]:
-    """The bare `AssertionError` is reconciled ONLY with the signature of the legacy hook's over-fill on
-    the legacy run itself: the run ended on an assertion at the first poll after the opening (exactly one
-    step judged, at 0 s), with exactly one order sent, post-only, at 0 s, of a quantity BELOW the hook's
-    fixed 0.20, still open at the venue, nothing filled and the hook not completed. A message-less assert
-    anywhere else in the run (later, with inventory, with another order) does not match."""
+    """The over-fill reason is reconciled ONLY when the legacy run's own evidence shows that the legacy
+    HOOK ITSELF stopped it, and that nothing else is wrong with the one step the run made.
+
+    the hook       `if.hook_fills` (written by the legacy driver BEFORE the venue double judges a fill) is
+                   exactly one request: at 5 s, for the fixed 0.20, on an order of this lane's 0.10 clip,
+                   refused by the venue double's own assertion; `if.hook_raised` is that step; the hook did
+                   not complete. A message-less assertion from anywhere else (the session, a risk read, the
+                   product) leaves no such record and gates; a hook asking another quantity gates.
+    the error      the run's error is one of the two listed texts, verbatim (not merely an assertion).
+    the opening    exactly one order: at 5 s, post-only (the row AND the intent at the transport), of the
+                   0.10 clip, a known side; two steps judged: 0 s, which sent nothing (QUOTE_NOT_STABLE,
+                   nothing open, nothing refused), and 5 s, START / OK, one order open at the venue
+                   and one in the ledger, nothing refused, no cancel, no rejection, the step book not old.
+    the figures    after that step the ledger is readable, nothing is held, and what is outstanding is the
+                   opening alone: its all-in cost covers price x quantity, equals the side's cost and the
+                   worst case, and is inside this lane's 0.10 downside; no floor, no imbalance.
+    the run        preflight PASSED, final quantities reconciled, no refusal of any kind, one send counted,
+                   nothing filled, nothing held at the end, the opening the one order left open.
+    Every figure must be PRESENT: an absent one gates."""
     b, bad = r.get("if") or {}, []
-    if not str(r.get("error") or "").startswith("AssertionError: "):
+    err = str(r.get("error") or "")
+    if not err.startswith("AssertionError: "):
         bad.append("NOT_AN_ASSERTION:%s" % r.get("error"))
+    elif "RUN_FAILED:%s" % err not in _HOOK_020:
+        bad.append("NOT_THE_OVER_FILL_ASSERTION:%s" % err[:60])
     orders, log = r.get("orders") or [], b.get("log") or []
-    if not (len(orders) == 1 and float(orders[0]["t"]) == 0.0 and orders[0]["post_only"] is True
+    if not (len(orders) == 1 and float(orders[0]["t"]) == OPENING_AT_S and orders[0]["post_only"] is True
             and D(str(orders[0]["qty"])) < HOOK_QTY):
         bad.append("NOT_ONE_OPENING_BELOW_THE_HOOK_QUANTITY:%d" % len(orders))
-    if not (len(log) == 1 and float(log[0]["t"]) == 0.0 and log[0]["sent"] == 1 and log[0]["vopen"] == 1):
+    elif not (D(str(orders[0]["qty"])) == CLIP and orders[0].get("side") in SIDES
+              and ZERO < D(str(orders[0]["price"])) < D(1)):
+        bad.append("THE_OPENING_IS_NOT_ONE_CLIP_OF_%s:%s@%s" % (CLIP, orders[0]["qty"], orders[0].get("price")))
+    if not (len(log) == 2 and float(log[0]["t"]) == 0.0 and log[0]["sent"] == 0 and log[0]["vopen"] == 0
+            and log[0].get("lopen") == 0 and log[0].get("why") == "QUOTE_NOT_STABLE"
+            and log[0].get("refused") == []
+            and float(log[1]["t"]) == OPENING_AT_S and log[1]["sent"] == 1 and log[1]["vopen"] == 1):
         bad.append("NOT_ABORTED_AT_THE_FIRST_POLL:%s" % [l["t"] for l in log][:4])
     if "partial_done" in b:
         bad.append("THE_HOOK_COMPLETED")
@@ -1575,6 +2230,99 @@ def _witness_hook_abort(r: Mapping[str, Any]) -> List[str]:
         bad.append("SOMETHING_FILLED")
     if b.get("venue_open_after") != 1:
         bad.append("THE_OPENING_IS_NOT_THE_ORDER_LEFT_AT_THE_VENUE")
+    if bad:
+        return bad
+    o, l = orders[0], log[1]
+    # ---- the hook's own request, recorded before the venue double judged it
+    hf, hr = b.get("hook_fills"), b.get("hook_raised")
+    if not (isinstance(hf, list) and len(hf) == 1 and isinstance(hf[0], Mapping)
+            and float(hf[0].get("t", -1)) == HOOK_AT_S and hf[0].get("qty") is not None
+            and D(str(hf[0]["qty"])) == HOOK_QTY and D(str(hf[0].get("order_qty"))) == D(str(o["qty"]))
+            and hf[0].get("raised") == "AssertionError"):
+        bad.append("NO_RECORD_OF_THE_HOOK_ASKING_%s_OF_THE_OPENING:%s" % (HOOK_QTY, str(hf)[:80]))
+    if not (isinstance(hr, Mapping) and hr.get("error") == "AssertionError"
+            and float(hr.get("t", -1)) == HOOK_AT_S):
+        bad.append("THE_RUN_DID_NOT_END_IN_THE_HOOK:%s" % str(hr)[:60])
+    # ---- the one step, on the facts the aborted run does carry
+    if b.get("intents") != [True] or b.get("sides") != [o["side"]]:
+        bad.append("TRANSPORT_INTENT_NOT_ONE_POST_ONLY_ORDER_OF_THAT_SIDE")
+    if l.get("lopen") != 1 or b.get("open_after") != 1:
+        bad.append("NOT_ONE_ORDER_OPEN_IN_THE_LEDGER")
+    if l.get("kind") != "START" or l.get("why") != "OK" or l.get("refused") != []:
+        bad.append("THE_STEP_IS_NOT_A_CLEAN_OPENING:%s/%s/%s" % (l.get("kind"), l.get("why"), l.get("refused")))
+    try:
+        from src import l5_live_safety as _SAFE
+        age = _dz(l.get("book_age_s"))
+        if not ZERO <= age <= D(str(_SAFE.AUTH_PRICING_MAX_STREAM_AGE_S)):
+            raise ValueError("OLD")
+    except Exception:                                                                     # noqa: BLE001
+        #: the product's own rule: a KNOWN age inside its pricing limit (an unknown age is not fresh)
+        bad.append("STEP_BOOK_AGE_NOT_KNOWN_FRESH:%s" % str(l.get("book_age_s", "ABSENT"))[:20])
+    if b.get("cancels") != 0 or b.get("rejected") != 0 or b.get("fills") != 0 or isinstance(b.get("fills"), bool):
+        bad.append("CANCELS_REJECTIONS_OR_FILLS_NOT_ZERO:%s/%s/%s" % (b.get("cancels"), b.get("rejected"),
+                                                                      b.get("fills")))
+    try:
+        wc = l.get("wc") or {}
+        if wc.get("ok") is not True:
+            raise ValueError("LEDGER_UNREADABLE")
+        notional = D(str(o["price"])) * D(str(o["qty"]))
+        total, side, worst = _dz(wc.get("total")), _dz(wc.get("side")), _dz(wc.get("worst"))
+        if not (notional <= total <= DOWNSIDE_USD and side == total and worst == -total):
+            bad.append("OUTSTANDING_IS_NOT_THE_OPENING_ALONE_INSIDE_%s:total=%s,side=%s,worst=%s" % (
+                DOWNSIDE_USD, total, side, worst))
+        if _dz(wc.get("held_floor")) != 0 or _dz(wc.get("one_sided_shares")) != 0:
+            bad.append("SOMETHING_HELD_AFTER_THE_STEP")
+        if _dz(l.get("high_water")) != 0 or _dz(l.get("floor")) != 0:
+            bad.append("A_FLOOR_WAS_STATED_WITH_NOTHING_HELD")
+        if set(b.get("qty") or {}) != set(SIDES) or any(_dz((b.get("cost") or {}).get(s_)) != 0 for s_ in SIDES):
+            bad.append("FINAL_HOLDINGS_NOT_ZERO_ON_BOTH_SIDES")
+        fin = r.get("final_inventory") or {}
+        if any(_dz((fin.get(s_) or {}).get("qty")) != 0 or _dz((fin.get(s_) or {}).get("cost")) != 0
+               for s_ in SIDES):
+            bad.append("FINAL_INVENTORY_NOT_ZERO")
+    except Exception as exc:                                                              # noqa: BLE001
+        bad.append("STEP_FIGURES_UNREADABLE:%s" % type(exc).__name__)
+    # ---- the run
+    if r.get("preflight") != "PASSED" or r.get("preflight_failed"):
+        bad.append("PREFLIGHT_NOT_PASSED")
+    if (r.get("reconcile") or {}).get("qty_match") is not True:
+        bad.append("FINAL_QUANTITIES_NOT_RECONCILED")
+    if r.get("refusals") != {} or r.get("first_reservation_refusal") is not None or r.get("blocked") != {}:
+        bad.append("A_REFUSAL_OR_BLOCK_WAS_RECORDED")
+    if r.get("sent") != 1 or isinstance(r.get("sent"), bool) or r.get("maker_only") is not True:
+        bad.append("SEND_COUNT_IS_NOT_ONE_MAKER_ORDER:%s" % r.get("sent"))
+    return bad
+
+
+def _witness_reject_backoff(r: Mapping[str, Any]) -> List[str]:
+    """The legacy run's own evidence that the REJECTION BACKOFF, and nothing else, ended its sending: no
+    error; exactly two orders, both post-only at the transport, both rejected by the venue double, at least
+    the first backoff delay apart; nothing filled, nothing held, nothing left open; and a later step names
+    the limit. Every figure must be present: an absent one gates."""
+    from src import l5_btc5m_execution as _X
+    b, bad = r.get("if") or {}, []
+    orders, log = r.get("orders") or [], b.get("log") or []
+    if r.get("error"):
+        return ["THE_RUN_ENDED_IN_AN_ERROR:%s" % str(r.get("error"))[:60]]
+    if not (len(orders) == 2 and all(o.get("post_only") is True for o in orders)
+            and b.get("intents") == [True, True]):
+        bad.append("NOT_TWO_POST_ONLY_ORDERS:%d" % len(orders))
+    elif float(orders[1]["t"]) - float(orders[0]["t"]) < _X.INDEPENDENT_REJECT_DELAYS_S[0]:
+        bad.append("THE_SECOND_ORDER_DID_NOT_WAIT_OUT_THE_BACKOFF:%s" % orders[1]["t"])
+    if b.get("rejected") != 2 or isinstance(b.get("rejected"), bool):
+        bad.append("NOT_TWO_REJECTIONS:%s" % b.get("rejected"))
+    try:
+        if (b.get("fills") != 0 or isinstance(b.get("fills"), bool) or set(b.get("qty") or {}) != set(SIDES)
+                or any(_dz(b["qty"][s_]) != 0 for s_ in SIDES)):
+            bad.append("SOMETHING_FILLED_OR_HELD")
+    except Exception:                                                                     # noqa: BLE001
+        bad.append("HOLDINGS_UNREADABLE")
+    if b.get("venue_open_after") != 0 or b.get("open_after") != 0:
+        bad.append("AN_ORDER_WAS_LEFT_OPEN")
+    named = [l for l in log if orders and float(l["t"]) > float(orders[-1]["t"])
+             and _X.VENUE_REJECT_LIMIT in (str(l.get("why")) + " " + " ".join(map(str, l.get("refused") or [])))]
+    if not named:
+        bad.append("NO_LATER_STEP_NAMES_%s" % _X.VENUE_REJECT_LIMIT)
     return bad
 
 
@@ -1619,7 +2367,12 @@ LEGACY_WITNESS: Dict[str, Callable[[Mapping[str, Any]], List[str]]] = {
     "if_s_partial_cancel_stranded_down": _witness_hook_abort,
     "if_t_partial_reprice": _witness_hook_abort,
     "if_u_late_above_ceiling": _witness_ceiling, "if_u_late_above_ceiling_down": _witness_ceiling,
+    "if_i_no_taker_intent": _witness_reject_backoff, "if_x_send_cap": _witness_reject_backoff,
 }
+#: lines whose ONE reconciled reason is the run's own error: the line must report exactly that one reason
+#: and it must be the error the run recorded, verbatim (both listed texts together, or a listed text beside
+#: a run that ended on another error, gate).
+LEGACY_REASON_IS_THE_RUN_ERROR = frozenset(n for n, f in LEGACY_WITNESS.items() if f is _witness_hook_abort)
 LEGACY_EXPECTED: Dict[str, frozenset] = {
     "if_a_single_maker_start": _OLD_TIMES,
     "if_d_late_risk_reduction": _NO_EARLY, "if_d_late_risk_reduction_down": _NO_EARLY,
@@ -1639,7 +2392,8 @@ LEGACY_EXPECTED: Dict[str, frozenset] = {
     "if_u_late_above_ceiling_down": frozenset({"COMPLEMENT_SENT_ABOVE_THE_CEILING"}),
     "if_w_low_price_ladder": frozenset({"LOW_PRICE_IMBALANCE_NOT_EXERCISED:0.20 shares"}),
     "if_w_low_price_ladder_down": frozenset({"LOW_PRICE_IMBALANCE_NOT_EXERCISED:0.20 shares"}),
-    "if_x_send_cap": frozenset({"NO_ORDER_WAS_REFUSED_BY_THE_CAP"}),
+    "if_i_no_taker_intent": _REJECT_STOP_I,
+    "if_x_send_cap": _REJECT_STOP_X,
     "if_y_cap_churn": _OLD_TIMES,
     "if_z_venue_terms": frozenset({"NO_ONE_CENT_SHARE_ORDER_SENT"}),
 }
@@ -1676,10 +2430,21 @@ def reconcile_legacy(legacy: Mapping[str, Any], mine: Mapping[str, Any]) -> Dict
                            else ["LEGACY_RUN_NOT_AVAILABLE"])
             except Exception as exc:                                                  # noqa: BLE001
                 witness = ["WITNESS_UNREADABLE:%s" % type(exc).__name__]
+            if (not witness and name in LEGACY_REASON_IS_THE_RUN_ERROR
+                    and got != ["RUN_FAILED:%s" % runs[name].get("error")]):
+                witness = ["THE_REASONS_ARE_NOT_THE_RUN'S_ONE_ERROR"]
             if witness:
                 unexpected = ["WITNESS:%s" % x for x in witness]
                 explained = False
-        if verdict == "PASS":
+        inconsistent = (verdict == "PASS" and bool(got)) or verdict not in ("PASS", "FAIL")
+        if inconsistent:
+            #: a verdict that does not agree with the failure list (PASS with a failure listed, or neither
+            #: PASS nor FAIL) is not a pass and is not reconciled
+            unexpected = ["VERDICT_%s_WITH_%d_FAILURES_LISTED" % (verdict, len(got))]
+            explained = False
+            outcome = "%s, STILL FAILING (reason not reconciled: %s)" % (status, unexpected[0])
+            gating.append(name)
+        elif verdict == "PASS":
             outcome = "%s, legacy PASS" % status
         elif covered and explained:
             outcome = ("OBSOLETE, replaced" if status == OBSOLETE
@@ -1692,7 +2457,7 @@ def reconcile_legacy(legacy: Mapping[str, Any], mine: Mapping[str, Any]) -> Dict
         table[name] = {"legacy": verdict, "legacy_failures": got, "status": status,
                        "covered_by": list(by), "covered": covered, "explained": explained,
                        "witness_required": name in LEGACY_WITNESS and verdict != "PASS",
-                       "unexpected_reasons": unexpected if verdict != "PASS" else [],
+                       "unexpected_reasons": unexpected if verdict != "PASS" or inconsistent else [],
                        "outcome": outcome, "why": why}
     return {"table": table, "still_gating": gating}
 

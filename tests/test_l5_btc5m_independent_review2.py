@@ -58,7 +58,9 @@ def test_control_without_the_bound_the_attempts_are_not_bounded(monkeypatch, tmp
     monkeypatch.setattr(X, "independent_grant_fault", lambda *a, **k: None)
     res, r = _run("ia_presend_flicker", tmp_path)
     assert any("G9_COVER_ATTEMPTS_GIVEN_UP" in f for f in res["failures"]), res["failures"]
-    assert sum(1 for x in r["ia"]["rows"] if x["aborted"]) > 30
+    # (was above 30: every abort now also resets the quote observation, so an attempt is made on every
+    # other step at most; still four times the bound of 6)
+    assert sum(1 for x in r["ia"]["rows"] if x["aborted"]) >= 24
 
 
 def test_the_attempt_bound_counts_durable_rows_per_class():
@@ -403,11 +405,19 @@ def test_control_a_loosened_imbalance_fails_on_the_order_not_only_on_what_filled
     env = T.env()
     seed = json.loads(env[WW.PARAMS_ENV])
     env[WW.PARAMS_ENV] = json.dumps(dict(seed, max_imbalance_shares=0.4))
+    # the final validator holds its own copy of the pinned imbalance: with it in force the third clip is
+    # refused by name and never sent
+    res = IA.simulate(env, workdir=str(tmp_path / "v"), only=["ia_one_way_up"], campaign=False)
+    assert "FINAL_IMBALANCE" in res["lines"]["ia_one_way_up"]["counts"]["refusals"], res["lines"]
+    assert not [f for f in res["failures"] if ":G8" in f], res["failures"]
+    # the control proper: that line out of the way too, and the order-based grade catches the send
+    monkeypatch.setattr(X.Btc5mExecutor, "_independent_final_fault", lambda self, *a, **k: None)
     res = IA.simulate(env, workdir=str(tmp_path), only=["ia_low_price_cap", "ia_one_way_up"], campaign=False)
     assert any("ia_low_price_cap:G8_ORDER_AT_" in f for f in res["failures"]), res["failures"]
-    # here the third clip is sent and never fills: only the order-based grade sees it
+    # the third clip is SENT: the order-based grade names the send itself (on this path it now also fills,
+    # so the held-shares grade fires beside it; the send-only case is the tampered run of the next test)
     up = [f for f in res["failures"] if f.startswith("ia_one_way_up:G8")]
-    assert up and all("WOULD_HOLD" in f for f in up), res["failures"]
+    assert up and any("G8_ORDER_AT_" in f and "WOULD_HOLD" in f for f in up), res["failures"]
 
 
 def test_the_imbalance_grade_counts_the_order_being_sent():

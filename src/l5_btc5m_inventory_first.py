@@ -85,7 +85,7 @@ def _state(qty, cost, fills, cfg, limits, observed_peak):
     floor = min(p.values())
     peak = max(ZERO, floor, WW.high_water(fills) or ZERO, observed_peak)
     lim = WW.bound_limits(limits)
-    threshold = (peak * cfg["retain_frac"] if peak > ZERO else
+    threshold = (peak * cfg["retain_frac"] if WW.retention_active(cfg, peak) else
                  -min(cfg["seed_downside_usd"], lim["window_loss_usd"],
                       lim["unmatched_usd"]))
     return p, floor, peak, lim, threshold

@@ -148,7 +148,8 @@ def test_generated_profile(tmp_path, capsys, case, mirror):
         P.P.set_stage(None)
     paths = {
         "late": [(0,.45),(10,.43),(240,.31),(250,.27),(260,.69),(265,.74)],
-        "partial": [(0,.45),(10,.39),(30,.31),(60,.30),(90,.76),(120,.82)],
+        # (5 s later than it was: the opening goes out at 5 s, on the second agreeing frame)
+        "partial": [(0,.45),(15,.39),(35,.31),(65,.30),(95,.76),(125,.82)],
         "reversal": [(0,.45),(10,.42),(25,.33),(40,.30),(75,.78),(90,.83),(120,.91)],
         "trend": [(0,.45),(10,.42),(20,.32),(35,.29),(60,.20),(180,.11),(240,.04),(265,.02)]}
     points = paths.get(case, paths["trend"])
@@ -156,7 +157,9 @@ def test_generated_profile(tmp_path, capsys, case, mirror):
         points = [(t,round(1-m,2)) for t,m in points]
 
     def partial(sim,t,oids):
-        if t == 5 and oids:
+        # (the opening goes out at 5 s, on the second agreeing frame, and is first found resting at 10 s)
+        if t == 10 and oids and not getattr(sim, "_partial_done", False):
+            sim._partial_done = True
             sim.venue.fill(oids[0],"0.05")
 
     r = A.run(A.lane_env(doc["arm_set"]),case,A.plateau(points),cons=D("1.18"),

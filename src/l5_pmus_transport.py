@@ -31,12 +31,14 @@ to every error string that could carry a header or a signature.
 from __future__ import annotations
 
 import contextvars
+import functools
 import datetime as dt
 import json
 import os
 import re
 import threading
 import time
+import urllib.error
 from decimal import Decimal as D
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
@@ -78,6 +80,71 @@ _SECRETISH = re.compile(
     r"(X-PM-Access-Key|X-PM-Signature|X-PM-Timestamp|Authorization"
     r"|api[-_]?key|secret|token|bearer|password)"
     r"\s*[:=]\s*[^\"',}\]\n\r]+", re.I)
+
+
+class FinalRefused(RuntimeError):
+    """The final maker validator refused THIS order locally, before the
+    request it guards was handed to HTTP. Nothing was sent by that call."""
+
+
+#: the intent of the submit in progress on this thread, for the check made
+#: in `_request` immediately before the order POST (the body alone does not
+#: say what the caller asked for)
+_FINAL_INTENT = contextvars.ContextVar("l5_pmus_final_intent", default=None)
+
+
+def _final_gate(series: Any, market_slug: Any, stage: str, intent: Any,
+                body: Any) -> None:
+    """THE FINAL MAKER VALIDATOR (BTC5m independent accumulation v1).
+
+    Called on the exact body immediately before the preview request and
+    again immediately before the order POST. Active when the executor
+    installed its check for this send (HX.FINAL_CHECK) or the environment
+    selects the maker-only independent mode (`OB.maker_final_required`); in
+    every other mode it returns at once and nothing changes.
+
+    Two independent layers, both required in that mode:
+      * the executor's own check (the row, the proposal, the fresh book,
+        the light side, the pinned bounds), which raises the executor's
+        local veto;
+      * `OB.final_fault`, the pure consistency rules, on the same intent
+        and body.
+    A send in that mode with no executor check installed is refused: the
+    transport alone cannot know the row or the book."""
+    if series != "BTC5M":
+        return
+    from src import l5_btc5m_hard_expiry as HX
+    from src import l5_order_body as OB
+    #: A RESEARCH VARIANT IS OFFLINE-ONLY: a process marked as an offline
+    #: simulation, or running a research variant of the independent mode,
+    #: hands no BTC5m order to HTTP -- neither the preview nor the POST.
+    off = OB.research_offline_fault(os.environ)
+    if off:
+        raise FinalRefused("%s:%s" % (stage, off))
+    check = HX.FINAL_CHECK.get()
+    if check is None and not OB.maker_final_required(os.environ):
+        return
+    if check is not None:
+        check(stage, intent, body)
+    why = OB.final_fault(intent, body, market_slug)
+    if why:
+        raise FinalRefused("%s:%s" % (stage, why))
+    if check is None:
+        raise FinalRefused("%s:BTC5M_FINAL_CHECK_MISSING" % stage)
+
+
+def _binds_final_intent(fn):
+    """`submit` with the intent of this call bound for the final check
+    made immediately before the order POST (the body alone does not say
+    what the caller asked for)."""
+    @functools.wraps(fn)
+    def submit(self, intent):
+        token = _FINAL_INTENT.set(intent)
+        try:
+            return fn(self, intent)
+        finally:
+            _FINAL_INTENT.reset(token)
+    return submit
 
 
 class VenueThrottled(RuntimeError):
@@ -1038,6 +1105,10 @@ class PmusTransport:
                 raise NotArmed("BTC5M_ORDER_CHECK_MISSING")
             self._require_armed()
             check(self.market_slug, body["marketSlug"])
+            # THE FINAL MAKER VALIDATOR, on the exact body, after the
+            # preview and every wait: the last line before HTTP.
+            _final_gate(self.series, self.market_slug, "POST",
+                        _FINAL_INTENT.get(), body)
             self.order_post_attempted = True
         _t0 = time.monotonic()
         start = meter.start() if meter else None
@@ -1896,6 +1967,7 @@ class PmusTransport:
                 "reason": str(reason)[:120],
                 "post_capable": False}
 
+    @_binds_final_intent
     def submit(self, intent: Mapping[str, Any]) -> Dict[str, Any]:
         """Preview, verify the venue's echo, then send THE SAME body.
 
@@ -1925,6 +1997,8 @@ class PmusTransport:
         self.preview_status = None
         self.order_post_attempted = False
         body = OB.from_intent(intent, self.market_slug)
+        # THE FINAL MAKER VALIDATOR, on the exact body, before the preview
+        _final_gate(self.series, self.market_slug, "PREVIEW", intent, body)
         self.submit_stage = "PREVIEW_REQUEST"
         self.preview_attempted = True
         #: LATENCY DETAIL (L5_BTC5M_LATENCY_DETAIL=ON with LATENCY_MEASURE,
@@ -1975,6 +2049,25 @@ class PmusTransport:
                 # anything from the order request is never bound here.
                 mattempt.refusal = PG.PreviewRefused("BTC5m maker preview refused")
                 raise mattempt.refusal from exc
+            raise
+        except Exception as exc:                               # noqa: BLE001
+            # INDEPENDENT V1 ONLY (the executor marks its observation; no
+            # other caller sets the mark, and without it this handler only
+            # re-raises). An HTTP 4xx answered by the PREVIEW route, or the
+            # limiter's local cool-off refusal of the preview request: raised
+            # inside the preview boundary, before the order POST exists. The
+            # SAME exception object is bound, so only this raise proves it.
+            # A timeout, a 5xx and anything from the order request are never
+            # bound: they stay uncertain.
+            if (mattempt is not None and not mattempt.invalid
+                    and getattr(mattempt, "bind_refused_request", None) is True
+                    and self.order_post_attempted is not True
+                    and self.submit_stage == "PREVIEW_REQUEST"
+                    and (type(exc) is VenueThrottled
+                         or (isinstance(exc, urllib.error.HTTPError)
+                             and isinstance(getattr(exc, "code", None), int)
+                             and 400 <= exc.code < 500))):
+                mattempt.refusal = exc
             raise
         if attempt is not None:
             attempt.invalid = True

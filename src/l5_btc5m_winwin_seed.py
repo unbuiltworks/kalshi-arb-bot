@@ -613,6 +613,23 @@ def on(env=None) -> bool:
     return (env.get(ENV) or "").strip() == "ON"
 
 
+#: RETENTION ACTIVATION (research parameter of INDEPENDENT V1; absent by default). The seed key and its closed
+#: set of values, in USD of LOCKED worst-case profit. With it, the retention rule (keep `retain_frac` of the
+#: best locked floor) applies only once the greatest locked floor has reached that amount; below it an order is
+#: still bounded by the mode's modeled downside and every other limit, and a locked floor smaller than the
+#: amount is NOT protected (it can be given back down to the modeled downside).
+RETAIN_FROM_KEY = "retain_from_usd"
+RETAIN_FROM_ALLOWED = (D("0.05"), D("0.10"))
+
+
+def retention_active(cfg, peak):
+    """True when the retention rule applies at this greatest locked floor `peak`: any positive floor without
+    the activation key (unchanged), or a floor at or above the configured activation amount. Latched by the
+    caller passing the PEAK (never the current floor), so it does not switch off again."""
+    a = cfg.get(RETAIN_FROM_KEY) if isinstance(cfg, dict) else None
+    return peak > ZERO if a is None else peak >= a
+
+
 def config(env=None):
     env = os.environ if env is None else env
     raw = (env.get(PARAMS_ENV) or "").strip()
@@ -632,6 +649,13 @@ def config(env=None):
             if k == "two_sided_open" and isinstance(v, bool):
                 out[k] = ONE if v else ZERO
                 continue
+            if k == RETAIN_FROM_KEY:
+                # RESEARCH PARAMETER (independent v1 only; absent = the 50% rule from any positive
+                # floor, exactly as before). A JSON number from the closed set, nothing else.
+                if type(v) is not float or D(str(v)) not in RETAIN_FROM_ALLOWED:
+                    return INVALID
+                out[k] = D(str(v)).quantize(TICK)
+                continue
             if k not in DEFAULTS or isinstance(v, bool):
                 return INVALID
             if k == "mode":
@@ -649,6 +673,8 @@ def config(env=None):
                 return INVALID
             out[k] = x
     except (ValueError, InvalidOperation, TypeError):
+        return INVALID
+    if RETAIN_FROM_KEY in out and not out.get("independent_v1"):
         return INVALID
     if out.get("independent_v1") and (
             two_sided(out) or out["mode"] != "PCT" or out["retain_frac"] < D(".50")
