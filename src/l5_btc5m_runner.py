@@ -497,7 +497,7 @@ def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
     try:
         tr = rep.get("winwin") if isinstance(rep, Mapping) else None
         if not isinstance(tr, Mapping) or not any(
-                k in tr for k in ("dynamic_inventory",)):
+                k in tr for k in ("dynamic_inventory", "mo_money")):
             return {}
         out = {k: _sle_plain(tr.get(k)) for k in
                ("why", "sizing", "admission", "seed_set", "placed_kinds",
@@ -505,7 +505,7 @@ def winwin_dyn_step_fields(rep: Any) -> Dict[str, Any]:
                 "rest_scoring", "would_cancel", "open_model_gap", "c7",
                 "completion_payoff", "cheap_ladder", "size_aware",
                 "open_reject_retry", "open_reject_stop", "open_fast_pair",
-                "simple_rules")
+                "simple_rules", "mo_money")
                if k in tr}
         return {"winwin_dyn": out}
     except Exception as exc:                            # noqa: BLE001
