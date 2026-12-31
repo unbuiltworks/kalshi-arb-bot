@@ -1,0 +1,147 @@
+"""Fast parametrized replay simulator for mo-money-style strategy on Polymarket UpDown windows.
+Event stream per window: L2 events (book snapshots + price_change) and on-chain prints (shifted by -lag).
+Yes-book terms: 'bid' order buys yes at px; 'ask' order buys no at 1-px.
+Fill model for resting orders: prints hitting that side at/through px fill after visible queue at join, scaled by fill_share.
+Taker ('take') fills immediately at far touch, limited by visible size there.
+"""
+import duckdb, numpy as np, pandas as pd, sys, json, os, glob
+from multiprocessing import Pool
+OP='0xe3333700ca9d93003f00f0f71f8515005f6c00aa'
+LAG_NS=700_000_000
+
+def load(day, slug):
+    con=duckdb.connect()
+    l2=con.execute(f"""select epoch_ns(timestamp) ts, event_type, best_bid, best_ask, bid_prices, bid_sizes, ask_prices, ask_sizes, pc_price, pc_size, pc_side, winning_outcome
+                      from read_parquet('{day}/l2/{slug}.parquet')""").fetchall()
+    pr=con.execute(f"""select epoch_ns(timestamp) ts, outcome, taker_side, price, token_amount from read_parquet('{day}/fills/{slug}.parquet')
+                      where maker<>'{OP}' and taker<>'{OP}'""").fetchall()
+    con.close()
+    winner=None
+    ev=[]
+    for r in l2:
+        if r[1]=='market_resolved': winner=r[11]; continue
+        ev.append((r[0],0,r))
+    for r in pr:
+        ts,outc,tside,price,qty=r
+        hit='ask' if ((tside=='BUY' and outc=='yes') or (tside=='SELL' and outc=='no')) else 'bid'
+        ypx=price if outc=='yes' else round(1-price,4)
+        ev.append((ts-LAG_NS,1,(hit,ypx,qty)))
+    ev.sort(key=lambda x:(x[0],x[1]))
+    return ev, winner
+
+class Strat:
+    def __init__(s,**p):
+        d=dict(clip=500,max_inv=2000,t_start=0,t_stop=270,cheap_px=0.05,t_cheap=60,cheap_mult=1.0,reversal=True,rev_min_inv=100,rev_max_px=1.0,fill_share=0.1,fav_edge=0.0)
+        d.update(p); s.p=d
+    def act(s,t,bb,ba,st,orders,bookside_sizes):
+        p=s.p; acts=[]
+        if bb!=bb or ba!=ba: return acts
+        if t>=p['t_stop']: return [('cancel','bid'),('cancel','ask')]
+        if t<p['t_start']: return acts
+        mid=(bb+ba)/2; inv=st['yes']-st['no']
+        if mid>0.5+p['fav_edge']:
+            fav,dog='bid','ask'
+            if inv<p['max_inv']: acts.append(('quote','bid',bb,p['clip']))
+            else: acts.append(('cancel','bid'))
+            # reversal: we hold no (inv<0) while yes is favorite
+            if p['reversal'] and -inv>=p['rev_min_inv'] and not st.get('rev_done') and ba<=p['rev_max_px']:
+                acts.append(('take','bid',min(p['clip'],-inv))); st['rev_done']=True
+            unp=max(inv,0)
+            if t>p['t_cheap'] and ba>=1-p['cheap_px'] and unp>0: acts.append(('quote','ask',ba,max(5,unp*p['cheap_mult'])))
+            else: acts.append(('cancel','ask'))
+        elif mid<0.5-p['fav_edge']:
+            if -inv<p['max_inv']: acts.append(('quote','ask',ba,p['clip']))
+            else: acts.append(('cancel','ask'))
+            if p['reversal'] and inv>=p['rev_min_inv'] and not st.get('rev_done') and (1-bb)<=p['rev_max_px']:
+                acts.append(('take','ask',min(p['clip'],inv))); st['rev_done']=True
+            unp=max(-inv,0)
+            if t>p['t_cheap'] and bb<=p['cheap_px'] and unp>0: acts.append(('quote','bid',bb,max(5,unp*p['cheap_mult'])))
+            else: acts.append(('cancel','bid'))
+        if (mid>0.5)!=st.get('last_fav',mid>0.5): st['rev_done']=False
+        st['last_fav']=mid>0.5
+        return acts
+
+def run(day, slug, wsec, params):
+    ev,winner=load(day,slug)
+    wstart=int(slug.rsplit('-',1)[1]); t0=wstart*10**9
+    strat=Strat(**params); fs=strat.p['fill_share']
+    bids={}; asks={}; orders={'bid':None,'ask':None}
+    st=dict(yes=0.0,no=0.0,cost=0.0,nf=0,ntake=0,take_cost=0.0)
+    lastbb=lastba=None
+    for ts,kind,r in ev:
+        t=(ts-t0)/1e9
+        if t>wsec: break
+        changed=False
+        if kind==0:
+            et=r[1]
+            if et=='book':
+                bp,bs,ap,az=r[4] or [],r[5] or [],r[6] or [],r[7] or []
+                bids={float(a):float(b) for a,b in zip(bp,bs)}; asks={float(a):float(b) for a,b in zip(ap,az)}
+                changed=True
+            elif et=='price_change' and r[8] is not None:
+                d=bids if r[10]=='BUY' else asks; px=float(r[8]); sz=r[9] or 0.0
+                if sz>0: d[px]=float(sz)
+                else: d.pop(px,None)
+                changed=True
+        else:
+            hit,ypx,qty=r
+            o=orders[hit]
+            if o is not None:
+                marketable=(ypx<=o['px']) if hit=='bid' else (ypx>=o['px'])
+                if marketable:
+                    q=float(qty)
+                    if abs(ypx-o['px'])<1e-9:
+                        take=min(q,o['queue']); o['queue']-=take; q-=take
+                    q*=fs; f=min(q,o['qty']-o['filled'])
+                    if f>0:
+                        o['filled']+=f; st['nf']+=1
+                        if hit=='bid': st['yes']+=f; st['cost']+=f*o['px']
+                        else: st['no']+=f; st['cost']+=f*(1-o['px'])
+                        if o['filled']>=o['qty']-1e-9: orders[hit]=None
+                        changed=True
+        if not changed: continue
+        bb=max(bids) if bids else float('nan'); ba=min(asks) if asks else float('nan')
+        for a in strat.act(t,bb,ba,st,orders,None):
+            if a[0]=='quote':
+                _,side,px,qty=a; cur=orders[side]
+                if cur is not None and abs(cur['px']-px)<1e-9: continue
+                d=bids if side=='bid' else asks
+                orders[side]={'px':px,'qty':qty,'filled':0.0,'queue':d.get(px,0.0)}
+            elif a[0]=='cancel': orders[a[1]]=None
+            elif a[0]=='take':
+                _,side,qty=a
+                if side=='bid':   # buy yes at best ask
+                    if asks:
+                        px=min(asks); f=min(qty,asks[px]); st['yes']+=f; st['cost']+=f*px; st['take_cost']+=f*px; st['ntake']+=1
+                else:             # buy no at 1-best bid
+                    if bids:
+                        px=max(bids); f=min(qty,bids[px]); st['no']+=f; st['cost']+=f*(1-px); st['take_cost']+=f*(1-px); st['ntake']+=1
+    pairs=min(st['yes'],st['no']); resid=st['yes']-st['no']
+    w=1.0 if winner=='yes' else (0.0 if winner=='no' else float('nan'))
+    payout=pairs+max(resid,0)*w+max(-resid,0)*(1-w)
+    return dict(slug=slug,winner=winner,yes=st['yes'],no=st['no'],cost=st['cost'],take_cost=st['take_cost'],ntake=st['ntake'],pairs=pairs,resid=resid,payout=payout,pnl=payout-st['cost'],nf=st['nf'])
+
+def _job(a): return run(*a)
+def run_day(day, params, wsec=300, procs=4, prefix='btc-updown-5m'):
+    slugs=sorted(os.path.basename(p)[:-8] for p in glob.glob(f"{day}/l2/{prefix}-*.parquet"))
+    with Pool(procs) as pool: res=pool.map(_job,[(day,s,wsec,params) for s in slugs],chunksize=4)
+    return pd.DataFrame(res).set_index('slug')
+
+def compare(R, g):
+    c=R.join(g[['pnl','act_cost','ytok','ntok','max_abs_inv']],rsuffix='_mo',how='left')
+    act=c[c.pnl_mo.notna()]
+    tok=R.yes+R.no; mtok=(act.ytok+act.ntok)
+    return dict(sim_pnl=round(R.pnl.sum(),1),sim_cost=round(R.cost.sum(),0),sim_tok_mean=round(tok.mean(),0),sim_tok_med=round(tok.median(),0),sim_both=round(((R.yes>0)&(R.no>0)).mean(),3),
+        sim_W=int((R.pnl>0).sum()),sim_L=int((R.pnl<0).sum()),sim_dir=round((np.sign(R.resid)==np.where(R.winner=='yes',1,-1)).mean(),3),sim_take_frac=round(R.take_cost.sum()/max(R.cost.sum(),1),3),
+        mo_pnl=round(act.pnl_mo.sum(),1),mo_cost=round(act.act_cost.sum(),0),mo_tok_mean=round(mtok.mean(),0),mo_tok_med=round(mtok.median(),0),mo_W=int((act.pnl_mo>0).sum()),mo_L=int((act.pnl_mo<0).sum()),
+        corr=round(act[['pnl','pnl_mo']].corr().iloc[0,1],3), corr_cost=round(act[['cost','act_cost']].corr().iloc[0,1],3))
+
+if __name__=='__main__':
+    day=sys.argv[1]; params=json.loads(sys.argv[2]) if len(sys.argv)>2 else {}
+    out=sys.argv[3] if len(sys.argv)>3 else None
+    g=pd.read_parquet(f'{day}/windows_btc-updown-5m.parquet')
+    import time; t=time.time()
+    R=run_day(day,params)
+    S=compare(R,g); S['params']=params; S['secs']=round(time.time()-t)
+    print(json.dumps(S))
+    if out: R.to_parquet(out)

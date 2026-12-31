@@ -119,28 +119,49 @@ Day summaries: `data/summary_2026-12-04_btc-5m.json`, `data/summary_2026-12-30_b
 
 Unknowns the public tape cannot settle: when exactly orders are placed and cancelled (we only see fills), his queue position/latency (his touch share is only 0.5–3%, i.e. he is one of many at the touch), whether side selection uses anything beyond the book (the favorite rule explains 79–84% of openings on good days), and the size rule above one 500 clip.
 
-## 5. Replay simulator (`scripts/sim_core.py`, `scripts/sim_test.py`)
+## 5. Replay simulator and calibration (`scripts/sim2.py`)
 
-Event-driven replay over PMData L2 + all on-chain prints for a window: a strategy object posts
-resting bids in yes-book terms; fills occur when taker prints hit that price, after a visible-queue
-model (size at the level when joined) and an optional `fill_share` factor to mimic competition for
-the touch; pairs → $1, residual → settlement from `market_resolved`.
+Event-driven replay over PMData L2 + all on-chain prints for a window. The strategy posts resting
+bids in yes-book terms; resting fills occur when taker prints hit that price, behind the visible
+queue at join time, scaled by `fill_share` (stands in for queue priority / latency: he is one of
+many at the touch and his measured share of favorite-side touch flow is 0.6–3.3%). Taker actions fill
+at the far touch up to its visible size. Pairs → $1, residual → settlement from `market_resolved`.
+Rebates are not modeled. Rules implemented: favorite-side 500 clip at the touch, re-post on touch
+moves, inventory cap 2,000, cheap underdog bid sized to unpaired inventory after 60 s, stop at 270 s,
+optional taker reversal on a favorite flip (`reversal`, `rev_max_px`).
 
-Status and first result (2026-12-04, all 288 btc-5m windows, `fill_share=0.03` ≈ his measured touch share):
+**Calibration on 2026-12-04 (288 windows).** `fill_share` was swept over 0.05–0.20; 0.08 matches his
+volume (sim 1,121 vs his 1,102 tokens per window, cost $216k vs $206k). Adding the taker reversal
+rule as coded lowers P&L and the per-window correlation (0.59 vs 0.74), so his reversals are more
+selective than "cross as soon as the favorite flips". Full grid: `data/sim_results.csv`.
 
-| | Replay of the spec | mo-money actual |
-|---|---:|---:|
-| P&L | +$668 | +$1,552 |
-| Cost | $80k | $205k |
-| Tokens / window | 399 | 1,102 |
-| Winning / losing windows | 202 / 86 | 195 / 93 |
-| Final net direction correct | 86.5% | 84.3% |
-| Correlation of per-window P&L with his | 0.70 | — |
+**Out of sample (fill_share fixed at 0.08, no reversal), then volume-matched.**
 
-The side-selection and shape of outcomes are reproduced; the volume is ~2.6× too low, which is
-the chasing/add behaviour (rules 4–5) not yet sized like his. Rebates are not modeled. Next steps:
-calibrate `fill_share` and the add rule to match his per-window volume distribution, then run
-Dec 30 (the losing regime) and Jul 15 (the best regime) for out-of-sample comparison.
+| Day | Regime | mo-money P&L | Replay P&L (fs 0.08) | Replay tokens/window vs his | Replay P&L, volume-matched | Win/loss replay vs his | Corr. of per-window P&L |
+|---|---|---:|---:|---:|---:|---|---:|
+| 2026-12-04 (calibration) | favorite-first | +$1,552 | +$2,919 | 963 vs 1,102 | — | 205/83 vs 195/93 | 0.74 |
+| 2026-12-30 | two-sided, losing | −$7,135 | −$4,053 | 1,322 vs 1,516 | −$4,754 (fs 0.09) | 184/104 vs 89/156 | 0.17 |
+| 2026-07-15 | favorite-first, 0.5% share | +$3,499 | +$15,638 | 2,729 vs 722 | +$4,967 (fs 0.02) | 195/93 vs 162/106 | 0.34 |
+
+Reading:
+
+* The rule set reproduces the **sign and size of his day** on both out-of-sample days once volume
+  is matched: +$4,967 vs +$3,499 on Jul 15, −$4,754 vs −$7,135 on Dec 30. Dec 30 losses come from
+  the same place as his: a handful of large-move windows where the favorite chase runs to the cap
+  and reverses (replay wins 184 windows but loses the day).
+* `fill_share` is regime-dependent: 0.02 in July (he was 0.5% of flow), 0.08–0.09 in December
+  (1.5–2.6%). It is the only knob that changed; strategy parameters were held fixed.
+* Per-window correlation is high on the calibration day (0.74) and low on Dec 30 (0.17) because his
+  Dec 30 openings were near 0.49 rather than favorite-first; the replay is favorite-first by
+  construction. The replay still loses on that day, so the loss is the regime, not his deviation.
+* With `fill_share` raised to 0.20 the same rules make +$7,950 on Dec 4; the strategy is capacity-limited
+  by queue share, not by signal. That is the constraint a copy would face.
+
+Per-window replay vs actual for the chosen configuration: `data/sim_windows_*.csv`.
+
+Still open: a selective reversal rule that matches his taker prints (0.5–0.9, 500 clips, 64% against
+inventory) without the P&L drag; cheap-bid sizing (replay gets both sides in ~100% of windows vs his
+77%); and a per-window cost cap near $1,000, which his own ledger says would have added ~$190k.
 
 ## 6. Answers to the open asks in issue #260 (Dec 30 UTC, BTC 5m)
 
