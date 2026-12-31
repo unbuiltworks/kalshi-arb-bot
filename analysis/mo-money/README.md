@@ -181,11 +181,53 @@ Reading:
 * Taker order count still exceeds his on Dec 30 (235 vs 33): he hardly reversed that day, which is
   part of why he lost more than the replay.
 
-Full grid including v2 rows: `data/sim_results.csv`. Per-window replay vs actual (selective, matched
-fs): `data/sim_windows_*_v3_selective_*.csv`.
+### Cost cap and the late cheap tier (v4)
 
-Still open: the July-regime cheap rule (0.05–0.08 after 270 s) and a per-window cost cap near $1,000,
-which his own ledger says would have added ~$190k lifetime.
+Two more rules were measured and tested on all three days at the same matched `fill_share`.
+
+**Late cheap tier.** In every day there is a second cheap-bid regime that starts at 240–270 s and runs
+to the close: Jul 15 at 0.05–0.09 (median first fill 289 s, 70% at the touch), Dec 4 and Dec 30 at
+0.01–0.04 (median 255–261 s). Sized ~1.0× unpaired inventory. Implemented as `cheap2_px`/`t_cheap2`
+(default off).
+
+**Per-window cost cap.** His own ledger on these days: windows costing > $1,000 made −$6.9k (Dec 4,
+61 windows), −$9.6k (Dec 30, 49) and +$0.9k (Jul 15, 37). Implemented as `cost_cap`: favorite
+adds stop once window cost reaches the cap; reversals and cheap hedges still run.
+
+| Day | fs | Variant | Replay P&L | His P&L | Replay cost | Two-sided replay vs his | Cheap-bid windows replay vs his |
+|---|---|---|---:|---:|---:|---|---|
+| Dec 4 | 0.08 | v3 selective (baseline) | +$3,351 | +$1,552 | $200k | 0.77 vs 0.69 | 126 vs 110 |
+| Dec 4 | 0.08 | + late tier, no cap | +$3,297 | | $200k | 0.76 | 148 |
+| Dec 4 | 0.08 | + late tier, cap $1,000 | +$2,773 | | $185k | 0.76 | 146 |
+| Dec 4 | 0.08 | cap $1,000, no late tier | +$2,862 | | $185k | 0.73 | 108 |
+| Dec 30 | 0.09 | v3 selective (baseline) | −$3,924 | −$7,135 | $314k | 0.88 vs 0.71 | 197 vs 159 |
+| Dec 30 | 0.09 | + late tier, no cap | −$4,092 | | $315k | 0.89 | 232 |
+| Dec 30 | 0.09 | + late tier, cap $1,000 | −$2,746 | | $241k | 0.89 | 225 |
+| Dec 30 | 0.09 | cap $1,000, no late tier | −$2,662 | | $240k | 0.87 | 199 |
+| Jul 15 | 0.02 | v3 selective (baseline) | +$5,308 | +$3,499 | $151k | 0.82 vs 0.46 | 106 vs 30 |
+| Jul 15 | 0.02 | + late tier, no cap | +$5,242 | | $151k | 0.91 | 210 |
+| Jul 15 | 0.02 | + late tier, cap $1,000 | +$5,154 | | $151k | 0.91 | 210 |
+| Jul 15 | 0.02 | cap $1,000, no late tier | +$5,138 | | $150k | 0.88 | 172 |
+
+Reading:
+
+* **The late cheap tier does not add P&L** (−$54 to +$16 per day versus the same run without it) and
+  it overshoots his participation badly: 210 July windows with cheap fills versus his 30. His low
+  July two-sided rate (0.46) is a product of being 0.5% of flow, not of a rule the replay is missing.
+  Default left off.
+* **The $1,000 cap is a risk control, not an edge.** It adds $1.3k on the losing day, costs $0.5k on
+  Dec 4 and $0.1k on Jul 15, and cuts Dec 30 capital at risk from $315k to $241k. The ~$190k his own
+  ledger attributes to >$1,000 windows is not available to the replay: the replay's large windows are
+  mostly correct-direction (direction accuracy 0.85–0.92 vs his lower Dec 30 record), so capping them
+  removes winners as well as losers. In the capped runs the windows that reached $1,000 still net
+  −$1.2k on Dec 4 (49 windows), −$5.3k on Dec 30 (141) and −$0.5k on Jul 15 (12): the cap trims
+  them but the chase into a large move is where both he and the replay lose.
+
+Recommended configuration from these three days: v3 rules (favorite 500 clip, cap 2,000, cheap bid
+≤ 0.02 after 100 s sized to inventory, selective reversal) plus `cost_cap=1000` as a drawdown limiter,
+late tier off.
+
+Full grid including v2–v4 rows: `data/sim_results.csv`. Per-window replay vs actual: `data/sim_windows_*`.
 
 ## 6. Answers to the open asks in issue #260 (Dec 30 UTC, BTC 5m)
 

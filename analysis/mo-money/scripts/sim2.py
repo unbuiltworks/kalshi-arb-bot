@@ -31,7 +31,7 @@ def load(day, slug):
 
 class Strat:
     def __init__(s,**p):
-        d=dict(clip=500,max_inv=2000,t_start=0,t_stop=270,cheap_px=0.02,t_cheap=100,cheap_mult=1.0,cheap_min=5,reversal=True,rev_mode='selective',rev_min_inv=100,rev_max_px=1.0,rev_px=0.60,rev_move=0.10,rev_cover=1.0,fill_share=0.1,fav_edge=0.0)
+        d=dict(clip=500,max_inv=2000,t_start=0,t_stop=270,cheap_px=0.02,t_cheap=100,cheap_mult=1.0,cheap_min=5,reversal=True,rev_mode='selective',rev_min_inv=100,rev_max_px=1.0,rev_px=0.60,rev_move=0.10,rev_cover=1.0,fill_share=0.1,fav_edge=0.0,cheap2_px=0.0,t_cheap2=240,cheap2_mult=1.0,t_end=298,cost_cap=1e9)
         d.update(p); s.p=d
     def act(s,t,bb,ba,st,orders,hist):
         p=s.p; acts=[]
@@ -43,26 +43,33 @@ class Strat:
             if p['rev_mode']=='off': return False
             if p['rev_mode']=='eager': return True
             return new_side_px>=p['rev_px'] and (new_side_px-new_side_px15)>=p['rev_move']
-        if t>=p['t_stop']: return [('cancel','bid'),('cancel','ask')]
+        if t>=p['t_end']: return [('cancel','bid'),('cancel','ask')]
         if t<p['t_start']: return acts
+        late=t>=p['t_stop']
+        capped=st['cost']>=p['cost_cap']
+        def cheap_ok(touch_px):
+            # touch_px = underdog price we'd pay
+            if t>p['t_cheap2'] and touch_px<=p['cheap2_px']: return p['cheap2_mult']
+            if t>p['t_cheap'] and touch_px<=p['cheap_px']: return p['cheap_mult']
+            return None
         inv=st['yes']-st['no']
         if mid>0.5+p['fav_edge']:
             fav,dog='bid','ask'
-            if inv<p['max_inv']: acts.append(('quote','bid',bb,p['clip']))
+            if inv<p['max_inv'] and not late and not capped: acts.append(('quote','bid',bb,p['clip']))
             else: acts.append(('cancel','bid'))
             # reversal: we hold no (inv<0) while yes is favorite
-            if p['reversal'] and -inv>=p['rev_min_inv'] and not st.get('rev_done') and ba<=p['rev_max_px'] and rev_ok(mid,m15):
+            if p['reversal'] and -inv>=p['rev_min_inv'] and not st.get('rev_done') and ba<=p['rev_max_px'] and not late and rev_ok(mid,m15):
                 acts.append(('take','bid',-inv*p['rev_cover'])); st['rev_done']=True
-            unp=max(inv,0)
-            if t>p['t_cheap'] and ba>=1-p['cheap_px'] and unp>0: acts.append(('quote','ask',ba,max(p['cheap_min'],unp*p['cheap_mult'])))
+            unp=max(inv,0); m=cheap_ok(1-ba)
+            if m is not None and unp>0: acts.append(('quote','ask',ba,max(p['cheap_min'],unp*m)))
             else: acts.append(('cancel','ask'))
         elif mid<0.5-p['fav_edge']:
-            if -inv<p['max_inv']: acts.append(('quote','ask',ba,p['clip']))
+            if -inv<p['max_inv'] and not late and not capped: acts.append(('quote','ask',ba,p['clip']))
             else: acts.append(('cancel','ask'))
-            if p['reversal'] and inv>=p['rev_min_inv'] and not st.get('rev_done') and (1-bb)<=p['rev_max_px'] and rev_ok(1-mid,1-m15):
+            if p['reversal'] and inv>=p['rev_min_inv'] and not st.get('rev_done') and (1-bb)<=p['rev_max_px'] and not late and rev_ok(1-mid,1-m15):
                 acts.append(('take','ask',inv*p['rev_cover'])); st['rev_done']=True
-            unp=max(-inv,0)
-            if t>p['t_cheap'] and bb<=p['cheap_px'] and unp>0: acts.append(('quote','bid',bb,max(p['cheap_min'],unp*p['cheap_mult'])))
+            unp=max(-inv,0); m=cheap_ok(bb)
+            if m is not None and unp>0: acts.append(('quote','bid',bb,max(p['cheap_min'],unp*m)))
             else: acts.append(('cancel','bid'))
         if (mid>0.5)!=st.get('last_fav',mid>0.5): st['rev_done']=False
         st['last_fav']=mid>0.5
@@ -141,7 +148,7 @@ def compare(R, g):
     c=R.join(g[['pnl','act_cost','ytok','ntok','max_abs_inv']],rsuffix='_mo',how='left')
     act=c[c.pnl_mo.notna()]
     tok=R.yes+R.no; mtok=(act.ytok+act.ntok)
-    return dict(sim_pnl=round(R.pnl.sum(),1),sim_cost=round(R.cost.sum(),0),sim_tok_mean=round(tok.mean(),0),sim_tok_med=round(tok.median(),0),sim_both=round(((R.yes>=50)&(R.no>=50)).mean(),3),sim_ntake=int(R.ntake.sum()),sim_cheap_win=int((R.cheap_tok>=10).sum()),
+    return dict(sim_pnl=round(R.pnl.sum(),1),sim_cost=round(R.cost.sum(),0),sim_tok_mean=round(tok.mean(),0),sim_tok_med=round(tok.median(),0),sim_both=round(((R.yes>=50)&(R.no>=50)).mean(),3),sim_ntake=int(R.ntake.sum()),sim_cheap_win=int((R.cheap_tok>=10).sum()),sim_cap_win=int((R.cost>=1000).sum()),
         sim_W=int((R.pnl>0).sum()),sim_L=int((R.pnl<0).sum()),sim_dir=round((np.sign(R.resid)==np.where(R.winner=='yes',1,-1)).mean(),3),sim_take_frac=round(R.take_cost.sum()/max(R.cost.sum(),1),3),
         mo_pnl=round(act.pnl_mo.sum(),1),mo_cost=round(act.act_cost.sum(),0),mo_tok_mean=round(mtok.mean(),0),mo_tok_med=round(mtok.median(),0),mo_both=round(((act.ytok>=50)&(act.ntok>=50)).mean(),3),mo_W=int((act.pnl_mo>0).sum()),mo_L=int((act.pnl_mo<0).sum()),
         corr=round(act[['pnl','pnl_mo']].corr().iloc[0,1],3), corr_cost=round(act[['cost','act_cost']].corr().iloc[0,1],3))
