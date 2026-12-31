@@ -40,8 +40,30 @@ python3 summarize.py results/touch_share.jsonl
 
 The lane whose share matches mo-money's measured share tells you his effective latency and queue
 priority. The lane that matches what your own stack can achieve round-trip (feed latency plus order
-placement) is the `fill_share` to plug into `scripts/sim2.py`. Results are in `results/` with a
-summary table in this file once the run has enough windows.
+placement) is the `fill_share` to plug into `scripts/sim2.py`. Results are in `results/`.
+
+### First results, 2026-12-31 18:50–19:35 UTC (BTC 5m, 500 clip, uncapped, stop 270 s)
+
+Favorite-side touch flow was 9.6k–22.6k tokens per window (median ~15k), the touch moved 640–1,100
+times per window, feed latency p50 was 52 ms one-way. Share of favorite-side touch flow captured,
+pooled across windows:
+
+| One-way latency | Optimistic queue (5 windows) | Pessimistic queue (2 windows) |
+|---|---:|---:|
+| 0 ms | 33.5% | 28.0% |
+| 50 ms | 16.8% | 11.7% |
+| 100 ms | 15.4% | 9.3% |
+| 250 ms | 12.3% | 7.2% |
+| 500 ms | 10.2% | 3.8% |
+| 1000 ms | 5.6% | 2.2% |
+
+mo-money's measured share was 3.3% of favorite-side touch prints on Dec 4 and 0.5% on Jul 15, with
+an inventory cap of 2,000 that these lanes do not have. Under the pessimistic model he sits at the
+500 ms lane; under the optimistic one he is slower than every lane, which is not credible for a bot,
+so the pessimistic column is the better guide. A stack with 100–250 ms round-trip should expect
+roughly 7–12% of favorite touch flow uncapped, i.e. `fill_share` 0.07–0.12 in `scripts/sim2.py`,
+versus the 0.08–0.09 that matched his December volume. Preliminary: the 24-window runs were still
+going when this was written; rerun `summarize.py` on the two files in `results/` for the full set.
 
 ## Caveats
 
