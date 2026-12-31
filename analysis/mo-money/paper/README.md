@@ -47,6 +47,8 @@ summary table in this file once the run has enough windows.
 
 * FIFO priority is assumed. If the matching engine gives any other priority, at-price shares are
   upper bounds.
+* `--queue_mode optimistic` (default) treats a shrinking level as cancels ahead of us; `pessimistic`
+  assumes they were behind us and only prints shorten the queue. Run both: they bracket the truth.
 * Feed latency is one-way server-to-here and includes clock skew; placement latency is not measured
   here, it is the lane parameter.
 * Stale-price placements that land inside the spread are placed (they become the new touch with no

@@ -55,8 +55,8 @@ class Lane:
     """One paper order under a fixed one-way latency. Decisions made on the book as seen now land
     `lat_ms` later (replace-in-flight: every touch change queues a replace). Post-only semantics:
     a placement whose price would cross the far touch at landing time is rejected, not filled."""
-    def __init__(s, lat_ms, clip=500, max_inv=1e12):
-        s.lat = lat_ms; s.clip = clip; s.max_inv = max_inv
+    def __init__(s, lat_ms, clip=500, max_inv=1e12, queue_mode="optimistic"):
+        s.lat = lat_ms; s.clip = clip; s.max_inv = max_inv; s.queue_mode = queue_mode
         s.order = None                      # dict(side, px, qty, filled, queue)
         s.pending = collections.deque()     # (land_ms, side, px) or (land_ms, None, None) = cancel
         s.filled_at = 0.0; s.filled_through = 0.0; s.fills = 0; s.flow_while_posted = 0.0
@@ -85,7 +85,9 @@ class Lane:
             s.order = {"side": side, "px": px, "qty": s.clip, "filled": 0.0, "queue": d.get(px, 0.0)}
             s.placements += 1
     def on_level(s, side, px, size):
-        if s.order and s.order["side"] == side and abs(s.order["px"] - px) < 1e-9:
+        # optimistic: a shrinking level means cancels ahead of us (queue shortens).
+        # pessimistic: cancels are assumed behind us; only prints shorten the queue.
+        if s.queue_mode == "optimistic" and s.order and s.order["side"] == side and abs(s.order["px"] - px) < 1e-9:
             s.order["queue"] = min(s.order["queue"], size)
     def on_print(s, hit_side, px, qty):
         o = s.order
@@ -109,9 +111,9 @@ class Lane:
             if o["filled"] >= o["qty"] - 1e-9: s.order = None
 
 class WindowRun:
-    def __init__(s, slug, toks, lanes, t_stop=270, max_inv=1e12):
+    def __init__(s, slug, toks, lanes, t_stop=270, max_inv=1e12, queue_mode="optimistic"):
         s.slug = slug; s.toks = toks; s.start_ms = int(slug.rsplit("-", 1)[1]) * 1000
-        s.book = Book(); s.lanes = {l: Lane(l, max_inv=max_inv) for l in lanes}; s.t_stop = t_stop
+        s.book = Book(); s.lanes = {l: Lane(l, max_inv=max_inv, queue_mode=queue_mode) for l in lanes}; s.t_stop = t_stop
         s.fav_flow = 0.0; s.dog_flow = 0.0; s.prints = 0; s.touch_moves = 0; s.last_touch = None
         s.lat_samples = []; s.first_book = None; s.fav_side_hist = []
     def t(s, t_ms): return (t_ms - s.start_ms) / 1000.0
@@ -192,7 +194,7 @@ async def run(args):
             if toks is None: await asyncio.sleep(3)
         wait = start - time.time()
         if wait > 0: print(f"waiting {wait:.0f}s for {slug}", flush=True); await asyncio.sleep(wait)
-        w = WindowRun(slug, toks, lanes, t_stop=args.t_stop, max_inv=args.max_inv)
+        w = WindowRun(slug, toks, lanes, t_stop=args.t_stop, max_inv=args.max_inv, queue_mode=args.queue_mode)
         print(f"running {slug}: {toks['question']}", flush=True)
         try:
             async with websockets.connect(WS_URL, open_timeout=20, ssl=ssl_ctx, max_size=2**23) as ws:
@@ -207,7 +209,7 @@ async def run(args):
                     for d in data: w.on_msg(d, recv)
         except Exception as e:
             print("ws error", repr(e), file=sys.stderr)
-        rec = w.summary(); rec["ended_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        rec = w.summary(); rec["queue_mode"] = args.queue_mode; rec["ended_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         out.write(json.dumps(rec) + "\n"); out.flush()
         lanes_s = " ".join(f"{k}ms={v['filled_at']:.0f}({(v['share_at'] or 0)*100:.1f}%)" for k, v in rec["lanes"].items())
         print(f"done {slug} fav_flow={rec['fav_touch_flow']:.0f} moves={rec['touch_moves']} lat_p50={rec['feed_lat_ms_p50']} | {lanes_s}", flush=True)
@@ -219,5 +221,6 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="touch_share.jsonl")
     ap.add_argument("--lanes", default="0,100,250,500,1000")
     ap.add_argument("--t_stop", type=int, default=270)
+    ap.add_argument("--queue_mode", choices=["optimistic", "pessimistic"], default="optimistic", help="optimistic: cancels at our level are ahead of us; pessimistic: behind us")
     ap.add_argument("--max_inv", type=float, default=1e12, help="inventory cap per lane per window; default uncapped to measure capacity")
     asyncio.run(run(ap.parse_args()))
