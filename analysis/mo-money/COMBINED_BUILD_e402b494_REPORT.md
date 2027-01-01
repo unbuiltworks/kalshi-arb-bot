@@ -96,12 +96,14 @@ Clean detached checkout of `e402b494718d58abef0e2669ef27c6d1d2e250a0` (0 dirty e
 | serial BTC5m + fees | **e402b494** | **92 failed, 13042 passed, 112 skipped, 1 xfailed (1:37:58, run beside the parallel suite)** |
 | parallel full | parent 1dbe8228 | 32 failed, 35451 passed, 146 skipped, 2 xfailed, 14 errors (0:35:24); all 46 fail identically on 9bd68df |
 | parallel full | f8432362 (e402b494 minus the one Dockerfile line) | 124 failed, 35386 passed, 146 skipped, 2 xfailed, 14 errors (0:41:52) |
-| parallel full | e402b494, run 1 | stopped by the 90-minute run limit at 99% (35165 passed, 118 failed, 14 errors, 148 skipped so far); rerun in progress, counts to be appended |
+| parallel full | **e402b494** | **122 failed, 35388 passed, 146 skipped, 2 xfailed, 14 errors (0:36:34)**; run 1 was stopped by the 90-minute run limit at 99% and rerun |
 
 Serial e402b494 accounting: the 92 failures are exactly the 90 maker-proof collisions (section 7, item 2)
 plus the 2 pre-existing position-cycle admission tests (`test_l5_btc5m_cycle_admission.py::test_all_six_capabilities_on_exact_package`,
 `test_l5_btc5m_first_check.py::test_first_check_admission`, failing since 2fe9d1f9b). Passed count check:
 13105 − 90 + 27 new tests (16 profile + 11 admission) = 13042.
+
+Parallel e402b494 accounting: 122 + 14 = 136 ids = the parent's 46 (all still failing, none new among them) + the same 90 maker-proof collisions; nothing else. Passed count check: 35451 − 90 + 27 new = 35388.
 
 Parallel f8432362 accounting: 124 + 14 = 138 ids = the parent's 46 + 92 new; the 92 new = the 90 maker-proof
 collisions + 2 image-closure tests that demanded the profile module in the live image (fixed in e402b494 by
