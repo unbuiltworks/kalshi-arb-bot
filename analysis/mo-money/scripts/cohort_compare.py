@@ -45,7 +45,9 @@ def summarize(day,g,j):
       'pair_qty_total':round(ip.pair_qty.sum()),'pair_cost_wavg':round((ip.pair_qty*ip.pair_cost).sum()/ip.pair_qty.sum(),4),
       'pair_cost_lt_1_frac':round((ip.pair_cost<1).mean(),3),
       'resid_abs_med':round((ip.resid_up-ip.resid_dn).abs().median()),
-      'dir_correct':round((np.sign(act.ytok-act.ntok)==np.where(act.winner=='yes',1,-1)).mean(),3),
+      # winner is 'Up'/'Down' in windows_*.parquet (from L2 market_resolved); map explicitly.
+      'dir_correct':round((np.sign(act.ytok-act.ntok)==act.winner.map({'Up':1,'Down':-1})).mean(),3),
+      'first_leg_correct':round(act.first_correct.mean(),3),
       'merge_inside_frac':round(g.merge_inside.mean(),3) if 'merge_inside' in g else None,
       'merge_t_med':round(g.merge_t.median(),1) if 'merge_t' in g else None,
       'fav_touch_share':round(j[(j.role=='maker')&(j.fav)&(j.rel.round(2)==0)].token_amount.sum()/max(g.fav_touch_flow.sum(),1),4) if 'fav_touch_flow' in g else None,

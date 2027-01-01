@@ -18,7 +18,8 @@ pair_qty_total,58979,102735
 pair_cost_wavg,0.9888,0.8728
 pair_cost_lt_1_frac,0.329,0.452
 resid_abs_med,401,480
-dir_correct,0.471,0.542
+dir_correct,0.214,0.298
+first_leg_correct,0.386,0.458
 merge_inside_frac,,
 merge_t_med,,
 fav_touch_share,,

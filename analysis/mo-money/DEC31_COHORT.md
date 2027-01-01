@@ -6,6 +6,11 @@ missing; Dec 31 day bundles were not yet built, Chainlink BTCUSD streams availab
 packet was not downloaded or read: the cohort pull stops at the 14:45Z start. Aggregates only; no
 wallet rows, addresses or transaction ids in this file.
 
+Correction 2027-01-01 15:40Z: the first version of this table compared the residual sign against a
+'yes'/'no' label while the window file carries 'Up'/'Down'; the direction rows were wrong and are
+replaced by the two rows below, computed with the explicit map (verified against L2
+`market_resolved` on a 60-window sample, 60/60).
+
 Pipeline: `scripts/fetch_cohort.sh` → `scripts/day_pipeline.py` → `scripts/cohort_compare.py`.
 Fills are the exchange's on-chain fill events with operator aggregate rows removed (dedup check:
 on-chain cost / activity cost = 1.000 Dec 30, 0.999 Dec 31), timestamped from block time −1.2 s and
@@ -37,7 +42,8 @@ retrospective side average.
 | FIFO matched quantity | 58,979 | 102,735 |
 | FIFO pair cost, quantity-weighted | 0.989 | 0.873 |
 | Residual exposure, median tokens | 401 | 480 |
-| Net direction correct | 47% | 54% |
+| Net residual on the winning side (active windows) | 21% | 30% |
+| First leg on the winning side | 39% | 46% |
 | Merges (count, median seconds, inside window) | 69, 240 s, 94% | 113, 205 s, 98% |
 | Maker / taker rebates credited in the period (all series) | $143 / $12 | $192 / $7 |
 
@@ -49,8 +55,10 @@ retrospective side average.
 * **The whole difference is the second leg.** On Dec 30 the opposing side was bought at a median 0.61:
   the market had moved against the first leg and he covered expensively (pair cost 1.007, a locked
   loss plus a residual). On Dec 31 the opposing side was bought at 0.25: the first leg was right more
-  often (direction correct 54% vs 47%) and the hedge was a cheap underdog bid (pair cost 0.888, a
-  locked gain). Pair allocation explains the improvement, as the recovered ledger suggested, but the
+  often (first leg on the winner 46% vs 39%) and the hedge was a cheap underdog bid (pair cost 0.888, a
+  locked gain). His net residual ended on the losing side in 75% (Dec 30) and 70% (Dec 31) of active
+  windows; the strategy's profit is in the pairs, and residual exposure is a cost he pays for being
+  two-sided late. Windows where the residual was right won 84–87% of the time, wrong ones 24–27%. Pair allocation explains the improvement, as the recovered ledger suggested, but the
   chronology shows it is a consequence of which way BTC moved after the first leg, not of a pairing
   signal. Fill-time pair cost therefore is not usable as an entry signal.
 * **Fees.** Rebates are 1.8% (Dec 30) and 1.9% (Dec 31) of trading P&L magnitude; the economics are
